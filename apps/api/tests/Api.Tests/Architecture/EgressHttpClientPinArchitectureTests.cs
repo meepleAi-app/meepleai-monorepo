@@ -290,11 +290,7 @@ public sealed class EgressHttpClientPinArchitectureTests
     private static string LocateApiSrc()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
-
-        // In a git worktree `.git` is a file, not a directory: accepting both stops the climb at the right root.
-        while (dir is not null
-            && !Directory.Exists(Path.Combine(dir.FullName, ".git"))
-            && !File.Exists(Path.Combine(dir.FullName, ".git")))
+        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
         {
             dir = dir.Parent;
         }

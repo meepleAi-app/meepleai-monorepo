@@ -382,6 +382,48 @@ public sealed class GetTopContributorsQueryHandlerTests : IDisposable
     }
 
     /// <summary>
+    /// #5189: the winner is read within its own sitting, as the night's winner-name read is — a WinnerId that names a
+    /// participant of another session fails closed and counts for nobody.
+    /// </summary>
+    [Fact]
+    public async Task Handle_AWinnerFromAnotherSession_CountsForNobody()
+    {
+        var alice = Guid.NewGuid();
+        SeedUser(alice, "Alice");
+        SeedSession(alice, status: "Completed");
+        var elsewhere = Guid.NewGuid();
+        _db.SessionTrackingParticipants.Add(new Api.Infrastructure.Entities.SessionTracking.ParticipantEntity
+        {
+            Id = elsewhere,
+            SessionId = Guid.NewGuid(),
+            UserId = alice,
+            DisplayName = "Alice",
+            JoinOrder = 1,
+            CreatedAt = DateTime.UtcNow,
+        });
+        _db.GameNightSessions.Add(new GameNightSessionEntity
+        {
+            Id = Guid.NewGuid(),
+            GameNightEventId = Guid.NewGuid(),
+            SessionId = Guid.NewGuid(),
+            GameId = Guid.NewGuid(),
+            GameTitle = "Test Game",
+            PlayOrder = 1,
+            Status = "Completed",
+            WinnerId = elsewhere,
+            StartedAt = DateTimeOffset.UtcNow,
+            CompletedAt = DateTimeOffset.UtcNow,
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _handler.Handle(
+            new GetTopContributorsQuery(),
+            TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.TotalWins.Should().Be(0);
+    }
+
+    /// <summary>
     /// #5189: the winner of a night is a player with an account (#4780); a sitting a guest won counts for nobody, and
     /// the guest's participant id is never taken for someone's user id.
     /// </summary>

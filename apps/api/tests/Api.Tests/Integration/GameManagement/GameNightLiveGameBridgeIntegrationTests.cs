@@ -514,6 +514,26 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         participants.Where(p => p.UserId != friend).Select(p => p.FinalRank).Should().BeEquivalentTo(new int?[] { 2, 3 });
     }
 
+    /// <summary>
+    /// #5189 — the night's winner reaches the top contributors as the account who won. <c>WinnerId</c> is a tracking
+    /// participant's id, and the leaderboard grouped it as a user id: no night win ever counted. On Postgres, so the
+    /// participant join is the SQL the leaderboard runs.
+    /// </summary>
+    [Fact(DisplayName = "A night's winner reaches the top contributors, as the account who won")]
+    [Trait("Issue", "5189")]
+    public async Task CompletingTheGameFromTheNight_TheWinnerReachesTheTopContributors()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var friendParticipant = (await TrackingParticipantsAsync(started.SessionId)).Single(p => p.UserId == friend);
+
+        await SendAsync(new CompleteGameNightSessionCommand(nightId, friendParticipant.Id, organizer));
+
+        var top = await SendAsync(new Api.BoundedContexts.SharedGameCatalog.Application.Queries.GetTopContributors.GetTopContributorsQuery());
+        top.Should().ContainSingle(c => c.UserId == friend).Which.TotalWins.Should().Be(1);
+        top.Where(c => c.UserId != friend).Should().OnlyContain(c => c.TotalWins == 0, "only the winner won");
+    }
+
     private async Task<List<Api.Infrastructure.Entities.SessionTracking.ParticipantEntity>> TrackingParticipantsAsync(Guid sessionId)
     {
         await using var scope = _factory.Services.CreateAsyncScope();

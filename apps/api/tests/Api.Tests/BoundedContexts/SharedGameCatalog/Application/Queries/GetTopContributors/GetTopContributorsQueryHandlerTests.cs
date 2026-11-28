@@ -381,6 +381,68 @@ public sealed class GetTopContributorsQueryHandlerTests : IDisposable
         result[0].Score.Should().Be(6); // 0 + 3 * 2
     }
 
+    /// <summary>
+    /// #5189: the winner is read within its own sitting, as the night's winner-name read is — a WinnerId that names a
+    /// participant of another session fails closed and counts for nobody.
+    /// </summary>
+    [Fact]
+    public async Task Handle_AWinnerFromAnotherSession_CountsForNobody()
+    {
+        var alice = Guid.NewGuid();
+        SeedUser(alice, "Alice");
+        SeedSession(alice, status: "Completed");
+        var elsewhere = Guid.NewGuid();
+        _db.SessionTrackingParticipants.Add(new Api.Infrastructure.Entities.SessionTracking.ParticipantEntity
+        {
+            Id = elsewhere,
+            SessionId = Guid.NewGuid(),
+            UserId = alice,
+            DisplayName = "Alice",
+            JoinOrder = 1,
+            CreatedAt = DateTime.UtcNow,
+        });
+        _db.GameNightSessions.Add(new GameNightSessionEntity
+        {
+            Id = Guid.NewGuid(),
+            GameNightEventId = Guid.NewGuid(),
+            SessionId = Guid.NewGuid(),
+            GameId = Guid.NewGuid(),
+            GameTitle = "Test Game",
+            PlayOrder = 1,
+            Status = "Completed",
+            WinnerId = elsewhere,
+            StartedAt = DateTimeOffset.UtcNow,
+            CompletedAt = DateTimeOffset.UtcNow,
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _handler.Handle(
+            new GetTopContributorsQuery(),
+            TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.TotalWins.Should().Be(0);
+    }
+
+    /// <summary>
+    /// #5189: the winner of a night is a player with an account (#4780); a sitting a guest won counts for nobody, and
+    /// the guest's participant id is never taken for someone's user id.
+    /// </summary>
+    [Fact]
+    public async Task Handle_ASittingAGuestWon_CountsForNobody()
+    {
+        var alice = Guid.NewGuid();
+        SeedUser(alice, "Alice");
+        SeedSession(alice, status: "Completed");
+        SeedGameNightSession(winnerUserId: null, status: "Completed");
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _handler.Handle(
+            new GetTopContributorsQuery(),
+            TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.TotalWins.Should().Be(0);
+    }
+
     // ============================================================================================
     // Cache integration
     // ============================================================================================
@@ -441,13 +503,30 @@ public sealed class GetTopContributorsQueryHandlerTests : IDisposable
         });
     }
 
-    private void SeedGameNightSession(Guid winnerId, string status)
+    /// <summary>
+    /// #5189: a won sitting as production writes it — <c>WinnerId</c> is the id of a tracking participant of that
+    /// session, not the id of a user (it used to be seeded as the user id, a shape production never writes, so the
+    /// tests passed while no night win ever reached the leaderboard). <paramref name="winnerUserId"/> null is a guest.
+    /// </summary>
+    private void SeedGameNightSession(Guid? winnerUserId, string status)
     {
+        var sessionId = Guid.NewGuid();
+        var participantId = Guid.NewGuid();
+        _db.SessionTrackingParticipants.Add(new Api.Infrastructure.Entities.SessionTracking.ParticipantEntity
+        {
+            Id = participantId,
+            SessionId = sessionId,
+            UserId = winnerUserId,
+            DisplayName = winnerUserId is null ? "Ospite" : "Vincitore",
+            JoinOrder = 1,
+            CreatedAt = DateTime.UtcNow,
+        });
+        var winnerId = participantId;
         _db.GameNightSessions.Add(new GameNightSessionEntity
         {
             Id = Guid.NewGuid(),
             GameNightEventId = Guid.NewGuid(),
-            SessionId = Guid.NewGuid(),
+            SessionId = sessionId,
             GameId = Guid.NewGuid(),
             GameTitle = "Test Game",
             PlayOrder = 1,

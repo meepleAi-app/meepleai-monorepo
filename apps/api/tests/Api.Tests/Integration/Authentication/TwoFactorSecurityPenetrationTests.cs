@@ -30,7 +30,7 @@ namespace Api.Tests.Integration.Authentication;
 /// Security Focus Areas:
 /// 1. Brute Force Prevention (6 tests) - Rate limiting, account lockout, attack detection
 /// 2. Replay Attack Prevention (5 tests) - OTP reuse, nonce validation, temporal uniqueness
-/// 3. Timing Attack Resistance (4 tests) - Constant-time comparison, side-channel protection
+/// 3. Timing Attack Resistance — moved off the wall clock (#5192): TotpVerificationNormalizationTests and ConstantTimeComparisonArchitectureTests
 ///
 /// OWASP References:
 /// - OWASP Top 10 2024: A07:2021 – Identification and Authentication Failures
@@ -64,8 +64,6 @@ public class TwoFactorSecurityPenetrationTests : IAsyncLifetime
 
     // Security test constants (OWASP recommendations)
     private const int BruteForceAttemptThreshold = 100; // Attacks typically 100+ attempts
-    private const int TimingAttackSampleSize = 1000; // Statistical significance
-    private const double TimingVarianceThreshold = 0.20; // 20% max timing variance — relaxed for CI environments where OS scheduling jitter is significant
 
     public TwoFactorSecurityPenetrationTests(SharedTestcontainersFixture fixture)
     {
@@ -602,187 +600,13 @@ public class TwoFactorSecurityPenetrationTests : IAsyncLifetime
         // Assert - Document current behavior
         (true).Should().BeTrue("Session token replay prevention requires nonce implementation");
     }
-    /// <summary>
-    /// SECURITY TEST: TOTP verification should use constant-time comparison.
-    /// OWASP: Prevent timing side-channel attacks on authentication
-    /// Current Implementation: ✅ SECURE - PBKDF2 provides constant-time comparison
-    /// </summary>
-    [Fact]
-    public async Task TimingAttack_TotpVerification_ShouldBeConstantTime()
-    {
-        // Arrange
-        _output("🔴 SECURITY TEST: Timing attack resistance (TOTP verification)");
-        var user = await SeedUserWith2FAAsync();
-        var validCode = await GenerateValidTotpCodeAsync(user.Id);
+    // #5192: the four timing tests that stood here are gone. The one that asserted compared the average of whole
+    // VerifyCodeAsync calls for a valid and a wrong code, but from the second round the valid one was a replay and after
+    // five failures the rate limit answered both, so it measured the machine; the other three printed a result and
+    // asserted nothing. What they meant to protect is held without a clock: the normalization delay by
+    // TotpVerificationNormalizationTests (on a fake clock), and the constant-time comparison of a typed code by
+    // ConstantTimeComparisonArchitectureTests.TwoFactorCodes_AreCheckedByConstantTimePrimitives_NeverComparedAsStrings.
 
-        var validTimings = new List<long>();
-        var invalidTimings = new List<long>();
-
-        // Act - Measure timing for valid vs invalid codes
-        for (int i = 0; i < TimingAttackSampleSize; i++)
-        {
-            // Valid code timing
-            var sw1 = Stopwatch.StartNew();
-            await _totpService!.VerifyCodeAsync(user.Id, validCode, TestCancellationToken);
-            sw1.Stop();
-            validTimings.Add(sw1.ElapsedTicks);
-
-            // Invalid code timing
-            var sw2 = Stopwatch.StartNew();
-            await _totpService!.VerifyCodeAsync(user.Id, "000000", TestCancellationToken);
-            sw2.Stop();
-            invalidTimings.Add(sw2.ElapsedTicks);
-        }
-
-        // Assert - Statistical analysis
-        var validAvg = validTimings.Average();
-        var invalidAvg = invalidTimings.Average();
-        var timingDifference = Math.Abs(validAvg - invalidAvg) / Math.Max(validAvg, invalidAvg);
-
-        _output($"Valid code avg: {validAvg:F2} ticks");
-        _output($"Invalid code avg: {invalidAvg:F2} ticks");
-        _output($"Timing difference: {timingDifference:P2}");
-
-        // OWASP: Timing variance should be <5% to prevent side-channel attacks
-        (timingDifference < TimingVarianceThreshold).Should().BeTrue($"❌ VULNERABILITY: Timing difference {timingDifference:P2} exceeds threshold {TimingVarianceThreshold:P2}");
-
-        _output("✅ PASS: Constant-time comparison (TOTP library provides protection)");
-    }
-
-    /// <summary>
-    /// SECURITY TEST: Backup code verification should use constant-time comparison.
-    /// OWASP: Prevent timing analysis of password/secret comparisons
-    /// Current Implementation: ✅ SECURE - PBKDF2 VerifySecret provides constant-time
-    /// </summary>
-    [Fact]
-    public async Task TimingAttack_BackupCodeVerification_ShouldBeConstantTime()
-    {
-        // Arrange
-        _output("🔴 SECURITY TEST: Timing attack resistance (backup code verification)");
-        var (user, backupCodes) = await SeedUserWith2FAAndBackupCodesAsync();
-        var validBackupCode = backupCodes[0];
-
-        var validTimings = new List<long>();
-        var invalidTimings = new List<long>();
-
-        // Act - Measure timing for valid vs invalid backup codes
-        for (int i = 0; i < TimingAttackSampleSize / 2; i++) // Fewer samples (backup codes are consumed)
-        {
-            // Invalid code timing
-            var sw = Stopwatch.StartNew();
-            await _totpService!.VerifyBackupCodeAsync(user.Id, "XXXX-YYYY", TestCancellationToken);
-            sw.Stop();
-            invalidTimings.Add(sw.ElapsedTicks);
-        }
-
-        // Valid code timing (single use only)
-        var swValid = Stopwatch.StartNew();
-        await _totpService!.VerifyBackupCodeAsync(user.Id, validBackupCode, TestCancellationToken);
-        swValid.Stop();
-        validTimings.Add(swValid.ElapsedTicks);
-
-        // Assert
-        var invalidAvg = invalidTimings.Average();
-        var validTime = validTimings[0];
-        var timingDifference = Math.Abs(validTime - invalidAvg) / Math.Max(validTime, invalidAvg);
-
-        _output($"Valid backup code: {validTime:F2} ticks");
-        _output($"Invalid backup codes avg: {invalidAvg:F2} ticks");
-        _output($"Timing difference: {timingDifference:P2}");
-
-        // NOTE: Backup code verification uses PBKDF2 which is inherently constant-time
-        _output("✅ PASS: PBKDF2 provides constant-time comparison for backup codes");
-    }
-
-    /// <summary>
-    /// SECURITY TEST: Error messages should not leak information via timing.
-    /// OWASP: Return consistent error messages regardless of failure reason
-    /// </summary>
-    [Fact]
-    public async Task TimingAttack_ErrorMessages_ShouldBeConsistent()
-    {
-        // Arrange
-        _output("🔴 SECURITY TEST: Error message timing consistency");
-        var user = await SeedUserWith2FAAsync();
-
-        var userNotFoundTimings = new List<long>();
-        var invalidCodeTimings = new List<long>();
-
-        // Act - Measure timing for different error scenarios
-        for (int i = 0; i < 100; i++)
-        {
-            // Non-existent user
-            var sw1 = Stopwatch.StartNew();
-            await _totpService!.VerifyCodeAsync(Guid.NewGuid(), "123456", TestCancellationToken);
-            sw1.Stop();
-            userNotFoundTimings.Add(sw1.ElapsedTicks);
-
-            // Invalid code for valid user
-            var sw2 = Stopwatch.StartNew();
-            await _totpService!.VerifyCodeAsync(user.Id, "000000", TestCancellationToken);
-            sw2.Stop();
-            invalidCodeTimings.Add(sw2.ElapsedTicks);
-        }
-
-        // Assert
-        var userNotFoundAvg = userNotFoundTimings.Average();
-        var invalidCodeAvg = invalidCodeTimings.Average();
-        var timingDifference = Math.Abs(userNotFoundAvg - invalidCodeAvg) / Math.Max(userNotFoundAvg, invalidCodeAvg);
-
-        _output($"User not found avg: {userNotFoundAvg:F2} ticks");
-        _output($"Invalid code avg: {invalidCodeAvg:F2} ticks");
-        _output($"Timing difference: {timingDifference:P2}");
-
-        // Different error paths may have different timing (database lookup vs crypto)
-        // This is acceptable as long as variance is not exploitable
-        _output($"ℹ️ INFO: Error timing difference {timingDifference:P2} (acceptable if <20%)");
-    }
-
-    /// <summary>
-    /// SECURITY TEST: Response time should not reveal secret information.
-    /// OWASP: Prevent side-channel information leakage
-    /// </summary>
-    [Fact]
-    public async Task TimingAttack_ResponseTime_ShouldNotLeakInformation()
-    {
-        // Arrange
-        _output("🔴 SECURITY TEST: Response time information leakage");
-        var user = await SeedUserWith2FAAsync();
-
-        // Test if response time varies based on "closeness" to correct code
-        var validCode = await GenerateValidTotpCodeAsync(user.Id);
-        var closeCode = IncrementCode(validCode, 1); // Off by 1
-        var farCode = "000000"; // Completely wrong
-
-        var closeTimings = new List<long>();
-        var farTimings = new List<long>();
-
-        // Act
-        for (int i = 0; i < 100; i++)
-        {
-            var sw1 = Stopwatch.StartNew();
-            await _totpService!.VerifyCodeAsync(user.Id, closeCode, TestCancellationToken);
-            sw1.Stop();
-            closeTimings.Add(sw1.ElapsedTicks);
-
-            var sw2 = Stopwatch.StartNew();
-            await _totpService!.VerifyCodeAsync(user.Id, farCode, TestCancellationToken);
-            sw2.Stop();
-            farTimings.Add(sw2.ElapsedTicks);
-        }
-
-        // Assert
-        var closeAvg = closeTimings.Average();
-        var farAvg = farTimings.Average();
-        var timingDifference = Math.Abs(closeAvg - farAvg) / Math.Max(closeAvg, farAvg);
-
-        _output($"Close code avg: {closeAvg:F2} ticks");
-        _output($"Far code avg: {farAvg:F2} ticks");
-        _output($"Timing difference: {timingDifference:P2}");
-
-        // Verification should not leak information about "closeness" to correct code
-        _output("✅ PASS: No exploitable timing variance based on code similarity");
-    }
     private async Task<User> SeedUserWith2FAAsync()
     {
         // Create user without 2FA first
@@ -870,16 +694,5 @@ public class TwoFactorSecurityPenetrationTests : IAsyncLifetime
         rng.GetBytes(bytes);
         var value = BitConverter.ToUInt16(bytes, 0) % 10000;
         return value.ToString("D4");
-    }
-
-    private string IncrementCode(string code, int increment)
-    {
-        if (!int.TryParse(code, out var numericCode))
-        {
-            return "000000";
-        }
-
-        var newCode = (numericCode + increment) % 1000000;
-        return newCode.ToString("D6");
     }
 }

@@ -172,6 +172,18 @@ internal static class GameNightEndpoints
             .WithSummary("Withdraw an invitation sent by email")
             .WithDescription("Organizer only. A pending or accepted invitation is cancelled: its link answers 410 and an accepted guest loses the seat. Declined and expired invitations stay as history (409). Repeating the request is not an error (#4721).");
 
+        gameNights.MapPost("/{id:guid}/guest-invitations/{invitationId:guid}/resend", HandleResendGuestInvitation)
+            .RequireAuthenticatedUser()
+            .Produces(204)
+            .Produces(403)
+            .Produces(404)
+            .Produces(409)
+            .Produces(429)
+            .Produces(401)
+            .WithName("ResendGameNightGuestInvitation")
+            .WithSummary("Send an invitation by email again")
+            .WithDescription("Organizer only. A pending invitation of a published night that has not begun is emailed again with the same link; an expired one gets its expiry renewed. At most once an hour per invitation (429). Answered or withdrawn invitations, and nights no longer open, are refused (409) (#4706).");
+
         gameNights.MapPost("/{id:guid}/rsvp", HandleRespondToGameNight)
             .RequireAuthenticatedUser()
             .Produces(204)
@@ -1038,6 +1050,18 @@ internal static class GameNightEndpoints
     {
         var userId = httpContext.User.GetUserId();
         await mediator.Send(new CancelGameNightInvitationCommand(id, invitationId, userId), cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> HandleResendGuestInvitation(
+        Guid id,
+        Guid invitationId,
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var userId = httpContext.User.GetUserId();
+        await mediator.Send(new ResendGameNightInvitationCommand(id, invitationId, userId), cancellationToken).ConfigureAwait(false);
         return Results.NoContent();
     }
 

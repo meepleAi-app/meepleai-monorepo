@@ -27,6 +27,7 @@ export {
   GuestInvitationWithdraw,
   type GuestInvitationWithdrawProps,
 } from './GuestInvitationWithdraw';
+export { GuestInvitationResend, type GuestInvitationResendProps } from './GuestInvitationResend';
 export {
   GameNightRsvpActionBar,
   type GameNightRsvpActionBarLabels,

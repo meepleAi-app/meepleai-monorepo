@@ -74,4 +74,30 @@ internal interface IGameNightInvitationRepository : IRepository<GameNightInvitat
 
     /// <summary>Records that the 24 hour reminder was written to this invitation's address (#4846).</summary>
     Task MarkReminder24hSentAsync(Guid invitationId, DateTimeOffset sentAt, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #4706: claims the right to send a pending invitation again, in one conditional update. It succeeds only if the
+    /// invitation is still pending and was last sent (again, or when created) no later than
+    /// <paramref name="lastSentNoLaterThan"/>; it then records <paramref name="sentAt"/> and moves the expiry to at
+    /// least <paramref name="expiresAtLeastAt"/>, so the link sent again can still be answered. Two requests at once
+    /// cannot both win, which is what keeps an address from receiving the same invitation over and over.
+    /// </summary>
+    /// <returns><c>true</c> when this call won the claim.</returns>
+    Task<bool> TryClaimResendAsync(
+        Guid invitationId,
+        DateTimeOffset sentAt,
+        DateTimeOffset lastSentNoLaterThan,
+        DateTimeOffset expiresAtLeastAt,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #4706: gives back a claim of <see cref="TryClaimResendAsync"/> whose email could not be sent, restoring the
+    /// previous values, so the organizer can try again at once. A claim taken since by someone else is left alone.
+    /// </summary>
+    Task ReleaseResendClaimAsync(
+        Guid invitationId,
+        DateTimeOffset sentAt,
+        DateTimeOffset? previousLastResentAt,
+        DateTimeOffset previousExpiresAt,
+        CancellationToken cancellationToken = default);
 }

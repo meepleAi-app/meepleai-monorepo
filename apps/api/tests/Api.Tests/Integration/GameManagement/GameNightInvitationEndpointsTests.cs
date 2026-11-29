@@ -31,16 +31,19 @@ namespace Api.Tests.Integration.GameManagement;
 /// </para>
 /// <para>
 /// Il doppio del servizio email vive quanto la classe, non quanto il test, perche' l'host e'
-/// costruito una volta. Qui e' innocuo: nessun test lo interroga (<c>grep _emailServiceMock</c>
-/// trova solo la dichiarazione, la configurazione e la registrazione), serve soltanto a non
-/// aprire una connessione SMTP. Se un domani un test ci facesse <c>Verify</c>, conterebbe anche
-/// le chiamate dei test precedenti.
+/// costruito una volta: un <c>Verify</c> conta anche le chiamate dei test precedenti della stessa
+/// classe. Questa classe non lo interroga, serve soltanto a non aprire una connessione SMTP.
+/// <see cref="GameNightGuestInvitationResendEndpointsTests"/> (#4706) si', e per questo conta solo
+/// le chiamate verso l'indirizzo, unico, di ciascun test; ogni classe ha la sua istanza della fixture.
 /// </para>
 /// </remarks>
 public sealed class GameNightInvitationHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "game_night_invite_e2e")
 {
     private readonly Mock<IGameNightEmailService> _emailServiceMock = new();
+
+    /// <summary>The email double, for the tests that count what was sent (#4706).</summary>
+    internal Mock<IGameNightEmailService> EmailService => _emailServiceMock;
 
     protected override Dictionary<string, string?>? ExtraConfiguration => new()
     {

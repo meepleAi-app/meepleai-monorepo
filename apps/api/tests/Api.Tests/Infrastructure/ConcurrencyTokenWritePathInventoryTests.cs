@@ -84,7 +84,6 @@ public sealed class ConcurrencyTokenWritePathInventoryTests
         new Dictionary<string, (WritePathTechnique, string)>(StringComparer.Ordinal)
         {
             ["AlertChannelEntity"] = (WritePathTechnique.OriginalValue, "AlertChannelRepository:78 — il pattern di riferimento"),
-            ["AppBudgetEntity"] = (WritePathTechnique.NoWritePath, "#4169 — AppBudget ritirato: nessun write-path, la tabella esce con la consegna contract"),
             ["GameNightEventEntity"] = (WritePathTechnique.OriginalValue, "GameNightEventRepository"),
             ["GameToolkitEntity"] = (WritePathTechnique.OriginalValue, "GameToolkitRepository (#3670 — qui il difetto è stato trovato)"),
             ["LiveGameSessionEntity"] = (WritePathTechnique.OriginalValue, "LiveSessionRepository (ADR-060)"),

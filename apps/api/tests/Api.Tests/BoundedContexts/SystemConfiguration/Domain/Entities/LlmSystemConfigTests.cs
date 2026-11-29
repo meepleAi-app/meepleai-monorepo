@@ -28,7 +28,6 @@ public sealed class LlmSystemConfigTests
         config.DegradeThresholdPercent.Should().Be(80);
         config.BackgroundQuotaPercent.Should().Be(30);
         config.EvaluationQuotaPercent.Should().Be(20);
-        config.FallbackChainJson.Should().Be("[\"Ollama\",\"OpenRouter\"]");
     }
 
     [Fact]
@@ -127,24 +126,5 @@ public sealed class LlmSystemConfigTests
     {
         var config = LlmSystemConfig.CreateDefault();
         ((Action)(() => config.UpdateBudgetPolicy(degrade, background, evaluation))).Should().Throw<ArgumentException>();
-    }
-
-    [Fact]
-    public void UpdateFallbackChain_ValidJson_UpdatesProperty()
-    {
-        var config = LlmSystemConfig.CreateDefault();
-        var newChain = "[\"OpenRouter\"]";
-
-        config.UpdateFallbackChain(newChain);
-
-        config.FallbackChainJson.Should().Be(newChain);
-    }
-
-    [Fact]
-    public void UpdateFallbackChain_NullJson_ThrowsArgumentNullException()
-    {
-        var config = LlmSystemConfig.CreateDefault();
-
-        ((Action)(() => config.UpdateFallbackChain(null!))).Should().Throw<ArgumentNullException>();
     }
 }

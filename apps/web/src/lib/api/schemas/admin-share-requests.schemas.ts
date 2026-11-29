@@ -78,8 +78,11 @@ export type DocumentPreviewDto = z.infer<typeof DocumentPreviewDtoSchema>;
 
 // Game Details DTO
 export const GameDetailsDtoSchema = z.object({
-  id: z.string().uuid(),
+  // #5098: a game id, and a seeded game's id is not an RFC 4122 UUID (see GameIdString)
+  id: GameIdString,
   title: z.string(),
+  // #5076: the review shows the proposed game's year
+  yearPublished: z.number().int().nullable(),
   description: z.string().nullable(),
   thumbnailUrl: z.string().nullable(),
   bggId: z.number().int().positive().nullable(),
@@ -143,6 +146,8 @@ export const AdminShareRequestDtoSchema = z.object({
   reviewingAdminId: z.string().uuid().nullable(),
   reviewingAdminName: z.string().nullable(),
   reviewStartedAt: z.string().datetime({ offset: true }).nullable(),
+  reviewLockExpiresAt: z.string().datetime({ offset: true }).nullable(),
+  canStartReview: z.boolean(),
 
   // For additional content
   targetSharedGameId: GameIdString.nullable(),
@@ -150,6 +155,15 @@ export const AdminShareRequestDtoSchema = z.object({
 });
 
 export type AdminShareRequestDto = z.infer<typeof AdminShareRequestDtoSchema>;
+
+// #5084: what a cover change proposes, next to the game's current cover. Presigned URLs; null on the local storage.
+export const CoverChangeDtoSchema = z.object({
+  proposedCoverUrl: z.string().nullable(),
+  currentCoverUrl: z.string().nullable(),
+  proposedFromPage: z.number().int().positive().nullable(),
+});
+
+export type CoverChangeDto = z.infer<typeof CoverChangeDtoSchema>;
 
 // Share Request Details DTO (for detail page)
 export const ShareRequestDetailsDtoSchema = z.object({
@@ -179,6 +193,9 @@ export const ShareRequestDetailsDtoSchema = z.object({
   // Timestamps
   createdAt: z.string().datetime({ offset: true }),
   resolvedAt: z.string().datetime({ offset: true }).nullable(),
+
+  // #5084: only for a cover change
+  coverChange: CoverChangeDtoSchema.nullable().optional(),
 });
 
 export type ShareRequestDetailsDto = z.infer<typeof ShareRequestDetailsDtoSchema>;
@@ -222,14 +239,42 @@ export type StartReviewResponse = z.infer<typeof StartReviewResponseSchema>;
 // Request/Command Schemas
 
 // Approve Request Data
+// Backend ApproveShareRequestRequest: { targetSharedGameId?, adminNotes? }. It refuses a NewGameProposal and a
+// CoverChange (409): those go through approve-game-proposal.
 export const ApproveRequestDataSchema = z.object({
-  modifiedTitle: z.string().min(1).max(255).optional(),
-  modifiedDescription: z.string().max(5000).optional(),
-  documentsToInclude: z.array(z.string().uuid()).optional(),
+  targetSharedGameId: GameIdString.optional(),
   adminNotes: z.string().max(2000).optional(),
 });
 
 export type ApproveRequestData = z.infer<typeof ApproveRequestDataSchema>;
+
+// #5076: approve-game-proposal. ApproveAsNew, ApproveAsVariant and MergeKnowledgeBase approve a NewGameProposal
+// (the last two on an existing shared game); UpdateCover approves a CoverChange.
+export const ProposalApprovalActionSchema = z.enum([
+  'ApproveAsNew',
+  'MergeKnowledgeBase',
+  'ApproveAsVariant',
+  'UpdateCover',
+]);
+
+export type ProposalApprovalAction = z.infer<typeof ProposalApprovalActionSchema>;
+
+export const ApproveGameProposalDataSchema = z.object({
+  approvalAction: ProposalApprovalActionSchema,
+  targetSharedGameId: GameIdString.nullable().optional(),
+  adminNotes: z.string().max(1000).optional(),
+});
+
+export type ApproveGameProposalData = z.infer<typeof ApproveGameProposalDataSchema>;
+
+export const ApproveShareRequestResponseSchema = z.object({
+  shareRequestId: z.string().uuid(),
+  status: ShareRequestStatusSchema,
+  targetSharedGameId: GameIdString.nullable(),
+  resolvedAt: z.string().datetime({ offset: true }),
+});
+
+export type ApproveShareRequestResponse = z.infer<typeof ApproveShareRequestResponseSchema>;
 
 // Reject Request Data
 export const RejectRequestDataSchema = z.object({

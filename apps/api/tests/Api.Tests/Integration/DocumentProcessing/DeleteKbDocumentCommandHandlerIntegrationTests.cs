@@ -1,3 +1,4 @@
+using Api.BoundedContexts.Administration.Application.Behaviors;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.External;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
@@ -13,10 +14,13 @@ using Api.Services;
 using Api.Services.Pdf;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -46,6 +50,7 @@ public sealed class DeleteKbDocumentCommandHandlerIntegrationTests : IAsyncLifet
     private IServiceProvider? _serviceProvider;
     private IMediator? _mediator;
     private readonly Mock<IHybridCacheService> _hybridCacheMock = new();
+    private readonly Mock<IBlobStorageService> _blobMock = new();
 
     private static CancellationToken TestCancellationToken => TestContext.Current.CancellationToken;
 
@@ -63,18 +68,27 @@ public sealed class DeleteKbDocumentCommandHandlerIntegrationTests : IAsyncLifet
         _databaseName = $"test_deletekbdoc_{Guid.NewGuid():N}";
         _isolatedDbConnectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
 
+        _blobMock.Setup(b => b.DeleteAsync(
+                It.IsAny<string>(), It.IsAny<BlobCategory>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _serviceProvider = BuildServices().BuildServiceProvider();
+        _dbContext = _serviceProvider.GetRequiredService<MeepleAiDbContext>();
+        _mediator = _serviceProvider.GetRequiredService<IMediator>();
+
+        await TestMigrationHelper.MigrateWithRetryAsync(_dbContext, TestCancellationToken);
+        await SeedBaseEntitiesAsync();
+    }
+
+    private ServiceCollection BuildServices()
+    {
         var services = IntegrationServiceCollectionBuilder.CreateBase(_isolatedDbConnectionString);
 
         // Override the mocked IAgentDefinitionRepository with the real one so the handler
         // can actually load and update consuming agents.
         services.AddScoped<IAgentDefinitionRepository, AgentDefinitionRepository>();
 
-        // Blob storage — best-effort, mock so physical delete doesn't fail tests
-        var blobMock = new Mock<IBlobStorageService>();
-        blobMock.Setup(b => b.DeleteAsync(
-                It.IsAny<string>(), It.IsAny<BlobCategory>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(true);
-        services.AddSingleton<IBlobStorageService>(blobMock.Object);
+        // Blob storage — best-effort, mock so physical delete doesn't fail tests (default set once, in InitializeAsync)
+        services.AddSingleton<IBlobStorageService>(_blobMock.Object);
 
         // Cache invalidation — best-effort, mock
         var cacheMock = new Mock<IAiResponseCacheService>();
@@ -97,12 +111,24 @@ public sealed class DeleteKbDocumentCommandHandlerIntegrationTests : IAsyncLifet
             .Returns(Task.CompletedTask);
         services.AddScoped<IVectorStoreAdapter>(_ => vectorStoreMock.Object);
 
-        _serviceProvider = services.BuildServiceProvider();
-        _dbContext = _serviceProvider.GetRequiredService<MeepleAiDbContext>();
-        _mediator = _serviceProvider.GetRequiredService<IMediator>();
+        return services;
+    }
 
-        await TestMigrationHelper.MigrateWithRetryAsync(_dbContext, TestCancellationToken);
-        await SeedBaseEntitiesAsync();
+    /// <summary>
+    /// The services above with <see cref="AuditLoggingBehavior{TRequest,TResponse}"/>, as in the app: the command is
+    /// [AtomicAudit], so the handler runs inside a transaction that commits only after the audit row (#5093).
+    /// </summary>
+    private ServiceProvider BuildAtomicProvider(AuditService? auditOverride = null)
+    {
+        var services = BuildServices();
+        services.AddSingleton(Mock.Of<IHttpContextAccessor>());
+        services.AddTransient(typeof(IPipelineBehavior<,>), typeof(AuditLoggingBehavior<,>));
+        if (auditOverride is not null)
+        {
+            services.Replace(ServiceDescriptor.Scoped<AuditService>(_ => auditOverride));
+        }
+
+        return services.BuildServiceProvider();
     }
 
     public async ValueTask DisposeAsync()
@@ -190,6 +216,85 @@ public sealed class DeleteKbDocumentCommandHandlerIntegrationTests : IAsyncLifet
             c => c.RemoveByTagAsync("user-docs", It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>#5091: il pdfId faceva da fileId, che è casuale (#2671): il PDF restava nello storage.</summary>
+    [Fact]
+    [Trait("Issue", "5091")]
+    public async Task Handle_DeletesTheBlobUnderTheKeyItsFilePathRecords()
+    {
+        const string storedFileId = "f1e3d5c7b9a04f2e6d8c0b2a4f6e8d0c";
+        var resourceKey = $"shared-game-{TestSharedGameId}";
+        var pdfId = await SeedIndexedDocWithAgentsAsync(
+            agentCount: 0, filePath: $"pdfs/{resourceKey}/{storedFileId}_rules.pdf");
+
+        await _mediator!.Send(new DeleteKbDocumentCommand(pdfId), TestCancellationToken);
+
+        _blobMock.Verify(
+            b => b.DeleteAsync(storedFileId, BlobCategory.Pdf, resourceKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // #5093: il comando è [AtomicAudit], e il behavior fa il commit solo dopo la riga d'audit. Copertina e file
+    // aspettano quel commit: prima partivano dentro la transazione, e un commit fallito riportava la riga senza di loro.
+    [Fact]
+    public async Task Handle_InTheAtomicAudit_DeletesCoverAndFileOnlyOnceTheDeletionIsCommitted()
+    {
+        var pdfId = await SeedIndexedDocWithAgentsAsync(
+            agentCount: 0, filePath: $"pdfs/shared-game-{TestSharedGameId}/0a1b2c3d4e5f60718293a4b5c6d7e8f9_rules.pdf");
+        await SetCoverAsync(pdfId);
+        var seenByAnotherConnection = new List<string>();
+        void RecordWhetherTheRowIsGone(string delete)
+        {
+            using var scope = _serviceProvider!.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var gone = !db.PdfDocuments.AsNoTracking().Any(p => p.Id == pdfId);
+            seenByAnotherConnection.Add($"{delete}: {(gone ? "committed" : "still there")}");
+        }
+        _blobMock.Setup(b => b.DeleteAsync(
+                It.IsAny<string>(), BlobCategory.Pdf, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback(() => RecordWhetherTheRowIsGone("file"))
+            .ReturnsAsync(true);
+        _blobMock.Setup(b => b.DeleteRawKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Callback(() => RecordWhetherTheRowIsGone("cover"))
+            .ReturnsAsync(true);
+        await using var atomic = BuildAtomicProvider();
+
+        await atomic.GetRequiredService<IMediator>().Send(new DeleteKbDocumentCommand(pdfId), TestCancellationToken);
+
+        // Another connection sees the row gone only after the commit: both deletes waited for it.
+        seenByAnotherConnection.Should().Equal("cover: committed", "file: committed");
+        // Publishing the event writes its audit row (DomainEventAuditHandler). Run in the caller's scope, whose context
+        // still held the closed transaction, that write failed and was swallowed.
+        _dbContext!.ChangeTracker.Clear();
+        var payloads = await _dbContext.AuditOutbox.AsNoTracking().Select(r => r.PayloadJson).ToListAsync(TestCancellationToken);
+        payloads.Should().Contain(p => p.Contains("DomainEvent.PdfDeletedDomainEvent"),
+            "the event's audit row is written after the commit, in the work's own scope");
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheAuditWriteFails_KeepsTheRowTheCoverAndTheFile()
+    {
+        var pdfId = await SeedIndexedDocWithAgentsAsync(
+            agentCount: 0, filePath: $"pdfs/shared-game-{TestSharedGameId}/0a1b2c3d4e5f60718293a4b5c6d7e8f9_rules.pdf");
+        await SetCoverAsync(pdfId);
+        await using var atomic = BuildAtomicProvider(new ThrowingAuditService());
+
+        var act = () => atomic.GetRequiredService<IMediator>().Send(new DeleteKbDocumentCommand(pdfId), TestCancellationToken);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+        _dbContext!.ChangeTracker.Clear();
+        (await _dbContext.PdfDocuments.AsNoTracking().AnyAsync(p => p.Id == pdfId, TestCancellationToken))
+            .Should().BeTrue("the transaction rolled back");
+        _blobMock.Verify(b => b.DeleteAsync(
+            It.IsAny<string>(), It.IsAny<BlobCategory>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _blobMock.Verify(b => b.DeleteRawKeyAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private async Task SetCoverAsync(Guid pdfId)
+    {
+        await _dbContext!.PdfDocuments
+            .Where(p => p.Id == pdfId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.CoverR2Key, $"covers/pdf/{pdfId:N}"), TestCancellationToken);
+    }
+
     /// <summary>Un documento che non c'è non ha un elenco da invalidare.</summary>
     [Fact]
     public async Task Handle_WhenTheDocIsMissing_InvalidatesNothing()
@@ -236,7 +341,7 @@ public sealed class DeleteKbDocumentCommandHandlerIntegrationTests : IAsyncLifet
     /// AgentDefinitions that list the document in their KbCardIds.
     /// Returns the new PdfDocument id.
     /// </summary>
-    private async Task<Guid> SeedIndexedDocWithAgentsAsync(int agentCount)
+    private async Task<Guid> SeedIndexedDocWithAgentsAsync(int agentCount, string? filePath = null)
     {
         var pdfId = Guid.NewGuid();
 
@@ -247,7 +352,7 @@ public sealed class DeleteKbDocumentCommandHandlerIntegrationTests : IAsyncLifet
             SharedGameId = TestSharedGameId,
             UploadedByUserId = TestUserId,
             FileName = $"test-{pdfId:N}.pdf",
-            FilePath = $"/test/{pdfId:N}.pdf",
+            FilePath = filePath ?? $"/test/{pdfId:N}.pdf",
             FileSizeBytes = 2048,
             ProcessingState = "Ready",
             UploadedAt = DateTime.UtcNow,

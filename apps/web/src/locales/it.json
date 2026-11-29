@@ -116,6 +116,11 @@
     "login": {
       "emailLabel": "Email",
       "emailPlaceholder": "tu@esempio.com",
+      "errors": {
+        "invalidCredentials": "Email o password non corretti.",
+        "accountLocked": "Troppi tentativi non riusciti: l'account è bloccato per qualche minuto. Riprova più tardi.",
+        "accountUnavailable": "Questo account non è attivo. Se pensi sia un errore, contatta l'assistenza."
+      },
       "forgotPassword": "Password dimenticata?",
       "genericError": "Accesso fallito. Riprova.",
       "loadingMessage": "Caricamento...",
@@ -773,6 +778,19 @@
     "editGame": "Modifica Gioco",
     "editDescription": "Aggiorna i dettagli di \"{title}\".",
     "deleteGame": "Elimina Gioco",
+    "cardActions": "Azioni per «{title}»",
+    "actionEdit": "Modifica",
+    "actionPropose": "Proponi al catalogo",
+    "actionDelete": "Elimina",
+    "descriptionNeededByProposal": "Il gioco ha una proposta al catalogo aperta: ritirala prima di togliere la descrizione.",
+    "deleteBlockedByProposal": "Il gioco ha una proposta al catalogo aperta: ritirala per poterlo eliminare.",
+    "withdrawProposal": "Ritira la proposta",
+    "withdrawingProposal": "Ritiro in corso...",
+    "proposalWithdrawn": "Proposta ritirata.",
+    "proposalInReview": "Un admin sta rivedendo la proposta: potrai ritirarla dopo la decisione.",
+    "withdrawFailed": "Non è stato possibile ritirare la proposta. Riprova.",
+    "deleteFailed": "Non è stato possibile eliminare il gioco. Riprova.",
+    "saveFailed": "Non è stato possibile salvare le modifiche. Riprova.",
     "deleteConfirm": "Sei sicuro di voler eliminare \"{title}\"? Verranno eliminati per sempre anche le chat e i documenti caricati per questo gioco. Questa azione non può essere annullata.",
     "deleting": "Eliminazione...",
     "saving": "Salvataggio...",
@@ -1771,6 +1789,12 @@
       }
     },
     "games": {
+      "catalog": {
+        "error": "Impossibile caricare il catalogo.",
+        "loading": "Caricamento del catalogo…",
+        "noResults": "Nessun gioco trovato per «{query}».",
+        "searchPlaceholder": "Cerca un gioco…"
+      },
       "library": {
         "metadata": {
           "title": "I miei giochi — MeepleAI",
@@ -2445,8 +2469,7 @@
         "subtitle": "Esplora giochi, agenti, toolkit, KB e contributor. Filtra per entità o cerca tra il catalogo."
       },
       "search": {
-        "placeholder": "Cerca giochi, agenti, toolkit…",
-        "disabledTooltip": "Ricerca non ancora disponibile"
+        "placeholder": "Cerca un gioco nel catalogo…"
       },
       "filters": {
         "ariaLabel": "Filtra per entità",
@@ -3473,6 +3496,9 @@
         "meta": "{sessions, plural, =1 {1 sessione} other {# sessioni}} · {wins, plural, =1 {1 vittoria} other {# vittorie}}",
         "rankAriaLabel": "Posizione {rank}"
       },
+      "results": {
+        "heading": "Giochi del catalogo"
+      },
       "states": {
         "emptySearch": {
           "title": "Nessun gioco trovato",
@@ -3639,6 +3665,10 @@
         "title": "Sessione live — MeepleAI",
         "description": "Sessione di gioco in tempo reale."
       },
+      "nightStillOpen": {
+        "message": "La partita è conclusa, ma la serata la segna ancora in corso.",
+        "cta": "Completa la partita dalla serata"
+      },
       "topBar": {
         "sessionTitleAriaLabel": "Sessione: {name}",
         "turnLabel": "{count, plural, =0 {Inizio} =1 {Turno 1/{total}} other {Turno #/{total}}}",
@@ -3650,6 +3680,8 @@
         "startCta": "Avvia partita",
         "startErrorToast": "Impossibile avviare la partita. Riprova.",
         "startNeedsPlayerToast": "Aggiungi almeno un giocatore per avviare la partita.",
+        "pauseErrorToast": "Impossibile mettere in pausa la partita. Riprova.",
+        "resumeErrorToast": "Impossibile riprendere la partita. Riprova.",
         "pauseCta": "Pausa",
         "resumeCta": "Riprendi",
         "endgameCta": "Termina sessione",
@@ -4618,7 +4650,8 @@
         "kickGuest": "Rimuovi",
         "publishedToast": "Inviti inviati",
         "publishedToastDescription": "Gli invitati riceveranno una notifica.",
-        "cancelledToast": "Serata annullata"
+        "cancelledToast": "Serata annullata",
+        "cancelBlockedByLiveGame": "C’è una partita in corso: terminala prima di annullare la serata."
       },
       "bystander": {
         "privateTitle": "Serata privata",

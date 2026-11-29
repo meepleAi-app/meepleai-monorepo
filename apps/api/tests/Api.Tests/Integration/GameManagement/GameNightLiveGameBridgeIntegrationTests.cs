@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Api.BoundedContexts.GameManagement.Application.Commands.GameNights;
 using Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
+using Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 using Api.BoundedContexts.GameManagement.Application.EventHandlers;
 using Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 using Api.BoundedContexts.GameManagement.Domain.Entities;
@@ -18,6 +19,7 @@ using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Configurations.GameManagement;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Middleware.Exceptions;
@@ -316,6 +318,8 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         var live = await scope.ServiceProvider.GetRequiredService<ILiveSessionRepository>()
             .GetByIdAsync(first.LiveSessionId!.Value);
         live!.Players.Select(p => p.UserId).Should().BeEquivalentTo(new Guid?[] { organizer, friend });
+        // #4780: the go-live copies the tracking names, and the tracking session named its owner «Owner».
+        live.Players.Select(p => p.DisplayName).Should().BeEquivalentTo(new[] { "Marta Organizzatrice", "Luca Amico" });
         live.Host!.UserId.Should().Be(organizer);
         live.Status.Should().Be(LiveSessionStatus.InProgress, "going live hands over a game that can be played");
     }
@@ -427,6 +431,116 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         link.WinnerId.Should().BeNull("two players share first place: nobody is recorded as the winner");
         (await db.SessionTrackingSessions.AsNoTracking().SingleAsync(s => s.Id == started.SessionId))
             .FinalizedAt.Should().NotBeNull();
+    }
+
+    /// <summary>
+    /// #4780 — the finalize never wrote the ranks on the tracking participants («known limitation»), and three readers
+    /// read that column: the history's winner (<c>FinalRank == 1</c>), the night recap's leaderboard and the export.
+    /// When the game ends from the live, the participants now keep the live ranks.
+    /// </summary>
+    [Fact(DisplayName = "Completing the live game keeps its ranks on the tracking participants, and the history names the winner")]
+    [Trait("Issue", "4780")]
+    public async Task CompletingTheLiveGame_KeepsTheLiveRanks_OnTheTrackingParticipants()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var liveId = started.LiveSessionId!.Value;
+        await RecordScoresAsync(liveId, (organizer, 3), (friend, 9), (_secondFriend, 1));
+
+        await SendAsync(new CompleteLiveSessionCommand(liveId));
+        await SendAsync(new CompleteNightLinkForLiveSessionCommand(liveId));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.ToDictionary(p => p.UserId!.Value, p => p.FinalRank).Should().BeEquivalentTo(
+            new Dictionary<Guid, int?> { [friend] = 1, [organizer] = 2, [_secondFriend] = 3 },
+            "the ranks the live game's scores decided");
+
+        var history = await SendAsync(new Api.BoundedContexts.SessionTracking.Application.Queries.GetSessionHistoryQuery(
+            organizer, GameId: null, Limit: 10, Offset: 0));
+        history.Single(h => h.Id == started.SessionId).WinnerName.Should()
+            .Be(participants.Single(p => p.UserId == friend).DisplayName);
+    }
+
+    /// <summary>
+    /// #4780 — a tie at the top is a competition ranking, 1, 1, 3, and gives no winner: not on the night's link, and
+    /// not in the history, which named whichever of the two it found first.
+    /// </summary>
+    [Fact(DisplayName = "A tie at the top keeps 1, 1, 3 on the tracking participants, and the history names no winner")]
+    [Trait("Issue", "4780")]
+    public async Task CompletingTheLiveGame_WithATie_KeepsTheSharedRank_AndNamesNoWinner()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var liveId = started.LiveSessionId!.Value;
+        await RecordScoresAsync(liveId, (organizer, 5), (friend, 5), (_secondFriend, 1));
+
+        await SendAsync(new CompleteLiveSessionCommand(liveId));
+        await SendAsync(new CompleteNightLinkForLiveSessionCommand(liveId));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.ToDictionary(p => p.UserId!.Value, p => p.FinalRank).Should().BeEquivalentTo(
+            new Dictionary<Guid, int?> { [organizer] = 1, [friend] = 1, [_secondFriend] = 3 });
+
+        var history = await SendAsync(new Api.BoundedContexts.SessionTracking.Application.Queries.GetSessionHistoryQuery(
+            organizer, GameId: null, Limit: 10, Offset: 0));
+        history.Single(h => h.Id == started.SessionId).WinnerName.Should().BeNull("two players share first place");
+
+        // The finalize's own record of the winner — the diary, and the event built from the same value — names none
+        // either: «the first rank-1 participant found» picked one of the two.
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var finalized = await scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>().SessionEvents.AsNoTracking()
+            .SingleAsync(e => e.SessionId == started.SessionId && e.EventType == "session_finalized");
+        // Parsed, not matched as text: jsonb gives the payload back in its own formatting.
+        using var payload = System.Text.Json.JsonDocument.Parse(finalized.Payload);
+        payload.RootElement.GetProperty("winnerId").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null);
+    }
+
+    /// <summary>
+    /// #4780 — completing from the night with a chosen winner (no live ranks) keeps the ranks it always built: the
+    /// winner 1, the others in join order. They used not to be written at all.
+    /// </summary>
+    [Fact(DisplayName = "Completing from the night with a winner writes the winner as rank 1 on the tracking participants")]
+    [Trait("Issue", "4780")]
+    public async Task CompletingTheGameFromTheNight_WritesTheWinnersRank()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var friendParticipant = (await TrackingParticipantsAsync(started.SessionId)).Single(p => p.UserId == friend);
+
+        await SendAsync(new CompleteGameNightSessionCommand(nightId, friendParticipant.Id, organizer));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.Single(p => p.UserId == friend).FinalRank.Should().Be(1);
+        participants.Where(p => p.UserId != friend).Select(p => p.FinalRank).Should().BeEquivalentTo(new int?[] { 2, 3 });
+    }
+
+    /// <summary>
+    /// #5189 — the night's winner reaches the top contributors as the account who won. <c>WinnerId</c> is a tracking
+    /// participant's id, and the leaderboard grouped it as a user id: no night win ever counted. On Postgres, so the
+    /// participant join is the SQL the leaderboard runs.
+    /// </summary>
+    [Fact(DisplayName = "A night's winner reaches the top contributors, as the account who won")]
+    [Trait("Issue", "5189")]
+    public async Task CompletingTheGameFromTheNight_TheWinnerReachesTheTopContributors()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var friendParticipant = (await TrackingParticipantsAsync(started.SessionId)).Single(p => p.UserId == friend);
+
+        await SendAsync(new CompleteGameNightSessionCommand(nightId, friendParticipant.Id, organizer));
+
+        var top = await SendAsync(new Api.BoundedContexts.SharedGameCatalog.Application.Queries.GetTopContributors.GetTopContributorsQuery());
+        top.Should().ContainSingle(c => c.UserId == friend).Which.TotalWins.Should().Be(1);
+        top.Where(c => c.UserId != friend).Should().OnlyContain(c => c.TotalWins == 0, "only the winner won");
+    }
+
+    private async Task<List<Api.Infrastructure.Entities.SessionTracking.ParticipantEntity>> TrackingParticipantsAsync(Guid sessionId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>().SessionTrackingParticipants
+            .AsNoTracking()
+            .Where(p => p.SessionId == sessionId)
+            .ToListAsync();
     }
 
     [Fact(DisplayName = "Completing the game from the night with a winner works for three players (ranks must be 1..N)")]
@@ -621,10 +735,348 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
 
         live.GetPlayer(live.TurnOrder[0])!.DisplayName.Should().Be("Organizzatore");
         seated.Should().BeEquivalentTo(new[] { "Organizzatore", "Giocatore", "Anna Amica" });
-        // The tracking Session names its own creator «Owner» whatever the roster says (Session.Create): not ours
-        // to change here, and not an address.
-        tracked.Should().Contain(new[] { "Giocatore", "Anna Amica" });
+        // #4780: the tracking Session's owner sits under the roster's name too — it was «Owner» whatever it got.
+        tracked.Should().BeEquivalentTo(new[] { "Organizzatore", "Giocatore", "Anna Amica" });
         seated.Concat(tracked).Should().OnlyContain(name => !name.Contains('@') && !name.Contains("bridge-"));
+    }
+
+    /// <summary>
+    /// #4780 PR 4 — an invitee who accepted an email invitation while logged in sits at the night (#4759, the same rule
+    /// as the lists and the detail), but no RSVP row is written on that path, and «Avvia» read only the RSVPs: they were
+    /// left out of the roster. A link forwarded to another account, and a decline, seat nobody.
+    /// </summary>
+    [Fact(DisplayName = "Starting a game seats the invitees who accepted an email invitation with their own account")]
+    [Trait("Issue", "4780")]
+    public async Task Start_SeatsTheEmailInviteesWhoAcceptedWithTheirOwnAccount()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        Guid emailGuest, forwardedTo, declined;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            emailGuest = SeedUser(db, "Paolo Ospite");
+            forwardedTo = SeedUser(db, "Chi Ha Il Link");
+            declined = SeedUser(db, "Rita Rinuncia");
+            db.GameNightInvitations.Add(EmailInvitation(nightId, $"bridge-{emailGuest:N}@test.local", emailGuest, "Accepted", organizer));
+            db.GameNightInvitations.Add(EmailInvitation(nightId, "someone-else@test.local", forwardedTo, "Accepted", organizer));
+            db.GameNightInvitations.Add(EmailInvitation(nightId, $"bridge-{declined:N}@test.local", declined, "Declined", organizer));
+            await db.SaveChangesAsync();
+        }
+
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var live = await verify.ServiceProvider.GetRequiredService<ILiveSessionRepository>()
+            .GetByIdAsync(started.LiveSessionId!.Value);
+        live!.Players.Select(p => p.UserId).Should().BeEquivalentTo(
+            new Guid?[] { organizer, friend, _secondFriend, emailGuest },
+            "the email invitee who accepted with their own account sits; the forwarded link and the decline do not");
+        var tracked = await verify.ServiceProvider.GetRequiredService<MeepleAiDbContext>().SessionTrackingParticipants
+            .AsNoTracking()
+            .Where(p => p.SessionId == started.SessionId)
+            .ToListAsync();
+        tracked.Should().ContainSingle(p => p.UserId == emailGuest).Which.DisplayName.Should().Be("Paolo Ospite");
+    }
+
+    private static GameNightInvitationEntity EmailInvitation(
+        Guid nightId, string email, Guid respondedBy, string status, Guid createdBy)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new GameNightInvitationEntity
+        {
+            Id = Guid.NewGuid(),
+            Token = Guid.NewGuid().ToString("N"),
+            GameNightId = nightId,
+            Email = email,
+            Status = status,
+            RespondedByUserId = respondedBy,
+            RespondedAt = now,
+            ExpiresAt = now.AddDays(7),
+            CreatedAt = now,
+            CreatedBy = createdBy,
+        };
+    }
+
+    /// <summary>
+    /// #4780 PR 4 — who accepted an email invitation without an account takes part in the night, but «Avvia» has no
+    /// account to seat: the organizer reads who will be missing from the table, next to «Avvia». The name is free text
+    /// typed by someone not logged in, so it goes through the roster's filter: an address becomes the neutral name.
+    /// Nobody but the organizer sees the list.
+    /// </summary>
+    [Fact(DisplayName = "The organizer reads who accepted an email invitation without an account; nobody else does")]
+    [Trait("Issue", "4780")]
+    public async Task TheLiveNight_ListsTheGuestsWhoAcceptedWithoutAnAccount_ToTheOrganizerOnly()
+    {
+        var (organizer, friend, _, nightId) = await SeedNightWithAcceptedFriendAsync();
+        GameNightInvitationEntity zia, nonno;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            db.GameNightInvitations.Add(zia = GuestInvitation(nightId, "zia@example.com", "Zia Pina", "Accepted", organizer, minutesAgo: 20));
+            db.GameNightInvitations.Add(nonno = GuestInvitation(nightId, "nonno@example.com", "nonno@example.com", "Accepted", organizer, minutesAgo: 10));
+            db.GameNightInvitations.Add(GuestInvitation(nightId, "no@example.com", "Chi Non Viene", "Declined", organizer, minutesAgo: 5));
+            db.GameNightInvitations.Add(GuestInvitation(nightId, "forse@example.com", null, "Pending", organizer, minutesAgo: 1));
+            await db.SaveChangesAsync();
+        }
+
+        var forOrganizer = await SendAsync(new GetGameNightLiveQuery(nightId, organizer));
+        var forFriend = await SendAsync(new GetGameNightLiveQuery(nightId, friend));
+
+        forOrganizer.AcceptedGuestsWithoutAccount.Should().Equal(
+            new[] { new GameNightGuestWithoutAccountDto(zia.Id, "Zia Pina"), new GameNightGuestWithoutAccountDto(nonno.Id, "Giocatore") },
+            "in the order they answered; an address typed as a name is never shown, and a decline or a pending invitation is not listed");
+        forFriend.AcceptedGuestsWithoutAccount.Should().BeEmpty("the list is the organizer's");
+    }
+
+    private static GameNightInvitationEntity GuestInvitation(
+        Guid nightId, string email, string? respondedByName, string status, Guid createdBy, int minutesAgo)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return new GameNightInvitationEntity
+        {
+            Id = Guid.NewGuid(),
+            Token = Guid.NewGuid().ToString("N"),
+            GameNightId = nightId,
+            Email = email,
+            Status = status,
+            RespondedByUserId = null,
+            RespondedByName = respondedByName,
+            RespondedAt = status == "Pending" ? null : now.AddMinutes(-minutesAgo),
+            ExpiresAt = now.AddDays(7),
+            CreatedAt = now.AddHours(-1),
+            CreatedBy = createdBy,
+        };
+    }
+
+    /// <summary>
+    /// #4780 PR 4 — the organizer ticks, among who accepted an email invitation without an account, the guests who sit.
+    /// Nobody is seated on their own; the names are the typed ones through the roster's filter, made unique by the live
+    /// game's rule, and the two rosters agree. An id that is not this night's accepted invitation without an account —
+    /// a decline, an invitation answered by an account, another night's — seats nobody.
+    /// </summary>
+    [Fact(DisplayName = "Starting a game seats the guests the organizer chose, with the same names in both rosters")]
+    [Trait("Issue", "4780")]
+    public async Task Start_SeatsTheGuestsTheOrganizerChose_WithTheSameNamesInBothRosters()
+    {
+        var (organizer, _, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        GameNightInvitationEntity zia, nonno, nipote, declined, withAccount, otherNights;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var otherNight = Guid.NewGuid();
+            db.GameNightEvents.Add(NightEntity(otherNight, organizer, gameId, DateTimeOffset.UtcNow));
+            var someone = SeedUser(db, "Chi Ha Il Link");
+            db.GameNightInvitations.Add(zia = GuestInvitation(nightId, "zia@example.com", "Zia Pina", "Accepted", organizer, minutesAgo: 20));
+            db.GameNightInvitations.Add(nonno = GuestInvitation(nightId, "nonno@example.com", "nonno@example.com", "Accepted", organizer, minutesAgo: 10));
+            db.GameNightInvitations.Add(nipote = GuestInvitation(nightId, "nipote@example.com", null, "Accepted", organizer, minutesAgo: 5));
+            db.GameNightInvitations.Add(GuestInvitation(nightId, "altro@example.com", "Non Scelto", "Accepted", organizer, minutesAgo: 4));
+            db.GameNightInvitations.Add(declined = GuestInvitation(nightId, "no@example.com", "Chi Non Viene", "Declined", organizer, minutesAgo: 3));
+            db.GameNightInvitations.Add(withAccount = GuestInvitation(nightId, "inoltrato@example.com", "Con Account", "Accepted", organizer, minutesAgo: 2));
+            withAccount.RespondedByUserId = someone;
+            db.GameNightInvitations.Add(otherNights = GuestInvitation(otherNight, "altra@example.com", "Altra Serata", "Accepted", organizer, minutesAgo: 1));
+            await db.SaveChangesAsync();
+        }
+
+        var started = await SendAsync(new StartGameNightSessionCommand(
+            nightId, gameId, "Catan", organizer,
+            GuestInvitationIds: new[] { nipote.Id, declined.Id, withAccount.Id, otherNights.Id, nonno.Id, zia.Id }));
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var live = await verify.ServiceProvider.GetRequiredService<ILiveSessionRepository>()
+            .GetByIdAsync(started.LiveSessionId!.Value);
+        var trackedGuests = (await TrackingParticipantsAsync(started.SessionId))
+            .Where(p => p.UserId is null)
+            .OrderBy(p => p.JoinOrder)
+            .Select(p => p.DisplayName)
+            .ToList();
+        trackedGuests.Should().Equal(
+            new[] { "Zia Pina", "Giocatore", "Giocatore (2)" },
+            "the chosen ones in the order they answered; an address typed as a name, or none, is the neutral name, made unique");
+        live!.Players.Where(p => p.UserId is null).Select(p => p.DisplayName).Should().BeEquivalentTo(
+            trackedGuests, "a guest is found again by name when the game closes");
+    }
+
+    /// <summary>
+    /// #4780 PR 4 — a seated guest plays and is ranked like everyone, also when two guests were both left with the neutral
+    /// name; but the winner of a night is a player with an account (decision of 2026-11-25), so a guest's first place
+    /// names no winner.
+    /// </summary>
+    [Fact(DisplayName = "Completing the live game ranks every guest, two with the same name too, and a guest first names no winner")]
+    [Trait("Issue", "4780")]
+    public async Task CompletingTheLiveGame_RanksEveryGuest_AndAGuestFirstNamesNoWinner()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        GameNightInvitationEntity nonno, nipote;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            db.GameNightInvitations.Add(nonno = GuestInvitation(nightId, "nonno@example.com", "nonno@example.com", "Accepted", organizer, minutesAgo: 10));
+            db.GameNightInvitations.Add(nipote = GuestInvitation(nightId, "nipote@example.com", null, "Accepted", organizer, minutesAgo: 5));
+            await db.SaveChangesAsync();
+        }
+
+        var started = await SendAsync(new StartGameNightSessionCommand(
+            nightId, gameId, "Catan", organizer, GuestInvitationIds: new[] { nonno.Id, nipote.Id }));
+        var liveId = started.LiveSessionId!.Value;
+        await RecordScoresByNameAsync(liveId, ("Giocatore (2)", 10), ("Giocatore", 5));
+        await RecordScoresAsync(liveId, (organizer, 7), (friend, 3), (_secondFriend, 1));
+
+        await SendAsync(new CompleteLiveSessionCommand(liveId));
+        await SendAsync(new CompleteNightLinkForLiveSessionCommand(liveId));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.ToDictionary(p => p.DisplayName, p => p.FinalRank).Should().Contain(new Dictionary<string, int?>
+        {
+            ["Giocatore (2)"] = 1,
+            ["Giocatore"] = 3,
+        });
+        participants.Where(p => p.UserId.HasValue).ToDictionary(p => p.UserId!.Value, p => p.FinalRank).Should().BeEquivalentTo(
+            new Dictionary<Guid, int?> { [organizer] = 2, [friend] = 4, [_secondFriend] = 5 },
+            "the ranks the live game's scores decided, a guest's included");
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var link = await verify.ServiceProvider.GetRequiredService<MeepleAiDbContext>().GameNightSessions.AsNoTracking()
+            .SingleAsync(s => s.SessionId == started.SessionId);
+        link.WinnerId.Should().BeNull("a guest came first, and the winner of a night is a player with an account");
+    }
+
+    /// <summary>
+    /// #4780 PR 4 — the same rule on the hand-picked close: a guest is not a winner candidate, and a guest's id sent as
+    /// the winner is refused, leaving the game open.
+    /// </summary>
+    [Fact(DisplayName = "Completing from the night: a guest is not a winner candidate, and a guest sent as the winner is refused")]
+    [Trait("Issue", "4780")]
+    public async Task CompletingTheGameFromTheNight_AGuestIsNotAWinnerCandidate_AndIsRefusedAsTheWinner()
+    {
+        var (organizer, _, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        GameNightInvitationEntity zia;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            db.GameNightInvitations.Add(zia = GuestInvitation(nightId, "zia@example.com", "Zia Pina", "Accepted", organizer, minutesAgo: 20));
+            await db.SaveChangesAsync();
+        }
+
+        var started = await SendAsync(new StartGameNightSessionCommand(
+            nightId, gameId, "Catan", organizer, GuestInvitationIds: new[] { zia.Id }));
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        var guest = participants.Single(p => p.UserId is null);
+
+        var night = await SendAsync(new GetGameNightLiveQuery(nightId, organizer));
+        night.CurrentSessionRoster.Select(m => m.ParticipantId).Should().BeEquivalentTo(
+            participants.Where(p => p.UserId.HasValue).Select(p => p.Id),
+            "the candidates are the players with an account");
+
+        var completeWithTheGuest = () => SendAsync(new CompleteGameNightSessionCommand(nightId, guest.Id, organizer));
+        await completeWithTheGuest.Should().ThrowAsync<ConflictException>();
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var link = await verify.ServiceProvider.GetRequiredService<MeepleAiDbContext>().GameNightSessions.AsNoTracking()
+            .SingleAsync(s => s.SessionId == started.SessionId);
+        link.Status.Should().Be(nameof(GameNightSessionStatus.InProgress), "the refused close leaves the game open");
+        link.WinnerId.Should().BeNull();
+    }
+
+    /// <summary>
+    /// #5190 — a guest added at the table joins the tracking session, under the same name (trimmed, as the record keeps
+    /// it), so the close ranks them: left out, they had no rank, and everyone after them moved up one — the second
+    /// was saved first. A guest first still names no winner.
+    /// </summary>
+    [Fact(DisplayName = "A guest added from the live joins the tracking session, and the close ranks them")]
+    [Trait("Issue", "5190")]
+    public async Task AGuestAddedFromTheLive_JoinsTheTrackingSession_AndTheCloseRanksThem()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var liveId = started.LiveSessionId!.Value;
+
+        await SendAsync(new AddPlayerToLiveSessionCommand(
+            liveId, "  Zio Tom ", PlayerColor.Yellow, RequestedByUserId: organizer));
+
+        (await TrackingParticipantsAsync(started.SessionId)).Should()
+            .ContainSingle(p => p.UserId == null).Which.DisplayName.Should().Be("Zio Tom");
+
+        await RecordScoresByNameAsync(liveId, ("Zio Tom", 10));
+        await RecordScoresAsync(liveId, (organizer, 7), (friend, 3), (_secondFriend, 1));
+        await SendAsync(new CompleteLiveSessionCommand(liveId));
+        await SendAsync(new CompleteNightLinkForLiveSessionCommand(liveId));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.Single(p => p.UserId == null).FinalRank.Should().Be(1, "the guest scored most");
+        participants.Where(p => p.UserId.HasValue).ToDictionary(p => p.UserId!.Value, p => p.FinalRank).Should().BeEquivalentTo(
+            new Dictionary<Guid, int?> { [organizer] = 2, [friend] = 3, [_secondFriend] = 4 },
+            "nobody moves up a place for a player the record did not have");
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var link = await verify.ServiceProvider.GetRequiredService<MeepleAiDbContext>().GameNightSessions.AsNoTracking()
+            .SingleAsync(s => s.SessionId == started.SessionId);
+        link.WinnerId.Should().BeNull("a guest came first, and the winner of a night is a player with an account");
+    }
+
+    /// <summary>
+    /// #5190 — the same for an account added at the table: they join the record with their account, so they can win.
+    /// A spectator does not play, and stays out of it.
+    /// </summary>
+    [Fact(DisplayName = "An account added from the live joins the tracking session; a spectator does not")]
+    [Trait("Issue", "5190")]
+    public async Task AnAccountAddedFromTheLive_JoinsTheTrackingSession_ASpectatorDoesNot()
+    {
+        var (organizer, _, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        Guid latecomer, watcher;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            latecomer = SeedUser(db, "Arriva Tardi");
+            watcher = SeedUser(db, "Guarda Soltanto");
+            await db.SaveChangesAsync();
+        }
+
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var liveId = started.LiveSessionId!.Value;
+        await SendAsync(new AddPlayerToLiveSessionCommand(
+            liveId, "Arriva Tardi", PlayerColor.Yellow, UserId: latecomer, RequestedByUserId: organizer));
+        await SendAsync(new AddPlayerToLiveSessionCommand(
+            liveId, "Guarda Soltanto", PlayerColor.Purple, UserId: watcher, Role: PlayerRole.Spectator, RequestedByUserId: organizer));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.Should().ContainSingle(p => p.UserId == latecomer).Which.DisplayName.Should().Be("Arriva Tardi");
+        participants.Should().NotContain(p => p.UserId == watcher, "a spectator does not play");
+    }
+
+    private async Task RecordScoresByNameAsync(Guid liveId, params (string DisplayName, int Score)[] scores)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var live = await scope.ServiceProvider.GetRequiredService<ILiveSessionRepository>().GetByIdAsync(liveId);
+        foreach (var (displayName, score) in scores)
+        {
+            var player = live!.Players.Single(p => p.UserId is null && p.DisplayName == displayName);
+            await scope.ServiceProvider.GetRequiredService<IMediator>().Send(
+                new RecordLiveSessionScoreCommand(liveId, player.Id, 1, "points", score));
+        }
+    }
+
+    // ── Which link a start promotes (#4780) ──────────────────────────────────
+
+    // «Avvia» adds a link and then promoted it with StartCurrentSession, which takes the FIRST pending link
+    // by play order: on a night with a planned draft, the draft. The live game was created for the new tracking
+    // Session, so its link stayed Pending while the draft's link went InProgress with no live game behind it.
+    [Fact(DisplayName = "Starting a game on a night with a pending draft promotes the new game, not the draft")]
+    public async Task Start_OnANightWithAPendingDraft_PromotesTheNewLink_AndLeavesTheDraftPending()
+    {
+        var (organizer, friend, gameId) = await SeedUsersAndGameAsync();
+        var draftTrackingId = await CreateDraftTrackingSessionAsync(organizer, friend, gameId);
+        var nightId = await SeedNightWithPendingDraftAsync(organizer, gameId, draftTrackingId);
+
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+
+        (await LinkStatusAsync(started.SessionId)).Should().Be(
+            nameof(GameNightSessionStatus.InProgress), "the game just started is the one being played");
+        (await LinkStatusAsync(draftTrackingId)).Should().Be(
+            nameof(GameNightSessionStatus.Pending), "the planned draft was not started");
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        (await db.LiveGameSessions.AsNoTracking().SingleAsync(l => l.Id == started.LiveSessionId))
+            .TrackingSessionId.Should().Be(started.SessionId, "the live game belongs to the link that went InProgress");
     }
 
     // ── Concurrency ──────────────────────────────────────────────────────────
@@ -639,12 +1091,12 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
             AttemptAsync(() => SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer))));
 
         attempts.Count(a => a.Error is null).Should().Be(1, "only one of two concurrent starts may win");
-        // The loser is told «a game is already live» — or, in the narrow window where both pass the guard
-        // and the second's INSERT meets the unique index before the xmin check (a known gap: the start has
-        // no 23505 catch, tracked in #4780), a DbUpdateException. Never a second game.
+        // The loser is told «a game is already live», never a raw DbUpdateException and never a second game.
+        // Which check tells the two apart (xmin or the live-slot index) is up to the race: this test cannot pick
+        // it. The 23505 mapping itself (#4780) is pinned by a unit test of the start handler.
         attempts.Where(a => a.Error is not null).Select(a => a.Error)
             .Should().AllSatisfy(e => e.Should().Match<Exception>(x =>
-                x is MaxLiveSessionsExceededException || x is DbUpdateException || x is ConflictException));
+                x is MaxLiveSessionsExceededException || x is ConflictException));
         (await NightStateAsync(organizer, nightId)).Should().Be((Tracking: 1, Links: 1, Lives: 1));
     }
 
@@ -668,6 +1120,51 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         attempts.Where(a => a.Error is not null).Select(a => a.Error)
             .Should().AllSatisfy(e => e.Should().Match<Exception>(x =>
                 x is MaxLiveSessionsExceededException || x is DbUpdateException || x is ConflictException));
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        (await db.LiveGameSessions.AsNoTracking().CountAsync(l => l.TrackingSessionId == trackingSessionId)).Should().Be(1);
+    }
+
+    // ── One live game per tracking Session (#4780) ───────────────────────────
+
+    [Fact(DisplayName = "The database refuses a second live game for the same tracking Session")]
+    public async Task Database_RefusesASecondLiveGameForTheSameTrackingSession()
+    {
+        var (organizer, friend, gameId) = await SeedUsersAndGameAsync();
+        var trackingSessionId = await CreateDraftTrackingSessionAsync(organizer, friend, gameId);
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        db.LiveGameSessions.Add(LiveGameEntity(organizer, trackingSessionId));
+        await db.SaveChangesAsync();
+
+        db.LiveGameSessions.Add(LiveGameEntity(organizer, trackingSessionId));
+        var act = () => db.SaveChangesAsync();
+
+        var thrown = await act.Should().ThrowAsync<DbUpdateException>();
+        thrown.Which.InnerException.Should().BeOfType<Npgsql.PostgresException>()
+            .Which.ConstraintName.Should().Be(LiveGameSessionEntityConfiguration.TrackingSessionIdIndexName);
+    }
+
+    // The self-heal branch of go-live (a link already InProgress) writes nothing on the night, so xmin does not
+    // serialize two go-lives of a link that went InProgress with no live game behind it (a gamebook campaign
+    // attached to the night, or data from before the bridge): both used to create a live game. The race is not
+    // forced here, so without the unique index this failed only when the two met — not every run.
+    [Fact(DisplayName = "Go-lives of a link already InProgress with no live game, at once: one live game")]
+    public async Task ConcurrentGoLives_OfAnInProgressLinkWithNoLiveGame_LeaveOneLiveGame()
+    {
+        var (organizer, friend, gameId) = await SeedUsersAndGameAsync();
+        var trackingSessionId = await CreateDraftTrackingSessionAsync(organizer, friend, gameId);
+        await SeedNightWithPendingDraftAsync(organizer, gameId, trackingSessionId, GameNightSessionStatus.InProgress);
+
+        var attempts = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ =>
+            AttemptAsync(() => SendAsync(new GoLiveSessionCommand(trackingSessionId, organizer)))));
+
+        var successes = attempts.Where(a => a.Error is null).Select(a => a.Result!.LiveSessionId).ToList();
+        successes.Should().NotBeEmpty("at least one go-live must win");
+        successes.Distinct().Should().ContainSingle("every successful go-live must hand back the same live game");
+        attempts.Where(a => a.Error is not null).Select(a => a.Error)
+            .Should().AllSatisfy(e => e.Should().Match<Exception>(x =>
+                x is MaxLiveSessionsExceededException || x is ConflictException));
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         (await db.LiveGameSessions.AsNoTracking().CountAsync(l => l.TrackingSessionId == trackingSessionId)).Should().Be(1);
@@ -888,7 +1385,9 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
 
     private Guid _secondFriend;
 
-    private async Task SeedNightWithPendingDraftAsync(Guid organizer, Guid gameId, Guid trackingSessionId)
+    private async Task<Guid> SeedNightWithPendingDraftAsync(
+        Guid organizer, Guid gameId, Guid trackingSessionId,
+        GameNightSessionStatus linkStatus = GameNightSessionStatus.Pending)
     {
         var nightId = Guid.NewGuid();
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -902,10 +1401,24 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
             GameId = gameId,
             GameTitle = "Catan",
             PlayOrder = 1,
-            Status = nameof(GameNightSessionStatus.Pending),
+            Status = linkStatus.ToString(),
         });
         await db.SaveChangesAsync();
+        return nightId;
     }
+
+    private static LiveGameSessionEntity LiveGameEntity(Guid createdBy, Guid trackingSessionId) => new()
+    {
+        Id = Guid.NewGuid(),
+        SessionCode = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant(),
+        GameName = "Catan",
+        CreatedByUserId = createdBy,
+        Status = (int)LiveSessionStatus.Created,
+        TrackingSessionId = trackingSessionId,
+        CreatedAt = DateTime.UtcNow,
+        UpdatedAt = DateTime.UtcNow,
+        ScoringConfigJson = "{}",
+    };
 
     private static GameNightEventEntity NightEntity(Guid nightId, Guid organizer, Guid gameId, DateTimeOffset now) => new()
     {

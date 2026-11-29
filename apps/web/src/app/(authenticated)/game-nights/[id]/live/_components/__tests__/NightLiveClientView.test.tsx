@@ -9,7 +9,7 @@
  * and the real session jump (AC3).
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -252,6 +252,7 @@ describe('NightLiveClientView — Published happy path', () => {
           id: IN_PROGRESS_SESSION_ID,
           sessionId: IN_PROGRESS_SESSION_ID,
           liveSessionId: LIVE_ID,
+          canOpenLiveGame: true,
           title: 'Spirit Island',
         },
       }),
@@ -309,6 +310,58 @@ describe('NightLiveClientView — organizer interactive start (WS1 DEC-10)', () 
     mockQuery({ data: vm({ isViewerOrganizer: true, nextGame: NEXT_GAME, status: 'live' }) });
     render(<NightLiveClientView nightId={NIGHT_ID} />);
     expect(screen.queryByRole('button', { name: /Avvia:/i })).toBeNull();
+  });
+
+  // #4780 PR 4
+  const ZIA = { invitationId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', displayName: 'Zia Pina' };
+  const NONNO = { invitationId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', displayName: 'Giocatore' };
+
+  it('proposes, next to «Avvia», who accepted without an account, nobody ticked', () => {
+    mockQuery({
+      data: vm({
+        isViewerOrganizer: true,
+        nextGame: NEXT_GAME,
+        status: 'transition',
+        guestsWithoutAccount: [ZIA, NONNO],
+      }),
+    });
+    render(<NightLiveClientView nightId={NIGHT_ID} />);
+    const group = screen.getByRole('group', {
+      name: 'Hanno accettato senza un account. Spunta chi siede al tavolo come ospite:',
+    });
+    expect(within(group).getByRole('checkbox', { name: 'Zia Pina' })).not.toBeChecked();
+    expect(within(group).getByRole('checkbox', { name: 'Giocatore' })).not.toBeChecked();
+    expect(group).toHaveTextContent('non può essere il vincitore della serata');
+  });
+
+  it('starts the game with the guests the organizer ticked, and only those', async () => {
+    mockQuery({
+      data: vm({
+        isViewerOrganizer: true,
+        nextGame: NEXT_GAME,
+        status: 'transition',
+        guestsWithoutAccount: [ZIA, NONNO],
+      }),
+    });
+    render(<NightLiveClientView nightId={NIGHT_ID} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Zia Pina' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Giocatore' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Giocatore' }));
+    await userEvent.click(screen.getByRole('button', { name: /Avvia: Catan/i }));
+    expect(startNextMutateMock).toHaveBeenCalledWith(
+      {
+        gameId: NEXT_GAME.gameId,
+        gameTitle: NEXT_GAME.gameTitle,
+        guestInvitationIds: [ZIA.invitationId],
+      },
+      expect.objectContaining({ onError: expect.any(Function) })
+    );
+  });
+
+  it('says nothing about guests when everyone who accepted has an account', () => {
+    mockQuery({ data: vm({ isViewerOrganizer: true, nextGame: NEXT_GAME, status: 'transition' }) });
+    render(<NightLiveClientView nightId={NIGHT_ID} />);
+    expect(screen.queryByTestId('guests-without-account')).not.toBeInTheDocument();
   });
 
   it('renders the start CTA for the organizer when a next game is queued and no game is live', () => {

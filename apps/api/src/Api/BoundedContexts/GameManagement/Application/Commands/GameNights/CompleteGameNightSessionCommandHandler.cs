@@ -43,35 +43,63 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        var gameNight = await _repository.GetByIdAsync(command.GameNightId, cancellationToken).ConfigureAwait(false)
-            ?? throw new NotFoundException("GameNightEvent", command.GameNightId.ToString());
-
-        if (gameNight.OrganizerId != command.UserId)
-            throw new ForbiddenException("Only the organizer can complete sessions.");
-
-        var currentSession = gameNight.CurrentSession
-            ?? throw new ConflictException("No in-progress session to complete.");
-        var trackingSessionId = currentSession.SessionId;
-
-        // Load the tracking Session up front to (a) write-validate the winner and (b) build the
-        // finalize ranks — a WinnerId that is not a participant is a 409, not a silent no-winner
-        // (panel must-fix #3).
-        var session = await _sessionRepository.GetByIdAsync(trackingSessionId, cancellationToken).ConfigureAwait(false)
-            ?? throw new NotFoundException("Session", trackingSessionId.ToString());
-
-        if (command.WinnerId.HasValue && session.Participants.All(p => p.Id != command.WinnerId.Value))
-            throw new ConflictException("Winner must be a participant of the session.");
-
-        var finalRanks = BuildFinalRanks(session.Participants, command.WinnerId);
-
         // #3636: ExecuteInTransactionAsync — BeginTransactionAsync lancia sotto la retry strategy
         // attiva fuori da Testing. Rollback e commit sono ora della UoW, quindi `commitStarted` e i
         // rollback manuali spariscono; i catch restano solo per mappare l'eccezione.
+        // #5158: the night is read, and checked, INSIDE the delegate. Read before it, a retry after a transient
+        // failure found the aggregate the failed attempt had already completed, and CompleteCurrentSession refused
+        // it («no in-progress session») with a 409. Each attempt now starts from the database.
+        Guid completedSessionId;
         try
         {
-            await _unitOfWork.ExecuteInTransactionAsync(async ct =>
+            completedSessionId = await _unitOfWork.ExecuteInTransactionAsync(async ct =>
             {
-                gameNight.CompleteCurrentSession(command.WinnerId);
+                var gameNight = await _repository.GetByIdAsync(command.GameNightId, ct).ConfigureAwait(false)
+                    ?? throw new NotFoundException("GameNightEvent", command.GameNightId.ToString());
+
+                if (gameNight.OrganizerId != command.UserId)
+                    throw new ForbiddenException("Only the organizer can complete sessions.");
+
+                var currentSession = gameNight.CurrentSession
+                    ?? throw new ConflictException("No in-progress session to complete.");
+                var trackingSessionId = currentSession.SessionId;
+
+                // Load the tracking Session up front to (a) write-validate the winner and (b) build the
+                // finalize ranks — a WinnerId that is not a participant is a 409, not a silent no-winner
+                // (panel must-fix #3).
+                var session = await _sessionRepository.GetByIdAsync(trackingSessionId, ct).ConfigureAwait(false)
+                    ?? throw new NotFoundException("Session", trackingSessionId.ToString());
+
+                if (command.WinnerId is { } winnerId)
+                {
+                    var winner = session.Participants.FirstOrDefault(p => p.Id == winnerId)
+                        ?? throw new ConflictException("Winner must be a participant of the session.");
+
+                    // #4780 PR 4: the winner of a night is a player with an account (decision of 2026-11-25). The close
+                    // from the live game already leaves a guest's first place without a winner; the hand-picked one did not.
+                    if (!winner.UserId.HasValue)
+                        throw new ConflictException("A guest cannot be the winner: the winner of a night is a player with an account.");
+                }
+
+                // #4780: from the live, the live ranks — when they still name exactly this session's participants (one
+                // could have joined since they were read). Otherwise, the ranks the night always built.
+                var finalRanks = command.FinalRanks is { } liveRanks && RanksEveryParticipant(liveRanks, session.Participants)
+                    ? new Dictionary<Guid, int>(liveRanks)
+                    : BuildFinalRanks(session.Participants, command.WinnerId);
+
+                try
+                {
+                    gameNight.CompleteCurrentSession(command.WinnerId);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // The aggregate's own guard (no in-progress session to complete) speaks to the user: a
+                    // 409 with its message. Only this call is in the catch (#4780, as the start and go-live
+                    // did in #4752): an InvalidOperationException from EF, Npgsql or the finalize below is
+                    // not a conflict, and must neither become a 409 nor leak its message.
+                    throw new ConflictException(ex.Message);
+                }
+
                 await _repository.UpdateAsync(gameNight, ct).ConfigureAwait(false);
                 await _unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
 
@@ -86,29 +114,28 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
             // delegate può essere rieseguito, quindi i broadcast possono ripetersi. Stesso effetto
             // (i client si riallineano), stessa mitigazione; spostarli fuori è SI-3-proper.
             // RequestedBy = session.UserId: this is a trusted internal orchestration path. The caller's
-            // authority was already enforced above (organizer check, line 49) — the FinalizeSessionCommand
+            // authority was already enforced above (the organizer check) — the FinalizeSessionCommand
             // IDOR guard targets direct HTTP callers, so we finalize on behalf of the tracking session's
             // owner to avoid spuriously blocking a legitimate game-night completion.
                 await _mediator.Send(
                     new FinalizeSessionCommand(trackingSessionId, finalRanks, session.UserId, NoWinner: !command.WinnerId.HasValue),
                     ct).ConfigureAwait(false);
+
+                return trackingSessionId;
             }, cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException)
         {
             throw new ConflictException("The session was modified concurrently. Please retry.");
         }
-        catch (InvalidOperationException ex)
-        {
-            throw new ConflictException(ex.Message);
-        }
 
-        await _autoSaveScheduler.RemoveAsync(trackingSessionId, cancellationToken).ConfigureAwait(false);
+        await _autoSaveScheduler.RemoveAsync(completedSessionId, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    /// The ranks <see cref="FinalizeSessionCommand"/> needs: every participant, exactly 1..N with no gaps
-    /// (its validator rejects anything else). The winner is 1 and the rest follow in join order; with no
+    /// The ranks <see cref="FinalizeSessionCommand"/> needs when the night completes the game itself (no live
+    /// ranks, #4780): every participant, 1..N with no ties, a valid competition ranking. The winner is 1 and the
+    /// rest follow in join order; with no
     /// winner the order is just the join order, and <c>NoWinner</c> tells the finalize not to record rank 1
     /// as one.
     ///
@@ -117,6 +144,14 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
     /// (<c>[2,2]</c>) the finalize failed its own validation, so a night game could not be completed.
     /// The unit tests mocked the finalize away and never saw it.</para>
     /// </summary>
+    private static bool RanksEveryParticipant(
+        IReadOnlyDictionary<Guid, int> ranks,
+        IEnumerable<Api.BoundedContexts.SessionTracking.Domain.Entities.Participant> participants)
+    {
+        var ids = participants.Select(p => p.Id).ToHashSet();
+        return ids.SetEquals(ranks.Keys);
+    }
+
     internal static Dictionary<Guid, int> BuildFinalRanks(
         IEnumerable<Api.BoundedContexts.SessionTracking.Domain.Entities.Participant> participants, Guid? winnerId)
     {

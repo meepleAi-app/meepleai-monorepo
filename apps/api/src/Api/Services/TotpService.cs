@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.Authentication;
+using Api.Middleware.Exceptions;
 using Api.Observability;
+using Api.SharedKernel.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using OtpNet;
 
@@ -269,7 +271,7 @@ internal class TotpService : ITotpService
             _logger.LogWarning("2FA disable failed: OAuth-only user {UserId} cannot use password auth", userId);
             await _auditService.LogAsync(userId.ToString(), "TwoFactorDisable", "TwoFactor", userId.ToString(), "Failed",
                 "OAuth user - password authentication not available").ConfigureAwait(false);
-            throw new UnauthorizedAccessException("OAuth users must re-authenticate via OAuth provider");
+            throw new AccessDeniedException("OAuth users must re-authenticate via OAuth provider");
         }
 
         // Verify password first (using private method, need to duplicate logic)
@@ -279,7 +281,7 @@ internal class TotpService : ITotpService
             _logger.LogWarning("2FA disable failed: Invalid password for user {UserId}", userId);
             await _auditService.LogAsync(userId.ToString(), "TwoFactorDisable", "TwoFactor", userId.ToString(), "Failed",
                 "Invalid password").ConfigureAwait(false);
-            throw new UnauthorizedAccessException("Invalid password");
+            throw new AccessDeniedException("Invalid password");
         }
 
         // Verify TOTP code or backup code
@@ -291,7 +293,7 @@ internal class TotpService : ITotpService
             _logger.LogWarning("2FA disable failed: Invalid verification code for user {UserId}", userId);
             await _auditService.LogAsync(userId.ToString(), "TwoFactorDisable", "TwoFactor", userId.ToString(), "Failed",
                 "Invalid verification code").ConfigureAwait(false);
-            throw new UnauthorizedAccessException("Invalid verification code");
+            throw new AccessDeniedException("Invalid verification code");
         }
 
         // Disable 2FA and clear all data.
@@ -510,8 +512,11 @@ internal class TotpService : ITotpService
         // user-initiated transaction unless it runs through an execution strategy. Wrap the whole
         // read-verify-mark-used unit so a serialization conflict rolls back and re-runs atomically as one
         // retriable operation — matching the repo convention (HandleOAuthCallbackCommandHandler, AuditLoggingBehavior, …).
-        var strategy = _dbContext.Database.CreateExecutionStrategy();
-        var outcome = await strategy.ExecuteAsync(async () =>
+        // #5162: through ExecuteRewindingAsync, not the bare strategy. After a commit that failed (a 40001, or the
+        // connection lost), the tracker still held the code marked used: the retry's query found it unused in the
+        // database, identity resolution handed back the tracked instance, IsUsed = true was no change, only UsedAt
+        // was written — and the code stayed usable. Every attempt now starts from the tracker as it was before.
+        var outcome = await _dbContext.ExecuteRewindingAsync(async _ =>
         {
             // Use transaction with Serializable isolation to prevent concurrent use of same code
             using var transaction = await _dbContext.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken).ConfigureAwait(false);
@@ -530,9 +535,8 @@ internal class TotpService : ITotpService
 
                 if (backupCodes.Count == 0)
                 {
+                    // The audit is written after the strategy, in the switch below (#5164).
                     _logger.LogWarning("Backup code verify failed: No unused codes for user {UserId}", userId);
-                    await _auditService.LogAsync(userId.ToString(), "BackupCodeVerify", "TwoFactor", userId.ToString(), "Failed",
-                        "No unused backup codes available").ConfigureAwait(false);
                     return BackupCodeOutcome.NoCodes;
                 }
 
@@ -567,11 +571,9 @@ internal class TotpService : ITotpService
                     }
                 }
 
-                // No match found. Non-transactional side-effects (failed-attempt tracking, alert, metrics)
+                // No match found. Non-transactional side-effects (failed-attempt tracking, alert, metrics, audit)
                 // run once after the strategy completes — see the switch below.
                 _logger.LogWarning("Backup code verify failed: Invalid code for user {UserId}", userId);
-                await _auditService.LogAsync(userId.ToString(), "BackupCodeVerify", "TwoFactor", userId.ToString(), "Failed",
-                    "Failed backup code attempt").ConfigureAwait(false);
 
                 return BackupCodeOutcome.NoMatch;
             }
@@ -591,7 +593,7 @@ internal class TotpService : ITotpService
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
                 throw new InvalidOperationException("Failed to verify backup code due to cryptographic error", ex);
             }
-        }).ConfigureAwait(false);
+        }, cancellationToken).ConfigureAwait(false);
 
         // #2894 review: non-transactional side-effects run exactly ONCE on the final outcome, deliberately
         // OUTSIDE strategy.ExecuteAsync. A commit-time serialization conflict (Postgres 40001) is transient,
@@ -604,13 +606,22 @@ internal class TotpService : ITotpService
                 MeepleAiMetrics.Record2FAVerification("backup_code", success: true, userId: userId.ToString()); // SEC-08
                 return true;
 
+            // #5164: the audit of a failed attempt is written here, after the strategy. Inside the delegate it went
+            // through AuditService, which saves on this same context, into the Serializable transaction — which a
+            // failed attempt never commits: the row was rolled back with it, and no failed attempt left a trace.
             case BackupCodeOutcome.NoMatch:
+                await _auditService.LogAsync(userId.ToString(), "BackupCodeVerify", "TwoFactor", userId.ToString(), "Failed",
+                    "Failed backup code attempt").ConfigureAwait(false);
                 await TrackFailedAttemptAsync(userId, "backup").ConfigureAwait(false); // SEC-05 lockout
                 await CheckAndTriggerSecurityAlertAsync(userId, "BackupCode", cancellationToken).ConfigureAwait(false);
                 MeepleAiMetrics.Record2FAVerification("backup_code", success: false, userId: userId.ToString()); // SEC-08
                 return false;
 
             case BackupCodeOutcome.NoCodes:
+                await _auditService.LogAsync(userId.ToString(), "BackupCodeVerify", "TwoFactor", userId.ToString(), "Failed",
+                    "No unused backup codes available").ConfigureAwait(false);
+                return false;
+
             default:
                 return false;
         }
@@ -650,11 +661,17 @@ internal class TotpService : ITotpService
     }
 
     /// <summary>
+    /// The least time a TOTP check takes, whatever the code (Issue #2621): the check is padded to it on the service's
+    /// clock. #5192: on <see cref="TimeProvider"/>, so a test reads it on a fake clock instead of racing the machine.
+    /// </summary>
+    internal static readonly TimeSpan MinimumVerificationDuration = TimeSpan.FromMilliseconds(5);
+
+    /// <summary>
     /// Verify TOTP code with time window (±2 steps = 60 seconds total)
     /// SECURITY: Issue #1787 - Returns timeStep for nonce tracking
     /// SECURITY: Issue #2621 - Constant-time verification with artificial delay to prevent timing attacks
     /// </summary>
-    private async Task<(bool isValid, long timeStep)> VerifyTotpCodeAsync(
+    internal async Task<(bool isValid, long timeStep)> VerifyTotpCodeAsync(
         string secret,
         string code,
         CancellationToken cancellationToken = default)
@@ -663,7 +680,7 @@ internal class TotpService : ITotpService
         // All code paths MUST take the same execution time to prevent timing attacks
         // that could allow attackers to optimize TOTP brute force attempts.
 
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var started = _timeProvider.GetTimestamp();
         long timeStep = 0;
         bool isValid = false;
 
@@ -697,14 +714,12 @@ internal class TotpService : ITotpService
         // ⚠️ CRITICAL: Artificial delay to normalize timing across all code paths
         // Target: 5ms baseline - prevents timing attack differentiation between valid/invalid codes
         // Must execute AFTER verification completes to avoid leaking information through early returns
-        sw.Stop();
-        var targetDelay = TimeSpan.FromMilliseconds(5);
-        var elapsed = sw.Elapsed;
+        var elapsed = _timeProvider.GetElapsedTime(started);
 
-        if (elapsed < targetDelay)
+        if (elapsed < MinimumVerificationDuration)
         {
-            var remainingDelay = targetDelay - elapsed;
-            await Task.Delay(remainingDelay, cancellationToken).ConfigureAwait(false);
+            var remainingDelay = MinimumVerificationDuration - elapsed;
+            await Task.Delay(remainingDelay, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
 
         return (isValid, timeStep);

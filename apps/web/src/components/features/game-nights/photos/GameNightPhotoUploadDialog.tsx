@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { toast } from 'sonner';
 
+import { SafeImg } from '@/components/ui/data-display/safe-img';
 import {
   Dialog,
   DialogContent,
@@ -111,8 +112,7 @@ export function GameNightPhotoUploadDialog({
         </label>
 
         {previewUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- local object-URL preview
-          <img
+          <SafeImg
             src={previewUrl}
             alt={t('gameNightDetail.photos.previewAlt')}
             className="max-h-48 w-full rounded-md object-contain"
@@ -128,7 +128,7 @@ export function GameNightPhotoUploadDialog({
             onChange={e => setCaption(e.target.value)}
             placeholder={t('gameNightDetail.photos.captionPlaceholder')}
             aria-label={t('gameNightDetail.photos.captionLabel')}
-            className="mt-1 block w-full rounded-md border border-border bg-card px-3 py-1.5 text-sm"
+            className="mt-1 block w-full rounded-md border border-input bg-card px-3 py-1.5 text-sm"
           />
         </label>
 
@@ -143,7 +143,7 @@ export function GameNightPhotoUploadDialog({
         </label>
 
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-sm text-destructive-text">
             {error}
           </p>
         )}

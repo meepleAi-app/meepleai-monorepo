@@ -1,5 +1,6 @@
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands.ApproveGameProposal;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
@@ -25,6 +26,33 @@ namespace Api.Tests.BoundedContexts.SharedGameCatalog.Application.Handlers;
 [Trait("BoundedContext", "SharedGameCatalog")]
 public class ApproveCoverChangeTests
 {
+    // #5139: a cover is a contribution to the game's metadata, recorded for the author of the request.
+    [Fact]
+    public async Task Approve_UpdateCover_RecordsAMetadataUpdate_ForItsAuthor()
+    {
+        var target = Guid.NewGuid();
+        var author = Guid.NewGuid();
+        var req = ShareRequest.CreateCoverChange(author, target, Guid.NewGuid(), "covers/g/pdf-cover", 3, null);
+        var recorded = new List<Contributor>();
+        var contributors = new Mock<IContributorRepository>();
+        contributors
+            .Setup(r => r.AddAsync(It.IsAny<Contributor>(), It.IsAny<CancellationToken>()))
+            .Callback<Contributor, CancellationToken>((c, _) => recorded.Add(c))
+            .Returns(Task.CompletedTask);
+        var (handler, adminId, _, _) = ApproveHandlerBuilder.WithDoubles(
+            req, SharedGameTestFactory.Existing(target), contributors.Object);
+
+        await handler.Handle(
+            new ApproveGameProposalCommand(req.Id, adminId, ProposalApprovalAction.UpdateCover, target, null),
+            TestContext.Current.CancellationToken);
+
+        var contributor = recorded.Should().ContainSingle().Subject;
+        contributor.UserId.Should().Be(author);
+        contributor.SharedGameId.Should().Be(target);
+        contributor.Contributions.Should().ContainSingle()
+            .Which.Type.Should().Be(ContributionRecordType.MetadataUpdate);
+    }
+
     [Fact]
     public async Task Approve_UpdateCover_SetsL4KeyOnSharedGameAndApproves()
     {
@@ -40,6 +68,31 @@ public class ApproveCoverChangeTests
 
         sharedGame.PdfCoverR2Key.Should().Be("covers/g/pdf-cover");
         req.Status.Should().Be(ShareRequestStatus.Approved);
+    }
+
+    [Fact]
+    public async Task Approve_UpdateCover_EvictsTheGameFromTheCatalogCache_AfterTheSave()
+    {
+        // #5100: the approval is the only write of a proposed cover. The PdfCoverGeneratedEvent handler used to evict
+        // the catalog read model at proposal time; now the approval does, once the new key is saved.
+        var target = Guid.NewGuid();
+        var sharedGame = SharedGameTestFactory.Existing(target);
+        var req = ShareRequest.CreateCoverChange(Guid.NewGuid(), target, Guid.NewGuid(), "covers/g/pdf-cover", 3, null);
+        var (handler, adminId, unitOfWork, cacheInvalidator) = ApproveHandlerBuilder.WithDoubles(req, sharedGame);
+        var order = new List<string>();
+        unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("save"))
+            .ReturnsAsync(1);
+        cacheInvalidator.Setup(c => c.EvictDetailAndListAsync(target, It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add($"evict {sharedGame.PdfCoverR2Key}"))
+            .Returns(Task.CompletedTask);
+
+        await handler.Handle(
+            new ApproveGameProposalCommand(ShareRequestId: req.Id, AdminId: adminId,
+                ApprovalAction: ProposalApprovalAction.UpdateCover, TargetSharedGameId: target, AdminNotes: null),
+            TestContext.Current.CancellationToken);
+
+        order.Should().Equal("save", "evict covers/g/pdf-cover");
     }
 
     [Fact]
@@ -147,6 +200,17 @@ internal static class ApproveHandlerBuilder
         ShareRequest shareRequest,
         SharedGame? sharedGame)
     {
+        var (handler, adminId, _, _) = WithDoubles(shareRequest, sharedGame);
+        return (handler, adminId);
+    }
+
+    /// <summary>The same handler, with the unit of work and the cache invalidator it was given.</summary>
+    public static (ApproveGameProposalCommandHandler Handler, Guid AdminId, Mock<IUnitOfWork> UnitOfWork,
+        Mock<ISharedGameCacheInvalidator> CacheInvalidator) WithDoubles(
+        ShareRequest shareRequest,
+        SharedGame? sharedGame,
+        IContributorRepository? contributors = null)
+    {
         var adminId = Guid.NewGuid();
         shareRequest.StartReview(adminId);
 
@@ -164,18 +228,19 @@ internal static class ApproveHandlerBuilder
 
         var documentServiceMock = new Mock<IShareRequestDocumentService>();
         var unitOfWorkMock = new Mock<IUnitOfWork>();
+        var cacheInvalidatorMock = new Mock<ISharedGameCacheInvalidator>();
         var loggerMock = new Mock<ILogger<ApproveGameProposalCommandHandler>>();
-        var dbContext = TestDbContextFactory.CreateInMemoryDbContext($"ApproveCoverChangeTest_{Guid.NewGuid()}");
 
         var handler = new ApproveGameProposalCommandHandler(
             shareRequestRepoMock.Object,
             privateGameRepoMock.Object,
             sharedGameRepoMock.Object,
             documentServiceMock.Object,
-            dbContext,
+            contributors ?? Mock.Of<IContributorRepository>(),
             unitOfWorkMock.Object,
+            cacheInvalidatorMock.Object,
             loggerMock.Object);
 
-        return (handler, adminId);
+        return (handler, adminId, unitOfWorkMock, cacheInvalidatorMock);
     }
 }

@@ -22,15 +22,38 @@
  * to render. The `local/no-bgg-host` ESLint rule is per-line disabled here
  * because removing the constant would break the runtime guard that the rest
  * of the FE depends on.
+ *
+ * #5069: the same suffixes as the backend `BggHostDenyList`, each matching the
+ * host and its subdomains. Listing only the image CDNs let `*.boardgamegeek.com`
+ * and other geekdo hosts through.
  */
 const BLOCKED_IMAGE_HOSTS: readonly string[] = [
   // eslint-disable-next-line local/no-bgg-host -- blocklist data, not a URL
-  'cf.geekdo-images.com',
+  'geekdo-images.com', // cf.geekdo-images.com, geekdo-images.com
+  'geekdo.com', // images.geekdo.com
   // eslint-disable-next-line local/no-bgg-host -- blocklist data, not a URL
-  'geekdo-images.com',
-  // eslint-disable-next-line local/no-bgg-host -- blocklist data, not a URL
-  'images.geekdo.com',
+  'boardgamegeek.com',
 ];
+
+/** Stands for the page's origin when a URL is resolved the way the browser resolves it (#5072). */
+const SAME_ORIGIN_BASE = 'https://same-origin.invalid/';
+
+/**
+ * #5072: the page can be https (production) or http (local dev, E2E). `https:host/…` is a path on an https page and
+ * another host on an http one, so a URL is resolved against both, and either reading counts.
+ */
+const PAGE_BASES: readonly string[] = [SAME_ORIGIN_BASE, 'http://same-origin.invalid/'];
+
+/** A local preview: no request leaves the browser, and a data URL can be megabytes long (#5072). */
+const LOCAL_PREVIEW = /^\s*(?:data|blob):/i;
+
+/**
+ * True for a path on this origin: a single leading "/". `//host/…` is protocol-relative and `/\host/…` is read
+ * the same way by browsers (backslash as slash), so both name another host (#5066).
+ */
+function isSameOriginPath(value: string): boolean {
+  return value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\');
+}
 
 /**
  * Parses `imageUrl` and returns its lowercased hostname, or `null` when the
@@ -47,10 +70,14 @@ function parseImageHost(imageUrl: string | null | undefined): string | null {
   if (!trimmed) return null;
 
   // Data URLs and same-origin relative paths carry no third-party host.
-  if (trimmed.startsWith('data:') || trimmed.startsWith('/')) return null;
+  if (trimmed.startsWith('data:') || isSameOriginPath(trimmed)) return null;
 
   try {
-    return new URL(trimmed).hostname.toLowerCase();
+    // Left with a leading "/" are the protocol-relative forms: they take the page's scheme, so any https base
+    // resolves their host. Anything else must be absolute, as before.
+    const base = trimmed.startsWith('/') ? SAME_ORIGIN_BASE : undefined;
+    // "host." names the same host as "host" (#5069); the URL parser keeps the trailing dot.
+    return new URL(trimmed, base).hostname.toLowerCase().replace(/\.+$/, '');
   } catch {
     return null;
   }
@@ -72,11 +99,24 @@ function isBggImageHostname(host: string): boolean {
  * BGG asset request was attempted (e.g. before firing the SLO=0 beacon), so a
  * garbage src that merely *contains* a BGG token is not mis-counted.
  *
+ * #5072: the URL resolves against a base, as a browser resolves an `<img src>` on its page, so a relative path
+ * stays on this origin and a form the browser reads as another host does too here (`\\host/…`, `http:host/…`).
+ * `SafeImg` blocks on this alone: it must not turn away anything a browser would not send to BGG.
+ *
  * SSR-safe.
  */
 export function isBlockedImageHost(imageUrl: string | null | undefined): boolean {
-  const host = parseImageHost(imageUrl);
-  return host !== null && isBggImageHostname(host);
+  if (!imageUrl || LOCAL_PREVIEW.test(imageUrl)) return false;
+  const trimmed = imageUrl.trim();
+  if (!trimmed) return false;
+
+  return PAGE_BASES.some(base => {
+    try {
+      return isBggImageHostname(new URL(trimmed, base).hostname.toLowerCase().replace(/\.+$/, ''));
+    } catch {
+      return false;
+    }
+  });
 }
 
 /**
@@ -97,7 +137,7 @@ export function shouldUsePlaceholder(imageUrl: string | null | undefined): boole
   if (!trimmed) return true;
 
   // Data URLs and same-origin relative paths are always allowed.
-  if (trimmed.startsWith('data:') || trimmed.startsWith('/')) return false;
+  if (trimmed.startsWith('data:') || isSameOriginPath(trimmed)) return false;
 
   const host = parseImageHost(trimmed);
   // A non-parseable URL has no host we can vet → fall back to the placeholder.

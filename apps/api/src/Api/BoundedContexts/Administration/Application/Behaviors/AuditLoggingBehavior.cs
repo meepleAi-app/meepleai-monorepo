@@ -7,6 +7,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Persistence;
 using Api.Services;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -89,7 +90,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
         }
 
         var (adminUserId, adminEmail, ipAddress, userAgent) = ExtractRequestContext();
-        var resourceId = ExtractResourceId(request);
+        var resourceId = ExtractResourceId(request, auditAttribute);
 
         var isAtomic = typeof(TRequest).GetCustomAttribute<AtomicAuditAttribute>() is not null;
 
@@ -143,7 +144,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
             var result = await next().ConfigureAwait(false);
             var payload = BuildOutboxPayload(
                 auditAttribute, adminUserId, resourceId, ipAddress, userAgent,
-                "Success", BuildMetadata(auditAttribute, adminEmail, request));
+                "Success", BuildMetadata(auditAttribute, adminEmail, request, result));
             await _auditService.EnqueueAuditAtomicAsync(payload, cancellationToken).ConfigureAwait(false);
             _sink.Clear();
             return result;
@@ -154,6 +155,8 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
         // strategy wraps the delegate so that transient errors trigger a retry of the whole lambda.
         // In test environments (no retry config), the strategy is non-retrying — one execution.
         var strategy = _dbContext.Database.CreateExecutionStrategy();
+        var firstAttempt = true;
+        ChangeTrackerRewind? rewind = null;
 
         return await strategy.ExecuteAsync(async () =>
         {
@@ -162,8 +165,22 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
             // not observe stale snapshots/events from the failed attempt. NOTE: this does NOT undo
             // MediatR.Publish dispatches that already occurred during the failed attempt's
             // base.SaveChangesAsync — that's a known constraint of [AtomicAudit] (see attribute doc).
+            //
+            // #5145: the change tracker too. The handler's rows of a failed attempt stayed tracked — Added after a
+            // failed save, written again by the retry; accepted after a failed commit, not written again — and so
+            // did the audit outbox row of a failed commit. The first attempt takes the picture, the next ones go
+            // back to it.
             _sink.Clear();
-            _eventCollector.Clear();
+            if (firstAttempt)
+            {
+                firstAttempt = false;
+                _eventCollector.Clear();
+                rewind = ChangeTrackerRewind.CaptureIfRetrying(strategy, _dbContext, _eventCollector);
+            }
+            else
+            {
+                rewind?.Restore();
+            }
 
             // BeginTransactionAsync opens a real DB transaction. The handler's UoW.SaveChangesAsync
             // flushes the mutation into this tx without committing. EnqueueAuditAtomicAsync then
@@ -182,7 +199,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
                 // next() returned successfully; sink now contains the mutation snapshots.
                 var txPayload = BuildOutboxPayload(
                     auditAttribute, adminUserId, resourceId, ipAddress, userAgent,
-                    "Success", BuildMetadata(auditAttribute, adminEmail, request));
+                    "Success", BuildMetadata(auditAttribute, adminEmail, request, txResult));
 
                 // EnqueueAuditAtomicAsync flushes the outbox row into the open tx — does NOT swallow.
                 // If it throws, the catch block below rolls back.
@@ -253,13 +270,15 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
             var response = await next().ConfigureAwait(false);
 
             // next() has completed — the handler's SaveChanges has fired, so the interceptor has
-            // populated the sink with any [Auditable] entity snapshots.
+            // populated the sink with any [Auditable] entity snapshots. The details are built inside the
+            // swallowing enqueue (#5154): they now read the response, and a response whose details cannot
+            // be serialised must not turn a saved mutation into a 500 and an Error row.
             await EnqueueBestEffortAuditAsync(
                 auditAttribute,
                 adminUserId,
                 resourceId,
                 "Success",
-                BuildMetadata(auditAttribute, adminEmail, request),
+                () => BuildMetadata(auditAttribute, adminEmail, request, response),
                 ipAddress,
                 userAgent,
                 cancellationToken).ConfigureAwait(false);
@@ -276,7 +295,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
                 adminUserId,
                 resourceId,
                 "Error",
-                BuildErrorMetadata(auditAttribute, adminEmail, request, ex),
+                () => BuildErrorMetadata(auditAttribute, adminEmail, request, ex),
                 ipAddress,
                 userAgent,
                 cancellationToken).ConfigureAwait(false);
@@ -327,16 +346,20 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
         return null;
     }
 
-    private static string? ExtractResourceId(TRequest request)
+    private static string? ExtractResourceId(TRequest request, AuditableActionAttribute attr)
     {
-        // Try common property names for resource identification
         var type = typeof(TRequest);
-        var idProp = type.GetProperty("Id") ?? type.GetProperty("UserId") ?? type.GetProperty("TargetUserId");
+
+        // #5154: a command that names its resource says which property it is. Without that, the
+        // common names are tried in order — and a command with a UserId but no Id records the user.
+        var idProp = attr.ResourceIdProperty is { } named
+            ? type.GetProperty(named)
+            : type.GetProperty("Id") ?? type.GetProperty("UserId") ?? type.GetProperty("TargetUserId");
 
         return idProp?.GetValue(request)?.ToString();
     }
 
-    private static string BuildMetadata(AuditableActionAttribute attr, string? adminEmail, TRequest request)
+    private static string BuildMetadata(AuditableActionAttribute attr, string? adminEmail, TRequest request, TResponse response)
     {
         var metadata = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
@@ -348,7 +371,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
         // Extract relevant properties from the command (exclude sensitive data)
         foreach (var prop in typeof(TRequest).GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
-            if (prop.Name is "Password" or "Token" or "Secret" or "ApiKey")
+            if (IsSensitive(prop.Name))
                 continue;
 
             var val = prop.GetValue(request);
@@ -358,8 +381,37 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
             }
         }
 
+        // #5154: what the handler learned, e.g. whose rows a deletion removed. Added, never replacing what
+        // the command and the caller already put there, and with the same names left out.
+        if (response is IAuditDetails audited)
+        {
+            try
+            {
+                var withDetails = new Dictionary<string, object?>(metadata, StringComparer.Ordinal);
+                foreach (var (key, value) in audited.AuditDetails)
+                {
+                    if (!IsSensitive(key))
+                        withDetails.TryAdd(key, value);
+                }
+
+                return JsonSerializer.Serialize(withDetails);
+            }
+#pragma warning disable CA1031 // A response's details are the handler's code: whatever they throw, the row keeps the command
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                metadata["auditDetailsError"] = ex.GetType().Name;
+            }
+        }
+
         return JsonSerializer.Serialize(metadata);
     }
+
+    private static bool IsSensitive(string name) =>
+        name.Equals("Password", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Token", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("Secret", StringComparison.OrdinalIgnoreCase)
+        || name.Equals("ApiKey", StringComparison.OrdinalIgnoreCase);
 
     private static string BuildErrorMetadata(AuditableActionAttribute attr, string? adminEmail, TRequest request, Exception ex)
     {
@@ -472,7 +524,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
         string? adminUserId,
         string? resourceId,
         string result,
-        string details,
+        Func<string> buildDetails,
         string? ipAddress,
         string? userAgent,
         CancellationToken cancellationToken)
@@ -480,7 +532,7 @@ internal sealed class AuditLoggingBehavior<TRequest, TResponse> : IPipelineBehav
         try
         {
             var payload = BuildOutboxPayload(
-                attr, adminUserId, resourceId, ipAddress, userAgent, result, details);
+                attr, adminUserId, resourceId, ipAddress, userAgent, result, buildDetails());
 
             await _auditService.EnqueueAuditAsync(payload, cancellationToken).ConfigureAwait(false);
         }

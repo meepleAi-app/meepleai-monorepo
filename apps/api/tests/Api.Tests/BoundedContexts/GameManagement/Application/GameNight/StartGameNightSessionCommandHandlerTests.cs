@@ -8,6 +8,7 @@ using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.SessionTracking.Domain.Services;
 using Api.BoundedContexts.GameManagement.Domain.Exceptions;
+using Api.Infrastructure.EntityConfigurations.GameManagement;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
@@ -35,6 +36,7 @@ public class StartGameNightSessionCommandHandlerTests
     public StartGameNightSessionCommandHandlerTests()
     {
         _mockRepository = new Mock<IGameNightEventRepository>();
+        _mockRepository.Setup(r => r.GetAcceptedEmailGuestUserIdsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<Guid>()); // #4780: no email guests unless a test says so
         _mockMediator = new Mock<IMediator>();
         _mockUnitOfWork = new Mock<IUnitOfWork>();
         // #3636: l'handler consegna il lavoro alla UoW invece di pilotare Begin/Commit. Senza
@@ -203,6 +205,61 @@ public class StartGameNightSessionCommandHandlerTests
                 c.Participants[0].IsOwner &&
                 c.Participants[0].UserId == gameNight.OrganizerId &&
                 c.Participants[0].DisplayName == "Alice Organizer"),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// #4780 — no address reaches the table: the account's, a name that contains it, or another one. The old address
+    /// of a user without a name, kept as one after it changed, is not the account's — and the live game's seats,
+    /// which judge by the shape, would have called the same organizer «Giocatore» (review of #5161).
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "4780")]
+    [InlineData("DJ@Home.TV", "Organizzatore")]
+    [InlineData("vecchio@example.com", "Organizzatore")]
+    [InlineData("organizer@example.com", "Organizzatore")]
+    [InlineData("Alice (organizer@example.com)", "Organizzatore")]
+    public async Task Handle_TheOrganizersNameIsComparedWithTheirAddress(string profileName, string seated)
+    {
+        var gameNight = CreatePublishedEvent();
+        _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+        _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId, displayName: profileName)); // address organizer@example.com
+        _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateSessionResult(Guid.NewGuid(), "XYZ789", [], GameNightEventId: gameNight.Id,
+                GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
+
+        await _handler.Handle(
+            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId),
+            CancellationToken.None);
+
+        _mockMediator.Verify(m => m.Send(
+            It.Is<CreateSessionCommand>(c => c.Participants.Single().DisplayName == seated),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// #5150 review — a profile name reaches 128 characters and the tracking session takes 50
+    /// (<c>CreateSessionCommandValidator</c>): seeded whole, it made the start of the whole night answer 422.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5150")]
+    public async Task Handle_AnOrganizerWithAProfileNameOverTheLimit_IsSeatedWithTheNameCut()
+    {
+        var gameNight = CreatePublishedEvent();
+        _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+        _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId, displayName: new string('a', 49) + " " + new string('b', 78)));
+        _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateSessionResult(Guid.NewGuid(), "XYZ789", [], GameNightEventId: gameNight.Id,
+                GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
+
+        await _handler.Handle(
+            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId),
+            CancellationToken.None);
+
+        _mockMediator.Verify(m => m.Send(
+            It.Is<CreateSessionCommand>(c => c.Participants.Single().DisplayName == new string('a', 49)),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -422,6 +479,84 @@ public class StartGameNightSessionCommandHandlerTests
             Times.Never);
     }
 
+    // #4780: two starts that both pass the in-memory guard can also be told apart by the partial-unique
+    // live-slot index (one InProgress link per night) instead of the xmin check. The loser then saw a raw
+    // DbUpdateException (500) where go-live already answered the blocked-modal 409.
+    [Fact]
+    public async Task Handle_ConcurrentStartMeetsTheLiveSlotIndex_Throws409()
+    {
+        var gameNight = SetupStartableNight();
+        _mockUnitOfWork.Setup(u => u.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<StartGameNightSessionResult>>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(UniqueViolation(GameNightSessionEntityConfiguration.UniqueActiveIndexName));
+
+        var command = new StartGameNightSessionCommand(
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+
+        await Assert.ThrowsAsync<MaxLiveSessionsExceededException>(
+            () => _handler.Handle(command, CancellationToken.None));
+        _mockMediator.Verify(m => m.Send(It.IsAny<OpenSessionLiveModeCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    // #4780: two starts can also meet at the per-night play-order index: both add a link with the same
+    // PlayOrder, and that INSERT can fail before the xmin check or the live slot. Measured: with only the
+    // live-slot catch the integration test of two concurrent starts got this raw DbUpdateException.
+    [Fact]
+    public async Task Handle_ConcurrentStartMeetsThePlayOrderIndex_ThrowsARetryableConflict()
+    {
+        var gameNight = SetupStartableNight();
+        _mockUnitOfWork.Setup(u => u.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<StartGameNightSessionResult>>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(UniqueViolation(GameNightSessionEntityConfiguration.PlayOrderIndexName));
+
+        var command = new StartGameNightSessionCommand(
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+
+        var thrown = await Assert.ThrowsAsync<ConflictException>(() => _handler.Handle(command, CancellationToken.None));
+        Assert.Contains("Please retry", thrown.Message, StringComparison.Ordinal);
+        _mockMediator.Verify(m => m.Send(It.IsAny<OpenSessionLiveModeCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_AnotherUniqueViolation_IsNotReadAsAGameAlreadyLive()
+    {
+        // Only the live-slot index means «a game is already live»: any other unique violation is a defect,
+        // and must not reach the player as that message.
+        var gameNight = SetupStartableNight();
+        _mockUnitOfWork.Setup(u => u.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<StartGameNightSessionResult>>>(),
+                It.IsAny<CancellationToken>()))
+            .ThrowsAsync(UniqueViolation("ix_some_other_index"));
+
+        var command = new StartGameNightSessionCommand(
+            gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => _handler.Handle(command, CancellationToken.None));
+    }
+
+    private GameNightEvent SetupStartableNight()
+    {
+        var gameNight = CreatePublishedEvent();
+        _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(gameNight);
+        _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+        return gameNight;
+    }
+
+    private static DbUpdateException UniqueViolation(string constraintName) =>
+        new("An error occurred while saving the entity changes.",
+            new Npgsql.PostgresException(
+                messageText: "duplicate key value violates unique constraint",
+                severity: "ERROR",
+                invariantSeverity: "ERROR",
+                sqlState: Npgsql.PostgresErrorCodes.UniqueViolation,
+                constraintName: constraintName));
+
     [Fact]
     public async Task Handle_SessionStartedAfterAdding()
     {
@@ -454,6 +589,34 @@ public class StartGameNightSessionCommandHandlerTests
         // Assert — session should be in InProgress status after Start
         var gns = gameNight.Sessions[0];
         Assert.Equal(GameNightSessionStatus.InProgress, gns.Status);
+    }
+
+    [Fact]
+    public async Task Handle_NightWithAPendingDraft_StartsTheNewGame_AndLeavesTheDraftPending()
+    {
+        // #4780: StartCurrentSession took the FIRST pending link by play order — the planned draft, not the
+        // game just added — while the live game was created for the new tracking Session.
+        var gameNight = CreatePublishedEvent();
+        var draftSessionId = Guid.NewGuid();
+        gameNight.AddSession(draftSessionId, gameNight.GameIds[0], "Bozza pianificata");
+        var sessionId = Guid.NewGuid();
+
+        _mockRepository.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(gameNight);
+        _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateOrganizerDto(gameNight.OrganizerId));
+        _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateSessionResult(
+                sessionId, "GHI789", [], GameNightEventId: gameNight.Id,
+                GameNightWasCreated: false, AgentDefinitionId: null, ToolkitId: null));
+
+        var result = await _handler.Handle(
+            new StartGameNightSessionCommand(gameNight.Id, gameNight.GameIds[0], "Catan", gameNight.OrganizerId),
+            CancellationToken.None);
+
+        Assert.Equal(GameNightSessionStatus.InProgress, gameNight.Sessions.Single(s => s.SessionId == sessionId).Status);
+        Assert.Equal(GameNightSessionStatus.Pending, gameNight.Sessions.Single(s => s.SessionId == draftSessionId).Status);
+        Assert.Equal(2, result.PlayOrder);
     }
 
     [Fact]
@@ -514,5 +677,42 @@ public class StartGameNightSessionCommandHandlerTests
 
         _mockMediator.Verify(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    /// <summary>
+    /// #5158 — the strategy runs the work again after a transient failure. The night was read before the work, so
+    /// the retry found the aggregate the failed attempt had already given an in-progress session, and StartSession
+    /// refused the new one (MaxLiveSessionsExceeded, a 409). Every attempt now reads the night as it is stored.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5158")]
+    public async Task Handle_RetriedAfterATransientFailure_StartsOnTheNightAsStored()
+    {
+        var organizerId = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        var sessionId = Guid.NewGuid();
+
+        // A repository reads the stored night again on every call: a new aggregate, with nothing in progress.
+        _mockRepository.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => CreatePublishedEvent(organizerId));
+        var saved = new List<GameNightEvent>();
+        _mockRepository.Setup(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()))
+            .Callback<GameNightEvent, CancellationToken>((night, _) => saved.Add(night))
+            .Returns(Task.CompletedTask);
+        _mockMediator.Setup(m => m.Send(It.IsAny<GetUserByIdQuery>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateOrganizerDto(organizerId));
+        _mockMediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateSessionResult(sessionId, "ABC123", [], Guid.Empty, false, null, null));
+        var unitOfWork = new Mock<IUnitOfWork>().SetupExecuteInTransactionRetriedOnce<StartGameNightSessionResult>();
+        var handler = new StartGameNightSessionCommandHandler(
+            _mockRepository.Object, _mockMediator.Object, unitOfWork.Object, _mockAutoSaveScheduler.Object);
+
+        var result = await handler.Handle(
+            new StartGameNightSessionCommand(Guid.NewGuid(), gameId, "Catan", organizerId), CancellationToken.None);
+
+        Assert.Equal(sessionId, result.SessionId);
+        Assert.Equal(2, saved.Count);
+        Assert.NotSame(saved[0], saved[1]);
+        Assert.Equal(GameNightSessionStatus.InProgress, Assert.Single(saved[1].Sessions).Status);
     }
 }

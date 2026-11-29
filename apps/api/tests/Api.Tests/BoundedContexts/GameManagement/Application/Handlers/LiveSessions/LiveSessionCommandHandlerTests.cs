@@ -148,6 +148,11 @@ public class LiveSessionCommandHandlerTests
             Mock.Of<IGameNightEventRepository>(), Mock.Of<IMediator>(), NullLogger<CreateLiveSessionCommandHandler>.Instance);
         var scoringDimensions = new List<string> { "Points", "Bonus" };
         var dimensionUnits = new Dictionary<string, string> { { "Points", "pts" }, { "Bonus", "pts" } };
+        // With a game the handler creates a companion; an unconfigured mock would hand it Guid.Empty, which the
+        // live game refuses as its tracking id (#4780 sets it after the seats, through SetTrackingSessionId).
+        _companionSessionServiceMock
+            .Setup(s => s.CreateCompanionAsync(DefaultUserId, It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Guid.NewGuid());
         var command = new CreateLiveSessionCommand(
             DefaultUserId,
             "Terraforming Mars",
@@ -216,7 +221,7 @@ public class LiveSessionCommandHandlerTests
         // silently and the assertion below was missing).
         var expectedTrackingSessionId = Guid.NewGuid();
         _companionSessionServiceMock
-            .Setup(s => s.CreateCompanionAsync(DefaultUserId, gameId, It.IsAny<CancellationToken>()))
+            .Setup(s => s.CreateCompanionAsync(DefaultUserId, gameId, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(expectedTrackingSessionId);
 
         var command = new CreateLiveSessionCommand(
@@ -244,7 +249,7 @@ public class LiveSessionCommandHandlerTests
         capturedSession.AgentMode.Should().Be(AgentSessionMode.Assistant);
         capturedSession.TrackingSessionId.Should().Be(expectedTrackingSessionId);
         _companionSessionServiceMock.Verify(
-            s => s.CreateCompanionAsync(DefaultUserId, gameId, It.IsAny<CancellationToken>()), Times.Once);
+            s => s.CreateCompanionAsync(DefaultUserId, gameId, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     #endregion
@@ -1014,7 +1019,7 @@ public class LiveSessionCommandHandlerTests
         var session = CreateSessionInCreatedStatus(sessionId);
         SetupRepoGetById(sessionId, session);
 
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
         var command = new AddPlayerToLiveSessionCommand(
             sessionId,
             "Alice",
@@ -1044,7 +1049,7 @@ public class LiveSessionCommandHandlerTests
         SetupRepoGetById(sessionId, session);
 
         var userId = Guid.NewGuid();
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
         var command = new AddPlayerToLiveSessionCommand(
             sessionId,
             "Bob",
@@ -1072,7 +1077,7 @@ public class LiveSessionCommandHandlerTests
         var sessionId = Guid.NewGuid();
         SetupRepoGetById(sessionId, null);
 
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
         var command = new AddPlayerToLiveSessionCommand(sessionId, "Alice", PlayerColor.Red);
 
         // Act & Assert
@@ -1086,7 +1091,7 @@ public class LiveSessionCommandHandlerTests
     public async Task AddPlayer_NullCommand_ThrowsArgumentNullException()
     {
         // Arrange
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
 
         // Act & Assert
         var act =

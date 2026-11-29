@@ -65,6 +65,17 @@ export interface NightLiveViewModel {
   readonly sessions: readonly NightSessionRef[];
   /** #2634 C4: the live session's participants — the "Completa" winner-picker candidates. */
   readonly winnerCandidates: readonly WinnerCandidate[];
+  /**
+   * #4780 PR 4: who accepted an email invitation without an account — they will not be at the table «Avvia» seats.
+   * The organizer's only; empty for everyone else, and when an older BE payload omits it.
+   */
+  readonly guestsWithoutAccount?: readonly GuestWithoutAccount[];
+}
+
+/** #4780 PR 4: an email invitation accepted without an account — who will not be at the table «Avvia» seats. */
+export interface GuestWithoutAccount {
+  readonly invitationId: string;
+  readonly displayName: string;
 }
 
 /** #2634 C4: a candidate winner (a tracking-Session Participant) for the Completa picker. */
@@ -219,6 +230,8 @@ export function mapNightLiveToViewModel(dto: GameNightLiveDto, now: Date): Night
         sessionId: currentSession.sessionId,
         // #4752: where the game is played; undefined for a sitting with no live game.
         liveSessionId: currentSession.liveSessionId ?? undefined,
+        // #4780: the BE says whether the viewer may open it; an older payload without the field reads as «no».
+        canOpenLiveGame: currentSession.canOpenLiveGame === true,
         title: toTitle(currentSession),
         cover: coverFromGameId(currentSession.gameId),
       }
@@ -248,5 +261,6 @@ export function mapNightLiveToViewModel(dto: GameNightLiveDto, now: Date): Night
       id: m.participantId,
       displayName: m.displayName,
     })),
+    guestsWithoutAccount: dto.acceptedGuestsWithoutAccount ?? [],
   };
 }

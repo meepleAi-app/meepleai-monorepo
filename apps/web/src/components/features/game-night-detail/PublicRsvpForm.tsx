@@ -174,7 +174,7 @@ export function PublicRsvpForm({
               autoComplete="name"
               disabled={disabled}
               className={clsx(
-                'rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground',
+                'rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground',
                 'focus:outline-none focus:ring-2 focus:ring-ring',
                 showError && 'border-destructive focus:ring-destructive'
               )}
@@ -183,7 +183,10 @@ export function PublicRsvpForm({
               id={showError ? errorId : helperId}
               data-slot={showError ? 'public-rsvp-error' : 'public-rsvp-helper'}
               aria-live="polite"
-              className={clsx('text-xs', showError ? 'text-destructive' : 'text-muted-foreground')}
+              className={clsx(
+                'text-xs',
+                showError ? 'text-destructive-text' : 'text-muted-foreground'
+              )}
             >
               {showError ? labels.displayNameTooLong : labels.displayNameHelper}
             </p>

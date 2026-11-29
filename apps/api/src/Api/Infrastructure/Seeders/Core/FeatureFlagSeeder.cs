@@ -37,7 +37,6 @@ internal static class FeatureFlagSeeder
         new("Features:SetupWizard.Enabled", "Enable Setup Wizard for live sessions", true, true, true, true),
         new("Features:SetupWizard.BggFallback", "Enable BGG data fallback in setup checklist cascade", false, false, false, false),
         new("Features:AgentMemory.Enabled", "Enable persistent agent memory system", true, true, true, true),
-        new("Features:AgentMemory.GuestClaim", "Enable guest account claiming for player history", true, true, true, true),
 
         // Admin tools
         new("Features.DatabaseSync", "Enable Database Sync admin tool", false, false, false, false),

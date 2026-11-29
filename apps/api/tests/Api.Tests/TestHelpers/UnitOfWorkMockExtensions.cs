@@ -36,6 +36,13 @@ internal static class UnitOfWorkMockExtensions
     }
 
     /// <summary>
+    /// A unit of work that runs the delegate it is given and commits, for code that takes one as a collaborator
+    /// while the test is about something else. A bare <c>Mock.Of&lt;IUnitOfWork&gt;()</c> would never run the work,
+    /// and a test that only checks the outcome would pass without the work having happened.
+    /// </summary>
+    public static IUnitOfWork PassThrough() => new Mock<IUnitOfWork>().SetupExecuteInTransaction().Object;
+
+    /// <summary>
     /// Void overload of <see cref="SetupExecuteInTransaction{T}"/>.
     /// </summary>
     public static Mock<IUnitOfWork> SetupExecuteInTransaction(this Mock<IUnitOfWork> mock)
@@ -44,6 +51,26 @@ internal static class UnitOfWorkMockExtensions
                 It.IsAny<Func<CancellationToken, Task>>(),
                 It.IsAny<CancellationToken>()))
             .Returns((Func<CancellationToken, Task> work, CancellationToken ct) => work(ct));
+
+        return mock;
+    }
+
+    /// <summary>
+    /// The retry of the execution strategy, without a database (#5158): the work runs, its outcome is thrown away as a
+    /// failed commit's would be, and it runs again; the second run's result is returned. A handler that reads its
+    /// aggregate outside the work finds, on the second run, the aggregate the first run already changed. With it, a
+    /// repository double must hand back a NEW aggregate on every read, as a real one does.
+    /// </summary>
+    public static Mock<IUnitOfWork> SetupExecuteInTransactionRetriedOnce<T>(this Mock<IUnitOfWork> mock)
+    {
+        mock.Setup(u => u.ExecuteInTransactionAsync(
+                It.IsAny<Func<CancellationToken, Task<T>>>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(async (Func<CancellationToken, Task<T>> work, CancellationToken ct) =>
+            {
+                await work(ct).ConfigureAwait(false);
+                return await work(ct).ConfigureAwait(false);
+            });
 
         return mock;
     }

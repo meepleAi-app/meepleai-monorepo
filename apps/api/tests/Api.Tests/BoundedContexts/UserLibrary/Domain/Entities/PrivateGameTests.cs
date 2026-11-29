@@ -460,70 +460,6 @@ public sealed class PrivateGameTests
 
     #endregion
 
-    #region SyncFromBgg Tests
-
-    [Fact]
-    public void SyncFromBgg_ForBggSourcedGame_UpdatesAllFields()
-    {
-        // Arrange
-        var game = CreateValidBggGame();
-        var originalBggId = game.BggId;
-
-        // Act
-        game.SyncFromBgg(
-            title: "Synced Title",
-            yearPublished: 2024,
-            description: "Synced description",
-            minPlayers: 1,
-            maxPlayers: 8,
-            playingTimeMinutes: 120,
-            minAge: 14,
-            complexityRating: 4.0m,
-            imageUrl: "https://example.com/synced.jpg",
-            thumbnailUrl: "https://example.com/synced_thumb.jpg");
-
-        // Assert
-        game.Title.Should().Be("Synced Title");
-        game.YearPublished.Should().Be(2024);
-        game.Description.Should().Be("Synced description");
-        game.MinPlayers.Should().Be(1);
-        game.MaxPlayers.Should().Be(8);
-        game.PlayingTimeMinutes.Should().Be(120);
-        game.MinAge.Should().Be(14);
-        game.ComplexityRating.Should().Be(4.0m);
-        game.ImageUrl.Should().Be("https://example.com/synced.jpg");
-        game.ThumbnailUrl.Should().Be("https://example.com/synced_thumb.jpg");
-        game.BggSyncedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
-        game.UpdatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
-        game.BggId.Should().Be(originalBggId);
-    }
-
-    [Fact]
-    public void SyncFromBgg_ForManualSourcedGame_ThrowsInvalidOperationException()
-    {
-        // Arrange
-        var game = CreateValidManualGame();
-
-        // Act
-        var action = () => game.SyncFromBgg(
-            title: "Synced Title",
-            yearPublished: null,
-            description: null,
-            minPlayers: ValidMinPlayers,
-            maxPlayers: ValidMaxPlayers,
-            playingTimeMinutes: null,
-            minAge: null,
-            complexityRating: null,
-            imageUrl: null,
-            thumbnailUrl: null);
-
-        // Assert
-        action.Should().Throw<InvalidOperationException>()
-            .WithMessage("Cannot sync BGG data for a manually created game");
-    }
-
-    #endregion
-
     #region Delete and Restore Tests
 
     [Fact]
@@ -667,6 +603,37 @@ public sealed class PrivateGameTests
         // Assert
         promotionData.ImageUrl.Should().Be("https://example.com/image.jpg");
         promotionData.ThumbnailUrl.Should().Be("https://example.com/image.jpg");
+    }
+
+    #endregion
+
+    #region CanBeProposedToCatalog Tests (#5074)
+
+    // #5074, decision of 2026-11-19: the catalog requires a description, so a proposal does too. The BGG origin
+    // no longer decides it.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void CanBeProposedToCatalog_WithoutDescription_IsFalse(string? description)
+    {
+        var manual = PrivateGame.CreateManual(Guid.NewGuid(), "Hand-made", 2, 4, description: description);
+        var fromBgg = PrivateGame.CreateFromBgg(
+            Guid.NewGuid(), 13, "Catan", 1995, description, 3, 4, 90, 10, 2.3m, null, null);
+
+        manual.CanBeProposedToCatalog.Should().BeFalse();
+        fromBgg.CanBeProposedToCatalog.Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanBeProposedToCatalog_WithDescription_IsTrue_ForManualAndBggGames()
+    {
+        var manual = PrivateGame.CreateManual(Guid.NewGuid(), "Hand-made", 2, 4, description: "A tile game.");
+        var fromBgg = PrivateGame.CreateFromBgg(
+            Guid.NewGuid(), 13, "Catan", 1995, "Trade and build.", 3, 4, 90, 10, 2.3m, null, null);
+
+        manual.CanBeProposedToCatalog.Should().BeTrue();
+        fromBgg.CanBeProposedToCatalog.Should().BeTrue();
     }
 
     #endregion

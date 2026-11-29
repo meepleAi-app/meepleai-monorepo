@@ -1,5 +1,6 @@
 using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.DTOs;
+using Api.BoundedContexts.GameManagement.Domain.Exceptions;
 using Api.BoundedContexts.GameManagement.Domain.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
@@ -40,13 +41,13 @@ internal class GenerateRuleSpecFromPdfCommandHandler : ICommandHandler<GenerateR
             throw new NotFoundException("PdfDocument", command.PdfDocumentId.ToString());
         }
 
-        // Rules come from ExtractedText alone (#4930). The AtomicRules column used to win over it, but the iText extractor
-        // that wrote it is gone (#4440): nothing refreshes it, so on a reprocessed row it would have beaten the newer text.
+        // Rules come from ExtractedText alone (#4930). The AtomicRules column used to win over it; the iText extractor
+        // that wrote it was retired, and the column dropped, with #4440.
         var rules = _parsingService.ParseRulesFromExtractedText(pdf.ExtractedText);
 
         if (rules.Count == 0)
         {
-            throw new InvalidOperationException($"PDF document {command.PdfDocumentId} does not contain any parsed rules");
+            throw new PdfHasNoParsedRulesException(command.PdfDocumentId);
         }
 
         // Create RuleAtoms

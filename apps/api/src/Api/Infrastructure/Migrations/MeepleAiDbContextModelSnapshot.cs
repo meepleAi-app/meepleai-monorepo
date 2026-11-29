@@ -754,10 +754,6 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("house_rules_json");
 
-                    b.Property<Guid?>("LastProcessedEventId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("last_processed_event_id");
-
                     b.Property<string>("NotesJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("notes_json");
@@ -830,67 +826,6 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_group_memories_creator_id");
 
                     b.ToTable("group_memories", (string)null);
-                });
-
-            modelBuilder.Entity("Api.BoundedContexts.AgentMemory.Infrastructure.Entities.PlayerMemoryEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime?>("ClaimedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("claimed_at");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("GameStatsJson")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("game_stats_json");
-
-                    b.Property<Guid?>("GroupId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("group_id");
-
-                    b.Property<string>("GuestName")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("guest_name");
-
-                    b.Property<Guid?>("LastProcessedEventId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("last_processed_event_id");
-
-                    b.Property<string>("ProcessedSessionIdsJson")
-                        .HasColumnType("jsonb")
-                        .HasColumnName("processed_session_ids");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid?>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("GroupId")
-                        .HasDatabaseName("ix_player_memories_group_id")
-                        .HasFilter("group_id IS NOT NULL");
-
-                    b.HasIndex("GuestName")
-                        .HasDatabaseName("ix_player_memories_guest_name")
-                        .HasFilter("user_id IS NULL");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("ix_player_memories_user_id")
-                        .HasFilter("user_id IS NOT NULL");
-
-                    b.ToTable("player_memories", (string)null);
                 });
 
             modelBuilder.Entity("Api.BoundedContexts.Authentication.Domain.Entities.TermsAcceptance", b =>
@@ -6048,6 +5983,10 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("play_order");
 
+                    b.Property<bool>("ReleasedByPause")
+                        .HasColumnType("boolean")
+                        .HasColumnName("released_by_pause");
+
                     b.Property<Guid>("SessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("session_id");
@@ -6536,6 +6475,7 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_live_game_sessions_status");
 
                     b.HasIndex("TrackingSessionId")
+                        .IsUnique()
                         .HasDatabaseName("ix_live_game_sessions_tracking_session_id")
                         .HasFilter("tracking_session_id IS NOT NULL");
 
@@ -9560,12 +9500,6 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("uuid");
 
-                    b.Property<int?>("AtomicRuleCount")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("AtomicRules")
-                        .HasColumnType("text");
-
                     b.Property<Guid?>("BaseDocumentId")
                         .HasColumnType("uuid")
                         .HasColumnName("base_document_id");
@@ -9633,9 +9567,6 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("character varying(512)")
                         .HasColumnName("cover_r2_key");
 
-                    b.Property<int?>("DiagramCount")
-                        .HasColumnType("integer");
-
                     b.Property<string>("DocumentCategory")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -9659,12 +9590,6 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("error_category");
-
-                    b.Property<string>("ExtractedDiagrams")
-                        .HasColumnType("text");
-
-                    b.Property<string>("ExtractedTables")
-                        .HasColumnType("text");
 
                     b.Property<string>("ExtractedText")
                         .HasColumnType("text");
@@ -9800,9 +9725,6 @@ namespace Api.Infrastructure.Migrations
                     b.Property<string>("StructuredElementsJson")
                         .HasColumnType("jsonb")
                         .HasColumnName("structured_elements_json");
-
-                    b.Property<int?>("TableCount")
-                        .HasColumnType("integer");
 
                     b.PrimitiveCollection<List<string>>("Tags")
                         .IsRequired()
@@ -11794,7 +11716,8 @@ namespace Api.Infrastructure.Migrations
                         .HasFilter("share_request_id IS NOT NULL");
 
                     b.HasIndex("ContributorId", "Version")
-                        .HasDatabaseName("ix_contribution_records_contributor_version");
+                        .IsUnique()
+                        .HasDatabaseName("ix_contribution_records_contributor_version_unique");
 
                     b.ToTable("contribution_records", (string)null);
                 });
@@ -11837,6 +11760,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("UserId", "SharedGameId")
                         .IsUnique()
                         .HasDatabaseName("ix_contributors_user_shared_game_unique");
+
+                    b.HasIndex(new[] { "SharedGameId" }, "ix_contributors_one_primary_per_shared_game_unique")
+                        .IsUnique()
+                        .HasFilter("is_primary_contributor");
 
                     b.ToTable("contributors", (string)null);
                 });
@@ -13726,7 +13653,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("reviewing_admin_id");
 
-                    b.Property<Guid>("SourceGameId")
+                    b.Property<Guid?>("SourceGameId")
                         .HasColumnType("uuid")
                         .HasColumnName("source_game_id");
 
@@ -13792,6 +13719,10 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasIndex("UserId", "SourceGameId", "Status")
                         .HasDatabaseName("ix_share_requests_user_source_status");
+
+                    b.HasIndex(new[] { "SourcePrivateGameId" }, "ux_share_requests_one_proposal_per_private_game")
+                        .IsUnique()
+                        .HasFilter("contribution_type = 2 AND status IN (0, 1, 2, 3) AND source_private_game_id IS NOT NULL");
 
                     b.ToTable("share_requests", (string)null);
                 });
@@ -15054,8 +14985,10 @@ namespace Api.Infrastructure.Migrations
                         .HasDefaultValue(90);
 
                     b.Property<string>("DisplayName")
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
+                        .HasColumnType("character varying(128)")
+                        .HasDefaultValueSql("'Player-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 7)");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -18950,8 +18883,7 @@ namespace Api.Infrastructure.Migrations
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SourceGame")
                         .WithMany()
                         .HasForeignKey("SourceGameId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity", "PrivateGame")
                         .WithMany()

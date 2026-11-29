@@ -108,6 +108,33 @@ internal class GameNightEventRepository : RepositoryBase, IGameNightEventReposit
             .ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<AcceptedGuestWithoutAccount>> GetAcceptedGuestsWithoutAccountAsync(
+        Guid gameNightId, CancellationToken cancellationToken = default)
+    {
+        var accepted = nameof(GameNightInvitationStatus.Accepted);
+        return await DbContext.GameNightInvitations.AsNoTracking()
+            .Where(i => i.GameNightId == gameNightId && i.Status == accepted && i.RespondedByUserId == null)
+            .OrderBy(i => i.RespondedAt)
+            .ThenBy(i => i.Id)
+            .Select(i => new AcceptedGuestWithoutAccount(i.Id, i.RespondedByName, i.Email))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetAcceptedEmailGuestUserIdsAsync(
+        Guid gameNightId, CancellationToken cancellationToken = default)
+    {
+        var seats = await GameNightInvitationQueries
+            .AcceptedGuestSeatsAsync(DbContext, i => i.GameNightId == gameNightId, cancellationToken)
+            .ConfigureAwait(false);
+
+        return seats
+            .OrderBy(s => s.RespondedAt)
+            .Select(s => s.UserId)
+            .Distinct()
+            .ToList();
+    }
+
     public async Task<IReadOnlyDictionary<Guid, RsvpStatus>> GetEmailGuestRsvpStatusesAsync(
         IReadOnlyCollection<Guid> gameNightIds, Guid userId, CancellationToken cancellationToken = default)
     {
@@ -562,7 +589,10 @@ internal class GameNightEventRepository : RepositoryBase, IGameNightEventReposit
                 Status = session.Status.ToString(),
                 WinnerId = session.WinnerId,
                 StartedAt = session.StartedAt,
-                CompletedAt = session.CompletedAt
+                CompletedAt = session.CompletedAt,
+                // #5165: the reconcile writes every column of an existing link; left out, a save of the night
+                // for any other reason would clear the mark the pause left.
+                ReleasedByPause = session.ReleasedByPause
             });
         }
 
@@ -665,7 +695,8 @@ internal class GameNightEventRepository : RepositoryBase, IGameNightEventReposit
                         nameof(s.Status)),
                     winnerId: s.WinnerId,
                     startedAt: s.StartedAt,
-                    completedAt: s.CompletedAt))
+                    completedAt: s.CompletedAt,
+                    releasedByPause: s.ReleasedByPause))
                 .ToList();
 
             evt.RestoreSessions(sessions);

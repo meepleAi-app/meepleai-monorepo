@@ -142,7 +142,7 @@ export function PlayerInviteAutocomplete({
           placeholder={labels.searchPlaceholder}
           aria-label={labels.searchAriaLabel}
           disabled={atLimit}
-          className="rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+          className="rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground"
           data-slot="game-night-create-step3-search"
         />
         {queryLooksLikeEmail && (
@@ -157,7 +157,7 @@ export function PlayerInviteAutocomplete({
           </button>
         )}
         {emailError && (
-          <p role="alert" className="text-xs text-destructive">
+          <p role="alert" className="text-xs text-destructive-text">
             {emailError}
           </p>
         )}
@@ -264,7 +264,7 @@ export function PlayerInviteAutocomplete({
                     type="button"
                     onClick={() => onRemoveInvitee(key)}
                     aria-label={`${labels.remove} ${display}`}
-                    className="text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive-text"
                   >
                     ×
                   </button>

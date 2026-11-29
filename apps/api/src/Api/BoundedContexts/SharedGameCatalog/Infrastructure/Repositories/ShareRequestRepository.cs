@@ -24,6 +24,9 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
     public async Task AddAsync(ShareRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        // #5078: the events reach their handlers only through the collector, which SaveChangesAsync reads. Without
+        // this every ShareRequest*Event stayed on the aggregate, and no handler of one ever ran.
+        CollectDomainEvents(request);
         var entity = MapToEntity(request);
         await DbContext.Set<ShareRequestEntity>().AddAsync(entity, cancellationToken).ConfigureAwait(false);
     }
@@ -77,6 +80,7 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
     public void Update(ShareRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        CollectDomainEvents(request);
 
         // Find the tracked entity (loaded by GetByIdForUpdateAsync)
         var trackedEntity = DbContext.Set<ShareRequestEntity>()
@@ -87,7 +91,7 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
         {
             // Update the tracked entity's properties directly
             trackedEntity.UserId = request.UserId;
-            trackedEntity.SourceGameId = request.SourceGameId;
+            trackedEntity.SourceGameId = ToSourceGameColumn(request.SourceGameId);
             trackedEntity.TargetSharedGameId = request.TargetSharedGameId;
             trackedEntity.Status = (int)request.Status;
             trackedEntity.StatusBeforeReview = request.StatusBeforeReview.HasValue ? (int)request.StatusBeforeReview.Value : null;
@@ -193,6 +197,13 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
 
     #region Mapping Methods
 
+    /// <summary>
+    /// The domain keeps <see cref="Guid.Empty"/> for "no shared game" (a NewGameProposal); the column keeps null,
+    /// because it is a foreign key to shared_games (#5074).
+    /// </summary>
+    private static Guid? ToSourceGameColumn(Guid sourceGameId) =>
+        sourceGameId == Guid.Empty ? null : sourceGameId;
+
     private static ShareRequest MapToDomain(ShareRequestEntity entity)
     {
         var documents = entity.AttachedDocuments
@@ -209,7 +220,7 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
         return new ShareRequest(
             entity.Id,
             entity.UserId,
-            entity.SourceGameId,
+            entity.SourceGameId ?? Guid.Empty,
             entity.TargetSharedGameId,
             entity.SourcePrivateGameId,
             (ShareRequestStatus)entity.Status,
@@ -238,7 +249,7 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
         {
             Id = request.Id,
             UserId = request.UserId,
-            SourceGameId = request.SourceGameId,
+            SourceGameId = ToSourceGameColumn(request.SourceGameId),
             TargetSharedGameId = request.TargetSharedGameId,
             SourcePrivateGameId = request.SourcePrivateGameId,
             Status = (int)request.Status,
@@ -431,6 +442,19 @@ internal sealed class ShareRequestRepository : RepositoryBase, IShareRequestRepo
             .ConfigureAwait(false);
 
         return entity != null ? MapToDomain(entity) : null;
+    }
+
+    public async Task<bool> HasApprovedProposalForPrivateGameAsync(
+        Guid privateGameId,
+        CancellationToken cancellationToken = default)
+    {
+        return await DbContext.Set<ShareRequestEntity>()
+            .AsNoTracking()
+            .AnyAsync(r => r.SourcePrivateGameId == privateGameId &&
+                           r.ContributionType == (int)ContributionType.NewGameProposal &&
+                           r.Status == (int)ShareRequestStatus.Approved,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     #endregion

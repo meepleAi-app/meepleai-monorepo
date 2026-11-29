@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Authentication.Domain.Entities;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
@@ -163,6 +164,17 @@ public sealed class TierAwareLlmRoutingTests
     }
 
     [Fact]
+    [Trait("Issue", "3994")]
+    public void FromUser_SuperAdminRole_AlwaysReturnsAdminTier()
+    {
+        // #3994: a superadmin counts as an admin everywhere. The exact comparison with "admin" gave it the
+        // premium or user tier instead.
+        var user = CreateUser(Role.SuperAdmin, UserTier.Free);
+
+        LlmUserContextMapper.FromUser(user).Tier.Should().Be(LlmUserTier.Admin);
+    }
+
+    [Fact]
     public void FromUser_EditorRole_ReturnsEditorTier()
     {
         // Arrange
@@ -259,7 +271,7 @@ public sealed class TierAwareLlmRoutingTests
 
         // Act & Assert
         Action act = () => sut.SelectProvider(LlmUserContextMapper.FromUser(user), RagStrategy.Expert);
-        var exception = act.Should().Throw<UnauthorizedAccessException>().Which;
+        var exception = act.Should().Throw<AccessDeniedException>().Which;
 
         exception.Message.Should().Contain("Premium");
         exception.Message.Should().Contain("EXPERT");

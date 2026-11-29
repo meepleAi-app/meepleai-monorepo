@@ -1,16 +1,16 @@
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 using Api.BoundedContexts.SharedGameCatalog.Application.DTOs;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Domain.ValueObjects;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
-using Api.Infrastructure;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Infrastructure.Http;
 using Api.SharedKernel.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.SharedGameCatalog.Application.Commands.ApproveGameProposal;
 
@@ -24,8 +24,9 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
     private readonly IPrivateGameRepository _privateGameRepository;
     private readonly ISharedGameRepository _sharedGameRepository;
     private readonly IShareRequestDocumentService _documentService;
-    private readonly MeepleAiDbContext _context;
+    private readonly IContributorRepository _contributorRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ISharedGameCacheInvalidator _cacheInvalidator;
     private readonly ILogger<ApproveGameProposalCommandHandler> _logger;
 
     public ApproveGameProposalCommandHandler(
@@ -33,16 +34,18 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
         IPrivateGameRepository privateGameRepository,
         ISharedGameRepository sharedGameRepository,
         IShareRequestDocumentService documentService,
-        MeepleAiDbContext context,
+        IContributorRepository contributorRepository,
         IUnitOfWork unitOfWork,
+        ISharedGameCacheInvalidator cacheInvalidator,
         ILogger<ApproveGameProposalCommandHandler> logger)
     {
         _shareRequestRepository = shareRequestRepository ?? throw new ArgumentNullException(nameof(shareRequestRepository));
         _privateGameRepository = privateGameRepository ?? throw new ArgumentNullException(nameof(privateGameRepository));
         _sharedGameRepository = sharedGameRepository ?? throw new ArgumentNullException(nameof(sharedGameRepository));
         _documentService = documentService ?? throw new ArgumentNullException(nameof(documentService));
-        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _contributorRepository = contributorRepository ?? throw new ArgumentNullException(nameof(contributorRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _cacheInvalidator = cacheInvalidator ?? throw new ArgumentNullException(nameof(cacheInvalidator));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -73,8 +76,14 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
             var coverTargetId = await ApproveCoverChangeAsync(shareRequest, command, cancellationToken)
                 .ConfigureAwait(false);
 
-            return await FinalizeApprovalAsync(shareRequest, command, coverTargetId, cancellationToken)
+            var approved = await FinalizeApprovalAsync(shareRequest, command, coverTargetId, cancellationToken)
                 .ConfigureAwait(false);
+
+            // #5100: the approval is the only write of a proposed cover, so it evicts the catalog read model the
+            // PdfCoverGeneratedEvent handler used to evict at proposal time. After the save, as the invalidator wants.
+            await _cacheInvalidator.EvictDetailAndListAsync(coverTargetId, cancellationToken).ConfigureAwait(false);
+
+            return approved;
         }
 
         // 3. Validate request type
@@ -84,33 +93,16 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
                 $"ShareRequest {shareRequest.Id} is not a NewGameProposal (type: {shareRequest.ContributionType})");
         }
 
-        // 4. Get the private game from the UserLibraryEntry
-        // For NewGameProposal, SourceGameId references UserLibraryEntry.Id
-        // Note: Using DbContext directly for cross-context access (UserLibrary domain entity doesn't expose PrivateGameId)
-        var libraryEntry = await _context.UserLibraryEntries
-            .AsNoTracking()
-            .FirstOrDefaultAsync(e => e.Id == shareRequest.SourceGameId, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (libraryEntry == null)
+        // 4. #5076: the proposed game is the proposal's private game (ShareRequest.CreateGameProposal). This used to
+        // read a UserLibraryEntry at SourceGameId, a model no producer writes: every real proposal got 404.
+        if (shareRequest.SourcePrivateGameId is not { } privateGameId || privateGameId == Guid.Empty)
         {
-            throw new NotFoundException("UserLibraryEntry", shareRequest.SourceGameId.ToString());
+            throw new ConflictException($"ShareRequest {shareRequest.Id} has no proposed private game");
         }
 
-        if (!libraryEntry.PrivateGameId.HasValue || libraryEntry.PrivateGameId.Value == Guid.Empty)
-        {
-            throw new ConflictException(
-                $"UserLibraryEntry {libraryEntry.Id} has no valid PrivateGameId");
-        }
-
-        var privateGame = await _privateGameRepository.GetByIdAsync(
-            libraryEntry.PrivateGameId.Value,
-            cancellationToken).ConfigureAwait(false);
-
-        if (privateGame == null)
-        {
-            throw new NotFoundException("PrivateGame", libraryEntry.PrivateGameId.Value.ToString());
-        }
+        var privateGame = await _privateGameRepository.GetByIdAsync(privateGameId, cancellationToken)
+                .ConfigureAwait(false)
+            ?? throw new NotFoundException("PrivateGame", privateGameId.ToString());
 
         // 5. Execute approval action based on type
         Guid targetSharedGameId = command.ApprovalAction switch
@@ -144,9 +136,10 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
     {
         // Copy documents to shared game (if any attached)
         var documentIds = shareRequest.AttachedDocuments.Select(d => d.DocumentId).ToList();
+        IReadOnlyList<Guid> copied = [];
         if (documentIds.Count > 0)
         {
-            await _documentService.CopyDocumentsToSharedGame(
+            copied = await _documentService.CopyDocumentsToSharedGame(
                 documentIds,
                 targetSharedGameId,
                 shareRequest.UserId,
@@ -166,15 +159,33 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
         // Update repository
         _shareRequestRepository.Update(shareRequest);
 
-        // Persist all changes
-        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        // #5139: the author becomes a contributor of the game, saved with the approval. A new game (ApproveAsNew,
+        // ApproveAsVariant) makes them its primary contributor.
+        var contributions = new ShareRequestApprovalContributions(_contributorRepository);
+        await contributions.RecordAsync(
+                shareRequest,
+                targetSharedGameId,
+                command.ApprovalAction switch
+                {
+                    ProposalApprovalAction.ApproveAsNew or ProposalApprovalAction.ApproveAsVariant
+                        => ShareRequestApprovalContributions.Kind.NewGame,
+                    ProposalApprovalAction.UpdateCover => ShareRequestApprovalContributions.Kind.Cover,
+                    _ => ShareRequestApprovalContributions.Kind.Content,
+                },
+                copied,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // Persist all changes, with the contribution
+        await contributions.SaveWithTheApprovalAsync(_unitOfWork, _cacheInvalidator, cancellationToken)
+            .ConfigureAwait(false);
 
         _logger.LogInformation(
             "Game proposal {ShareRequestId} approved successfully. Action: {Action}, Target game: {TargetSharedGameId}",
             shareRequest.Id, command.ApprovalAction, targetSharedGameId);
 
-        // Domain event ShareRequestApprovedEvent is dispatched automatically
-        // ProposalMigration is created by event handler
+        // ShareRequestApprovedEvent: the repository collects it and SaveChangesAsync hands it to its handlers (#5078).
+        // CreateProposalMigrationOnApprovalHandler records the ProposalMigration of the private game.
 
         // Verify ResolvedAt was set by Approve() (defensive programming)
         if (!shareRequest.ResolvedAt.HasValue)
@@ -266,8 +277,8 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
             minAge: promotionData.MinAge,
             complexityRating: promotionData.ComplexityRating,
             averageRating: null, // Not available from private game
-            imageUrl: promotionData.ImageUrl,
-            thumbnailUrl: promotionData.ThumbnailUrl,
+            imageUrl: AllowedImage(promotionData.ImageUrl),
+            thumbnailUrl: AllowedImage(promotionData.ThumbnailUrl),
             rules: null, // Rules will be added from documents
             createdBy: contributorId,
             bggId: promotionData.BggId);
@@ -346,8 +357,8 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
             minAge: promotionData.MinAge,
             complexityRating: promotionData.ComplexityRating,
             averageRating: null,
-            imageUrl: promotionData.ImageUrl,
-            thumbnailUrl: promotionData.ThumbnailUrl,
+            imageUrl: AllowedImage(promotionData.ImageUrl),
+            thumbnailUrl: AllowedImage(promotionData.ThumbnailUrl),
             rules: null,
             createdBy: contributorId,
             bggId: null); // Variants don't use BGG ID
@@ -360,4 +371,11 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
 
         return sharedGame.Id;
     }
+
+    /// <summary>
+    /// #5069: a private game's image reaches the shared catalog only if its host is allowed. A BGG URL (#2123,
+    /// ADR-059 §5), which the BGG import stored before #5070, becomes "no image", the value ToSharedGame already
+    /// gives a missing one; the cover then comes from the PDF flow.
+    /// </summary>
+    private static string AllowedImage(string url) => BggHostDenyList.IsBanned(url) ? string.Empty : url;
 }

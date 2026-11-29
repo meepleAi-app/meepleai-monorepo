@@ -95,11 +95,19 @@ internal sealed class GetTopContributorsQueryHandler
 
         // Step 2: aggregate "completed game-night sessions where user was winner".
         // GameNightSessions.Status uses GameNightSessionStatus enum values ("Completed").
-        var winCounts = await _context.GameNightSessions
-            .AsNoTracking()
-            .Where(gns => gns.WinnerId.HasValue && gns.Status == "Completed")
-            .GroupBy(gns => gns.WinnerId!.Value)
-            .Select(g => new { UserId = g.Key, Count = g.Count() })
+        // #5189: WinnerId is the id of a TRACKING PARTICIPANT of that sitting (the night's close validates it against the
+        // session's participants, and the close from the live game translates the winning user into it), not a user id:
+        // grouped as a user id it joined no user, and no night win ever reached the leaderboard. The participant gives
+        // the account; a guest's win (no account) counts for nobody — the winner of a night is a player with an account
+        // (#4780). Scoped by the sitting's session, as the night's own winner-name read is.
+        var winCounts = await (
+                from gns in _context.GameNightSessions.AsNoTracking()
+                join participant in _context.SessionTrackingParticipants.AsNoTracking()
+                    on new { ParticipantId = gns.WinnerId, gns.SessionId }
+                    equals new { ParticipantId = (Guid?)participant.Id, participant.SessionId }
+                where gns.Status == "Completed" && participant.UserId != null
+                group participant by participant.UserId!.Value into wins
+                select new { UserId = wins.Key, Count = wins.Count() })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 

@@ -487,7 +487,7 @@ function NumberField({
       />
       {invalid && (
         <p id={errorId} className="flex items-center gap-1 text-xs font-medium text-foreground">
-          <AlertTriangle className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+          <AlertTriangle className="h-3.5 w-3.5 text-destructive-text" aria-hidden="true" />
           Enter a number.
         </p>
       )}
@@ -548,7 +548,7 @@ function NativeSelect({
       id={id}
       value={value}
       onChange={e => onChange(e.target.value)}
-      className="block h-9 w-full max-w-md rounded-md border border-border bg-background px-2 text-sm text-foreground"
+      className="block h-9 w-full max-w-md rounded-md border border-input bg-background px-2 text-sm text-foreground"
     >
       {children}
     </select>
@@ -629,7 +629,10 @@ function ModelField({
           }
         >
           {price.warn && (
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
+            <AlertTriangle
+              className="h-3.5 w-3.5 shrink-0 text-destructive-text"
+              aria-hidden="true"
+            />
           )}
           {price.text}
         </p>

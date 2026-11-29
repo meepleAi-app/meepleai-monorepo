@@ -48,6 +48,19 @@ describe('shouldUsePlaceholder', () => {
     expect(shouldUsePlaceholder('/uploads/covers/abc.webp')).toBe(false);
   });
 
+  // #5066: a leading "/" is not always this origin. "//host/…" is protocol-relative, and browsers read
+  // "/\host/…" the same way (backslash as slash), so both are requests to another host.
+  it.each(['//cf.geekdo-images.com/pic123.jpg', '/\\cf.geekdo-images.com/pic123.jpg'])(
+    'returns true for a BGG host behind a leading slash: %s',
+    src => {
+      expect(shouldUsePlaceholder(src)).toBe(true);
+    }
+  );
+
+  it('returns false for a protocol-relative first-party host', () => {
+    expect(shouldUsePlaceholder('//covers.meepleai.app/abc/cover.webp')).toBe(false);
+  });
+
   it('returns false for arbitrary first-party HTTPS hosts', () => {
     expect(shouldUsePlaceholder('https://meepleai.app/static/foo.png')).toBe(false);
     expect(shouldUsePlaceholder('https://cdn.wikimedia.org/foo.jpg')).toBe(false);
@@ -63,6 +76,30 @@ describe('isBlockedImageHost (#2655 — hostname-anchored BGG detection)', () =>
 
   it('returns true for subdomains of blocked hosts', () => {
     expect(isBlockedImageHost('https://eu.cf.geekdo-images.com/foo.png')).toBe(true);
+  });
+
+  // #5069: the same hosts as the backend BggHostDenyList — BGG itself and any geekdo host, not only the image CDNs.
+  it.each([
+    'https://boardgamegeek.com/image/123/catan',
+    'https://www.boardgamegeek.com/image/123/catan',
+    'https://static.geekdo.com/images/x.png',
+  ])('returns true for a BGG host the backend also bans: %s', url => {
+    expect(isBlockedImageHost(url)).toBe(true);
+    expect(shouldUsePlaceholder(url)).toBe(true);
+  });
+
+  // #5069: "host." is the same host as "host" (fully qualified form), and the URL parser keeps the dot.
+  it.each(['https://cf.geekdo-images.com./pic.jpg', 'https://www.boardgamegeek.com../pic.jpg'])(
+    'reads a trailing dot as the same host: %s',
+    url => {
+      expect(isBlockedImageHost(url)).toBe(true);
+      expect(shouldUsePlaceholder(url)).toBe(true);
+    }
+  );
+
+  it('anchors the match on a label boundary', () => {
+    expect(isBlockedImageHost('https://notboardgamegeek.com/pic.jpg')).toBe(false);
+    expect(isBlockedImageHost('https://geekdo.com.evil.example/pic.jpg')).toBe(false);
   });
 
   it.each([null, undefined, '', '   '])('returns false for missing input %p', input => {
@@ -90,6 +127,30 @@ describe('isBlockedImageHost (#2655 — hostname-anchored BGG detection)', () =>
     expect(isBlockedImageHost('https://covers.meepleai.app/abc/cover.webp')).toBe(false);
     expect(isBlockedImageHost('data:image/png;base64,iVBORw0KGgo=')).toBe(false);
     expect(isBlockedImageHost('/uploads/covers/abc.webp')).toBe(false);
+  });
+
+  it('returns true for a protocol-relative BGG host (#5066)', () => {
+    expect(isBlockedImageHost('//cf.geekdo-images.com/pic123.jpg')).toBe(true);
+    expect(isBlockedImageHost('/\\cf.geekdo-images.com/pic123.jpg')).toBe(true);
+  });
+
+  // #5072: resolved like an <img src> on the page, https or http. SafeImg blocks on this alone.
+  it.each([
+    '\\\\cf.geekdo-images.com/pic.jpg', // \\host → //host
+    '  //cf.geekdo-images.com/pic.jpg  ',
+    'http:cf.geekdo-images.com/pic.jpg', // on an https page: another scheme, so absolute
+    'https:cf.geekdo-images.com/pic.jpg', // on an http page (dev, E2E): another scheme, so absolute
+    '//cf.geekdo-images.com\t/pic.jpg', // the parser drops tabs
+  ])('returns true for %p, which a browser sends to BGG (#5072)', url => {
+    expect(isBlockedImageHost(url)).toBe(true);
+  });
+
+  it.each([
+    'blob:https://meepleai.app/3f1c2a9e-0000-4000-8000-000000000000',
+    `  data:image/png;base64,${'A'.repeat(64)}`,
+    'images/cf.geekdo-images.com.jpg',
+  ])('returns false for %p, which stays on this origin or is local (#5072)', url => {
+    expect(isBlockedImageHost(url)).toBe(false);
   });
 });
 

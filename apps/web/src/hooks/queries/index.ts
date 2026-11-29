@@ -105,6 +105,7 @@ export {
   useShareRequest,
   useRateLimitStatus,
   useCreateShareRequest,
+  useProposePrivateGame,
   shareRequestsKeys,
 } from './useShareRequests';
 
@@ -118,6 +119,7 @@ export {
   useStartReview,
   useReleaseReview,
   useApproveRequest,
+  useApproveGameProposal,
   useRejectRequest,
   useRequestChanges,
   adminShareRequestsKeys,

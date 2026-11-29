@@ -397,7 +397,7 @@ export function ExampleIOModal({
                 <div>
                   <label className="text-sm font-medium mb-2 block">Game Context</label>
                   <select
-                    className="w-full p-2 rounded-md border border-border bg-background"
+                    className="w-full p-2 rounded-md border border-input bg-background"
                     value={liveGameContext}
                     onChange={e => setLiveGameContext(e.target.value)}
                     disabled={liveTestState.isStreaming}
@@ -453,7 +453,7 @@ export function ExampleIOModal({
 
                 {/* Error state */}
                 {liveTestState.error && (
-                  <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-sm text-destructive">
+                  <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/30 text-sm text-destructive-text">
                     {liveTestState.error}
                   </div>
                 )}

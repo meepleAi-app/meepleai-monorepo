@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands.ApproveGameProposal;
 using Api.BoundedContexts.SharedGameCatalog.Application.DTOs;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
@@ -9,14 +10,9 @@ using Api.BoundedContexts.SharedGameCatalog.Domain.ValueObjects;
 using Api.BoundedContexts.UserLibrary.Domain.Entities;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
-using Api.Infrastructure;
-using Api.Infrastructure.Entities;
-using Api.Infrastructure.Entities.UserLibrary;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
-using Api.Tests.TestHelpers;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -33,14 +29,14 @@ public class ApproveGameProposalCommandHandlerTests
     private readonly Mock<ISharedGameRepository> _sharedGameRepoMock;
     private readonly Mock<IShareRequestDocumentService> _documentServiceMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
+    private readonly Mock<IContributorRepository> _contributorRepoMock = new();
+    private readonly List<Contributor> _recordedContributors = [];
     private readonly Mock<ILogger<ApproveGameProposalCommandHandler>> _loggerMock;
-    private readonly MeepleAiDbContext _dbContext;
     private readonly ApproveGameProposalCommandHandler _handler;
 
     private static readonly Guid TestAdminId = Guid.NewGuid();
     private static readonly Guid TestUserId = Guid.NewGuid();
     private static readonly Guid TestPrivateGameId = Guid.NewGuid();
-    private static readonly Guid TestLibraryEntryId = Guid.NewGuid();
 
     public ApproveGameProposalCommandHandlerTests()
     {
@@ -50,15 +46,20 @@ public class ApproveGameProposalCommandHandlerTests
         _documentServiceMock = new Mock<IShareRequestDocumentService>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
         _loggerMock = new Mock<ILogger<ApproveGameProposalCommandHandler>>();
-        _dbContext = TestDbContextFactory.CreateInMemoryDbContext($"ApproveGameProposalTest_{Guid.NewGuid()}");
+        // #5139: the contributor the approval records, new in these tests (no contributor exists).
+        _contributorRepoMock
+            .Setup(r => r.AddAsync(It.IsAny<Contributor>(), It.IsAny<CancellationToken>()))
+            .Callback<Contributor, CancellationToken>((c, _) => _recordedContributors.Add(c))
+            .Returns(Task.CompletedTask);
 
         _handler = new ApproveGameProposalCommandHandler(
             _shareRequestRepoMock.Object,
             _privateGameRepoMock.Object,
             _sharedGameRepoMock.Object,
             _documentServiceMock.Object,
-            _dbContext,
+            _contributorRepoMock.Object,
             _unitOfWorkMock.Object,
+            Mock.Of<ISharedGameCacheInvalidator>(),
             _loggerMock.Object);
     }
 
@@ -102,7 +103,7 @@ public class ApproveGameProposalCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithNonProposalShareRequest_ThrowsInvalidOperationException()
+    public async Task Handle_WithNonProposalShareRequest_ThrowsConflictException()
     {
         // Arrange
         var shareRequest = ShareRequest.Create(
@@ -129,96 +130,45 @@ public class ApproveGameProposalCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithNonExistentLibraryEntry_ThrowsNotFoundException()
+    public async Task Handle_ProposalWithoutAPrivateGame_ThrowsConflictException()
     {
-        // Arrange
-        var shareRequest = CreateShareRequestInReview();
-        var command = new ApproveGameProposalCommand(
-            ShareRequestId: shareRequest.Id,
-            AdminId: TestAdminId,
-            ApprovalAction: ProposalApprovalAction.ApproveAsNew,
-            TargetSharedGameId: null,
-            AdminNotes: null);
-
+        // #5076: a NewGameProposal written by ShareRequest.Create carries a SourceGameId and no private game. The
+        // handler used to read that id as a UserLibraryEntry; there is nothing to approve, so it is a conflict.
+        var shareRequest = ShareRequest.Create(TestUserId, Guid.NewGuid(), ContributionType.NewGameProposal);
+        shareRequest.StartReview(TestAdminId);
         _shareRequestRepoMock
-            .Setup(r => r.GetByIdForUpdateAsync(command.ShareRequestId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetByIdForUpdateAsync(shareRequest.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(shareRequest);
 
-        // No library entry seeded in DbContext
+        var act = () => _handler.Handle(
+            new ApproveGameProposalCommand(shareRequest.Id, TestAdminId, ProposalApprovalAction.ApproveAsNew, null, null),
+            TestContext.Current.CancellationToken);
 
-        // Act & Assert
-        var act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
-        await act.Should().ThrowAsync<NotFoundException>();
-    }
-
-    [Fact]
-    public async Task Handle_WithLibraryEntryWithoutPrivateGame_ThrowsInvalidOperationException()
-    {
-        // Arrange
-        var shareRequest = CreateShareRequestInReview();
-
-        // Seed library entry WITHOUT PrivateGameId
-        var libraryEntry = new UserLibraryEntryEntity
-        {
-            Id = shareRequest.SourceGameId,
-            UserId = TestUserId,
-            PrivateGameId = null, // Missing PrivateGameId
-            AddedAt = DateTime.UtcNow,
-        };
-        _dbContext.UserLibraryEntries.Add(libraryEntry);
-        await _dbContext.SaveChangesAsync();
-
-        var command = new ApproveGameProposalCommand(
-            ShareRequestId: shareRequest.Id,
-            AdminId: TestAdminId,
-            ApprovalAction: ProposalApprovalAction.ApproveAsNew,
-            TargetSharedGameId: null,
-            AdminNotes: null);
-
-        _shareRequestRepoMock
-            .Setup(r => r.GetByIdForUpdateAsync(command.ShareRequestId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(shareRequest);
-
-        // Act & Assert - Handler throws ConflictException (409) for missing PrivateGameId
-        var act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
-        await act.Should().ThrowAsync<ConflictException>();
+        await act.Should().ThrowAsync<ConflictException>().WithMessage("*no proposed private game*");
+        _privateGameRepoMock.Verify(
+            r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Handle_WithNonExistentPrivateGame_ThrowsNotFoundException()
     {
-        // Arrange
+        // The proposal's private game is gone (deleted after the proposal was sent): nothing is approved.
         var shareRequest = CreateShareRequestInReview();
-
-        // Seed library entry WITH valid PrivateGameId
-        var libraryEntry = new UserLibraryEntryEntity
-        {
-            Id = shareRequest.SourceGameId,
-            UserId = TestUserId,
-            PrivateGameId = TestPrivateGameId,
-            AddedAt = DateTime.UtcNow,
-        };
-        _dbContext.UserLibraryEntries.Add(libraryEntry);
-        await _dbContext.SaveChangesAsync();
-
-        var command = new ApproveGameProposalCommand(
-            ShareRequestId: shareRequest.Id,
-            AdminId: TestAdminId,
-            ApprovalAction: ProposalApprovalAction.ApproveAsNew,
-            TargetSharedGameId: null,
-            AdminNotes: null);
-
         _shareRequestRepoMock
-            .Setup(r => r.GetByIdForUpdateAsync(command.ShareRequestId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetByIdForUpdateAsync(shareRequest.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(shareRequest);
-
         _privateGameRepoMock
             .Setup(r => r.GetByIdAsync(TestPrivateGameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((PrivateGame?)null);
 
-        // Act & Assert
-        var act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
+        var act = () => _handler.Handle(
+            new ApproveGameProposalCommand(shareRequest.Id, TestAdminId, ProposalApprovalAction.ApproveAsNew, null, null),
+            TestContext.Current.CancellationToken);
+
         await act.Should().ThrowAsync<NotFoundException>();
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -227,8 +177,6 @@ public class ApproveGameProposalCommandHandlerTests
         // Arrange
         var shareRequest = CreateShareRequestInReview();
         var privateGame = CreatePrivateGame();
-
-        await SeedLibraryEntryAsync(shareRequest.SourceGameId);
 
         var command = new ApproveGameProposalCommand(
             ShareRequestId: shareRequest.Id,
@@ -287,8 +235,6 @@ public class ApproveGameProposalCommandHandlerTests
         var privateGame = CreatePrivateGame();
         var existingGame = SharedGame.Create("Existing Game", 2020, "An existing game", 2, 4, 60, 10, 2.5m, null, "https://example.com/image.jpg", "https://example.com/thumb.jpg", null, TestUserId, null);
 
-        await SeedLibraryEntryAsync(shareRequest.SourceGameId);
-
         var command = new ApproveGameProposalCommand(
             ShareRequestId: shareRequest.Id,
             AdminId: TestAdminId,
@@ -327,6 +273,13 @@ public class ApproveGameProposalCommandHandlerTests
         capturedRequest.Should().NotBeNull();
         capturedRequest.Status.Should().Be(ShareRequestStatus.Approved);
         capturedRequest.TargetSharedGameId.Should().Be(existingGame.Id);
+
+        // #5139: merging into an existing game is a contribution to it, not its authorship.
+        var contributor = _recordedContributors.Should().ContainSingle().Subject;
+        contributor.SharedGameId.Should().Be(existingGame.Id);
+        contributor.IsPrimaryContributor.Should().BeFalse();
+        contributor.Contributions.Should().ContainSingle()
+            .Which.Type.Should().NotBe(ContributionRecordType.InitialSubmission);
     }
 
     [Fact]
@@ -335,8 +288,6 @@ public class ApproveGameProposalCommandHandlerTests
         // Arrange
         var shareRequest = CreateShareRequestInReview();
         var privateGame = CreatePrivateGame();
-
-        await SeedLibraryEntryAsync(shareRequest.SourceGameId);
 
         var command = new ApproveGameProposalCommand(
             ShareRequestId: shareRequest.Id,
@@ -369,8 +320,6 @@ public class ApproveGameProposalCommandHandlerTests
         var shareRequest = CreateShareRequestInReview();
         var privateGame = CreatePrivateGame();
         var baseGame = SharedGame.Create("Base Game", 2020, "A base game", 2, 4, 60, 10, 2.5m, null, "https://example.com/image.jpg", "https://example.com/thumb.jpg", null, TestUserId, null);
-
-        await SeedLibraryEntryAsync(shareRequest.SourceGameId);
 
         var command = new ApproveGameProposalCommand(
             ShareRequestId: shareRequest.Id,
@@ -406,6 +355,13 @@ public class ApproveGameProposalCommandHandlerTests
         capturedSharedGame.Title.Should().Be($"{privateGame.Title} (Variant)");
         capturedSharedGame.BggId.Should().BeNull(); // Variants don't use BGG ID
 
+        // #5139: a variant is a new game, and its proposer its primary contributor.
+        var contributor = _recordedContributors.Should().ContainSingle().Subject;
+        contributor.SharedGameId.Should().Be(capturedSharedGame.Id);
+        contributor.IsPrimaryContributor.Should().BeTrue();
+        contributor.Contributions.Should().ContainSingle()
+            .Which.Type.Should().Be(ContributionRecordType.InitialSubmission);
+
         _sharedGameRepoMock.Verify(r => r.AddAsync(It.IsAny<SharedGame>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -415,8 +371,6 @@ public class ApproveGameProposalCommandHandlerTests
         // Arrange
         var shareRequest = CreateShareRequestInReview();
         var privateGame = CreatePrivateGame();
-
-        await SeedLibraryEntryAsync(shareRequest.SourceGameId);
 
         var command = new ApproveGameProposalCommand(
             ShareRequestId: shareRequest.Id,
@@ -442,20 +396,120 @@ public class ApproveGameProposalCommandHandlerTests
         await act.Should().ThrowAsync<NotFoundException>();
     }
 
+    // #5069: a private game imported from BGG before #5070 carries BGG's image URLs; approving it must not copy
+    // them into the shared catalog (#2123, ADR-059 §5). An allowed image is still copied.
+    private const string BggImage = "https://cf.geekdo-images.com/abc/pic123.jpg";
+    private const string BggThumb = "https://cf.geekdo-images.com/abc/pic123_t.jpg";
+
+    [Theory]
+    [InlineData(ProposalApprovalAction.ApproveAsNew)]
+    [InlineData(ProposalApprovalAction.ApproveAsVariant)]
+    public async Task Handle_PrivateGameWithBggImages_DoesNotCopyThemToTheSharedGame(ProposalApprovalAction action)
+    {
+        var shared = await ApproveAsync(action, CreatePrivateGame(BggImage, BggThumb));
+
+        shared.ImageUrl.Should().BeNullOrEmpty();
+        shared.ThumbnailUrl.Should().BeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_PrivateGameWithBggThumbnailOnly_KeepsTheAllowedImage()
+    {
+        var shared = await ApproveAsync(
+            ProposalApprovalAction.ApproveAsNew, CreatePrivateGame("https://example.com/image.jpg", BggThumb));
+
+        shared.ImageUrl.Should().Be("https://example.com/image.jpg");
+        shared.ThumbnailUrl.Should().BeNullOrEmpty();
+    }
+
+    [Theory]
+    [InlineData(ProposalApprovalAction.ApproveAsNew)]
+    [InlineData(ProposalApprovalAction.ApproveAsVariant)]
+    public async Task Handle_PrivateGameWithoutImages_CreatesTheSharedGame(ProposalApprovalAction action)
+    {
+        // Since #5070 a private game imported from BGG has no image (the fixture is one, with a description). Approving
+        // its proposal answered 400: SharedGame.Create required the image URLs. A game created by hand without a
+        // description stops here on the description: Handle_ManualGameWithoutDescription_StopsOnTheDescription.
+        var shared = await ApproveAsync(action, CreatePrivateGame(imageUrl: null, thumbnailUrl: null));
+
+        shared.ImageUrl.Should().BeEmpty();
+        shared.ThumbnailUrl.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(ProposalApprovalAction.ApproveAsNew)]
+    [InlineData(ProposalApprovalAction.ApproveAsVariant)]
+    public async Task Handle_ManualGameWithoutDescription_StopsOnTheDescription(ProposalApprovalAction action)
+    {
+        // #5074, decision (b) of 2026-11-19: the catalog keeps requiring a description, and the proposal of a game
+        // without one does not start (ProposePrivateGameCommandHandlerTests). A proposal stored before that, if
+        // any, still stops here on the description, and no shared game is created.
+        var manual = PrivateGame.CreateManual(TestUserId, "Hand-made", 2, 4);
+
+        var act = () => ApproveAsync(action, manual);
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*Description is required*");
+        _sharedGameRepoMock.Verify(
+            r => r.AddAsync(It.IsAny<SharedGame>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_PrivateGameWithAllowedImages_CopiesThem()
+    {
+        var shared = await ApproveAsync(ProposalApprovalAction.ApproveAsNew, CreatePrivateGame());
+
+        shared.ImageUrl.Should().Be("https://example.com/image.jpg");
+        shared.ThumbnailUrl.Should().Be("https://example.com/thumb.jpg");
+    }
+
+    /// <summary>Approves a proposal of <paramref name="privateGame"/> and returns the shared game it created.</summary>
+    private async Task<SharedGame> ApproveAsync(ProposalApprovalAction action, PrivateGame privateGame)
+    {
+        var shareRequest = CreateShareRequestInReview();
+        var baseGame = SharedGame.Create("Base Game", 2020, "A base game", 2, 4, 60, 10, 2.5m, null, "https://example.com/image.jpg", "https://example.com/thumb.jpg", null, TestUserId, null);
+
+        _shareRequestRepoMock
+            .Setup(r => r.GetByIdForUpdateAsync(shareRequest.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(shareRequest);
+        _privateGameRepoMock
+            .Setup(r => r.GetByIdAsync(TestPrivateGameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(privateGame);
+        _sharedGameRepoMock
+            .Setup(r => r.GetByIdAsync(baseGame.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(baseGame);
+        SharedGame? captured = null;
+        _sharedGameRepoMock
+            .Setup(r => r.AddAsync(It.IsAny<SharedGame>(), It.IsAny<CancellationToken>()))
+            .Callback<SharedGame, CancellationToken>((g, _) => captured = g)
+            .Returns(Task.CompletedTask);
+
+        await _handler.Handle(
+            new ApproveGameProposalCommand(
+                ShareRequestId: shareRequest.Id,
+                AdminId: TestAdminId,
+                ApprovalAction: action,
+                TargetSharedGameId: action == ProposalApprovalAction.ApproveAsVariant ? baseGame.Id : null,
+                AdminNotes: null),
+            TestContext.Current.CancellationToken);
+
+        captured.Should().NotBeNull();
+        return captured!;
+    }
+
     // Note: Document copying is tested in integration tests where we can properly seed the database
 
     private static ShareRequest CreateShareRequestInReview()
     {
-        var shareRequest = ShareRequest.Create(
-            TestUserId,
-            TestLibraryEntryId, // SourceGameId references UserLibraryEntry.Id for NewGameProposal
-            ContributionType.NewGameProposal,
-            "Proposing new game");
+        // #5076: the proposal as its only producer writes it (ProposePrivateGameCommandHandler).
+        var shareRequest = ShareRequest.CreateGameProposal(TestUserId, TestPrivateGameId, "Proposing new game");
         shareRequest.StartReview(TestAdminId);
         return shareRequest;
     }
 
-    private static PrivateGame CreatePrivateGame()
+    private static PrivateGame CreatePrivateGame(
+        string? imageUrl = "https://example.com/image.jpg",
+        string? thumbnailUrl = "https://example.com/thumb.jpg")
     {
         return PrivateGame.CreateFromBgg(
             ownerId: TestUserId,
@@ -463,25 +517,12 @@ public class ApproveGameProposalCommandHandlerTests
             title: "Test Private Game",
             description: "A test game",
             yearPublished: 2020,
-            imageUrl: "https://example.com/image.jpg",
-            thumbnailUrl: "https://example.com/thumb.jpg",
+            imageUrl: imageUrl,
+            thumbnailUrl: thumbnailUrl,
             minPlayers: 2,
             maxPlayers: 4,
             playingTimeMinutes: 60,
             minAge: 10,
             complexityRating: 2.5m);
-    }
-
-    private async Task SeedLibraryEntryAsync(Guid libraryEntryId)
-    {
-        var libraryEntry = new UserLibraryEntryEntity
-        {
-            Id = libraryEntryId,
-            UserId = TestUserId,
-            PrivateGameId = TestPrivateGameId,
-            AddedAt = DateTime.UtcNow,
-        };
-        _dbContext.UserLibraryEntries.Add(libraryEntry);
-        await _dbContext.SaveChangesAsync();
     }
 }

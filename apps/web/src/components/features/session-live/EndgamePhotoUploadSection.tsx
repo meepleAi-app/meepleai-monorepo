@@ -16,6 +16,7 @@
 
 import { useState, useCallback, useEffect, useRef } from 'react';
 
+import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { usePlayRecordPhotoUpload } from '@/hooks/mutations/usePlayRecordPhotoUpload';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -270,7 +271,7 @@ export function EndgamePhotoUploadSection({
 
       {/* Global warning (too many files, bad format, too large) */}
       {globalWarning && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-text">
           {globalWarning}
         </p>
       )}
@@ -289,8 +290,7 @@ export function EndgamePhotoUploadSection({
               className="flex items-center gap-3 rounded-md border border-border bg-card p-2"
             >
               {/* Thumbnail */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <SafeImg
                 src={photo.objectUrl}
                 alt={photo.file.name}
                 className="h-10 w-10 rounded object-cover"
@@ -314,7 +314,7 @@ export function EndgamePhotoUploadSection({
 
               {photo.status === 'error' && (
                 <span className="flex items-center gap-2">
-                  <span role="alert" className="text-xs text-destructive">
+                  <span role="alert" className="text-xs text-destructive-text">
                     {photo.errorMsg ??
                       t('pages.sessionLive.endgameDialog.photoUpload.errorGeneric')}
                   </span>

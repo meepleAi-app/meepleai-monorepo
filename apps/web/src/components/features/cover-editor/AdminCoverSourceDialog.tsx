@@ -12,6 +12,7 @@
 
 import { useEffect, useState } from 'react';
 
+import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/navigation/tabs';
 import {
   Dialog,
@@ -190,7 +191,7 @@ export function AdminCoverSourceDialog({
           </p>
         )}
         {isError && (
-          <p role="alert" className="py-6 text-center text-sm text-destructive">
+          <p role="alert" className="py-6 text-center text-sm text-destructive-text">
             Impossibile caricare le sorgenti copertina.
           </p>
         )}
@@ -237,8 +238,7 @@ export function AdminCoverSourceDialog({
                                   : 'border-border hover:border-border-strong'
                               }`}
                             >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
+                              <SafeImg
                                 src={cand.previewUrl}
                                 alt={`Anteprima ${SOURCE_LABEL[cand.source]}`}
                                 loading="lazy"
@@ -317,7 +317,7 @@ export function AdminCoverSourceDialog({
                   value={manualUrl}
                   onChange={e => setManualUrl(e.target.value)}
                   placeholder="https://…"
-                  className="rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                  className="rounded border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -325,7 +325,7 @@ export function AdminCoverSourceDialog({
                 <select
                   value={manualLicense}
                   onChange={e => setManualLicense(e.target.value)}
-                  className="rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                  className="rounded border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                 >
                   {MANUAL_LICENSES.map(l => (
                     <option key={l} value={l}>
@@ -340,12 +340,12 @@ export function AdminCoverSourceDialog({
                   type="text"
                   value={manualAttribution}
                   onChange={e => setManualAttribution(e.target.value)}
-                  className="rounded border border-border bg-background px-2 py-1.5 text-sm text-foreground"
+                  className="rounded border border-input bg-background px-2 py-1.5 text-sm text-foreground"
                 />
               </label>
             </div>
             {setManual.isError && (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="text-xs text-destructive-text">
                 Impossibile aggiungere la copertina: verifica che l&apos;URL sia HTTPS e che la
                 licenza sia consentita.
               </p>

@@ -14,7 +14,8 @@ internal class GameNightSessionEntityConfiguration : IEntityTypeConfiguration<Ga
     /// Name of the partial-unique index enforcing "max 1 live (InProgress) session per GameNight"
     /// (invariante #10, Issue #3157 C1). Single source of truth: referenced by the index declaration
     /// below AND by every Postgres 23505 unique-violation catch that maps this constraint to HTTP 409
-    /// (create-path <c>CreateSessionCommandHandler</c> + go-live-path <c>GoLiveSessionCommandHandler</c>).
+    /// (create-path <c>CreateSessionCommandHandler</c>, go-live-path <c>GoLiveSessionCommandHandler</c>
+    /// and start-path <c>StartGameNightSessionCommandHandler</c>, #4780).
     /// Keeping the literal in one place prevents the catch from silently drifting away from the index
     /// name and turning a real 409 into an uncaught 500.
     /// </summary>
@@ -45,6 +46,8 @@ internal class GameNightSessionEntityConfiguration : IEntityTypeConfiguration<Ga
         builder.Property(s => s.WinnerId).HasColumnName("winner_id");
         builder.Property(s => s.StartedAt).HasColumnName("started_at");
         builder.Property(s => s.CompletedAt).HasColumnName("completed_at");
+        // #5165: written by the pause, read and cleared by the resume. Expand-only: every existing link starts false.
+        builder.Property(s => s.ReleasedByPause).HasColumnName("released_by_pause").IsRequired();
 
         builder.HasIndex(s => new { s.GameNightEventId, s.PlayOrder })
             .HasDatabaseName(PlayOrderIndexName)

@@ -223,7 +223,7 @@ export function LlmConfigTab() {
       {error && (
         <div
           role="alert"
-          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive-text"
         >
           <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
@@ -519,7 +519,7 @@ function NumberField({
         max={max}
         step={step}
         aria-describedby={`${id}-help`}
-        className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+        className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
       />
       <p id={`${id}-help`} className="mt-1 text-xs text-muted-foreground">
         {help}

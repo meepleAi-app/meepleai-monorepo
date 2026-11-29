@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import { GamePicker, type GameOption } from '@/components/features/game-picker';
 import { AddSelfButton, OptOutButton, SelfBadge } from '@/components/session/SelfPlayerControls';
 import { Badge } from '@/components/ui/badge';
+import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { ownUserId, useSelfPlayer, type SelfPlayer } from '@/hooks/useSelfPlayer';
@@ -31,6 +32,8 @@ import type {
   PlayerColor,
   CreateLiveSessionRequest,
 } from '@/lib/api/schemas/live-sessions.schemas';
+import { PLAYER_NAME_MAX_LENGTH } from '@/lib/session-live/player-name';
+import { playerColorsFullMessage } from '@/lib/sessions/player-colors';
 import { duplicatePlayerNameMessage, findDuplicatePlayerName } from '@/lib/sessions/player-names';
 
 // ========== Types ==========
@@ -235,13 +238,14 @@ function AddPlayersStep({
   const [newName, setNewName] = useState('');
 
   const usedColors = players.map(p => p.color);
-  const nextAvailableColor = PLAYER_COLORS.find(c => !usedColors.includes(c.value))?.value ?? 'Red';
+  // #4770: `undefined` when every color is taken — no fallback to the first one, which the server refuses.
+  const nextAvailableColor = PLAYER_COLORS.find(c => !usedColors.includes(c.value))?.value;
   const isSelf = (player: PlayerEntry) => !!self && player.userId === self.userId;
   const selfInList = players.some(isSelf);
 
   // The creator goes first: this wizard has no turn-order step, so the list is the order.
   const addSelf = () => {
-    if (!self || selfInList) return;
+    if (!self || selfInList || !nextAvailableColor) return;
     onPlayersChange([
       {
         id: SELF_PLAYER_ID,
@@ -254,11 +258,11 @@ function AddPlayersStep({
   };
 
   const addPlayer = () => {
-    if (!newName.trim()) return;
+    if (!newName.trim() || !nextAvailableColor) return;
     onPlayersChange([
       ...players,
       {
-        id: `temp-${Date.now()}`,
+        id: `temp-${crypto.randomUUID()}`,
         displayName: newName.trim(),
         color: nextAvailableColor,
       },
@@ -342,23 +346,30 @@ function AddPlayersStep({
           placeholder="Nome giocatore"
           value={newName}
           onChange={e => setNewName(e.target.value)}
+          maxLength={PLAYER_NAME_MAX_LENGTH}
           className="flex-1"
           onKeyDown={e => e.key === 'Enter' && addPlayer()}
         />
-        <Button variant="outline" onClick={addPlayer}>
+        <Button variant="outline" onClick={addPlayer} disabled={!nextAvailableColor}>
           <Plus className="h-4 w-4 mr-1" />
           Aggiungi
         </Button>
       </div>
 
+      {!nextAvailableColor && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {playerColorsFullMessage(PLAYER_COLORS.length)}
+        </p>
+      )}
+
       {duplicateName && (
-        <p className="text-sm text-destructive" role="status">
+        <p className="text-sm text-destructive-text" role="status">
           {duplicatePlayerNameMessage(duplicateName)}
         </p>
       )}
 
       {/* The creator opted out and wants back in (#4750) */}
-      {self && !selfInList && <AddSelfButton onClick={addSelf} />}
+      {self && !selfInList && nextAvailableColor && <AddSelfButton onClick={addSelf} />}
     </div>
   );
 }
@@ -390,7 +401,7 @@ function ReviewStep({
         <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Gioco</p>
         <div className="flex items-center gap-3">
           {selectedGame?.imageUrl && (
-            <img
+            <SafeImg
               src={selectedGame.imageUrl}
               alt={gameName}
               className="h-10 w-10 rounded-lg object-cover"

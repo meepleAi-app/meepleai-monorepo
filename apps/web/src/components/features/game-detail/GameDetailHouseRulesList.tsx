@@ -120,7 +120,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
             maxLength={2000}
             autoFocus
             data-slot="game-detail-house-rules-add-input"
-            className="min-h-[64px] resize-y rounded-md border border-border bg-background p-2 font-mono text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-[64px] resize-y rounded-md border border-input bg-background p-2 font-mono text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <div className="flex items-center justify-end gap-2">
             <button
@@ -176,7 +176,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                       maxLength={2000}
                       autoFocus
                       data-slot="game-detail-house-rules-edit-input"
-                      className="min-h-[56px] resize-y rounded-md border border-border bg-background p-2 font-mono text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-[56px] resize-y rounded-md border border-input bg-background p-2 font-mono text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -217,7 +217,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                         onClick={() => setConfirmDeleteId(rule.id)}
                         aria-label={labels.deleteLabel}
                         data-slot="game-detail-house-rules-delete-cta"
-                        className="rounded-md border-none bg-transparent px-2 py-1 font-mono text-[11px] font-extrabold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                        className="rounded-md border-none bg-transparent px-2 py-1 font-mono text-[11px] font-extrabold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive-text"
                       >
                         🗑️
                       </button>

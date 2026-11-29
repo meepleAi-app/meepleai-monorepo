@@ -121,6 +121,9 @@ export const GameNightSessionDtoSchema = z.object({
   // OPTIONAL + nullable for graceful degradation: a sitting with no live game (a draft not yet taken
   // live, or one that predates the bridge) has none, and an older BE payload omits the field.
   liveSessionId: z.string().uuid().nullable().optional(),
+  // #4780: whether the viewer may open that live game — the rule of its page's gate (its creator, or an
+  // active player seated under the viewer's account). Absent in an older payload, which reads as «no».
+  canOpenLiveGame: z.boolean().optional(),
 });
 export type GameNightSessionDto = z.infer<typeof GameNightSessionDtoSchema>;
 
@@ -161,6 +164,12 @@ export const GameNightLiveDtoSchema = z.object({
   // #2634 C4: the in-progress session's participants — the winner-picker candidates. Empty when
   // no game is live.
   currentSessionRoster: z.array(GameNightRosterMemberDtoSchema),
+  // #4780 PR 4: for the organizer only, the names of who accepted an email invitation without an account — they
+  // take part in the night but «Avvia» cannot seat them. Optional: an older BE payload omits it. The invitation id
+  // is what the organizer sends back to seat one of them as a guest.
+  acceptedGuestsWithoutAccount: z
+    .array(z.object({ invitationId: z.string().uuid(), displayName: z.string() }))
+    .optional(),
 });
 export type GameNightLiveDto = z.infer<typeof GameNightLiveDtoSchema>;
 

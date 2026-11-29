@@ -25,7 +25,7 @@ import { ChatInputBar } from '@/components/features/game-chat/ChatInputBar';
 import { CitationChip } from '@/components/features/game-chat/CitationChip';
 import { CitationModal } from '@/components/features/game-chat/CitationModal';
 import { ConfidenceBadge } from '@/components/features/game-chat/ConfidenceBadge';
-import { GameChatHeader, type AgentKind } from '@/components/features/game-chat/GameChatHeader';
+import { GameChatHeader } from '@/components/features/game-chat/GameChatHeader';
 import { GameChatSidebar } from '@/components/features/game-chat/GameChatSidebar';
 import {
   LowConfidenceDisclaimer,
@@ -40,12 +40,14 @@ import {
   type SuggestedPrompt,
 } from '@/components/features/game-chat/SuggestedPrompts';
 import { TypingIndicator } from '@/components/features/game-chat/TypingIndicator';
+import { MarkdownRenderBlock } from '@/components/features/knowledge-base/MarkdownRenderBlock';
 import { useGameChat, type ChatMessage } from '@/hooks/queries/useGameChat';
 import type { Citation } from '@/types';
 
+import type { Components } from 'react-markdown';
+
 export interface GameChatTabProps {
   readonly gameId: string;
-  readonly initialAgent?: AgentKind;
   readonly gameTitle?: string;
   readonly gameIcon?: string;
 }
@@ -68,8 +70,26 @@ function AnswerNotice({
   );
 }
 
-const AGENT_AVATAR: Record<AgentKind, string> = { tutor: '🧙', arbitro: '⚖️' };
-const AGENT_NAME: Record<AgentKind, string> = { tutor: 'Tutor', arbitro: 'Arbitro' };
+/**
+ * #4988: the answer is model output, fed by user-uploaded rulebooks. A Markdown image would make the
+ * browser request any https URL the text names, with no click (img-src allows https:): it shows its
+ * alt text instead. Links open in a new tab without referrer or opener.
+ */
+const AGENT_ANSWER_COMPONENTS: Components = {
+  img: ({ alt }) => <span>{alt}</span>,
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+      {children}
+    </a>
+  ),
+};
+
+/**
+ * #4999: un nome solo per chi risponde, che non dipende dall'intento. «Tutor» è un id d'intento
+ * (ADR-098 §5), e l'agente è uno (ADR-094): chiamarlo come l'intento faceva dire «Tutor» anche
+ * a una risposta secca. L'avatar resta quello predefinito della bolla.
+ */
+const ASSISTANT_NAME = 'Assistente';
 
 const SUGGESTED_DEFAULT: ReadonlyArray<Omit<SuggestedPrompt, 'onClick'>> = [
   { category: 'A', text: 'Posso ripetere questa azione nel turno?' },
@@ -80,11 +100,10 @@ const SUGGESTED_DEFAULT: ReadonlyArray<Omit<SuggestedPrompt, 'onClick'>> = [
 
 export function GameChatTab({
   gameId,
-  initialAgent = 'tutor',
   gameTitle = 'Gioco',
   gameIcon = '🎲',
 }: GameChatTabProps): ReactElement {
-  const chat = useGameChat(gameId, initialAgent);
+  const chat = useGameChat(gameId);
   const [inputValue, setInputValue] = useState('');
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -179,7 +198,7 @@ export function GameChatTab({
 
   return (
     <div className="flex h-full flex-col">
-      <GameChatHeader gameTitle={gameTitle} gameIcon={gameIcon} agent={chat.currentAgent} />
+      <GameChatHeader gameTitle={gameTitle} gameIcon={gameIcon} intent={chat.intent} />
 
       <div className="flex flex-1 overflow-hidden">
         {/* Desktop sidebar — hidden under lg */}
@@ -187,9 +206,7 @@ export function GameChatTab({
           <GameChatSidebar
             gameTitle={gameTitle}
             gameIcon={gameIcon}
-            currentAgent={chat.currentAgent}
             history={[]}
-            onAgentChange={chat.switchAgent}
             onHistorySelect={() => {}}
           />
         </div>
@@ -222,9 +239,24 @@ export function GameChatTab({
                       // Quando isLowQuality === true, il content della risposta è
                       // mostrato dentro il LowConfidenceDisclaimer come summary —
                       // sopprimiamo qui per evitare duplicazione UX.
-                      content={msg.isLowQuality ? '' : msg.content}
-                      agentName={AGENT_NAME[chat.currentAgent]}
-                      avatar={AGENT_AVATAR[chat.currentAgent]}
+                      // #4988: l'assistente risponde in Markdown (grassetto, elenchi); senza rendering
+                      // si vedevano gli asterischi e l'elenco schiacciato in un paragrafo. Il testo
+                      // dell'utente resta testo semplice.
+                      content={
+                        msg.isLowQuality ? (
+                          ''
+                        ) : (
+                          // The prose-* classes of MarkdownRenderBlock need @tailwindcss/typography,
+                          // which the app does not load: the preflight reset leaves lists with
+                          // no markers and no indent, so the chat states them explicitly.
+                          <MarkdownRenderBlock
+                            content={msg.content}
+                            components={AGENT_ANSWER_COMPONENTS}
+                            className="text-base leading-relaxed [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-1.5 [&_ul]:list-disc [&_ul]:pl-5 [&>:first-child]:mt-0 [&>:last-child]:mb-0"
+                          />
+                        )
+                      }
+                      agentName={ASSISTANT_NAME}
                       isHistorical={msg.isHistorical}
                     >
                       {renderAgentExtras(msg)}
@@ -232,12 +264,7 @@ export function GameChatTab({
                   )
                 )}
                 {chat.isLoading && (
-                  <ChatBubble
-                    role="agent"
-                    content=""
-                    agentName={AGENT_NAME[chat.currentAgent]}
-                    avatar={AGENT_AVATAR[chat.currentAgent]}
-                  >
+                  <ChatBubble role="agent" content="" agentName={ASSISTANT_NAME}>
                     <TypingIndicator hint="Cerco nella KB" />
                   </ChatBubble>
                 )}
@@ -266,7 +293,7 @@ export function GameChatTab({
             onChange={setInputValue}
             onSubmit={handleSubmit}
             disabled={chat.isLoading}
-            placeholder={`Scrivi una domanda al ${AGENT_NAME[chat.currentAgent]}…`}
+            placeholder="Scrivi una domanda all'assistente…"
           />
         </div>
       </div>

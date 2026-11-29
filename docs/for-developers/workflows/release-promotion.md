@@ -83,7 +83,7 @@ Confronta anche **superati e saltati**, non solo i falliti: un `Passed` che scen
 
 Per le integrazioni di backend il controllo è il **Dev Async** di `main-dev` sullo stesso SHA. Gli shard hanno nomi quasi uguali (`Backend - Integration (Core)` in `ci.yml`, `Backend Integration (Core)` nel Dev Async), ma i due workflow trattano un test fallito in modo diverso: `ci.yml` fa fallire il job, il Dev Async lo lascia `success`. Quindi i nomi si leggono dal log, mai dall'esito del job. Giro del 2026-11-10: lo shard Core era rosso sulla PR e verde nel Dev Async, con gli stessi due test falliti e gli stessi totali da entrambe le parti (1122 test, 1074 superati, 2 falliti, 46 saltati). Nessuna regressione.
 
-Gli shard **non** si corrispondono uno a uno: confronta i filtri (`filter_extra` in `ci.yml` e in `dev-async.yml`) prima di confrontare i nomi. Lo shard `KnowledgeBase` di `ci.yml` contiene KnowledgeBase, DocumentProcessing e Authentication, che nel Dev Async sono tre shard (`KnowledgeBase`, `DocProcessing`, `AuthIntegration`): si confronta con l'**unione** dei tre. Giro del 2026-11-10: cinque falliti sulla PR, gli stessi cinque nello shard DocProcessing del controllo, e la somma dei tre shard del controllo uguale ai totali della PR (1434 test, 1416 superati, 5 falliti, 13 saltati).
+Da #4329 gli shard **si corrispondono uno a uno**. `ci.yml` e `dev-async.yml` hanno la stessa matrice: stessi nomi, stesso ordine, stessi `filter_extra`, e lo pretende `infra/scripts/tests/integration-shard-matrix.bats`. Quindi lo shard X della PR si confronta con lo shard X del controllo. Prima di #4329 non era così. Lo shard `KnowledgeBase` di `ci.yml` conteneva KnowledgeBase, DocumentProcessing e Authentication, che nel Dev Async erano già tre shard (`KnowledgeBase`, `DocProcessing`, `AuthIntegration`), e si confrontava con l'**unione** dei tre. Giro del 2026-11-10, con la matrice di allora: cinque falliti sulla PR, gli stessi cinque nello shard DocProcessing del controllo, e la somma dei tre shard del controllo uguale ai totali della PR (1434 test, 1416 superati, 5 falliti, 13 saltati).
 
 Finché il run è in corso, `gh run view --job <id> --log` restituisce un log **vuoto**, non un errore. Il log di un job già finito, dentro un run ancora in corso, si legge dall'API:
 
@@ -106,10 +106,13 @@ Questi sono rossi qualunque cosa contenga la PR. Verificali uno per uno con il l
 | check | perché | finché |
 |---|---|---|
 | `validate-source-branch` (Branch Policy) | pretende `main-dev` come unico source di `main-staging`, e il source è `release/*` | finché il workflow non ammette `release/*`; è advisory |
-| `Backend - Integration (Games)` di `ci.yml` | spesso supera il limite di 75 minuti del run (`Aborting test run: test run timeout`), con zero falliti ed esito `Aborted`. Giro del 2026-11-10: su #4972 si è fermato dopo 1141 test eseguiti, mentre il controllo (Catalog + GamesAdmin nel Dev Async, stesso filtro) ne ha eseguiti 1424 sullo stesso SHA, tutti verdi. Su #4977, con lo stesso contenuto, ha finito in 70 minuti | #4329, che divide lo shard. **La parte non eseguita è provata solo dal controllo**: scrivilo nella PR |
 | `A11y unit smoke` (Staging Gate) | lo step viene annullato dopo pochi minuti (timeout noto) | — |
 | `Frontend - Lint` | gate DS-17-1, copertura 0/3, rosso dichiarato dal commit #4048 | #4047 |
 | `CI Success`, `Backend E2E Quality Gate`, `E2E Quality Gate` | aggregati: rossi quando lo è un job a monte | — |
+
+Fino a #4996 la tabella aveva anche `Backend - Integration (DocProcessing)` di `ci.yml`: portava cinque test di DocumentProcessing rossi anche su `main-dev`, che fino a #4329 stavano nello shard `KnowledgeBase`. #4996 li ha corretti, e ora un rosso di quello shard non è per costruzione: confronta i NOMI dei falliti con lo shard `DocProcessing` del controllo, come per ogni altro.
+
+Fino a #4329 la tabella aveva anche `Backend - Integration (Games)` di `ci.yml` (riferimento storico). Lo shard superava spesso il limite di 75 minuti del run (`Aborting test run: test run timeout`), con zero falliti ed esito `Aborted`, e la parte non eseguita la provava solo il controllo. #4329 l'ha diviso in `Catalog` e `GamesAdmin`, come nel Dev Async. Da allora ogni shard di `ci.yml` stampa nel log la quota del `TestSessionTimeout` che ha usato (riga `[<shard>] sessione: …`) e avvisa dall'80%.
 
 ## 3. Il secondo salto: `main-staging` → `main`
 
@@ -133,12 +136,12 @@ git log -1 --format='%h parents=%p %s' origin/main
 
 ### I workflow che girano solo sulle PR verso `main`
 
-`api-smoke.yml`, `test-performance.yml` (Lighthouse, K6), `test-e2e.yml` (Playwright) e `security-pentest.yml` hanno `pull_request` solo verso `main`. Su `main-dev` ne girano due, e solo per una parte:
+`api-smoke.yml`, `test-performance.yml` (Lighthouse, K6), `test-e2e.yml` (Playwright) e `security-pentest.yml` hanno `pull_request` verso `main`. Su `main-dev` ne girano due, e solo per una parte:
 
-- K6 (`test-performance.yml`) con un cron notturno, mentre Lighthouse lì viene saltato;
+- K6 (`test-performance.yml`) con un cron notturno, mentre Lighthouse lì viene saltato. Da #4978 K6 gira anche sulle PR verso `main-dev` che toccano `test-performance.yml` o `tests/k6/`, e Lighthouse su quelle che toccano `test-performance.yml`, l'azione `start-perf-api` o gli elenchi delle pagine (`apps/web/lighthouserc.json`, `apps/web/lighthouse-protected-pages.json`). **Dal 2026-11-15 il workflow è disattivato** fino al ritorno di staging (CLAUDE.md): niente notturno, e `Lighthouse CI` e `K6 Performance Tests` non compaiono sulle PR di rilascio;
 - `security-pentest.yml` con un cron settimanale.
 
-Smoke e Playwright non hanno un controllo su `main-dev`. Il confronto si fa con **la PR verso `main` del giro precedente**, e dove c'è con il run notturno, sulla causa del rosso (la riga di errore del log), non sul solo esito. Il run notturno di `test-performance.yml` risulta `success` anche con il job K6 rosso, quindi si legge il job, non il run:
+Smoke e Playwright non hanno un controllo su `main-dev`. Il confronto si fa con **la PR verso `main` del giro precedente**, e dove c'è con il run notturno, sulla causa del rosso (la riga di errore del log), non sul solo esito. Per K6 si legge comunque il job, non il run: fino a #4978 il run notturno risultava `success` anche con il job K6 rosso.
 
 ```bash
 gh run list --workflow test-performance.yml --event schedule --limit 3
@@ -152,11 +155,11 @@ Giro del 2026-11-10, contro #4897:
 | `smoke (ubuntu-latest)` | `make dev-core`: `infra/env/web.env.dev not found` | #4978 |
 | `smoke (windows-latest)` | Bruno: `You can run only at the root of a collection` | #4978 |
 | `Lighthouse CI` | l'artefatto di build è vuoto (`No files were found with the provided path: apps/web/.next/`), quindi `Artifact not found` | #4978 |
-| `K6 Performance Tests` | **diversa**: su #4977 l'installazione di k6 si ferma su `NO_PUBKEY C780D0BDB1A69C86`, su #4897 era fallito dopo, sul login dell'utente di carico. Lo stesso `NO_PUBKEY` compare nel run notturno su `main-dev` dello stesso giorno, quindi non dipende dal contenuto | #4978 |
-| `E2E Tests (Shard N)` | uno shard cade sulla build (`next/font/google` non scarica i font), gli altri eseguono 3015 test a testa con un worker e GitHub li annulla a 360 minuti | #4123, #4978 |
+| `K6 Performance Tests` | **diversa**: su #4977 l'installazione di k6 si ferma su `NO_PUBKEY C780D0BDB1A69C86`; su #4897 lo step dei test era scaduto (`The action 'Run k6 performance tests' has timed out after 30 minutes`). Nello stesso run di #4897 ogni login dell'utente di carico rispondeva 400, un difetto concomitante che `\|\| true` nascondeva. Lo stesso `NO_PUBKEY` compare nel run notturno su `main-dev` dello stesso giorno, quindi non dipende dal contenuto | #4978 |
+| `E2E Tests (Shard N)` | uno shard cade sulla build con `Can't resolve '@vercel/turbopack-next/internal/font/google/font'`: non dipende dal diff, e che la causa sia il download dei font non è dimostrato (#4997 §1). Da #4997 la build non passa più dal caricatore dei font di Turbopack: senza rete, la build di prima cadeva su «Failed to fetch … from Google Fonts», un messaggio diverso. Se la firma ricompare è un difetto nuovo. Gli altri girano con un worker e non arrivano in fondo: su #4897 GitHub li annulla a 360 minuti, il run di #4977 (42774776452) è stato annullato dopo circa 3 h 25 min. Quanti test esegue uno shard si legge nel suo log: `gh run view --job <job_id> --log \| grep -m1 'Running .* tests using'` | #4123, #4997 |
 | `2FA Security Penetration Tests (OWASP)` | verde | — |
 
-Un rosso intermittente può comparire anche su un workflow che gira su ogni PR. `cover-r2-strict` era verde su #4972, è caduto su #4977 sullo stesso errore dei font ed è tornato verde al rilancio sullo stesso SHA (#4978).
+Un rosso intermittente può comparire anche su un workflow che gira su ogni PR. `cover-r2-strict` era verde su #4972, è caduto su #4977 sullo stesso errore della build dei font ed è tornato verde al rilancio sullo stesso SHA (#4997, voce del registro da #4978).
 
 Non aspettare la fine degli shard di `test-e2e.yml`: non arrivano in fondo. Classificati gli altri check, unisci e annulla quel run (`gh run cancel <run>`), che altrimenti tiene occupati i runner degli shard fino alle 6 ore. Un rosso con una causa diversa da quella del giro precedente si legge fino in fondo, come K6 qui. Se la nuova causa sta prima del codice (installazione, rete, artefatti), non è una regressione del rilascio, ma va scritta nella issue che segue quel workflow.
 
@@ -204,4 +207,5 @@ Stato al 2026-11-10:
 
 - Cancella i due rami `release/*` (l'auto-delete li toglie al merge; controlla con `git ls-remote origin 'refs/heads/release/*'`).
 - Le issue di *contract* che aspettavano un rilascio ora possono procedere: un `DROP TABLE` o `DROP COLUMN` è sicuro solo quando la versione su `main` non legge più quella tabella o colonna. Il [Migration Safety Gate](../operations/rollback-runbook.md) lo chiede con una riga `-- safe:` che cita il fatto. Esempio: #4960 (`DROP TABLE rule_disputes`), unita su `main-dev` subito dopo #4977, che aveva portato #4936 su `main`.
-- Controlla che il contract tolga **solo** ciò che la versione su `main` non usa più. Il piano di #4960 toglieva anche la colonna `game_memories.last_processed_event_id`. La versione rilasciata però la mappa ancora nell'entità, quindi la colonna entra nella SELECT di ogni lettura, e un rollback dopo il `DROP COLUMN` fallirebbe su tutte le letture di quella tabella, non solo sul codice ritirato. In casi così il contract si divide in due: prima esce il codice, con la colonna mappata come proprietà ombra; il `DROP COLUMN` arriva al rilascio successivo (#4973).
+- Controlla che il contract tolga **solo** ciò che la versione su `main` non usa più. Il piano di #4960 toglieva anche la colonna `game_memories.last_processed_event_id`, che la versione rilasciata mappava nell'entità. Una colonna mappata entra nella SELECT di ogni lettura, quindi un rollback dopo il `DROP COLUMN` fallirebbe su tutte le letture di quella tabella, non solo sul codice ritirato.
+- **Vale anche per una proprietà ombra.** Resta nel modello EF, ed EF la mette nella SELECT con e senza `AsNoTracking()`: in #4973 è stato misurato con `ToQueryString()`. Con un ambiente deployato, il `DROP COLUMN` arriva quindi solo dopo un rilascio in cui la colonna non è più nel modello, nemmeno come proprietà ombra. Senza un ambiente deployato (#4428) non c'è una versione vecchia da far girare sullo schema nuovo, e #4973 ha tolto proprietà ombra e colonna nella stessa consegna.

@@ -193,7 +193,7 @@ internal static class PdfProcessingEndpoints
         var (authenticated, session, error) = context.TryGetActiveSession();
         if (!authenticated) return error!;
 
-        bool isAdmin = string.Equals(session!.Principal!.EffectiveActor.Role, UserRole.Admin.ToString(), StringComparison.OrdinalIgnoreCase);
+        bool isAdmin = session!.RequireRole(UserRole.Admin).IsAuthorized;
 
         var command = new RetryPdfProcessingCommand(
             PdfId: pdfId,
@@ -250,28 +250,14 @@ internal static class PdfProcessingEndpoints
         var userId = session!.Principal!.Subject.Id;
 
         if (pdf.UploadedByUserId != userId &&
-            !string.Equals(session!.Principal!.EffectiveActor.Role, UserRole.Admin.ToString(), StringComparison.OrdinalIgnoreCase))
+            !session!.RequireRole(UserRole.Admin).IsAuthorized)
         {
             return Results.Forbid();
         }
 
-        ProcessingProgress? progress = null;
-        if (!string.IsNullOrEmpty(pdf.ProcessingProgressJson))
-        {
-            try
-            {
-                progress = System.Text.Json.JsonSerializer.Deserialize<ProcessingProgress>(pdf.ProcessingProgressJson);
-            }
-#pragma warning disable CA1031
-            catch (Exception ex)
-            {
-                var logger = context.RequestServices.GetRequiredService<ILogger<Program>>();
-                logger.LogWarning(ex, "Failed to deserialize progress for PDF {PdfId}", pdfId);
-            }
-#pragma warning restore CA1031
-        }
-
-        return Results.Ok(progress);
+        // #5106: never null. The query derives the progress from the PDF's state when none is recorded; an empty 200
+        // was what the admin screens read as an error.
+        return Results.Ok(pdf.Progress);
     }
 
     private static async Task HandleStreamPdfStatus(Guid pdfId, HttpContext httpContext, IMediator mediator, CancellationToken ct)
@@ -279,7 +265,7 @@ internal static class PdfProcessingEndpoints
         // Issue #4218: Real-time PDF status updates via Server-Sent Events
         var session = (SessionStatusDto)httpContext.Items[nameof(SessionStatusDto)]!;
         var userId = session.Principal!.Subject.Id;
-        bool isAdmin = string.Equals(session.Principal!.EffectiveActor.Role, UserRole.Admin.ToString(), StringComparison.OrdinalIgnoreCase);
+        bool isAdmin = session.RequireRole(UserRole.Admin).IsAuthorized;
 
         // Set SSE headers
         httpContext.Response.ContentType = "text/event-stream";
@@ -311,7 +297,7 @@ internal static class PdfProcessingEndpoints
         // Get authenticated user
         var session = (SessionStatusDto)httpContext.Items[nameof(SessionStatusDto)]!;
         var userId = session.Principal!.Subject.Id;
-        bool isAdmin = string.Equals(session.Principal!.EffectiveActor.Role, UserRole.Admin.ToString(), StringComparison.OrdinalIgnoreCase);
+        bool isAdmin = session.RequireRole(UserRole.Admin).IsAuthorized;
 
         // Set SSE headers
         httpContext.Response.ContentType = "text/event-stream";
@@ -357,7 +343,7 @@ internal static class PdfProcessingEndpoints
     {
         var session = (SessionStatusDto)context.Items[nameof(SessionStatusDto)]!;
         var userId = session!.Principal!.Subject.Id;
-        bool isAdmin = string.Equals(session!.Principal!.EffectiveActor.Role, UserRole.Admin.ToString(), StringComparison.OrdinalIgnoreCase);
+        bool isAdmin = session!.RequireRole(UserRole.Admin).IsAuthorized;
 
         // DDD Migration Phase 4: Use CancelPdfProcessingCommand via IMediator
         var command = new CancelPdfProcessingCommand(
@@ -389,9 +375,9 @@ internal static class PdfProcessingEndpoints
     /// #4084: `Admin`/`Editor` literal-compared against the session role, excluding
     /// `SuperAdmin` — measured as a real 403 on a superadmin account calling this exact
     /// endpoint. Same anti-pattern as #3994 (<c>AgentTierLimits</c>). Scoped to the three
-    /// handlers in THIS file that reject outright (generate/index/extract); the five
-    /// `isAdmin`-bypass-bool sites elsewhere in this file are a different ownership-bypass
-    /// feature, not measured here, and are left for a separate issue.
+    /// handlers in THIS file that reject outright (generate/index/extract). The `isAdmin`
+    /// ownership bypasses elsewhere in this file are a different feature: #3994 moved them to
+    /// <c>session.RequireRole(UserRole.Admin)</c>, which counts a superadmin as an admin.
     /// </summary>
     internal static bool IsAdminEditorOrSuperAdmin(string? role) =>
         string.Equals(role, UserRole.Admin.ToString(), StringComparison.OrdinalIgnoreCase) ||
@@ -410,17 +396,10 @@ internal static class PdfProcessingEndpoints
 
         logger.LogInformation("User {UserId} generating RuleSpec from PDF {PdfId}", session!.Principal!.Subject.Id, pdfId);
 
-        try
-        {
-            var command = new GenerateRuleSpecFromPdfCommand(pdfId);
-            var ruleSpecDto = await mediator.Send(command, ct).ConfigureAwait(false);
-            return Results.Json(ruleSpecDto);
-        }
-        catch (InvalidOperationException ex)
-        {
-            logger.LogWarning(ex, "Failed to generate RuleSpec from PDF {PdfId}: {Message}", pdfId, ex.Message);
-            return Results.BadRequest(new { error = ex.Message });
-        }
+        // #5014: no try/catch. A PDF without rules is PdfHasNoParsedRulesException (409), mapped by the middleware like
+        // any other exception; the catch that was here turned every InvalidOperationException into a 400 with its message.
+        var ruleSpecDto = await mediator.Send(new GenerateRuleSpecFromPdfCommand(pdfId), ct).ConfigureAwait(false);
+        return Results.Json(ruleSpecDto);
     }
 
     private static async Task<IResult> HandleIndexPdf(Guid pdfId, HttpContext context, IMediator mediator, ILogger<Program> logger, CancellationToken ct)

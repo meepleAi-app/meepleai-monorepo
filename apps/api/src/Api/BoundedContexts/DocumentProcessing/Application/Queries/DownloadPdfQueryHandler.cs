@@ -3,6 +3,7 @@ using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Application.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Middleware.Exceptions;
 using Api.Services.Pdf;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
@@ -72,12 +73,10 @@ internal class DownloadPdfQueryHandler : IQueryHandler<DownloadPdfQuery, PdfDown
             _logger.LogWarning(
                 "User {UserId} denied access to download PDF {PdfId} (owner: {OwnerId})",
                 query.UserId, query.PdfId, pdf.UploadedByUserId);
-            throw new UnauthorizedAccessException($"Access denied to PDF {query.PdfId}");
+            throw new AccessDeniedException($"Access denied to PDF {query.PdfId}");
         }
 
         // Step 3: Retrieve file stream from blob storage
-        // Task 4: bucket key decoupled from gameId — uses pdf.Id (see PdfStorageKey + rebucket scripts)
-        var bucketKey = PdfStorageKey.ForPdf(pdf.Id);
 
         // Issue #3568: NEITHER half of the storage key can be reconstructed from the pdfId. StoreAsync
         // generates a random fileId, and the resourceKey is whatever the upload path passed in —
@@ -87,8 +86,7 @@ internal class DownloadPdfQueryHandler : IQueryHandler<DownloadPdfQuery, PdfDown
         // pdf.Id looks in a folder that may not exist and returns null, which surfaced as a 404 on
         // files that do exist. Read both from the persisted path (see PdfStorageKey remarks, #2671),
         // falling back to the pdfId-derived bucket for legacy paths that predate this layout.
-        var fileId = PdfStorageKey.FileIdFromPath(pdf.FilePath) ?? bucketKey;
-        var resourceKey = PdfStorageKey.ResourceKeyFromPath(pdf.FilePath) ?? bucketKey;
+        var (fileId, resourceKey) = PdfStorageKey.Locate(pdf.Id, pdf.FilePath);
 
         var fileStream = await _blobStorageService
             .RetrieveAsync(fileId, BlobCategory.Pdf, resourceKey, cancellationToken)

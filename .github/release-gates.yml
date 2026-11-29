@@ -1,8 +1,8 @@
 # Release-gate Classification — main-dev → main-staging PRs
 #
 # Authoritative mapping of CI check names to severity + owner + override-path.
-# Bot script: scripts/release-gate-comment.mjs (auto-classifies failures on release PRs)
-# Validator:  scripts/release-gate-validate.mjs (CI lint, `pnpm release-gate:validate`)
+# Bot script: scripts/release-gate/comment.mjs (auto-classifies failures on release PRs)
+# Validator:  scripts/release-gate/validate.mjs (`cd scripts/release-gate && pnpm install --frozen-lockfile && pnpm validate`)
 #
 # Schema version: 1
 # Issue: https://github.com/meepleAi-app/meepleai-monorepo/issues/1016
@@ -76,14 +76,42 @@ checks:
     owner: backend-dev
     override_path: exception-comment
     pre_existing_in_main_dev: true
-    notes: "GameManagement BC integration. On release PRs the shard hits the 75-minute limit and the run is Aborted with part of the tests never executed (#4329): it measures nothing until #4329 splits it. Read the log for 'test run timeout' before treating it as a failure; back to blocker when #4329 closes."
+    notes: "Check rimosso da #4329: ci.yml ha diviso lo shard in Catalog e GamesAdmin, come dev-async.yml. La voce resta per due cicli di rilascio (policy AC-9, in testa al file) e poi si toglie. Su una PR aperta prima del merge di #4329 il job puo' ancora fermarsi al limite di 75 minuti (Aborted, zero falliti): leggi il log per 'test run timeout' prima di trattarlo come un fallimento."
 
   - check_name: "Backend - Integration (KnowledgeBase)"
     severity: blocker
     owner: backend-dev
     override_path: fix-forward
     pre_existing_in_main_dev: false
-    notes: "KB + RAG integration. pgvector + embedding service dependency. Red on the heads of #4892 and #4897: compare the failing test NAMES with a control run on main-dev before calling it a regression."
+    notes: "KB + RAG integration, pgvector. Da #4329 lo shard non contiene piu' DocumentProcessing ne' Integration.Authentication, che hanno shard propri: i falliti di base dei giri di rilascio stavano in DocumentProcessing e sono corretti (#4996). Prima di chiamare regressione un rosso, confronta i NOMI dei falliti con un run di controllo su main-dev."
+
+  - check_name: "Backend - Integration (DocProcessing)"
+    severity: blocker
+    owner: backend-dev
+    override_path: fix-forward
+    pre_existing_in_main_dev: false
+    notes: "Shard nuovo con #4329 (DocumentProcessing, staccato da KnowledgeBase). Senza falliti di base: in infra/fixtures/dev-async-shard-baseline.json la voce DocProcessing non ne dichiara. Un rosso qui va letto per NOMI contro un run di controllo su main-dev prima di chiamarlo regressione."
+
+  - check_name: "Backend - Integration (AuthIntegration)"
+    severity: warning
+    owner: backend-dev
+    override_path: exception-comment
+    pre_existing_in_main_dev: false
+    notes: "Shard nuovo con #4329 (Integration.Authentication, staccato da KnowledgeBase). Parte warning perche' una voce mai vista verde parte warning (regola T3, commento di decisione di #4329); diventa blocker dopo due giri di rilascio verdi (#4329)."
+
+  - check_name: "Backend - Integration (Catalog)"
+    severity: warning
+    owner: backend-dev
+    override_path: exception-comment
+    pre_existing_in_main_dev: false
+    notes: "Shard nuovo con #4329 (SharedGameCatalog, staccato da Games). Parte warning perche' una voce mai vista verde parte warning (regola T3, commento di decisione di #4329); diventa blocker dopo due giri di rilascio verdi (#4329)."
+
+  - check_name: "Backend - Integration (GamesAdmin)"
+    severity: warning
+    owner: backend-dev
+    override_path: exception-comment
+    pre_existing_in_main_dev: false
+    notes: "Shard nuovo con #4329 (GameManagement e Administration, staccato da Games). Parte warning perche' una voce mai vista verde parte warning (regola T3, commento di decisione di #4329); diventa blocker dopo due giri di rilascio verdi (#4329)."
 
   - check_name: "Backend Integration (Testcontainers)"
     severity: blocker
@@ -154,15 +182,15 @@ checks:
     severity: warning
     owner: frontend-dev
     override_path: exception-comment
-    pre_existing_in_main_dev: true
-    notes: "Performance budget. Flake-prone on busy runners; retry before reverting."
+    pre_existing_in_main_dev: false
+    notes: "Lighthouse budgets (Core Web Vitals and the four categories) of the public pages in apps/web/lighthouserc.json, without a session, and of the protected pages in apps/web/lighthouse-protected-pages.json, as an admin of the job's own API (test-performance.yml, #4978, #5025); next start with compression on (NEXT_COMPRESS, as the edge does when deployed). Red means a step: one before the reports (build, artifact, lhci install, API start and admin login, collect); 'Remove the session from the reports' (a cookie value still in a report: nothing is uploaded); 'Check that each report measured the requested page' (a listed page redirected, as a protected page does to /login without the session, or did not load); or 'Assert Lighthouse budgets', an error-level budget missed by a page, public or protected (the warn-level ones do not fail it). Until #4978 it was red on every round for its own causes, not flakes: the build artifact was empty (hidden files), lhci was not installed, and the pages listed were protected. On main-dev it runs on PRs that change test-performance.yml, the start-perf-api action or the two page lists, not nightly; on a dispatch a red Lighthouse CI makes the run red (#5023). On the runner /dashboard measured 87-91 of performance against the 0.9 budget (#5025, run 43712786465): it passes or fails that budget run by run. Promote to blocker after two consecutive green release rounds (#4978). test-performance.yml is disabled since 2026-11-15 until a staging server returns (CLAUDE.md): the check does not appear on release PRs."
 
   - check_name: "K6 Performance Tests"
     severity: warning
-    owner: frontend-dev
+    owner: backend-dev
     override_path: exception-comment
-    pre_existing_in_main_dev: true
-    notes: "Load test. Frequently CANCELLED on parallel matrix; treat CANCELLED as inconclusive."
+    pre_existing_in_main_dev: false
+    notes: "Smoke run of the API (test-performance.yml), a correctness check since #4978: red means the preflight login, or auth_errors/checks of a k6 scenario (a defect of the API or of the scenario), or a step before k6 (install, build, API start): read the failing step. Latency is informative only. Until #4978 it was red on every round for its own causes (k6 GPG key, no load-test user, 30-minute timeout). The same job runs nightly on main-dev: compare with that run's job, not with the run's conclusion. Promote to blocker after two consecutive green release rounds (#4978). test-performance.yml is disabled since 2026-11-15 until a staging server returns (CLAUDE.md): the check does not appear on release PRs."
 
   # ─── Security ───────────────────────────────────────────────────────────────
   - check_name: "CodeQL"
@@ -223,14 +251,14 @@ checks:
     owner: backend-dev
     override_path: exception-comment
     pre_existing_in_main_dev: false
-    notes: "API Smoke (Bruno), api-smoke.yml, on PRs to main only (#943; job renamed from 'api-smoke'). Red on the head of #4897 without a triage: read the job log before the next prod promotion."
+    notes: "API Smoke (Bruno), api-smoke.yml: the collection in tests/api-smoke against the API of the job's own compose stack (#943, #4978). Red means a failed scenario of the API (read the Bruno summary and the api-smoke-bruno-report artifact), or a step before Bruno (image build, boot, fixture). Until #4978 it never reached a request: the boot stopped on web.env.dev, Bruno ran outside the collection root, the reset waited for a token the API does not return. Also runs weekly on main-dev and on PRs to main-dev that change it. Promote to blocker after two consecutive green release rounds (#4978)."
 
   - check_name: "smoke (windows-latest)"
     severity: warning
     owner: backend-dev
     override_path: exception-comment
     pre_existing_in_main_dev: false
-    notes: "Windows leg of 'smoke (ubuntu-latest)'; same workflow, same note."
+    notes: "Windows leg of api-smoke.yml: since #4978 it checks run-smoke.ps1 on PowerShell (Test-RunSmokeHelp.ps1), with no API. It used to run against staging.meepleai.app, which does not exist since 2026-10-15; back to staging only with a staging server (#4428). Promote to blocker with 'smoke (ubuntu-latest)'."
 
   # ─── End-to-end suites (separate workflows, run on release PRs only) ────────
   - check_name: "Backend E2E Tests"
@@ -259,7 +287,14 @@ checks:
     owner: frontend-dev
     override_path: exception-comment
     pre_existing_in_main_dev: false
-    notes: "Aggregate of the Playwright shards of test-e2e.yml ('E2E Tests (Shard N)'); red whenever a shard is."
+    notes: "Aggregate of the Playwright shards of test-e2e.yml ('E2E Tests (Shard N)'); red whenever a shard is not green. Since #4123 its log names why for each shard (FALLITO, TIMEOUT, annullato a mano, sostituito): a TIMEOUT is the 6-hour cap, not a failing test. It does not run on a run cancelled by hand or by concurrency."
+
+  - check_name: "cover-r2-strict"
+    severity: warning
+    owner: frontend-dev
+    override_path: exception-comment
+    pre_existing_in_main_dev: false
+    notes: "e2e-cover-r2-strict.yml: the cover chain (presign, CSP, load in the browser) on a Docker stack with storage. Runs on every PR that touches its paths, PRs to main-dev included. A red outside the cover chain, in the Docker build (apt in the API image), does not depend on the diff: #4997. The web build no longer loads fonts through next/font since #4997, so its font signature should not come back. Rerun on the same SHA before triaging (green on #4972, red on #4977 on the font build, green again at the rerun)."
 
 # ─── Fallback regex patterns (AC-9) ──────────────────────────────────────────
 # Applied when `check_name` is not found in the `checks:` list above.
@@ -316,7 +351,7 @@ fallback_patterns:
     notes: "Catch-all for external link validators."
 
 # ─── Bot configuration ───────────────────────────────────────────────────────
-# Read by scripts/release-gate-comment.mjs at runtime.
+# Read by scripts/release-gate/comment.mjs at runtime.
 
 bot:
   signature_header: "<!-- release-gate-bot:v1 -->"

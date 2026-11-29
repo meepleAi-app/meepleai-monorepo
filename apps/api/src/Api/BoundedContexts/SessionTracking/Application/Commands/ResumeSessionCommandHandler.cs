@@ -49,23 +49,6 @@ internal sealed class ResumeSessionCommandHandler : ICommandHandler<ResumeSessio
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var session = await _sessionRepository
-            .GetByIdAsync(request.SessionId, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Session {request.SessionId} not found.");
-
-        if (session.UserId != request.UserId)
-        {
-            throw new ForbiddenException("Only the session owner can resume this session.");
-        }
-
-        // Load this session's link row (may be null for unattached/solo sessions).
-        var ownLinkRow = await _db.GameNightSessions
-            .FirstOrDefaultAsync(gns => gns.SessionId == session.Id, cancellationToken)
-            .ConfigureAwait(false);
-
-        Guid? gameNightId = ownLinkRow?.GameNightEventId;
-
         // Wrap ALL mutations in an explicit transaction so that auto-pausing siblings
         // and resuming the target session commit (or roll back) atomically.
         // The two SaveChangesAsync calls are still needed to satisfy the partial unique
@@ -83,11 +66,40 @@ internal sealed class ResumeSessionCommandHandler : ICommandHandler<ResumeSessio
             // La strategy può rieseguire l'intero delegate: senza questo Clear, un retry
             // pubblicherebbe gli eventi diario due volte per la stessa ripresa.
             diaryEntities.Clear();
+
+            // #5158: the session is read, and checked, INSIDE the delegate. Read before it, a retry after a
+            // transient failure found the aggregate the failed attempt had already resumed, and Resume() refused
+            // it (not Paused, a 409). Each attempt now starts from the database.
+            var session = await _sessionRepository
+                .GetByIdAsync(request.SessionId, ct)
+                .ConfigureAwait(false)
+                ?? throw new NotFoundException($"Session {request.SessionId} not found.");
+
+            if (session.UserId != request.UserId)
+            {
+                throw new ForbiddenException("Only the session owner can resume this session.");
+            }
+
+            // Load this session's link row (may be null for unattached/solo sessions).
+            // #5165: tracked. Read with the context's NoTracking default (PERF-06), the assignment below that takes the
+            // slot back reached nothing: the session was Active again, its link stayed Pending, and the night had no game
+            // in progress.
+            var ownLinkRow = await _db.GameNightSessions
+                .AsTracking()
+                .FirstOrDefaultAsync(gns => gns.SessionId == session.Id, ct)
+                .ConfigureAwait(false);
+
+            Guid? gameNightId = ownLinkRow?.GameNightEventId;
+
+            // #5165: the slot is taken back only when the pause freed it. A draft never held it: resumed, it stays a
+            // draft, and the game the night has in progress is left alone.
+            var takesTheSlotBack = ownLinkRow is { ReleasedByPause: true }
+                && string.Equals(ownLinkRow.Status, nameof(GameNightSessionStatus.Pending), StringComparison.Ordinal);
             {
             // Invariant guard: free every other "InProgress" link slot in the same GameNight
             // BEFORE flipping our own row to InProgress, so the partial unique index from T1
             // never sees two InProgress rows at commit time.
-            if (gameNightId.HasValue)
+            if (takesTheSlotBack)
             {
                 // #3882: .AsTracking() richiesto — il default del DbContext e' NoTracking (PERF-06),
                 // quindi senza di esso questa lettura e' DETACHED: le mutazioni sotto non raggiungono
@@ -95,7 +107,7 @@ internal sealed class ResumeSessionCommandHandler : ICommandHandler<ResumeSessio
                 var otherInProgressLinks = await _db.GameNightSessions
                     .AsTracking()
                     .Where(gns =>
-                        gns.GameNightEventId == gameNightId.Value &&
+                        gns.GameNightEventId == gameNightId!.Value &&
                         gns.SessionId != session.Id &&
                         gns.Status == nameof(GameNightSessionStatus.InProgress))
                     .ToListAsync(cancellationToken)
@@ -107,6 +119,9 @@ internal sealed class ResumeSessionCommandHandler : ICommandHandler<ResumeSessio
                     {
                         // Free the link slot first — the unique index is the hard invariant.
                         otherLink.Status = GameNightSessionStatus.Pending.ToString();
+                        // #5165: this pause freed the sibling's slot as much as a pause of its own: resumed later, it
+                        // takes it back.
+                        otherLink.ReleasedByPause = true;
 
                         var other = await _sessionRepository
                             .GetByIdAsync(otherLink.SessionId, cancellationToken)
@@ -146,10 +161,11 @@ internal sealed class ResumeSessionCommandHandler : ICommandHandler<ResumeSessio
             session.Resume();
             await _sessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
 
-            // Reclaim the link slot for the resumed session.
-            if (ownLinkRow is not null)
+            // Reclaim the link slot for the resumed session — only the slot its pause freed (#5165).
+            if (takesTheSlotBack)
             {
-                ownLinkRow.Status = GameNightSessionStatus.InProgress.ToString();
+                ownLinkRow!.Status = GameNightSessionStatus.InProgress.ToString();
+                ownLinkRow.ReleasedByPause = false;
             }
 
             var resumeDiary = new SessionEventEntity

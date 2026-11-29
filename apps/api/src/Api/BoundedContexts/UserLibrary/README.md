@@ -30,7 +30,6 @@ Logica di business pura e modelli di dominio:
   - `UserCollectionEntry`: Aggregate root per collezioni generiche polimorfiche
   - `WishlistItem`: Aggregate root per wishlist con priorita, prezzo target e visibilita
   - `LibraryShareLink`: Aggregate root per link di condivisione con token sicuro e scadenza
-  - `GameSuggestion`: Aggregate root per suggerimenti giochi da altri utenti
   - `ProposalMigration`: Aggregate root per scelta di migrazione post-approvazione proposta
   - `GameSession`: Entita per sessioni di gioco registrate (durata, esito, giocatori)
   - `GameChecklist`: Entita per passi della checklist di setup
@@ -56,11 +55,10 @@ Logica di business pura e modelli di dominio:
   - `PrivatePdfAssociatedEvent`, `PrivatePdfRemovedEvent`
   - `ItemAddedToCollectionEvent`, `ItemRemovedFromCollectionEvent`
   - `WishlistItemAddedEvent`, `WishlistItemUpdatedEvent`, `WishlistItemRemovedEvent`
-  - `GameSuggestionAcceptedEvent`
-- **Repositories/**: Interfacce repository (8 contratti)
+- **Repositories/**: Interfacce repository
   - `IUserLibraryRepository`, `IUserCollectionRepository`, `IPrivateGameRepository`
   - `IWishlistRepository`, `IGameLabelRepository`, `ILibraryShareLinkRepository`
-  - `IGameSuggestionRepository`, `IProposalMigrationRepository`
+  - `IProposalMigrationRepository`
 - **Services/**: Domain services
   - `IGameLibraryQuotaService`: Servizio per gestione limiti/quote della libreria
 - **Constants/**: Costanti di dominio
@@ -76,7 +74,7 @@ Orchestrazione e casi d'uso (CQRS pattern con MediatR):
   - *Labels*: AddLabelToGame, RemoveLabelFromGame, CreateCustomLabel, DeleteCustomLabel
   - *Collezioni*: AddToCollection, RemoveFromCollection, BulkAddToCollection, BulkRemoveFromCollection
   - *Wishlist*: AddToWishlist, RemoveFromWishlist, UpdateWishlistItem
-  - *Giochi Privati*: AddPrivateGame, UpdatePrivateGame, DeletePrivateGame, ProposePrivateGame
+  - *Giochi Privati*: AddPrivateGame, UpdatePrivateGame, DeletePrivateGame, ProposePrivateGame, WithdrawPrivateGameProposal
   - *Migrazioni*: HandleMigrationChoice
 - **Queries/**: Operazioni di lettura
   - *Libreria*: GetUserLibrary, GetLibraryStats, GetLibraryQuota, GetGameInLibraryStatus, BatchCheckGamesInLibrary, GetGameDetail
@@ -94,8 +92,6 @@ Orchestrazione e casi d'uso (CQRS pattern con MediatR):
 - **Validators/**: FluentValidation validators per comandi e query
 - **EventHandlers/**: Gestori di domain events
   - `CreateProposalMigrationOnApprovalHandler`: Crea migrazione quando una proposta viene approvata
-  - `GamePreAddedHandler`: Gestisce pre-aggiunta gioco
-  - `GameSuggestedHandler`: Gestisce suggerimenti di gioco
   - `PrivatePdfRemovedEventHandler`: Pulizia vettori quando un PDF privato viene rimosso
 
 ### Infrastructure/
@@ -103,7 +99,7 @@ Implementazioni concrete e adattatori:
 - **Persistence/**: Implementazioni EF Core dei repository (8 repository)
   - `UserLibraryRepository`, `UserCollectionRepository`, `PrivateGameRepository`
   - `WishlistRepository`, `GameLabelRepository`, `LibraryShareLinkRepository`
-  - `GameSuggestionRepository`, `ProposalMigrationRepository`
+  - `ProposalMigrationRepository`
 - **Services/**: Implementazioni concrete di servizi
   - `GameLibraryQuotaService`: Implementazione limiti/quote libreria
 - **DependencyInjection/**: Registrazione servizi nel container DI
@@ -216,7 +212,15 @@ GET    /private-games/{id}                           -> GetPrivateGameQuery
 PUT    /private-games/{id}                           -> UpdatePrivateGameCommand
 DELETE /private-games/{id}                           -> DeletePrivateGameCommand
 POST   /private-games/{id}/propose-to-catalog        -> ProposePrivateGameCommand
+DELETE /private-games/{id}/proposal                  -> WithdrawPrivateGameProposalCommand
 ```
+
+Regole della proposta al catalogo (#5079, decise il 2026-11-19):
+
+- la proposta consuma i limiti delle richieste di condivisione (in attesa, mensili, pausa dopo un rifiuto): oltre, `429 share_request_limit_reached`;
+- una proposta aperta (in attesa, in revisione, modifiche richieste) per gioco: la seconda è `409 proposal_already_open`. Le richieste concorrenti le ferma un indice unico parziale (`ux_share_requests_one_proposal_per_private_game`), che copre gli stati aperti e l'approvato;
+- un gioco la cui proposta è stata approvata non si propone di nuovo (`409 proposal_already_approved`); dopo un rifiuto o un ritiro sì;
+- con una proposta aperta il gioco non perde la descrizione (`422` sul campo `Description`) e non si elimina (`409 proposal_already_open`): il proprietario ritira prima la proposta. Durante la revisione il ritiro è `409 proposal_in_review`.
 
 ### Admin Config
 ```
@@ -230,7 +234,6 @@ Vedi `Infrastructure/Persistence/`:
 - `UserCollectionEntry`: Collezione generica polimorfica con metadati flessibili
 - `WishlistItem`: Elemento wishlist con priorita e prezzo target
 - `LibraryShareLink`: Link condivisione con token sicuro e analytics
-- `GameSuggestion`: Suggerimento gioco con stato accettazione/rifiuto
 - `ProposalMigration`: Scelta migrazione post-approvazione con concurrency control
 - `GameSession`: Sessione di gioco con durata, esito e giocatori
 - `GameChecklist`: Passo checklist di setup con ordine di visualizzazione

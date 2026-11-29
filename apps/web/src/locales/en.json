@@ -125,6 +125,11 @@
     "login": {
       "emailLabel": "Email",
       "emailPlaceholder": "you@example.com",
+      "errors": {
+        "invalidCredentials": "Incorrect email or password.",
+        "accountLocked": "Too many failed attempts: the account is locked for a few minutes. Try again later.",
+        "accountUnavailable": "This account is not active. If you think this is a mistake, contact support."
+      },
       "forgotPassword": "Forgot password?",
       "genericError": "Login failed. Please try again.",
       "loadingMessage": "Loading...",
@@ -1764,6 +1769,12 @@
       }
     },
     "games": {
+      "catalog": {
+        "error": "Could not load the catalog.",
+        "loading": "Loading the catalog…",
+        "noResults": "No games found for “{query}”.",
+        "searchPlaceholder": "Search a game…"
+      },
       "library": {
         "metadata": {
           "title": "My games — MeepleAI",
@@ -2438,8 +2449,7 @@
         "subtitle": "Explore games, agents, toolkits, KBs, and contributors. Filter by entity or search the catalog."
       },
       "search": {
-        "placeholder": "Search games, agents, toolkits…",
-        "disabledTooltip": "Search is not available yet"
+        "placeholder": "Search a game in the catalog…"
       },
       "filters": {
         "ariaLabel": "Filter by entity",
@@ -3466,6 +3476,9 @@
         "meta": "{sessions, plural, =1 {1 session} other {# sessions}} · {wins, plural, =1 {1 win} other {# wins}}",
         "rankAriaLabel": "Rank {rank}"
       },
+      "results": {
+        "heading": "Catalog games"
+      },
       "states": {
         "emptySearch": {
           "title": "No games found",
@@ -3575,6 +3588,10 @@
         "title": "Live session — MeepleAI",
         "description": "Real-time game session."
       },
+      "nightStillOpen": {
+        "message": "The game is over, but the game night still shows it in progress.",
+        "cta": "Complete the game from the game night"
+      },
       "topBar": {
         "sessionTitleAriaLabel": "Session: {name}",
         "turnLabel": "{count, plural, =0 {Start} =1 {Turn 1/{total}} other {Turn #/{total}}}",
@@ -3586,6 +3603,8 @@
         "startCta": "Start game",
         "startErrorToast": "Could not start the game. Try again.",
         "startNeedsPlayerToast": "Add at least one player to start the game.",
+        "pauseErrorToast": "Could not pause the game. Try again.",
+        "resumeErrorToast": "Could not resume the game. Try again.",
         "pauseCta": "Pause",
         "resumeCta": "Resume",
         "endgameCta": "End session",
@@ -4236,6 +4255,19 @@
     "editGame": "Edit Game",
     "editDescription": "Update the details of \"{title}\".",
     "deleteGame": "Delete Game",
+    "cardActions": "Actions for \"{title}\"",
+    "actionEdit": "Edit",
+    "actionPropose": "Propose to catalog",
+    "actionDelete": "Delete",
+    "descriptionNeededByProposal": "This game has an open proposal to the catalog: withdraw it before removing the description.",
+    "deleteBlockedByProposal": "This game has an open proposal to the catalog: withdraw it to delete the game.",
+    "withdrawProposal": "Withdraw the proposal",
+    "withdrawingProposal": "Withdrawing...",
+    "proposalWithdrawn": "Proposal withdrawn.",
+    "proposalInReview": "An admin is reviewing the proposal: you can withdraw it after the decision.",
+    "withdrawFailed": "The proposal could not be withdrawn. Please try again.",
+    "deleteFailed": "The game could not be deleted. Please try again.",
+    "saveFailed": "The changes could not be saved. Please try again.",
     "deleteConfirm": "Are you sure you want to delete \"{title}\"? The chats and the documents uploaded for this game will be permanently deleted too. This action cannot be undone.",
     "deleting": "Deleting...",
     "saving": "Saving...",
@@ -4606,7 +4638,8 @@
         "kickGuest": "Remove",
         "publishedToast": "Invites sent",
         "publishedToastDescription": "Guests will receive a notification.",
-        "cancelledToast": "Game night cancelled"
+        "cancelledToast": "Game night cancelled",
+        "cancelBlockedByLiveGame": "A game is being played: end it before cancelling the game night."
       },
       "bystander": {
         "privateTitle": "Private game night",

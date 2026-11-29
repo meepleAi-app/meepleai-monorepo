@@ -8,6 +8,7 @@ using Api.BoundedContexts.GameManagement.Domain.Exceptions;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.SessionTracking.Application.Queries;
+using Api.BoundedContexts.SessionTracking.Domain.Exceptions;
 using Api.BoundedContexts.SessionTracking.Domain.Services;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.ValueObjects;
@@ -152,6 +153,35 @@ public class AttachGamebookCampaignToGameNightCommandHandlerTests
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #4780, review of #5161 — the organizer's name seats them in the campaign's tracking session, and from there
+    /// the roster and the winner of the night: never an address, theirs (<c>player@example.com</c>) or another.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "4780")]
+    [InlineData("player@example.com", "Organizzatore")]
+    [InlineData("Marco (player@example.com)", "Organizzatore")]
+    [InlineData("marco@vecchio.it", "Organizzatore")]
+    [InlineData("Marco Rossi", "Marco Rossi")]
+    public async Task Handle_TheOrganizerIsNeverSeatedUnderAnAddress(string profileName, string seated)
+    {
+        var organizer = Guid.NewGuid();
+        var gameNight = CreatePublishedEvent(organizer);
+        var campaignId = Guid.NewGuid();
+        SetupCampaign(campaignId, CampaignDto(campaignId, Guid.NewGuid(), organizer, GameRefKind.Shared));
+        SetupCreateSession(Guid.NewGuid());
+        SetupUser(organizer, profileName);
+        _repo.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+
+        await _handler.Handle(
+            new AttachGamebookCampaignToGameNightCommand(gameNight.Id, campaignId, organizer),
+            TestContext.Current.CancellationToken);
+
+        _mediator.Verify(m => m.Send(
+            It.Is<CreateSessionCommand>(c => c.Participants.Single(p => p.IsOwner).DisplayName == seated),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Handle_HappyPath_WrapsWorkInCommittedTransaction()
     {
@@ -239,6 +269,33 @@ public class AttachGamebookCampaignToGameNightCommandHandlerTests
         gameNight.Sessions.Should().HaveCount(2);
         gameNight.Sessions[1].Status.Should().Be(GameNightSessionStatus.InProgress);
         gameNight.Status.Should().Be(GameNightStatus.InProgress);
+    }
+
+    [Fact]
+    public async Task Handle_NightWithAPendingDraft_StartsTheNewSitting_AndLeavesTheDraftPending()
+    {
+        // #4780: the handler added the sitting and then called StartCurrentSession, which promotes the FIRST
+        // pending link by play order — on a night with a planned draft, the draft, not the sitting just added.
+        var organizer = Guid.NewGuid();
+        var gameNight = CreatePublishedEvent(organizer);
+        var draftSessionId = Guid.NewGuid();
+        gameNight.AddSession(draftSessionId, gameNight.GameIds[0], "Bozza pianificata");
+
+        var campaignId = Guid.NewGuid();
+        var sittingSessionId = Guid.NewGuid();
+        SetupCampaign(campaignId, CampaignDto(campaignId, Guid.NewGuid(), organizer, GameRefKind.Shared));
+        SetupCreateSession(sittingSessionId, "SIT333");
+        SetupUser(organizer, "Marco Rossi");
+        _repo.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+
+        await _handler.Handle(
+            new AttachGamebookCampaignToGameNightCommand(gameNight.Id, campaignId, organizer),
+            TestContext.Current.CancellationToken);
+
+        gameNight.Sessions.Single(s => s.SessionId == sittingSessionId).Status
+            .Should().Be(GameNightSessionStatus.InProgress, "the sitting just attached is the one being played");
+        gameNight.Sessions.Single(s => s.SessionId == draftSessionId).Status
+            .Should().Be(GameNightSessionStatus.Pending, "the planned draft was not started");
     }
 
     [Fact]
@@ -331,5 +388,123 @@ public class AttachGamebookCampaignToGameNightCommandHandlerTests
 
         await act.Should().ThrowAsync<NotFoundException>();
         _repo.Verify(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// #5158 — the catch of InvalidOperationException now wraps only AddSession and StartSession, as on the start
+    /// (#4752): with the night read inside the work, a wide catch would turn an EF failure into a 409 that carries
+    /// its message. The quota of the tracking session, an InvalidOperationException too, keeps its 409.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5158")]
+    public async Task Handle_AnInvalidOperationOutsideTheAggregate_IsNotTurnedIntoAConflict()
+    {
+        var organizer = Guid.NewGuid();
+        var gameNight = CreatePublishedEvent(organizer);
+        var campaignId = Guid.NewGuid();
+        SetupCampaign(campaignId, CampaignDto(campaignId, Guid.NewGuid(), organizer, GameRefKind.Shared));
+        SetupCreateSession(Guid.NewGuid());
+        SetupUser(organizer, "Marco");
+        _repo.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+        _repo.Setup(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("The instance of entity type cannot be tracked"));
+
+        var act = () => _handler.Handle(
+            new AttachGamebookCampaignToGameNightCommand(gameNight.Id, campaignId, organizer),
+            TestContext.Current.CancellationToken);
+
+        var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
+        thrown.Which.Should().NotBeOfType<ConflictException>();
+    }
+
+    /// <summary>
+    /// #5167 — two attaches (or an attach and a start) that both passed the guard in memory meet at one of the two
+    /// unique indexes of the night's links. The start answered 409 since #4780; the attach let the DbUpdateException
+    /// out, a 500. Another index stays a DbUpdateException: only these two are a race between two writers.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "5167")]
+    [InlineData("ix_game_night_sessions_unique_active", typeof(MaxLiveSessionsExceededException))]
+    [InlineData("IX_game_night_sessions_event_play_order", typeof(ConflictException))]
+    [InlineData("some_other_index", typeof(DbUpdateException))]
+    public async Task Handle_TwoWritersMeetingAtALinkIndex_IsAConflict(string index, Type expected)
+    {
+        Api.Infrastructure.EntityConfigurations.GameManagement.GameNightSessionEntityConfiguration.UniqueActiveIndexName
+            .Should().Be("ix_game_night_sessions_unique_active", "the case names the index the code matches");
+        Api.Infrastructure.EntityConfigurations.GameManagement.GameNightSessionEntityConfiguration.PlayOrderIndexName
+            .Should().Be("IX_game_night_sessions_event_play_order", "the case names the index the code matches");
+
+        var organizer = Guid.NewGuid();
+        var gameNight = CreatePublishedEvent(organizer);
+        var campaignId = Guid.NewGuid();
+        SetupCampaign(campaignId, CampaignDto(campaignId, Guid.NewGuid(), organizer, GameRefKind.Shared));
+        SetupCreateSession(Guid.NewGuid());
+        SetupUser(organizer, "Marco");
+        _repo.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+        _repo.Setup(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new DbUpdateException("unique violation", new Npgsql.PostgresException(
+                "duplicate key value violates unique constraint", "ERROR", "ERROR", "23505", constraintName: index)));
+
+        var act = () => _handler.Handle(
+            new AttachGamebookCampaignToGameNightCommand(gameNight.Id, campaignId, organizer),
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<Exception>()).Which.Should().BeOfType(expected);
+    }
+
+    [Fact]
+    [Trait("Issue", "5158")]
+    public async Task Handle_TheTrackingSessionQuota_IsStillAConflictWithItsMessage()
+    {
+        var organizer = Guid.NewGuid();
+        var gameNight = CreatePublishedEvent(organizer);
+        var campaignId = Guid.NewGuid();
+        SetupCampaign(campaignId, CampaignDto(campaignId, Guid.NewGuid(), organizer, GameRefKind.Shared));
+        SetupUser(organizer, "Marco");
+        _repo.Setup(r => r.GetByIdAsync(gameNight.Id, It.IsAny<CancellationToken>())).ReturnsAsync(gameNight);
+        _mediator.Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SessionQuotaExceededException("Hai raggiunto il limite di 3 sessioni.", 3, 3));
+
+        var act = () => _handler.Handle(
+            new AttachGamebookCampaignToGameNightCommand(gameNight.Id, campaignId, organizer),
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.Message.Should().Be("Hai raggiunto il limite di 3 sessioni.");
+    }
+
+    /// <summary>
+    /// #5158 — the strategy runs the work again after a transient failure. The night was read before the work, so
+    /// the retry found the aggregate the failed attempt had already given an in-progress sitting, and StartSession
+    /// refused the new one with a 409. Every attempt now reads the night as it is stored.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5158")]
+    public async Task Handle_RetriedAfterATransientFailure_AttachesToTheNightAsStored()
+    {
+        var organizer = Guid.NewGuid();
+        var campaignId = Guid.NewGuid();
+        SetupCampaign(campaignId, CampaignDto(campaignId, Guid.NewGuid(), organizer, GameRefKind.Shared));
+        SetupCreateSession(Guid.NewGuid());
+        SetupUser(organizer, "Marco");
+
+        // A repository reads the stored night again on every call: a new aggregate, with nothing in progress.
+        _repo.Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => CreatePublishedEvent(organizer));
+        var saved = new List<GameNightEvent>();
+        _repo.Setup(r => r.UpdateAsync(It.IsAny<GameNightEvent>(), It.IsAny<CancellationToken>()))
+            .Callback<GameNightEvent, CancellationToken>((night, _) => saved.Add(night))
+            .Returns(Task.CompletedTask);
+        var handler = new AttachGamebookCampaignToGameNightCommandHandler(
+            _repo.Object, _mediator.Object,
+            new Mock<IUnitOfWork>().SetupExecuteInTransactionRetriedOnce<AttachGamebookCampaignToGameNightResult>().Object,
+            _autoSave.Object);
+
+        await handler.Handle(
+            new AttachGamebookCampaignToGameNightCommand(Guid.NewGuid(), campaignId, organizer),
+            TestContext.Current.CancellationToken);
+
+        saved.Should().HaveCount(2, "each attempt saves its night");
+        saved[1].Should().NotBeSameAs(saved[0], "the retry works on the night read again");
+        saved[1].Sessions.Should().ContainSingle().Which.Status.Should().Be(GameNightSessionStatus.InProgress);
     }
 }

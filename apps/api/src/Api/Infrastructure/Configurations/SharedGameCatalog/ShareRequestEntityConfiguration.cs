@@ -24,9 +24,10 @@ internal sealed class ShareRequestEntityConfiguration : IEntityTypeConfiguration
             .HasColumnName("user_id")
             .IsRequired();
 
+        // #5074: null for a NewGameProposal, which has no shared game yet (SourcePrivateGameId names the game).
         builder.Property(e => e.SourceGameId)
             .HasColumnName("source_game_id")
-            .IsRequired();
+            .IsRequired(false);
 
         builder.Property(e => e.TargetSharedGameId)
             .HasColumnName("target_shared_game_id");
@@ -124,6 +125,13 @@ internal sealed class ShareRequestEntityConfiguration : IEntityTypeConfiguration
         builder.HasIndex(e => e.SourcePrivateGameId)
             .HasDatabaseName("ix_share_requests_source_private_game_id")
             .HasFilter("source_private_game_id IS NOT NULL");
+
+        // #5079: at most one open (Pending, InReview, ChangesRequested) or approved proposal per private game. Two
+        // concurrent proposals both passed the handler's check; an approved game is not proposed again. A rejected or
+        // withdrawn proposal leaves the index, so the game can be proposed again after it.
+        builder.HasIndex(e => e.SourcePrivateGameId, "ux_share_requests_one_proposal_per_private_game")
+            .IsUnique()
+            .HasFilter("contribution_type = 2 AND status IN (0, 1, 2, 3) AND source_private_game_id IS NOT NULL");
 
         // Relationships
         builder.HasOne(e => e.SourceGame)

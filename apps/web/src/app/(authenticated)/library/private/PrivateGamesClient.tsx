@@ -8,7 +8,7 @@
 
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -31,7 +31,9 @@ import { type AddPrivateGameFormData } from '@/components/library/AddPrivateGame
 import { JourneyProgress } from '@/components/library/JourneyProgress';
 import { KbStatusBadge } from '@/components/library/KbStatusBadge';
 import { LibraryEmptyState } from '@/components/library/LibraryEmptyState';
+import { PrivateGameActionsMenu } from '@/components/library/PrivateGameActionsMenu';
 import { ProposeGameModal } from '@/components/library/ProposeGameModal';
+import { WithdrawProposalButton } from '@/components/library/WithdrawProposalButton';
 import {
   Card,
   CardContent,
@@ -68,9 +70,10 @@ import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { Label } from '@/components/ui/primitives/label';
 import { Textarea } from '@/components/ui/primitives/textarea';
-import { useCreateShareRequest } from '@/hooks/queries/useShareRequests';
+import { useProposePrivateGame } from '@/hooks/queries/useShareRequests';
 import { useTranslation } from '@/hooks/useTranslation';
 import { api } from '@/lib/api';
+import { ApiError, ValidationError } from '@/lib/api/core/errors';
 import type {
   PrivateGameDto,
   GetPrivateGamesParams,
@@ -110,8 +113,9 @@ export default function PrivateGamesClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // Propose mutation
-  const createShareRequest = useCreateShareRequest();
+  // Propose mutation. #5074: the proposal route of the private game; CreateShareRequest knows only shared games
+  // and answered 404 here.
+  const proposePrivateGame = useProposePrivateGame();
 
   const PAGE_SIZE = 12;
 
@@ -197,9 +201,16 @@ export default function PrivateGamesClient() {
     }
   };
 
+  // #5079: why the last deletion was refused, shown in the dialog. It closed on click and the error went only to the
+  // log; with a proposal open the game is not deleted (decision of 2026-11-19), and the user is told so.
+  const [deleteProblem, setDeleteProblem] = useState<'proposal' | 'withdrawn' | 'failed' | null>(
+    null
+  );
+
   const handleDeleteGame = async () => {
     if (!selectedGame) return;
     setIsDeleting(true);
+    setDeleteProblem(null);
     try {
       await api.library.deletePrivateGame(selectedGame.id);
       setDeleteDialogOpen(false);
@@ -207,35 +218,49 @@ export default function PrivateGamesClient() {
       await loadGames();
     } catch (err) {
       logger.error('Failed to delete private game:', err);
+      setDeleteProblem(
+        err instanceof ApiError && err.code === 'proposal_already_open' ? 'proposal' : 'failed'
+      );
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const openEdit = (game: PrivateGameDto) => {
+  // #5081: the card's actions menu that opened a dialog. The dialogs are controlled and have no trigger of their own,
+  // so on close Radix gives the focus back to nothing: they give it back here, while the button is still on the page.
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const returnFocus = (event: Event) => {
+    const trigger = returnFocusRef.current;
+    if (trigger?.isConnected) {
+      event.preventDefault();
+      trigger.focus();
+    }
+  };
+
+  const openEdit = (game: PrivateGameDto, trigger?: HTMLElement | null) => {
+    if (trigger !== undefined) returnFocusRef.current = trigger;
     setSelectedGame(game);
     setEditDialogOpen(true);
   };
 
-  const openDelete = (gameId: string) => {
+  const openDelete = (gameId: string, trigger?: HTMLElement | null) => {
     const game = games.find(g => g.id === gameId);
     if (game) {
+      if (trigger !== undefined) returnFocusRef.current = trigger;
+      setDeleteProblem(null);
       setSelectedGame(game);
       setDeleteDialogOpen(true);
     }
   };
 
-  const openPropose = (game: PrivateGameDto) => {
+  const openPropose = (game: PrivateGameDto, trigger?: HTMLElement | null) => {
+    if (trigger !== undefined) returnFocusRef.current = trigger;
     setSelectedGame(game);
     setProposeDialogOpen(true);
   };
 
   const handlePropose = async (gameId: string, notes: string) => {
-    await createShareRequest.mutateAsync({
-      sourceGameId: gameId,
-      notes: notes || undefined,
-      attachedDocumentIds: [],
-    });
+    await proposePrivateGame.mutateAsync({ privateGameId: gameId, notes: notes || undefined });
     setProposeDialogOpen(false);
     setSelectedGame(null);
   };
@@ -318,8 +343,8 @@ export default function PrivateGamesClient() {
       ) : error ? (
         <Card data-testid="error-state">
           <CardContent className="flex flex-col items-center py-12">
-            <AlertTriangle className="h-12 w-12 text-destructive mb-4" />
-            <p className="text-lg font-medium text-destructive">{error}</p>
+            <AlertTriangle className="h-12 w-12 text-destructive-text mb-4" />
+            <p className="text-lg font-medium text-destructive-text">{error}</p>
             <Button variant="outline" className="mt-4" onClick={() => loadGames()}>
               {t('common.refresh')}
             </Button>
@@ -402,7 +427,10 @@ export default function PrivateGamesClient() {
           if (!open) setSelectedGame(null);
         }}
       >
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent
+          className="max-w-lg max-h-[90vh] overflow-y-auto"
+          onCloseAutoFocus={returnFocus}
+        >
           <DialogHeader>
             <DialogTitle>{t('privateGames.editGame')}</DialogTitle>
             <DialogDescription>
@@ -428,20 +456,48 @@ export default function PrivateGamesClient() {
         open={deleteDialogOpen}
         onOpenChange={open => {
           setDeleteDialogOpen(open);
-          if (!open) setSelectedGame(null);
+          if (!open) {
+            setSelectedGame(null);
+            setDeleteProblem(null);
+          }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={returnFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t('privateGames.deleteGame')}</AlertDialogTitle>
             <AlertDialogDescription>
               {t('privateGames.deleteConfirm', { title: selectedGame?.title ?? '' })}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteProblem === 'proposal' && selectedGame && (
+            <div className="space-y-2" data-testid="delete-blocked-by-proposal">
+              <p role="alert" className="text-sm text-destructive-text">
+                {t('privateGames.deleteBlockedByProposal')}
+              </p>
+              <WithdrawProposalButton
+                gameId={selectedGame.id}
+                onWithdrawn={() => setDeleteProblem('withdrawn')}
+              />
+            </div>
+          )}
+          {deleteProblem === 'withdrawn' && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t('privateGames.proposalWithdrawn')}
+            </p>
+          )}
+          {deleteProblem === 'failed' && (
+            <p role="alert" className="text-sm text-destructive-text">
+              {t('privateGames.deleteFailed')}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>{t('common.cancel')}</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteGame}
+              onClick={event => {
+                // Radix closes the dialog on click: keep it open until the deletion answers.
+                event.preventDefault();
+                void handleDeleteGame();
+              }}
               disabled={isDeleting}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               data-testid="confirm-delete-btn"
@@ -468,6 +524,8 @@ export default function PrivateGamesClient() {
         }}
         game={selectedGame}
         onPropose={handlePropose}
+        onEditGame={game => openEdit(game)}
+        onCloseAutoFocus={returnFocus}
       />
 
       {/* Add Game Drawer — local instance so close stays on /library/private */}
@@ -490,9 +548,9 @@ export default function PrivateGamesClient() {
 
 interface PrivateGameCardProps {
   game: PrivateGameDto;
-  onEdit?: (game: PrivateGameDto) => void;
-  onDelete?: (gameId: string) => void;
-  onPropose?: (game: PrivateGameDto) => void;
+  onEdit?: (game: PrivateGameDto, trigger?: HTMLElement | null) => void;
+  onDelete?: (gameId: string, trigger?: HTMLElement | null) => void;
+  onPropose?: (game: PrivateGameDto, trigger?: HTMLElement | null) => void;
   onClick?: () => void;
 }
 
@@ -511,20 +569,9 @@ function PrivateGameCard({ game, onEdit, onDelete, onPropose, onClick }: Private
     ...(game.yearPublished ? [{ label: `${game.yearPublished}` }] : []),
   ];
 
-  const actions = [
-    ...(onEdit ? [{ icon: '✏️', label: 'Edit', onClick: () => onEdit(game) }] : []),
-    ...(onPropose ? [{ icon: '📤', label: 'Propose', onClick: () => onPropose(game) }] : []),
-    ...(onDelete
-      ? [
-          {
-            icon: '🗑️',
-            label: 'Delete',
-            onClick: () => onDelete(game.id),
-            variant: 'danger' as const,
-          },
-        ]
-      : []),
-  ];
+  // #5081: the actions go in the card's actionsSlot. Passed as `actions` without `showQuickActions`, the grid card
+  // drew only its decorative menu placeholder, and none of them was reachable (#1877, 2026-06-04).
+  const hasActions = Boolean(onEdit || onPropose || onDelete);
 
   return (
     <MeepleCard
@@ -536,7 +583,17 @@ function PrivateGameCard({ game, onEdit, onDelete, onPropose, onClick }: Private
       badge="Private"
       metadata={metadata}
       onClick={onClick}
-      actions={actions.length > 0 ? actions : undefined}
+      actionsSlot={
+        hasActions ? (
+          <PrivateGameActionsMenu
+            // eslint-disable-next-line local/prefer-use-game-title -- a private game has no catalog translations: the menu names it as its owner wrote it
+            title={game.title}
+            onEdit={onEdit ? trigger => onEdit(game, trigger) : undefined}
+            onPropose={onPropose ? trigger => onPropose(game, trigger) : undefined}
+            onDelete={onDelete ? trigger => onDelete(game.id, trigger) : undefined}
+          />
+        ) : undefined
+      }
       data-testid={`game-card-${game.id}`}
     />
   );
@@ -568,6 +625,11 @@ function EditPrivateGameForm({
   );
 }
 
+// #5088: an empty optional number is `undefined`, which the schema accepts and the update sends as null. With
+// `valueAsNumber` the empty input became NaN: the schema refused it without showing it, and Save did nothing.
+const optionalNumber = (value: unknown): number | undefined =>
+  value === '' || value == null ? undefined : Number(value);
+
 const EditFormSchema = z
   .object({
     title: z.string().min(1, 'Title is required').max(200, 'Title too long'),
@@ -577,7 +639,8 @@ const EditFormSchema = z
     playingTimeMinutes: z.number().int().min(1).max(10000).nullable().optional(),
     minAge: z.number().int().min(0).max(99).nullable().optional(),
     complexityRating: z.number().min(0).max(5).nullable().optional(),
-    description: z.string().max(5000, 'Description too long').nullable().optional(),
+    // The server's limit (UpdatePrivateGameCommandValidator): with 5000 here the form sent what the server refused.
+    description: z.string().max(2000, 'Description too long').nullable().optional(),
   })
   .refine(data => data.maxPlayers >= data.minPlayers, {
     message: 'Max players must be >= min players',
@@ -596,9 +659,14 @@ function EditPrivateGameFormInner({
   isSubmitting: boolean;
 }) {
   const { t } = useTranslation();
+  // #5079: the server's refusal, shown instead of going only to the log. With a proposal open the description cannot
+  // be removed (decision of 2026-11-19): the form says so on the field, and offers to withdraw the proposal.
+  const [saveProblem, setSaveProblem] = useState<'proposal' | 'withdrawn' | 'failed' | null>(null);
   const {
     register,
     handleSubmit,
+    setError,
+    clearErrors,
     formState: { errors },
   } = useForm<AddPrivateGameFormData>({
     resolver: zodResolver(EditFormSchema),
@@ -615,10 +683,27 @@ function EditPrivateGameFormInner({
   });
 
   const onSubmitForm = async (data: AddPrivateGameFormData) => {
+    setSaveProblem(null);
     try {
       await onSubmit(data);
     } catch (error) {
       logger.error('Form submission error:', error);
+      const onDescription =
+        error instanceof ValidationError
+          ? (error.validationErrors?.Description ?? error.validationErrors?.description)
+          : undefined;
+      if (onDescription?.length) {
+        // The server refuses a blank description only while a proposal is open, and a filled one only for its
+        // length: the cause is the description sent, not the field the refusal names.
+        const removing = !data.description?.trim();
+        setError('description', {
+          type: 'server',
+          message: removing ? t('privateGames.descriptionNeededByProposal') : onDescription[0],
+        });
+        setSaveProblem(removing ? 'proposal' : null);
+      } else {
+        setSaveProblem('failed');
+      }
     }
   };
 
@@ -626,16 +711,16 @@ function EditPrivateGameFormInner({
     <form onSubmit={handleSubmit(onSubmitForm)} className="space-y-6">
       <div className="space-y-2">
         <Label htmlFor="edit-title">
-          {t('privateGameForm.title')} <span className="text-destructive">*</span>
+          {t('privateGameForm.title')} <span className="text-destructive-text">*</span>
         </Label>
         <Input id="edit-title" {...register('title')} disabled={isSubmitting} />
-        {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
+        {errors.title && <p className="text-sm text-destructive-text">{errors.title.message}</p>}
       </div>
 
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="edit-minPlayers">
-            {t('privateGameForm.minPlayers')} <span className="text-destructive">*</span>
+            {t('privateGameForm.minPlayers')} <span className="text-destructive-text">*</span>
           </Label>
           <Input
             id="edit-minPlayers"
@@ -646,12 +731,12 @@ function EditPrivateGameFormInner({
             disabled={isSubmitting}
           />
           {errors.minPlayers && (
-            <p className="text-sm text-destructive">{errors.minPlayers.message}</p>
+            <p className="text-sm text-destructive-text">{errors.minPlayers.message}</p>
           )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="edit-maxPlayers">
-            {t('privateGameForm.maxPlayers')} <span className="text-destructive">*</span>
+            {t('privateGameForm.maxPlayers')} <span className="text-destructive-text">*</span>
           </Label>
           <Input
             id="edit-maxPlayers"
@@ -662,7 +747,7 @@ function EditPrivateGameFormInner({
             disabled={isSubmitting}
           />
           {errors.maxPlayers && (
-            <p className="text-sm text-destructive">{errors.maxPlayers.message}</p>
+            <p className="text-sm text-destructive-text">{errors.maxPlayers.message}</p>
           )}
         </div>
       </div>
@@ -675,7 +760,7 @@ function EditPrivateGameFormInner({
             type="number"
             min="1900"
             max="2100"
-            {...register('yearPublished', { valueAsNumber: true })}
+            {...register('yearPublished', { setValueAs: optionalNumber })}
             disabled={isSubmitting}
           />
         </div>
@@ -686,7 +771,7 @@ function EditPrivateGameFormInner({
             type="number"
             min="1"
             max="10000"
-            {...register('playingTimeMinutes', { valueAsNumber: true })}
+            {...register('playingTimeMinutes', { setValueAs: optionalNumber })}
             disabled={isSubmitting}
           />
         </div>
@@ -700,7 +785,7 @@ function EditPrivateGameFormInner({
             type="number"
             min="0"
             max="99"
-            {...register('minAge', { valueAsNumber: true })}
+            {...register('minAge', { setValueAs: optionalNumber })}
             disabled={isSubmitting}
           />
         </div>
@@ -712,7 +797,7 @@ function EditPrivateGameFormInner({
             min="0"
             max="5"
             step="0.1"
-            {...register('complexityRating', { valueAsNumber: true })}
+            {...register('complexityRating', { setValueAs: optionalNumber })}
             disabled={isSubmitting}
           />
         </div>
@@ -725,8 +810,35 @@ function EditPrivateGameFormInner({
           {...register('description')}
           rows={4}
           disabled={isSubmitting}
+          aria-invalid={errors.description ? true : undefined}
+          aria-describedby={errors.description ? 'edit-description-error' : undefined}
         />
+        {errors.description && (
+          <p id="edit-description-error" role="alert" className="text-sm text-destructive-text">
+            {errors.description.message}
+          </p>
+        )}
+        {saveProblem === 'proposal' && (
+          <WithdrawProposalButton
+            gameId={game.id}
+            onWithdrawn={() => {
+              clearErrors('description');
+              setSaveProblem('withdrawn');
+            }}
+          />
+        )}
+        {saveProblem === 'withdrawn' && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {t('privateGames.proposalWithdrawn')}
+          </p>
+        )}
       </div>
+
+      {saveProblem === 'failed' && (
+        <p role="alert" className="text-sm text-destructive-text">
+          {t('privateGames.saveFailed')}
+        </p>
+      )}
 
       <div className="flex justify-end gap-3 pt-4">
         <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>

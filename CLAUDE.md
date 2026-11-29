@@ -24,7 +24,7 @@
 | Migration | `dotnet ef migrations add Name` | `apps/api/src/Api/` |
 | API Docs | http://localhost:8080/scalar/v1 | Browser |
 
-> ⏸ **Nessun server staging dal 2026-10-15** ([#4428](https://github.com/meepleAi-app/meepleai-monorepo/issues/4428)). `make staging` e `make tunnel && make integration` hanno bisogno di quell'host e oggi non funzionano. I segreti non ne dipendono più: sono cifrati nel repository e `make secrets-sync` li decifra con la chiave age (ADR-099). I workflow `deploy-staging.yml` e `title-health-staging.yml` sono **disattivati**, non rimossi: al ritorno di un server, prima di `gh workflow enable <file>`, fissa la chiave host al posto di `StrictHostKeyChecking=no` (vedi #4428). Un «verifica su staging» in una DoD va scritto sotto condizione, non come arretrato.
+> ⏸ **Nessun server staging dal 2026-10-15** ([#4428](https://github.com/meepleAi-app/meepleai-monorepo/issues/4428)). `make staging` e `make tunnel && make integration` hanno bisogno di quell'host e oggi non funzionano. I segreti non ne dipendono più: sono cifrati nel repository e `make secrets-sync` li decifra con la chiave age (ADR-099). I workflow `deploy-staging.yml` e `title-health-staging.yml` sono **disattivati**, non rimossi: al ritorno di un server, prima di `gh workflow enable <file>`, fissa la chiave host al posto di `StrictHostKeyChecking=no` (vedi #4428). Anche `test-performance.yml` (K6 e Lighthouse CI) è **disattivato** dal 2026-11-15, per decisione dell'utente: i test di performance aspettano il rilascio in staging. Si riattiva con `gh workflow enable test-performance.yml`; cosa misura e com'è stato provato è in #4978, #5023 e #5025. Un «verifica su staging» in una DoD va scritto sotto condizione, non come arretrato.
 
 ### Windows Notes
 
@@ -67,7 +67,7 @@ app.MapPost("/api/v1/auth/register", async (RegisterCommand cmd, IAuthService sv
 | Context | Responsibility |
 |---------|---------------|
 | Administration | Users, roles, analytics |
-| AgentMemory | House rules, memory notes, guest player claims |
+| AgentMemory | House rules, memory notes, play-group memory and stats |
 | Authentication | Auth flows, sessions, OAuth, 2FA |
 | BusinessSimulations | Ledger entries, cost scenarios, resource forecasts |
 | DatabaseSync | DB migrations, tunnel management, sync ops |
@@ -347,6 +347,13 @@ Spec: [`2026-10-02-test-dependency-tiers-and-observable-skips.md`](./docs/for-de
 
 **BGG user-side asset ban — 2026-06-10** ([#2123](https://github.com/meepleAi-app/meepleai-monorepo/issues/2123)) — Hard ban on browser requests to `cf.geekdo-images.com`, `*.boardgamegeek.com`, `images.geekdo.com`, `geekdo-images.com`. Three-layer enforcement: (1) data plane (seed manifests + `SeedManifestGame` stripped of image props + nullify migration `20260610152201`); (2) resolution plane (`SharedGameDto.CoverUrl` single FE source, placeholder fallback via `cover-utils.ts`); (3) network plane (`next.config.js` explicit allowlist, no `**` catch-all + ESLint `local/no-bgg-host` + `pnpm lint:bgg` gate). Prometheus `meepleai_bgg_url_attempted_render_total` SLO=0; any nonzero = P1. See [ADR-059 §5](./docs/for-claude/architecture/adr/adr-059-catalog-seed-legal-posture.md). Admin server-to-server BGG paths (`apps/web/src/app/admin/**`, `components/admin/**`) remain legitimate per ADR-059 §2.
 
+The guard is central, since #5072 (ADR-059 §5.6):
+- every `<img>`, and every `unoptimized` `next/image`, with a variable `src` goes through `SafeImg` (`components/ui/data-display/safe-img.tsx`);
+- every image URL put into CSS goes through `cssImageUrl` (`lib/images/css-image-url.ts`);
+- `local/no-unguarded-img` (error) enforces the `<img>` and `next/image` rules. It cannot see a CSS background: check `url(` by hand.
+
+The only written exception is `<SafeImg allowBggHost>`: the BGG thumbnails in the admin BGG search panels. ESLint accepts it only under the two admin paths.
+
 > A11y AA: any axe color-contrast/ARIA fail = real regression (gate is blocking) — investigate, never skip.
 
 ### Domain Model — GameNight / Session
@@ -364,7 +371,7 @@ Spec: [`2026-10-02-test-dependency-tiers-and-observable-skips.md`](./docs/for-de
 | Issue | Rule |
 |-------|------|
 | #2567 | Endpoint flow: DTOs → Queries → Commands → Validators → Handlers → Routing |
-| #2568 | Exceptions: `ConflictException` (409), `NotFoundException` (404) — never `InvalidOperationException` (500) |
+| #2568 | Exceptions: `ConflictException` (409), `NotFoundException` (404) — never `InvalidOperationException` (500). A refused permission is `AccessDeniedException` (403, generic message), never `UnauthorizedAccessException`: since #5082 that one means the file system refused and maps to 500 |
 | #2565 | DI: register both `IService` interface and implementation |
 | #2593 | Before running tests, kill only **your own** stale testhost: `tools/cleanup/cleanup-test-processes.ps1 -TestHostOnly` is scoped to this checkout (#4310). Never `taskkill //IM testhost.exe` or `Get-Process testhost \| Stop-Process`: other checkouts on this machine have test runs in progress. Use culture-independent `$"{val*100:0}%"` |
 | #2600 | OAuth: defensive validation + InMemory transaction + manual rollback |

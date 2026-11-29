@@ -37,6 +37,12 @@ public sealed class PrivateGame : AggregateRoot<Guid>
     public string? Description { get; private set; }
 
     /// <summary>
+    /// Whether the owner can propose this game to the shared catalog. #5074, decision of 2026-11-19: the catalog
+    /// requires a description (<c>SharedGame.Create</c>), so the proposal does too, and the owner writes it first.
+    /// </summary>
+    public bool CanBeProposedToCatalog => !string.IsNullOrWhiteSpace(Description);
+
+    /// <summary>
     /// Minimum number of players.
     /// </summary>
     public int MinPlayers { get; private set; }
@@ -271,41 +277,8 @@ public sealed class PrivateGame : AggregateRoot<Guid>
         UpdatedAt = DateTime.UtcNow;
     }
 
-    /// <summary>
-    /// Syncs the game data from BGG (only for BGG-sourced games).
-    /// </summary>
-    public void SyncFromBgg(
-        string title,
-        int? yearPublished,
-        string? description,
-        int minPlayers,
-        int maxPlayers,
-        int? playingTimeMinutes,
-        int? minAge,
-        decimal? complexityRating,
-        string? imageUrl,
-        string? thumbnailUrl)
-    {
-        if (Source != PrivateGameSource.BoardGameGeek)
-            throw new InvalidOperationException("Cannot sync BGG data for a manually created game");
-
-        ValidateTitle(title);
-        ValidatePlayers(minPlayers, maxPlayers);
-        ValidateComplexityRating(complexityRating);
-
-        Title = title;
-        YearPublished = yearPublished;
-        Description = description;
-        MinPlayers = minPlayers;
-        MaxPlayers = maxPlayers;
-        PlayingTimeMinutes = playingTimeMinutes;
-        MinAge = minAge;
-        ComplexityRating = complexityRating;
-        ImageUrl = imageUrl;
-        ThumbnailUrl = thumbnailUrl;
-        BggSyncedAt = DateTime.UtcNow;
-        UpdatedAt = DateTime.UtcNow;
-    }
+    // #5069: SyncFromBgg stood here. Nothing called it, and it wrote BGG's image URLs into the game, which the
+    // BGG asset freeze (#2123, ADR-059 §5) forbids.
 
     /// <summary>
     /// Soft deletes the private game.

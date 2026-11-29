@@ -116,7 +116,10 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 const nextConfig = {
   reactStrictMode: true,
   output: 'standalone', // Enable Docker-optimized output
-  compress: false, // Disable compression to prevent ERR_CONTENT_DECODING_FAILED in proxy
+  // Off to prevent ERR_CONTENT_DECODING_FAILED in proxy: compression is left to the edge in front of the app
+  // (Cloudflare Tunnel in staging and production). #4978: Lighthouse CI has no edge in front of `next start`,
+  // so it turns compression on with NEXT_COMPRESS=true, which `next start` reads when it starts.
+  compress: process.env.NEXT_COMPRESS === 'true',
 
   // Issue #2209: Next.js Image optimization — configure remote image domains.
   //
@@ -482,11 +485,8 @@ const nextConfig = {
         destination: '/admin/content?tab=sessions',
         permanent: true,
       },
-      {
-        source: '/admin/share-requests',
-        destination: '/admin/content?tab=shared&section=requests',
-        permanent: true,
-      },
+      // #5076: no '/admin/share-requests' redirect: the review page lives there again. The content hub never read
+      // `section`, so this one led to the shared games tab.
 
       // Admin Analytics hub (/admin/analytics)
       {
@@ -624,6 +624,12 @@ const nextConfig = {
             value: buildCspHeader({ apiBaseUrl, allowCfAccess, allowLocalBlobImages }),
           },
         ],
+      },
+      {
+        // #4997: self-hosted fonts (src/styles/fonts.css). public/ is served with max-age=0 by default;
+        // these names carry Google's font version, so a changed file is a new name and caching for good is safe.
+        source: '/fonts/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];
   },

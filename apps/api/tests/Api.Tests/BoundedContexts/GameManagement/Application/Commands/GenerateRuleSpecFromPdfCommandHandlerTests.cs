@@ -1,4 +1,5 @@
 using Api.BoundedContexts.GameManagement.Application.Commands;
+using Api.BoundedContexts.GameManagement.Domain.Exceptions;
 using Api.BoundedContexts.GameManagement.Domain.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
@@ -35,13 +36,11 @@ public class GenerateRuleSpecFromPdfCommandHandlerTests
             _db, new RuleAtomParsingDomainService(), TimeProvider.System);
     }
 
-    private const string TwoAtomicRules = "[\"Rule one\", \"Rule two\"]";
     private const string TwoLinesOfText = "Prima regola\nSeconda regola";
 
     private PdfDocumentEntity SeedPdf(
         Guid? privateGameId,
         Guid? sharedGameId,
-        string? atomicRules = null,
         string? extractedText = TwoLinesOfText)
     {
         var pdf = new PdfDocumentEntity
@@ -54,7 +53,6 @@ public class GenerateRuleSpecFromPdfCommandHandlerTests
             FileSizeBytes = 1000,
             UploadedByUserId = Guid.NewGuid(),
             UploadedAt = DateTime.UtcNow,
-            AtomicRules = atomicRules,
             ExtractedText = extractedText
         };
         _db.PdfDocuments.Add(pdf);
@@ -77,8 +75,8 @@ public class GenerateRuleSpecFromPdfCommandHandlerTests
     [Fact]
     public async Task Handle_BuildsOneAtomPerNonBlankExtractedTextLine()
     {
-        // #4440: la pipeline non scrive piu' AtomicRules (le produceva l'estrattore iText, tolto), quindi
-        // ExtractedText e' l'unica fonte di POST /ingest/pdf/{id}/rulespec: le righe vuote non diventano atomi.
+        // #4440: ExtractedText e' l'unica fonte di POST /ingest/pdf/{id}/rulespec (le regole atomiche dell'estrattore
+        // iText sono uscite con lui), e le righe vuote non diventano atomi.
         var pdf = SeedPdf(
             privateGameId: Guid.NewGuid(),
             sharedGameId: null,
@@ -90,39 +88,25 @@ public class GenerateRuleSpecFromPdfCommandHandlerTests
         result.Atoms.Should().HaveCount(3);
     }
 
-    [Fact]
-    public async Task Handle_WhenBothAtomicRulesAndExtractedTextArePresent_ExtractedTextWins()
-    {
-        // #4930: e' lo stato di tutti i PDF storici. AtomicRules vive di un estrattore tolto e non si rinfresca
-        // piu': su una riga rielaborata il RuleSpec deve nascere dal testo nuovo, non dagli atomi vecchi.
-        var pdf = SeedPdf(
-            privateGameId: Guid.NewGuid(),
-            sharedGameId: null,
-            atomicRules: TwoAtomicRules,
-            extractedText: "Testo nuovo uno\nTesto nuovo due\nTesto nuovo tre");
-        await _db.SaveChangesAsync();
-
-        var result = await _handler.Handle(new GenerateRuleSpecFromPdfCommand(pdf.Id), CancellationToken.None);
-
-        result.Atoms.Select(a => a.Text).Should().Equal("Testo nuovo uno", "Testo nuovo due", "Testo nuovo tre");
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("   \n  ")]
-    public async Task Handle_WhenExtractedTextHasNoRules_ThrowsEvenIfAtomicRulesIsFilled(string? extractedText)
+    public async Task Handle_WhenExtractedTextHasNoRules_Throws(string? extractedText)
     {
         var pdf = SeedPdf(
             privateGameId: Guid.NewGuid(),
             sharedGameId: null,
-            atomicRules: TwoAtomicRules,
             extractedText: extractedText);
         await _db.SaveChangesAsync();
 
         var act = () => _handler.Handle(new GenerateRuleSpecFromPdfCommand(pdf.Id), CancellationToken.None);
 
-        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*does not contain any parsed rules*");
+        // #5014: un'eccezione di dominio (409), non piu' InvalidOperationException, che l'endpoint trasformava in 400.
+        var thrown = (await act.Should().ThrowExactlyAsync<PdfHasNoParsedRulesException>()).Which;
+        thrown.PdfDocumentId.Should().Be(pdf.Id);
+        thrown.StatusCode.Should().Be(409);
+        thrown.ErrorCode.Should().Be(PdfHasNoParsedRulesException.Code);
     }
 
     [Fact]

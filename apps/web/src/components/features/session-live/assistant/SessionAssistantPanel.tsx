@@ -131,7 +131,7 @@ export function SessionAssistantPanel({
       ) : null}
 
       {assistant.loadError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-sm text-destructive-text">
           {t('pages.sessionLive.assistant.loadError')}
         </p>
       ) : null}
@@ -201,7 +201,7 @@ export function SessionAssistantPanel({
         <p
           role="alert"
           data-slot="session-assistant-turn-error"
-          className="text-sm text-destructive"
+          className="text-sm text-destructive-text"
         >
           {t(`pages.sessionLive.assistant.turnError.${turnErrorKey}`)}
         </p>
@@ -220,7 +220,7 @@ export function SessionAssistantPanel({
           placeholder={t('pages.sessionLive.assistant.placeholder')}
           disabled={!enabled || assistant.turn.running}
           onChange={event => setDraft(event.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-3 text-sm text-foreground"
+          className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm text-foreground"
         />
         <Button type="submit" size="sm" data-slot="session-assistant-send" disabled={!canSend}>
           {t('pages.sessionLive.assistant.send')}

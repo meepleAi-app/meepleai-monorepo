@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 using Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
@@ -48,7 +49,7 @@ internal sealed class GetGameNightLiveQueryHandler : IQueryHandler<GetGameNightL
             ? new List<ParticipantRef>()
             : await _db.SessionTrackingParticipants.AsNoTracking()
                 .Where(p => sessionIds.Contains(p.SessionId))
-                .Select(p => new ParticipantRef(p.Id, p.SessionId, p.DisplayName))
+                .Select(p => new ParticipantRef(p.Id, p.SessionId, p.DisplayName, p.UserId))
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
@@ -84,21 +85,35 @@ internal sealed class GetGameNightLiveQueryHandler : IQueryHandler<GetGameNightL
         // One batched, AsNoTracking read scoped to this night's sessionIds (same shape as the two
         // above). If more than one live game carries a tracking id — which the bridge never creates —
         // the oldest wins, the same rule as ILiveSessionRepository.GetByTrackingSessionIdAsync.
+        // #4780: with each live game, whether the caller may open it. The rule is the one of the live page's gate
+        // (LiveGameSession.IsAuthorizedParticipant), written here as a projection so the read stays one query:
+        // the creator, or an active player seated under the caller's account.
+        var caller = query.CallerUserId;
         var liveSessionRows = sessionIds.Count == 0
             ? []
             : await _db.LiveGameSessions.AsNoTracking()
                 .Where(l => l.TrackingSessionId != null && sessionIds.Contains(l.TrackingSessionId.Value))
-                .Select(l => new { TrackingSessionId = l.TrackingSessionId!.Value, l.Id, l.CreatedAt })
+                .Select(l => new
+                {
+                    TrackingSessionId = l.TrackingSessionId!.Value,
+                    l.Id,
+                    l.CreatedAt,
+                    CallerCanOpen = caller != Guid.Empty
+                        && (l.CreatedByUserId == caller || l.Players.Any(p => p.IsActive && p.UserId == caller)),
+                })
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
-        var liveSessionIds = liveSessionRows
+        var liveGames = liveSessionRows
             .GroupBy(row => row.TrackingSessionId)
             .ToDictionary(
                 group => group.Key,
-                group => group.OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).First().Id);
+                group => group.OrderBy(row => row.CreatedAt).ThenBy(row => row.Id).First());
 
         Guid? LiveSessionIdFor(GameNightSession s) =>
-            liveSessionIds.TryGetValue(s.SessionId, out var liveId) ? liveId : null;
+            liveGames.TryGetValue(s.SessionId, out var live) ? live.Id : null;
+
+        bool CanOpenLiveGameFor(GameNightSession s) =>
+            liveGames.TryGetValue(s.SessionId, out var live) && live.CallerCanOpen;
 
         var sessions = gameNight.Sessions
             .OrderBy(s => s.PlayOrder)
@@ -113,7 +128,8 @@ internal sealed class GetGameNightLiveQueryHandler : IQueryHandler<GetGameNightL
                 WinnerNameFor(s),
                 s.StartedAt,
                 s.CompletedAt,
-                LiveSessionIdFor(s)))
+                LiveSessionIdFor(s),
+                CanOpenLiveGameFor(s)))
             .ToList();
 
         // The winner picker candidates = the participants of the (single) live session, where "live"
@@ -124,9 +140,11 @@ internal sealed class GetGameNightLiveQueryHandler : IQueryHandler<GetGameNightL
             .Where(IsLiveFor)
             .OrderBy(s => s.PlayOrder)
             .FirstOrDefault()?.SessionId;
+        // #4780 PR 4: a guest plays and is ranked, but the winner of a night is a player with an account (decision of
+        // 2026-11-25), so a guest is not a candidate. «Nessun vincitore» stays for a game a guest won.
         var currentSessionRoster = inProgressSessionId is { } liveId
             ? participants
-                .Where(p => p.SessionId == liveId)
+                .Where(p => p.SessionId == liveId && p.UserId.HasValue)
                 .Select(p => new GameNightRosterMemberDto(p.Id, p.DisplayName))
                 .ToList()
             : new List<GameNightRosterMemberDto>();
@@ -145,11 +163,25 @@ internal sealed class GetGameNightLiveQueryHandler : IQueryHandler<GetGameNightL
             .Select(id => new GameNightLineupItemDto(id, titles.TryGetValue(id, out var t) ? t : "Gioco"))
             .ToList();
 
+        // #4780 PR 4: who accepted without an account, for the organizer only. The name is free text typed by someone
+        // not logged in, so it goes through the same filter as the roster: never an address (the invitation's own, or
+        // any other shape of one), a neutral name in its place.
+        IReadOnlyList<GameNightGuestWithoutAccountDto> guestsWithoutAccount = [];
+        if (isOrganizer)
+        {
+            var answers = await _repository.GetAcceptedGuestsWithoutAccountAsync(gameNight.Id, cancellationToken)
+                .ConfigureAwait(false);
+            guestsWithoutAccount = answers
+                .Select(a => new GameNightGuestWithoutAccountDto(
+                    a.InvitationId, RosterDisplayNames.Resolve(a.RespondedByName, a.Email, RosterDisplayNames.Player)))
+                .ToList();
+        }
+
         return new GameNightLiveDto(
             gameNight.Id, gameNight.Title, gameNight.Status, sessions, isOrganizer, plannedLineup,
-            currentSessionRoster);
+            currentSessionRoster, guestsWithoutAccount);
     }
 
     /// <summary>A tracking-Session participant, flattened for the cross-BC roster read.</summary>
-    private sealed record ParticipantRef(Guid Id, Guid SessionId, string DisplayName);
+    private sealed record ParticipantRef(Guid Id, Guid SessionId, string DisplayName, Guid? UserId);
 }

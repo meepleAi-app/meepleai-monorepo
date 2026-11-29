@@ -21,10 +21,6 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 /// </summary>
 internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessionCommand, Guid>
 {
-    // The server compares display names after Trim().ToLowerInvariant() (LiveGameSession.AddPlayer)
-    // and the entity caps a name at 100 characters; the roster seeding must agree with both.
-    private const int MaxDisplayNameLength = 100;
-
     private readonly ILiveSessionRepository _sessionRepository;
     private readonly TimeProvider _timeProvider;
     private readonly IUnitOfWork _unitOfWork;
@@ -88,16 +84,6 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
 
             trackingSessionId = existingTrackingSessionId;
         }
-        else if (command.GameId.HasValue)
-        {
-            // ADR-083 SP0: create the SessionTracking.Session companion at-creation (Saga).
-            // Add-only (no SaveChanges here): the single SaveChangesAsync below commits the
-            // companion and the LiveGameSession atomically in one EF transaction — a companion
-            // failure rolls back the LiveGameSession, so no orphan is ever persisted.
-            trackingSessionId = await _companionSessionService
-                .CreateCompanionAsync(command.UserId, command.GameId.Value, cancellationToken)
-                .ConfigureAwait(false);
-        }
 
         var session = LiveGameSession.Create(
             Guid.NewGuid(),
@@ -112,6 +98,20 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             trackingSessionId: trackingSessionId);
 
         SeedInitialPlayers(session, command.InitialPlayers, trackingSessionId);
+
+        if (trackingSessionId is null && command.GameId is { } gameId)
+        {
+            // ADR-083 SP0: create the SessionTracking.Session companion at-creation (Saga).
+            // Add-only (no SaveChanges here): the single SaveChangesAsync below commits the
+            // companion and the LiveGameSession atomically in one EF transaction — a companion
+            // failure rolls back the LiveGameSession, so no orphan is ever persisted.
+            // #4780: after the seats, so that the companion names its owner as the table does.
+            var creatorsSeat = session.Players.FirstOrDefault(p => p.UserId == command.UserId);
+            trackingSessionId = await _companionSessionService
+                .CreateCompanionAsync(command.UserId, gameId, creatorsSeat?.DisplayName, cancellationToken)
+                .ConfigureAwait(false);
+            session.SetTrackingSessionId(trackingSessionId.Value);
+        }
 
         // The start needs a player: with an empty roster the game stays Created, which is all the domain
         // allows. The caller's tier and role are read BEFORE anything is staged, so an unknown caller
@@ -200,7 +200,7 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             if (player.UserId is { } userId && !seatedUsers.Add(userId))
                 continue;
 
-            var name = UniqueDisplayName(player.DisplayName, usedNames);
+            var name = RosterDisplayNames.Unique(player.DisplayName, usedNames);
             session.AddPlayer(player.UserId, name, colors[colorIndex++], _timeProvider);
         }
 
@@ -212,21 +212,4 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
         }
     }
 
-    private static string UniqueDisplayName(string? requested, HashSet<string> usedNames)
-    {
-        var baseName = RosterDisplayNames.Resolve(requested, RosterDisplayNames.Player).Trim();
-        var candidate = Truncate(baseName, MaxDisplayNameLength);
-        var suffix = 2;
-
-        while (!usedNames.Add(candidate.ToLowerInvariant()))
-        {
-            var tail = $" ({suffix++})";
-            candidate = Truncate(baseName, MaxDisplayNameLength - tail.Length) + tail;
-        }
-
-        return candidate;
-    }
-
-    private static string Truncate(string value, int maxLength) =>
-        value.Length <= maxLength ? value : value[..maxLength].TrimEnd();
 }

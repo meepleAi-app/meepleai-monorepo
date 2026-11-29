@@ -48,7 +48,6 @@ internal static class InfrastructureServiceExtensions
         // Safety net for schema mismatches (integration mode) or transient DB failures.
         services.Configure<HostOptions>(options =>
             options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
-        services.AddStorageServices(); // Issue #2732: Storage services
 
         // Issue #936: Provider token probe (G1+G3).
         // Single OpenAiCompatibleProbeExecutor handles any /v1/models endpoint
@@ -112,19 +111,16 @@ internal static class InfrastructureServiceExtensions
         return services;
     }
 
-    private static IServiceCollection AddStorageServices(this IServiceCollection services)
-    {
-        // Issue #2732: File storage service for document operations
-        services.AddScoped<Infrastructure.Services.IStorageService, Infrastructure.Services.LocalStorageService>();
-
-        return services;
-    }
-
     private static IServiceCollection AddDatabaseServices(
         this IServiceCollection services,
         IConfiguration configuration,
         IWebHostEnvironment environment)
     {
+        // #5093: work outside the database that waits for the commit of the transaction it runs in. Registered in every
+        // environment, Testing included: the test hosts that build their own DbContext attach it as an interceptor.
+        services.AddScoped<AfterCommitWork>();
+        services.AddScoped<IAfterCommitWork>(sp => sp.GetRequiredService<AfterCommitWork>());
+
         // Only configure Postgres in non-test environments (tests will override with SQLite)
         if (!environment.IsEnvironment("Testing"))
         {
@@ -185,7 +181,8 @@ internal static class InfrastructureServiceExtensions
                 // DomainEventLogEntity rows are fanned out to SSE subscribers.
                 options.AddInterceptors(
                     sp.GetRequiredService<AuditingSaveChangesInterceptor>(),
-                    sp.GetRequiredService<DomainEventBroadcastInterceptor>());
+                    sp.GetRequiredService<DomainEventBroadcastInterceptor>(),
+                    sp.GetRequiredService<AfterCommitWork>());
             });
 
             // Register domain event collector as scoped (per-request lifecycle)
@@ -638,7 +635,6 @@ internal static class InfrastructureServiceExtensions
 
         // Admin Invitation Flow: background services for invitation lifecycle
         services.AddHostedService<Infrastructure.BackgroundServices.InvitationCleanupService>();
-        services.AddHostedService<Infrastructure.BackgroundServices.GameSuggestionProcessorService>();
 
         // Issue #3695: Daily database metrics snapshots for growth tracking
         services.AddHostedService<Infrastructure.BackgroundServices.DatabaseMetricsSnapshotService>();

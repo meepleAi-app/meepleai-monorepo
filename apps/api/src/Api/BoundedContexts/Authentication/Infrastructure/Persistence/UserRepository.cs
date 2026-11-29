@@ -151,9 +151,20 @@ public class UserRepository : RepositoryBase, IUserRepository
             throw new InvalidOperationException($"User with ID {entity.Id} not found for update");
         }
 
+        // #4780: MapToDomain gives a user without a name their address as one, because the domain needs a name.
+        // Written back, it became the stored name, shown to other users by every reader of the column. A name equal
+        // to the address, the old one or the new one, is never written, whatever the column holds: the domain name
+        // may be a stale filler of a user who has set a real name since it was read. Registration and the profile
+        // refuse an «@» in a name, so no name a user chose is lost.
+        var nameIsAnAddress = IsTheAddress(entity.DisplayName, existingUser.Email)
+            || IsTheAddress(entity.DisplayName, entity.Email.Value);
+
         // Update scalar properties
         existingUser.Email = entity.Email.Value;
-        existingUser.DisplayName = entity.DisplayName;
+        if (!nameIsAnAddress)
+        {
+            existingUser.DisplayName = entity.DisplayName;
+        }
         existingUser.PasswordHash = entity.PasswordHash?.Value;
         existingUser.Role = entity.Role.Value;
         existingUser.Tier = entity.Tier.Value;
@@ -248,6 +259,42 @@ public class UserRepository : RepositoryBase, IUserRepository
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task UpdateLockoutStateAsync(User user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        CollectDomainEvents(user);
+
+        // #5036: only the two lockout columns are copied. EF writes the properties it sees changed on the row it just
+        // read, so every other column keeps whatever was saved after the request read the aggregate.
+        var existingUser = await DbContext.Users
+            .AsTracking()
+            .FirstOrDefaultAsync(u => u.Id == user.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"User with ID {user.Id} not found for update");
+
+        existingUser.FailedLoginAttempts = user.FailedLoginAttempts;
+        existingUser.LockedUntil = user.LockedUntil;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> ReloadLockoutStateForUpdateAsync(User user, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        // AsNoTracking: the lock is taken all the same, and the values come from the row. A tracked query would hand back
+        // an instance already in the tracker, with whatever a rolled-back attempt left in it, when the execution
+        // strategy re-runs the transaction. The columns of users are PascalCase, so the key is the quoted "Id".
+        var row = await DbContext.Users
+            .FromSqlInterpolated($"SELECT * FROM users WHERE \"Id\" = {user.Id} FOR UPDATE")
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (row is null)
+            return false;
+
+        user.RestoreLockoutState(row.FailedLoginAttempts, row.LockedUntil);
+        return true;
+    }
+
     public async Task DeleteAsync(User entity, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(entity);
@@ -273,6 +320,10 @@ public class UserRepository : RepositoryBase, IUserRepository
             .ToListAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    private static bool IsTheAddress(string? name, string? address) =>
+        !string.IsNullOrWhiteSpace(name)
+        && string.Equals(name.Trim(), address?.Trim(), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Maps persistence entity to domain entity.
     /// </summary>
@@ -296,9 +347,12 @@ public class UserRepository : RepositoryBase, IUserRepository
             : PasswordHash.FromStored(entity.PasswordHash!);
         var role = Role.Parse(entity.Role);
         var tier = !string.IsNullOrWhiteSpace(entity.Tier) ? UserTier.Parse(entity.Tier) : UserTier.Free;
-        var displayName = string.IsNullOrWhiteSpace(entity.DisplayName)
-            ? entity.Email
-            : entity.DisplayName ?? entity.Email;
+        // #5160: never the email address. The column is NOT NULL with a generated default, and a migration gave a
+        // generated name to the rows that held nothing or an address: the generated names are made when a row is
+        // written, not here. A name that is still blank (an explicit "", or an entity built in memory without one)
+        // stays blank, so that the readers who show it to others put their neutral name in its place (#4780) — a name
+        // generated at each read would change at every request.
+        var displayName = entity.DisplayName ?? string.Empty;
 
         var user = new User(
             id: entity.Id,

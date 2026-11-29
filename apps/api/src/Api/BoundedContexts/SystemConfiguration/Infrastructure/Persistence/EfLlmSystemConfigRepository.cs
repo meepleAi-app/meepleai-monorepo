@@ -50,7 +50,6 @@ public sealed class EfLlmSystemConfigRepository : RepositoryBase, ILlmSystemConf
             existing.DegradeThresholdPercent = config.DegradeThresholdPercent;
             existing.BackgroundQuotaPercent = config.BackgroundQuotaPercent;
             existing.EvaluationQuotaPercent = config.EvaluationQuotaPercent;
-            existing.FallbackChainJson = config.FallbackChainJson;
             existing.UpdatedAt = DateTime.UtcNow;
             existing.UpdatedByUserId = config.UpdatedByUserId;
         }
@@ -76,7 +75,6 @@ public sealed class EfLlmSystemConfigRepository : RepositoryBase, ILlmSystemConf
         typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.DegradeThresholdPercent))!.SetValue(config, entity.DegradeThresholdPercent);
         typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.BackgroundQuotaPercent))!.SetValue(config, entity.BackgroundQuotaPercent);
         typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.EvaluationQuotaPercent))!.SetValue(config, entity.EvaluationQuotaPercent);
-        typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.FallbackChainJson))!.SetValue(config, entity.FallbackChainJson);
         typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.CreatedAt))!.SetValue(config, entity.CreatedAt);
         typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.UpdatedAt))!.SetValue(config, entity.UpdatedAt);
         typeof(LlmSystemConfig).GetProperty(nameof(LlmSystemConfig.UpdatedByUserId))!.SetValue(config, entity.UpdatedByUserId);
@@ -97,7 +95,6 @@ public sealed class EfLlmSystemConfigRepository : RepositoryBase, ILlmSystemConf
             DegradeThresholdPercent = config.DegradeThresholdPercent,
             BackgroundQuotaPercent = config.BackgroundQuotaPercent,
             EvaluationQuotaPercent = config.EvaluationQuotaPercent,
-            FallbackChainJson = config.FallbackChainJson,
             CreatedAt = config.CreatedAt,
             UpdatedAt = config.UpdatedAt,
             UpdatedByUserId = config.UpdatedByUserId

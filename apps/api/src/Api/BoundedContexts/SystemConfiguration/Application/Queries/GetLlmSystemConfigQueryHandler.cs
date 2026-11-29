@@ -39,7 +39,6 @@ internal sealed class GetLlmSystemConfigQueryHandler : IQueryHandler<GetLlmSyste
                 config.DegradeThresholdPercent,
                 config.BackgroundQuotaPercent,
                 config.EvaluationQuotaPercent,
-                config.FallbackChainJson,
                 Source: "database",
                 LastUpdatedAt: config.UpdatedAt,
                 LastUpdatedByUserId: config.UpdatedByUserId);
@@ -56,7 +55,6 @@ internal sealed class GetLlmSystemConfigQueryHandler : IQueryHandler<GetLlmSyste
             DegradeThresholdPercent: LlmSystemConfig.DefaultDegradeThresholdPercent,
             BackgroundQuotaPercent: LlmSystemConfig.DefaultBackgroundQuotaPercent,
             EvaluationQuotaPercent: LlmSystemConfig.DefaultEvaluationQuotaPercent,
-            FallbackChainJson: "[]",
             Source: "appsettings",
             LastUpdatedAt: null,
             LastUpdatedByUserId: null);

@@ -74,7 +74,6 @@ internal static class AdminLlmConfigEndpoints
             CircuitBreakerFailureThreshold: request.CircuitBreakerFailureThreshold,
             CircuitBreakerOpenDurationSeconds: request.CircuitBreakerOpenDurationSeconds,
             CircuitBreakerSuccessThreshold: request.CircuitBreakerSuccessThreshold,
-            FallbackChainJson: request.FallbackChainJson,
             DegradeThresholdPercent: request.DegradeThresholdPercent,
             BackgroundQuotaPercent: request.BackgroundQuotaPercent,
             EvaluationQuotaPercent: request.EvaluationQuotaPercent), ct).ConfigureAwait(false);
@@ -111,7 +110,6 @@ internal record UpdateLlmSystemConfigRequest(
     int? CircuitBreakerFailureThreshold = null,
     int? CircuitBreakerOpenDurationSeconds = null,
     int? CircuitBreakerSuccessThreshold = null,
-    string? FallbackChainJson = null,
     int? DegradeThresholdPercent = null,
     int? BackgroundQuotaPercent = null,
     int? EvaluationQuotaPercent = null);

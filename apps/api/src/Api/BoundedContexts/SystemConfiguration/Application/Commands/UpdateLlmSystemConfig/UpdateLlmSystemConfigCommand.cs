@@ -4,7 +4,7 @@ using Api.SharedKernel.Application.Interfaces;
 namespace Api.BoundedContexts.SystemConfiguration.Application.Commands.UpdateLlmSystemConfig;
 
 /// <summary>
-/// Issue #5495: Command to update LLM system configuration (circuit breaker, budget, fallback chain).
+/// Issue #5495: Command to update LLM system configuration (circuit breaker, budget).
 /// Returns the updated config DTO.
 /// </summary>
 /// <remarks>
@@ -13,9 +13,9 @@ namespace Api.BoundedContexts.SystemConfiguration.Application.Commands.UpdateLlm
 /// (è il difetto di #4157) o azzererebbe le quote.
 /// </remarks>
 /// <remarks>
-/// #4169: le soglie del circuit breaker e la catena di fallback sono opzionali per lo stesso motivo.
-/// Il runtime non le legge (le soglie vengono da <c>AI:CircuitBreaker</c> di appsettings, l'ordine di
-/// fallback dal catalogo modelli), e la pagina admin non le manda più.
+/// #4169: le soglie del circuit breaker sono opzionali per lo stesso motivo. Il runtime non le legge
+/// (vengono da <c>AI:CircuitBreaker</c> di appsettings), e la pagina admin non le manda più. La catena
+/// di fallback, che il runtime non leggeva (l'ordine viene dal catalogo modelli), è uscita con #4251.
 /// </remarks>
 internal record UpdateLlmSystemConfigCommand(
     decimal DailyBudgetUsd,
@@ -24,7 +24,6 @@ internal record UpdateLlmSystemConfigCommand(
     int? CircuitBreakerFailureThreshold = null,
     int? CircuitBreakerOpenDurationSeconds = null,
     int? CircuitBreakerSuccessThreshold = null,
-    string? FallbackChainJson = null,
     int? DegradeThresholdPercent = null,
     int? BackgroundQuotaPercent = null,
     int? EvaluationQuotaPercent = null) : ICommand<LlmSystemConfigDto>;

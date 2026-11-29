@@ -36,7 +36,6 @@ const CONFIG = {
   degradeThresholdPercent: 80,
   backgroundQuotaPercent: 30,
   evaluationQuotaPercent: 20,
-  fallbackChainJson: '[]',
   source: 'database' as const,
   lastUpdatedAt: '2026-10-11T12:00:00Z',
   lastUpdatedByUserId: null,

@@ -85,13 +85,13 @@ internal class AddPlayerToLiveSessionCommandHandler : ICommandHandler<AddPlayerT
     }
 
     /// <summary>
-    /// The name is trimmed here, as the tracking session trims it (<c>ParticipantInfo.Create</c>): the close matches a
-    /// guest by the exact name, and «Zio » at the table is not «Zio» in the record.
+    /// The seat keeps the name trimmed (<c>LiveSessionPlayer</c>), as the tracking session does
+    /// (<c>ParticipantInfo.Create</c>): the close matches a guest by the exact name, so the two must agree.
     /// </summary>
     private LiveSessionPlayer Seat(LiveGameSession session, AddPlayerToLiveSessionCommand command) =>
         session.AddPlayer(
             command.UserId,
-            command.DisplayName.Trim(),
+            command.DisplayName,
             command.Color,
             _timeProvider,
             command.Role,

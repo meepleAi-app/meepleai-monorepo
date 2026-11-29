@@ -661,11 +661,17 @@ internal class TotpService : ITotpService
     }
 
     /// <summary>
+    /// The least time a TOTP check takes, whatever the code (Issue #2621): the check is padded to it on the service's
+    /// clock. #5192: on <see cref="TimeProvider"/>, so a test reads it on a fake clock instead of racing the machine.
+    /// </summary>
+    internal static readonly TimeSpan MinimumVerificationDuration = TimeSpan.FromMilliseconds(5);
+
+    /// <summary>
     /// Verify TOTP code with time window (±2 steps = 60 seconds total)
     /// SECURITY: Issue #1787 - Returns timeStep for nonce tracking
     /// SECURITY: Issue #2621 - Constant-time verification with artificial delay to prevent timing attacks
     /// </summary>
-    private async Task<(bool isValid, long timeStep)> VerifyTotpCodeAsync(
+    internal async Task<(bool isValid, long timeStep)> VerifyTotpCodeAsync(
         string secret,
         string code,
         CancellationToken cancellationToken = default)
@@ -674,7 +680,7 @@ internal class TotpService : ITotpService
         // All code paths MUST take the same execution time to prevent timing attacks
         // that could allow attackers to optimize TOTP brute force attempts.
 
-        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var started = _timeProvider.GetTimestamp();
         long timeStep = 0;
         bool isValid = false;
 
@@ -708,14 +714,12 @@ internal class TotpService : ITotpService
         // ⚠️ CRITICAL: Artificial delay to normalize timing across all code paths
         // Target: 5ms baseline - prevents timing attack differentiation between valid/invalid codes
         // Must execute AFTER verification completes to avoid leaking information through early returns
-        sw.Stop();
-        var targetDelay = TimeSpan.FromMilliseconds(5);
-        var elapsed = sw.Elapsed;
+        var elapsed = _timeProvider.GetElapsedTime(started);
 
-        if (elapsed < targetDelay)
+        if (elapsed < MinimumVerificationDuration)
         {
-            var remainingDelay = targetDelay - elapsed;
-            await Task.Delay(remainingDelay, cancellationToken).ConfigureAwait(false);
+            var remainingDelay = MinimumVerificationDuration - elapsed;
+            await Task.Delay(remainingDelay, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
 
         return (isValid, timeStep);

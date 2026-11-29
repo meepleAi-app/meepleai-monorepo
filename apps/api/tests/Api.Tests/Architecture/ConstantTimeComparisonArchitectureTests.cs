@@ -64,6 +64,20 @@ public class ConstantTimeComparisonArchitectureTests
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(2));
 
+    private const string TotpServicePath = "Services/TotpService.cs";
+
+    /// <summary>#5192 — the variables that hold a code the user typed, in <c>TotpService</c>.</summary>
+    private static readonly string[] TypedCodeVariables = ["code", "totpCode", "backupCode", "totpOrBackupCode"];
+
+    /// <summary>A comparison of a typed code as a string: it ends at the first different character.</summary>
+    private static readonly Regex VariableTimeCodeCompare = new(
+        @"\b(code|totpCode|backupCode|totpOrBackupCode)\b\s*(==|!=)"
+        + @"|(==|!=)\s*\b(code|totpCode|backupCode|totpOrBackupCode)\b"
+        + @"|\b(code|totpCode|backupCode|totpOrBackupCode)\s*\.\s*(Equals|CompareTo|StartsWith|EndsWith|SequenceEqual)\s*\("
+        + @"|\bstring\s*\.\s*(Equals|Compare|CompareOrdinal)\s*\([^)]*\b(code|totpCode|backupCode|totpOrBackupCode)\b",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(2));
+
     [Fact]
     public void SecretComparisons_UseFixedTimeEquals()
     {
@@ -136,6 +150,38 @@ public class ConstantTimeComparisonArchitectureTests
         offenders.Should().BeEmpty(
             $"the bootstrap token is compared only through {ConstantTimeCall}, on its bytes, after the length check. "
             + "Occurrences:\n" + string.Join('\n', offenders));
+    }
+
+    /// <summary>
+    /// #5192 — a TOTP code is checked by OtpNet's <c>Totp.VerifyTotp</c>, which compares in constant time, and a backup
+    /// code by <c>IPasswordHashingService.VerifySecret</c> (PBKDF2 and <c>FixedTimeEquals</c>, in the inventory above).
+    /// A string comparison of the typed code, as a shortcut before them, would let the response time tell again how
+    /// much of the code is right. This replaces the wall-clock tests of <c>TwoFactorSecurityPenetrationTests</c>, which
+    /// could not see that; the normalization delay is <c>TotpVerificationNormalizationTests</c>'.
+    /// </summary>
+    [Fact]
+    public void TwoFactorCodes_AreCheckedByConstantTimePrimitives_NeverComparedAsStrings()
+    {
+        var text = ReadSource(LocateApiSrc(), TotpServicePath);
+
+        text.Should().Contain("totp.VerifyTotp(", "a TOTP code is checked by OtpNet's constant-time comparison");
+        text.Should().Contain("_passwordHashingService.VerifySecret(", "a backup code is checked against its PBKDF2 hash");
+
+        // A scan that no longer finds the variables would pass for nothing: renamed, they must be renamed here too.
+        foreach (var variable in TypedCodeVariables)
+        {
+            Regex.IsMatch(text, $@"\b{variable}\b", RegexOptions.None, TimeSpan.FromSeconds(2)).Should().BeTrue(
+                $"the scan looks for comparisons of {variable}; if the variable was renamed, update {nameof(TypedCodeVariables)}");
+        }
+
+        var offenders = NumberedLines(text)
+            .Where(l => !l.Line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+            .Where(l => VariableTimeCodeCompare.IsMatch(l.Line))
+            .Select(l => $"{TotpServicePath}:{l.Number}  {l.Line.Trim()}")
+            .ToList();
+
+        offenders.Should().BeEmpty(
+            "a code the user typed is checked only by a constant-time primitive. Occurrences:\n" + string.Join('\n', offenders));
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Api.BoundedContexts.SessionTracking.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 
@@ -37,6 +38,23 @@ internal sealed class OpenSessionLiveModeCommandHandler : ICommandHandler<OpenSe
 
         session.OpenLiveMode();
         await _sessionRepository.UpdateAsync(session, cancellationToken).ConfigureAwait(false);
-        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // #5196: the check above is check-then-act. Two go-lives of the same link can both succeed (the second is
+            // handed the first one's live game) and both get here with the session not yet live: the second save
+            // loses on xmin. If the session IS live now, a sibling opened it — the same outcome this call wanted, so
+            // it is a success, not a conflict for a player whose game is open. Read again from the database: the
+            // context does not track by default, so this is not the entity the failed save left modified (#5030).
+            var current = await _sessionRepository.GetByIdAsync(command.SessionId, cancellationToken).ConfigureAwait(false);
+            if (current is { IsLive: true })
+                return;
+
+            throw;
+        }
     }
 }

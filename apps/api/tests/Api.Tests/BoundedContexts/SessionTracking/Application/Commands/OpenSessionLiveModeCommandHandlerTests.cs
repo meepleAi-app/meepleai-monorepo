@@ -40,6 +40,44 @@ public sealed class OpenSessionLiveModeCommandHandlerTests
         _uow.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #5196 — two go-lives of the same link open live mode at once: both read the session not yet live, and the
+    /// second save loses on xmin. A sibling opened it, which is what this call wanted: a success, not a conflict.
+    /// </summary>
+    [Fact]
+    public async Task Handle_LosingTheRaceToASiblingThatOpenedIt_IsASuccess()
+    {
+        var notYetLive = NewSession();
+        var openedBySibling = NewSession();
+        openedBySibling.OpenLiveMode();
+        _repo.SetupSequence(r => r.GetByIdAsync(notYetLive.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(notYetLive)
+            .ReturnsAsync(openedBySibling);
+        _uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("xmin"));
+
+        var act = async () =>
+            await CreateHandler().Handle(new OpenSessionLiveModeCommand(notYetLive.Id), CancellationToken.None);
+
+        await act.Should().NotThrowAsync();
+    }
+
+    /// <summary>#5196 — a lost save against a session that is still not live is a real conflict: it is not swallowed.</summary>
+    [Fact]
+    public async Task Handle_LosingTheRaceToSomethingElse_StillThrows()
+    {
+        var notYetLive = NewSession();
+        // Every read finds the session not live: the first, and the one after the lost save.
+        _repo.Setup(r => r.GetByIdAsync(notYetLive.Id, It.IsAny<CancellationToken>())).ReturnsAsync(() => NewSession());
+        _uow.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException("xmin"));
+
+        var act = async () =>
+            await CreateHandler().Handle(new OpenSessionLiveModeCommand(notYetLive.Id), CancellationToken.None);
+
+        await act.Should().ThrowAsync<Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException>();
+    }
+
     [Fact]
     public async Task Handle_WhenAlreadyLive_IsIdempotent_NoThrow_NoSave()
     {

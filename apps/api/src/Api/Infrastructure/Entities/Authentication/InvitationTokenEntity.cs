@@ -72,6 +72,4 @@ public sealed class InvitationTokenEntity
 
     [ForeignKey(nameof(PendingUserId))]
     public UserEntity? PendingUser { get; set; }
-
-    public ICollection<InvitationGameSuggestionEntity> GameSuggestions { get; set; } = new List<InvitationGameSuggestionEntity>();
 }

@@ -51,11 +51,5 @@ internal class InvitationTokenEntityConfiguration : IEntityTypeConfiguration<Inv
             .HasForeignKey(e => e.PendingUserId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
-
-        // GameSuggestions — cascade delete when invitation is removed
-        builder.HasMany(e => e.GameSuggestions)
-            .WithOne(gs => gs.InvitationToken)
-            .HasForeignKey(gs => gs.InvitationTokenId)
-            .OnDelete(DeleteBehavior.Cascade);
     }
 }

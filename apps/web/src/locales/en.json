@@ -4667,6 +4667,15 @@
         "cancel": "Cancel",
         "error": "I could not withdraw the invitation. Try again."
       },
+      "resend": {
+        "trigger": "Resend",
+        "triggerAria": "Send the invitation to {email} again",
+        "sending": "Sending…",
+        "sent": "Invitation sent to {email} again, with the same link.",
+        "tooSoon": "The invitation went out less than an hour ago: you can send it again later.",
+        "conflict": "The invitation is no longer pending: the list is up to date.",
+        "error": "I could not send the invitation again. Try again."
+      },
       "rsvpStatus": {
         "accepted": "Going",
         "declined": "Declined",

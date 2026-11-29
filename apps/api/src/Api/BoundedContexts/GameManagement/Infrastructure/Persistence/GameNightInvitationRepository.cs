@@ -211,6 +211,40 @@ internal class GameNightInvitationRepository : RepositoryBase, IGameNightInvitat
             .ExecuteUpdateAsync(s => s.SetProperty(i => i.Reminder24hSentAt, sentAt), cancellationToken)
             .ConfigureAwait(false);
 
+    public async Task<bool> TryClaimResendAsync(
+        Guid invitationId,
+        DateTimeOffset sentAt,
+        DateTimeOffset lastSentNoLaterThan,
+        DateTimeOffset expiresAtLeastAt,
+        CancellationToken cancellationToken = default)
+    {
+        var pending = nameof(GameNightInvitationStatus.Pending);
+        var claimed = await DbContext.GameNightInvitations
+            .Where(i => i.Id == invitationId
+                && i.Status == pending
+                && (i.LastResentAt ?? i.CreatedAt) <= lastSentNoLaterThan)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(i => i.LastResentAt, sentAt)
+                .SetProperty(i => i.ExpiresAt, i => i.ExpiresAt > expiresAtLeastAt ? i.ExpiresAt : expiresAtLeastAt),
+                cancellationToken)
+            .ConfigureAwait(false);
+        return claimed == 1;
+    }
+
+    public async Task ReleaseResendClaimAsync(
+        Guid invitationId,
+        DateTimeOffset sentAt,
+        DateTimeOffset? previousLastResentAt,
+        DateTimeOffset previousExpiresAt,
+        CancellationToken cancellationToken = default) =>
+        await DbContext.GameNightInvitations
+            .Where(i => i.Id == invitationId && i.LastResentAt == sentAt)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(i => i.LastResentAt, previousLastResentAt)
+                .SetProperty(i => i.ExpiresAt, previousExpiresAt),
+                cancellationToken)
+            .ConfigureAwait(false);
+
     public Task DeleteAsync(
         GameNightInvitation invitation, CancellationToken cancellationToken = default)
     {
@@ -249,6 +283,7 @@ internal class GameNightInvitationRepository : RepositoryBase, IGameNightInvitat
             CancellationNoticeSentAt = domain.CancellationNoticeSentAt,
             UnsubscribeKey = domain.UnsubscribeKey,
             Reminder24hSentAt = domain.Reminder24hSentAt,
+            LastResentAt = domain.LastResentAt,
             Xmin = domain.Xmin
         };
     }
@@ -277,7 +312,8 @@ internal class GameNightInvitationRepository : RepositoryBase, IGameNightInvitat
             cancellationNoticeSentAt: entity.CancellationNoticeSentAt,
             unsubscribeKey: entity.UnsubscribeKey,
             reminder24hSentAt: entity.Reminder24hSentAt,
-            xmin: entity.Xmin);
+            xmin: entity.Xmin,
+            lastResentAt: entity.LastResentAt);
 
         // Reconstitute is a pure factory and does not raise events — defensive clear in case
         // base AggregateRoot ctor introduces any (matches GameNightEventRepository pattern).

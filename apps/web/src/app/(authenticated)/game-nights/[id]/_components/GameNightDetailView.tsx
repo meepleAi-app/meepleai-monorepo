@@ -34,6 +34,7 @@ import {
   GameNightDetailHero,
   GameNightRsvpActionBar,
   GameNightRsvpRow,
+  GuestInvitationResend,
   GuestInvitationWithdraw,
 } from '@/components/features/game-night-detail';
 import { VotingPanel } from '@/components/features/game-night-detail/voting/VotingPanel';
@@ -623,14 +624,24 @@ export function GameNightDetailView({ id }: { id: string }): React.JSX.Element {
                       guest.respondedByName?.trim() ? `${guest.email} · ${byEmail}` : byEmail
                     }
                     // #4721: pending and accepted invitations can be withdrawn; declined and expired are history.
+                    // #4706: a pending one can also be sent again.
                     action={
                       guest.status === 'Pending' || guest.status === 'Accepted' ? (
-                        <GuestInvitationWithdraw
-                          gameNightId={id}
-                          invitationId={guest.id}
-                          email={guest.email}
-                          accepted={guest.status === 'Accepted'}
-                        />
+                        <span className="inline-flex items-start gap-1">
+                          {guest.status === 'Pending' ? (
+                            <GuestInvitationResend
+                              gameNightId={id}
+                              invitationId={guest.id}
+                              email={guest.email}
+                            />
+                          ) : null}
+                          <GuestInvitationWithdraw
+                            gameNightId={id}
+                            invitationId={guest.id}
+                            email={guest.email}
+                            accepted={guest.status === 'Accepted'}
+                          />
+                        </span>
                       ) : undefined
                     }
                   />

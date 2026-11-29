@@ -4679,6 +4679,15 @@
         "cancel": "Annulla",
         "error": "Non sono riuscito a ritirare l'invito. Riprova."
       },
+      "resend": {
+        "trigger": "Reinvia",
+        "triggerAria": "Reinvia l'invito a {email}",
+        "sending": "Invio…",
+        "sent": "Invito reinviato a {email}, con lo stesso link.",
+        "tooSoon": "L'invito è partito meno di un'ora fa: potrai reinviarlo più tardi.",
+        "conflict": "L'invito non è più in attesa: l'elenco è aggiornato.",
+        "error": "Non sono riuscito a reinviare l'invito. Riprova."
+      },
       "rsvpStatus": {
         "accepted": "Confermato",
         "declined": "Declinato",

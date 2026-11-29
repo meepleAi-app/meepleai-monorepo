@@ -62,6 +62,8 @@ export interface GameNightsClient {
   getGuestInvitations(id: string): Promise<GameNightGuestInvitationDto[]>;
   // #4721: the organizer withdraws a pending or accepted emailed invitation (409 for a declined or expired one).
   cancelGuestInvitation(id: string, invitationId: string): Promise<void>;
+  /** #4706: sends a pending invitation by email again, with the same link. At most once an hour (429). */
+  resendGuestInvitation(id: string, invitationId: string): Promise<void>;
   create(data: CreateGameNightInput): Promise<string>;
   update(id: string, data: UpdateGameNightInput): Promise<void>;
   publish(id: string): Promise<void>;
@@ -169,6 +171,10 @@ export function createGameNightsClient({
 
     async cancelGuestInvitation(id, invitationId) {
       await httpClient.delete(`/api/v1/game-nights/${id}/guest-invitations/${invitationId}`);
+    },
+
+    async resendGuestInvitation(id, invitationId) {
+      await httpClient.post(`/api/v1/game-nights/${id}/guest-invitations/${invitationId}/resend`);
     },
 
     async create(input) {

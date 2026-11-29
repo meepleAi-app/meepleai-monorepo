@@ -99,6 +99,13 @@ public class GameNightInvitationEntity
     public DateTimeOffset? Reminder24hSentAt { get; set; }
 
     /// <summary>
+    /// #4706: when the organizer last sent this invitation again by hand. The wait between two sends runs from here,
+    /// or from <see cref="CreatedAt"/> when it was never sent again.
+    /// </summary>
+    [Column("last_resent_at")]
+    public DateTimeOffset? LastResentAt { get; set; }
+
+    /// <summary>
     /// #4744: optimistic concurrency through PostgreSQL's <c>xmin</c> system column (ADR-060). Server-owned: it changes
     /// with every <c>UPDATE</c> of the row, so two writers that overlap cannot both win.
     /// </summary>

@@ -76,6 +76,14 @@ vi.mock('@/components/features/game-night-detail', () => ({
       data-accepted={String(props.accepted)}
     />
   ),
+  GuestInvitationResend: (props: { invitationId: string; email: string }) => (
+    <button
+      type="button"
+      data-testid="resend"
+      data-invitation={props.invitationId}
+      data-email={props.email}
+    />
+  ),
 }));
 vi.mock('@/components/game-night/GameNightActions', () => ({
   GameNightActions: () => null,
@@ -267,6 +275,41 @@ describe('GameNightDetailView — guests invited by email', () => {
       expect(
         rows.slice(0, 2).every(r => r.querySelector('[data-testid="withdraw"]') === null)
       ).toBe(true);
+    });
+  });
+
+  // #4706: only a guest still waiting can be sent the invitation again; one who answered has nothing to receive.
+  describe('sending an invitation again (#4706)', () => {
+    it('offers it on a pending guest, next to the withdrawal', () => {
+      mockDetail('host', [guest({ id: 'g-pending', status: 'Pending' })]);
+      render(<GameNightDetailView id="gn-1" />);
+
+      const resend = screen.getByTestId('resend');
+      expect(resend).toHaveAttribute('data-invitation', 'g-pending');
+      expect(resend).toHaveAttribute('data-email', 'carla@example.com');
+      expect(screen.getByTestId('withdraw')).toBeInTheDocument();
+    });
+
+    it.each(['Accepted', 'Declined', 'Expired'])('does not offer it on a %s one', status => {
+      mockDetail('host', [guest({ status })]);
+      render(<GameNightDetailView id="gn-1" />);
+
+      expect(screen.getByText('carla@example.com')).toBeInTheDocument();
+      expect(screen.queryByTestId('resend')).toBeNull();
+    });
+
+    it('offers it for each pending guest only', () => {
+      mockDetail('host', [
+        guest({ id: 'g-1', email: 'uno@example.com', status: 'Pending' }),
+        guest({ id: 'g-2', email: 'due@example.com', status: 'Accepted' }),
+        guest({ id: 'g-3', email: 'tre@example.com', status: 'Pending' }),
+      ]);
+      render(<GameNightDetailView id="gn-1" />);
+
+      expect(screen.getAllByTestId('resend').map(b => b.getAttribute('data-invitation'))).toEqual([
+        'g-1',
+        'g-3',
+      ]);
     });
   });
 });

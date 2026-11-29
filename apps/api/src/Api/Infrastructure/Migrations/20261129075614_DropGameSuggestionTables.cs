@@ -8,15 +8,15 @@ namespace Api.Infrastructure.Migrations
     /// <summary>
     /// #5183: contract of <c>invitation_game_suggestions</c> and <c>game_suggestions</c>, the second half of #5174. The
     /// first half (PR #5184) removed every reader and writer of the games suggested with an invitation, and left only
-    /// the EF mapping, which leaves in this same change. The release carrying PR #5184 maps both tables but never
-    /// queries them. <c>Down</c> recreates them empty.
+    /// the EF mapping, which leaves in this same change. The release carrying PR #5184 (PR #5200) maps both tables
+    /// but never queries them. <c>Down</c> recreates them empty.
     /// </summary>
     public partial class DropGameSuggestionTables : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("-- safe: drop invitation_game_suggestions and game_suggestions, contract of #5174 (#5183); no code reads or writes them since the first half (PR #5184), whose remaining mapping leaves in this same change; the release carrying PR #5184 maps both tables but never queries them, and no query includes the InvitationTokenEntity.GameSuggestions navigation (release-promotion.md §5)");
+            migrationBuilder.Sql("-- safe: drop invitation_game_suggestions and game_suggestions, contract of #5174 (#5183); no code reads or writes them since the first half (PR #5184), whose remaining mapping leaves in this same change; the release carrying PR #5184 (PR #5200, on main as a4bc9ef3cb) maps both tables but never queries them, and no query includes the InvitationTokenEntity.GameSuggestions navigation (release-promotion.md §5)");
             migrationBuilder.DropTable(
                 name: "game_suggestions");
 

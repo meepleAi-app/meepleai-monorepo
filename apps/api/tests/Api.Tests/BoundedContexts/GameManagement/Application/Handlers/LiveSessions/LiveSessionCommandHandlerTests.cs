@@ -1019,7 +1019,7 @@ public class LiveSessionCommandHandlerTests
         var session = CreateSessionInCreatedStatus(sessionId);
         SetupRepoGetById(sessionId, session);
 
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
         var command = new AddPlayerToLiveSessionCommand(
             sessionId,
             "Alice",
@@ -1049,7 +1049,7 @@ public class LiveSessionCommandHandlerTests
         SetupRepoGetById(sessionId, session);
 
         var userId = Guid.NewGuid();
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
         var command = new AddPlayerToLiveSessionCommand(
             sessionId,
             "Bob",
@@ -1077,7 +1077,7 @@ public class LiveSessionCommandHandlerTests
         var sessionId = Guid.NewGuid();
         SetupRepoGetById(sessionId, null);
 
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
         var command = new AddPlayerToLiveSessionCommand(sessionId, "Alice", PlayerColor.Red);
 
         // Act & Assert
@@ -1091,7 +1091,7 @@ public class LiveSessionCommandHandlerTests
     public async Task AddPlayer_NullCommand_ThrowsArgumentNullException()
     {
         // Arrange
-        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object);
+        var handler = new AddPlayerToLiveSessionCommandHandler(_repositoryMock.Object, _timeProvider, _unitOfWorkMock.Object, Mock.Of<MediatR.IMediator>());
 
         // Act & Assert
         var act =

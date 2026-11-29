@@ -977,6 +977,72 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         link.WinnerId.Should().BeNull();
     }
 
+    /// <summary>
+    /// #5190 — a guest added at the table joins the tracking session, under the same name (trimmed, as the record keeps
+    /// it), so the close ranks them: left out, they had no rank, and everyone after them moved up one — the second
+    /// was saved first. A guest first still names no winner.
+    /// </summary>
+    [Fact(DisplayName = "A guest added from the live joins the tracking session, and the close ranks them")]
+    [Trait("Issue", "5190")]
+    public async Task AGuestAddedFromTheLive_JoinsTheTrackingSession_AndTheCloseRanksThem()
+    {
+        var (organizer, friend, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var liveId = started.LiveSessionId!.Value;
+
+        await SendAsync(new AddPlayerToLiveSessionCommand(
+            liveId, "  Zio Tom ", PlayerColor.Yellow, RequestedByUserId: organizer));
+
+        (await TrackingParticipantsAsync(started.SessionId)).Should()
+            .ContainSingle(p => p.UserId == null).Which.DisplayName.Should().Be("Zio Tom");
+
+        await RecordScoresByNameAsync(liveId, ("Zio Tom", 10));
+        await RecordScoresAsync(liveId, (organizer, 7), (friend, 3), (_secondFriend, 1));
+        await SendAsync(new CompleteLiveSessionCommand(liveId));
+        await SendAsync(new CompleteNightLinkForLiveSessionCommand(liveId));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.Single(p => p.UserId == null).FinalRank.Should().Be(1, "the guest scored most");
+        participants.Where(p => p.UserId.HasValue).ToDictionary(p => p.UserId!.Value, p => p.FinalRank).Should().BeEquivalentTo(
+            new Dictionary<Guid, int?> { [organizer] = 2, [friend] = 3, [_secondFriend] = 4 },
+            "nobody moves up a place for a player the record did not have");
+
+        await using var verify = _factory.Services.CreateAsyncScope();
+        var link = await verify.ServiceProvider.GetRequiredService<MeepleAiDbContext>().GameNightSessions.AsNoTracking()
+            .SingleAsync(s => s.SessionId == started.SessionId);
+        link.WinnerId.Should().BeNull("a guest came first, and the winner of a night is a player with an account");
+    }
+
+    /// <summary>
+    /// #5190 — the same for an account added at the table: they join the record with their account, so they can win.
+    /// A spectator does not play, and stays out of it.
+    /// </summary>
+    [Fact(DisplayName = "An account added from the live joins the tracking session; a spectator does not")]
+    [Trait("Issue", "5190")]
+    public async Task AnAccountAddedFromTheLive_JoinsTheTrackingSession_ASpectatorDoesNot()
+    {
+        var (organizer, _, gameId, nightId) = await SeedNightWithAcceptedFriendAsync();
+        Guid latecomer, watcher;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            latecomer = SeedUser(db, "Arriva Tardi");
+            watcher = SeedUser(db, "Guarda Soltanto");
+            await db.SaveChangesAsync();
+        }
+
+        var started = await SendAsync(new StartGameNightSessionCommand(nightId, gameId, "Catan", organizer));
+        var liveId = started.LiveSessionId!.Value;
+        await SendAsync(new AddPlayerToLiveSessionCommand(
+            liveId, "Arriva Tardi", PlayerColor.Yellow, UserId: latecomer, RequestedByUserId: organizer));
+        await SendAsync(new AddPlayerToLiveSessionCommand(
+            liveId, "Guarda Soltanto", PlayerColor.Purple, UserId: watcher, Role: PlayerRole.Spectator, RequestedByUserId: organizer));
+
+        var participants = await TrackingParticipantsAsync(started.SessionId);
+        participants.Should().ContainSingle(p => p.UserId == latecomer).Which.DisplayName.Should().Be("Arriva Tardi");
+        participants.Should().NotContain(p => p.UserId == watcher, "a spectator does not play");
+    }
+
     private async Task RecordScoresByNameAsync(Guid liveId, params (string DisplayName, int Score)[] scores)
     {
         await using var scope = _factory.Services.CreateAsyncScope();

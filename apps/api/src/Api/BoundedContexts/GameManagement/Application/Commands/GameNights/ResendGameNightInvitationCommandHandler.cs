@@ -132,9 +132,12 @@ internal sealed class ResendGameNightInvitationCommandHandler : ICommandHandler<
 
         try
         {
-            await _sender.SendAsync(gameNight, invitation, baseUrl, cancellationToken).ConfigureAwait(false);
+            // The claim is taken: from here the send belongs to the server, not to the request. A request aborted
+            // mid-send must neither stop an email already on its way nor give the claim back, or aborting requests on
+            // purpose would get around the interval.
+            await _sender.SendAsync(gameNight, invitation, baseUrl, CancellationToken.None).ConfigureAwait(false);
         }
-        catch
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await ReleaseClaimAsync(invitation, utcNow).ConfigureAwait(false);
             throw;

@@ -121,6 +121,12 @@ updates:
       time: "00:00"
       timezone: "UTC"
     open-pull-requests-limit: 3
+    # A major base image is a platform change, not an update: dotnet/aspnet and dotnet/sdk 11 would run a .NET 10
+    # app on another runtime (the projects target net10.0, an LTS), and nvidia/cuda 13 changes what torch the
+    # smoldocling image can use. They are planned on purpose; Dependabot keeps the patches and minors (#5210).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     reviewers:
       - "meepleAi-app"
     labels:

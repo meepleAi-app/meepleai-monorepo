@@ -208,13 +208,15 @@ internal sealed class S3BlobStorageService : IBlobStorageService
                 MaxKeys = 10,
             }, ct).ConfigureAwait(false);
 
-            if (listResponse.S3Objects.Count == 0)
+            // #5213: AWSSDK.S3 4 may leave the collection null when nothing matches.
+            var objects = listResponse.S3Objects ?? [];
+            if (objects.Count == 0)
             {
                 _logger.LogWarning("File not found for deletion: {FileId} in {Category}/{ResourceKey}", fileId, category, resourceKey);
                 return false;
             }
 
-            foreach (var s3Object in listResponse.S3Objects)
+            foreach (var s3Object in objects)
             {
                 await _s3Client.DeleteObjectAsync(new DeleteObjectRequest
                 {
@@ -318,7 +320,8 @@ internal sealed class S3BlobStorageService : IBlobStorageService
                 MaxKeys = 1,
             }, ct)
             .ConfigureAwait(false);
-        return listResponse.S3Objects.Count > 0 ? listResponse.S3Objects[0].Key : null;
+        // #5213: AWSSDK.S3 4 may leave the collection null when nothing matches.
+        return listResponse.S3Objects is { Count: > 0 } objects ? objects[0].Key : null;
     }
 
     /// <summary>

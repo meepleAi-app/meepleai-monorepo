@@ -113,7 +113,9 @@ internal sealed class CleanupOrphanPdfFilesCommandHandler
                 {
                     referenced++;
                 }
-                else if (s3Object.LastModified.ToUniversalTime() > cutoff)
+                // #5213: AWSSDK.S3 4 leaves LastModified empty when the listing has none. An object of unknown
+                // age is never taken for an orphan: deleting is the side that cannot be undone.
+                else if (s3Object.LastModified is not { } lastModified || lastModified.ToUniversalTime() > cutoff)
                 {
                     tooRecent++;
                 }
@@ -123,7 +125,7 @@ internal sealed class CleanupOrphanPdfFilesCommandHandler
                 }
             }
 
-            continuationToken = page.IsTruncated ? page.NextContinuationToken : null;
+            continuationToken = page.IsTruncated == true ? page.NextContinuationToken : null;
         }
         while (continuationToken is not null);
 

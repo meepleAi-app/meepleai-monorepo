@@ -77,6 +77,35 @@ public sealed class CleanupOrphanPdfFilesCommandHandlerTests : IDisposable
         _deletedKeys.Should().Equal(OrphanKey);
     }
 
+    /// <summary>
+    /// #5213: AWSSDK.S3 4 leaves <c>LastModified</c> empty when the listing has none. An object of unknown age is
+    /// never taken for an orphan: a deletion is the side that cannot be undone.
+    /// </summary>
+    [Fact]
+    public async Task Run_NeverDeletesAnObjectOfUnknownAge()
+    {
+        await SeedPdfRowAsync(ReferencedKey);
+        AnswerListing([Obj(ReferencedKey, Old), Obj(OrphanKey, Old), new S3Object { Key = RecentOrphanKey }]);
+
+        var result = await Handler().Handle(new CleanupOrphanPdfFilesCommand(DryRun: false), TestContext.Current.CancellationToken);
+
+        result.TooRecent.Should().Be(1, "an unknown age counts as too recent to judge");
+        _deletedKeys.Should().Equal(OrphanKey);
+    }
+
+    /// <summary>#5213: with AWSSDK.S3 4 an empty page may carry neither the objects nor the truncation flag.</summary>
+    [Fact]
+    public async Task Run_APageWithoutObjectsOrFlag_EndsTheListing()
+    {
+        _s3.Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ListObjectsV2Response { S3Objects = null, IsTruncated = null });
+
+        var result = await Handler().Handle(new CleanupOrphanPdfFilesCommand(DryRun: true), TestContext.Current.CancellationToken);
+
+        result.Scanned.Should().Be(0);
+        _s3.Verify(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Run_KeepsBothKeysOfAStorageMoveStillInTheOutbox()
     {

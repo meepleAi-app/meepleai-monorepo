@@ -89,9 +89,19 @@ updates:
       prefix: "chore(ci)"
       include: "scope"
 
-  # Docker dependencies
+  # Docker dependencies: base images of every Dockerfile in the repo. Dependabot does not look into subfolders,
+  # so the folders are listed; `/infra` alone had no Dockerfile and failed every run (#5210). To keep the list
+  # whole: git ls-files | grep -E "(^|/)Dockerfile[^/]*$"
   - package-ecosystem: "docker"
-    directory: "/infra"
+    directories:
+      - "/apps/api/src/Api"
+      - "/apps/web"
+      - "/apps/embedding-service"
+      - "/apps/orchestration-service"
+      - "/apps/reranker-service"
+      - "/apps/smoldocling-service"
+      - "/apps/unstructured-service"
+      - "/infra/sidecar/ssh-tunnel"
     target-branch: "main-dev"
     schedule:
       interval: "weekly"

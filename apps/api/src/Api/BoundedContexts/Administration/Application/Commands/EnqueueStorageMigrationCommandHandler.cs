@@ -97,7 +97,8 @@ internal sealed class EnqueueStorageMigrationCommandHandler
                 break;
             }
 
-            foreach (var s3Object in listResponse.S3Objects)
+            // #5213: AWSSDK.S3 4 may leave the collection null when the page has no object.
+            foreach (var s3Object in listResponse.S3Objects ?? [])
             {
                 totalObjects++;
                 var legacyKey = s3Object.Key;
@@ -148,7 +149,7 @@ internal sealed class EnqueueStorageMigrationCommandHandler
 #pragma warning restore CA1031
             }
 
-            var hasMore = listResponse.IsTruncated;
+            var hasMore = listResponse.IsTruncated == true;
             continuationToken = hasMore ? listResponse.NextContinuationToken : null;
         }
         while (continuationToken is not null && !cancellationToken.IsCancellationRequested);

@@ -317,6 +317,7 @@ internal sealed class StorageOperationOutboxBackgroundService : BackgroundServic
         // ListObjectsV2 prefix-match: confirm the returned object key matches
         // exactly (Prefix is a "starts-with" filter, so e.g. requesting key
         // "a/b" could match "a/b" AND "a/bc/d").
-        return response.S3Objects.Any(o => string.Equals(o.Key, key, StringComparison.Ordinal));
+        // #5213: AWSSDK.S3 4 may leave the collection null when nothing matches.
+        return response.S3Objects?.Any(o => string.Equals(o.Key, key, StringComparison.Ordinal)) == true;
     }
 }

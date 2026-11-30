@@ -67,7 +67,7 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
         -p:SkipAnalyzers=true \
         -p:GenerateDocumentationFile=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 
 # Install curl for healthcheck + SkiaSharp native runtime deps, create non-root

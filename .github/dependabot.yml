@@ -20,11 +20,23 @@ updates:
     commit-message:
       prefix: "chore(deps)"
       include: "scope"
-    # Group minor and patch updates together
+    # Group minor and patch updates together.
+    # The analyzers come in a group of their own: their warnings are build errors here, so a new version brings
+    # new rules to fix, which is work of its own and must not hold the other updates back (#5206: SonarAnalyzer
+    # 10.16 → 10.37 alone broke the build of a 63-package group). A dependency goes to the first group it matches.
     groups:
+      analyzers:
+        patterns:
+          - "SonarAnalyzer.CSharp"
+          - "Meziantou.Analyzer"
+          - "Microsoft.CodeAnalysis.NetAnalyzers"
       minor-and-patch:
         patterns:
           - "*"
+        exclude-patterns:
+          - "SonarAnalyzer.CSharp"
+          - "Meziantou.Analyzer"
+          - "Microsoft.CodeAnalysis.NetAnalyzers"
         update-types:
           - "minor"
           - "patch"
@@ -89,9 +101,19 @@ updates:
       prefix: "chore(ci)"
       include: "scope"
 
-  # Docker dependencies
+  # Docker dependencies: base images of every Dockerfile in the repo. Dependabot does not look into subfolders,
+  # so the folders are listed; `/infra` alone had no Dockerfile and failed every run (#5210). To keep the list
+  # whole: git ls-files | grep -E "(^|/)Dockerfile[^/]*$"
   - package-ecosystem: "docker"
-    directory: "/infra"
+    directories:
+      - "/apps/api/src/Api"
+      - "/apps/web"
+      - "/apps/embedding-service"
+      - "/apps/orchestration-service"
+      - "/apps/reranker-service"
+      - "/apps/smoldocling-service"
+      - "/apps/unstructured-service"
+      - "/infra/sidecar/ssh-tunnel"
     target-branch: "main-dev"
     schedule:
       interval: "weekly"

@@ -13,7 +13,7 @@
 # Stage 1: Dependencies
 # Install only production dependencies for runtime
 # -----------------------------------------------------------------------------
-FROM mcr.microsoft.com/playwright:v1.57.0-noble AS dependencies
+FROM mcr.microsoft.com/playwright:v1.65.1-noble AS dependencies
 
 WORKDIR /app
 
@@ -51,7 +51,7 @@ RUN pnpm build
 # Stage 3: Test Runtime
 # Final optimized image for running E2E tests
 # -----------------------------------------------------------------------------
-FROM mcr.microsoft.com/playwright:v1.57.0-noble AS test
+FROM mcr.microsoft.com/playwright:v1.65.1-noble AS test
 
 WORKDIR /app
 

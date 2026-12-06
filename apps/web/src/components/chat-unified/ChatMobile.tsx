@@ -91,7 +91,7 @@ function MessageBubble({
         className={cn(
           'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm font-nunito',
           isUser
-            ? 'bg-[var(--bg-card)] text-white rounded-br-md'
+            ? 'bg-[var(--bg-card)] text-[var(--text)] rounded-br-md'
             : message.isError
               ? 'bg-red-500/10 border border-red-500/30 text-red-400 rounded-bl-md'
               : 'bg-[var(--glass-bg)] backdrop-blur-sm border border-[var(--glass-border)] text-[var(--text)] rounded-bl-md'

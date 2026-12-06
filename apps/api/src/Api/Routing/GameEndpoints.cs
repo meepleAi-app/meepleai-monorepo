@@ -154,10 +154,12 @@ internal static class GameEndpoints
         .Produces<GameSessionDto>(200)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions")
         .WithSummary("Add player to session")
-        .WithDescription("Adds a new player to an existing game session. Requires active user session.");
+        // #5230: the caller was not checked, so anyone could add a player to someone else's session.
+        .WithDescription("Adds a new player to one of the caller's game sessions; 403 when the session belongs to someone else. Requires active user session.");
 
         // #3662: RIMOSSI `/sessions/{id}/complete` e `/sessions/{id}/abandon`.
         //
@@ -228,8 +230,9 @@ internal static class GameEndpoints
         .Produces(401)
         .Produces(404)
         .WithTags("Sessions")
-        .WithSummary("Get session by ID")
-        .WithDescription("Returns detailed information for a specific game session. Requires authentication.");
+        .WithSummary("Get one of the caller's sessions by ID")
+        // #5230: this used to return any session, with its notes, players and scores, to anyone authenticated.
+        .WithDescription("Returns detailed information for one of the authenticated caller's game sessions; 404 when it does not exist or belongs to someone else. Requires authentication.");
 
         // Get active sessions for game
         group.MapGet("/games/{gameId}/sessions/active", HandleGetActiveSessionsByGame)
@@ -415,12 +418,21 @@ internal static class GameEndpoints
     private static async Task<IResult> HandleAddPlayer(
         Guid id,
         SessionPlayerRequest request,
+        HttpContext httpContext,
         IMediator mediator,
                 ILogger<Program> logger,
         CancellationToken ct)
     {
+        // #5230: the command carried no caller; the handler now checks the session creator.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         var command = new AddPlayerToSessionCommand(
             SessionId: id,
+            RequesterId: userId,
             PlayerName: request.PlayerName,
             PlayerOrder: request.PlayerOrder,
             Color: request.Color
@@ -513,10 +525,18 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetSessionById(
         Guid id,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetGameSessionByIdQuery(id);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetGameSessionByIdQuery(SessionId: id, RequesterId: userId);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return result != null ? Results.Ok(result) : Results.NotFound();

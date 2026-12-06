@@ -9,6 +9,7 @@ using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -18,25 +19,29 @@ namespace Api.Tests.Integration.GameManagement;
 /// #4050. Host condiviso per la classe, database fresco per test: ogni test semina i propri
 /// utenti e le proprie sessioni.
 /// </summary>
-public sealed class SessionListReadsOwnerScopeHostFixture(SharedTestcontainersFixture shared)
-    : SharedHostPerTestDatabaseFixture(shared, "session_reads_owner");
+public sealed class SessionsGroupOwnerScopeHostFixture(SharedTestcontainersFixture shared)
+    : SharedHostPerTestDatabaseFixture(shared, "sessions_owner_scope");
 
 /// <summary>
-/// Issue #5230 — le letture di elenchi di <c>GameSession</c> restituiscono SOLO le sessioni del
-/// chiamante. È la regola di #4082 (<c>GET /api/v1/sessions/active</c>, presidiata da
-/// <see cref="ActiveSessionsOwnerScopeTests"/>) estesa alle letture vicine che non erano state
+/// Issue #5230 — le rotte del gruppo «Sessions» su <c>GameSession</c> rispondono SOLO per le
+/// sessioni del chiamante. È la regola di #4082 (<c>GET /api/v1/sessions/active</c>, presidiata da
+/// <see cref="ActiveSessionsOwnerScopeTests"/>) estesa alle rotte vicine che non erano state
 /// toccate:
 /// <list type="bullet">
 ///   <item><c>GET /api/v1/sessions/history</c> — sessioni concluse o abbandonate;</item>
 ///   <item><c>GET /api/v1/sessions/statistics</c> — aggregati, compresi i «top players»;</item>
 ///   <item><c>GET /api/v1/games/{gameId}/sessions/active</c> — sessioni attive su un gioco;</item>
-///   <item><c>GET /api/v1/games/{id}/sessions</c> — tutte le sessioni su un gioco, trovata nel
-///     controllo degli altri endpoint del gruppo «Sessions».</item>
+///   <item><c>GET /api/v1/games/{id}/sessions</c> — tutte le sessioni su un gioco;</item>
+///   <item><c>GET /api/v1/sessions/{id}</c> — una sessione per id: 404 se non è del chiamante;</item>
+///   <item><c>POST /api/v1/sessions/{id}/players</c> — l'unica scrittura del gruppo senza la
+///     guardia #2655 che <c>pause</c>, <c>resume</c> ed <c>end</c> avevano già: 403.</item>
 /// </list>
+/// Le ultime tre sono uscite dal controllo degli altri endpoint del gruppo.
 ///
-/// <para><b>Il difetto.</b> Nessuna di queste query portava l'identità del chiamante, quindi
-/// qualunque account autenticato — anche uno appena registrato — riceveva le partite di tutti,
-/// con <c>playerName</c>, <c>notes</c> e il vincitore.</para>
+/// <para><b>Il difetto.</b> Nessuna di queste query o comandi portava l'identità del chiamante,
+/// quindi qualunque account autenticato — anche uno appena registrato — riceveva le partite di
+/// tutti, con <c>playerName</c>, <c>notes</c> e il vincitore, e poteva aggiungere un giocatore
+/// alla sessione di un altro.</para>
 ///
 /// <para>🔴 <b>Perché via HTTP.</b> L'id del proprietario deve venire dalla sessione autenticata,
 /// non da un parametro della richiesta: solo una richiesta vera, con il cookie di un utente,
@@ -56,8 +61,8 @@ public sealed class SessionListReadsOwnerScopeHostFixture(SharedTestcontainersFi
 [Trait("Dependency", "PostgreSQL")]
 [Trait("BoundedContext", "GameManagement")]
 [Trait("Issue", "5230")]
-public sealed class SessionListReadsOwnerScopeTests
-    : IClassFixture<SessionListReadsOwnerScopeHostFixture>, IAsyncLifetime
+public sealed class SessionsGroupOwnerScopeTests
+    : IClassFixture<SessionsGroupOwnerScopeHostFixture>, IAsyncLifetime
 {
     private const string AliceNotes = "note private di Alice";
     private const string BobNotes = "note private di Bob";
@@ -67,7 +72,7 @@ public sealed class SessionListReadsOwnerScopeTests
     private const string BobWinner = "Vincitore al tavolo di Bob";
     private const string OwnerlessWinner = "Vincitore senza proprietario";
 
-    private readonly SessionListReadsOwnerScopeHostFixture _hostFixture;
+    private readonly SessionsGroupOwnerScopeHostFixture _hostFixture;
     private WebApplicationFactory<Program> _factory = null!;
     private HttpClient _client = null!;
 
@@ -77,7 +82,7 @@ public sealed class SessionListReadsOwnerScopeTests
     private string _bobToken = null!;
     private Guid _gameId;
 
-    public SessionListReadsOwnerScopeTests(SessionListReadsOwnerScopeHostFixture hostFixture)
+    public SessionsGroupOwnerScopeTests(SessionsGroupOwnerScopeHostFixture hostFixture)
     {
         _hostFixture = hostFixture;
     }
@@ -228,6 +233,83 @@ public sealed class SessionListReadsOwnerScopeTests
     }
 
     // ──────────────────────────────────────────────────────────────────────────
+    // GET /api/v1/sessions/{id} — la lettura singola, stessa classe di difetto
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "#5230: /sessions/{id} restituisce la sessione al suo creatore e 404 a chiunque altro")]
+    public async Task ById_ReturnsTheCallersSessionAndNotFoundForAnyoneElses()
+    {
+        var aliceDone = await SeedSessionAsync(_aliceId, "Completed", AliceNotes, AliceWinner);
+        var bobDone = await SeedSessionAsync(_bobId, "Completed", BobNotes, BobWinner);
+        var ownerless = await SeedSessionAsync(ownerUserId: null, "Completed", OwnerlessNotes, OwnerlessWinner);
+
+        var (ownStatus, ownBody) = await SendAsync(HttpMethod.Get, $"/api/v1/sessions/{aliceDone}", _aliceToken);
+        ownStatus.Should().Be(HttpStatusCode.OK, ownBody);
+        JsonSerializer.Deserialize<GameSessionDto>(ownBody, JsonSerializerOptions.Web)!.Id.Should().Be(aliceDone,
+            because: "il creatore legge la sua sessione: una rotta che risponde sempre 404 non passa");
+        ownBody.Should().Contain(AliceNotes);
+
+        var (bobsStatus, bobsBody) = await SendAsync(HttpMethod.Get, $"/api/v1/sessions/{bobDone}", _aliceToken);
+        bobsStatus.Should().Be(HttpStatusCode.NotFound,
+            because: "la sessione di Bob esiste, ma per Alice non c'è: un 403 confermerebbe l'id");
+        bobsBody.Should().NotContain(BobNotes).And.NotContain(BobWinner);
+
+        var (ownerlessStatus, ownerlessBody) = await SendAsync(HttpMethod.Get, $"/api/v1/sessions/{ownerless}", _aliceToken);
+        ownerlessStatus.Should().Be(HttpStatusCode.NotFound, because: "CreatedByUserId NULL è «di nessuno»");
+        ownerlessBody.Should().NotContain(OwnerlessNotes);
+
+        var (missingStatus, _) = await SendAsync(HttpMethod.Get, $"/api/v1/sessions/{Guid.NewGuid()}", _aliceToken);
+        missingStatus.Should().Be(bobsStatus,
+            because: "la sessione di un altro e una che non esiste devono rispondere allo stesso modo");
+
+        var (reverseStatus, _) = await SendAsync(HttpMethod.Get, $"/api/v1/sessions/{aliceDone}", _bobToken);
+        reverseStatus.Should().Be(HttpStatusCode.NotFound, because: "il filtro vale per ogni chiamante");
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // POST /api/v1/sessions/{id}/players — l'unica scrittura del gruppo senza guardia
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "#5230: /sessions/{id}/players rifiuta con 403 chi non ha creato la sessione e non scrive nulla")]
+    public async Task AddPlayer_IsForbiddenOnSomeoneElsesSessionAndWritesNothing()
+    {
+        const string intruder = "Giocatore estraneo";
+        var bobActive = await SeedSessionAsync(_bobId, "InProgress", BobNotes);
+        var ownerless = await SeedSessionAsync(ownerUserId: null, "Setup", OwnerlessNotes);
+        var aliceSetup = await SeedSessionAsync(_aliceId, "Setup", AliceNotes);
+
+        var (bobsStatus, bobsBody) = await SendAsync(
+            HttpMethod.Post, $"/api/v1/sessions/{bobActive}/players", _aliceToken,
+            new { playerName = intruder, playerOrder = 2 });
+        bobsStatus.Should().Be(HttpStatusCode.Forbidden, bobsBody);
+        bobsBody.Should().NotContain(BobNotes, because: "la risposta non porta la sessione di Bob");
+
+        var (ownerlessStatus, ownerlessBody) = await SendAsync(
+            HttpMethod.Post, $"/api/v1/sessions/{ownerless}/players", _aliceToken,
+            new { playerName = intruder, playerOrder = 2 });
+        ownerlessStatus.Should().Be(HttpStatusCode.Forbidden, ownerlessBody);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var stored = await db.GameSessions.AsNoTracking()
+                .Where(s => s.Id == bobActive || s.Id == ownerless)
+                .Select(s => s.PlayersJson)
+                .ToListAsync();
+            stored.Should().HaveCount(2).And.OnlyContain(json => !json.Contains(intruder),
+                "il giocatore non finisce nella sessione di un altro");
+        }
+
+        var (ownStatus, ownBody) = await SendAsync(
+            HttpMethod.Post, $"/api/v1/sessions/{aliceSetup}/players", _aliceToken,
+            new { playerName = intruder, playerOrder = 2 });
+        ownStatus.Should().Be(HttpStatusCode.OK,
+            because: "il creatore aggiunge giocatori alla sua sessione: una guardia che rifiuta tutti non passa. " + ownBody);
+        JsonSerializer.Deserialize<GameSessionDto>(ownBody, JsonSerializerOptions.Web)!
+            .Players.Should().Contain(p => p.PlayerName == intruder);
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
     // Il sintomo dell'issue: un account appena registrato vedeva le partite degli altri.
     // ──────────────────────────────────────────────────────────────────────────
 
@@ -254,6 +336,16 @@ public sealed class SessionListReadsOwnerScopeTests
     }
 
     // ── helper ────────────────────────────────────────────────────────────────
+
+    private async Task<(HttpStatusCode Status, string Body)> SendAsync(
+        HttpMethod method, string url, string token, object? content = null)
+    {
+        using var request = content is null
+            ? TestSessionHelper.CreateAuthenticatedRequest(method, url, token)
+            : TestSessionHelper.CreateAuthenticatedRequest(method, url, token, content);
+        using var response = await _client.SendAsync(request);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
+    }
 
     private async Task<(IReadOnlyList<Guid> Ids, string Body)> GetSessionListAsync(string url, string token)
     {

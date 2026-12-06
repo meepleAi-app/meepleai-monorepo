@@ -35,8 +35,17 @@ internal class GetGameSessionByIdQueryHandler : IQueryHandler<GetGameSessionById
     public async Task<GameSessionDto?> Handle(GetGameSessionByIdQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+
+        // #5230: an empty requester is not "anyone"; reject it before reading the session.
+        if (query.RequesterId == Guid.Empty)
+            throw new ArgumentException("RequesterId is required", nameof(query));
+
         var session = await _sessionRepository.GetByIdAsync(query.SessionId, cancellationToken).ConfigureAwait(false);
         if (session == null) return null;
+
+        // #5230: someone else's session (or one with no owner) is not found FOR THIS CALLER.
+        // Not found rather than forbidden, so the answer does not confirm that the id exists.
+        if (session.CreatedByUserId != query.RequesterId) return null;
 
         var coreData = await _gameCoreData
             .GetCoreDataAsync(GameRef.Shared(session.GameId), cancellationToken).ConfigureAwait(false);

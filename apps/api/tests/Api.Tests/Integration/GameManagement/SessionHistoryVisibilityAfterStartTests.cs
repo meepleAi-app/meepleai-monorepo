@@ -54,11 +54,11 @@ public sealed class SessionHistoryVisibilityAfterStartTestsHostFixture(SharedTes
 /// coincidevano. Un difetto di ambito e' invisibile a un test con un solo soggetto — il
 /// secondo utente e' il reagente, e sta in <c>ActiveSessionsOwnerScopeTests</c>.</para>
 ///
-/// <para>⚠️ #5230: lo stesso vale per <c>GetSessionHistoryQuery</c> e <c>GetGameSessionsQuery</c>,
-/// che ora portano anch'esse il proprietario. Le sessioni lette qui sono tutte dell'utente
+/// <para>⚠️ #5230: lo stesso vale per <c>GetSessionHistoryQuery</c>, <c>GetGameSessionsQuery</c> e
+/// <c>GetGameSessionByIdQuery</c>, che ora portano anch'esse il proprietario (o il richiedente). Le sessioni lette qui sono tutte dell'utente
 /// seminato (il wizard le crea con il suo id, <c>SeedGameSessionAsync</c> scrive
 /// <c>CreatedByUserId</c>), quindi le asserzioni restano quelle di prima. Il secondo utente di
-/// queste letture sta in <c>SessionListReadsOwnerScopeTests</c>.</para>
+/// queste letture sta in <c>SessionsGroupOwnerScopeTests</c>.</para>
 /// </summary>
 [Collection("Integration-GroupC")]
 [Trait("Category", TestCategories.Integration)]
@@ -293,7 +293,7 @@ public sealed class SessionHistoryVisibilityAfterStartTests
         byGame.Single(s => s.Id == correlatedId).LiveSessionId.Should().Be(liveSessionId,
             "the per-game list (api.games.getSessions) links to the live session");
 
-        var byId = await verifyMediator.Send(new GetGameSessionByIdQuery(correlatedId));
+        var byId = await verifyMediator.Send(new GetGameSessionByIdQuery(correlatedId, userId));
         byId.Should().NotBeNull();
         byId!.LiveSessionId.Should().Be(liveSessionId,
             "the single read (api.sessions.getById) links to the live session");
@@ -351,7 +351,7 @@ public sealed class SessionHistoryVisibilityAfterStartTests
         byGame.Single(s => s.Id == correlatedId).LiveSessionId.Should().Be(liveSessionId);
         byGame.Single(s => s.Id == orphanActiveId).LiveSessionId.Should().BeNull();
 
-        var byId = await verifyMediator.Send(new GetGameSessionByIdQuery(orphanActiveId));
+        var byId = await verifyMediator.Send(new GetGameSessionByIdQuery(orphanActiveId, userId));
         byId!.LiveSessionId.Should().BeNull();
 
         var history = await verifyMediator.Send(new GetSessionHistoryQuery(userId, GameId: gameId));

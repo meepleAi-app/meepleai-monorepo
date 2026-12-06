@@ -26,7 +26,7 @@ public class GetGameSessionsQueryHandlerTests
     /// <para>⚠️ Questi test montano un <c>Mock&lt;IGameSessionRepository&gt;</c>, quindi qui si
     /// può verificare che l'handler <b>propaghi</b> questo id al repository — mai che il
     /// repository filtri davvero: un mock restituisce ciò che gli si dice. La guardia contro
-    /// il difetto di #5230 è in <c>Integration/GameManagement/SessionListReadsOwnerScopeTests</c>,
+    /// il difetto di #5230 è in <c>Integration/GameManagement/SessionsGroupOwnerScopeTests</c>,
     /// che passa dall'HTTP e gira contro il database.</para>
     /// </summary>
     private static readonly Guid Owner = Guid.NewGuid();

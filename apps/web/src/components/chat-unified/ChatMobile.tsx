@@ -301,8 +301,9 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
       void (async () => {
         setIsSending(true);
         // #4389: come per una domanda, l'esito della continuazione di prima non resta a schermo.
+        // L'avviso del piano invece resta: una continuazione non consuma la quota né la ripristina,
+        // quindi l'avviso di una domanda oltre quota è ancora vero.
         setContinuationError(null);
-        setTierLimit(null);
         const abortController = new AbortController();
         qaAbortRef.current = abortController;
         try {

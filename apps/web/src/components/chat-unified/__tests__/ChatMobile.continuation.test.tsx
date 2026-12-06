@@ -428,18 +428,26 @@ describe('ChatMobile — «Continua» rifiutato o interrotto (#4389)', () => {
     expect(alertText()).toBe('');
   });
 
-  it('a new continuation clears the plan notice of the previous one', async () => {
+  /**
+   * #4389, dalla verifica sullo stack: una domanda oltre la quota mostra l'avviso del piano, e
+   * «Continua» su una risposta di prima non consuma la quota (fase 3) né la ripristina. L'avviso
+   * resta vero, quindi resta a schermo: toglierlo lasciava la domanda senza risposta e senza motivo.
+   */
+  it('a continuation keeps the plan notice of a question over the quota, which is still true', async () => {
     const user = userEvent.setup();
-    const continueButton = await askCutAnswer(user);
+    await askCutAnswer(user);
+    await waitFor(() => expect(screen.getByTestId('continue-button')).toBeEnabled());
+
     qa.script = [
       {
         type: qa.EVENT.ERROR,
         data: { errorCode: 'TIER_LIMIT_EXCEEDED', current: 3, max: 3, upgradeUrl: '/pricing' },
       },
     ];
-    await user.click(continueButton);
+    await user.type(screen.getByTestId('message-input'), 'Quando si muove il ladro?');
+    await user.click(screen.getByTestId('send-btn'));
     await screen.findByTestId('tier-limit-exceeded');
-    await continuationSettled();
+    await waitFor(() => expect(screen.getByTestId('continue-button')).toBeEnabled());
 
     qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
     await user.click(screen.getByTestId('continue-button'));
@@ -447,7 +455,7 @@ describe('ChatMobile — «Continua» rifiutato o interrotto (#4389)', () => {
     await waitFor(() =>
       expect(screen.getByTestId('message-assistant')).toHaveTextContent(`${PARTIAL} due carte.`)
     );
-    expect(screen.queryByTestId('tier-limit-exceeded')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tier-limit-exceeded')).toBeInTheDocument();
   });
 
   it('a new question clears the notice of the continuation', async () => {

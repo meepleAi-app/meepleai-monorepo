@@ -293,6 +293,34 @@ public sealed class ContinuationTokenEndpointTests
         TheContinuationWasRefused(await AskAsync(string.Empty, continuationToken: token));
     }
 
+    /// <summary>
+    /// #4389 (decisione 3): prima del primo token il gettone torna valido solo per un rifiuto del
+    /// gateway. Uno stream interrotto senza testo è una chiamata al modello già partita; un recupero
+    /// che non trova niente è un esito, non un guasto nostro. In tutti e due i casi il gettone resta
+    /// consumato.
+    /// </summary>
+    [Theory]
+    [InlineData(LlmAnswerErrorCodes.StreamInterrupted)]
+    [InlineData("NO_RESULTS")]
+    public async Task AFailureBeforeTheFirstToken_ThatIsNotAGatewayRefusal_DoesNotHandTheTokenBack(string code)
+    {
+        var token = await TruncatedAnswerTokenAsync();
+        if (string.Equals(code, "NO_RESULTS", StringComparison.Ordinal))
+        {
+            await TheRulebookIsEmptiedAsync();
+        }
+        else
+        {
+            _hostFixture.Llm.Then(new StreamChunk(null, IsFinal: true, ErrorCode: code, ErrorMessage: "Broken."));
+        }
+
+        var failed = await AskAsync(string.Empty, continuationToken: token);
+
+        ErrorCodeOf(failed).Should().Be(code);
+        TypesOf(failed).Should().NotContain(Token, "the failure comes before the first token");
+        TheContinuationWasRefused(await AskAsync(string.Empty, continuationToken: token));
+    }
+
     [Fact]
     public async Task ACancelledContinuation_DoesNotGetItsTokenBack()
     {
@@ -352,6 +380,15 @@ public sealed class ContinuationTokenEndpointTests
             DateTime.UtcNow.Should().BeBefore(deadline, "the route logs a cancelled request when it is done with it");
             await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
         }
+    }
+
+    /// <summary>Toglie i passaggi del manuale del gioco: il recupero della continuazione non trova niente.</summary>
+    private async Task TheRulebookIsEmptiedAsync()
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        await db.Database.ExecuteSqlAsync($"DELETE FROM pgvector_embeddings WHERE game_id = {_gameId}", Ct);
+        await db.TextChunks.Where(c => c.GameId == _gameId).ExecuteDeleteAsync(Ct);
     }
 
     private static async Task<Guid> OwnedGameAsync(MeepleAiDbContext db, Guid ownerId, string title)

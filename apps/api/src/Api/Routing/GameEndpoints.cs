@@ -59,7 +59,7 @@ internal static class GameEndpoints
         .WithSummary("Get game by ID")
         .WithDescription("Returns detailed information for a specific board game. Public endpoint accessible without authentication.");
 
-        // Get all sessions for a game (DDD/CQRS)
+        // Get the caller's sessions for a game (DDD/CQRS, #5230)
         // Issue #1675: Frontend needs game sessions listing
         group.MapGet("/games/{id}/sessions", HandleGetGameSessions)
         .RequireAuthenticatedUser() // Issue #1446: Dual authentication (session OR API key)
@@ -234,7 +234,7 @@ internal static class GameEndpoints
         // #5230: this used to return any session, with its notes, players and scores, to anyone authenticated.
         .WithDescription("Returns detailed information for one of the authenticated caller's game sessions; 404 when it does not exist or belongs to someone else. Requires authentication.");
 
-        // Get active sessions for game
+        // Get the caller's active sessions for a game (#5230)
         group.MapGet("/games/{gameId}/sessions/active", HandleGetActiveSessionsByGame)
         .RequireAuthenticatedUser() // Issue #1446: Dual authentication (session OR API key)
         .Produces<IReadOnlyList<GameSessionDto>>(200)

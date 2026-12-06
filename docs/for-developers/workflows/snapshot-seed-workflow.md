@@ -48,20 +48,30 @@ Il bake avvia `smoldocling-service` ma **non** `unstructured-service` (`infra/Ma
 
 - **Pagine misurate** (Docnet, SmolDocling): l'estrazione salva una mappa delle pagine accanto al testo (`pdf_documents.page_spans_json`, #4823) e ogni frammento prende la pagina del suo primo carattere non bianco.
 - **Pagine stimate** (Unstructured): restano marcate `PageIsEstimated` ed escluse dalla mappa; per questi documenti non c'è una pagina creduta.
-- **Documenti estratti prima della mappa**, o con una mappa non coerente col testo: i frammenti restano tutti a pagina 1. Rifare solo l'indicizzazione non basta, serve rifare l'**estrazione**; per uno snapshot vuol dire rigenerarlo con `make seed-index`.
+- **Pagine non misurate** (testo piatto senza mappa, o con una mappa non coerente col testo): dal #4908 i frammenti sono a pagina ignota, cioè `NULL` in `text_chunks."PageNumber"` (`ChunkPage.ForStorage`), tranne in un PDF di una pagina, dove la pagina 1 è vera. Le righe vettoriali (`pgvector_embeddings.page_number`) non hanno «ignota» e restano a 1: le citazioni costruite da quelle righe le protegge la regola qui sotto, che vale per documento e non per frammento.
+- **Documenti a testo piatto indicizzati prima di #4908** senza una mappa coerente (sempre il caso se l'estrazione è anteriore alla mappa, #4823): i frammenti sono ancora tutti a pagina 1. Rifare l'indicizzazione li porta a pagina ignota, perché `IndexPdfCommandHandler` rilegge `PageSpansJson` e `PageCount` del documento; per avere le pagine vere serve rifare l'**estrazione**, e per uno snapshot vuol dire rigenerarlo con `make seed-index`.
 
 Le citazioni non mostrano «p. N» per i documenti le cui pagine non sono credute (`GetDocumentsWithUnreliablePageNumbersQuery`, `ICitedPageTrust`): su uno snapshot costruito prima della mappa si legge «Fonte» senza pagina, non una pagina sbagliata. Per controllare un database (colonne reali):
 
 ```sql
 select case when pagine <= 1 then 'una pagina'
+            when pagine_distinte = 0 then 'più pagine, nessun numero'
             when pagine_distinte = 1 then 'più pagine, un solo numero'
             else 'numeri variabili' end, count(*)
   from (select d."Id", d."PageCount" as pagine, count(distinct c."PageNumber") as pagine_distinte
           from pdf_documents d join text_chunks c on c."PdfDocumentId" = d."Id" group by 1, 2) t
  group by 1;
+
+select count(*) filter (where "PageNumber" is null) as senza_pagina, count(*) as frammenti
+  from text_chunks;
 ```
 
-«Più pagine, un solo numero» è il difetto di #4782: se compare dopo un bake recente, l'estrazione non ha prodotto la mappa. Scrivere «pagina ignota» al posto di `1` per questi documenti (invece di nasconderla in lettura) resta aperto: dipende dalle altre superfici di citazione (#4819, #4827).
+`count(distinct)` non conta i `NULL`: senza il ramo `= 0`, un documento con tutti i frammenti a pagina ignota finirebbe fra i «numeri variabili».
+
+- **«Più pagine, un solo numero»** è il difetto di #4782, oppure un documento che ha davvero tutti i frammenti su una pagina: sullo snapshot del 2026-11-08 l'unico caso era `hanabi_rulebook.pdf` (2 pagine, 2 frammenti a pagina 1, con mappa; verifica in #4782). Per un manuale lungo è quasi sempre un documento piatto indicizzato prima di #4908.
+- **«Più pagine, nessun numero»** è l'esito onesto di un'estrazione senza mappa coerente: pagina ignota, non pagina 1. Se compare dopo un bake recente, l'estrazione non ha prodotto la mappa. Sullo stesso snapshot i frammenti a pagina ignota erano zero.
+
+La scrittura di «pagina ignota» al posto di `1` è fatta in #4908. Quello che resta aperto sulle altre superfici di citazione è in #4827.
 
 ### Fase consume — usare lo snapshot
 

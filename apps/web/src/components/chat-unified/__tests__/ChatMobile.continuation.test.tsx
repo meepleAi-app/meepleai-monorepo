@@ -5,7 +5,7 @@
  * veniva generata come `auto`, senza cronologia, anche su un thread `tutor` o `secca`.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -61,14 +61,17 @@ const qa = vi.hoisted(() => ({
   script: [] as Array<{ type: number; data: unknown }>,
   /** Le richieste ricevute da `qaStream`, nell'ordine. */
   requests: [] as Array<Record<string, unknown>>,
+  /** Il segnale di ogni richiesta, nello stesso ordine: dice se la vista ha chiuso lo stream. */
+  signals: [] as Array<AbortSignal | undefined>,
   /** Se c'è, il trasporto fallisce con questo errore prima di dare un evento (un rifiuto HTTP). */
   failure: null as unknown,
 }));
 
 vi.mock('@/lib/api/clients/chatClient', () => ({
   QA_EVENT_TYPES: qa.EVENT,
-  qaStream: async function* qaStreamMock(request: Record<string, unknown>) {
+  qaStream: async function* qaStreamMock(request: Record<string, unknown>, signal?: AbortSignal) {
     qa.requests.push(request);
+    qa.signals.push(signal);
     if (qa.failure) throw qa.failure;
     for (const ev of qa.script) yield ev as QaEvent;
   },
@@ -88,6 +91,7 @@ async function setUpThread() {
   vi.clearAllMocks();
   qa.script = [];
   qa.requests = [];
+  qa.signals = [];
   qa.failure = null;
 
   const { api } = await import('@/lib/api');
@@ -157,6 +161,30 @@ describe('ChatMobile — «Continua» rifiutato o interrotto (#4389)', () => {
   async function continuationSettled() {
     await waitFor(() => expect(qa.requests).toHaveLength(2));
     await waitFor(() => expect(screen.getByTestId('continue-button')).toBeEnabled());
+  }
+
+  const SECOND = 'Il ladro si muove';
+
+  /** Le risposte a schermo, rilette ogni volta: salvata una risposta, la sua bolla può rimontare. */
+  function answers(): HTMLElement[] {
+    return screen.getAllByTestId('message-assistant');
+  }
+
+  /**
+   * Due domande le cui risposte si fermano entrambe per lunghezza, senza premere «Continua» sulla
+   * prima: a schermo due risposte, ciascuna col suo gettone e il suo «Continua».
+   */
+  async function askTwoCutAnswers(user: ReturnType<typeof userEvent.setup>) {
+    await askCutAnswer(user);
+    qa.script = [
+      { type: qa.EVENT.TOKEN, data: { token: SECOND } },
+      { type: qa.EVENT.CONTINUATION_AVAILABLE, data: { continuationToken: 'tok-2' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: SECOND, snippets: [] } },
+    ];
+    await user.type(screen.getByTestId('message-input'), 'Quando si muove il ladro?');
+    await user.click(screen.getByTestId('send-btn'));
+    await waitFor(() => expect(screen.getAllByTestId('continue-button')).toHaveLength(2));
+    await waitFor(() => expect(within(answers()[1]).getByTestId('continue-button')).toBeEnabled());
   }
 
   /** Il testo dell'avviso d'errore, vuoto se non c'è niente da dire. */
@@ -293,6 +321,81 @@ describe('ChatMobile — «Continua» rifiutato o interrotto (#4389)', () => {
     // Il gettone non tornerà valido: offrire ancora «Continua» porterebbe allo stesso rifiuto.
     await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
     expectAnswerIntact(PARTIAL, 'non si può più continuare');
+  });
+
+  /**
+   * Dopo un Error la vista smette di leggere: un evento che il trasporto consegna ancora (nello
+   * stesso blocco di byte, per esempio) non tocca la bolla né il gettone. E chiude la connessione:
+   * uscire dal ciclo non basta, il `qaStream` vero alla fine rilascia il lettore ma non annulla la
+   * richiesta.
+   */
+  it('after an error the continuation stops reading: a later token reaches neither the answer nor «Continua»', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'AI_PROVIDER_UNAVAILABLE', errorMessage: 'Provider unavailable' },
+      },
+      { type: qa.EVENT.TOKEN, data: { token: ' non deve arrivare' } },
+    ];
+    await user.click(continueButton);
+
+    await expectAlert(
+      'Il servizio AI è temporaneamente non disponibile. Riprova tra qualche minuto.'
+    );
+    // Il token tardivo avrebbe tolto il gettone, che dopo questo rifiuto vale ancora.
+    await continuationSettled();
+    expectAnswerIntact(PARTIAL, 'non deve arrivare');
+    expect(qa.signals[1]?.aborted).toBe(true);
+  });
+
+  /**
+   * «Continua» compare su ogni risposta che ha ancora un gettone, e una domanda nuova non toglie
+   * quelli delle risposte di prima. Il gettone rifiutato va tolto dalla risposta che lo portava:
+   * prima lo si toglieva dall'ultima, e la risposta vecchia ripeteva lo stesso rifiuto a ogni pressione.
+   */
+  it('a refused continuation of an older answer takes «Continua» off that answer, not off the last one', async () => {
+    const user = userEvent.setup();
+    await askTwoCutAnswers(user);
+
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: {
+          errorCode: 'CONTINUATION_INVALID',
+          errorMessage: 'This answer can no longer be continued. Please ask the question again.',
+        },
+      },
+    ];
+    await user.click(within(answers()[0]).getByTestId('continue-button'));
+
+    await expectAlert('Questa risposta non si può più continuare.');
+    expect(qa.requests[2]).toMatchObject({ continuationToken: 'tok-1' });
+    await waitFor(() =>
+      expect(within(answers()[0]).queryByTestId('continue-button')).not.toBeInTheDocument()
+    );
+    // Il gettone della risposta più recente non c'entra: vale ancora.
+    await waitFor(() => expect(within(answers()[1]).getByTestId('continue-button')).toBeEnabled());
+    expect(answers()[0]).toHaveTextContent(PARTIAL);
+    expect(answers()[1]).toHaveTextContent(SECOND);
+  });
+
+  /** Il seguito va alla risposta di cui si è premuto «Continua», non in coda all'ultima. */
+  it('continuing an older answer appends to that answer and spends only its token', async () => {
+    const user = userEvent.setup();
+    await askTwoCutAnswers(user);
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
+    await user.click(within(answers()[0]).getByTestId('continue-button'));
+
+    await waitFor(() => expect(answers()[0]).toHaveTextContent(`${PARTIAL} due carte.`));
+    expect(qa.requests[2]).toMatchObject({ continuationToken: 'tok-1' });
+    expect(answers()[1]).toHaveTextContent(SECOND);
+    expect(answers()[1]).not.toHaveTextContent('due carte');
+    expect(within(answers()[0]).queryByTestId('continue-button')).not.toBeInTheDocument();
+    await waitFor(() => expect(within(answers()[1]).getByTestId('continue-button')).toBeEnabled());
   });
 
   it('a cancelled continuation shows nothing', async () => {

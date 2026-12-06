@@ -329,7 +329,7 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
     };
   }, [threadId, replaceMessagesInHook, abortCurrent]);
 
-  // Handle continuation — append more content to the last assistant message
+  // Handle continuation — append more content to the answer that carries the token
   const handleContinue = useCallback(
     (continuationToken: string) => {
       void (async () => {
@@ -339,9 +339,15 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
         setTierLimit(null);
         const abortController = beginAbort();
         try {
-          const lastAssistant = [...messages].reverse().find(m => m.role === 'assistant');
-          if (!lastAssistant || !thread?.gameId) return;
-          let appendedContent = lastAssistant.content;
+          // #4389: la risposta da continuare è quella che porta il gettone, non l'ultima. «Continua»
+          // compare su ogni risposta che ne ha ancora uno, e una domanda nuova non toglie quelli di
+          // prima: prendendo l'ultima, il seguito finiva in coda alla risposta sbagliata e il gettone
+          // tolto (anche quello rifiutato) era il suo.
+          const target = messages.find(
+            m => m.role === 'assistant' && m.continuationToken === continuationToken
+          );
+          if (!target || !thread?.gameId) return;
+          let appendedContent = target.content;
 
           for await (const event of qaStream(
             // #4998: the server reads the thread's intent and history from chatId, as for a question.
@@ -355,7 +361,7 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
                   : ((event.data as { token?: string })?.token ?? '');
               if (token) {
                 appendedContent += token;
-                patchMessageById(lastAssistant.id, {
+                patchMessageById(target.id, {
                   content: appendedContent,
                   continuationToken: undefined,
                 });
@@ -379,7 +385,7 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
                 // Il gettone non tornerà valido: «Continua» porterebbe solo allo stesso rifiuto.
                 // Per gli altri codici resta, perché il gateway che rifiuta prima del primo token
                 // lo lascia valido.
-                patchMessageById(lastAssistant.id, { continuationToken: undefined });
+                patchMessageById(target.id, { continuationToken: undefined });
               }
               abortController.abort();
               return;

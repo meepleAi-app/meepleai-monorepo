@@ -12,8 +12,13 @@
  *   preserve RAG copyright tier handling — citation types are incompatible)
  * - Do NOT pass confidence (not available in ChatMessageItem)
  * - avatar.fallback hardcoded to 'U' for user messages
+ * - #4202: an assistant answer gets a `body` that renders its Markdown (AssistantMarkdown); a user
+ *   message gets none, so its content stays literal text
  */
 
+import { createElement } from 'react';
+
+import { AssistantMarkdown } from '@/components/chat/shared/AssistantMarkdown';
 import type { ChatMessageProps } from '@/components/ui/meeple/chat-message';
 import type { FeedbackValue } from '@/components/ui/meeple/feedback-buttons';
 
@@ -54,6 +59,8 @@ export function toChatMessageProps(
 
   if (item.role === 'user') {
     base.avatar = { fallback: 'U' };
+  } else {
+    base.body = createElement(AssistantMarkdown, { content: item.content });
   }
 
   // NOTE: citations deliberately NOT passed — kept outside as <RuleSourceCard>

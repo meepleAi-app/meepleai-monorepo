@@ -1,3 +1,5 @@
+import { render } from '@testing-library/react';
+import { createElement, Fragment, isValidElement } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 
 import { toChatMessageProps, type ToChatMessagePropsContext } from '../toChatMessageProps';
@@ -132,5 +134,31 @@ describe('toChatMessageProps', () => {
       const result = toChatMessageProps(item, { ...baseCtx, isTyping: false });
       expect(result.isTyping).toBe(false);
     });
+  });
+});
+
+// #4202: la risposta dell'assistente è Markdown; il testo dell'utente resta testo letterale.
+describe('toChatMessageProps — body (#4202)', () => {
+  const ctx: ToChatMessagePropsContext = {
+    feedback: null,
+    isFeedbackLoading: false,
+    showFeedback: false,
+    onFeedbackChange: vi.fn().mockResolvedValue(undefined),
+  };
+
+  it('gives an assistant answer a body that renders its Markdown', () => {
+    const item: ChatMessageItem = { id: 'a', role: 'assistant', content: '**Risposta:** sì.' };
+    const { body } = toChatMessageProps(item, ctx);
+
+    expect(isValidElement(body)).toBe(true);
+    const { container } = render(createElement(Fragment, null, body));
+    expect(container.querySelector('strong')).toHaveTextContent('Risposta:');
+    expect(container.textContent).not.toContain('**');
+  });
+
+  it('gives a user message no body: its content stays literal text', () => {
+    const item: ChatMessageItem = { id: 'u', role: 'user', content: 'posso **pescare**?' };
+
+    expect(toChatMessageProps(item, ctx).body).toBeUndefined();
   });
 });

@@ -82,7 +82,10 @@ const COLORED_BG_REGEX = new RegExp(
     '|' +
     '(?:from|via|to)-[a-z0-9-]+' +
     '|' +
-    'bg-\\[[^\\]]+\\]' + // arbitrary value bg-[...]
+    // arbitrary value bg-[...], EXCEPT a neutral surface token: `bg-[var(--bg-card)]` is the card,
+    // white in the default light theme, and `text-white` on it is invisible (#4202, ChatMobile:
+    // the user's question measured 1.00:1 after the DS-16 codemod swapped a dark bg for it).
+    'bg-\\[(?!var\\(--(?:bg|card|glass-bg|surface|background|muted|popover)(?:-[a-z0-9-]+)?\\)\\])[^\\]]+\\]' +
     '|' +
     'bg-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100|200|300|400|500|600|700|800|900|950)' +
     '|' +

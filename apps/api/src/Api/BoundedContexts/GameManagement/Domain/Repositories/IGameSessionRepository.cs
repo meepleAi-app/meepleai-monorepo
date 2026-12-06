@@ -9,14 +9,34 @@ namespace Api.BoundedContexts.GameManagement.Domain.Repositories;
 internal interface IGameSessionRepository : IRepository<GameSession, Guid>
 {
     /// <summary>
-    /// Finds active sessions for a specific game.
+    /// Finds the OWNER'S active sessions (Setup, InProgress, Paused) on a specific game.
+    ///
+    /// <para>🔴 Issue #5230: <paramref name="ownerUserId"/> is required and has no default, as on
+    /// <see cref="FindActiveAsync"/> (#4080). Without it <c>GET /api/v1/games/{gameId}/sessions/active</c>
+    /// handed every user's active sessions on that game to anyone authenticated. Sessions whose
+    /// <c>CreatedByUserId</c> is NULL belong to nobody and are returned to nobody.</para>
     /// </summary>
-    Task<IReadOnlyList<GameSession>> FindActiveByGameIdAsync(Guid gameId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<GameSession>> FindActiveByGameIdAsync(Guid ownerUserId, Guid gameId, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Finds all sessions for a specific game.
+    /// Finds EVERY user's sessions on a specific game.
+    ///
+    /// <para>⚠️ Issue #5230: this read is NOT scoped to a caller. Its one caller is
+    /// <c>GetGameDetailsQueryHandler</c>, which reduces the rows to a play count and a last-played
+    /// date for the catalog page. It must not back a list returned to a user: for that use
+    /// <see cref="FindByOwnerAndGameIdAsync"/>, which is what <c>GET /api/v1/games/{id}/sessions</c>
+    /// now does.</para>
     /// </summary>
     Task<IReadOnlyList<GameSession>> FindByGameIdAsync(Guid gameId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Finds the OWNER'S sessions on a specific game, in every status.
+    ///
+    /// <para>🔴 Issue #5230: <paramref name="ownerUserId"/> is required and has no default, as on
+    /// <see cref="FindActiveAsync"/> (#4080). Ownership is <c>CreatedByUserId</c>; sessions where it
+    /// is NULL belong to nobody and are returned to nobody.</para>
+    /// </summary>
+    Task<IReadOnlyList<GameSession>> FindByOwnerAndGameIdAsync(Guid ownerUserId, Guid gameId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Finds sessions by player name.
@@ -45,9 +65,17 @@ internal interface IGameSessionRepository : IRepository<GameSession, Guid>
     // Callers that need a per-user count use CountActiveByUserIdAsync below (#3070).
 
     /// <summary>
-    /// Finds session history (Completed, Abandoned) with filters and pagination.
+    /// Finds the OWNER'S session history (Completed, Abandoned) with filters and pagination.
+    ///
+    /// <para>🔴 Issue #5230: <paramref name="ownerUserId"/> is required and has no default, as on
+    /// <see cref="FindActiveAsync"/> (#4080). This method used to take only filters and pagination,
+    /// so <c>GET /api/v1/sessions/history</c> and <c>GET /api/v1/sessions/statistics</c> read every
+    /// user's finished sessions. The owner filter is applied in SQL BEFORE <c>Skip</c>/<c>Take</c>:
+    /// a page is a page of the owner's sessions, not a page of everyone's filtered afterwards.
+    /// Sessions whose <c>CreatedByUserId</c> is NULL belong to nobody and are returned to nobody.</para>
     /// </summary>
     Task<IReadOnlyList<GameSession>> FindHistoryAsync(
+        Guid ownerUserId,
         Guid? gameId = null,
         DateTime? startDate = null,
         DateTime? endDate = null,

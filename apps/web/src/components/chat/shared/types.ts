@@ -23,7 +23,6 @@
  */
 
 import type { AgentChatStreamState } from '@/hooks/useAgentChatStream';
-import type { InlineCitationMatch } from '@/lib/api/clients/chatClient';
 import type { Citation as DomainCitation } from '@/types';
 
 /**
@@ -59,7 +58,6 @@ export interface ChatMessageItem {
   timestamp?: string;
   citations?: Citation[];
   followUpQuestions?: string[];
-  inlineCitations?: InlineCitationMatch[];
   snippets?: Array<{
     text: string;
     source: string;

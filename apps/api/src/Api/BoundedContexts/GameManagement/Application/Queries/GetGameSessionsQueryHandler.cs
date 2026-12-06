@@ -7,7 +7,7 @@ using Api.SharedKernel.Application.Interfaces;
 namespace Api.BoundedContexts.GameManagement.Application.Queries;
 
 /// <summary>
-/// Handles query to get all sessions for a specific game with optional pagination.
+/// Handles query to get the caller's sessions on a specific game with optional pagination (#5230).
 /// </summary>
 internal class GetGameSessionsQueryHandler : IQueryHandler<GetGameSessionsQuery, List<GameSessionDto>>
 {
@@ -30,8 +30,17 @@ internal class GetGameSessionsQueryHandler : IQueryHandler<GetGameSessionsQuery,
         if (query.PageNumber.HasValue && query.PageNumber.Value < 1)
             throw new ArgumentException("Page number must be positive (1-based)", nameof(query));
 
-        // Get all sessions for the game
-        var sessions = await _sessionRepository.FindByGameIdAsync(query.GameId, cancellationToken).ConfigureAwait(false);
+        // #5230: an empty owner would mean "no filter" downstream, which is exactly the
+        // fail-open the issue is about. Reject it here rather than querying unscoped.
+        if (query.OwnerUserId == Guid.Empty)
+            throw new ArgumentException("OwnerUserId is required", nameof(query));
+
+        // The caller's sessions on the game. #5230: the owner filter runs in SQL, so the
+        // in-memory pagination below pages over the caller's rows only.
+        var sessions = await _sessionRepository.FindByOwnerAndGameIdAsync(
+            ownerUserId: query.OwnerUserId,
+            gameId: query.GameId,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         // Apply pagination if requested (in-memory for MVP)
         var sessionsList = sessions.AsEnumerable();

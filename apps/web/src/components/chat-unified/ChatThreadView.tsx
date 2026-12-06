@@ -34,12 +34,7 @@ import { useAgentChatStream } from '@/hooks/useAgentChatStream';
 import { useVoiceInput } from '@/hooks/useVoiceInput';
 import { useVoiceOutput } from '@/hooks/useVoiceOutput';
 import { api } from '@/lib/api';
-import {
-  qaStream,
-  QA_EVENT_TYPES,
-  type InlineCitationMatch,
-  type ContinuationData,
-} from '@/lib/api/clients/chatClient';
+import { qaStream, QA_EVENT_TYPES, type ContinuationData } from '@/lib/api/clients/chatClient';
 import type { OwnershipResult } from '@/lib/api/schemas/ownership.schemas';
 import { intentOf } from '@/lib/chat/answer-intent';
 import { cn } from '@/lib/utils';
@@ -423,13 +418,6 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
           abortController.signal
         )) {
           switch (event.type) {
-            case QA_EVENT_TYPES.INLINE_CITATION: {
-              const data = event.data as { citations: InlineCitationMatch[] };
-              if (data.citations) {
-                patchMessageById(assistantMsgId, { inlineCitations: data.citations });
-              }
-              break;
-            }
             case QA_EVENT_TYPES.CONTINUATION_AVAILABLE: {
               const data = event.data as ContinuationData;
               if (data.continuationToken) {

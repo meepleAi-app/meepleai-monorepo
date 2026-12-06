@@ -478,6 +478,8 @@ describe('GameChatTab', () => {
       expect(agentBubble().querySelector('img')).toBeNull();
     });
 
+    // Come si vede il link (colore, sottolineatura) jsdom non lo calcola: lo stile sta in
+    // AssistantMarkdown, condiviso con la chat (#4202), e si verifica nel browser.
     it('apre i link della risposta senza referrer né opener', async () => {
       vi.mocked(qaStream).mockReturnValueOnce(
         answer('Il [regolamento](https://example.com/jaipur.pdf) lo spiega.') as any
@@ -486,7 +488,8 @@ describe('GameChatTab', () => {
       send('dove?');
 
       await waitFor(() => expect(agentBubble().querySelector('a')).not.toBeNull());
-      const link = agentBubble().querySelector('a')!;
+      const link = within(agentBubble()).getByRole('link', { name: 'regolamento' });
+      expect(link).toHaveAttribute('href', 'https://example.com/jaipur.pdf');
       expect(link.getAttribute('rel')?.split(' ')).toEqual(
         expect.arrayContaining(['noopener', 'noreferrer', 'nofollow'])
       );

@@ -7,7 +7,7 @@ using Api.SharedKernel.Application.Interfaces;
 namespace Api.BoundedContexts.GameManagement.Application.Queries;
 
 /// <summary>
-/// Handles get active sessions by game query.
+/// Handles get the caller's active sessions on a game (#5230).
 /// </summary>
 internal class GetActiveSessionsByGameQueryHandler : IQueryHandler<GetActiveSessionsByGameQuery, IReadOnlyList<GameSessionDto>>
 {
@@ -20,7 +20,17 @@ internal class GetActiveSessionsByGameQueryHandler : IQueryHandler<GetActiveSess
 
     public async Task<IReadOnlyList<GameSessionDto>> Handle(GetActiveSessionsByGameQuery query, CancellationToken cancellationToken)
     {
-        var sessions = await _sessionRepository.FindActiveByGameIdAsync(query.GameId, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(query);
+
+        // #5230: an empty owner would mean "no filter" downstream, which is exactly the
+        // fail-open the issue is about. Reject it here rather than querying unscoped.
+        if (query.OwnerUserId == Guid.Empty)
+            throw new ArgumentException("OwnerUserId is required", nameof(query));
+
+        var sessions = await _sessionRepository.FindActiveByGameIdAsync(
+            ownerUserId: query.OwnerUserId,
+            gameId: query.GameId,
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         return sessions.Select(MapToDto).ToList();
     }

@@ -17,29 +17,25 @@ interface SnippetData {
 }
 
 interface CitationBlockProps {
+  /** Every source of the answer: since #4202 (D1) they live only here, none inside its text. */
   snippets: SnippetData[];
-  excludeIndices: Set<number>;
 }
 
 function extractPdfId(source: string): string {
   return source.startsWith('PDF:') ? source.slice(4) : source;
 }
 
-export function CitationBlock({ snippets, excludeIndices }: CitationBlockProps) {
+export function CitationBlock({ snippets }: CitationBlockProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
 
-  const visible = snippets
-    .map((s, i) => ({ ...s, originalIndex: i }))
-    .filter(s => !excludeIndices.has(s.originalIndex));
-
-  if (visible.length === 0) return null;
+  if (snippets.length === 0) return null;
 
   return (
     <div className="mt-3 flex flex-wrap gap-2" data-testid="citation-block">
-      {visible.map(snippet => {
+      {snippets.map((snippet, index) => {
         const pdfId = extractPdfId(snippet.source);
         const page = citedPage(snippet.page);
-        const isExpanded = expanded === snippet.originalIndex;
+        const isExpanded = expanded === index;
 
         return (
           // Issue #4120 — hook stabile per "una citazione". Il bottone sotto porta
@@ -47,21 +43,21 @@ export function CitationBlock({ snippets, excludeIndices }: CitationBlockProps) 
           // wrapper e` il contenitore per-citazione, quindi e` il selettore giusto per
           // `[data-testid="citation"]` — la forma che `e2e/document-source-filtering.spec.ts`
           // cercava da sempre senza trovarla. Additivo: nessun id esistente viene rimosso.
-          <div key={snippet.originalIndex} data-testid="citation" className="flex flex-col">
+          <div key={index} data-testid="citation" className="flex flex-col">
             <div className="flex items-center gap-1">
               <button
-                onClick={() => setExpanded(isExpanded ? null : snippet.originalIndex)}
+                onClick={() => setExpanded(isExpanded ? null : index)}
                 className={cn(
                   'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-nunito font-medium transition-all',
                   'border border-amber-500/30 hover:border-amber-500/60',
                   isExpanded
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'bg-amber-500/5 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
+                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    : 'bg-amber-500/5 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10 hover:text-amber-900'
                 )}
-                data-testid={`citation-chip-${snippet.originalIndex}`}
+                data-testid={`citation-chip-${index}`}
               >
                 <FileText className="h-3 w-3" />
-                {page === null ? `Fonte ${snippet.originalIndex + 1}` : `Pagina ${page}`}
+                {page === null ? `Fonte ${index + 1}` : `Pagina ${page}`}
                 {isExpanded ? (
                   <ChevronUp className="h-3 w-3" />
                 ) : (
@@ -72,9 +68,9 @@ export function CitationBlock({ snippets, excludeIndices }: CitationBlockProps) 
                 href={pdfDownloadHref(pdfId, page)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-amber-600 hover:text-amber-700 dark:text-amber-400"
+                className="text-amber-800 hover:text-amber-900 dark:text-amber-400"
                 title={page === null ? 'Apri PDF' : `Apri PDF — Pagina ${page}`}
-                data-testid={`citation-pdf-link-${snippet.originalIndex}`}
+                data-testid={`citation-pdf-link-${index}`}
               >
                 <ExternalLink className="h-3 w-3" />
               </a>
@@ -82,7 +78,7 @@ export function CitationBlock({ snippets, excludeIndices }: CitationBlockProps) 
             {isExpanded && (
               <div
                 className="mt-1.5 p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-sm max-w-md"
-                data-testid={`citation-expanded-${snippet.originalIndex}`}
+                data-testid={`citation-expanded-${index}`}
               >
                 <p className="text-muted-foreground font-nunito whitespace-pre-wrap">
                   {snippet.text}

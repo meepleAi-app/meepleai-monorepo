@@ -40,10 +40,13 @@ internal class GameSessionRepository : RepositoryBase, IGameSessionRepository
         return sessionEntities.Select(MapToDomain).ToList();
     }
 
-    public async Task<IReadOnlyList<GameSession>> FindActiveByGameIdAsync(Guid gameId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<GameSession>> FindActiveByGameIdAsync(Guid ownerUserId, Guid gameId, CancellationToken cancellationToken = default)
     {
         var sessionEntities = await DbContext.GameSessions
             .AsNoTracking()
+            // #5230: owner filter in SQL. `CreatedByUserId` is nullable, so `== ownerUserId`
+            // also excludes ownerless sessions, which is the intended fail-closed direction.
+            .Where(s => s.CreatedByUserId == ownerUserId)
             .Where(s => s.GameId == gameId &&
                        (s.Status == "Setup" || s.Status == "InProgress" || s.Status == "Paused"))
             .OrderByDescending(s => s.StartedAt)
@@ -56,6 +59,19 @@ internal class GameSessionRepository : RepositoryBase, IGameSessionRepository
     {
         var sessionEntities = await DbContext.GameSessions
             .AsNoTracking()
+            .Where(s => s.GameId == gameId)
+            .OrderByDescending(s => s.StartedAt)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return sessionEntities.Select(MapToDomain).ToList();
+    }
+
+    public async Task<IReadOnlyList<GameSession>> FindByOwnerAndGameIdAsync(Guid ownerUserId, Guid gameId, CancellationToken cancellationToken = default)
+    {
+        var sessionEntities = await DbContext.GameSessions
+            .AsNoTracking()
+            // #5230: owner filter in SQL; NULL owners are excluded (fail-closed).
+            .Where(s => s.CreatedByUserId == ownerUserId)
             .Where(s => s.GameId == gameId)
             .OrderByDescending(s => s.StartedAt)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -134,6 +150,7 @@ internal class GameSessionRepository : RepositoryBase, IGameSessionRepository
     }
 
     public async Task<IReadOnlyList<GameSession>> FindHistoryAsync(
+        Guid ownerUserId,
         Guid? gameId = null,
         DateTime? startDate = null,
         DateTime? endDate = null,
@@ -143,6 +160,10 @@ internal class GameSessionRepository : RepositoryBase, IGameSessionRepository
     {
         IQueryable<Api.Infrastructure.Entities.GameSessionEntity> query = DbContext.GameSessions
             .AsNoTracking()
+            // #5230: owner filter FIRST, in SQL, before ordering and Skip/Take below.
+            // `CreatedByUserId` is nullable, so `== ownerUserId` also excludes ownerless
+            // sessions, which is the intended fail-closed direction.
+            .Where(s => s.CreatedByUserId == ownerUserId)
             .Where(s => s.Status == "Completed" || s.Status == "Abandoned");
 
         if (gameId.HasValue)

@@ -51,8 +51,8 @@ export function CitationBlock({ snippets }: CitationBlockProps) {
                   'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-nunito font-medium transition-all',
                   'border border-amber-500/30 hover:border-amber-500/60',
                   isExpanded
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    : 'bg-amber-500/5 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10'
+                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    : 'bg-amber-500/5 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10 hover:text-amber-900'
                 )}
                 data-testid={`citation-chip-${index}`}
               >
@@ -68,7 +68,7 @@ export function CitationBlock({ snippets }: CitationBlockProps) {
                 href={pdfDownloadHref(pdfId, page)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-amber-600 hover:text-amber-700 dark:text-amber-400"
+                className="text-amber-800 hover:text-amber-900 dark:text-amber-400"
                 title={page === null ? 'Apri PDF' : `Apri PDF — Pagina ${page}`}
                 data-testid={`citation-pdf-link-${index}`}
               >

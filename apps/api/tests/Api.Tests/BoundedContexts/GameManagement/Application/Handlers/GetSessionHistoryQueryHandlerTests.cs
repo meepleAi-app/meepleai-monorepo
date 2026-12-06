@@ -22,6 +22,17 @@ public class GetSessionHistoryQueryHandlerTests
     private readonly Mock<ILiveSessionLinkReader> _liveLinksMock;
     private readonly GetSessionHistoryQueryHandler _handler;
 
+    /// <summary>
+    /// #5230: il proprietario di cui la query chiede le sessioni.
+    ///
+    /// <para>⚠️ Questi test montano un <c>Mock&lt;IGameSessionRepository&gt;</c>, quindi qui si
+    /// può verificare che l'handler <b>propaghi</b> questo id al repository — mai che il
+    /// repository filtri davvero: un mock restituisce ciò che gli si dice. La guardia contro
+    /// il difetto di #5230 è in <c>Integration/GameManagement/SessionListReadsOwnerScopeTests</c>,
+    /// che passa dall'HTTP e gira contro il database.</para>
+    /// </summary>
+    private static readonly Guid Owner = Guid.NewGuid();
+
     public GetSessionHistoryQueryHandlerTests()
     {
         _sessionRepositoryMock = new Mock<IGameSessionRepository>();
@@ -55,10 +66,10 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, null, null, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
-        var query = new GetSessionHistoryQuery();
+        var query = new GetSessionHistoryQuery(Owner);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -67,7 +78,7 @@ public class GetSessionHistoryQueryHandlerTests
         result.Should().NotBeNull();
         result.Count.Should().Be(2);
         _sessionRepositoryMock.Verify(
-            r => r.FindHistoryAsync(null, null, null, null, null, It.IsAny<CancellationToken>()),
+            r => r.FindHistoryAsync(Owner, null, null, null, null, null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -86,10 +97,10 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                gameId, null, null, null, null, It.IsAny<CancellationToken>()))
+                Owner, gameId, null, null, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
-        var query = new GetSessionHistoryQuery(GameId: gameId);
+        var query = new GetSessionHistoryQuery(Owner, GameId: gameId);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -99,7 +110,7 @@ public class GetSessionHistoryQueryHandlerTests
         result.Should().ContainSingle();
         result[0].GameId.Should().Be(gameId);
         _sessionRepositoryMock.Verify(
-            r => r.FindHistoryAsync(gameId, null, null, null, null, It.IsAny<CancellationToken>()),
+            r => r.FindHistoryAsync(Owner, gameId, null, null, null, null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -118,10 +129,11 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, startDate, endDate, null, null, It.IsAny<CancellationToken>()))
+                Owner, null, startDate, endDate, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
         var query = new GetSessionHistoryQuery(
+            Owner,
             StartDate: startDate,
             EndDate: endDate);
 
@@ -132,7 +144,7 @@ public class GetSessionHistoryQueryHandlerTests
         result.Should().NotBeNull();
         result.Should().ContainSingle();
         _sessionRepositoryMock.Verify(
-            r => r.FindHistoryAsync(null, startDate, endDate, null, null, It.IsAny<CancellationToken>()),
+            r => r.FindHistoryAsync(Owner, null, startDate, endDate, null, null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -150,10 +162,11 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, limit, offset, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, limit, offset, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
         var query = new GetSessionHistoryQuery(
+            Owner,
             Limit: limit,
             Offset: offset);
 
@@ -164,7 +177,7 @@ public class GetSessionHistoryQueryHandlerTests
         result.Should().NotBeNull();
         result.Count.Should().Be(2);
         _sessionRepositoryMock.Verify(
-            r => r.FindHistoryAsync(null, null, null, limit, offset, It.IsAny<CancellationToken>()),
+            r => r.FindHistoryAsync(Owner, null, null, null, limit, offset, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -188,10 +201,11 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                gameId, startDate, endDate, limit, offset, It.IsAny<CancellationToken>()))
+                Owner, gameId, startDate, endDate, limit, offset, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
         var query = new GetSessionHistoryQuery(
+            Owner,
             GameId: gameId,
             StartDate: startDate,
             EndDate: endDate,
@@ -206,7 +220,7 @@ public class GetSessionHistoryQueryHandlerTests
         result.Should().ContainSingle();
         result[0].GameId.Should().Be(gameId);
         _sessionRepositoryMock.Verify(
-            r => r.FindHistoryAsync(gameId, startDate, endDate, limit, offset, It.IsAny<CancellationToken>()),
+            r => r.FindHistoryAsync(Owner, gameId, startDate, endDate, limit, offset, It.IsAny<CancellationToken>()),
             Times.Once);
     }
     [Fact]
@@ -215,10 +229,10 @@ public class GetSessionHistoryQueryHandlerTests
         // Arrange
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, null, null, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GameSession>());
 
-        var query = new GetSessionHistoryQuery();
+        var query = new GetSessionHistoryQuery(Owner);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -231,7 +245,7 @@ public class GetSessionHistoryQueryHandlerTests
     public async Task Handle_WithNegativeLimit_ThrowsArgumentException()
     {
         // Arrange
-        var query = new GetSessionHistoryQuery(Limit: -1);
+        var query = new GetSessionHistoryQuery(Owner, Limit: -1);
 
         // Act & Assert
         var act =
@@ -245,7 +259,7 @@ public class GetSessionHistoryQueryHandlerTests
     public async Task Handle_WithLimitExceeding1000_ThrowsArgumentException()
     {
         // Arrange
-        var query = new GetSessionHistoryQuery(Limit: 1001);
+        var query = new GetSessionHistoryQuery(Owner, Limit: 1001);
 
         // Act & Assert
         var act =
@@ -259,7 +273,7 @@ public class GetSessionHistoryQueryHandlerTests
     public async Task Handle_WithNegativeOffset_ThrowsArgumentException()
     {
         // Arrange
-        var query = new GetSessionHistoryQuery(Offset: -1);
+        var query = new GetSessionHistoryQuery(Owner, Offset: -1);
 
         // Act & Assert
         var act =
@@ -280,10 +294,10 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, 1000, null, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, 1000, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
-        var query = new GetSessionHistoryQuery(Limit: 1000);
+        var query = new GetSessionHistoryQuery(Owner, Limit: 1000);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -304,10 +318,10 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, 0, 0, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, 0, 0, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
-        var query = new GetSessionHistoryQuery(Limit: 0, Offset: 0);
+        var query = new GetSessionHistoryQuery(Owner, Limit: 0, Offset: 0);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -332,10 +346,10 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, null, null, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GameSession> { session });
 
-        var query = new GetSessionHistoryQuery();
+        var query = new GetSessionHistoryQuery(Owner);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -364,7 +378,7 @@ public class GetSessionHistoryQueryHandlerTests
 
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, null, null, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GameSession> { session });
 
         const string scoreData =
@@ -379,7 +393,7 @@ public class GetSessionHistoryQueryHandlerTests
 
         // Act
         var result = await _handler.Handle(
-            new GetSessionHistoryQuery(), TestContext.Current.CancellationToken);
+            new GetSessionHistoryQuery(Owner), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().ContainSingle();
@@ -394,18 +408,59 @@ public class GetSessionHistoryQueryHandlerTests
         var session = new GameSessionBuilder().WithCompletedStatus().Build();
         _sessionRepositoryMock
             .Setup(r => r.FindHistoryAsync(
-                null, null, null, null, null, It.IsAny<CancellationToken>()))
+                Owner, null, null, null, null, null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GameSession> { session });
         // Provider default (ctor) resolves no scores.
 
         // Act
         var result = await _handler.Handle(
-            new GetSessionHistoryQuery(), TestContext.Current.CancellationToken);
+            new GetSessionHistoryQuery(Owner), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().ContainSingle();
         result[0].ScoringType.Should().BeNull();
         result[0].ScoreData.Should().BeNull();
     }
-}
 
+    // ──────────────────────────────────────────────────────────────────────────
+    // #5230 — le due cose che a questo livello SONO esprimibili.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "#5230: l'handler propaga OwnerUserId al repository")]
+    public async Task Handle_ForwardsOwnerUserId_ToTheRepository()
+    {
+        // Il proprietario di questo test è distinto da `Owner`, così un handler che passasse
+        // una costante o il valore sbagliato non potrebbe superare la Verify sotto.
+        var owner = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        var query = new GetSessionHistoryQuery(owner, GameId: gameId, Limit: 7, Offset: 3);
+
+        _sessionRepositoryMock
+            .Setup(r => r.FindHistoryAsync(owner, gameId, null, null, 7, 3, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GameSession>());
+
+        await _handler.Handle(query, TestContext.Current.CancellationToken);
+
+        _sessionRepositoryMock.Verify(
+            r => r.FindHistoryAsync(owner, gameId, null, null, 7, 3, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "#5230: OwnerUserId vuoto viene rifiutato e il repository non viene toccato")]
+    public async Task Handle_WithEmptyOwner_Throws_AndDoesNotQuery()
+    {
+        var query = new GetSessionHistoryQuery(Guid.Empty);
+
+        var act = () => _handler.Handle(query, TestContext.Current.CancellationToken);
+        var exception = (await act.Should().ThrowAsync<ArgumentException>()).Which;
+
+        exception.Message.Should().Contain("OwnerUserId");
+
+        // L'asserzione che conta: non basta che lanci, deve lanciare PRIMA di interrogare —
+        // un Guid.Empty che arrivasse al repository equivarrebbe a non filtrare.
+        _sessionRepositoryMock.Verify(
+            r => r.FindHistoryAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<DateTime?>(), It.IsAny<DateTime?>(),
+                It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+}

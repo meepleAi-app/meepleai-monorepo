@@ -19,6 +19,17 @@ public class GetActiveSessionsByGameQueryHandlerTests
     private readonly Mock<IGameSessionRepository> _sessionRepositoryMock;
     private readonly GetActiveSessionsByGameQueryHandler _handler;
 
+    /// <summary>
+    /// #5230: il proprietario di cui la query chiede le sessioni.
+    ///
+    /// <para>⚠️ Questi test montano un <c>Mock&lt;IGameSessionRepository&gt;</c>, quindi qui si
+    /// può verificare che l'handler <b>propaghi</b> questo id al repository — mai che il
+    /// repository filtri davvero: un mock restituisce ciò che gli si dice. La guardia contro
+    /// il difetto di #5230 è in <c>Integration/GameManagement/SessionListReadsOwnerScopeTests</c>,
+    /// che passa dall'HTTP e gira contro il database.</para>
+    /// </summary>
+    private static readonly Guid Owner = Guid.NewGuid();
+
     public GetActiveSessionsByGameQueryHandlerTests()
     {
         _sessionRepositoryMock = new Mock<IGameSessionRepository>();
@@ -35,10 +46,10 @@ public class GetActiveSessionsByGameQueryHandlerTests
             CreateActiveSession(gameId),
             CreateActiveSession(gameId)
         };
-        var query = new GetActiveSessionsByGameQuery(gameId);
+        var query = new GetActiveSessionsByGameQuery(Owner, gameId);
 
         _sessionRepositoryMock
-            .Setup(r => r.FindActiveByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindActiveByGameIdAsync(Owner, gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
         // Act
@@ -55,10 +66,10 @@ public class GetActiveSessionsByGameQueryHandlerTests
     {
         // Arrange
         var gameId = Guid.NewGuid();
-        var query = new GetActiveSessionsByGameQuery(gameId);
+        var query = new GetActiveSessionsByGameQuery(Owner, gameId);
 
         _sessionRepositoryMock
-            .Setup(r => r.FindActiveByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindActiveByGameIdAsync(Owner, gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GameSession>());
 
         // Act
@@ -87,10 +98,10 @@ public class GetActiveSessionsByGameQueryHandlerTests
         );
 
         var sessions = new List<GameSession> { session };
-        var query = new GetActiveSessionsByGameQuery(gameId);
+        var query = new GetActiveSessionsByGameQuery(Owner, gameId);
 
         _sessionRepositoryMock
-            .Setup(r => r.FindActiveByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindActiveByGameIdAsync(Owner, gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessions);
 
         // Act
@@ -109,19 +120,19 @@ public class GetActiveSessionsByGameQueryHandlerTests
     {
         // Arrange
         var gameId = Guid.NewGuid();
-        var query = new GetActiveSessionsByGameQuery(gameId);
+        var query = new GetActiveSessionsByGameQuery(Owner, gameId);
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
 
         _sessionRepositoryMock
-            .Setup(r => r.FindActiveByGameIdAsync(gameId, token))
+            .Setup(r => r.FindActiveByGameIdAsync(Owner, gameId, token))
             .ReturnsAsync(new List<GameSession>());
 
         // Act
         await _handler.Handle(query, token);
 
         // Assert
-        _sessionRepositoryMock.Verify(r => r.FindActiveByGameIdAsync(gameId, token), Times.Once);
+        _sessionRepositoryMock.Verify(r => r.FindActiveByGameIdAsync(Owner, gameId, token), Times.Once);
     }
 
     [Fact]
@@ -131,10 +142,10 @@ public class GetActiveSessionsByGameQueryHandlerTests
         var gameId1 = Guid.NewGuid();
         var gameId2 = Guid.NewGuid();
         var session1 = CreateActiveSession(gameId1);
-        var query = new GetActiveSessionsByGameQuery(gameId1);
+        var query = new GetActiveSessionsByGameQuery(Owner, gameId1);
 
         _sessionRepositoryMock
-            .Setup(r => r.FindActiveByGameIdAsync(gameId1, It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindActiveByGameIdAsync(Owner, gameId1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<GameSession> { session1 });
 
         // Act
@@ -144,6 +155,44 @@ public class GetActiveSessionsByGameQueryHandlerTests
         result.Should().NotBeNull();
         result.Should().ContainSingle();
         result[0].GameId.Should().Be(gameId1);
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // #5230 — le due cose che a questo livello SONO esprimibili.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "#5230: l'handler propaga OwnerUserId e GameId al repository, senza scambiarli")]
+    public async Task Handle_ForwardsOwnerUserId_ToTheRepository()
+    {
+        // Due Guid adiacenti: un handler che li scambiasse compilerebbe. Proprietario e gioco
+        // sono distinti fra loro e da `Owner`, così la Verify sotto coglie anche lo scambio.
+        var owner = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        var query = new GetActiveSessionsByGameQuery(OwnerUserId: owner, GameId: gameId);
+
+        _sessionRepositoryMock
+            .Setup(r => r.FindActiveByGameIdAsync(owner, gameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<GameSession>());
+
+        await _handler.Handle(query, TestContext.Current.CancellationToken);
+
+        _sessionRepositoryMock.Verify(
+            r => r.FindActiveByGameIdAsync(owner, gameId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact(DisplayName = "#5230: OwnerUserId vuoto viene rifiutato e il repository non viene toccato")]
+    public async Task Handle_WithEmptyOwner_Throws_AndDoesNotQuery()
+    {
+        var query = new GetActiveSessionsByGameQuery(Guid.Empty, Guid.NewGuid());
+
+        var act = () => _handler.Handle(query, TestContext.Current.CancellationToken);
+        var exception = (await act.Should().ThrowAsync<ArgumentException>()).Which;
+
+        exception.Message.Should().Contain("OwnerUserId");
+
+        _sessionRepositoryMock.Verify(
+            r => r.FindActiveByGameIdAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     private static GameSession CreateActiveSession(Guid gameId)

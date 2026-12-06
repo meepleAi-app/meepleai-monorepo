@@ -304,6 +304,10 @@ internal static class AiEndpoints
                     ct).ConfigureAwait(false);
                 return;
             }
+
+            // #4389: il registro porta la domanda della risposta tagliata. Il client la manda vuota, e
+            // una riga con la domanda vuota non direbbe a cosa risponde il testo che registra.
+            streamContext.Query = continuation.Grant.OriginalQuery;
         }
 
         var responseStyle = continuation is not null ? "continuation" : req.responseStyle;
@@ -371,7 +375,10 @@ internal static class AiEndpoints
                 streamContext.Language = completeData.Language;
 
                 // CHAT-02: Start follow-up generation in parallel (fire-and-forget)
-                if (generateFollowUps && followUpTask == null)
+                // #4389: non per una continuazione. Sarebbe una chiamata al modello in più, fuori dalla
+                // quota che la continuazione non consuma, con un prompt senza la domanda (il client la
+                // manda vuota); e nessuna delle due viste della chat legge quell'evento dopo «Continua».
+                if (generateFollowUps && followUpTask == null && continuation is null)
                 {
                     var answer = streamContext.AnswerBuilder.ToString();
                     followUpTask = StartFollowUpGenerationAsync(req.gameId, req.query, answer, streamContext.Snippets, mediator, logger, ct);
@@ -414,7 +421,7 @@ internal static class AiEndpoints
             UserId: session.Principal!.Subject.Id.ToString(),
             GameId: req.gameId,
             Endpoint: "qa-stream",
-            Query: req.query,
+            Query: streamContext.Query ?? req.query, // #4389: per una continuazione, la domanda originale
             ResponseSnippet: answer?.Length > 500 ? answer.Substring(0, 500) : answer,
             LatencyMs: latencyMs,
             TokenCount: streamContext.TotalTokens,
@@ -883,6 +890,8 @@ internal static class AiEndpoints
 
     private sealed class QaStreamContext
     {
+        /// <summary>#4389: la domanda da registrare quando non è quella della richiesta (una continuazione).</summary>
+        public string? Query { get; set; }
         public StringBuilder AnswerBuilder { get; } = new();
         public int TotalTokens { get; set; }
         public double? Confidence { get; set; }

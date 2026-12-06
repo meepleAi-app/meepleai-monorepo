@@ -23,6 +23,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using StackExchange.Redis;
 using Xunit;
+using FollowUpQuestionsDto = Api.BoundedContexts.KnowledgeBase.Application.Queries.FollowUpQuestionsDto;
 
 namespace Api.Tests.Integration.KnowledgeBase;
 
@@ -96,6 +97,7 @@ public sealed class ContinuationTokenEndpointTests
     private const int Token = (int)StreamingEventType.Token;
     private const int Complete = (int)StreamingEventType.Complete;
     private const int ContinuationAvailable = (int)StreamingEventType.ContinuationAvailable;
+    private const int FollowUpQuestions = (int)StreamingEventType.FollowUpQuestions;
 
     private const string Question = "How many cards does each player draw at setup?";
     private const string FirstHalf = "Each player draws";
@@ -343,6 +345,54 @@ public sealed class ContinuationTokenEndpointTests
         TheContinuationWasRefused(await AskAsync(string.Empty, continuationToken: token));
     }
 
+    // ─── Ciò che la continuazione non rifà ──────────────────────────────────────
+
+    /// <summary>
+    /// #4389: una continuazione non chiede al modello domande di approfondimento. Sarebbe una chiamata
+    /// in più, fuori dalla quota che la continuazione non consuma, con un prompt senza la domanda (il
+    /// client la manda vuota); e nessuna delle due viste della chat legge quell'evento dopo «Continua».
+    /// La risposta tagliata, con gli approfondimenti chiesti, li riceve: è il controllo che il test
+    /// li vedrebbe.
+    /// </summary>
+    [Fact]
+    public async Task AContinuation_AsksTheModelForNoFollowUpQuestions()
+    {
+        _hostFixture.Llm.AnswersFollowUpsWith("What happens when the deck runs out?");
+        _hostFixture.Llm.Then(AnswerEndingWith("length", "Each player", " draws"));
+        var first = await AskAsync(Question, generateFollowUps: true);
+        TypesOf(first).Should().Contain(FollowUpQuestions, "with follow-ups asked, an answer gets them");
+        _hostFixture.Llm.JsonPrompts.Should().ContainSingle()
+            .Which.Should().Contain($"User's Question: {Question}");
+        var token = first.Single(e => TypeOf(e) == ContinuationAvailable)
+            .GetProperty("data").GetProperty("continuationToken").GetString();
+
+        _hostFixture.Llm.Then(Answer(" five cards."));
+        var continued = await AskAsync(string.Empty, continuationToken: token, generateFollowUps: true);
+
+        TypesOf(continued).Should().Contain(Complete).And.NotContain(FollowUpQuestions,
+            "the second half of an answer gets no follow-ups of its own");
+        _hostFixture.Llm.JsonPrompts.Should().HaveCount(1,
+            "the continuation asks the model for its second half, and for nothing else");
+    }
+
+    /// <summary>
+    /// #4389: nel registro delle richieste una continuazione porta la domanda della risposta tagliata,
+    /// letta dal gettone. Il client la manda vuota, e una riga con la domanda vuota non dice a cosa
+    /// rispondeva il testo che registra.
+    /// </summary>
+    [Fact]
+    public async Task AContinuation_IsLoggedWithTheOriginalQuestion()
+    {
+        var token = await TruncatedAnswerTokenAsync();
+        _hostFixture.Llm.Then(Answer(" five cards."));
+
+        TypesOf(await AskAsync(string.Empty, continuationToken: token)).Should().NotContain(Error);
+
+        var logged = await TheLoggedQuestionsAsync(expected: 2);
+        logged.Should().Equal([Question, Question],
+            "the truncated answer and its continuation answer the same question");
+    }
+
     // ─── Supporto ───────────────────────────────────────────────────────────────
 
     /// <summary>Una domanda la cui risposta il modello taglia per lunghezza: il gettone che riceve.</summary>
@@ -393,6 +443,34 @@ public sealed class ContinuationTokenEndpointTests
         await db.TextChunks.Where(c => c.GameId == _gameId).ExecuteDeleteAsync(Ct);
     }
 
+    /// <summary>
+    /// Le domande delle richieste che la rotta ha registrato per l'utente, in ordine. La rotta registra
+    /// dopo aver chiuso lo stream: si aspetta che le righe ci siano tutte.
+    /// </summary>
+    private async Task<List<string?>> TheLoggedQuestionsAsync(int expected)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            using (var scope = _hostFixture.Factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+                var rows = await db.AiRequestLogs
+                    .Where(l => l.UserId == _userId && l.Endpoint == "qa-stream")
+                    .OrderBy(l => l.CreatedAt)
+                    .Select(l => l.Query)
+                    .ToListAsync(Ct);
+                if (rows.Count >= expected)
+                {
+                    return rows;
+                }
+            }
+
+            DateTime.UtcNow.Should().BeBefore(deadline, "the route logs every request when it is done with it");
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+        }
+    }
+
     private static async Task<Guid> OwnedGameAsync(MeepleAiDbContext db, Guid ownerId, string title)
     {
         var gameId = await TestSessionHelper.SeedSharedGameAsync(db, title);
@@ -425,7 +503,8 @@ public sealed class ContinuationTokenEndpointTests
         return strangerToken;
     }
 
-    private static HttpRequestMessage Request(string query, string? continuationToken, string sessionToken, Guid gameId)
+    private static HttpRequestMessage Request(
+        string query, string? continuationToken, string sessionToken, Guid gameId, bool generateFollowUps = false)
     {
         var payload = new Dictionary<string, object?>
         {
@@ -434,14 +513,21 @@ public sealed class ContinuationTokenEndpointTests
         };
         if (continuationToken is not null) payload["continuationToken"] = continuationToken;
         return TestSessionHelper.CreateAuthenticatedRequest(
-            HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", sessionToken, payload);
+            HttpMethod.Post,
+            $"/api/v1/agents/qa/stream?generateFollowUps={(generateFollowUps ? "true" : "false")}",
+            sessionToken,
+            payload);
     }
 
     private async Task<List<JsonElement>> AskAsync(
-        string query, string? continuationToken = null, string? sessionToken = null, Guid? gameId = null)
+        string query,
+        string? continuationToken = null,
+        string? sessionToken = null,
+        Guid? gameId = null,
+        bool generateFollowUps = false)
     {
         var response = await _client.SendAsync(
-            Request(query, continuationToken, sessionToken ?? _token, gameId ?? _gameId), Ct);
+            Request(query, continuationToken, sessionToken ?? _token, gameId ?? _gameId, generateFollowUps), Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
 
@@ -486,18 +572,24 @@ public sealed class ContinuationTokenEndpointTests
 /// <summary>
 /// Un modello a turni: ogni risposta della pipeline consuma il turno successivo del copione, e ogni
 /// richiesta resta registrata. Senza turni risponde «Five cards.». Un turno può restare appeso
-/// finché il client non se ne va.
+/// finché il client non se ne va. Le richieste JSON — quelle del generatore delle domande di
+/// approfondimento — restano registrate anche loro, e rispondono con le domande scelte dal test.
 /// </summary>
 internal sealed class TurnScriptedLlmService : ILlmService
 {
     private readonly ConcurrentQueue<Func<CancellationToken, IAsyncEnumerable<StreamChunk>>> _turns = new();
     private readonly ConcurrentQueue<LlmAnswerRequest> _requests = new();
+    private readonly ConcurrentQueue<string> _jsonPrompts = new();
     private TaskCompletionSource _hanging = NewSignal();
     private int _calls;
+    private volatile IReadOnlyList<string>? _followUps;
 
     public int Calls => Volatile.Read(ref _calls);
 
     public IReadOnlyList<LlmAnswerRequest> Requests => _requests.ToList();
+
+    /// <summary>#4389: i prompt utente delle richieste JSON, in ordine.</summary>
+    public IReadOnlyList<string> JsonPrompts => _jsonPrompts.ToList();
 
     /// <summary>Completato quando un turno appeso è cominciato: la richiesta è arrivata al modello.</summary>
     public Task Hanging => _hanging.Task;
@@ -506,9 +598,14 @@ internal sealed class TurnScriptedLlmService : ILlmService
     {
         _turns.Clear();
         _requests.Clear();
+        _jsonPrompts.Clear();
+        _followUps = null;
         _hanging = NewSignal();
         Interlocked.Exchange(ref _calls, 0);
     }
+
+    /// <summary>Le domande di approfondimento che il modello restituisce da qui alla fine del test.</summary>
+    public void AnswersFollowUpsWith(params string[] questions) => _followUps = questions;
 
     public void Then(params StreamChunk[] chunks) => Then((IReadOnlyList<StreamChunk>)chunks);
 
@@ -556,7 +653,12 @@ internal sealed class TurnScriptedLlmService : ILlmService
     public Task<T?> GenerateJsonAsync<T>(
         string systemPrompt, string userPrompt, RequestSource source = RequestSource.Manual, CancellationToken ct = default)
         where T : class
-        => Task.FromResult<T?>(null);
+    {
+        _jsonPrompts.Enqueue(userPrompt);
+        return _followUps is { } questions && typeof(T) == typeof(FollowUpQuestionsDto)
+            ? Task.FromResult((T?)(object)new FollowUpQuestionsDto { Questions = questions.ToList() })
+            : Task.FromResult<T?>(null);
+    }
 
     public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
         IReadOnlyList<LlmMessage> messages, RequestSource source = RequestSource.Manual, CancellationToken ct = default)

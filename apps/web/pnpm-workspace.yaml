@@ -24,7 +24,11 @@ overrides:
   # GHSA-cg2g-xh64-v4q7 (critical) e GHSA-mrv2-3pqr-j5jr (high), patchate in 3.4.17 (#4629). Entra anche da
   # `@monaco-editor/react > monaco-editor`, dove il lockfile aveva 3.4.16: a '>=3.4.9' l'override era gia'
   # soddisfatto, quindi un reinstall non alzava niente (stessa forma di `sharp` qui sotto).
-  dompurify: '>=3.4.17'
+  # Poi a 3.5.0 (#5235): GHSA-hrxw-jjj6-2g2j (high, bypass di SAFE_FOR_TEMPLATES), vulnerabile < 3.5.0. Alzare
+  # solo la dipendenza diretta in package.json non basta: la dipendenza dichiarata da `monaco-editor` segue
+  # questo vincolo. Non lo segue il DOMPurify che Monaco esegue: monaco-editor ne include una copia sua
+  # (`esm/vs/base/browser/domSanitize.js`, 3.1.7), e `@monaco-editor/react` carica Monaco dalla CDN.
+  dompurify: '>=3.5.0'
   flatted: '>=3.4.2'
   glob: '>=10.5.0'
   handlebars: '>=4.7.9'
@@ -68,4 +72,11 @@ overrides:
   serialize-javascript: '>=7.0.3'
   rollup: '>=4.59.0'
   basic-ftp: '>=5.2.0'
-  '@microsoft/signalr>ws': '>=7.5.11'
+  # GHSA-37g9-w4hg-h9qr (high, #5235): DoS per esaurimento di memoria, patchato in 8.23.0 e in 7.5.14.
+  # In produzione entra da `@microsoft/signalr`, che chiede `^7.5.10` e da #2428 (GHSA-96hv-2xvq-fx4p) gira
+  # gia' su 8.x per l'override `'@microsoft/signalr>ws': '>=7.5.11'`. Quella voce e' stata tolta: un
+  # override con il genitore vince su quello generico, quindi tenerla lasciava la copia di SignalR a 8.21.3.
+  # Il vincolo e' generico perche' anche la 7.x e' nel range (< 7.5.14): porta a 8.x le copie 7.x di
+  # sviluppo (`lighthouse`, che non importa `ws`, e `webpack-bundle-analyzer`, che usa solo
+  # `WebSocket.Server`/`clients`/`send`), come fanno `glob` e `picomatch` qui sopra.
+  ws: '>=8.23.0'

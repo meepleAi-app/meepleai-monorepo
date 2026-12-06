@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SystemConfiguration.Application.DTOs;
+using Api.BoundedContexts.SystemConfiguration.Application.Queries.Tier;
 using Api.Infrastructure;
 using Api.SharedKernel.Services;
 using MediatR;
@@ -52,6 +53,9 @@ internal class UpdateTierDefinitionCommandHandler
         // #4212: TierEnforcementService caches a plan for five minutes. Without the eviction an
         // admin edit would reach the limits it governs up to five minutes later.
         _cache.Remove(TierEnforcementService.TierDefinitionCacheKey(tier.Name));
+
+        // #4387: anche la risposta della rotta pubblica, che /pricing mostra, è in cache per un minuto.
+        _cache.Remove(GetPublicTierLimitsQueryHandler.CacheKey);
 
         return TierDefinitionDto.FromEntity(tier);
     }

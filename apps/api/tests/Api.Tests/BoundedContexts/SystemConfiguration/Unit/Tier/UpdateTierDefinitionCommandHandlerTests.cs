@@ -1,5 +1,6 @@
 using Api.BoundedContexts.SystemConfiguration.Application.Commands.Tier;
 using Api.BoundedContexts.SystemConfiguration.Application.DTOs;
+using Api.BoundedContexts.SystemConfiguration.Application.Queries.Tier;
 using Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 using Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects;
 using Api.Tests.Constants;
@@ -205,5 +206,25 @@ public sealed class UpdateTierDefinitionCommandHandlerTests : IDisposable
             TestContext.Current.CancellationToken);
 
         _cache.TryGetValue(key, out _).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// #4387: la rotta pubblica dei piani tiene la risposta in cache per un minuto
+    /// (<c>GetPublicTierLimitsQueryHandler</c>). Senza questa rimozione, un limite cambiato
+    /// dall'admin arriverebbe su /pricing fino a un minuto dopo.
+    /// </summary>
+    [Fact]
+    public async Task Handle_EvictsThePublicTierLimits()
+    {
+        var tier = TierDefinition.Create("free", "Free", TierLimits.FreeTier, "free");
+        _db.TierDefinitions.Add(tier);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _cache.Set(GetPublicTierLimitsQueryHandler.CacheKey, (IReadOnlyList<PublicTierLimitsDto>)[]);
+
+        await _handler.Handle(
+            new UpdateTierDefinitionCommand("free", null, TierLimitsDto.FromValueObject(TierLimits.PremiumTier), null, null),
+            TestContext.Current.CancellationToken);
+
+        _cache.TryGetValue(GetPublicTierLimitsQueryHandler.CacheKey, out _).Should().BeFalse();
     }
 }

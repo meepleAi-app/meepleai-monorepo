@@ -221,9 +221,13 @@ describe('ChatMobile — salva la risposta dell’assistente (#4838)', () => {
 
     await ask(user);
 
-    const bubble = await screen.findByText(/Cinque carte\./);
+    // #4202: la risposta è resa in Markdown, quindi la risposta e l'avviso sono due paragrafi della
+    // stessa bolla: l'avviso si cerca nella bolla, non nel paragrafo della risposta.
+    const bubble = (await screen.findByText(/Cinque carte\./)).closest<HTMLElement>(
+      '[data-testid="message-assistant"]'
+    );
     await waitFor(() => expect(bubble).toHaveTextContent(ANSWER_NOT_SAVED_MESSAGE));
-    expect(bubble.closest('[data-testid="message-assistant"]')).toHaveClass('justify-start');
+    expect(bubble).toHaveClass('justify-start');
     expect(screen.queryByText('Errore nella generazione della risposta')).not.toBeInTheDocument();
   });
 

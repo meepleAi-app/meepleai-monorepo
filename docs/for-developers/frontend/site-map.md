@@ -2875,7 +2875,7 @@ _Route-group: `(chat)` · 4 pagine_
 - **Percorso invio messaggio MOBILE**: priorità DIVERSA — `agentId` → `sendViaSSE` PRIMA; poi `thread.gameId` → `qaStream` RAG; altrimenti REST; nessun welcome-message; input disabled durante streaming — `apps/web/src/components/chat-unified/ChatMobile.tsx`
 - **Empty / stream-error mobile**: empty ("Inizia la conversazione…") se `messages.length===0 && !isStreaming`; banner stream-error se `streamState.error` settato — `apps/web/src/components/chat-unified/ChatMobile.tsx`
 - **QuickPromptChips (mobile)**: mostrato quando `!streamState.isStreaming && activeFollowUps.length>0` — `apps/web/src/components/chat-unified/ChatMobile.tsx`
-- **MessageBubble stato (mobile)**: styling user vs assistant; errore se `message.isError`; `InlineCitationText` se inlineCitations; `CitationBlock` se snippets; `ContinueButton` se continuationToken — `apps/web/src/components/chat-unified/ChatMobile.tsx`
+- **MessageBubble stato (mobile)**: styling user vs assistant; errore se `message.isError`; risposta dell'assistente in Markdown (`AssistantMarkdown`), testo dell'utente letterale (#4202); `CitationBlock` con tutte le fonti se snippets; `ContinueButton` se continuationToken — `apps/web/src/components/chat-unified/ChatMobile.tsx`
 - **Streaming UI (mobile)**: `StreamingBubble` se `isStreaming && currentAnswer`; `StreamingLoadingDots` se `isStreaming && !currentAnswer && statusMessage`; send-button con spinner se `isStreaming` — `apps/web/src/components/chat-unified/ChatMobile.tsx`
 
 ##### `/chat/new`

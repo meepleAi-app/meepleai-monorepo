@@ -14,7 +14,7 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 
 import {
@@ -395,5 +395,122 @@ describe('ChatMessageList — typing indicator on assistant placeholder', () => 
     ];
     render(<ChatMessageList {...defaultProps} messages={messages} isSending={false} />);
     expect(screen.queryByTestId('chat-typing-indicator')).toBeNull();
+  });
+});
+
+// ── Tests: la risposta dell'assistente (#4202) ────────────────────────────────
+
+/** Il testo che si legge in `el`: senza il CSS dei `<style>` (l'avatar dell'assistente ne ha uno). */
+function visibleText(el: HTMLElement): string {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('style').forEach(style => style.remove());
+  return copy.textContent ?? '';
+}
+
+/** Quante volte `phrase` compare nel testo di `el`. */
+function occurrences(el: HTMLElement, phrase: string): number {
+  return visibleText(el).split(phrase).length - 1;
+}
+
+describe('ChatMessageList — la risposta dell assistente, una volta e in Markdown (#4202)', () => {
+  const ANSWER =
+    '**Risposta:** 4 piastrelle per espositore.\n\nPer ogni casella occupata si pesca dal sacchetto.';
+
+  const SNIPPETS = [
+    {
+      text: 'Ogni espositore riceve 4 piastrelle.',
+      source: 'PDF:pdf-1',
+      page: 3,
+      line: 0,
+      score: 0.9,
+    },
+    { text: 'Si pesca dal sacchetto.', source: 'PDF:pdf-1', page: 5, line: 0, score: 0.8 },
+  ];
+
+  /**
+   * La risposta come la lasciava ChatThreadView fino a #4202: con le citazioni inline dell'evento SSE.
+   * Gli offset tagliano le parole a metà («Pe|r», «casell|a»), come quelli del matcher del backend.
+   */
+  function answerWithInlineCitations(content: string): ChatMessageItem {
+    return {
+      id: '22222222-2222-4222-8222-222222222222',
+      role: 'assistant',
+      content,
+      snippets: SNIPPETS,
+      inlineCitations: [
+        {
+          startOffset: Math.max(0, content.indexOf('Per ogni') + 2),
+          endOffset: Math.max(1, content.indexOf('occupata') - 2),
+          snippetIndex: 0,
+          pageNumber: 3,
+          pdfDocumentId: 'pdf-1',
+          confidence: 0.9,
+        },
+      ],
+    } as ChatMessageItem;
+  }
+
+  function renderAnswer(content: string): HTMLElement {
+    render(
+      <ChatMessageList
+        {...defaultProps}
+        messages={[
+          { id: 'u-1', role: 'user', content: 'Quante piastrelle?' },
+          answerWithInlineCitations(content),
+        ]}
+      />
+    );
+    return screen.getByTestId('message-assistant');
+  }
+
+  it('una risposta con citazioni inline compare una volta sola', () => {
+    const answer = renderAnswer(ANSWER);
+
+    // Non `getAllByText` sulla frase: l'evidenziatore la spezzava in più span, e il conteggio
+    // sarebbe stato 1 anche con la risposta ripetuta.
+    expect(occurrences(answer, 'piastrelle per espositore')).toBe(1);
+    expect(occurrences(answer, 'si pesca dal sacchetto')).toBe(1);
+  });
+
+  it('rende il Markdown della risposta anche quando ha citazioni inline', () => {
+    const answer = renderAnswer(ANSWER);
+
+    expect(answer.querySelector('strong')).toHaveTextContent('Risposta:');
+    expect(visibleText(answer)).not.toContain('**');
+  });
+
+  it("un'immagine Markdown nella risposta non diventa un <img>: resta il suo testo alternativo", () => {
+    const answer = renderAnswer(
+      'Vedi ![schema del mercato](https://evil.example/x.png?q=segreto) qui.'
+    );
+
+    expect(answer.querySelector('img')).toBeNull();
+    expect(answer).toHaveTextContent('schema del mercato');
+    expect(visibleText(answer)).not.toContain('evil.example');
+  });
+
+  it('nessun evidenziatore nel testo: tutte le fonti stanno nei chip, con pagina e link al PDF', () => {
+    const answer = renderAnswer(ANSWER);
+
+    expect(answer.querySelector('[data-testid^="citation-highlight-"]')).toBeNull();
+    expect(within(answer).getByTestId('citation-chip-0')).toHaveTextContent('Pagina 3');
+    expect(within(answer).getByTestId('citation-chip-1')).toHaveTextContent('Pagina 5');
+    expect(within(answer).getByTestId('citation-pdf-link-0')).toHaveAttribute(
+      'href',
+      expect.stringContaining('pdf-1')
+    );
+  });
+
+  it("il messaggio dell'utente resta testo letterale", () => {
+    render(
+      <ChatMessageList
+        {...defaultProps}
+        messages={[{ id: 'u-1', role: 'user', content: 'posso **pescare** due volte?' }]}
+      />
+    );
+    const question = screen.getByTestId('message-user');
+
+    expect(question).toHaveTextContent('posso **pescare** due volte?');
+    expect(question.querySelector('strong')).toBeNull();
   });
 });

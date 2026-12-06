@@ -52,9 +52,12 @@ async function loginAsUser(page: Page, userType: 'user' | 'editor' | 'admin' = '
   await page.click('[data-testid="login-submit"]');
 
   // Wait for dashboard/library navigation
-  await page.waitForURL(url => url.pathname.includes('/library') || url.pathname.includes('/dashboard'), {
-    timeout: 10000
-  });
+  await page.waitForURL(
+    url => url.pathname.includes('/library') || url.pathname.includes('/dashboard'),
+    {
+      timeout: 10000,
+    }
+  );
 }
 
 /**
@@ -98,8 +101,9 @@ async function sendMessage(page: Page, message: string, waitHelper: WaitHelper) 
 
   // Set up SSE listener BEFORE clicking send
   const ssePromise = page.waitForResponse(
-    response => response.url().includes('/agent/chat') &&
-                response.headers()['content-type']?.includes('text/event-stream') === true,
+    response =>
+      response.url().includes('/agent/chat') &&
+      response.headers()['content-type']?.includes('text/event-stream') === true,
     { timeout: 15000 }
   );
 
@@ -112,22 +116,25 @@ async function sendMessage(page: Page, message: string, waitHelper: WaitHelper) 
   // Wait for streaming to complete (typing indicator disappears)
   await waitHelper.waitForStreamingComplete({
     endpoint: '/agent/chat',
-    timeout: 15000
+    timeout: 15000,
   });
 
   // Wait for message to appear in chat
   await expect(page.locator('[data-testid="agent-message"]').last()).toBeVisible({
-    timeout: 5000
+    timeout: 5000,
   });
 }
 
 /**
  * Wait for agent response with confidence validation
  */
-async function waitForAgentResponse(page: Page, options: {
-  minConfidence?: number;
-  timeout?: number;
-} = {}) {
+async function waitForAgentResponse(
+  page: Page,
+  options: {
+    minConfidence?: number;
+    timeout?: number;
+  } = {}
+) {
   const { minConfidence = 0.7, timeout = 15000 } = options;
 
   // Wait for agent message to appear
@@ -151,9 +158,10 @@ async function waitForAgentResponse(page: Page, options: {
 // ========================================
 
 test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
-
   test.describe('E2E-AGT-001: First-Time Agent Launch', () => {
-    test('User launches agent, configures, asks question, verifies response and citations', async ({ page }) => {
+    test('User launches agent, configures, asks question, verifies response and citations', async ({
+      page,
+    }) => {
       const waitHelper = new WaitHelper(page);
 
       // Setup console error listener before test actions
@@ -174,7 +182,7 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       // Step 3: Launch agent with configuration
       await launchAgent(page, {
         typology: 'Rules Expert',
-        model: 'GPT-4o-mini'
+        model: 'GPT-4o-mini',
       });
 
       // Step 4: Send question
@@ -185,9 +193,10 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       const response = await waitForAgentResponse(page, { minConfidence: 0.7 });
       await expect(response).toContainText(/setup|set up|setting up/i);
 
-      // Step 6: Verify citations are present
-      const citationBadge = page.locator('[data-testid="citation-badge"]');
-      await expect(citationBadge).toBeVisible({ timeout: 5000 });
+      // Step 6 looked for `citation-badge`, which only CitationExpander declared: the badge of a
+      // `[cite:…]` marker. No producer emits those markers, and #4202 (D2) removed the component; the
+      // sources of an answer are the CitationBlock chips. Not repointed at them: the flow above
+      // (`/agent/chat`, `agent-message`) has no counterpart in the app, so this spec cannot pass anyway.
 
       // Step 7: Verify no console errors
       expect(consoleErrors).toHaveLength(0);
@@ -195,7 +204,9 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
   });
 
   test.describe('E2E-AGT-002: Returning User (Skip Config)', () => {
-    test('User with existing config clicks Ask Agent, chat opens directly without modal', async ({ page }) => {
+    test('User with existing config clicks Ask Agent, chat opens directly without modal', async ({
+      page,
+    }) => {
       const waitHelper = new WaitHelper(page);
 
       // Step 1: Login and launch agent once (creates config)
@@ -203,7 +214,7 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       await page.goto('/library');
       await launchAgent(page, {
         typology: 'Rules Expert',
-        model: 'GPT-4o-mini'
+        model: 'GPT-4o-mini',
       });
 
       // Step 2: Close chat sidebar
@@ -239,8 +250,8 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
           body: JSON.stringify({
             tokenUsage: 95000,
             tokenLimit: 100000,
-            percentageUsed: 95
-          })
+            percentageUsed: 95,
+          }),
         });
       });
 
@@ -248,7 +259,7 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       await page.goto('/library');
       await launchAgent(page, {
         typology: 'Rules Expert',
-        model: 'GPT-4o-mini' // Attempt premium model
+        model: 'GPT-4o-mini', // Attempt premium model
       });
 
       // Step 4: Verify warning message appears
@@ -268,7 +279,10 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
   });
 
   test.describe('E2E-AGT-004: Admin Approval Workflow', () => {
-    test('Editor proposes typology, admin approves, user sees new typology in dropdown', async ({ page, context }) => {
+    test('Editor proposes typology, admin approves, user sees new typology in dropdown', async ({
+      page,
+      context,
+    }) => {
       // Step 1: Login as Editor
       await loginAsUser(page, 'editor');
 
@@ -279,7 +293,10 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       // Step 3: Propose new typology
       await page.locator('[data-testid="propose-typology-button"]').click();
       await page.fill('[data-testid="typology-name-input"]', 'Strategy Expert');
-      await page.fill('[data-testid="typology-description-input"]', 'Expert in game strategy and tactics');
+      await page.fill(
+        '[data-testid="typology-description-input"]',
+        'Expert in game strategy and tactics'
+      );
       await page.locator('[data-testid="submit-proposal-button"]').click();
 
       // Step 4: Verify proposal submitted
@@ -298,7 +315,9 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       await proposalRow.locator('[data-testid="approve-button"]').click();
 
       // Step 8: Verify approval success
-      await expect(adminPage.locator('[data-testid="approval-success"]')).toBeVisible({ timeout: 5000 });
+      await expect(adminPage.locator('[data-testid="approval-success"]')).toBeVisible({
+        timeout: 5000,
+      });
 
       // Step 9: Switch back to regular user
       const userPage = await context.newPage();
@@ -311,7 +330,7 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
       // Step 11: Verify new typology appears in dropdown
       const typologySelect = userPage.locator('[data-testid="typology-select"]');
       await expect(typologySelect.locator('option:has-text("Strategy Expert")')).toBeVisible({
-        timeout: 5000
+        timeout: 5000,
       });
 
       // Cleanup
@@ -337,7 +356,7 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
         'How many players can play?',
         'What is the recommended age?',
         'How long does a typical game last?',
-        'Are there any expansions?'
+        'Are there any expansions?',
       ];
 
       for (let i = 0; i < messages.length; i++) {
@@ -406,7 +425,7 @@ test.describe('Agent RAG Flow - E2E Tests (AGT-017)', () => {
 
   test.describe('Mobile Viewport Tests', () => {
     test.use({
-      viewport: { width: 375, height: 667 } // iPhone SE
+      viewport: { width: 375, height: 667 }, // iPhone SE
     });
 
     test('Agent chat opens as bottom sheet on mobile', async ({ page }) => {

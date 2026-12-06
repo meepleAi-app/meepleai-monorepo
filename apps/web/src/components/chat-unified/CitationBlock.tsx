@@ -18,14 +18,20 @@ interface SnippetData {
 
 interface CitationBlockProps {
   snippets: SnippetData[];
-  excludeIndices: Set<number>;
+  /**
+   * Snippets not to show as chips. The chat passes none: since #4202 (D1) the sources of an answer
+   * live only here, never as highlighters inside its text.
+   */
+  excludeIndices?: ReadonlySet<number>;
 }
+
+const NONE: ReadonlySet<number> = new Set();
 
 function extractPdfId(source: string): string {
   return source.startsWith('PDF:') ? source.slice(4) : source;
 }
 
-export function CitationBlock({ snippets, excludeIndices }: CitationBlockProps) {
+export function CitationBlock({ snippets, excludeIndices = NONE }: CitationBlockProps) {
   const [expanded, setExpanded] = useState<number | null>(null);
 
   const visible = snippets

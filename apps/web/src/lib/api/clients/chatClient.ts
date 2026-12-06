@@ -367,19 +367,14 @@ export const QA_EVENT_TYPES = {
   TOKEN: 7,
   FOLLOW_UP: 8,
   ERROR: 5,
+  /**
+   * The offsets of the sentences each source backs. The server still sends it; since #4202 (D1) the
+   * chat does not read it: the sources of an answer are shown only as chips (CitationBlock), never as
+   * highlighters inside its text, whose offsets did not fall on word boundaries.
+   */
   INLINE_CITATION: 28,
   CONTINUATION_AVAILABLE: 29,
 } as const;
-
-export interface InlineCitationMatch {
-  startOffset: number;
-  endOffset: number;
-  snippetIndex: number;
-  /** `null`/absent when the server could not vouch for a page (#4819). */
-  pageNumber?: number | null;
-  pdfDocumentId: string;
-  confidence: number;
-}
 
 export interface ContinuationData {
   continuationToken: string;

@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { TierDefinitionSchema, UsageSnapshotSchema } from '../tier.schemas';
+import { PublicTierLimitsSchema, TierDefinitionSchema, UsageSnapshotSchema } from '../tier.schemas';
 
 const usage = {
   privateGames: 1,
@@ -114,5 +114,33 @@ describe('TierDefinitionSchema — the plans the seeder creates (#4212)', () => 
 
   it('still refuses a plan without an id', () => {
     expect(() => TierDefinitionSchema.parse({ ...tier, id: '', limits })).toThrow();
+  });
+});
+
+/**
+ * Issue #4387. La rotta pubblica `GET /api/v1/tiers` scrive `null` per un limite illimitato, e lo
+ * scrive sempre. Un campo assente non è «illimitato»: /pricing mostrerebbe «senza limite» per un
+ * numero che il backend non ha mandato.
+ */
+describe('PublicTierLimitsSchema (#4387)', () => {
+  const publicTier = {
+    name: 'premium',
+    displayName: 'Premium',
+    maxAgentQueriesPerDay: 200,
+    maxLibraryGames: 50,
+    maxPrivateGames: null,
+  };
+
+  it('parses a plan with an unlimited (null) limit', () => {
+    expect(PublicTierLimitsSchema.parse(publicTier).maxPrivateGames).toBeNull();
+  });
+
+  it('refuses a plan whose limit is missing', () => {
+    const { maxPrivateGames: _missing, ...withoutPrivate } = publicTier;
+    expect(() => PublicTierLimitsSchema.parse(withoutPrivate)).toThrow();
+  });
+
+  it('refuses a negative limit', () => {
+    expect(() => PublicTierLimitsSchema.parse({ ...publicTier, maxLibraryGames: -1 })).toThrow();
   });
 });

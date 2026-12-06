@@ -228,7 +228,7 @@ _Route-group: `(public)` · 13 pagine_
 | `/faq` | PublicLayout + `<main>` annidato (doppio landmark) | — | loading* · error* · default/popular · populated · empty · Suspense fallback (*test-only, non-prod) |
 | `/how-it-works` | PublicLayout + `<main>` annidato | — | static (solo i18n) |
 | `/how-it-works/game-comprehension` | PublicLayout + `<main>` annidato | — | static + toggle `panelOpen` + tooltip transitorio |
-| `/pricing` | PublicLayout | — | static (testi hardcoded IT) |
+| `/pricing` | PublicLayout | — | loading (skeleton Free/Premium) · error (alert, nessun numero) · populated (limiti da `GET /api/v1/tiers`, #4387); Team statico |
 | `/terms` | PublicLayout > LegalPageLayout | — | static + toggle locale IT/EN + accordion single-collapsible |
 | `/privacy` | PublicLayout > LegalPageLayout | — | static + toggle locale + accordion |
 | `/cookies` | PublicLayout > LegalPageLayout | — | static + toggle locale + accordion |
@@ -268,7 +268,7 @@ _Route-group: `(public)` · 13 pagine_
   - `.../game-comprehension` -> `/how-it-works` (CTA finale Btn ghost asChild `<Link>` 'ctaSecondary')
 - **`/pricing`**
   - `/pricing` -> `/register` (PricingCard Free 'Inizia gratis', href)
-  - `/pricing` -> `/register?plan=pro` (PricingCard Pro 'Scegli Pro', href)
+  - `/pricing` -> `/register?plan=pro` (PricingCard del piano premium, 'Scegli {DisplayName}', href; `plan` non letto: #5233)
   - `/pricing` -> `/contact` (PricingCard Team 'Contattaci', href)
   - `/pricing` -> `/` (Button ghost `router.push('/')`)
   - `/pricing` -> `/faq` (Button outline `router.push('/faq')` 'Domande frequenti →')
@@ -332,8 +332,8 @@ _Route-group: `(public)` · 13 pagine_
 - Trust chain `<ol>` (4 stazioni pdf/read/review/card): map statico su `CHAIN_STEPS`, icone SVG decorative (aria-hidden) + thread decorativo lg+ — `apps/web/src/app/(public)/how-it-works/game-comprehension/page.tsx`
 
 ##### `/pricing`
-- PricingCard tier Pro: `highlighted: true` → rendering evidenziato (unico tier con highlight) — `apps/web/src/app/(public)/pricing/page.tsx`
-- Griglia 3 tier: map statico su `TIERS=[Free,Pro,Team]` (dati hardcoded, `features.included:true`, no fetch) — `apps/web/src/app/(public)/pricing/page.tsx`
+- PricingCard del piano premium: `highlighted: true` → rendering evidenziato (unico tier con highlight) — `apps/web/src/app/(public)/pricing/page.tsx`
+- Griglia 3 tier: Free e Premium da `usePublicTiers` (`GET /api/v1/tiers`, anonima): nome dal `DisplayName`, righe «N domande al giorno», «N giochi in libreria», «N giochi privati» (`null` → «… senza limite»); prezzi, voci qualitative e Team scritti nella pagina. In caricamento e in errore le due card non ci sono (#4387) — `apps/web/src/app/(public)/pricing/page.tsx`
 
 ##### `/terms`
 - LegalLocaleToggle (IT/EN): radiogroup che cambia locale via LegalLocaleProvider (IntlProvider nidificato + localStorage), indipendente dal locale app; bottone attivo = variant default — `apps/web/src/components/legal/LegalLocaleToggle.tsx`

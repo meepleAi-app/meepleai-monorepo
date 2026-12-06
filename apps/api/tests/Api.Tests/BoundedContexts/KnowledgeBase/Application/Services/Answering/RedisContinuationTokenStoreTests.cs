@@ -4,6 +4,7 @@ using Api.Tests.Infrastructure;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using StackExchange.Redis;
 using Xunit;
@@ -45,8 +46,8 @@ public sealed class RedisContinuationTokenStoreTests : IAsyncLifetime
         await _redis.DisposeAsync();
     }
 
-    private RedisContinuationTokenStore Store(TimeSpan? lifetime = null) =>
-        new(_redis, NullLogger<RedisContinuationTokenStore>.Instance, lifetime: lifetime);
+    private RedisContinuationTokenStore Store(TimeSpan? lifetime = null, TimeProvider? clock = null) =>
+        new(_redis, NullLogger<RedisContinuationTokenStore>.Instance, clock, lifetime);
 
     private static ContinuationGrant GrantOf(Guid? userId = null, Guid? gameId = null) => new(
         userId ?? Owner,
@@ -172,21 +173,32 @@ public sealed class RedisContinuationTokenStoreTests : IAsyncLifetime
         (await Store().RedeemAsync(forged, Owner, Game, Ct)).Should().BeNull();
     }
 
+    /// <summary>
+    /// L'orologio dello store avanza di 12 ore fra il riscatto e la restituzione: al gettone ne restano
+    /// 12, e una restituzione che ripartisse da una durata piena gliene darebbe 24. Senza l'avanzamento
+    /// fra le due passano millisecondi, e le due cose non si distinguono (#4389).
+    /// </summary>
     [Fact]
     public async Task AReturnedToken_IsRedeemableOnceMore_WithTheExpiryItHad()
     {
-        var store = Store();
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var store = Store(clock: clock);
         var token = (await store.IssueAsync(GrantOf(), Ct))!;
         var redeemed = (await store.RedeemAsync(token, Owner, Game, Ct))!;
+        clock.Advance(TimeSpan.FromHours(12));
 
         await store.ReturnAsync(redeemed, Ct);
 
         var ttl = await _redis.GetDatabase().KeyTimeToLiveAsync(RedisContinuationTokenStore.KeyOf(token));
-        ttl!.Value.Should().BeLessThanOrEqualTo(redeemed.ExpiresAt - DateTimeOffset.UtcNow + TimeSpan.FromSeconds(1),
-            "handing a token back does not make it live longer");
+        ttl.Should().NotBeNull("a handed-back token still expires on its own");
+        ttl!.Value.Should().BeLessThanOrEqualTo(TimeSpan.FromHours(12),
+            "handing a token back does not make it live longer: it keeps the 12 hours it had left");
+        ttl.Value.Should().BeGreaterThan(TimeSpan.FromHours(12) - TimeSpan.FromMinutes(1),
+            "nor shorter: what it had left is what it gets back");
         var again = await store.RedeemAsync(token, Owner, Game, Ct);
         again.Should().NotBeNull();
         again!.Grant.Should().Be(redeemed.Grant);
+        again.ExpiresAt.Should().Be(redeemed.ExpiresAt, "the expiry travels with the token");
         (await store.RedeemAsync(token, Owner, Game, Ct)).Should().BeNull("handed back once, used once");
     }
 }

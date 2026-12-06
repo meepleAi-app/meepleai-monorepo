@@ -1,5 +1,8 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
+using Api.Infrastructure.Entities;
+using Api.Middleware.Exceptions;
 using Api.Models;
 using Api.Services;
 using FluentAssertions;
@@ -131,5 +134,95 @@ public partial class StreamQaQueryHandlerTests
             .Should().ContainSingle().Subject;
         request.UserPrompt.Should().Contain($"QUESTION:\n{TruncatedQuestion}")
             .And.Contain("PREVIOUS PARTIAL ANSWER (continue from here):\nFirst you");
+    }
+
+    // ─── #4389, fase 3: la continuazione non consuma la quota ───────────────────
+    //
+    // Per l'utente è una risposta sola, tagliata da noi: la domanda che continua è già stata contata.
+    // Il verso opposto, una domanda normale che conta dal modello e dalla cache, lo fissano
+    // Handle_AnAnswerFromTheModel_IsCountedOnce_BeforeCompleteIsSent e Handle_AnAnswerFromTheCache_IsCountedToo.
+
+    private static StreamQaQuery AContinuationOf(string gameId) =>
+        new(gameId, string.Empty, TestUserId, "User",
+            ResponseStyle: "continuation", Continuation: new AnswerContinuation(TruncatedQuestion, "First you"));
+
+    [Fact]
+    public async Task AContinuationFromTheModel_IsNotCounted()
+    {
+        var gameId = Guid.NewGuid().ToString();
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+        var tiers = APlanWith(used: 2, max: 3);
+
+        var events = await EventsOfAsync(HandlerOnThePlan(tiers), AContinuationOf(gameId));
+
+        events.Should().Contain(e => e.Type == StreamingEventType.Token, "the model wrote the second half");
+        events.Should().Contain(e => e.Type == StreamingEventType.Complete);
+        NothingWasCounted(tiers);
+    }
+
+    [Fact]
+    public async Task AContinuationFromTheCache_IsNotCounted()
+    {
+        var gameId = Guid.NewGuid().ToString();
+        _cacheMock
+            .Setup(x => x.GenerateQaCacheKey(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns("test-cache-key");
+        _cacheMock
+            .Setup(x => x.GetAsync<QaResponse>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new QaResponse(
+                answer: "shuffle the deck.",
+                snippets: new List<Snippet> { new("Cached snippet", "PDF:123", 1, 0, 0.9f) },
+                promptTokens: 50,
+                completionTokens: 20,
+                totalTokens: 70,
+                confidence: 0.85,
+                metadata: null));
+        var tiers = APlanWith(used: 2, max: 3);
+
+        var events = await EventsOfAsync(HandlerOnThePlan(tiers), AContinuationOf(gameId));
+
+        events.Should().Contain(e => e.Type == StreamingEventType.Complete);
+        _llmServiceMock.Verify(
+            x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()), Times.Never,
+            "the second half comes from the cache");
+        NothingWasCounted(tiers);
+    }
+
+    /// <summary>
+    /// La quota finita non ferma la continuazione: resta soggetta al possesso, al tetto globale del
+    /// gateway e al limite delle risposte aperte (#4388), non al piano.
+    /// </summary>
+    [Fact]
+    public async Task AContinuation_GoesOn_WhenThePlanIsUsedUp()
+    {
+        var gameId = Guid.NewGuid().ToString();
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+        var tiers = APlanWith(used: 3, max: 3);
+
+        var events = await EventsOfAsync(HandlerOnThePlan(tiers), AContinuationOf(gameId));
+
+        events.Should().NotContain(e => e.Type == StreamingEventType.Error);
+        events.Should().Contain(e => e.Type == StreamingEventType.Token);
+        events.Should().Contain(e => e.Type == StreamingEventType.Complete);
+        _llmServiceMock.Verify(
+            x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>Il salto è della quota, non dell'accesso: chi non può più interrogare il gioco non continua.</summary>
+    [Fact]
+    public async Task AContinuation_IsStillRefused_WithoutAccessToTheGame()
+    {
+        var gameId = Guid.NewGuid();
+        var denied = new Mock<IRagAccessService>();
+        denied
+            .Setup(s => s.CanAccessRagAsync(TestUserId, gameId, It.IsAny<UserRole>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var handler = CreateHandlerWith(denied.Object, tiers: APlanWith(used: 0, max: 3).Object);
+
+        var act = async () => await EventsOfAsync(handler, AContinuationOf(gameId.ToString()));
+
+        await act.Should().ThrowAsync<RagOwnershipRequiredException>();
+        _llmServiceMock.Verify(
+            x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

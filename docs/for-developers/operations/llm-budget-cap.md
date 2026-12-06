@@ -99,6 +99,7 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 | la risposta è stata consegnata, dal modello o **dalla cache** | il contatore cresce di uno, prima dell'evento `Complete` |
 | il gateway rifiuta (`AI_BUDGET_*`), la risposta si interrompe a metà, l'accesso è negato, la ricerca non trova niente | il contatore non cresce |
 | una domanda fra giochi | conta uno, quanti che siano i giochi |
+| «Continua» su una risposta tagliata per lunghezza (#4389) | il contatore non cresce, che la seconda metà venga dal modello o dalla cache: la domanda ha già contato con la prima. La quota non la legge nemmeno, quindi una continuazione passa anche a quota finita: resta soggetta al gettone (vale una volta, per chi ha ricevuto la risposta e per quel gioco), al possesso, al tetto del gateway e al limite di due risposte aperte per utente (#4388) |
 | admin ed editor | nessun limite, e il contatore non cresce |
 | Redis non risponde | la domanda passa. È voluto: la spesa la protegge il tetto del gateway, che invece blocca (`AI_BUDGET_UNAVAILABLE`) |
 

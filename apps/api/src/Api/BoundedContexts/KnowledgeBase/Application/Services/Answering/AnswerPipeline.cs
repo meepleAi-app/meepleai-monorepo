@@ -35,7 +35,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <list type="number">
 /// <item>accesso (possesso dichiarato, KB pubblica, gioco privato): <see cref="IAnswerPreconditions"/>;</item>
 /// <item>quota del piano, prima della cache: anche una risposta servita dalla cache è una domanda
-/// (<see cref="IAnswerPreconditions"/>, consegna 5g-b). Si conta a risposta consegnata;</item>
+/// (<see cref="IAnswerPreconditions"/>, consegna 5g-b). Si conta a risposta consegnata. Non la
+/// leggono né la contano la prova di una bozza (#4169) e la continuazione di una risposta tagliata
+/// (#4389);</item>
 /// <item>recupero nella lingua di chi chiede;</item>
 /// <item>reranking, se il profilo lo vuole;</item>
 /// <item>prompt dalla versione pubblicata;</item>
@@ -141,7 +143,13 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // Passo 2 di D3: la quota del piano. Prima della cache, perché anche una risposta servita
         // dalla cache è una domanda; non lancia, perché lo stream lo dice con un evento.
         // #4169 (6c-3): una prova della bozza non è una domanda dell'admin, e non conta.
-        var quota = query.Trial is null
+        // #4389 (fase 3, decisione d di #4168): nemmeno una continuazione. Per l'utente è la stessa
+        // risposta, tagliata da noi, e la sua domanda è già stata contata; non la ferma una quota
+        // finita dopo. Si può perché il gettone è del server, legato a chi chiede e al gioco, e si
+        // spende una volta (fase 2). Restano il possesso qui sopra, il tetto globale del gateway e il
+        // limite delle risposte aperte (#4388), sulla rotta. Questa quota è quella che registrano
+        // alla consegna tutti e due i percorsi, la cache e il modello.
+        var quota = query.Trial is null && query.Continuation is null
             ? await _preconditions.CheckQuotaAsync(query.UserId, cancellationToken).ConfigureAwait(false)
             : new AnswerQuota(query.UserId, 0, 0, Exceeded: false, Counts: false);
         if (quota.Exceeded)

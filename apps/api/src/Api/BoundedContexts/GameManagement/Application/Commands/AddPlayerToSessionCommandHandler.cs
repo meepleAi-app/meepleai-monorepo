@@ -38,6 +38,13 @@ internal class AddPlayerToSessionCommandHandler : ICommandHandler<AddPlayerToSes
             // collaterale del mapping.
             throw new NotFoundException("GameSession", command.SessionId.ToString());
 
+        // #5230 (the #2655 IDOR guard of pause/resume/end): only the session creator may add a
+        // player. A session with no creator belongs to nobody, so nobody passes.
+        if (session.CreatedByUserId != command.RequesterId)
+        {
+            throw new ForbiddenException("Only the session creator can add players to this session.");
+        }
+
         // Create SessionPlayer value object
         var player = new SessionPlayer(command.PlayerName, command.PlayerOrder, command.Color);
 

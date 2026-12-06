@@ -1,7 +1,8 @@
 /**
  * Game Sessions Page - /games/[id]/sessions
  *
- * Shows all play sessions for a game using api.games.getSessions(id).
+ * Shows the caller's play sessions for a game using api.games.getSessions(id)
+ * (#5230: the endpoint returns only sessions the caller created).
  * Displays date, players, duration, winner per session.
  *
  * @see Issue #4889
@@ -106,7 +107,7 @@ export default function GameSessionsPage() {
           <div>
             <h1 className="text-3xl font-bold font-quicksand">Sessions</h1>
             <p className="text-muted-foreground font-nunito text-sm">
-              All play sessions for this game
+              Your play sessions for this game
             </p>
           </div>
         </div>
@@ -135,7 +136,7 @@ export default function GameSessionsPage() {
             {sessions.length === 0 ? (
               <Card>
                 <CardContent className="py-12 text-center text-muted-foreground font-nunito">
-                  No sessions recorded for this game yet.
+                  You have no sessions recorded for this game yet.
                 </CardContent>
               </Card>
             ) : (

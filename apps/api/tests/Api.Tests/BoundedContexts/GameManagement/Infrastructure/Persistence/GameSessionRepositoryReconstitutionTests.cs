@@ -85,6 +85,7 @@ public sealed class GameSessionRepositoryReconstitutionTests : IDisposable
         { nameof(GameSessionRepository.GetAllAsync), "Paused" },
         { nameof(GameSessionRepository.FindActiveByGameIdAsync), "Paused" },
         { nameof(GameSessionRepository.FindByGameIdAsync), "Paused" },
+        { nameof(GameSessionRepository.FindByOwnerAndGameIdAsync), "Paused" },
         { nameof(GameSessionRepository.FindActiveAsync), "Paused" },
         { nameof(GameSessionRepository.FindOldestActiveByUserIdAsync), "Paused" },
         { nameof(GameSessionRepository.FindHistoryAsync), "Abandoned" },
@@ -95,11 +96,12 @@ public sealed class GameSessionRepositoryReconstitutionTests : IDisposable
     {
         nameof(GameSessionRepository.GetByIdAsync) => (await repository.GetByIdAsync(seeded.Id))!,
         nameof(GameSessionRepository.GetAllAsync) => (await repository.GetAllAsync()).Single(),
-        nameof(GameSessionRepository.FindActiveByGameIdAsync) => (await repository.FindActiveByGameIdAsync(seeded.GameId)).Single(),
+        nameof(GameSessionRepository.FindActiveByGameIdAsync) => (await repository.FindActiveByGameIdAsync(seeded.CreatedByUserId!.Value, seeded.GameId)).Single(),
         nameof(GameSessionRepository.FindByGameIdAsync) => (await repository.FindByGameIdAsync(seeded.GameId)).Single(),
+        nameof(GameSessionRepository.FindByOwnerAndGameIdAsync) => (await repository.FindByOwnerAndGameIdAsync(seeded.CreatedByUserId!.Value, seeded.GameId)).Single(),
         nameof(GameSessionRepository.FindActiveAsync) => (await repository.FindActiveAsync(seeded.CreatedByUserId!.Value)).Single(),
         nameof(GameSessionRepository.FindOldestActiveByUserIdAsync) => (await repository.FindOldestActiveByUserIdAsync(seeded.CreatedByUserId!.Value, limit: 5)).Single(),
-        nameof(GameSessionRepository.FindHistoryAsync) => (await repository.FindHistoryAsync()).Single(),
+        nameof(GameSessionRepository.FindHistoryAsync) => (await repository.FindHistoryAsync(seeded.CreatedByUserId!.Value)).Single(),
         _ => throw new ArgumentOutOfRangeException(nameof(readPath), readPath, null),
     };
 

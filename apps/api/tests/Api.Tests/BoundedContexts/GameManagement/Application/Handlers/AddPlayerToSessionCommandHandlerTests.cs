@@ -48,6 +48,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Charlie",
             PlayerOrder: 3,
             Color: "Green");
@@ -86,6 +87,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Diana",
             PlayerOrder: 3,
             Color: "Yellow");
@@ -118,6 +120,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Eve",
             PlayerOrder: 3);
 
@@ -145,6 +148,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Charlie",
             PlayerOrder: 3,
             Color: "Purple");
@@ -175,6 +179,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Frank",
             PlayerOrder: 3,
             Color: null);
@@ -205,6 +210,7 @@ public class AddPlayerToSessionCommandHandlerTests
         // Add first player
         var command1 = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Player 3",
             PlayerOrder: 3);
 
@@ -213,6 +219,7 @@ public class AddPlayerToSessionCommandHandlerTests
         // Add second player
         var command2 = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Player 4",
             PlayerOrder: 4);
 
@@ -234,6 +241,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Test",
             PlayerOrder: 1);
 
@@ -266,6 +274,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Latecomer",
             PlayerOrder: 5);
 
@@ -295,6 +304,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Latecomer",
             PlayerOrder: 5);
 
@@ -322,6 +332,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Alice", // Duplicate
             PlayerOrder: 3);
 
@@ -349,6 +360,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "alice", // Different case
             PlayerOrder: 3);
 
@@ -379,6 +391,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Player 100",
             PlayerOrder: 100);
 
@@ -409,6 +422,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Player 101",
             PlayerOrder: 101);
 
@@ -440,6 +454,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "New Player",
             PlayerOrder: 3);
 
@@ -468,6 +483,7 @@ public class AddPlayerToSessionCommandHandlerTests
 
         var command = new AddPlayerToSessionCommand(
             SessionId: sessionId,
+            RequesterId: GameSessionBuilder.DefaultCreatedByUserId,
             PlayerName: "Test Player",
             PlayerOrder: 3);
 
@@ -488,5 +504,71 @@ public class AddPlayerToSessionCommandHandlerTests
             u => u.SaveChangesAsync(cancellationToken),
             Times.Once);
     }
-}
 
+    // #5230 — the #2655 IDOR guard of pause/resume/end, now on add-player too.
+
+    [Fact]
+    public async Task Handle_WhenRequesterIsNotOwner_ThrowsForbiddenAndDoesNotWrite()
+    {
+        // Arrange
+        var sessionId = Guid.NewGuid();
+        var session = new GameSessionBuilder()
+            .WithId(sessionId)
+            .WithCreatedByUserId(GameSessionBuilder.DefaultCreatedByUserId)
+            .WithTwoPlayers()
+            .Build();
+
+        _sessionRepositoryMock
+            .Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+
+        var command = new AddPlayerToSessionCommand(
+            SessionId: sessionId,
+            RequesterId: Guid.NewGuid(),
+            PlayerName: "Intruder",
+            PlayerOrder: 3);
+
+        // Act & Assert
+        var act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
+        await act.Should().ThrowAsync<ForbiddenException>();
+
+        session.Players.Should().NotContain(p => p.PlayerName == "Intruder",
+            "the player must not be added to someone else's session, not even in memory");
+        _sessionRepositoryMock.Verify(
+            r => r.UpdateAsync(It.IsAny<GameSession>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _unitOfWorkMock.Verify(
+            u => u.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenSessionHasNoOwner_ThrowsForbidden()
+    {
+        // Arrange — CreatedByUserId NULL belongs to nobody, not to everybody.
+        var sessionId = Guid.NewGuid();
+        var session = new GameSessionBuilder()
+            .WithId(sessionId)
+            .WithCreatedByUserId(null)
+            .WithTwoPlayers()
+            .Build();
+
+        _sessionRepositoryMock
+            .Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+
+        var command = new AddPlayerToSessionCommand(
+            SessionId: sessionId,
+            RequesterId: Guid.NewGuid(),
+            PlayerName: "Intruder",
+            PlayerOrder: 3);
+
+        // Act & Assert
+        var act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
+        await act.Should().ThrowAsync<ForbiddenException>();
+
+        _unitOfWorkMock.Verify(
+            u => u.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+}

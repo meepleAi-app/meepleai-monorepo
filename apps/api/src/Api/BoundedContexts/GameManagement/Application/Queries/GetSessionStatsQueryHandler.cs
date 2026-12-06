@@ -7,7 +7,7 @@ using Api.SharedKernel.Application.Interfaces;
 namespace Api.BoundedContexts.GameManagement.Application.Queries;
 
 /// <summary>
-/// Handles query to get aggregated session statistics.
+/// Handles query to get aggregated statistics over the caller's sessions (#5230).
 /// </summary>
 internal class GetSessionStatsQueryHandler : IQueryHandler<GetSessionStatsQuery, SessionStatsDto>
 {
@@ -21,8 +21,17 @@ internal class GetSessionStatsQueryHandler : IQueryHandler<GetSessionStatsQuery,
     public async Task<SessionStatsDto> Handle(GetSessionStatsQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
-        // Retrieve all historical sessions matching filters (no pagination for stats)
+
+        // #5230: an empty owner would mean "no filter" downstream, which is exactly the
+        // fail-open the issue is about. Reject it here rather than aggregating everyone's.
+        if (query.OwnerUserId == Guid.Empty)
+            throw new ArgumentException("OwnerUserId is required", nameof(query));
+
+        // Retrieve the caller's historical sessions matching filters (no pagination for stats).
+        // #5230: totals, durations and the top players are computed over these rows only, so
+        // the winners listed are the winners at the caller's own tables.
         var sessions = await _sessionRepository.FindHistoryAsync(
+            ownerUserId: query.OwnerUserId,
             gameId: query.GameId,
             startDate: query.StartDate,
             endDate: query.EndDate,

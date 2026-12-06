@@ -59,15 +59,16 @@ internal static class GameEndpoints
         .WithSummary("Get game by ID")
         .WithDescription("Returns detailed information for a specific board game. Public endpoint accessible without authentication.");
 
-        // Get all sessions for a game (DDD/CQRS)
+        // Get the caller's sessions for a game (DDD/CQRS, #5230)
         // Issue #1675: Frontend needs game sessions listing
         group.MapGet("/games/{id}/sessions", HandleGetGameSessions)
         .RequireAuthenticatedUser() // Issue #1446: Dual authentication (session OR API key)
         .Produces<List<GameSessionDto>>(200)
         .Produces(401)
         .WithTags("Games", "Sessions")
-        .WithSummary("Get all sessions for a game")
-        .WithDescription("Returns paginated list of all game sessions for a specific board game. Requires authentication.");
+        .WithSummary("Get the caller's sessions for a game")
+        // #5230: this used to return every user's sessions on the game, as the description said.
+        .WithDescription("Returns a paginated list of the authenticated caller's game sessions (every status) for a specific board game. Requires authentication.");
 
         // Get game details with extended metadata and statistics (DDD/CQRS)
         // Issue #1196: Supports Game Detail Page (Issue #855)
@@ -153,10 +154,12 @@ internal static class GameEndpoints
         .Produces<GameSessionDto>(200)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions")
         .WithSummary("Add player to session")
-        .WithDescription("Adds a new player to an existing game session. Requires active user session.");
+        // #5230: the caller was not checked, so anyone could add a player to someone else's session.
+        .WithDescription("Adds a new player to one of the caller's game sessions; 403 when the session belongs to someone else. Requires active user session.");
 
         // #3662: RIMOSSI `/sessions/{id}/complete` e `/sessions/{id}/abandon`.
         //
@@ -227,17 +230,19 @@ internal static class GameEndpoints
         .Produces(401)
         .Produces(404)
         .WithTags("Sessions")
-        .WithSummary("Get session by ID")
-        .WithDescription("Returns detailed information for a specific game session. Requires authentication.");
+        .WithSummary("Get one of the caller's sessions by ID")
+        // #5230: this used to return any session, with its notes, players and scores, to anyone authenticated.
+        .WithDescription("Returns detailed information for one of the authenticated caller's game sessions; 404 when it does not exist or belongs to someone else. Requires authentication.");
 
-        // Get active sessions for game
+        // Get the caller's active sessions for a game (#5230)
         group.MapGet("/games/{gameId}/sessions/active", HandleGetActiveSessionsByGame)
         .RequireAuthenticatedUser() // Issue #1446: Dual authentication (session OR API key)
         .Produces<IReadOnlyList<GameSessionDto>>(200)
         .Produces(401)
         .WithTags("Games", "Sessions")
-        .WithSummary("Get active sessions for a game")
-        .WithDescription("Returns all currently active game sessions for a specific board game. Requires authentication.");
+        .WithSummary("Get the caller's active sessions for a game")
+        // #5230: this used to return every user's active sessions on the game.
+        .WithDescription("Returns the authenticated caller's currently active game sessions (Setup, InProgress, Paused) for a specific board game. Requires authentication.");
 
         // Issue #2036 — Top session contributors for a game (registered users
         // with at least one finalized session). Public read; used by the
@@ -271,8 +276,10 @@ internal static class GameEndpoints
         .Produces<List<GameSessionDto>>(200)
         .Produces(401)
         .WithTags("Sessions")
-        .WithSummary("Get session history")
-        .WithDescription("Returns paginated list of completed or abandoned game sessions with optional date and game filtering. Requires authentication.");
+        .WithSummary("Get the caller's session history")
+        // #5230: this used to return every user's finished sessions, with their playerName,
+        // notes and scoreData. Admins who need the cross-user view have GET /api/v1/admin/sessions.
+        .WithDescription("Returns a paginated list of the authenticated caller's completed or abandoned game sessions, with optional date and game filtering. Requires authentication.");
 
         // Get session statistics (aggregated stats with filters)
         group.MapGet("/sessions/statistics", HandleGetSessionStats)
@@ -280,8 +287,9 @@ internal static class GameEndpoints
         .Produces<SessionStatsDto>(200)
         .Produces(401)
         .WithTags("Sessions", "Statistics")
-        .WithSummary("Get session statistics")
-        .WithDescription("Returns aggregated game session statistics with optional filtering by game, date range, and top players limit. Requires authentication.");
+        .WithSummary("Get the caller's session statistics")
+        // #5230: this used to aggregate every user's sessions, top players included.
+        .WithDescription("Returns statistics aggregated over the authenticated caller's completed or abandoned game sessions — totals, average duration and the top winners at the caller's tables — with optional filtering by game, date range, and top players limit. Requires authentication.");
     }
 
 
@@ -317,10 +325,18 @@ internal static class GameEndpoints
         Guid id,
         [FromQuery] int? pageNumber,
         [FromQuery] int? pageSize,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetGameSessionsQuery(id, pageNumber, pageSize);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetGameSessionsQuery(OwnerUserId: userId, GameId: id, PageNumber: pageNumber, PageSize: pageSize);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return Results.Ok(result);
@@ -402,12 +418,21 @@ internal static class GameEndpoints
     private static async Task<IResult> HandleAddPlayer(
         Guid id,
         SessionPlayerRequest request,
+        HttpContext httpContext,
         IMediator mediator,
                 ILogger<Program> logger,
         CancellationToken ct)
     {
+        // #5230: the command carried no caller; the handler now checks the session creator.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         var command = new AddPlayerToSessionCommand(
             SessionId: id,
+            RequesterId: userId,
             PlayerName: request.PlayerName,
             PlayerOrder: request.PlayerOrder,
             Color: request.Color
@@ -500,10 +525,18 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetSessionById(
         Guid id,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetGameSessionByIdQuery(id);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetGameSessionByIdQuery(SessionId: id, RequesterId: userId);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return result != null ? Results.Ok(result) : Results.NotFound();
@@ -511,10 +544,18 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetActiveSessionsByGame(
         Guid gameId,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetActiveSessionsByGameQuery(gameId);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetActiveSessionsByGameQuery(OwnerUserId: userId, GameId: gameId);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return Results.Ok(result);
@@ -560,10 +601,19 @@ internal static class GameEndpoints
         [FromQuery] DateTime? endDate,
         [FromQuery] int? limit,
         [FromQuery] int? offset,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         var query = new GetSessionHistoryQuery(
+            OwnerUserId: userId,
             GameId: gameId,
             StartDate: startDate,
             EndDate: endDate,
@@ -580,9 +630,17 @@ internal static class GameEndpoints
         [FromQuery] DateTime? startDate,
         [FromQuery] DateTime? endDate,
         [FromQuery] int topPlayersLimit,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         // Default topPlayersLimit to 5 if not specified or invalid, cap at 100 for performance
         if (topPlayersLimit <= 0)
             topPlayersLimit = 5;
@@ -590,6 +648,7 @@ internal static class GameEndpoints
             topPlayersLimit = 100;
 
         var query = new GetSessionStatsQuery(
+            OwnerUserId: userId,
             GameId: gameId,
             StartDate: startDate,
             EndDate: endDate,

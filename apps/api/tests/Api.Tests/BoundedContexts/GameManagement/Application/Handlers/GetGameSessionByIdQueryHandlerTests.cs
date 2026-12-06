@@ -19,6 +19,9 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Handlers;
 [Trait("Category", TestCategories.Unit)]
 public class GetGameSessionByIdQueryHandlerTests
 {
+    // #5230: the session's creator, who is also the requester unless a test says otherwise.
+    private static readonly Guid Owner = Guid.Parse("5230aaaa-0000-0000-0000-000000000001");
+
     private readonly Mock<IGameSessionRepository> _sessionRepositoryMock;
     private readonly Mock<IGameCoreDataProvider> _gameCoreDataMock;
     private readonly Mock<IHistorySessionScoreProvider> _scoreProviderMock;
@@ -53,7 +56,7 @@ public class GetGameSessionByIdQueryHandlerTests
             .ReturnsAsync(new SessionScoreboard("Points", "{\"scores\":[]}",
                 new List<ScorePlayerReadModel> { new(pid, "Alice", "Red") }));
 
-        var result = await _handler.Handle(new GetGameSessionByIdQuery(session.Id), TestContext.Current.CancellationToken);
+        var result = await _handler.Handle(new GetGameSessionByIdQuery(session.Id, Owner), TestContext.Current.CancellationToken);
 
         result.Should().NotBeNull();
         result!.GameSlug.Should().Be("catan");
@@ -71,7 +74,7 @@ public class GetGameSessionByIdQueryHandlerTests
         _gameCoreDataMock.Setup(p => p.GetCoreDataAsync(It.IsAny<GameRef>(), It.IsAny<CancellationToken>())).ReturnsAsync((GameCoreData?)null);
         _scoreProviderMock.Setup(p => p.GetScoreboardAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((SessionScoreboard?)null);
 
-        var result = await _handler.Handle(new GetGameSessionByIdQuery(session.Id), TestContext.Current.CancellationToken);
+        var result = await _handler.Handle(new GetGameSessionByIdQuery(session.Id, Owner), TestContext.Current.CancellationToken);
 
         result.Should().NotBeNull();
         result!.GameSlug.Should().BeNull();
@@ -98,7 +101,7 @@ public class GetGameSessionByIdQueryHandlerTests
         // Arrange
         var gameId = Guid.NewGuid();
         var session = CreateSession(gameId);
-        var query = new GetGameSessionByIdQuery(session.Id);
+        var query = new GetGameSessionByIdQuery(session.Id, Owner);
 
         _sessionRepositoryMock
             .Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>()))
@@ -121,7 +124,7 @@ public class GetGameSessionByIdQueryHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var query = new GetGameSessionByIdQuery(sessionId);
+        var query = new GetGameSessionByIdQuery(sessionId, Owner);
 
         _sessionRepositoryMock
             .Setup(r => r.GetByIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -149,10 +152,11 @@ public class GetGameSessionByIdQueryHandlerTests
         var session = new GameSession(
             id: Guid.NewGuid(),
             gameId: gameId,
-            players: players
+            players: players,
+            createdByUserId: Owner
         );
 
-        var query = new GetGameSessionByIdQuery(session.Id);
+        var query = new GetGameSessionByIdQuery(session.Id, Owner);
 
         _sessionRepositoryMock
             .Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>()))
@@ -174,7 +178,7 @@ public class GetGameSessionByIdQueryHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var query = new GetGameSessionByIdQuery(sessionId);
+        var query = new GetGameSessionByIdQuery(sessionId, Owner);
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
 
@@ -206,7 +210,7 @@ public class GetGameSessionByIdQueryHandlerTests
         var session = CreateSession(gameId);
         session.Start();
         session.Complete("Player 1");
-        var query = new GetGameSessionByIdQuery(session.Id);
+        var query = new GetGameSessionByIdQuery(session.Id, Owner);
 
         _sessionRepositoryMock
             .Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>()))
@@ -222,7 +226,65 @@ public class GetGameSessionByIdQueryHandlerTests
         result.CompletedAt.Should().NotBeNull();
     }
 
-    private static GameSession CreateSession(Guid gameId)
+    // ──────────────────────────────────────────────────────────────────────────
+    // #5230 — the single read is scoped to the session creator, like the lists.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Handle_WhenRequesterIsNotOwner_ReturnsNullAndReadsNoScoreData()
+    {
+        // Arrange
+        var session = CreateSession(Guid.NewGuid());
+        _sessionRepositoryMock
+            .Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+
+        // Act
+        var result = await _handler.Handle(
+            new GetGameSessionByIdQuery(session.Id, Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().BeNull("someone else's session is not found for this caller");
+        _scoreProviderMock.Verify(
+            p => p.GetScoreboardAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "the score data of a session the caller does not own is not even read");
+    }
+
+    [Fact]
+    public async Task Handle_WhenSessionHasNoOwner_ReturnsNull()
+    {
+        // Arrange — CreatedByUserId NULL belongs to nobody, not to everybody.
+        var session = CreateSession(Guid.NewGuid(), createdByUserId: null);
+        _sessionRepositoryMock
+            .Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+
+        // Act
+        var result = await _handler.Handle(
+            new GetGameSessionByIdQuery(session.Id, Owner), TestContext.Current.CancellationToken);
+
+        // Assert
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WithEmptyRequester_ThrowsWithoutReadingTheSession()
+    {
+        // Act
+        var act = () => _handler.Handle(
+            new GetGameSessionByIdQuery(Guid.NewGuid(), Guid.Empty), TestContext.Current.CancellationToken);
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentException>();
+        _sessionRepositoryMock.Verify(
+            r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    private static GameSession CreateSession(Guid gameId) => CreateSession(gameId, Owner);
+
+    private static GameSession CreateSession(Guid gameId, Guid? createdByUserId)
     {
         var players = new List<SessionPlayer>
         {
@@ -232,7 +294,8 @@ public class GetGameSessionByIdQueryHandlerTests
         return new GameSession(
             id: Guid.NewGuid(),
             gameId: gameId,
-            players: players
+            players: players,
+            createdByUserId: createdByUserId
         );
     }
 }

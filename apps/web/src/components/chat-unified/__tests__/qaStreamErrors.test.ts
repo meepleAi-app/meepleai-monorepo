@@ -10,8 +10,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CONTINUATION_INVALID,
   QA_TOO_MANY_REQUESTS_MESSAGE,
   QaTooManyRequestsError,
+  isQaRequestCancelled,
   qaRequestFailureMessage,
   qaStreamErrorMessage,
   qaStreamKnownErrorMessage,
@@ -83,5 +85,49 @@ describe('qaStreamKnownErrorMessage (#4332)', () => {
       'An error occurred: boom'
     );
     expect(qaStreamErrorMessage('INTERNAL_ERROR')).toBe('Errore nella risposta AI');
+  });
+});
+
+describe('CONTINUATION_INVALID (#4389)', () => {
+  // Il backend rifiuta così un gettone falso, scaduto, già usato o di un altro utente, senza
+  // chiamare il modello: quella risposta non si può più continuare, la si può solo richiedere.
+  it('says in Italian that the answer cannot be continued and the question must be asked again', () => {
+    expect(
+      qaStreamErrorMessage(
+        'CONTINUATION_INVALID',
+        'This answer can no longer be continued. Please ask the question again.'
+      )
+    ).toBe(
+      'Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.'
+    );
+    // Le viste confrontano il codice con la costante: deve essere quello che il backend manda.
+    expect(CONTINUATION_INVALID).toBe('CONTINUATION_INVALID');
+  });
+});
+
+describe('isQaRequestCancelled (#4389)', () => {
+  it('is a cancellation once the signal of the request was aborted, whatever was thrown', () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    expect(isQaRequestCancelled(new Error('QA stream failed: HTTP 500'), controller.signal)).toBe(
+      true
+    );
+  });
+
+  it('is a cancellation for the AbortError that fetch throws', () => {
+    const error = new DOMException('The operation was aborted.', 'AbortError');
+
+    expect(isQaRequestCancelled(error, new AbortController().signal)).toBe(true);
+  });
+
+  it.each([
+    ['the 429', new QaTooManyRequestsError()],
+    ['another error', new Error('QA stream failed: HTTP 500')],
+    ['a network failure', new TypeError('Failed to fetch')],
+    ['something that is not an error', 'boom'],
+    ['nothing', undefined],
+  ])('is not a cancellation for %s on a live signal', (_label, failure) => {
+    expect(isQaRequestCancelled(failure, new AbortController().signal)).toBe(false);
   });
 });

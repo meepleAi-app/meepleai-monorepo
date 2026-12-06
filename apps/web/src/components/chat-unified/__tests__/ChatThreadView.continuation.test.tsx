@@ -104,12 +104,15 @@ const qa = vi.hoisted(() => ({
   script: [] as Array<{ type: number; data: unknown }>,
   /** Le richieste ricevute da `qaStream`, nell'ordine. */
   requests: [] as Array<Record<string, unknown>>,
+  /** Se c'è, il trasporto fallisce con questo errore prima di dare un evento (un rifiuto HTTP). */
+  failure: null as unknown,
 }));
 
 vi.mock('@/lib/api/clients/chatClient', () => ({
   QA_EVENT_TYPES: qa.EVENT,
   qaStream: async function* qaStreamMock(request: Record<string, unknown>) {
     qa.requests.push(request);
+    if (qa.failure) throw qa.failure;
     for (const ev of qa.script) yield ev as QaEvent;
   },
 }));
@@ -124,31 +127,34 @@ const thread = {
   messages: [] as unknown[],
 };
 
-describe('ChatThreadView — «Continua» resta sul thread (#4998)', () => {
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    qa.script = [];
-    qa.requests = [];
+async function setUpThread() {
+  vi.clearAllMocks();
+  qa.script = [];
+  qa.requests = [];
+  qa.failure = null;
 
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(min-width: 1024px)',
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    });
-
-    const { api } = await import('@/lib/api');
-    (api.chat.getThreadById as Mock).mockResolvedValue(thread);
-    (api.games.getById as Mock).mockResolvedValue({ id: 'game-1', title: 'Catan' });
-    (api.chat.addMessage as Mock).mockResolvedValue(thread);
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
   });
+
+  const { api } = await import('@/lib/api');
+  (api.chat.getThreadById as Mock).mockResolvedValue(thread);
+  (api.games.getById as Mock).mockResolvedValue({ id: 'game-1', title: 'Catan' });
+  (api.chat.addMessage as Mock).mockResolvedValue(thread);
+}
+
+describe('ChatThreadView — «Continua» resta sul thread (#4998)', () => {
+  beforeEach(setUpThread);
 
   it('the continuation request carries the open thread as chatId, like the question', async () => {
     qa.script = [
@@ -174,5 +180,194 @@ describe('ChatThreadView — «Continua» resta sul thread (#4998)', () => {
       continuationToken: 'tok-1',
       chatId: 'thread-1',
     });
+  });
+});
+
+/**
+ * #4389 — «Continua» che non va a buon fine.
+ *
+ * Il backend chiude la continuazione con un evento Error (gettone che non vale più, quota del piano,
+ * gateway che rifiuta) o la richiesta non parte nemmeno. Prima la vista leggeva solo i token: il
+ * pulsante girava e poi non succedeva niente. Ora il motivo si legge come per una domanda, e il testo
+ * già arrivato resta com'era.
+ */
+describe('ChatThreadView — «Continua» rifiutato o interrotto (#4389)', () => {
+  beforeEach(setUpThread);
+
+  const PARTIAL = 'Ogni giocatore pesca';
+
+  /** Una domanda la cui risposta si ferma per lunghezza: a schermo il testo parziale e «Continua». */
+  async function askCutAnswer(user: ReturnType<typeof userEvent.setup>) {
+    qa.script = [
+      { type: qa.EVENT.TOKEN, data: { token: PARTIAL } },
+      { type: qa.EVENT.CONTINUATION_AVAILABLE, data: { continuationToken: 'tok-1' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: PARTIAL, snippets: [] } },
+    ];
+    render(<ChatThreadView threadId="thread-1" />);
+    await waitFor(() => expect(screen.getByTestId('message-input')).toBeInTheDocument());
+    await user.type(screen.getByTestId('message-input'), 'Quante carte si pescano?');
+    await user.click(screen.getByTestId('send-btn'));
+    return screen.findByTestId('continue-button');
+  }
+
+  /** Il pulsante torna premibile: la continuazione è finita, comunque sia andata. */
+  async function continuationSettled() {
+    await waitFor(() => expect(qa.requests).toHaveLength(2));
+    await waitFor(() => expect(screen.getByTestId('continue-button')).toBeEnabled());
+  }
+
+  it('an error of the stream is explained in the banner; the partial answer and «Continua» stay', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'AI_PROVIDER_UNAVAILABLE', errorMessage: 'Provider unavailable' },
+      },
+    ];
+    await user.click(continueButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Il servizio AI è temporaneamente non disponibile. Riprova tra qualche minuto.'
+    );
+    expect(screen.queryByText('Provider unavailable')).not.toBeInTheDocument();
+    const answer = screen.getByTestId('message-assistant');
+    expect(answer).toHaveTextContent(PARTIAL);
+    expect(answer).not.toHaveTextContent('non disponibile');
+    // Il gateway ha rifiutato prima del primo token: il gettone vale ancora, «Continua» resta.
+    await continuationSettled();
+  });
+
+  it('an answer interrupted while continuing keeps the text that had arrived', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.script = [
+      { type: qa.EVENT.TOKEN, data: { token: ' due carte' } },
+      {
+        type: qa.EVENT.ERROR,
+        data: {
+          errorCode: 'AI_STREAM_INTERRUPTED',
+          errorMessage: 'The answer was interrupted before it was complete. Please ask again.',
+        },
+      },
+    ];
+    await user.click(continueButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/si è interrotta prima della fine/);
+    const answer = screen.getByTestId('message-assistant');
+    expect(answer).toHaveTextContent(`${PARTIAL} due carte`);
+    expect(answer).not.toHaveTextContent('interrotta');
+  });
+
+  it('the plan quota during a continuation shows the plan notice, not a failure', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'TIER_LIMIT_EXCEEDED', current: 3, max: 3, upgradeUrl: '/pricing' },
+      },
+    ];
+    await user.click(continueButton);
+
+    expect(await screen.findByTestId('tier-limit-exceeded')).toHaveTextContent('(3 su 3)');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent(PARTIAL);
+  });
+
+  it('a request that fails for another reason than a 429 says the continuation failed', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.failure = new Error('QA stream failed: HTTP 500');
+    await user.click(continueButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Non è stato possibile continuare la risposta. Riprova.'
+    );
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent(PARTIAL);
+  });
+
+  it('a continuation the server no longer accepts says to ask again, and «Continua» goes', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: {
+          errorCode: 'CONTINUATION_INVALID',
+          errorMessage: 'This answer can no longer be continued. Please ask the question again.',
+        },
+      },
+    ];
+    await user.click(continueButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.'
+    );
+    expect(screen.queryByText(/can no longer be continued/)).not.toBeInTheDocument();
+    // Il gettone non tornerà valido: offrire ancora «Continua» porterebbe allo stesso rifiuto.
+    await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent(PARTIAL);
+  });
+
+  it('a cancelled continuation shows nothing', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+
+    qa.failure = new DOMException('The operation was aborted.', 'AbortError');
+    await user.click(continueButton);
+
+    await continuationSettled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent(PARTIAL);
+  });
+
+  it('a new continuation clears the error of the previous one', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'AI_PROVIDER_UNAVAILABLE', errorMessage: 'Provider unavailable' },
+      },
+    ];
+    await user.click(continueButton);
+    await screen.findByRole('alert');
+    await continuationSettled();
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
+    await user.click(screen.getByTestId('continue-button'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(`${PARTIAL} due carte.`)
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('a new continuation clears the plan notice of the previous one', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'TIER_LIMIT_EXCEEDED', current: 3, max: 3, upgradeUrl: '/pricing' },
+      },
+    ];
+    await user.click(continueButton);
+    await screen.findByTestId('tier-limit-exceeded');
+    await continuationSettled();
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
+    await user.click(screen.getByTestId('continue-button'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(`${PARTIAL} due carte.`)
+    );
+    expect(screen.queryByTestId('tier-limit-exceeded')).not.toBeInTheDocument();
   });
 });

@@ -49,7 +49,9 @@ import { DebugStepCard } from './DebugStepCard';
 import { DebugSummaryBar } from './DebugSummaryBar';
 import { persistAssistantAnswer } from './persistAssistantAnswer';
 import {
-  QaTooManyRequestsError,
+  CONTINUATION_INVALID,
+  QA_CONTINUATION_FAILED_MESSAGE,
+  isQaRequestCancelled,
   qaRequestFailureMessage,
   qaStreamErrorMessage,
 } from './qaStreamErrors';
@@ -332,6 +334,9 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
     (continuationToken: string) => {
       void (async () => {
         setIsSending(true);
+        // #4389: come per una domanda, l'esito della continuazione di prima non resta a schermo.
+        setError(null);
+        setTierLimit(null);
         const abortController = beginAbort();
         try {
           const lastAssistant = [...messages].reverse().find(m => m.role === 'assistant');
@@ -355,13 +360,37 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
                   continuationToken: undefined,
                 });
               }
+            } else if (event.type === QA_EVENT_TYPES.ERROR) {
+              // #4389: il backend chiude la continuazione senza darla. Il motivo va dove va quello di
+              // una domanda; il testo già arrivato resta nella bolla com'è.
+              const data = event.data as {
+                errorMessage?: string;
+                errorCode?: string;
+                message?: string;
+              };
+              if (data?.errorCode === TIER_LIMIT_EXCEEDED) {
+                setTierLimit(readTierLimit(data));
+              } else {
+                setError(
+                  qaStreamErrorMessage(data?.errorCode, data?.errorMessage ?? data?.message)
+                );
+              }
+              if (data?.errorCode === CONTINUATION_INVALID) {
+                // Il gettone non tornerà valido: «Continua» porterebbe solo allo stesso rifiuto.
+                // Per gli altri codici resta, perché il gateway che rifiuta prima del primo token
+                // lo lascia valido.
+                patchMessageById(lastAssistant.id, { continuationToken: undefined });
+              }
+              abortController.abort();
+              return;
             }
           }
         } catch (err) {
           // #4388: «Continua» apre una seconda risposta sulla stessa rotta: con due già aperte il
-          // backend la rifiuta con 429. Gli altri errori restano com'erano (già gestiti).
-          if (err instanceof QaTooManyRequestsError) {
-            setError(err.message);
+          // backend la rifiuta con 429, e la chat dice di aspettare. #4389: ogni altro fallimento
+          // della richiesta si dice anch'esso; un annullamento no.
+          if (!isQaRequestCancelled(err, abortController.signal)) {
+            setError(qaRequestFailureMessage(err, QA_CONTINUATION_FAILED_MESSAGE));
           }
         } finally {
           setIsSending(false);

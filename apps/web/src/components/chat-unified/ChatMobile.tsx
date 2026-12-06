@@ -26,7 +26,14 @@ import { cn } from '@/lib/utils';
 import { CitationBlock } from './CitationBlock';
 import { ContinueButton } from './ContinueButton';
 import { persistAssistantAnswer } from './persistAssistantAnswer';
-import { QaTooManyRequestsError, qaRequestFailureMessage } from './qaStreamErrors';
+import {
+  CONTINUATION_INVALID,
+  QA_CONTINUATION_FAILED_MESSAGE,
+  QaTooManyRequestsError,
+  isQaRequestCancelled,
+  qaRequestFailureMessage,
+  qaStreamErrorMessage,
+} from './qaStreamErrors';
 import { QuickPromptChips } from './QuickPromptChips';
 import {
   TIER_LIMIT_EXCEEDED,
@@ -188,6 +195,9 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
   const [isSending, setIsSending] = useState(false);
   // #4168 (5g-b): la domanda fermata dalla quota del piano.
   const [tierLimit, setTierLimit] = useState<TierLimit | null>(null);
+  // #4389: perché l'ultimo «Continua» non ha dato il seguito. Gli errori di una domanda stanno nella
+  // bolla; questi no, perché la bolla tiene il testo già arrivato.
+  const [continuationError, setContinuationError] = useState<string | null>(null);
   const qaAbortRef = useRef<AbortController | null>(null);
 
   // SSE Streaming
@@ -245,6 +255,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
   useEffect(() => {
     // L'avviso di un thread non deve restare sull'altro: la pagina non rimonta la vista.
     setTierLimit(null);
+    setContinuationError(null);
     // #4740: un caricamento superato (cambio di thread, o il doppio montaggio di StrictMode in sviluppo) non
     // deve scrivere dopo quello che l'ha sostituito: con la domanda di un Quick Start appena spedita, un
     // caricamento tardivo cancellerebbe le bolle già a schermo.
@@ -289,6 +300,9 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
     (continuationToken: string) => {
       void (async () => {
         setIsSending(true);
+        // #4389: come per una domanda, l'esito della continuazione di prima non resta a schermo.
+        setContinuationError(null);
+        setTierLimit(null);
         const abortController = new AbortController();
         qaAbortRef.current = abortController;
         try {
@@ -315,10 +329,46 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
                   )
                 );
               }
+            } else if (event.type === QA_EVENT_TYPES.ERROR) {
+              // #4389: il backend chiude la continuazione senza darla. Non è il ramo Error dell'invio,
+              // che toglie la bolla o ne sostituisce il testo: qui la bolla tiene il testo già
+              // arrivato, e un «Continua» successivo appenderebbe i token dopo un messaggio d'errore.
+              const errData = event.data as {
+                errorMessage?: string;
+                errorCode?: string;
+                message?: string;
+              };
+              if (errData?.errorCode === TIER_LIMIT_EXCEEDED) {
+                setTierLimit(readTierLimit(errData));
+              } else {
+                setContinuationError(
+                  qaStreamErrorMessage(
+                    errData?.errorCode,
+                    errData?.errorMessage ?? errData?.message
+                  )
+                );
+              }
+              if (errData?.errorCode === CONTINUATION_INVALID) {
+                // Il gettone non tornerà valido: «Continua» porterebbe solo allo stesso rifiuto.
+                // Per gli altri codici resta, perché il gateway che rifiuta prima del primo token
+                // lo lascia valido.
+                setMessages(prev =>
+                  prev.map(m =>
+                    m.id === lastAssistant.id ? { ...m, continuationToken: undefined } : m
+                  )
+                );
+              }
+              abortController.abort();
+              return;
             }
           }
-        } catch {
-          /* handled */
+        } catch (err) {
+          // #4388: con due risposte già aperte il backend rifiuta «Continua» con 429. #4389: prima
+          // questo catch inghiottiva tutto, 429 compreso, e il pulsante non faceva niente di visibile.
+          // Ora ogni fallimento della richiesta si dice nell'avviso; un annullamento no.
+          if (!isQaRequestCancelled(err, abortController.signal)) {
+            setContinuationError(qaRequestFailureMessage(err, QA_CONTINUATION_FAILED_MESSAGE));
+          }
         } finally {
           setIsSending(false);
           qaAbortRef.current = null;
@@ -336,6 +386,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
 
       setInputValue('');
       setTierLimit(null);
+      setContinuationError(null);
 
       // Optimistic: add user message
       const userMessage: LocalMessage = {
@@ -693,6 +744,18 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
 
         {/* #4168 (5g-b): la quota del piano */}
         <TierLimitRegion limit={tierLimit} className="mx-2" />
+        {/* #4389: perché «Continua» non ha dato il seguito. Come la regione della quota c'è da subito,
+            vuota: una regione viva montata già piena non viene annunciata da tutti gli screen reader. */}
+        <div
+          role="alert"
+          className={
+            continuationError
+              ? 'mx-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs font-nunito text-destructive-text'
+              : undefined
+          }
+        >
+          {continuationError}
+        </div>
 
         <div ref={messagesEndRef} />
       </div>

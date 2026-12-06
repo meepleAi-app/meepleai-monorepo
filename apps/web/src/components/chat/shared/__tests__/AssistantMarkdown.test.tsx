@@ -6,7 +6,7 @@
  * utenti, quindi niente HTML interpretato, niente immagini caricate, link senza referrer né opener.
  */
 
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { AssistantMarkdown } from '../AssistantMarkdown';
@@ -54,8 +54,35 @@ describe('AssistantMarkdown (#4202)', () => {
     );
   });
 
-  it('dichiara gli stili degli elenchi: le classi prose-* non hanno effetto senza il plugin typography', () => {
-    const answer = rendered('- uno', 'text-base leading-relaxed');
+  // jsdom non calcola il CSS di Tailwind: che il link si distingua dal testo (colore, sottolineatura)
+  // non si misura qui, si verifica nel browser. Qui c'è ciò che jsdom vede: un link vero, esposto come
+  // tale, con la sua destinazione e le cautele, anche quando il modello scrive un indirizzo nudo.
+  it.each([
+    [
+      'un link Markdown',
+      'Il [regolamento](https://example.com/azul.pdf) lo spiega.',
+      'regolamento',
+    ],
+    [
+      'un indirizzo nudo',
+      'Il regolamento è su https://example.com/azul.pdf qui.',
+      'https://example.com/azul.pdf',
+    ],
+  ])('espone %s come link, con href e rel', (_label, content, name) => {
+    render(<AssistantMarkdown content={content} />);
+
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', 'https://example.com/azul.pdf');
+    expect(link.getAttribute('rel')?.split(' ')).toEqual(
+      expect.arrayContaining(['noopener', 'noreferrer', 'nofollow'])
+    );
+  });
+
+  // Rilevatore di modifiche, non misura della resa: jsdom non calcola il CSS di Tailwind, quindi qui si
+  // vede solo che le classi restano dichiarate. Servono perché le prose-* non hanno effetto senza il
+  // plugin typography; pallini, rientri e aspetto dei link si verificano nel browser.
+  it('rilevatore di modifiche: restano dichiarate le classi di elenchi, paragrafi e link', () => {
+    const answer = rendered('- uno, [due](https://example.com)', 'text-base leading-relaxed');
 
     for (const cls of [
       '[&_ul]:list-disc',
@@ -68,5 +95,6 @@ describe('AssistantMarkdown (#4202)', () => {
     ]) {
       expect(answer).toHaveClass(cls);
     }
+    expect(answer.querySelector('a')).toHaveClass('text-primary', 'underline');
   });
 });

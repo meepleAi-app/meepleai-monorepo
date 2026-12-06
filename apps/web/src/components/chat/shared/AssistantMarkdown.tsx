@@ -13,8 +13,11 @@
  * - i link si aprono in una scheda nuova, senza referrer né opener.
  *
  * Le classi `prose-*` di `MarkdownRenderBlock` non fanno nulla, perché l'app non carica
- * `@tailwindcss/typography`: il preflight lascia gli elenchi senza pallini né rientro, quindi gli stili
- * di elenchi e paragrafi sono dichiarati qui. Dimensione e interlinea del testo le decide la superficie.
+ * `@tailwindcss/typography`: il preflight lascia gli elenchi senza pallini né rientro e i link con il
+ * colore e la decorazione del testo intorno, quindi gli stili di elenchi, paragrafi e link sono
+ * dichiarati qui. Un link si distingue dal testo per il colore (`text-primary`, come gli altri link
+ * nel testo dell'app) e per la sottolineatura, sempre visibile: il colore da solo non basta.
+ * Dimensione e interlinea del testo le decide la superficie.
  */
 
 'use client';
@@ -26,10 +29,12 @@ import { cn } from '@/lib/utils';
 
 import type { Components } from 'react-markdown';
 
+const ANSWER_LINK = 'text-primary underline underline-offset-2 hover:decoration-2';
+
 const ASSISTANT_ANSWER_COMPONENTS: Components = {
   img: ({ alt }) => <span>{alt}</span>,
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer nofollow">
+    <a href={href} target="_blank" rel="noopener noreferrer nofollow" className={ANSWER_LINK}>
       {children}
     </a>
   ),

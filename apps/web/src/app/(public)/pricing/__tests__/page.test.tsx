@@ -202,16 +202,22 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     const gate = new Promise<void>(resolve => {
       release = resolve;
     });
+    let requested = false;
     server.use(
       http.get(TIERS_URL, async () => {
+        requested = true;
         await gate;
         return HttpResponse.json([FREE, PREMIUM]);
       })
     );
     renderPage();
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Carico i piani');
+    // La richiesta è partita e resta aperta: quello che la pagina mostra ora è il caricamento.
+    // I numeri si controllano prima di tutto il resto, così un segnaposto con numeri (per esempio
+    // degli zeri) fa fallire proprio questa asserzione.
+    await vi.waitFor(() => expect(requested).toBe(true));
     expectNoLimitRows();
+    expect(screen.getByRole('status')).toHaveTextContent('Carico i piani');
     expect(screen.queryByText('Pro')).not.toBeInTheDocument();
     expect(screen.getByText('5 account inclusi')).toBeInTheDocument();
 

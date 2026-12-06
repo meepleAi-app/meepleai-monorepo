@@ -30,7 +30,7 @@ internal sealed class StreamQaQueryHandler : IStreamingQueryHandler<StreamQaQuer
                 ThreadId: query.ThreadId,
                 DocumentIds: query.DocumentIds,
                 ResponseStyle: query.ResponseStyle,
-                ContinuationContext: query.ContinuationContext),
+                Continuation: query.Continuation),
             cancellationToken);
     }
 }

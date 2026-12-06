@@ -55,7 +55,8 @@ internal interface IAnswerPreconditions
 /// <param name="Exceeded">La quota è finita: la domanda si ferma qui.</param>
 /// <param name="Counts">
 /// La risposta va contata. Falso per chi non ha un limite (admin, editor): il loro contatore non
-/// cresce.
+/// cresce. Falso anche per le risposte che la pipeline non conta: la prova di una bozza (#4169) e
+/// la continuazione di una risposta tagliata (#4389).
 /// </param>
 internal sealed record AnswerQuota(Guid UserId, int Current, int Max, bool Exceeded, bool Counts)
 {

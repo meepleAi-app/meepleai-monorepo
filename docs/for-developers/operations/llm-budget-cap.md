@@ -99,12 +99,15 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 | la risposta è stata consegnata, dal modello o **dalla cache** | il contatore cresce di uno, prima dell'evento `Complete` |
 | il gateway rifiuta (`AI_BUDGET_*`), la risposta si interrompe a metà, l'accesso è negato, la ricerca non trova niente | il contatore non cresce |
 | una domanda fra giochi | conta uno, quanti che siano i giochi |
+| «Continua» su una risposta tagliata per lunghezza (#4389) | il contatore non cresce, che la seconda metà venga dal modello o dalla cache: la domanda ha già contato con la prima. La quota non la legge nemmeno, quindi una continuazione passa anche a quota finita: resta soggetta al gettone (vale una volta, per chi ha ricevuto la risposta e per quel gioco), al possesso, al tetto del gateway e al limite di due risposte aperte per utente (#4388) |
 | admin ed editor | nessun limite, e il contatore non cresce |
 | Redis non risponde | la domanda passa. È voluto: la spesa la protegge il tetto del gateway, che invece blocca (`AI_BUDGET_UNAVAILABLE`) |
 
 **Il contatore** è in Redis: `tier:usage:{userId}:AgentQuery:{yyyy-MM-dd}`, dove il giorno è quello **UTC**, e scade da solo dopo due giorni. Per questo il frontend dice all'utente l'ora del suo fuso in cui il conteggio riparte, con «mezzanotte UTC» accanto.
 
 **Quando Redis è giù la quota non vale per nessuno.** Lo si vede da un warning nel log dell'API («The plan quota of user … could not be read») e dalla metrica `meepleai.answer.quota.unreadable`, che su Prometheus si chiama `meepleai_answer_quota_unreadable_checks_total` (l'exporter aggiunge l'unità e `_total`). Non c'è ancora un allarme che la legga.
+
+**«Continua» dipende da Redis** (#4389). Il gettone è un id opaco: la continuazione sta in `meepleai:continuation:{id}`, vale una volta, per chi ha ricevuto la risposta e per quel gioco, e scade dopo un giorno. Se Redis non risponde quando la risposta viene tagliata, la risposta esce senza «Continua», con un warning nel log («Redis did not save the continuation…») e la metrica `meepleai.answer.continuation.not_issued`, su Prometheus `meepleai_answer_continuation_not_issued_answers_total`. Se non risponde quando si preme «Continua», il gettone non è verificabile e la continuazione si rifiuta con `CONTINUATION_INVALID`, come un gettone falso, scaduto o già usato.
 
 **Verificare e contare sono due momenti**: due domande partite insieme all'ultima disponibile passano entrambe. È accettato (#4168).
 

@@ -239,6 +239,24 @@ internal static partial class MeepleAiMetrics
 
     public static void RecordAnswerQuotaUnreadable() => AnswerQuotaUnreadable.Add(1);
 
+    // === Issue #4389: il gettone di «Continua» ===
+
+    /// <summary>
+    /// Le risposte tagliate per lunghezza uscite senza «Continua», perché il gettone non si è potuto
+    /// salvare: Redis non ha risposto.
+    /// </summary>
+    /// <remarks>
+    /// L'utente vede una risposta tagliata e nessun modo di proseguirla, e nel log c'è un warning per
+    /// risposta: questo contatore è il posto in cui si vede quante. Su Prometheus il nome è
+    /// <c>meepleai_answer_continuation_not_issued_answers_total</c>.
+    /// </remarks>
+    public static readonly Counter<long> ContinuationNotIssued = Meter.CreateCounter<long>(
+        name: "meepleai.answer.continuation.not_issued",
+        unit: "answers",
+        description: "Risposte tagliate uscite senza «Continua»: il gettone non si è potuto salvare (Redis non risponde)");
+
+    public static void RecordContinuationNotIssued() => ContinuationNotIssued.Add(1);
+
     public static readonly Counter<long> RagCragVerdicts = Meter.CreateCounter<long>(
         name: "meepleai.rag.crag.verdicts",
         unit: "evaluations",

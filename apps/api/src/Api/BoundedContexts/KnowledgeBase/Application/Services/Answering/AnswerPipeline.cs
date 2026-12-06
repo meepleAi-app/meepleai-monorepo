@@ -35,7 +35,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <list type="number">
 /// <item>accesso (possesso dichiarato, KB pubblica, gioco privato): <see cref="IAnswerPreconditions"/>;</item>
 /// <item>quota del piano, prima della cache: anche una risposta servita dalla cache è una domanda
-/// (<see cref="IAnswerPreconditions"/>, consegna 5g-b). Si conta a risposta consegnata;</item>
+/// (<see cref="IAnswerPreconditions"/>, consegna 5g-b). Si conta a risposta consegnata. Non la
+/// leggono né la contano la prova di una bozza (#4169) e la continuazione di una risposta tagliata
+/// (#4389);</item>
 /// <item>recupero nella lingua di chi chiede;</item>
 /// <item>reranking, se il profilo lo vuole;</item>
 /// <item>prompt dalla versione pubblicata;</item>
@@ -66,6 +68,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     private readonly IMechanicCardProvider _mechanicCardProvider;
     private readonly IFeatureFlagService _featureFlags;
     private readonly ICitedPageTrust _pageTrust;
+    private readonly IContinuationTokenStore _continuations;
     private readonly ILogger<AnswerPipeline> _logger;
     private readonly TimeProvider _timeProvider;
 
@@ -86,6 +89,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         IMechanicCardProvider mechanicCardProvider,
         IFeatureFlagService featureFlags,
         ICitedPageTrust pageTrust,
+        IContinuationTokenStore continuations,
         ILogger<AnswerPipeline> logger,
         TimeProvider? timeProvider = null)
     {
@@ -105,6 +109,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         _mechanicCardProvider = mechanicCardProvider ?? throw new ArgumentNullException(nameof(mechanicCardProvider));
         _featureFlags = featureFlags ?? throw new ArgumentNullException(nameof(featureFlags));
         _pageTrust = pageTrust ?? throw new ArgumentNullException(nameof(pageTrust));
+        _continuations = continuations ?? throw new ArgumentNullException(nameof(continuations));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -113,6 +118,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         AnswerRequest query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        // #4389 (decisione 5): una continuazione risponde alla domanda della risposta tagliata, letta
+        // dal gettone. Vale per la validazione, la lingua, la cache, il recupero e il prompt: il client
+        // la manda vuota, e con la domanda vuota la lingua la decideva l'interfaccia e il recupero
+        // cercava «».
+        if (query.Continuation is { } continuation)
+        {
+            query = query with { Query = continuation.OriginalQuery };
+        }
 
         // Bug B5: streaming QA must enforce per-game RAG access before any retrieval/LLM work
         // (mirror AskQuestionQueryHandler). Without this, any authenticated user could stream-QA
@@ -130,7 +143,13 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // Passo 2 di D3: la quota del piano. Prima della cache, perché anche una risposta servita
         // dalla cache è una domanda; non lancia, perché lo stream lo dice con un evento.
         // #4169 (6c-3): una prova della bozza non è una domanda dell'admin, e non conta.
-        var quota = query.Trial is null
+        // #4389 (fase 3, decisione d di #4168): nemmeno una continuazione. Per l'utente è la stessa
+        // risposta, tagliata da noi, e la sua domanda è già stata contata; non la ferma una quota
+        // finita dopo. Si può perché il gettone è del server, legato a chi chiede e al gioco, e si
+        // spende una volta (fase 2). Restano il possesso qui sopra, il tetto globale del gateway e il
+        // limite delle risposte aperte (#4388), sulla rotta. Questa quota è quella che registrano
+        // alla consegna tutti e due i percorsi, la cache e il modello.
+        var quota = query.Trial is null && query.Continuation is null
             ? await _preconditions.CheckQuotaAsync(query.UserId, cancellationToken).ConfigureAwait(false)
             : new AnswerQuota(query.UserId, 0, 0, Exceeded: false, Counts: false);
         if (quota.Exceeded)
@@ -139,17 +158,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             yield break;
         }
 
-        // Issue #1445: Use centralized query validation
-        // Skip query validation for continuation requests (query may be empty)
-        if (string.IsNullOrWhiteSpace(query.ContinuationContext))
+        // Issue #1445: Use centralized query validation. #4389: a continuation is validated too — its
+        // question is the original one, never empty.
+        var queryError = QueryValidator.ValidateQuery(query.Query);
+        if (queryError != null)
         {
-            var queryError = QueryValidator.ValidateQuery(query.Query);
-            if (queryError != null)
-            {
-                yield return CreateEvent(StreamingEventType.Error,
-                    new StreamingError(queryError, "INVALID_QUERY"));
-                yield break;
-            }
+            yield return CreateEvent(StreamingEventType.Error,
+                new StreamingError(queryError, "INVALID_QUERY"));
+            yield break;
         }
 
         // Passo 0 di D2: la versione pubblicata, letta una volta. Quella che si usa è quella che si registra.
@@ -332,7 +348,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
         var (systemPrompt, userPrompt) = BuildLlmPrompts(
             profile.Content, language, query.Query, ragSnippets, thread.History,
-            query.ResponseStyle, query.ContinuationContext, verifiedBlock, thread.Intent);
+            query.ResponseStyle, query.Continuation?.PartialAnswer, verifiedBlock, thread.Intent);
 
         // Step 4: Stream tokens from LLM.
         // #3850: la rinuncia esce nella lingua della risposta. Il localizzatore trattiene solo ciò che
@@ -437,12 +453,22 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         if (inlineCitations.Count > 0)
             yield return CreateEvent(StreamingEventType.InlineCitation, new StreamingInlineCitations(inlineCitations));
 
-        // Emit continuation token if response was truncated
-        if (string.Equals(llmFinishReason, "length", StringComparison.Ordinal))
+        // #4389: «Continua» per una risposta tagliata per lunghezza. Il gettone è un id opaco; ciò che
+        // serve a proseguire resta sul server, legato a chi ha chiesto e al gioco. Non c'è gettone per
+        // una risposta vuota (non c'è niente da proseguire), né per una risposta che è già una
+        // continuazione: una sola per risposta, o «Continua» diventerebbe generazione senza limite.
+        // Se Redis non risponde l'id non c'è, e la risposta esce senza «Continua» (decisione 2).
+        if (string.Equals(llmFinishReason, "length", StringComparison.Ordinal)
+            && answer.Length > 0
+            && query.Continuation is null)
         {
-            var continuationToken = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
-                System.Text.Json.JsonSerializer.Serialize(new { gameId = query.GameId, originalQuery = query.Query, partialAnswer = delivered, threadId = query.ThreadId })));
-            yield return CreateEvent(StreamingEventType.ContinuationAvailable, new StreamingContinuation(continuationToken, "max_tokens_reached"));
+            var continuationToken = await _continuations.IssueAsync(
+                new ContinuationGrant(query.UserId, gameGuid, query.ThreadId, query.Query, delivered),
+                cancellationToken).ConfigureAwait(false);
+            if (continuationToken is not null)
+            {
+                yield return CreateEvent(StreamingEventType.ContinuationAvailable, new StreamingContinuation(continuationToken, "max_tokens_reached"));
+            }
         }
 
         // Record metrics
@@ -842,7 +868,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             $"intent:{intent}",
             $"history:{Fingerprint(chatHistoryContext)}",
             $"documents:{Fingerprint(DocumentFilterOf(query.DocumentIds))}",
-            $"continues:{Fingerprint(query.ContinuationContext)}",
+            $"continues:{Fingerprint(query.Continuation?.PartialAnswer)}",
             query.Query);
 
         return _cache.GenerateQaCacheKey(query.GameId, shape);

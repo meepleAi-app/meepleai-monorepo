@@ -23,14 +23,14 @@ internal interface IAnswerPipeline
 /// documenti), chi chiede e le sue preferenze di lingua, il contesto della chat.
 /// </summary>
 /// <param name="GameId">Il gioco della domanda; l'ambito resta un parametro, come stabilito da ADR-094.</param>
-/// <param name="Query">La domanda, vuota solo nelle continuazioni.</param>
+/// <param name="Query">La domanda. In una continuazione il client la manda vuota, e vale quella di <paramref name="Continuation"/>.</param>
 /// <param name="UserId">Chi chiede: il passo 1 controlla il suo accesso al gioco.</param>
 /// <param name="UserRole">Il ruolo con cui si valuta l'accesso.</param>
 /// <param name="AcceptLanguage">L'header della richiesta: decide la lingua quando la domanda è troppo corta per dirlo.</param>
 /// <param name="ThreadId">La chat da cui prendere la cronologia.</param>
 /// <param name="DocumentIds">I documenti a cui restringere il recupero.</param>
 /// <param name="ResponseStyle">«concise», «detailed» o «continuation».</param>
-/// <param name="ContinuationContext">La risposta parziale da continuare.</param>
+/// <param name="Continuation">#4389: la continuazione già riscattata dal suo gettone, o <c>null</c> se la richiesta non ne è una.</param>
 /// <param name="Trial">#4169 (6c-3): la bozza da provare al posto della versione pubblicata; di solito <c>null</c>.</param>
 internal sealed record AnswerRequest(
     string GameId,
@@ -41,8 +41,14 @@ internal sealed record AnswerRequest(
     Guid? ThreadId = null,
     IReadOnlyList<Guid>? DocumentIds = null,
     string? ResponseStyle = null,
-    string? ContinuationContext = null,
+    AnswerContinuation? Continuation = null,
     AnswerTrial? Trial = null);
+
+/// <summary>
+/// #4389: ciò che una continuazione prosegue, letto dal gettone riscattato e non dal client: la domanda
+/// della risposta tagliata, che decide lingua, recupero e prompt, e il testo già consegnato.
+/// </summary>
+internal sealed record AnswerContinuation(string OriginalQuery, string PartialAnswer);
 
 /// <summary>
 /// #4169 (6c-3, ADR-095 D8): la prova di una versione non pubblicata dalla pagina «Agente». La pipeline

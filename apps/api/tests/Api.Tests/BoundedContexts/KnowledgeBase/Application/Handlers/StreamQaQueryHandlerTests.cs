@@ -64,6 +64,7 @@ public partial class StreamQaQueryHandlerTests
     private readonly Mock<ICopyrightTierResolver> _copyrightTierResolverMock;
     private readonly Mock<ILogger<AnswerPipeline>> _loggerMock;
     private readonly FakeTimeProvider _fakeTimeProvider;
+    private readonly Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.InMemoryContinuationTokenStore _continuations = new();
     private readonly StreamQaQueryHandler _handler;
 
     public StreamQaQueryHandlerTests()
@@ -158,6 +159,7 @@ public partial class StreamQaQueryHandlerTests
             Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),
             Mock.Of<Api.Services.IFeatureFlagService>(),
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.CitedPageTrustTestDoubles.AllPagesBelieved(),
+            _continuations,
             _loggerMock.Object,
             _fakeTimeProvider
         ));
@@ -172,7 +174,7 @@ public partial class StreamQaQueryHandlerTests
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(
             gameId.ToString(), "How do I win?", UserId: userId, UserRole: "User",
-            ThreadId: null, DocumentIds: null, ResponseStyle: null, ContinuationContext: null);
+            ThreadId: null, DocumentIds: null, ResponseStyle: null, Continuation: null);
 
         var denyRagAccess = new Mock<IRagAccessService>();
         denyRagAccess
@@ -225,7 +227,7 @@ public partial class StreamQaQueryHandlerTests
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(
             gameId.ToString(), "How do I win?", UserId: userId, UserRole: "User",
-            ThreadId: null, DocumentIds: null, ResponseStyle: null, ContinuationContext: null);
+            ThreadId: null, DocumentIds: null, ResponseStyle: null, Continuation: null);
 
         var allowRagAccess = new Mock<IRagAccessService>();
         allowRagAccess
@@ -1210,7 +1212,8 @@ public partial class StreamQaQueryHandlerTests
         tutorThread.SwitchAgent("tutor");
         var continuation = new StreamQaQuery(
             gameId, "", TestUserId, "User", ThreadId: tutorThread.Id,
-            ResponseStyle: "continuation", ContinuationContext: "Ogni giocatore pesca");
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation("Quante carte si pescano?", "Ogni giocatore pesca"));
 
         var request = await ModelRequestOfAsync(continuation, tutorThread, withHistory: true);
 
@@ -2059,7 +2062,7 @@ public partial class StreamQaQueryHandlerTests
         var gameId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(gameId.ToString(), "Setup per 3 giocatori", ThreadId: null,
-            DocumentIds: null, ResponseStyle: null, ContinuationContext: null, UserId: userId, UserRole: "User");
+            DocumentIds: null, ResponseStyle: null, Continuation: null, UserId: userId, UserRole: "User");
 
         SetupHappyPathMocks(gameId.ToString(), query.Query);
         ForceEmptyRetrieval(); // the retrieval-miss case R1 targets (e.g. Catan/TM "Setup per N")
@@ -2103,7 +2106,7 @@ public partial class StreamQaQueryHandlerTests
         var gameId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(gameId.ToString(), "Setup per 3 giocatori", ThreadId: null,
-            DocumentIds: null, ResponseStyle: null, ContinuationContext: null, UserId: userId, UserRole: "User");
+            DocumentIds: null, ResponseStyle: null, Continuation: null, UserId: userId, UserRole: "User");
 
         SetupHappyPathMocks(gameId.ToString(), query.Query);
         ForceEmptyRetrieval();
@@ -2155,7 +2158,7 @@ public partial class StreamQaQueryHandlerTests
     {
         var gameId = Guid.NewGuid();
         var query = new StreamQaQuery(gameId.ToString(), "Setup per 3 giocatori", ThreadId: null,
-            DocumentIds: null, ResponseStyle: null, ContinuationContext: null, UserId: Guid.NewGuid(), UserRole: "User");
+            DocumentIds: null, ResponseStyle: null, Continuation: null, UserId: Guid.NewGuid(), UserRole: "User");
 
         SetupHappyPathMocks(gameId.ToString(), query.Query);
         ForceEmptyRetrieval();
@@ -2439,6 +2442,7 @@ public partial class StreamQaQueryHandlerTests
             mechanicCardProvider ?? Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),
             featureFlags ?? Mock.Of<Api.Services.IFeatureFlagService>(),
             pageTrust ?? Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.CitedPageTrustTestDoubles.AllPagesBelieved(),
+            _continuations,
             _loggerMock.Object,
             _fakeTimeProvider));
     }

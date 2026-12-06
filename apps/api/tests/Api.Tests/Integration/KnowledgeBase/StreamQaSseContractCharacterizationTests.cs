@@ -36,6 +36,13 @@ namespace Api.Tests.Integration.KnowledgeBase;
 public sealed class StreamQaSseContractHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "qa_stream_sse")
 {
+    // #4389: il gettone di «Continua» su un Redis vero (vedi ContinuationTokensOnRealRedis).
+    private readonly string _redisAddress = shared.RedisConnectionString;
+    private StackExchange.Redis.IConnectionMultiplexer? _redis;
+
+    private StackExchange.Redis.IConnectionMultiplexer Redis =>
+        _redis ??= StackExchange.Redis.ConnectionMultiplexer.Connect(_redisAddress);
+
     internal ScriptedLlmService Llm { get; } = new();
     internal InMemoryAiResponseCache Cache { get; } = new();
 
@@ -55,6 +62,7 @@ public sealed class StreamQaSseContractHostFixture(SharedTestcontainersFixture s
             // e il braccio vettoriale non troverebbe niente. Qui la domanda punta sull'asse 0.
             services.RemoveAll<IEmbeddingService>();
             services.AddScoped<IEmbeddingService>(_ => QueryVectorEmbeddings.Create());
+            ContinuationTokensOnRealRedis.Register(services, () => Redis);
         }));
 }
 
@@ -256,16 +264,15 @@ public sealed class StreamQaSseContractCharacterizationTests
 
         TypesOf(events).TakeLast(2).Should().Equal(Complete, ContinuationAvailable);
         var data = events[^1].GetProperty("data");
+        KeysOf(data).Should().BeEquivalentTo("continuationToken", "reason");
         data.GetProperty("reason").GetString().Should().Be("max_tokens_reached");
 
-        // Il token torna all'endpoint come continuationToken: base64 di un JSON che l'endpoint
-        // legge per partialAnswer.
-        var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(
-            data.GetProperty("continuationToken").GetString()!));
-        using var payload = JsonDocument.Parse(decoded);
-        KeysOf(payload.RootElement).Should().BeEquivalentTo("gameId", "originalQuery", "partialAnswer", "threadId");
-        payload.RootElement.GetProperty("partialAnswer").GetString().Should().Be("Each player draws");
-        payload.RootElement.GetProperty("originalQuery").GetString().Should().Be(Question);
+        // #4389: il contratto del gettone è cambiato apposta. Era il base64 di un JSON con gameId,
+        // originalQuery, partialAnswer e threadId, che la rotta decodificava senza verifiche; ora è un
+        // id opaco, e ciò che serve a proseguire sta sul server. Il client lo rimanda com'è.
+        var token = data.GetProperty("continuationToken").GetString();
+        token.Should().MatchRegex("^[0-9a-f]{64}$");
+        token.Should().NotContain("Each player draws");
     }
 
     [Fact]

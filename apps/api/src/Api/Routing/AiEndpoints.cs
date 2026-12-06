@@ -388,13 +388,15 @@ internal static class AiEndpoints
 
     /// <summary>
     /// #4389: i rifiuti del gateway che arrivano prima del primo token e che non dipendono da chi chiede:
-    /// il tetto di spesa (<c>AI_BUDGET_*</c>) e nessun modello disponibile. Un gettone consumato da uno
-    /// di questi torna valido.
+    /// il tetto di spesa (<c>AI_BUDGET_*</c>), nessun modello disponibile, e un modello del profilo fuori
+    /// catalogo — un guasto di configurazione nostro, che per la decisione 3 non costa la continuazione
+    /// all'utente. Un gettone consumato da uno di questi torna valido.
     /// </summary>
     private static bool IsGatewayRefusal(string? errorCode) =>
         errorCode is not null
         && (errorCode.StartsWith("AI_BUDGET_", StringComparison.Ordinal)
-            || string.Equals(errorCode, Api.Services.LlmAnswerErrorCodes.ProviderUnavailable, StringComparison.Ordinal));
+            || string.Equals(errorCode, Api.Services.LlmAnswerErrorCodes.ProviderUnavailable, StringComparison.Ordinal)
+            || string.Equals(errorCode, Api.BoundedContexts.KnowledgeBase.Application.Services.LlmBudgetAdmission.ModelErrorCode, StringComparison.Ordinal));
 
     private static async Task LogQaRequestAsync(
         QaRequest req,

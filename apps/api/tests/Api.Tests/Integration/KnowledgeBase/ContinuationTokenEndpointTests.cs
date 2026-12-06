@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.Infrastructure;
@@ -263,6 +264,7 @@ public sealed class ContinuationTokenEndpointTests
     [Theory]
     [InlineData(LlmAnswerErrorCodes.ProviderUnavailable)]
     [InlineData("AI_BUDGET_DAILY_EXHAUSTED")]
+    [InlineData(LlmBudgetAdmission.ModelErrorCode)]
     public async Task AGatewayRefusalBeforeTheFirstToken_HandsTheTokenBack(string gatewayCode)
     {
         var token = await TruncatedAnswerTokenAsync();

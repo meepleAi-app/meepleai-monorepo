@@ -156,6 +156,9 @@ public sealed class ContinuationTokenEndpointTests
     {
         var token = await TruncatedAnswerTokenAsync();
         token.Should().MatchRegex("^[0-9a-f]{64}$", "the client holds an id, not the answer it stands for");
+        // #4389: la prima metà ha già riordinato i passaggi per la domanda. Senza azzerare il doppio,
+        // l'ultima domanda che ha visto sarebbe quella anche se la continuazione saltasse il reranking.
+        _hostFixture.Reranker.Reset();
 
         _hostFixture.Llm.Then(Answer(" five cards."));
         var events = await AskAsync(string.Empty, continuationToken: token);
@@ -166,6 +169,7 @@ public sealed class ContinuationTokenEndpointTests
         continued.UserPrompt.Should().Contain($"PREVIOUS PARTIAL ANSWER (continue from here):\n{FirstHalf}");
         continued.UserPrompt.Should().Contain($"QUESTION:\n{Question}",
             "the question of the truncated answer is the question of its second half");
+        _hostFixture.Reranker.Calls.Should().Be(1, "the second half reranks its own passages, once");
         _hostFixture.Reranker.LastQuery.Should().Be(Question,
             "the passages of the second half are retrieved for the question, not for an empty string");
     }

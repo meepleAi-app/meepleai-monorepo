@@ -52,14 +52,18 @@ export function getAgentWelcome(): AgentWelcomeConfig {
 
 /**
  * Build a complete welcome message string with capabilities list.
+ *
+ * #4202: the welcome is shown as an assistant message, and an assistant message is rendered as Markdown
+ * with no `white-space` rule. The capabilities are therefore a Markdown list: lines opened by `•` and
+ * separated by a single line break would join the heading in one paragraph, on one line.
  */
 export function buildWelcomeMessage(gameName: string): string {
   // #3226: replacer function inserts gameName verbatim (a title with $&/$$ would otherwise be
   // interpreted as a replacement pattern and corrupt the text).
   const greeting = WELCOME.greeting.replace(/{game}/g, () => gameName);
-  const capabilities = WELCOME.capabilities.map(c => `• ${c}`).join('\n');
+  const capabilities = WELCOME.capabilities.map(c => `- ${c}`).join('\n');
 
-  return `${greeting}\n\n**Cosa posso fare:**\n${capabilities}`;
+  return `${greeting}\n\n**Cosa posso fare:**\n\n${capabilities}`;
 }
 
 /**

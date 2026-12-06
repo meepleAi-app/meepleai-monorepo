@@ -14,22 +14,17 @@ import { Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { usePendingFirstMessage } from '@/components/chat/shared';
+import { AssistantMarkdown } from '@/components/chat/shared/AssistantMarkdown';
 import { MobileHeader } from '@/components/ui/navigation/MobileHeader';
 import { useAgentChatStream } from '@/hooks/useAgentChatStream';
 import { api } from '@/lib/api';
-import {
-  qaStream,
-  QA_EVENT_TYPES,
-  type InlineCitationMatch,
-  type ContinuationData,
-} from '@/lib/api/clients/chatClient';
+import { qaStream, QA_EVENT_TYPES, type ContinuationData } from '@/lib/api/clients/chatClient';
 import type { ChatThreadDto, ChatThreadMessageDto } from '@/lib/api/schemas/chat.schemas';
 import { ANSWER_INTENT_LABELS, intentOf } from '@/lib/chat/answer-intent';
 import { cn } from '@/lib/utils';
 
 import { CitationBlock } from './CitationBlock';
 import { ContinueButton } from './ContinueButton';
-import { InlineCitationText } from './InlineCitationText';
 import { persistAssistantAnswer } from './persistAssistantAnswer';
 import { QaTooManyRequestsError, qaRequestFailureMessage } from './qaStreamErrors';
 import { QuickPromptChips } from './QuickPromptChips';
@@ -49,7 +44,6 @@ interface LocalMessage {
   timestamp: string;
   citations?: CitationItem[];
   followUpQuestions?: string[];
-  inlineCitations?: InlineCitationMatch[];
   snippets?: Array<{ text: string; source: string; page: number; line: number; score: number }>;
   continuationToken?: string;
   /** True when this assistant message was set from an SSE Error event (#1814). */
@@ -97,20 +91,17 @@ function MessageBubble({
         className={cn(
           'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm font-nunito',
           isUser
-            ? 'bg-[var(--bg-card)] text-white rounded-br-md'
+            ? 'bg-[var(--bg-card)] text-[var(--text)] rounded-br-md'
             : message.isError
               ? 'bg-red-500/10 border border-red-500/30 text-red-400 rounded-bl-md'
               : 'bg-[var(--glass-bg)] backdrop-blur-sm border border-[var(--glass-border)] text-[var(--text)] rounded-bl-md'
         )}
       >
-        {!isUser && message.inlineCitations && message.inlineCitations.length > 0 ? (
-          <InlineCitationText
-            text={message.content}
-            citations={message.inlineCitations}
-            snippets={message.snippets ?? []}
-          />
-        ) : (
+        {/* #4202: the answer is Markdown, rendered as on desktop; the user's text stays literal. */}
+        {isUser ? (
           <p className="whitespace-pre-wrap break-words">{message.content}</p>
+        ) : (
+          <AssistantMarkdown content={message.content} className="break-words" />
         )}
         {/* Legacy citation chips */}
         {message.citations && message.citations.length > 0 && (
@@ -120,12 +111,9 @@ function MessageBubble({
             ))}
           </div>
         )}
-        {/* Citation block for non-inline snippets */}
+        {/* #4202 (D1): the sources of the answer, all of them, as chips — none inside its text. */}
         {!isUser && message.snippets && message.snippets.length > 0 && (
-          <CitationBlock
-            snippets={message.snippets}
-            excludeIndices={new Set(message.inlineCitations?.map(c => c.snippetIndex) ?? [])}
-          />
+          <CitationBlock snippets={message.snippets} />
         )}
         {/* Continue button — bind the token to a const so the closure captures
             a non-null value (TypeScript can't preserve the narrow into the
@@ -398,17 +386,6 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
               abortController.signal
             )) {
               switch (event.type) {
-                case QA_EVENT_TYPES.INLINE_CITATION: {
-                  const data = event.data as { citations: InlineCitationMatch[] };
-                  if (data.citations) {
-                    setMessages(prev =>
-                      prev.map(m =>
-                        m.id === assistantMsgId ? { ...m, inlineCitations: data.citations } : m
-                      )
-                    );
-                  }
-                  break;
-                }
                 case QA_EVENT_TYPES.CONTINUATION_AVAILABLE: {
                   const data = event.data as ContinuationData;
                   if (data.continuationToken) {

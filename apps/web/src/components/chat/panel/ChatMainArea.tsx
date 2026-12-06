@@ -22,9 +22,6 @@ export interface ChatMessage {
   interrupted?: boolean;
 }
 
-/** Il pannello mostra tutte le fonti: nessuna è già citata nel testo. */
-const NO_EXCLUSIONS = new Set<number>();
-
 interface ChatMainAreaProps {
   messages: ChatMessage[];
   gameName?: string;
@@ -98,7 +95,7 @@ export function ChatMainArea({
                 interrupted={msg.interrupted}
                 sources={
                   msg.citations && msg.citations.length > 0 ? (
-                    <CitationBlock snippets={msg.citations} excludeIndices={NO_EXCLUSIONS} />
+                    <CitationBlock snippets={msg.citations} />
                   ) : undefined
                 }
               />

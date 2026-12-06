@@ -9,25 +9,19 @@ const mockSnippets = [
 
 describe('CitationBlock', () => {
   it('renders citation chips for each snippet', () => {
-    render(<CitationBlock snippets={mockSnippets} excludeIndices={new Set()} />);
+    render(<CitationBlock snippets={mockSnippets} />);
     expect(screen.getByText('Pagina 3')).toBeInTheDocument();
     expect(screen.getByText('Pagina 5')).toBeInTheDocument();
   });
 
-  it('excludes snippets already shown inline', () => {
-    render(<CitationBlock snippets={mockSnippets} excludeIndices={new Set([0])} />);
-    expect(screen.queryByText('Pagina 3')).not.toBeInTheDocument();
-    expect(screen.getByText('Pagina 5')).toBeInTheDocument();
-  });
-
   it('expands accordion on chip click', () => {
-    render(<CitationBlock snippets={mockSnippets} excludeIndices={new Set()} />);
+    render(<CitationBlock snippets={mockSnippets} />);
     fireEvent.click(screen.getByText('Pagina 3'));
     expect(screen.getByText(/Setup instructions/)).toBeInTheDocument();
   });
 
-  it('renders nothing when all snippets excluded', () => {
-    const { container } = render(<CitationBlock snippets={mockSnippets} excludeIndices={new Set([0, 1])} />);
+  it('renders nothing when there are no snippets', () => {
+    const { container } = render(<CitationBlock snippets={[]} />);
     expect(container.firstChild).toBeNull();
   });
 });

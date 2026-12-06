@@ -121,7 +121,7 @@ export function ChatContextSwitcher({
         <button
           type="button"
           onClick={handlePillClick}
-          className="rounded-full border border-dashed border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 font-nunito text-[0.78rem] font-semibold text-[var(--text-muted)] hover:bg-white hover:shadow-[var(--shadow-warm-sm)]"
+          className="rounded-full border border-dashed border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 font-nunito text-[0.78rem] font-semibold text-[var(--text-muted)] hover:bg-background hover:shadow-[var(--shadow-warm-sm)]"
         >
           Seleziona gioco
         </button>

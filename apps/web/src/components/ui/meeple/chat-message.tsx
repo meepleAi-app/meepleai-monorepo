@@ -38,8 +38,13 @@ export interface Citation {
 export interface ChatMessageProps {
   /** Message role: 'user' or 'assistant' */
   role: 'user' | 'assistant';
-  /** Message content text */
+  /** Message content text, shown as literal text unless `body` is given */
   content: string;
+  /**
+   * #4202: the message body, already rendered — for an assistant answer, its Markdown. When given it
+   * takes the place of `content`; without it `content` stays literal text, as a user's message must.
+   */
+  body?: React.ReactNode;
   /** AI confidence score (0-100) - only for assistant messages */
   confidence?: number;
   /** Citations for the message - only for assistant messages */
@@ -200,6 +205,7 @@ export const ChatMessage = React.forwardRef<HTMLDivElement, ChatMessageProps>(
     {
       role,
       content,
+      body,
       confidence,
       citations,
       timestamp,
@@ -255,6 +261,8 @@ export const ChatMessage = React.forwardRef<HTMLDivElement, ChatMessageProps>(
             {/* Message Content or Typing Indicator */}
             {isTyping ? (
               <TypingIndicator />
+            ) : body !== undefined ? (
+              <div className="text-sm leading-relaxed">{body}</div>
             ) : (
               <p className="text-sm leading-relaxed whitespace-pre-wrap">{content}</p>
             )}

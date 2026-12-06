@@ -44,6 +44,9 @@ test('no-hardcoded-color-utility', () => {
         code: `const x = <div className="bg-gradient-to-r from-purple-600 to-purple-500 text-white" />;`,
       },
       { code: `const x = <div className="bg-[hsl(25,90%,45%)] text-white" />;` },
+      // #4202: an arbitrary var() that is NOT a neutral surface still counts as a colored bg
+      { code: `const x = <div className="bg-[var(--color-game)] text-white" />;` },
+      { code: `const x = <div className="bg-[var(--bg-card)] text-[var(--text)]" />;` },
       { code: `const x = <button className="bg-blue-500 text-white border-white/20" />;` },
       { code: `const x = <div className="bg-emerald-500/20 text-white" />;` },
       // Semantic shadcn colored tokens
@@ -69,6 +72,15 @@ test('no-hardcoded-color-utility', () => {
       },
     ],
     invalid: [
+      // #4202: a neutral surface token is not a colored bg — white text on the card is invisible
+      {
+        code: `const x = <div className="bg-[var(--bg-card)] text-white rounded-br-md" />;`,
+        errors: [{ messageId: 'hardcoded' }],
+      },
+      {
+        code: `const x = <div className="bg-[var(--glass-bg)] text-white" />;`,
+        errors: [{ messageId: 'hardcoded' }],
+      },
       // Plain bg-white
       {
         code: `const x = <div className="bg-white" />;`,

@@ -325,6 +325,28 @@ describe('ChatMobile — «Continua» rifiutato o interrotto (#4389)', () => {
     expect(alertText()).toBe('');
   });
 
+  it('a new continuation clears the plan notice of the previous one', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askCutAnswer(user);
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'TIER_LIMIT_EXCEEDED', current: 3, max: 3, upgradeUrl: '/pricing' },
+      },
+    ];
+    await user.click(continueButton);
+    await screen.findByTestId('tier-limit-exceeded');
+    await continuationSettled();
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
+    await user.click(screen.getByTestId('continue-button'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(`${PARTIAL} due carte.`)
+    );
+    expect(screen.queryByTestId('tier-limit-exceeded')).not.toBeInTheDocument();
+  });
+
   it('a new question clears the notice of the continuation', async () => {
     const user = userEvent.setup();
     const continueButton = await askCutAnswer(user);

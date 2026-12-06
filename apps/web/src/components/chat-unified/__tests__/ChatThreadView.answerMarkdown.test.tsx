@@ -6,12 +6,17 @@
  * `InlineCitationText`: testo semplice col Markdown grezzo, tagliato dagli evidenziatori a metà parola,
  * e la fonte citata tolta dai chip. Per D1 della issue le citazioni vivono solo nei chip di
  * `CitationBlock`: la risposta si legge una volta, in Markdown, con tutte le fonti sotto.
+ *
+ * Passa dal Markdown anche il benvenuto che la vista costruisce per un thread nuovo: le sue capacità
+ * devono restare un elenco.
  */
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
+import { getAgentWelcome } from '@/config/agent-welcome';
 
 import { ChatThreadView } from '../ChatThreadView';
 
@@ -147,22 +152,27 @@ function occurrences(el: HTMLElement, phrase: string): number {
   return visibleText(el).split(phrase).length - 1;
 }
 
+/** Una finestra da desktop: `ChatThreadView` è la vista da 64rem in su. */
+function desktopViewport(): void {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(min-width: 1024px)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
 describe('ChatThreadView — la risposta con citazioni inline (#4202)', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((query: string) => ({
-        matches: query === '(min-width: 1024px)',
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      })),
-    });
+    desktopViewport();
 
     const { api } = await import('@/lib/api');
     (api.chat.getThreadById as Mock).mockResolvedValue(thread);
@@ -215,5 +225,36 @@ describe('ChatThreadView — la risposta con citazioni inline (#4202)', () => {
     expect(bubble.querySelector('[data-testid^="citation-highlight-"]')).toBeNull();
     expect(within(bubble).getByTestId('citation-chip-0')).toHaveTextContent('Pagina 3');
     expect(within(bubble).getByTestId('citation-chip-1')).toHaveTextContent('Pagina 5');
+  });
+});
+
+describe('ChatThreadView — il benvenuto, ora che passa dal Markdown (#4202)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    desktopViewport();
+    const { api } = await import('@/lib/api');
+    // Il benvenuto compare in un thread vuoto con un agente e un gioco.
+    (api.chat.getThreadById as Mock).mockResolvedValue({ ...thread, agentId: 'agent-1' });
+    (api.games.getById as Mock).mockResolvedValue({ id: 'game-1', title: 'Azul' });
+  });
+
+  // Il benvenuto era scritto per `whitespace-pre-wrap`: voci separate da un solo a capo e aperte da «•»,
+  // che in Markdown non apre un elenco. Reso in Markdown, intestazione e capacità finivano in un unico
+  // `<p>`, e senza `white-space` il browser fa di quegli a capo degli spazi: una riga sola.
+  it('mostra le capacità come un elenco, una voce per capacità', async () => {
+    render(<ChatThreadView threadId="thread-1" />);
+    await screen.findByText(/Sono il tuo assistente per le regole di Azul/);
+
+    const welcome = screen
+      .getAllByTestId('message-assistant')
+      .find(el => el.textContent?.includes('Cosa posso fare'));
+    expect(welcome).toBeDefined();
+    const bubble = welcome as HTMLElement;
+
+    const items = Array.from(bubble.querySelectorAll('ul > li')).map(li => li.textContent);
+    expect(items).toEqual(getAgentWelcome().capabilities);
+    expect(bubble.querySelector('strong')).toHaveTextContent('Cosa posso fare:');
+    expect(visibleText(bubble)).not.toContain('•');
+    expect(visibleText(bubble)).not.toContain('**');
   });
 });

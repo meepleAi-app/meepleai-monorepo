@@ -49,7 +49,16 @@ describe('agent-welcome config', () => {
     it('includes capabilities list', () => {
       const message = buildWelcomeMessage('Catan');
       expect(message).toContain('Cosa posso fare');
-      expect(message).toContain('•');
+    });
+
+    // #4202: the welcome is rendered as Markdown. A line opened by `•` is not a list item, so the
+    // capabilities have to be one: how it reads in the chat is checked in ChatThreadView.answerMarkdown.test.tsx.
+    it('lists each capability as a Markdown list item of its own', () => {
+      const lines = buildWelcomeMessage('Catan').split('\n');
+      for (const capability of getAgentWelcome().capabilities) {
+        expect(lines).toContain(`- ${capability}`);
+      }
+      expect(lines.some(line => line.startsWith('•'))).toBe(false);
     });
   });
 

@@ -106,6 +106,8 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 
 **Quando Redis è giù la quota non vale per nessuno.** Lo si vede da un warning nel log dell'API («The plan quota of user … could not be read») e dalla metrica `meepleai.answer.quota.unreadable`, che su Prometheus si chiama `meepleai_answer_quota_unreadable_checks_total` (l'exporter aggiunge l'unità e `_total`). Non c'è ancora un allarme che la legga.
 
+**«Continua» dipende da Redis** (#4389). Il gettone è un id opaco: la continuazione sta in `meepleai:continuation:{id}`, vale una volta, per chi ha ricevuto la risposta e per quel gioco, e scade dopo un giorno. Se Redis non risponde quando la risposta viene tagliata, la risposta esce senza «Continua», con un warning nel log («Redis did not save the continuation…») e la metrica `meepleai.answer.continuation.not_issued`, su Prometheus `meepleai_answer_continuation_not_issued_answers_total`. Se non risponde quando si preme «Continua», il gettone non è verificabile e la continuazione si rifiuta con `CONTINUATION_INVALID`, come un gettone falso, scaduto o già usato.
+
 **Verificare e contare sono due momenti**: due domande partite insieme all'ultima disponibile passano entrambe. È accettato (#4168).
 
 **Che cosa non conta nella quota**: il playground dell'admin, la valutazione dei dataset e l'auto-test del wizard, che non passano dai tre percorsi; e i gestori che generano con l'LLM sulla KB per conto loro (arbitro, tutor, suggerimento di mossa, guida alla preparazione), che hanno un cancello d'accesso ma non il passo condiviso. Se debbano contare è una decisione aperta in #4168.

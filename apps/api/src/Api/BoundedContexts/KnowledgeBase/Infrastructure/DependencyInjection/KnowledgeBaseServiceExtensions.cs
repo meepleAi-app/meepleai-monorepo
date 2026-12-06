@@ -495,6 +495,9 @@ internal static class KnowledgeBaseServiceExtensions
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.CrossGameAnswerFlow>();
         services.AddScoped<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IAnswerPipeline,
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipeline>();
+        // #4389: il gettone di «Continua», su Redis. Singleton come il multiplexer che usa.
+        services.AddSingleton<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IContinuationTokenStore,
+            Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.RedisContinuationTokenStore>();
         services.AddScoped<AskQuestionQueryHandler>();
 
         // ISSUE-2473: Game state parsing for Player Mode AI suggestions

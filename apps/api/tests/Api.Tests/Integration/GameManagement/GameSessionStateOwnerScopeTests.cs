@@ -192,18 +192,21 @@ public sealed class GameSessionStateOwnerScopeTests
             stored.SnapshotDescriptions.Should().HaveCount(1, because: "nessuno snapshot aggiunto, nessun backup di restore");
         }
 
-        // Il caso positivo via HTTP è la PATCH: le altre quattro scritture del creatore oggi falliscono
-        // anche sul codice di main-dev, per difetti di persistenza che non c'entrano con la guardia
-        // (#5254). Che la guardia ammetta il creatore su ognuna lo provano i test unitari dei
-        // gestori; qui basta una scrittura che arrivi davvero in database.
-        var (ownStatus, ownBody) = await SendAsync(HttpMethod.Patch, $"/api/v1/sessions/{alice.SessionId}/state", _aliceToken,
-            new { newState = JsonSerializer.Serialize(new { note = intrusion }) });
-        ownStatus.Should().Be(HttpStatusCode.OK,
-            because: "il creatore modifica lo stato della sua sessione: una guardia che rifiuta tutti non passa. " + ownBody);
+        // #5254: ogni scrittura del creatore arriva in database. Le scritture vanno ognuna su uno stato
+        // fresco, perché due di loro (snapshot e confirm) creano uno snapshot e il dominio ne vuole uno
+        // per turno.
+        foreach (var write in Writes(alice, intrusion).Select((w, i) => (w, i)))
+        {
+            var target = write.i == 0 ? alice : await SeedSessionWithStateAsync(_aliceId, AliceSecret, $"snapshot {write.i}");
+            var (method, url, content) = Writes(target, intrusion).ElementAt(write.i);
+            var (status, body) = await SendAsync(method, url, _aliceToken, content);
+            ((int)status).Should().BeInRange(200, 299,
+                because: $"il creatore scrive sulla sua sessione: {method} {url}. Una guardia che rifiuta tutti non passa. {body}");
 
-        var own = await ReadStoredStateAsync(alice.SessionId);
-        own.CurrentStateJson.Should().Contain(intrusion, because: "la scrittura del creatore arriva in database");
-        own.Version.Should().Be(2);
+            var own = await ReadStoredStateAsync(target.SessionId);
+            (own.Version > 1 || own.SnapshotDescriptions.Count > 1).Should().BeTrue(
+                because: $"{method} {url} del creatore arriva all'aggregato: versione {own.Version}, snapshot {own.SnapshotDescriptions.Count}");
+        }
     }
 
     [Fact(DisplayName = "#5236: lo stato si inizializza solo sulla propria sessione")]
@@ -249,8 +252,10 @@ public sealed class GameSessionStateOwnerScopeTests
         yield return (HttpMethod.Post, $"{baseUrl}/state/restore/{target.SnapshotId}", null);
         yield return (HttpMethod.Post, $"{baseUrl}/apply-suggestion",
             new { suggestionId = Guid.NewGuid(), stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["note"] = marker } });
+        // Senza descrizione: con una, il confirm salva anche uno snapshot del turno corrente, e lo stato
+        // seminato al turno 1 ne ha già uno (409, #5254). Qui conta la guardia, non lo snapshot.
         yield return (HttpMethod.Post, $"{baseUrl}/ledger/confirm",
-            new { stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["note"] = marker }, description = marker });
+            new { stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["note"] = marker } });
     }
 
     /// <summary>

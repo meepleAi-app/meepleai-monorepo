@@ -58,7 +58,7 @@ public class ConfirmStateChangeCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithNonExistentSession_ThrowsInvalidOperationException()
+    public async Task Handle_WithNonExistentState_ThrowsNotFoundException()
     {
         // Arrange
         var sessionId = Guid.NewGuid();
@@ -72,7 +72,9 @@ public class ConfirmStateChangeCommandHandlerTests
 
         // Act & Assert
         Func<Task> act = async () => await _handler.Handle(command, TestCancellationToken);
-        var exception = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        // #5254: NotFoundException (#2568), not an InvalidOperationException that only the text of its
+        // message kept away from a 500.
+        var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
 
         exception.Message.Should().Contain(sessionId.ToString());
     }
@@ -422,8 +424,37 @@ public class ConfirmStateChangeCommandHandlerTests
         // Act
         await _handler.Handle(command, TestCancellationToken);
 
-        // Assert - snapshot should be created (turn number is implementation detail)
-        sessionState.Snapshots.Should().HaveCountGreaterThan(initialSnapshotCount);
+        // Assert — #5254: the snapshot is on the turn the state is at. «Turn number is implementation
+        // detail» said this test, and every snapshot was landing on turn 1: the number came back from
+        // the JSON boxed as a double, so GetCurrentTurn never recognised it and fell back to 1.
+        sessionState.Snapshots.Should().HaveCount(initialSnapshotCount + 1);
+        sessionState.Snapshots.Should().ContainSingle(s => s.Description == "Score update")
+            .Which.TurnNumber.Should().Be(7);
+    }
+
+    [Fact]
+    public async Task Handle_PersistsTheStateThroughTheRepository_BeforeSaving()
+    {
+        // #5254: the state is read AsNoTracking; without UpdateAsync, SaveChanges had nothing to write
+        // and the route answered 204 for a change that was never saved.
+        var sessionId = Guid.NewGuid();
+        var sessionState = CreateTestSessionState(sessionId, """{"score": 5, "turn": 2}""");
+        var calls = new List<string>();
+
+        _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(sessionState);
+        _mockSessionStateRepo.Setup(r => r.UpdateAsync(sessionState, It.IsAny<CancellationToken>()))
+            .Callback(() => calls.Add("update"))
+            .Returns(Task.CompletedTask);
+        _mockUnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => calls.Add("save"))
+            .ReturnsAsync(1);
+
+        await _handler.Handle(
+            new ConfirmStateChangeCommand(sessionId, new Dictionary<string, object> { { "score", 10 } }, SessionOwnerDoubles.Creator),
+            TestCancellationToken);
+
+        calls.Should().Equal("update", "save");
     }
 
     [Fact]
@@ -451,7 +482,9 @@ public class ConfirmStateChangeCommandHandlerTests
         await _handler.Handle(command, TestCancellationToken);
 
         // Assert - snapshot should be created with default turn
-        sessionState.Snapshots.Should().HaveCountGreaterThan(initialSnapshotCount);
+        sessionState.Snapshots.Should().HaveCount(initialSnapshotCount + 1);
+        sessionState.Snapshots.Should().ContainSingle(s => s.Description == "Score update")
+            .Which.TurnNumber.Should().Be(1);
     }
 
     #endregion

@@ -2,6 +2,7 @@
 using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -56,8 +57,7 @@ internal sealed class ConfirmStateChangeCommandHandler
 
         if (sessionState == null)
         {
-            throw new InvalidOperationException(
-                $"Game session {command.SessionId} not found");
+            throw new NotFoundException("GameSessionState", command.SessionId.ToString());
         }
 
         // Get current state as dictionary
@@ -92,9 +92,12 @@ internal sealed class ConfirmStateChangeCommandHandler
                 command.Description);
         }
 
-        // Persist changes with concurrency check
+        // Persist changes with concurrency check.
+        // #5254: the state is read AsNoTracking, so without UpdateAsync SaveChanges found nothing to
+        // write and the route answered 204 for a change that was never saved.
         try
         {
+            await _sessionStateRepository.UpdateAsync(sessionState, cancellationToken).ConfigureAwait(false);
             await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException ex)
@@ -144,7 +147,10 @@ internal sealed class ConfirmStateChangeCommandHandler
         return element.ValueKind switch
         {
             JsonValueKind.String => element.GetString(),
-            JsonValueKind.Number => element.TryGetInt32(out var i) ? i : element.GetDouble(),
+            // #5254: the cast matters. `cond ? i : element.GetDouble()` has type double, so every
+            // integer came back boxed as a double, GetCurrentTurn never saw an int, and every
+            // snapshot landed on turn 1 — the second one was a duplicate.
+            JsonValueKind.Number => element.TryGetInt32(out var i) ? (object)i : element.GetDouble(),
             JsonValueKind.True => true,
             JsonValueKind.False => false,
             JsonValueKind.Null => null,

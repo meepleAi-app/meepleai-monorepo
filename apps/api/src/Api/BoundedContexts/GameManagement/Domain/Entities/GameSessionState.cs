@@ -131,9 +131,11 @@ internal sealed class GameSessionState : AggregateRoot<Guid>
         if (string.IsNullOrWhiteSpace(createdBy))
             throw new ArgumentException("CreatedBy cannot be empty", nameof(createdBy));
 
-        // Check for duplicate turn numbers
+        // Check for duplicate turn numbers.
+        // #5254: a conflict with the current state (409, #2568), not InvalidOperationException, which
+        // the middleware sends to the fallback as a 500.
         if (_snapshots.Any(s => s.TurnNumber == turnNumber))
-            throw new InvalidOperationException($"Snapshot for turn {turnNumber} already exists");
+            throw new ConflictException($"Snapshot for turn {turnNumber} already exists");
 
         var snapshot = GameStateSnapshot.Create(
             id: Guid.NewGuid(),

@@ -126,6 +126,72 @@ public sealed class TierDefinitionCommandValidatorsTests
         new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
     }
 
+    // ── #5252: Name e LlmModelTier, quanto le colonne di tier_definitions ─────────────────────
+    // `name` è varchar(50) e `llm_model_tier` varchar(20). I validatori ammettevano 100, quindi un
+    // valore in mezzo passava, Postgres lo rifiutava (22001) dentro SaveChanges, e la risposta era un
+    // 500 che non nominava il campo. I numeri qui sono letterali di proposito: sono le colonne, non
+    // le costanti che il codice usa.
+
+    [Fact]
+    public void Create_RejectsANameLongerThanTheColumn_NamingTheField()
+    {
+        var command = new CreateTierDefinitionCommand(new string('n', 51), "Silver", LimitsWithLibrary(1), "free");
+
+        var result = new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "Name")
+            .Which.ErrorMessage.Should().Contain("50");
+    }
+
+    [Fact]
+    public void Create_AcceptsANameAsLongAsTheColumn()
+    {
+        var command = new CreateTierDefinitionCommand(new string('n', 50), "Silver", LimitsWithLibrary(1), "free");
+
+        new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Create_RejectsALlmModelTierLongerThanTheColumn_NamingTheField()
+    {
+        var command = new CreateTierDefinitionCommand("silver", "Silver", LimitsWithLibrary(1), new string('m', 21));
+
+        var result = new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "LlmModelTier")
+            .Which.ErrorMessage.Should().Contain("20");
+    }
+
+    [Fact]
+    public void Create_AcceptsALlmModelTierAsLongAsTheColumn()
+    {
+        var command = new CreateTierDefinitionCommand("silver", "Silver", LimitsWithLibrary(1), new string('m', 20));
+
+        new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Update_RejectsALlmModelTierLongerThanTheColumn_NamingTheField()
+    {
+        var command = new UpdateTierDefinitionCommand("premium", null, null, new string('m', 21), null);
+
+        var result = new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "LlmModelTier")
+            .Which.ErrorMessage.Should().Contain("20");
+    }
+
+    [Fact]
+    public void Update_AcceptsALlmModelTierAsLongAsTheColumn()
+    {
+        var command = new UpdateTierDefinitionCommand("premium", null, null, new string('m', 20), null);
+
+        new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
     [Fact]
     public void Update_WithoutLimits_IsStillValid()
     {

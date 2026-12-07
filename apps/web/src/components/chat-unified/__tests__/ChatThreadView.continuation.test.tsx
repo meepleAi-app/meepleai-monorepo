@@ -547,4 +547,17 @@ describe('ChatThreadView — il seguito di «Continua» si raccorda (#5247)', ()
       )
     );
   });
+
+  it('a continuation that brings no new text takes «Continua» away: its token is spent', async () => {
+    // The server holds what repeats the line already on screen; a continuation that only repeated it ends
+    // without a token. The token is spent all the same: a second click would only be refused.
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Punteggio finale:\n', '- **10 punti']);
+
+    qa.script = [{ type: qa.EVENT.COMPLETE, data: { answer: '', snippets: [] } }];
+    await user.click(continueButton);
+
+    await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent('10 punti');
+  });
 });

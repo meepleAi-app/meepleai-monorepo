@@ -22,21 +22,28 @@ public sealed class ContinuationJoinerTests
     {
         var joiner = new ContinuationJoiner(partial);
         var screen = partial;
-        // In ordine: ogni pezzo, poi la fine dello stream. (Un .Append(joiner.Complete()) chiamerebbe Complete
-        // subito, prima dei Push della Select pigra.)
-        var steps = chunks.Select(joiner.Push).ToList();
-        steps.Add(joiner.Complete());
-        foreach (var step in steps)
+        foreach (var chunk in chunks)
         {
-            if (step.Replace is { } replace && screen.EndsWith(replace, StringComparison.Ordinal))
-            {
-                screen = screen[..^replace.Length];
-            }
-
-            screen += step.Text;
+            screen = Apply(screen, joiner.Push(chunk));
         }
 
-        return screen;
+        // Ciò che esce solo alla fine dello stream era trattenuto, e il trattenuto deve ripetere testo già a
+        // schermo: se lo stream si fosse interrotto, non si sarebbe perso niente di nuovo.
+        var end = joiner.Complete();
+        end.Replace.Should().BeNull("the end of the stream decides nothing new");
+        screen.Contains(end.Text.Trim(), StringComparison.Ordinal)
+            .Should().BeTrue($"what was held until the end ({end.Text}) repeats text already on screen");
+        return Apply(screen, end);
+    }
+
+    private static string Apply(string screen, JoinStep step)
+    {
+        if (step.Replace is { } replace && screen.EndsWith(replace, StringComparison.Ordinal))
+        {
+            screen = screen[..^replace.Length];
+        }
+
+        return screen + step.Text;
     }
 
     /// <summary>Lo stesso seguito in un pezzo solo e un carattere alla volta.</summary>
@@ -173,6 +180,39 @@ public sealed class ContinuationJoinerTests
     }
 
     [Fact]
+    public void ANextItemThatDiffersOnlyInTheLastWord_IsNotARewrite()
+    {
+        // Il taglio cade a fine riga e il modello va a capo con la voce dopo, uguale tranne l'ultima parola. L'a
+        // capo dice che la riga era finita: «rossi» non l'ha spezzato il taglio, e la voce letta resta.
+        BothWays(
+            "Componenti:\n- 4 segnalini rossi",
+            "\n- 4 segnalini blu\n- 4 segnalini verdi",
+            "Componenti:\n- 4 segnalini rossi\n- 4 segnalini blu\n- 4 segnalini verdi");
+    }
+
+    [Fact]
+    public void ARewriteAfterALineBreak_CountsOnlyIfItBringsBackTheWholeLine()
+    {
+        // Il prezzo della regola sopra: dopo un a capo, una riscrittura che cambia l'ultima parola non si
+        // riconosce. La riga resta due volte, ma nessun testo letto sparisce.
+        BothWays(
+            "Turno:\n- Il giocatore attivo sceglie una fila e ",
+            "\n- Il giocatore attivo sceglie una fila, poi prende tutte le tessere.",
+            "Turno:\n- Il giocatore attivo sceglie una fila e \n- Il giocatore attivo sceglie una fila, poi prende tutte le tessere.");
+    }
+
+    [Fact]
+    public void AShortLine_WhoseNextItemStartsTheSame_IsNotReplaced()
+    {
+        // «- **Fase» non basta a riconoscere la riga: una riga corta deve tornare intera, altrimenti la voce dopo
+        // prenderebbe il posto di «Fase 1».
+        BothWays(
+            "Fasi:\n- **Fase 1",
+            "- **Fase 2**: si pesca.",
+            "Fasi:\n- **Fase 1- **Fase 2**: si pesca.");
+    }
+
+    [Fact]
     public void ARewriteThatLeavesOutAWholeWord_DoesNotReplaceTheLine()
     {
         // Il modello riscrive la riga senza una parte già letta: sostituirla la toglierebbe dallo schermo. La riga
@@ -191,6 +231,40 @@ public sealed class ContinuationJoinerTests
             "Ogni giocatore pesca",
             " due carte e ne scarta una.",
             "Ogni giocatore pesca due carte e ne scarta una.");
+    }
+
+    [Fact]
+    public void AnOverlapThatStartsWithASpace_IsRemoved()
+    {
+        BothWays(
+            "- Conta le piastrelle collegate (",
+            " (inclusa quella appena collocata).",
+            "- Conta le piastrelle collegate (inclusa quella appena collocata).");
+    }
+
+    [Fact]
+    public void AContinuationThatRepeatsTheTrailingSpace_DoesNotDoubleIt()
+    {
+        BothWays(
+            "Ogni giocatore pesca ",
+            " due carte e ne scarta una.",
+            "Ogni giocatore pesca due carte e ne scarta una.");
+    }
+
+    [Fact]
+    public void ALongLineWithoutBreaks_IsJoinedWithoutCopyingItsEnds()
+    {
+        // Una risposta senza a capo è una riga sola, lunga quanto la risposta. Copiare ogni sua fine per cercare la
+        // sovrapposizione costava circa n²/2 caratteri a ogni pezzo trattenuto: centinaia di MB su 20.000.
+        var partial = string.Concat(Enumerable.Repeat("il giocatore pesca una carta ", 700));
+        var joiner = new ContinuationJoiner(partial);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        var step = joiner.Push("e poi la scarta.");
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        step.Text.Should().Be("e poi la scarta.");
+        allocated.Should().BeLessThan(1_000_000);
     }
 
     [Fact]

@@ -397,6 +397,9 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
               return;
             }
           }
+          // #5247: a continuation that ended has spent its token, even without a token of text: the server
+          // holds what only repeats the line on screen. «Continua» would only be refused.
+          patchMessageById(target.id, { continuationToken: undefined });
         } catch (err) {
           // #4388: «Continua» apre una seconda risposta sulla stessa rotta: con due già aperte il
           // backend la rifiuta con 429, e la chat dice di aspettare. #4389: ogni altro fallimento

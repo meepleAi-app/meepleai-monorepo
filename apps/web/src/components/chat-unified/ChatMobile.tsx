@@ -377,6 +377,11 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
               return;
             }
           }
+          // #5247: a continuation that ended has spent its token, even without a token of text: the server
+          // holds what only repeats the line on screen. «Continua» would only be refused.
+          setMessages(prev =>
+            prev.map(m => (m.id === target.id ? { ...m, continuationToken: undefined } : m))
+          );
         } catch (err) {
           // #4388: con due risposte già aperte il backend rifiuta «Continua» con 429. #4389: prima
           // questo catch inghiottiva tutto, 429 compreso, e il pulsante non faceva niente di visibile.

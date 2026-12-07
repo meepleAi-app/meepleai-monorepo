@@ -18,7 +18,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <para>
 /// L'ultima parola è l'unica che il seguito può non riprodurre, perché il taglio può averla spezzata: una
 /// sostituzione toglie dallo schermo al più quella. Una riga che il modello riscrive senza una parte già letta, o
-/// la voce d'elenco dopo, che comincia come quella tagliata, non sono riscritture: la riga resta.
+/// la voce d'elenco dopo, che comincia come quella tagliata, non sono riscritture: la riga resta. Dopo un a capo il
+/// modello considerava la riga finita, e il seguito conta come riscrittura solo se la riproduce intera.
 /// </para>
 /// <para>
 /// Se il seguito non è una riscrittura, si toglie soltanto la sovrapposizione più lunga fra la fine della riga e
@@ -123,7 +124,10 @@ internal sealed class ContinuationJoiner
         }
 
         // 2. Una riscrittura: il seguito riproduce la riga fino alla sua ultima parola, poi va oltre o cambia quella.
-        if (body.StartsWith(_stem, StringComparison.Ordinal))
+        //    Se comincia con un a capo, il modello considerava la riga finita: allora deve riprodurla intera, o è la
+        //    voce dopo, anche se è uguale tranne l'ultima parola.
+        var afterABreak = _held.AsSpan(0, _held.Length - body.Length).Contains('\n');
+        if (body.StartsWith(afterABreak ? _line : _stem, StringComparison.Ordinal))
         {
             return Decide(_tail, _tailIndent + body);
         }
@@ -145,27 +149,30 @@ internal sealed class ContinuationJoiner
         return new JoinStep(replace, text);
     }
 
-    /// <summary>I suffissi della riga che possono ripetersi all'inizio del seguito: allineati, e non solo spazi.</summary>
-    private IEnumerable<string> AlignedSuffixes()
+    /// <summary>
+    /// Dove cominciano i suffissi della riga che possono ripetersi all'inizio del seguito: quelli allineati. Si
+    /// confrontano sul posto: una risposta senza a capo è una riga sola, e copiarli costava circa n²/2 caratteri a
+    /// ogni pezzo trattenuto.
+    /// </summary>
+    private IEnumerable<int> AlignedSuffixStarts()
     {
         for (var i = 0; i < _tail.Length; i++)
         {
-            var aligned = i == 0 || _tail[i - 1] == ' ' || _tail[i] == ' ';
-            var suffix = _tail[i..];
-            if (aligned && suffix.Trim().Length > 0)
+            if (i == 0 || _tail[i - 1] == ' ' || _tail[i] == ' ')
             {
-                yield return suffix;
+                yield return i;
             }
         }
     }
 
     private bool CouldStillGrowIntoAnOverlap(string held) =>
-        AlignedSuffixes().Any(s => s.Length > held.Length && s.StartsWith(held, StringComparison.Ordinal));
+        AlignedSuffixStarts().Any(i =>
+            _tail.Length - i > held.Length && _tail.AsSpan(i).StartsWith(held, StringComparison.Ordinal));
 
     private int LongestOverlap(string held) =>
-        AlignedSuffixes()
-            .Where(s => held.StartsWith(s, StringComparison.Ordinal))
-            .Select(s => s.Length)
+        AlignedSuffixStarts()
+            .Where(i => held.AsSpan().StartsWith(_tail.AsSpan(i), StringComparison.Ordinal))
+            .Select(i => _tail.Length - i)
             .DefaultIfEmpty(0)
             .Max();
 }

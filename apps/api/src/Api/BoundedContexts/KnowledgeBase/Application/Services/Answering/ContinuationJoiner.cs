@@ -10,10 +10,15 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <remarks>
 /// <para>
 /// Il prompt passa a parte l'ultima riga incompleta (<see cref="UnfinishedLastLine"/>) e chiede di riscriverla per
-/// intero. Se il seguito comincia riproducendo l'apertura di quella riga, è una riscrittura: il primo passo porta
-/// in <see cref="JoinStep.Replace"/> la riga esatta da togliere, e il client la sostituisce con il seguito. Così si
-/// recupera anche ciò che il taglio aveva spezzato, come un numero di pagina, e una riga riscritta con una fine
-/// diversa non resta due volte.
+/// intero. Se il seguito riproduce la riga fino alla sua ultima parola, è una riscrittura: il primo passo porta in
+/// <see cref="JoinStep.Replace"/> la riga esatta da togliere, e il client la sostituisce con il seguito. Così si
+/// recupera anche ciò che il taglio aveva spezzato, come un numero di pagina, e una riga riscritta con un'ultima
+/// parola diversa non resta due volte.
+/// </para>
+/// <para>
+/// L'ultima parola è l'unica che il seguito può non riprodurre, perché il taglio può averla spezzata: una
+/// sostituzione toglie dallo schermo al più quella. Una riga che il modello riscrive senza una parte già letta, o
+/// la voce d'elenco dopo, che comincia come quella tagliata, non sono riscritture: la riga resta.
 /// </para>
 /// <para>
 /// Se il seguito non è una riscrittura, si toglie soltanto la sovrapposizione più lunga fra la fine della riga e
@@ -21,25 +26,27 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// una soglia di lunghezza, perché la sovrapposizione vera può essere di un carattere solo («(»).
 /// </para>
 /// <para>
-/// Per decidere si trattiene l'inizio del seguito: al più l'apertura della riga per la riscrittura, al più la riga
-/// intera per la sovrapposizione. Poi ogni pezzo esce appena arriva. Nessun testo già mostrato va perso: il client
-/// toglie la riga solo se la bolla finisce davvero con quel testo.
+/// Per decidere si trattiene l'inizio del seguito finché ripete la riga: per la riscrittura, finché ne riproduce
+/// l'inizio; per la sovrapposizione, finché può ancora esserlo. Poi ogni pezzo esce appena arriva. Il trattenuto
+/// ripete sempre testo già a schermo, quindi uno stream interrotto non perde niente di nuovo. Nessun testo già
+/// mostrato va perso: il client toglie la riga solo se la bolla finisce davvero con quel testo.
 /// </para>
 /// </remarks>
 internal sealed class ContinuationJoiner
 {
     /// <summary>
-    /// Quanta parte dell'apertura della riga il seguito deve riprodurre per contare come riscrittura: metà della
-    /// riga, almeno 12 caratteri e non più di 40, o la riga intera se è più corta.
+    /// Sotto questa lunghezza la riga senza l'ultima parola non basta a riconoscerla («- **Fase»): il seguito deve
+    /// allora riprodurre la riga intera.
     /// </summary>
-    private const int MinRewriteOpening = 12;
-
-    private const int MaxRewriteOpening = 40;
+    private const int MinRewriteStem = 12;
 
     private readonly string _tail;
-    private readonly string _tailBody;
     private readonly string _tailIndent;
-    private readonly int _opening;
+
+    /// <summary>La riga incompleta senza il rientro e senza gli spazi in fondo.</summary>
+    private readonly string _line;
+
+    private readonly string _stem;
     private readonly StringBuilder _delivered = new();
     private string _held = string.Empty;
     private bool _decided;
@@ -47,14 +54,29 @@ internal sealed class ContinuationJoiner
     internal ContinuationJoiner(string? partialAnswer)
     {
         _tail = UnfinishedLastLine(partialAnswer);
-        _tailBody = _tail.TrimStart();
-        _tailIndent = _tail[..(_tail.Length - _tailBody.Length)];
-        _opening = Math.Min(
-            _tailBody.Length,
-            Math.Max(MinRewriteOpening, Math.Min(MaxRewriteOpening, _tailBody.Length / 2)));
+        var tailBody = _tail.TrimStart();
+        _tailIndent = _tail[..(_tail.Length - tailBody.Length)];
+        _line = tailBody.TrimEnd();
+        _stem = RewriteStem(_line);
 
         // Una parte che finisce a capo, o con una riga di soli spazi, non ha niente da raccordare.
-        _decided = _tailBody.Trim().Length == 0;
+        _decided = _line.Length == 0;
+    }
+
+    /// <summary>
+    /// Ciò che il seguito deve riprodurre per contare come riscrittura: la riga senza la sua ultima parola, o la
+    /// riga intera se senza di essa resta troppo poco.
+    /// </summary>
+    private static string RewriteStem(string line)
+    {
+        var lastBreak = line.Length - 1;
+        while (lastBreak >= 0 && !char.IsWhiteSpace(line[lastBreak]))
+        {
+            lastBreak--;
+        }
+
+        var stem = lastBreak < 0 ? string.Empty : line[..lastBreak].TrimEnd();
+        return stem.Length >= MinRewriteStem ? stem : line;
     }
 
     /// <summary>L'ultima riga della parte già mostrata: il testo dopo l'ultimo a capo, vuoto se finisce a capo.</summary>
@@ -93,22 +115,20 @@ internal sealed class ContinuationJoiner
     {
         var body = _held.TrimStart();
 
-        // 1. Una riscrittura: il seguito riproduce l'apertura della riga incompleta.
-        if (body.Length >= _opening)
+        // 1. Il seguito ripete la riga: può ancora diventare la riscrittura. Se lo stream finisce qui, il modello ha
+        //    ripetuto la riga, o solo il suo inizio: non c'è niente di nuovo da mostrare, e la riga resta com'era.
+        if (_line.StartsWith(body, StringComparison.Ordinal))
         {
-            if (body.StartsWith(_tailBody[.._opening], StringComparison.Ordinal))
-            {
-                return Decide(_tail, _tailIndent + body);
-            }
-        }
-        else if (_tailBody.StartsWith(body, StringComparison.Ordinal))
-        {
-            // Può ancora diventare la riscrittura. Se lo stream finisce qui, il modello ha ripetuto solo l'inizio
-            // della riga: non c'è niente di nuovo da mostrare.
             return streamEnded ? Decide(null, string.Empty) : JoinStep.Nothing;
         }
 
-        // 2. Non è una riscrittura: si toglie la sovrapposizione allineata più lunga.
+        // 2. Una riscrittura: il seguito riproduce la riga fino alla sua ultima parola, poi va oltre o cambia quella.
+        if (body.StartsWith(_stem, StringComparison.Ordinal))
+        {
+            return Decide(_tail, _tailIndent + body);
+        }
+
+        // 3. Non è una riscrittura: si toglie la sovrapposizione allineata più lunga.
         if (!streamEnded && CouldStillGrowIntoAnOverlap(_held))
         {
             return JoinStep.Nothing;

@@ -316,7 +316,12 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
             m => m.role === 'assistant' && m.continuationToken === continuationToken
           );
           if (!target || !thread?.gameId) return;
-          let appendedContent = target.content;
+          // #5247: on an answer that could not be saved the notice follows the answer. The continuation goes
+          // into the answer, before the notice: appended after it, it read as part of the notice, and the
+          // unfinished line was no longer at the end of the bubble to be replaced.
+          const notSaved = `\n\n${ANSWER_NOT_SAVED_MESSAGE}`;
+          const notice = target.content.endsWith(notSaved) ? notSaved : '';
+          let appendedContent = target.content.slice(0, target.content.length - notice.length);
 
           for await (const event of qaStream(
             // #4998: the server reads the thread's intent and history from chatId, as for a question.
@@ -330,7 +335,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
                   : ((event.data as { token?: string })?.token ?? '');
               if (token) {
                 appendedContent += token;
-                const content = appendedContent;
+                const content = appendedContent + notice;
                 setMessages(prev =>
                   prev.map(m =>
                     m.id === target.id ? { ...m, content, continuationToken: undefined } : m

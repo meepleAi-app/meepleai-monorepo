@@ -335,6 +335,22 @@ public sealed class AnswerPipelinePartsTests
     }
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Build_AsksToWriteTheLineAgain_OnlyUpToTheLimit(int overTheLimit, bool asked)
+    {
+        // Il seguito ha i token della risposta, e una risposta senza a capo è una riga sola: riscriverla intera
+        // ne consumerebbe una parte grande, e il seguito si fermerebbe di nuovo vicino allo stesso punto.
+        var line = new string('x', AnswerPromptBuilder.MaxUnfinishedLineToRewrite + overTheLimit);
+
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Ogni giocatore pesca.", "Come si pesca?", "continuation", "Setup:\n" + line, false);
+
+        prompt.UserPrompt.Contains(AnswerPromptBuilder.UnfinishedLineHeader, StringComparison.Ordinal).Should().Be(asked);
+        prompt.UserPrompt.Should().StartWith($"PREVIOUS PARTIAL ANSWER (continue from here):\nSetup:\n{line}\n\n");
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Build_AuthorisesTheVerifiedRules_OnlyWhenThereAreSome(bool hasVerifiedRules)

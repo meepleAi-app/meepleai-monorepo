@@ -101,6 +101,16 @@ public sealed class ContinuationJoinerTests
     }
 
     [Fact]
+    public void AShortLineEndingWithASpace_RewrittenWithoutIt_IsReplaced()
+    {
+        // Una riga corta deve tornare intera, ma lo spazio dopo la sua ultima parola non conta.
+        BothWays(
+            "Setup:\n- Pesca ",
+            "- Pesca\n- Scarta una carta.",
+            "Setup:\n- Pesca\n- Scarta una carta.");
+    }
+
+    [Fact]
     public void AnIndentedLine_KeepsItsIndentation()
     {
         BothWays(
@@ -152,6 +162,29 @@ public sealed class ContinuationJoinerTests
     }
 
     [Fact]
+    public void ANewLineThatStartsLikeTheCutOne_IsNotARewrite()
+    {
+        // Il taglio cade a fine riga e il modello passa alla voce dopo, che comincia allo stesso modo: la riga
+        // già letta resta. Riconosciuta la riscrittura dalla sola apertura, la riga del primo giocatore spariva.
+        BothWays(
+            "Punteggio:\n- **Giocatore 1**: 10 punti",
+            "\n- **Giocatore 2**: 8 punti",
+            "Punteggio:\n- **Giocatore 1**: 10 punti\n- **Giocatore 2**: 8 punti");
+    }
+
+    [Fact]
+    public void ARewriteThatLeavesOutAWholeWord_DoesNotReplaceTheLine()
+    {
+        // Il modello riscrive la riga senza una parte già letta: sostituirla la toglierebbe dallo schermo. La riga
+        // resta e il seguito si accoda: una ripetizione, ma nessun testo letto perso.
+        BothWays(
+            "Costo:\n- Paghi 3 monete per ogni carta acquistata, ma solo 2 se hai il Mercante; poi pes",
+            "- Paghi 3 monete per ogni carta acquistata, poi pesca una carta.",
+            "Costo:\n- Paghi 3 monete per ogni carta acquistata, ma solo 2 se hai il Mercante; poi pes"
+            + "- Paghi 3 monete per ogni carta acquistata, poi pesca una carta.");
+    }
+
+    [Fact]
     public void AContinuationThatDoesNotOverlap_IsAppendedAsItIs()
     {
         BothWays(
@@ -176,6 +209,16 @@ public sealed class ContinuationJoinerTests
     public void APartialEndingWithALineBreak_HasNothingToJoin()
     {
         BothWays("Setup:\n- Mescola le tessere.\n", "- Pesca due carte.", "Setup:\n- Mescola le tessere.\n- Pesca due carte.");
+    }
+
+    [Fact]
+    public void ARewriteCutBeforeTheEndOfTheLine_LeavesTheLineAsItWas()
+    {
+        // Anche il seguito si ferma, a metà della riga riscritta: sostituirla la mostrerebbe più corta di prima.
+        BothWays(
+            "Costo:\n- Paghi 3 monete per ogni carta acquis",
+            "- Paghi 3 monete per ogni carta acq",
+            "Costo:\n- Paghi 3 monete per ogni carta acquis");
     }
 
     [Fact]

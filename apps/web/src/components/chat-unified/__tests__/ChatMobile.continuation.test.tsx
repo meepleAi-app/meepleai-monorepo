@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { ChatMobile } from '../ChatMobile';
+import { ANSWER_NOT_SAVED_MESSAGE, ChatMobile } from '../ChatMobile';
 import { QA_TOO_MANY_REQUESTS_MESSAGE, QaTooManyRequestsError } from '../qaStreamErrors';
 
 vi.mock('next/navigation', () => ({
@@ -543,6 +543,36 @@ describe('ChatMobile — il seguito di «Continua» si raccorda (#5247)', () => 
     const answer = screen.getByTestId('message-assistant');
     expect(answer.textContent?.match(/10 punti/g)).toHaveLength(1);
     expect(answer).not.toHaveTextContent('**');
+  });
+
+  it('on an answer that could not be saved, the continuation goes into the answer and the notice stays last', async () => {
+    // Il seguito si accodava dopo l'avviso: la riga da sostituire non era più in fondo alla bolla, quindi
+    // restava due volte, e il seguito si leggeva come parte dell'avviso.
+    const { api } = await import('@/lib/api');
+    (api.chat.addMessage as Mock)
+      .mockResolvedValueOnce(thread) // la domanda
+      .mockRejectedValueOnce(new Error('HTTP 503')); // la risposta
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Punteggio finale:\n', '- **10 punti']);
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(ANSWER_NOT_SAVED_MESSAGE)
+    );
+
+    qa.script = [
+      { type: qa.EVENT.CONTINUATION_REPLACE, data: { replace: '- **10 punti' } },
+      { type: qa.EVENT.TOKEN, data: { token: '- **10 punti** per ogni' } },
+      { type: qa.EVENT.TOKEN, data: { token: ' colore completo.' } },
+    ];
+    await user.click(continueButton);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(
+        '10 punti per ogni colore completo.'
+      )
+    );
+    const answer = screen.getByTestId('message-assistant');
+    expect(answer.textContent?.match(/10 punti/g)).toHaveLength(1);
+    expect(answer.textContent?.endsWith(ANSWER_NOT_SAVED_MESSAGE)).toBe(true);
   });
 
   it('a line to replace that the bubble does not end with is left alone, and the tokens are appended', async () => {

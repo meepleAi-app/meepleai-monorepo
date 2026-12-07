@@ -47,6 +47,40 @@ public partial class StreamQaQueryHandlerTests
         issued.Grant.Should().Be(new ContinuationGrant(TestUserId, gameId, threadId, TruncatedQuestion, "First you shuffle"));
     }
 
+    // #5245: a truncated answer went into the shared cache, and from there it reached the next asker cut in
+    // half and without «Continua», for 24 hours. It is not cached; an answer that ends still is.
+
+    [Fact]
+    public async Task ATruncatedAnswer_IsNotCached()
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var query = new StreamQaQuery(gameId, TruncatedQuestion, TestUserId, "User");
+        SetupHappyPathMocks(gameId, query.Query);
+        TheModelCutsTheAnswerAfter("First", " you shuffle");
+
+        var events = await CollectEventsAsync(query);
+
+        OffersAContinuation(events).Should().BeTrue();
+        _cacheMock.Verify(
+            x => x.SetAsync(It.IsAny<string>(), It.IsAny<QaResponse>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Never,
+            "the next asker would get the first half, with no «Continua»");
+    }
+
+    [Fact]
+    public async Task AnAnswerThatEnds_IsCached()
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var query = new StreamQaQuery(gameId, TruncatedQuestion, TestUserId, "User");
+        SetupHappyPathMocks(gameId, query.Query);
+
+        await CollectEventsAsync(query);
+
+        _cacheMock.Verify(
+            x => x.SetAsync(It.IsAny<string>(), It.IsAny<QaResponse>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
     [Fact]
     public async Task AnAnswerThatEnds_GetsNoToken()
     {

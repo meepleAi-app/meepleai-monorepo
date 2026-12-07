@@ -1,4 +1,5 @@
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.Configuration;
+using Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 
@@ -11,18 +12,20 @@ internal sealed class CreateTierDefinitionCommandValidator : AbstractValidator<C
         ArgumentNullException.ThrowIfNull(pdfOptions);
         var maxFileSizeBytes = pdfOptions.Value.MaxFileSizeBytes;
 
+        // #5252: le lunghezze sono quelle delle colonne (TierDefinition.*MaxLength): oltre, il
+        // salvataggio falliva in Postgres e la risposta era un 500 che non nominava il campo.
         RuleFor(x => x.Name)
             .NotEmpty()
             .WithMessage("Name is required")
-            .MaximumLength(100)
-            .WithMessage("Name must not exceed 100 characters");
+            .MaximumLength(TierDefinition.NameMaxLength)
+            .WithMessage($"Name must not exceed {TierDefinition.NameMaxLength} characters");
 
         RuleFor(x => x.DisplayName)
             .NotEmpty()
             .WithMessage("DisplayName is required")
-            // #4387: quanto la colonna display_name (varchar(100)): oltre, il salvataggio fallirebbe con un 500.
-            .MaximumLength(100)
-            .WithMessage("DisplayName must not exceed 100 characters");
+            // #4387: quanto la colonna display_name: oltre, il salvataggio fallirebbe con un 500.
+            .MaximumLength(TierDefinition.DisplayNameMaxLength)
+            .WithMessage($"DisplayName must not exceed {TierDefinition.DisplayNameMaxLength} characters");
 
         RuleFor(x => x.Limits)
             .NotNull()
@@ -45,7 +48,7 @@ internal sealed class CreateTierDefinitionCommandValidator : AbstractValidator<C
         RuleFor(x => x.LlmModelTier)
             .NotEmpty()
             .WithMessage("LlmModelTier is required")
-            .MaximumLength(100)
-            .WithMessage("LlmModelTier must not exceed 100 characters");
+            .MaximumLength(TierDefinition.LlmModelTierMaxLength)
+            .WithMessage($"LlmModelTier must not exceed {TierDefinition.LlmModelTierMaxLength} characters");
     }
 }

@@ -8,6 +8,20 @@ namespace Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 /// </summary>
 public class TierDefinition
 {
+    /// <summary>
+    /// #5252: le lunghezze delle colonne di <c>tier_definitions</c>, in un punto solo. Le legge la
+    /// configurazione EF e le leggono i validatori dei comandi: quando erano due numeri scritti a mano,
+    /// i validatori ammettevano 100 contro colonne da 50 e 20, e un valore in mezzo arrivava a Postgres
+    /// (<c>22001</c>) e usciva come un 500 che non nominava il campo.
+    /// </summary>
+    public const int NameMaxLength = 50;
+
+    /// <inheritdoc cref="NameMaxLength"/>
+    public const int DisplayNameMaxLength = 100;
+
+    /// <inheritdoc cref="NameMaxLength"/>
+    public const int LlmModelTierMaxLength = 20;
+
     public Guid Id { get; private set; }
     public string Name { get; private set; } = null!;
     public string DisplayName { get; private set; } = null!;

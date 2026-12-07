@@ -3,7 +3,6 @@
  *
  * API client for user usage snapshot and tier definitions.
  * GET  /api/v1/users/me/usage      -> UsageSnapshot
- * GET  /api/v1/tiers               -> PublicTierLimits[] (anonima, per /pricing — #4387)
  * GET  /api/v1/admin/tiers         -> TierDefinition[]
  * POST /api/v1/admin/tiers         -> TierDefinition
  * PUT  /api/v1/admin/tiers/{name}  -> TierDefinition
@@ -14,11 +13,9 @@ import {
   UsageSnapshotSchema,
   TierDefinitionSchema,
   TierListResponseSchema,
-  PublicTierListResponseSchema,
   type UsageSnapshot,
   type TierDefinition,
   type TierLimits,
-  type PublicTierLimits,
 } from '../schemas/tier.schemas';
 
 export interface CreateTierClientParams {
@@ -48,15 +45,6 @@ export function createTierClient({ httpClient }: CreateTierClientParams) {
     async getMyUsage(): Promise<UsageSnapshot> {
       const response = await httpClient.get('/api/v1/users/me/usage');
       return UsageSnapshotSchema.parse(response);
-    },
-
-    /**
-     * #4387: i limiti di free e premium dalla rotta pubblica, quelli che `/pricing` mostra. Senza
-     * sessione: la legge anche chi non ha un account.
-     */
-    async getPublicTiers(): Promise<PublicTierLimits[]> {
-      const response = await httpClient.get('/api/v1/tiers');
-      return PublicTierListResponseSchema.parse(response);
     },
 
     async getTiers(): Promise<TierDefinition[]> {

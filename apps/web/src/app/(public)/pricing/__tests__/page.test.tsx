@@ -9,18 +9,24 @@
  * I valori del doppio NON sono quelli di seed (Free 20/5/3, Premium 200/50): un numero scritto a
  * mano nella pagina che coincidesse col seme passerebbe. Per lo stesso motivo il nome della card a
  * pagamento è «Premium Plus» e non «Premium» (D3-a: il nome viene dal `DisplayName`).
+ *
+ * Due percorsi. Il server legge i piani e rende la pagina con le card già nell'HTML (`page.tsx`):
+ * lo fissano i test con `renderToString`. Se il server non ci riesce, li legge il browser
+ * (`PricingPageClient` senza dati iniziali): caricamento, errore e risposta.
  */
+
+import type { ReactElement } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 
 import { server } from '@/__tests__/mocks/server';
-import { resetAllCircuits } from '@/lib/api/core/circuitBreaker';
-import { globalRequestCache } from '@/lib/api/core/requestCache';
 
 import PricingPage from '../page';
+import { PricingPageClient, type PricingPageClientProps } from '../page-client';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -56,17 +62,50 @@ function expectNoLimitRows(): void {
   expect(screen.queryAllByText(LIMIT_ROW).map(el => el.textContent)).toEqual([]);
 }
 
+/**
+ * Né il nome né il prezzo né la CTA della card a pagamento: senza la risposta la pagina non sa come
+ * si chiama il piano (D3-a), e un nome scritto a mano («Premium», «Pro») o una card senza righe dei
+ * limiti la farebbero ricomparire. Il testo per i lettori di schermo («Carico i piani Free e a
+ * pagamento…») non contiene «premium» né «pro».
+ */
+function expectNoPaidCard(): void {
+  expect(screen.queryByText(/premium|\bpro\b/i)).not.toBeInTheDocument();
+  expect(screen.queryByText('€9/mese')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /^Scegli/ })).not.toBeInTheDocument();
+}
+
 function answerWith(body: unknown): void {
   server.use(http.get(TIERS_URL, () => HttpResponse.json(body)));
 }
 
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <PricingPage />
-    </QueryClientProvider>
+function newQueryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function withQueryClient(element: ReactElement, queryClient = newQueryClient()): ReactElement {
+  return <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>;
+}
+
+/** Il percorso del browser: nessun piano dal server, la pagina li chiede da sé. */
+function renderPage(props: PricingPageClientProps = {}, queryClient = newQueryClient()) {
+  return render(withQueryClient(<PricingPageClient {...props} />, queryClient));
+}
+
+/** L'HTML che il server manda: la pagina (server component) e poi la resa in stringa. */
+async function renderServerHtml(): Promise<string> {
+  return renderToString(withQueryClient(await PricingPage()));
+}
+
+/** Le richieste a `GET /api/v1/tiers`, con le credenziali con cui sono partite. */
+function countRequests(body: unknown): { credentials: RequestCredentials[] } {
+  const seen = { credentials: [] as RequestCredentials[] };
+  server.use(
+    http.get(TIERS_URL, ({ request }) => {
+      seen.credentials.push(request.credentials);
+      return HttpResponse.json(body);
+    })
   );
+  return seen;
 }
 
 /** La card che porta questo nome: la radice di `PricingCard`. */
@@ -77,13 +116,6 @@ function cardNamed(name: string): HTMLElement {
 }
 
 describe('/pricing — i limiti dei piani (#4387)', () => {
-  beforeEach(() => {
-    // La risposta di una GET resta nella cache di deduplica del client fra un test e l'altro, e i
-    // 500 dei casi d'errore contano per il circuit breaker della rotta.
-    globalRequestCache.clear();
-    resetAllCircuits();
-  });
-
   it('mostra, per Free e Premium, i numeri letti dalla rotta, in domande al giorno', async () => {
     answerWith([FREE, PREMIUM]);
     renderPage();
@@ -218,7 +250,7 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     await vi.waitFor(() => expect(requested).toBe(true));
     expectNoLimitRows();
     expect(screen.getByRole('status')).toHaveTextContent('Carico i piani');
-    expect(screen.queryByText('Pro')).not.toBeInTheDocument();
+    expectNoPaidCard();
     expect(screen.getByText('5 account inclusi')).toBeInTheDocument();
 
     // La richiesta si chiude dentro il test: il caricamento era proprio il suo.
@@ -235,7 +267,41 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
       'Non riesco a leggere i limiti dei piani'
     );
     expectNoLimitRows();
+    expectNoPaidCard();
     expect(screen.getByText('5 account inclusi')).toBeInTheDocument();
+  });
+
+  it('la richiesta del browser non porta la sessione: la risposta non ne dipende', async () => {
+    // Un cookie che il backend ferma (email non verificata a grazia scaduta → 403) o rifiuta
+    // (impersonificazione scaduta → 401) faceva di /pricing una pagina d'errore.
+    const seen = countRequests([FREE, PREMIUM]);
+    renderPage();
+
+    await screen.findByText('7 domande al giorno');
+    expect(seen.credentials).toEqual(['omit']);
+  });
+
+  it('con i piani letti dal server non li richiede subito di nuovo', async () => {
+    const seen = countRequests([{ ...FREE, maxAgentQueriesPerDay: 99 }, PREMIUM]);
+    const queryClient = newQueryClient();
+    renderPage({ initialTiers: [FREE, PREMIUM], initialTiersFetchedAt: Date.now() }, queryClient);
+
+    // Subito, senza attese: i numeri sono quelli arrivati dal server. Gli effetti del montaggio
+    // sono già girati, quindi una rilettura sarebbe già partita.
+    expect(screen.getByText('7 domande al giorno')).toBeInTheDocument();
+    expect(queryClient.isFetching()).toBe(0);
+    expect(seen.credentials).toEqual([]);
+  });
+
+  it('se la lettura del server è più vecchia di un minuto, la rilegge appena montata', async () => {
+    // Con l'ISR la pagina servita può avere un minuto o più: un limite cambiato dall'admin nel
+    // frattempo arriva lo stesso, e senza ricaricare.
+    const seen = countRequests([{ ...FREE, maxAgentQueriesPerDay: 99 }, PREMIUM]);
+    renderPage({ initialTiers: [FREE, PREMIUM], initialTiersFetchedAt: Date.now() - 61_000 });
+
+    expect(screen.getByText('7 domande al giorno')).toBeInTheDocument();
+    expect(await screen.findByText('99 domande al giorno')).toBeInTheDocument();
+    expect(seen.credentials).toEqual(['omit']);
   });
 
   it('un limite mancante nella risposta è un errore, non «senza limite»', async () => {
@@ -248,5 +314,53 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
       'Non riesco a leggere i limiti dei piani'
     );
     expectNoLimitRows();
+  });
+});
+
+describe('/pricing — l’HTML del server (#4387)', () => {
+  it('ha già le card di Free e Premium, coi numeri e i nomi dei piani', async () => {
+    answerWith([FREE, PREMIUM]);
+
+    const html = await renderServerHtml();
+
+    // Senza JavaScript (anteprime dei link, crawler, rete lenta) la pagina dice lo stesso.
+    for (const text of [
+      '7 domande al giorno',
+      '4 giochi in libreria',
+      '2 giochi privati',
+      '150 domande al giorno',
+      'Premium Plus',
+      '€0',
+      '€9/mese',
+      'Inizia gratis',
+      'Scegli Premium Plus',
+      '€29/mese',
+    ]) {
+      expect(html).toContain(text);
+    }
+    expect(html).toContain('href="/register"');
+    expect(html).not.toContain('Carico i piani');
+  });
+
+  it('se il server non legge i piani, l’HTML non inventa numeri e il browser li legge', async () => {
+    let calls = 0;
+    server.use(
+      http.get(TIERS_URL, () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json({ error: 'boom' }, { status: 500 })
+          : HttpResponse.json([FREE, PREMIUM]);
+      })
+    );
+
+    const element = await PricingPage();
+    const html = renderToString(withQueryClient(element));
+    expect(html).toContain('Carico i piani');
+    expect(html).not.toMatch(LIMIT_ROW);
+    expect(html).not.toContain('€9/mese');
+
+    render(withQueryClient(element));
+    expect(await screen.findByText('7 domande al giorno')).toBeInTheDocument();
+    expect(calls).toBe(2);
   });
 });

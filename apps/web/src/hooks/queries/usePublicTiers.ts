@@ -10,6 +10,11 @@
  * `initialData` è la lettura fatta dal server per la prima resa: così l'HTML di `/pricing` ha già
  * le card. `initialDataUpdatedAt` dice quando il server l'ha fatta: con l'ISR la pagina servita può
  * essere più vecchia di `staleTime`, e in quel caso la query la rilegge appena montata.
+ *
+ * `refetchOnMount: true` è necessario: il client dell'app (`lib/queryClient.ts`) lo ha a `false`, e
+ * senza questa riga una lettura vecchia non si rilegge al montaggio, né dall'HTML ISR né da una
+ * query già nella cache del browser (dove `initialData` non conta). `true` rilegge solo i dati
+ * scaduti: una lettura del server fresca non parte di nuovo.
  */
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
@@ -37,6 +42,7 @@ export function usePublicTiers(
     queryKey: publicTiersKeys.all,
     queryFn: ({ signal }) => getPublicTiers({ signal }),
     staleTime: PUBLIC_TIERS_STALE_TIME_MS,
+    refetchOnMount: true,
     initialData: args.initialData,
     initialDataUpdatedAt: args.initialDataUpdatedAt,
   });

@@ -22,8 +22,9 @@ internal sealed class UpdateTierDefinitionCommandValidator : AbstractValidator<U
         RuleFor(x => x.DisplayName)
             .Must(displayName => !string.IsNullOrWhiteSpace(displayName))
             .WithMessage("DisplayName must not be empty")
-            .MaximumLength(200)
-            .WithMessage("DisplayName must not exceed 200 characters")
+            // #4387: quanto la colonna display_name (varchar(100)): oltre, il salvataggio fallirebbe con un 500.
+            .MaximumLength(100)
+            .WithMessage("DisplayName must not exceed 100 characters")
             .When(x => x.DisplayName is not null);
 
         RuleFor(x => x.LlmModelTier)

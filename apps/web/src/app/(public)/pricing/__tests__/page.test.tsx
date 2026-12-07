@@ -24,6 +24,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { server } from '@/__tests__/mocks/server';
+import { makeQueryClient } from '@/lib/queryClient';
 
 import PricingPage from '../page';
 import { PricingPageClient, type PricingPageClientProps } from '../page-client';
@@ -78,8 +79,17 @@ function answerWith(body: unknown): void {
   server.use(http.get(TIERS_URL, () => HttpResponse.json(body)));
 }
 
+/**
+ * Il client con le opzioni della produzione (`lib/queryClient.ts`: `refetchOnMount: false`,
+ * `staleTime` di cinque minuti…), tranne i tentativi: un test non riprova. Con un `new QueryClient()`
+ * nudo una query si rilegge al montaggio, e un test scritto su quello prova un comportamento che
+ * l'app non ha.
+ */
 function newQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = makeQueryClient();
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
+  return queryClient;
 }
 
 function withQueryClient(element: ReactElement, queryClient = newQueryClient()): ReactElement {
@@ -282,9 +292,12 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
   });
 
   it('con i piani letti dal server non li richiede subito di nuovo', async () => {
+    // Dal guscio server vero: i piani e l'ora della lettura arrivano da `page.tsx`.
+    answerWith([FREE, PREMIUM]);
+    const element = await PricingPage();
     const seen = countRequests([{ ...FREE, maxAgentQueriesPerDay: 99 }, PREMIUM]);
     const queryClient = newQueryClient();
-    renderPage({ initialTiers: [FREE, PREMIUM], initialTiersFetchedAt: Date.now() }, queryClient);
+    render(withQueryClient(element, queryClient));
 
     // Subito, senza attese: i numeri sono quelli arrivati dal server. Gli effetti del montaggio
     // sono già girati, quindi una rilettura sarebbe già partita.
@@ -296,8 +309,15 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
   it('se la lettura del server è più vecchia di un minuto, la rilegge appena montata', async () => {
     // Con l'ISR la pagina servita può avere un minuto o più: un limite cambiato dall'admin nel
     // frattempo arriva lo stesso, e senza ricaricare.
+    // Il server ha letto i piani 61 secondi fa: `page.tsx` passa l'ora della lettura, e il client
+    // la confronta con lo `staleTime` di un minuto.
+    answerWith([FREE, PREMIUM]);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now - 61_000);
+    const element = await PricingPage();
+    clock.mockRestore();
     const seen = countRequests([{ ...FREE, maxAgentQueriesPerDay: 99 }, PREMIUM]);
-    renderPage({ initialTiers: [FREE, PREMIUM], initialTiersFetchedAt: Date.now() - 61_000 });
+    render(withQueryClient(element));
 
     expect(screen.getByText('7 domande al giorno')).toBeInTheDocument();
     expect(await screen.findByText('99 domande al giorno')).toBeInTheDocument();

@@ -9,39 +9,16 @@
  *
  * ISR `revalidate = 60`, quanto la cache della risposta nel backend (`GetPublicTierLimitsQueryHandler`)
  * e lo `staleTime` del client: lo stesso schema di `(public)/shared-games/page.tsx`. Una lettura
- * fallita non rompe la pagina: il corpo client non riceve piani e li chiede dal browser, come prima.
- * Il timeout tiene la resa al riparo da un backend lento, anche durante la build.
+ * fallita in build o in sviluppo lascia i piani al browser; a runtime l'errore risale, così Next
+ * tiene l'ultima pagina buona invece di metterne in cache una senza piani (`./load-initial-tiers.ts`).
  */
 
 import type { JSX } from 'react';
 
-import { getPublicTiers } from '@/lib/api/public-tiers';
-import type { PublicTierLimits } from '@/lib/api/schemas/tier.schemas';
-
+import { loadInitialTiers } from './load-initial-tiers';
 import { PricingPageClient } from './page-client';
 
 export const revalidate = 60;
-
-const SSR_TIMEOUT_MS = 2000;
-
-interface InitialTiers {
-  readonly tiers: PublicTierLimits[];
-  readonly fetchedAt: number;
-}
-
-async function loadInitialTiers(): Promise<InitialTiers | null> {
-  try {
-    const tiers = await getPublicTiers({
-      next: { revalidate: 60 },
-      signal: AbortSignal.timeout(SSR_TIMEOUT_MS),
-    });
-    return { tiers, fetchedAt: Date.now() };
-  } catch {
-    // Backend irraggiungibile, lento o con una risposta che lo schema rifiuta: niente numeri
-    // dal server, li legge il browser.
-    return null;
-  }
-}
 
 export default async function PricingPage(): Promise<JSX.Element> {
   const initial = await loadInitialTiers();

@@ -8,10 +8,11 @@
  *   - getTopContributors(5)                → sidebar leaderboard
  *   - getCategories()                      → name→Guid map for genre filter
  *
- * #5253: a failed CATALOG read at runtime propagates, so Next keeps the last
- * good page instead of caching an empty catalogue; it is tolerated only
- * during the build and in development. Contributors and categories are
- * accessory and always tolerated, with a warning in the log.
+ * #5253: a failed CATALOG or CATEGORIES read at runtime propagates, so Next
+ * keeps the last good page instead of caching an empty catalogue or genre
+ * map; both are tolerated only during the build and in development. The
+ * contributors leaderboard is decorative and always tolerated, with a
+ * warning in the log.
  *
  * Mockup parity: `admin-mockups/design_files/sp3-shared-games.jsx`
  * Spec: `docs/superpowers/specs/2026-04-28-v2-migration-wave-a-3b-shared-games-fe.md` §3.5

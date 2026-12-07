@@ -4,7 +4,7 @@
  * Sta fuori da `page.tsx` perché una pagina di Next può esportare solo i nomi che Next conosce, e
  * questa funzione si prova da sola.
  *
- * **Quando un errore del catalogo si tollera.** La pagina è ISR (`revalidate = 60`). A runtime ogni
+ * **Quando un errore del catalogo o delle categorie si tollera.** La pagina è ISR (`revalidate = 60`). A runtime ogni
  * rigenerazione ha già una pagina precedente, almeno quella della build: se la lettura del catalogo
  * fallisce e l'errore risale, Next tiene quella e riprova. Se l'errore venisse ingoiato, la resa
  * «riuscirebbe» senza giochi e Next metterebbe in cache, al posto della pagina buona, un catalogo
@@ -15,10 +15,16 @@
  * prerender), quando l'API di solito non è raggiungibile, e in sviluppo. È lo schema di `/pricing`
  * (`load-initial-tiers.ts`, #4387).
  *
- * **Contributori e categorie si tollerano sempre.** Sono di contorno (la classifica a lato e la
- * mappa dei generi del filtro). Se un loro errore facesse risalire la resa, un endpoint accessorio
- * rotto in modo persistente fermerebbe per sempre l'aggiornamento del catalogo: meglio una pagina
- * con il catalogo fresco e la classifica vuota, con un avviso nel log.
+ * **Le categorie seguono la regola del catalogo.** Sono la mappa nome → id del filtro per genere,
+ * e arrivano al client solo da qui: con una mappa vuota in cache ogni genere scelto diventa «tutti»,
+ * in silenzio, e il browser non la rilegge. Il rischio di fermare il catalogo è piccolo: la lettura
+ * ha `revalidate: 3600` nella cache dei dati di Next, quindi in una rigenerazione va in rete solo una
+ * volta l'ora.
+ *
+ * **I contributori si tollerano sempre.** Sono la classifica a lato, decorativa. Se un loro errore
+ * facesse risalire la resa, un endpoint accessorio rotto in modo persistente fermerebbe per sempre
+ * l'aggiornamento del catalogo: meglio un catalogo fresco con la classifica vuota, e un avviso nel
+ * log.
  */
 
 import {
@@ -38,7 +44,7 @@ export interface SsrInitialData {
 
 type Env = Readonly<Record<string, string | undefined>>;
 
-function toleratesCatalogFailure(env: Env): boolean {
+function toleratesRequiredFailure(env: Env): boolean {
   return env.NEXT_PHASE === 'phase-production-build' || env.NODE_ENV !== 'production';
 }
 
@@ -50,8 +56,8 @@ function warnDegraded(what: string, reason: unknown): void {
 
 /**
  * @param env L'ambiente da cui leggere la fase di Next: `process.env`, tranne nei test.
- * @returns Catalogo, contributori e categorie; un elemento accessorio illeggibile resta vuoto.
- * @throws L'errore della lettura del catalogo, a runtime in produzione.
+ * @returns Catalogo, contributori e categorie; dove una lettura fallita si tollera, il valore è vuoto.
+ * @throws L'errore della lettura del catalogo o delle categorie, a runtime in produzione.
  */
 export async function loadInitialData(env: Env = process.env): Promise<SsrInitialData> {
   const [gamesResult, contributorsResult, categoriesResult] = await Promise.allSettled([
@@ -63,7 +69,7 @@ export async function loadInitialData(env: Env = process.env): Promise<SsrInitia
   let initial: PagedSharedGames | null = null;
   if (gamesResult.status === 'fulfilled') {
     initial = gamesResult.value;
-  } else if (toleratesCatalogFailure(env)) {
+  } else if (toleratesRequiredFailure(env)) {
     // Build o sviluppo: niente catalogo dal server, lo legge il browser.
     warnDegraded('catalogo', gamesResult.reason);
   } else {
@@ -80,8 +86,10 @@ export async function loadInitialData(env: Env = process.env): Promise<SsrInitia
   let categories: readonly GameCategory[] = [];
   if (categoriesResult.status === 'fulfilled') {
     categories = categoriesResult.value;
-  } else {
+  } else if (toleratesRequiredFailure(env)) {
     warnDegraded('categories', categoriesResult.reason);
+  } else {
+    throw categoriesResult.reason;
   }
 
   return { initial, contributors, categories };

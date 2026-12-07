@@ -33,8 +33,8 @@ namespace Api.Tests.Integration.KnowledgeBase;
 /// <remarks>
 /// Gli host di integrazione montano un Redis finto, che a ogni lettura risponde «niente»: con
 /// quello la quota non scatterebbe mai, e questi test passerebbero o fallirebbero senza dire nulla
-/// del contatore. Il Redis vero va solo al servizio dei piani: il resto dell'host tiene il suo
-/// doppio, così nient'altro cambia comportamento.
+/// del contatore. Il Redis vero va solo al servizio dei piani e, per i test di «Continua» (#4389),
+/// al gettone: il resto dell'host tiene il suo doppio, così nient'altro cambia comportamento.
 /// </remarks>
 public sealed class AnswerQuotaHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "answer_quota")
@@ -66,6 +66,7 @@ public sealed class AnswerQuotaHostFixture(SharedTestcontainersFixture shared)
                 sp.GetRequiredService<MeepleAiDbContext>(),
                 sp.GetRequiredService<IMemoryCache>(),
                 sp.GetRequiredService<ILogger<TierEnforcementService>>()));
+            ContinuationTokensOnRealRedis.Register(services, () => Redis);
         }));
 }
 
@@ -85,6 +86,9 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
     : IClassFixture<AnswerQuotaHostFixture>, IAsyncLifetime
 {
     private const string Question = "How many cards does each player draw at setup?";
+
+    /// <summary>#4389: la prima metà di una risposta che il modello taglia per lunghezza.</summary>
+    private const string FirstHalf = "Each player draws";
 
     /// <summary>Il piano di prova: due domande al giorno.</summary>
     private const int QuestionsADay = 2;
@@ -294,6 +298,75 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         (await QuestionsCountedTodayAsync(adminId)).Should().Be(0);
     }
 
+    // ─── #4389, fase 3: «Continua» non consuma la quota ─────────────────────────
+    //
+    // Per l'utente è una risposta sola, tagliata da noi (MaxResponseTokens sta nel profilo): la domanda
+    // conta quando la sua prima metà è consegnata, la seconda metà no, che venga dal modello o dalla
+    // cache. La continuazione resta soggetta al possesso, al tetto globale e al limite delle risposte
+    // aperte (#4388), non al piano.
+
+    /// <summary>
+    /// La domanda la cui risposta il modello taglia conta uno; la continuazione, scritta dal modello,
+    /// consegna il resto e il contatore resta dov'era.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4389")]
+    public async Task AContinuationFromTheModel_IsNotCounted_WhileTheQuestionItContinuesIs()
+    {
+        var continuationToken = await TruncatedAnswerTokenAsync();
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the question whose answer was cut short is a question");
+
+        var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
+
+        StatesOf(continued).Should().NotContain("Retrieved from cache", "this test is about the fresh path");
+        TextOf(continued).Should().Be("Five cards.");
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the second half of an answer is not another question");
+    }
+
+    /// <summary>
+    /// La cache è condivisa fra gli utenti: un altro ha già avuto la stessa risposta tagliata nello
+    /// stesso punto, e la sua seconda metà è in cache. La continuazione esce da lì, e non conta
+    /// nemmeno così.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4389")]
+    public async Task AContinuationFromTheCache_IsNotCounted()
+    {
+        var stranger = await AnotherOwnerOfTheGameAsync();
+        var theirToken = await TruncatedAnswerTokenAsync(token: stranger);
+        TypesOf(await AskAsync(string.Empty, token: stranger, continuationToken: theirToken))
+            .Should().Contain((int)StreamingEventType.Complete);
+        // Nello stile «detailed» la domanda manca la prima metà in cache: la risposta torna dal
+        // modello, tagliata nello stesso punto, con il suo gettone.
+        var continuationToken = await TruncatedAnswerTokenAsync(responseStyle: "detailed");
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the question whose answer was cut short is a question");
+
+        var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
+
+        StatesOf(continued).Should().Contain("Retrieved from cache", "this test is about the cache path");
+        TextOf(continued).Should().Be("Five cards.");
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the second half of an answer is not another question");
+    }
+
+    /// <summary>
+    /// La quota finita ferma le domande, non la seconda metà di una risposta già contata.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4389")]
+    public async Task AContinuation_GoesOn_WhenThePlanIsUsedUp()
+    {
+        var continuationToken = await TruncatedAnswerTokenAsync();
+        await AlreadyAnsweredTodayAsync(QuestionsADay - 1);
+        var stopped = await AskAsync(Question);
+        ErrorCodeOf(stopped.Should().ContainSingle().Which).Should().Be("TIER_LIMIT_EXCEEDED", "the plan is used up");
+
+        var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
+
+        continued.Select(ErrorCodeOf).Where(code => code is not null).Should().BeEmpty(
+            "a continuation answers to possession, the global cap and the open answers, not to the plan");
+        TextOf(continued).Should().Be("Five cards.");
+    }
+
     // ─── Supporto ────────────────────────────────────────────────
 
     /// <summary>Un gioco del catalogo che l'utente possiede (dichiarato), con o senza manuale indicizzato.</summary>
@@ -342,12 +415,48 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
                 new { gameId = _gameId.ToString(), query = Question }),
             Ct);
 
-    private async Task<List<JsonElement>> AskAsync(string query, Guid? gameId = null, string? token = null)
+    /// <summary>#4389: una domanda la cui risposta il modello taglia per lunghezza: il gettone che riceve.</summary>
+    private async Task<string> TruncatedAnswerTokenAsync(string? token = null, string? responseStyle = null)
     {
+        _hostFixture.Llm.TruncateNextAnswerAs = FirstHalf;
+        var events = await AskAsync(Question, token: token, responseStyle: responseStyle);
+        TextOf(events).Should().Be(FirstHalf);
+        var offer = events.Should()
+            .ContainSingle(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.ContinuationAvailable).Subject;
+        return offer.GetProperty("data").GetProperty("continuationToken").GetString()!;
+    }
+
+    /// <summary>Un secondo utente che possiede lo stesso gioco: il token della sua sessione.</summary>
+    private async Task<string> AnotherOwnerOfTheGameAsync()
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (strangerId, strangerToken) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+        db.UserLibraryEntries.Add(new UserLibraryEntryEntity
+        {
+            UserId = strangerId,
+            SharedGameId = _gameId,
+            AddedAt = DateTime.UtcNow,
+            OwnershipDeclaredAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync(Ct);
+        return strangerToken;
+    }
+
+    private async Task<List<JsonElement>> AskAsync(
+        string query, Guid? gameId = null, string? token = null,
+        string? continuationToken = null, string? responseStyle = null)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["gameId"] = (gameId ?? _gameId).ToString(),
+            ["query"] = query,
+        };
+        if (continuationToken is not null) payload["continuationToken"] = continuationToken;
+        if (responseStyle is not null) payload["responseStyle"] = responseStyle;
         var response = await _client.SendAsync(
             TestSessionHelper.CreateAuthenticatedRequest(
-                HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token,
-                new { gameId = (gameId ?? _gameId).ToString(), query }),
+                HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token, payload),
             Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
         // Lo stream scrive gli header prima di iterare: anche la quota viaggia dentro un 200.
@@ -382,6 +491,10 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
 
     private static List<int> TypesOf(IEnumerable<JsonElement> events) =>
         events.Select(e => e.GetProperty("type").GetInt32()).ToList();
+
+    private static string TextOf(IEnumerable<JsonElement> events) =>
+        string.Concat(events.Where(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.Token)
+            .Select(e => e.GetProperty("data").GetProperty("token").GetString()));
 
     private static List<string?> StatesOf(IEnumerable<JsonElement> events) =>
         events.Where(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.StateUpdate)

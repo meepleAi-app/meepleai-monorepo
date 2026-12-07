@@ -19,7 +19,20 @@ const MESSAGES: Readonly<Record<string, string>> = {
   AI_STREAM_INTERRUPTED:
     'La risposta si è interrotta prima della fine, quindi non è completa. Riprova a chiedere.',
   AGENT_PROFILE_NOT_PUBLISHED: "L'assistente AI non è ancora configurato. Riprova più tardi.",
+  CONTINUATION_INVALID:
+    'Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.',
 };
+
+/**
+ * #4389: il codice con cui il backend rifiuta un «Continua» il cui gettone non vale (falso, scaduto,
+ * già usato, di un altro utente), senza chiamare il modello. Quel gettone non tornerà valido: le
+ * viste tolgono «Continua» dal messaggio.
+ */
+export const CONTINUATION_INVALID = 'CONTINUATION_INVALID';
+
+/** #4389: la frase per un «Continua» la cui richiesta non è nemmeno partita, per un motivo che non sia il 429. */
+export const QA_CONTINUATION_FAILED_MESSAGE =
+  'Non è stato possibile continuare la risposta. Riprova.';
 
 /**
  * La frase italiana di un codice che conosciamo, o `undefined` per ogni altro. A differenza di
@@ -68,4 +81,18 @@ export function throwIfQaTooManyRequests(response: { readonly status: number }):
  */
 export function qaRequestFailureMessage(error: unknown, fallback: string): string {
   return error instanceof QaTooManyRequestsError ? error.message : fallback;
+}
+
+/**
+ * #4389: una richiesta annullata (cambio di thread, smontaggio, un nuovo invio) non è un errore da
+ * mostrare. Lo è se il suo segnale è stato annullato, qualunque cosa sia stata lanciata, o se fetch
+ * ha lanciato il suo `AbortError`.
+ */
+export function isQaRequestCancelled(error: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) return true;
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { name?: unknown }).name === 'AbortError'
+  );
 }

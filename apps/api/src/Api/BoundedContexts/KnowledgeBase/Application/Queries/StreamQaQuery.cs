@@ -1,3 +1,4 @@
+using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Models;
 using Api.SharedKernel.Application.Interfaces;
 
@@ -14,7 +15,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// <param name="ThreadId">Optional chat thread ID for context</param>
 /// <param name="DocumentIds">Optional filter by document, as the client names them: <c>VectorDocument.Id</c> (<c>GameDocumentDto.Id</c>). Null or empty = all documents. The pipeline translates them to PDF ids once (#4243)</param>
 /// <param name="ResponseStyle">Response style: "concise" (default), "detailed", or "continuation"</param>
-/// <param name="ContinuationContext">Partial answer text from a previous truncated response</param>
+/// <param name="Continuation">#4389: the continuation redeemed from its token by the route — the original question and the partial answer — or null</param>
 /// <param name="UserId">Authenticated user id — per-game RAG access is enforced against it</param>
 /// <param name="UserRole">Authenticated user role (string) — parsed for RAG access (admin bypass)</param>
 /// <param name="AcceptLanguage">#4168: the request's Accept-Language header — picks the answer language when the question is too short to tell</param>
@@ -37,6 +38,6 @@ internal record StreamQaQuery(
     Guid? ThreadId = null,
     IReadOnlyList<Guid>? DocumentIds = null,
     string? ResponseStyle = null,
-    string? ContinuationContext = null,
+    AnswerContinuation? Continuation = null,
     string? AcceptLanguage = null
 ) : IStreamingQuery<RagStreamingEvent>;

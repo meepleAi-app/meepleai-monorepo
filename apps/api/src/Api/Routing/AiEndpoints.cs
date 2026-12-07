@@ -4,6 +4,7 @@ using Api.BoundedContexts.Authentication.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
+using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.SystemConfiguration.Application.Queries;
 using Api.Configuration;
@@ -280,26 +281,36 @@ internal static class AiEndpoints
         // CHAT-02: Follow-up question generation (fire-and-forget after Complete event)
         Task<IReadOnlyList<string>>? followUpTask = null;
 
-        // Decode continuation token if present
-        string? continuationContext = null;
+        // #4389: «Continua» porta il gettone della risposta tagliata. Si riscatta qui, prima della
+        // domanda: il gettone si consuma ora, e uno che non vale — falso, scaduto, già usato, altrui,
+        // di un altro gioco, o non verificabile perché Redis non risponde — chiude lo stream con un
+        // errore esplicito, senza che la domanda arrivi alla pipeline né al modello.
+        RedeemedContinuation? continuation = null;
         if (!string.IsNullOrWhiteSpace(req.continuationToken))
         {
-            try
+            continuation = await mediator.Send(
+                new RedeemContinuationTokenCommand(req.continuationToken, session.Principal!.Subject.Id, req.gameId),
+                ct).ConfigureAwait(false);
+            if (continuation is null)
             {
-                var decoded = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(req.continuationToken));
-                var continuationData = System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(decoded);
-                if (continuationData.TryGetProperty("partialAnswer", out var partialAnswer))
-                {
-                    continuationContext = partialAnswer.GetString();
-                }
+                logger.LogInformation(
+                    "Continuation refused for user {UserId} on game {GameId}: the token is not valid",
+                    session.Principal!.Subject.Id, req.gameId);
+                streamContext.StreamStatus = "Error";
+                streamContext.StreamErrorMessage = RedeemContinuationTokenCommand.InvalidErrorMessage;
+                await TryWriteStreamErrorAsync(
+                    context,
+                    new StreamingError(RedeemContinuationTokenCommand.InvalidErrorMessage, RedeemContinuationTokenCommand.InvalidErrorCode),
+                    ct).ConfigureAwait(false);
+                return;
             }
-            catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException)
-            {
-                logger.LogWarning(ex, "Failed to decode continuation token, ignoring");
-            }
+
+            // #4389: il registro porta la domanda della risposta tagliata. Il client la manda vuota, e
+            // una riga con la domanda vuota non direbbe a cosa risponde il testo che registra.
+            streamContext.Query = continuation.Grant.OriginalQuery;
         }
 
-        var responseStyle = !string.IsNullOrWhiteSpace(req.continuationToken) ? "continuation" : req.responseStyle;
+        var responseStyle = continuation is not null ? "continuation" : req.responseStyle;
         // Bug B5: thread the authenticated identity into the streaming query so the handler enforces
         // per-game RAG access (mirror the non-stream AskQuestion path). Subject.Id = the acting user;
         // EffectiveActor.Role = the role used for authorization (admin bypass), per Principal semantics.
@@ -314,10 +325,29 @@ internal static class AiEndpoints
             ThreadId: req.chatId,
             DocumentIds: req.documentIds,
             ResponseStyle: responseStyle,
-            ContinuationContext: continuationContext, // Issue #2051
+            // #4389: la continuazione viene dal gettone riscattato, non dal client.
+            Continuation: continuation is null
+                ? null
+                : new AnswerContinuation(continuation.Grant.OriginalQuery, continuation.Grant.PartialAnswer),
             AcceptLanguage: context.Request.Headers.AcceptLanguage.ToString()); // #4168: lingua delle domande brevi
+        var tokenSent = false;
         await foreach (var evt in mediator.CreateStream(query, ct).ConfigureAwait(false))
         {
+            // #4389 (decisione 3): il gettone torna valido solo se il gateway rifiuta prima del primo
+            // token. Un annullamento del client esce da questo ciclo con un'eccezione e non arriva
+            // qui; ogni altro errore, o un rifiuto dopo il primo token, lascia il gettone consumato.
+            if (continuation is not null
+                && !tokenSent
+                && evt.Type == StreamingEventType.Error
+                && evt.Data is StreamingError { errorCode: var errorCode }
+                && IsGatewayRefusal(errorCode))
+            {
+                logger.LogInformation(
+                    "The gateway refused a continuation of user {UserId} before the first token ({ErrorCode}): the token is handed back",
+                    session.Principal!.Subject.Id, errorCode);
+                await mediator.Send(new ReturnContinuationTokenCommand(continuation), ct).ConfigureAwait(false);
+            }
+
             // Serialize event as JSON
             var json = System.Text.Json.JsonSerializer.Serialize(evt, SseJsonOptions);
 
@@ -329,6 +359,7 @@ internal static class AiEndpoints
             // Issue #1186: Handlers now emit strongly-typed objects, not JsonElements
             if (evt.Type == StreamingEventType.Token && evt.Data is StreamingToken tokenData)
             {
+                tokenSent = true;
                 streamContext.AnswerBuilder.Append(tokenData.token);
             }
             else if (evt.Type == StreamingEventType.Citations && evt.Data is StreamingCitations citationsData)
@@ -344,7 +375,10 @@ internal static class AiEndpoints
                 streamContext.Language = completeData.Language;
 
                 // CHAT-02: Start follow-up generation in parallel (fire-and-forget)
-                if (generateFollowUps && followUpTask == null)
+                // #4389: non per una continuazione. Sarebbe una chiamata al modello in più, fuori dalla
+                // quota che la continuazione non consuma, con un prompt senza la domanda (il client la
+                // manda vuota); e nessuna delle due viste della chat legge quell'evento dopo «Continua».
+                if (generateFollowUps && followUpTask == null && continuation is null)
                 {
                     var answer = streamContext.AnswerBuilder.ToString();
                     followUpTask = StartFollowUpGenerationAsync(req.gameId, req.query, answer, streamContext.Snippets, mediator, logger, ct);
@@ -358,6 +392,18 @@ internal static class AiEndpoints
             await SendFollowUpQuestionsEventAsync(followUpTask, context, req.gameId, logger, ct).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// #4389: i rifiuti del gateway che arrivano prima del primo token e che non dipendono da chi chiede:
+    /// il tetto di spesa (<c>AI_BUDGET_*</c>), nessun modello disponibile, e un modello del profilo fuori
+    /// catalogo — un guasto di configurazione nostro, che per la decisione 3 non costa la continuazione
+    /// all'utente. Un gettone consumato da uno di questi torna valido.
+    /// </summary>
+    private static bool IsGatewayRefusal(string? errorCode) =>
+        errorCode is not null
+        && (errorCode.StartsWith("AI_BUDGET_", StringComparison.Ordinal)
+            || string.Equals(errorCode, Api.Services.LlmAnswerErrorCodes.ProviderUnavailable, StringComparison.Ordinal)
+            || string.Equals(errorCode, Api.BoundedContexts.KnowledgeBase.Application.Services.LlmBudgetAdmission.ModelErrorCode, StringComparison.Ordinal));
 
     private static async Task LogQaRequestAsync(
         QaRequest req,
@@ -375,7 +421,7 @@ internal static class AiEndpoints
             UserId: session.Principal!.Subject.Id.ToString(),
             GameId: req.gameId,
             Endpoint: "qa-stream",
-            Query: req.query,
+            Query: streamContext.Query ?? req.query, // #4389: per una continuazione, la domanda originale
             ResponseSnippet: answer?.Length > 500 ? answer.Substring(0, 500) : answer,
             LatencyMs: latencyMs,
             TokenCount: streamContext.TotalTokens,
@@ -844,6 +890,8 @@ internal static class AiEndpoints
 
     private sealed class QaStreamContext
     {
+        /// <summary>#4389: la domanda da registrare quando non è quella della richiesta (una continuazione).</summary>
+        public string? Query { get; set; }
         public StringBuilder AnswerBuilder { get; } = new();
         public int TotalTokens { get; set; }
         public double? Confidence { get; set; }

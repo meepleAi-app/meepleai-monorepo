@@ -3,15 +3,15 @@
  *
  * Server component shell — exports SEO metadata + ISR `revalidate = 60`
  * (aligned with backend HybridCache TTL, see Wave A.3a spec §3.6) and seeds
- * the client body via 3-way `Promise.allSettled` SSR fetch:
+ * the client body with three SSR reads (`load-initial-data.ts`):
  *   - searchSharedGames({ pageSize: 100 }) → initial paged catalog
  *   - getTopContributors(5)                → sidebar leaderboard
  *   - getCategories()                      → name→Guid map for genre filter
  *
- * `Promise.allSettled` keeps the page resilient to partial backend failures —
- * one rejected dependency yields graceful empty state on that surface only,
- * never a 500. Defense-in-depth try/catch logs anything that escapes (in
- * practice unreachable since `allSettled` doesn't throw).
+ * #5253: a failed CATALOG read at runtime propagates, so Next keeps the last
+ * good page instead of caching an empty catalogue; it is tolerated only
+ * during the build and in development. Contributors and categories are
+ * accessory and always tolerated, with a warning in the log.
  *
  * Mockup parity: `admin-mockups/design_files/sp3-shared-games.jsx`
  * Spec: `docs/superpowers/specs/2026-04-28-v2-migration-wave-a-3b-shared-games-fe.md` §3.5
@@ -19,15 +19,7 @@
 
 import { Suspense, type JSX } from 'react';
 
-import {
-  getCategories,
-  getTopContributors,
-  searchSharedGames,
-  type GameCategory,
-  type PagedSharedGames,
-  type TopContributor,
-} from '@/lib/api/shared-games';
-
+import { loadInitialData } from './load-initial-data';
 import { SharedGamesPageClient } from './page-client';
 
 import type { Metadata } from 'next';
@@ -45,40 +37,6 @@ export const metadata: Metadata = {
     type: 'website',
   },
 };
-
-interface SsrInitialData {
-  readonly initial: PagedSharedGames | null;
-  readonly contributors: readonly TopContributor[];
-  readonly categories: readonly GameCategory[];
-}
-
-async function loadInitialData(): Promise<SsrInitialData> {
-  let initial: PagedSharedGames | null = null;
-  let contributors: readonly TopContributor[] = [];
-  let categories: readonly GameCategory[] = [];
-
-  try {
-    const [gamesResult, contributorsResult, categoriesResult] = await Promise.allSettled([
-      searchSharedGames({ pageSize: 100 }, { next: { revalidate: 60 } }),
-      getTopContributors(5, { next: { revalidate: 60 } }),
-      getCategories({ next: { revalidate: 3600 } }),
-    ]);
-
-    if (gamesResult.status === 'fulfilled') {
-      initial = gamesResult.value;
-    }
-    if (contributorsResult.status === 'fulfilled') {
-      contributors = contributorsResult.value;
-    }
-    if (categoriesResult.status === 'fulfilled') {
-      categories = categoriesResult.value;
-    }
-  } catch {
-    // Defense in depth — Promise.allSettled doesn't reject. Fall through with defaults.
-  }
-
-  return { initial, contributors, categories };
-}
 
 export default async function SharedGamesPage(): Promise<JSX.Element> {
   const { initial, contributors, categories } = await loadInitialData();

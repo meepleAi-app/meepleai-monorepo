@@ -63,10 +63,12 @@ internal sealed class ConfirmStateChangeCommandHandler
         // Get current state as dictionary
         var currentStateDict = ParseJsonToDictionary(sessionState.CurrentState);
 
-        // Apply state changes
+        // Apply state changes.
+        // #5254: the request body binds every value as a JsonElement. Normalised the same way as the
+        // stored state, a changed "turn" is an int that GetCurrentTurn can read.
         foreach (var (key, value) in command.StateChanges)
         {
-            currentStateDict[key] = value;
+            currentStateDict[key] = value is JsonElement element ? ParseJsonValue(element) : value;
             _logger.LogDebug("Applied change: {Key} = {Value}", key, value);
         }
 
@@ -154,7 +156,10 @@ internal sealed class ConfirmStateChangeCommandHandler
             JsonValueKind.True => true,
             JsonValueKind.False => false,
             JsonValueKind.Null => null,
-            _ => element.GetRawText()
+            // #5254: objects and arrays stay JSON. GetRawText() turned them into strings, so
+            // {"players":[...]} came back as {"players":"[...]"} — harmless while nothing was saved,
+            // a corruption of every nested state once the confirm started to persist.
+            _ => element.Clone()
         };
     }
 

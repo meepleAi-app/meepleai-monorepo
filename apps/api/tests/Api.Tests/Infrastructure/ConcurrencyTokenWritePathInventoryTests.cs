@@ -100,7 +100,7 @@ public sealed class ConcurrencyTokenWritePathInventoryTests
             ["PhotoBatchUpload"] = (WritePathTechnique.TokenRoundTrip, "PhotoBatchUploadRepository:75 — legge AsNoTracking e riattacca con Update(); l'aggregato è l'entità EF e trasporta il token (#3651 lotto 8)"),
             ["PlayRecordEntity"] = (WritePathTechnique.TokenRoundTrip, "PlayRecordRepository:469 — «round-trip for detached Update (ADR-060)»"),
             ["ProposalMigrationEntity"] = (WritePathTechnique.TokenRoundTrip, "ProposalMigrationRepository:117 — Xmin nel mapper; UpdateAsync ha un ramo detached a :97 (#3651 lotto 7)"),
-            ["GameSessionStateEntity"] = (WritePathTechnique.TokenRoundTrip, "GameSessionStateRepository:145 — detach del tracked + Update() su detached, token nel mapper (#3651 lotto 10)"),
+            ["GameSessionStateEntity"] = (WritePathTechnique.TokenRoundTrip, "GameSessionStateRepository.UpdateAsync — detach del tracked, radice Modified con il token nel mapper, snapshot riconciliati Added/Unchanged (#3651 lotto 10, #5254)"),
             ["SessionEntity"] = (WritePathTechnique.TokenRoundTrip, "SessionMapper:37/:74 — il round-trip esisteva già, cambia solo il tipo del token (#3651 lotto 10)"),
             ["RuleSpecEntity"] = (WritePathTechnique.TrackedMutation, "UpdateRuleSpecCommandHandler — nuove versioni sono INSERT; gli update passano da entità tracciata. Il token esce come ETag (#2055 → #3651)"),
             ["ShareRequestEntity"] = (WritePathTechnique.TokenRoundTrip, "ShareRequestRepository:259 (#3698)"),

@@ -157,6 +157,36 @@ public sealed class GameSessionStateWritesPersistenceTests
             [(1, "iniziale"), (2, "Marco fa 5 punti")]);
     }
 
+    [Fact(DisplayName = "#5254: ledger/confirm conserva i valori annidati e legge il turno cambiato dalla richiesta")]
+    public async Task LedgerConfirm_KeepsNestedValues_AndReadsTheTurnTheRequestSets()
+    {
+        // Revisione della PR: con il confirm che finalmente salva, due difetti diventavano visibili.
+        // Oggetti e array dello stato tornavano stringhe (GetRawText), e un "turn" cambiato dalla
+        // richiesta arrivava come JsonElement, che GetCurrentTurn non riconosceva: turno 1.
+        var seeded = await SeedStateAsync(currentTurn: 2,
+            extra: new { giocatori = new[] { new { nome = "Marco", punti = 3 } }, plancia = new { righe = 5 } });
+
+        var (status, body) = await SendAsync(HttpMethod.Post, $"/api/v1/sessions/{seeded.SessionId}/ledger/confirm",
+            new { stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["turn"] = 3 }, description = "inizio turno 3" });
+        status.Should().Be(HttpStatusCode.NoContent, body);
+
+        var stored = await ReadAsync(seeded.SessionId);
+        using (var doc = JsonDocument.Parse(stored.CurrentStateJson))
+        {
+            var root = doc.RootElement;
+            root.GetProperty("turn").GetInt32().Should().Be(3);
+            root.GetProperty("giocatori").ValueKind.Should().Be(JsonValueKind.Array,
+                because: "un array dello stato resta un array, non la sua stringa");
+            root.GetProperty("giocatori")[0].GetProperty("nome").GetString().Should().Be("Marco");
+            root.GetProperty("plancia").ValueKind.Should().Be(JsonValueKind.Object);
+            root.GetProperty("plancia").GetProperty("righe").GetInt32().Should().Be(5);
+        }
+
+        stored.Snapshots.Select(s => (s.TurnNumber, s.Description)).Should().BeEquivalentTo(
+            [(1, "iniziale"), (3, "inizio turno 3")],
+            because: "il turno dello snapshot è quello che la richiesta ha appena impostato");
+    }
+
     [Fact(DisplayName = "#5254: uno snapshot per un turno che ne ha già uno è un conflitto (409), non un 500, e nulla cambia")]
     public async Task SnapshotForATurnThatAlreadyHasOne_Is409_AndChangesNothing()
     {
@@ -202,6 +232,13 @@ public sealed class GameSessionStateWritesPersistenceTests
 
     private sealed record Stored(string CurrentStateJson, int Version, IReadOnlyList<StoredSnapshot> Snapshots);
 
+    private static string MergeTurn(int turn, object extra)
+    {
+        var node = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(extra))!.AsObject();
+        node["turn"] = turn;
+        return node.ToJsonString();
+    }
+
     private async Task<Stored> ReadAsync(Guid sessionId)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
@@ -219,7 +256,7 @@ public sealed class GameSessionStateWritesPersistenceTests
     /// Una sessione del chiamante con uno stato alla versione 1 e uno snapshot del turno 1 (stato
     /// <c>{"turn":1}</c>). Lo stato corrente è al turno <paramref name="currentTurn"/>.
     /// </summary>
-    private async Task<Seeded> SeedStateAsync(int currentTurn)
+    private async Task<Seeded> SeedStateAsync(int currentTurn, object? extra = null)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -242,7 +279,9 @@ public sealed class GameSessionStateWritesPersistenceTests
             Id = stateId,
             GameSessionId = sessionId,
             TemplateId = _templateId,
-            CurrentStateJson = JsonSerializer.Serialize(new { turn = currentTurn }),
+            CurrentStateJson = extra is null
+                ? JsonSerializer.Serialize(new { turn = currentTurn })
+                : MergeTurn(currentTurn, extra),
             Version = 1,
             LastUpdatedAt = DateTime.UtcNow,
             LastUpdatedBy = "seed",

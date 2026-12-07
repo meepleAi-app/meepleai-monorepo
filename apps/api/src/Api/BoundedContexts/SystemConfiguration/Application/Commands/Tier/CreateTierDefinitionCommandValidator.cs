@@ -20,8 +20,9 @@ internal sealed class CreateTierDefinitionCommandValidator : AbstractValidator<C
         RuleFor(x => x.DisplayName)
             .NotEmpty()
             .WithMessage("DisplayName is required")
-            .MaximumLength(200)
-            .WithMessage("DisplayName must not exceed 200 characters");
+            // #4387: quanto la colonna display_name (varchar(100)): oltre, il salvataggio fallirebbe con un 500.
+            .MaximumLength(100)
+            .WithMessage("DisplayName must not exceed 100 characters");
 
         RuleFor(x => x.Limits)
             .NotNull()

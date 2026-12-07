@@ -237,7 +237,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | PUB-03 | cercare tra le FAQ e filtrarle per categoria | `/faq` | ✅ | I dati sono statici e la ricerca avviene nel browser. |
 | PUB-04 | inviare un messaggio di contatto | `/contact` | ❌ | `SendContactMessageCommandHandler` scrive una riga di log e restituisce un Guid: non manda email e non salva niente. I pulsanti Twitter e Discord non portano da nessuna parte. |
 | PUB-05 | chiedere la rimozione di un contenuto per copyright | `/legal/takedown` | ⚠️ | Apre una `mailto:` o copia il testo. Non c'è un endpoint. |
-| PUB-06 | consultare i piani e sceglierne uno | `/pricing` | ❌ | Free, Pro e Team sono scritti nel codice. «Scegli Pro» porta a `/register?plan=pro`, ma la registrazione ignora `plan`. Non esiste nessun codice di pagamento. |
+| PUB-06 | consultare i piani e sceglierne uno | `/pricing` | ❌ | Nomi e limiti di Free e Premium vengono dai piani applicati (`GET /api/v1/tiers`, #4387); prezzi e Team sono scritti nel codice (#5232). «Scegli Premium» (il nome del piano) porta a `/register?plan=pro`, ma la registrazione ignora `plan` (#5233). Non esiste nessun codice di pagamento. |
 | PUB-07 | iscriversi alla lista d'attesa | `/join` | ✅ | `POST /api/v1/waitlist`. Senza risposta, la posizione mostrata ripiega su un numero fisso. |
 | PUB-08 | leggere privacy, termini, cookie e note legali, in italiano o in inglese | `/privacy`, `/terms`, `/cookies`, `/legal` | ✅ | Le pagine legali hanno un loro selettore IT/EN. |
 | PUB-09 | usare l'app senza connessione | `/offline` | ⚠️ | Il service worker è registrato e mostra `/offline`. Il prompt di installazione è spento (`showInstallPrompt={false}`); il browser permette comunque di installarla dal suo menu. |

@@ -1,102 +1,29 @@
 /**
- * Pricing Page
+ * /pricing — il guscio server (#4387).
  *
- * 3-tier pricing (Free / Pro / Team) built with v2 primitives.
- * Source of truth: admin-mockups/design_files/public.jsx PricingPage.
+ * Legge i limiti di Free e Premium dalla rotta pubblica `GET /api/v1/tiers` e li passa al corpo
+ * client (`./page-client.tsx`), così l'HTML del server ha già le card con i numeri e i nomi dei
+ * piani. Prima i piani li leggeva solo il browser, e il server rendeva al loro posto due skeleton:
+ * chi non esegue JavaScript (anteprime dei link, crawler, rete lenta) vedeva una pagina prezzi con
+ * il solo piano Team e nessun link per registrarsi.
+ *
+ * ISR `revalidate = 60`, quanto la cache della risposta nel backend (`GetPublicTierLimitsQueryHandler`)
+ * e lo `staleTime` del client: lo stesso schema di `(public)/shared-games/page.tsx`. Una lettura
+ * fallita in build o in sviluppo lascia i piani al browser; a runtime l'errore risale, così Next
+ * tiene l'ultima pagina buona invece di metterne in cache una senza piani (`./load-initial-tiers.ts`).
  */
 
-'use client';
+import type { JSX } from 'react';
 
-import { useRouter } from 'next/navigation';
+import { loadInitialTiers } from './load-initial-tiers';
+import { PricingPageClient } from './page-client';
 
-import { HeroGradient } from '@/components/ui/hero-gradient';
-import { PricingCard, type PricingCardProps } from '@/components/ui/pricing-card/pricing-card';
-import { Button } from '@/components/ui/primitives/button';
+export const revalidate = 60;
 
-type Tier = Omit<PricingCardProps, 'className'>;
-
-const TIERS: readonly Tier[] = [
-  {
-    tier: 'Free',
-    price: '€0',
-    description: 'Perfetto per esplorare MeepleAI con i tuoi giochi preferiti.',
-    features: [
-      { label: '2 giochi salvati', included: true },
-      { label: '10 chat al mese', included: true },
-      { label: 'Session mode base', included: true },
-      { label: 'Accesso community catalog', included: true },
-      { label: 'Support community', included: true },
-    ],
-    cta: { label: 'Inizia gratis', href: '/register' },
-  },
-  {
-    tier: 'Pro',
-    price: '€9/mese',
-    description: 'Per il boardgamer serio che gioca spesso e vuole il massimo.',
-    highlighted: true,
-    features: [
-      { label: 'Giochi illimitati', included: true },
-      { label: 'Chat illimitate', included: true },
-      { label: 'RAG hybrid search', included: true },
-      { label: 'Multi-agent completo', included: true },
-      { label: 'Game nights & diary', included: true },
-      { label: 'Priority support', included: true },
-    ],
-    cta: { label: 'Scegli Pro', href: '/register?plan=pro' },
-  },
-  {
-    tier: 'Team',
-    price: '€29/mese',
-    description: 'Per boardgame café, club e gruppi organizzati.',
-    features: [
-      { label: '5 account inclusi', included: true },
-      { label: 'KB condivisa del team', included: true },
-      { label: 'Admin panel', included: true },
-      { label: 'Game nights multi-account', included: true },
-      { label: 'Dedicated support', included: true },
-      { label: 'Early access funzionalità', included: true },
-    ],
-    cta: { label: 'Contattaci', href: '/contact' },
-  },
-];
-
-export default function PricingPage() {
-  const router = useRouter();
+export default async function PricingPage(): Promise<JSX.Element> {
+  const initial = await loadInitialTiers();
 
   return (
-    <div className="min-h-dvh bg-background">
-      <HeroGradient
-        title={
-          <>
-            Semplice, trasparente,
-            <br />
-            <span style={{ color: 'hsl(var(--c-game))' }}>board-game friendly</span>
-          </>
-        }
-        subtitle="Nessun contratto. Cancella quando vuoi. Il piano Free rimane gratuito per sempre."
-        className="py-12 md:py-16"
-      />
-      <div className="max-w-6xl mx-auto py-12 px-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 items-stretch">
-          {TIERS.map(tier => (
-            <PricingCard key={tier.tier} {...tier} />
-          ))}
-        </div>
-
-        <p className="mt-12 text-center text-sm text-muted-foreground max-w-2xl mx-auto">
-          Tutti i piani includono aggiornamenti gratuiti. Cambi idea? Puoi passare da un piano
-          all&apos;altro in qualsiasi momento.
-        </p>
-
-        <div className="mt-12 flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-border">
-          <Button variant="ghost" onClick={() => router.push('/')}>
-            ← Torna alla Home
-          </Button>
-          <Button variant="outline" onClick={() => router.push('/faq')}>
-            Domande frequenti →
-          </Button>
-        </div>
-      </div>
-    </div>
+    <PricingPageClient initialTiers={initial?.tiers} initialTiersFetchedAt={initial?.fetchedAt} />
   );
 }

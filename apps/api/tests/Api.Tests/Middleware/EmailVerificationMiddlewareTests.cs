@@ -65,6 +65,21 @@ public sealed class EmailVerificationMiddlewareTests
         status.Should().NotBe(StatusCodes.Status403Forbidden);
     }
 
+    /// <summary>
+    /// #4387: <c>GET /api/v1/tiers</c> è anonima, e /pricing la chiama col cookie di chi ha una
+    /// sessione. Il middleware non guarda <c>AllowAnonymous</c>: senza l'esenzione rispondeva 403
+    /// al posto dei piani, e la pagina dei prezzi restava nello stato d'errore.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4387")]
+    public async Task PublicTierLimits_AreNotBlocked_ForAnUnverifiedUserPastTheGracePeriod()
+    {
+        var (status, nextCalled) = await RunAsync(BlockedUserRequest("GET", "/api/v1/tiers"));
+
+        nextCalled.Should().BeTrue("the public plan limits must answer the same with or without a session");
+        status.Should().NotBe(StatusCodes.Status403Forbidden);
+    }
+
     [Fact]
     public async Task OtherEndpoints_StayBlocked_ForTheSameUser()
     {

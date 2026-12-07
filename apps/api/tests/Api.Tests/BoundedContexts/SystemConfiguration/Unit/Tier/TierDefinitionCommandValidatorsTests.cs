@@ -57,6 +57,75 @@ public sealed class TierDefinitionCommandValidatorsTests
         new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
     }
 
+    /// <summary>
+    /// #4387: ora il gestore applica il nome. Uno vuoto lo rifiuterebbe il dominio, ma con un 400 che
+    /// non nomina il campo; il validatore lo nomina.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Update_RejectsAnEmptyDisplayName_NamingTheField(string displayName)
+    {
+        var command = new UpdateTierDefinitionCommand("premium", displayName, null, null, null);
+
+        var result = new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "DisplayName");
+    }
+
+    [Fact]
+    public void Update_WithANewDisplayName_IsValid()
+    {
+        var command = new UpdateTierDefinitionCommand("premium", "Pro", null, null, null);
+
+        new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// #4387: <c>display_name</c> è <c>varchar(100)</c>. Un nome più lungo passava il validatore
+    /// (200) e falliva al salvataggio, e la PUT rispondeva 500 senza nominare il campo. Prima della
+    /// PR il nome veniva scartato, quindi il 500 l'aveva aperto l'applicazione del nome.
+    /// </summary>
+    [Fact]
+    public void Update_RejectsADisplayNameLongerThanTheColumn_NamingTheField()
+    {
+        var command = new UpdateTierDefinitionCommand("premium", new string('a', 101), null, null, null);
+
+        var result = new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "DisplayName");
+    }
+
+    [Fact]
+    public void Update_AcceptsADisplayNameAsLongAsTheColumn()
+    {
+        var command = new UpdateTierDefinitionCommand("premium", new string('a', 100), null, null, null);
+
+        new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
+    /// <summary>#4387: la creazione aveva lo stesso limite di 200 contro la colonna da 100.</summary>
+    [Fact]
+    public void Create_RejectsADisplayNameLongerThanTheColumn_NamingTheField()
+    {
+        var command = new CreateTierDefinitionCommand("silver", new string('a', 101), LimitsWithLibrary(1), "free");
+
+        var result = new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "DisplayName");
+    }
+
+    [Fact]
+    public void Create_AcceptsADisplayNameAsLongAsTheColumn()
+    {
+        var command = new CreateTierDefinitionCommand("silver", new string('a', 100), LimitsWithLibrary(1), "free");
+
+        new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
     [Fact]
     public void Update_WithoutLimits_IsStillValid()
     {

@@ -1,5 +1,6 @@
 using Api.BoundedContexts.SystemConfiguration.Application.Commands.Tier;
 using Api.BoundedContexts.SystemConfiguration.Application.DTOs;
+using Api.BoundedContexts.SystemConfiguration.Application.Queries.Tier;
 using Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 using Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects;
 using Api.Tests.Constants;
@@ -167,6 +168,46 @@ public sealed class UpdateTierDefinitionCommandHandlerTests : IDisposable
     }
 
     /// <summary>
+    /// #4387: il gestore validava il <c>DisplayName</c> e non lo applicava. La PUT rispondeva 200
+    /// col nome vecchio, e /pricing, che prende il nome della card dal piano (D3-a), non cambiava.
+    /// Si rilegge dal database, come per i limiti.
+    /// </summary>
+    [Fact]
+    public async Task Handle_WithNewDisplayName_PersistsIt()
+    {
+        var tier = TierDefinition.Create("premium", "Premium", TierLimits.PremiumTier, "standard");
+        _db.TierDefinitions.Add(tier);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _db.ChangeTracker.Clear();
+
+        var result = await _handler.Handle(
+            new UpdateTierDefinitionCommand("premium", "Pro", null, null, null),
+            TestContext.Current.CancellationToken);
+        _db.ChangeTracker.Clear();
+
+        result.DisplayName.Should().Be("Pro");
+        var stored = await _db.TierDefinitions
+            .SingleAsync(t => t.Name == "premium", TestContext.Current.CancellationToken);
+        stored.DisplayName.Should().Be("Pro");
+        stored.Name.Should().Be("premium", "the display name is a label: the plan keeps its key");
+    }
+
+    /// <summary>#4387: senza <c>DisplayName</c> nella richiesta il nome resta quello di prima.</summary>
+    [Fact]
+    public async Task Handle_WithoutDisplayName_KeepsTheName()
+    {
+        var tier = TierDefinition.Create("premium", "Premium", TierLimits.PremiumTier, "standard");
+        _db.TierDefinitions.Add(tier);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _handler.Handle(
+            new UpdateTierDefinitionCommand("premium", null, null, "premium", null),
+            TestContext.Current.CancellationToken);
+
+        result.DisplayName.Should().Be("Premium");
+    }
+
+    /// <summary>
     /// Issue #4212: the limits DTO did not carry RaptorRebuildEnabled, so every admin save of a
     /// plan rebuilt the limits with the default (false) and silently took RAPTOR away from premium.
     /// </summary>
@@ -205,5 +246,25 @@ public sealed class UpdateTierDefinitionCommandHandlerTests : IDisposable
             TestContext.Current.CancellationToken);
 
         _cache.TryGetValue(key, out _).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// #4387: la rotta pubblica dei piani tiene la risposta in cache per un minuto
+    /// (<c>GetPublicTierLimitsQueryHandler</c>). Senza questa rimozione, un limite cambiato
+    /// dall'admin arriverebbe su /pricing fino a un minuto dopo.
+    /// </summary>
+    [Fact]
+    public async Task Handle_EvictsThePublicTierLimits()
+    {
+        var tier = TierDefinition.Create("free", "Free", TierLimits.FreeTier, "free");
+        _db.TierDefinitions.Add(tier);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _cache.Set(GetPublicTierLimitsQueryHandler.CacheKey, (IReadOnlyList<PublicTierLimitsDto>)[]);
+
+        await _handler.Handle(
+            new UpdateTierDefinitionCommand("free", null, TierLimitsDto.FromValueObject(TierLimits.PremiumTier), null, null),
+            TestContext.Current.CancellationToken);
+
+        _cache.TryGetValue(GetPublicTierLimitsQueryHandler.CacheKey, out _).Should().BeFalse();
     }
 }

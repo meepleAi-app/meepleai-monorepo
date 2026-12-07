@@ -18,7 +18,7 @@ namespace Api.Extensions;
 ///
 /// Per-endpoint policies (applied via .RequireRateLimiting("PolicyName")):
 /// - SharedGamesAdmin:    100 req/min  — authenticated admin write operations
-/// - SharedGamesPublic:   300 req/min  — public catalog search (IP-based)
+/// - SharedGamesPublic:   300 req/min  — public catalog search (IP-based); also GET /tiers, the public plan limits (#4387)
 /// - FaqUpvote:            10 req/min  — prevents vote manipulation (IP-based)
 /// - ShareRequestAdmin:   100 req/min  — admin share request operations
 /// - ShareRequestCreation: 30 req/min  — creating share requests

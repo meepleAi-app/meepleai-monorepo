@@ -73,6 +73,54 @@ public class ChatContextDomainServiceTests
         result.Should().NotContain("Message 0");
     }
 
+    // #5265: the window walked the messages oldest first and stopped at the first one that did not fit the
+    // budget, so it kept the oldest turns and dropped the most recent ones. Once long answers are saved, one
+    // of them is enough to cut every later turn out of the history the model reads.
+
+    [Fact]
+    public void BuildChatHistoryContext_ALongAnswer_DoesNotDropTheMoreRecentTurns()
+    {
+        var thread = new ChatThread(Guid.NewGuid(), Guid.NewGuid());
+        thread.AddUserMessage("Prima domanda");
+        thread.AddAssistantMessage(new string('x', 6000));
+        thread.AddUserMessage("Seconda domanda");
+        thread.AddAssistantMessage("Seconda risposta");
+
+        var result = _service.BuildChatHistoryContext(thread);
+
+        result.Should().Contain("user: Seconda domanda");
+        result.Should().Contain("assistant: Seconda risposta");
+        result.IndexOf("user: Seconda domanda", StringComparison.Ordinal)
+            .Should().BeLessThan(result.IndexOf("assistant: Seconda risposta", StringComparison.Ordinal),
+                "the history stays in chronological order");
+        result.Should().Contain("assistant: xxx", "the long answer enters cut to what is left of the budget");
+        result.Should().NotContain("Prima domanda", "the budget is spent before the oldest turn");
+        VerbatimLength(result).Should().BeLessThanOrEqualTo(ChatContextDomainService.MaxVerbatimChars);
+    }
+
+    [Fact]
+    public void BuildChatHistoryContext_OverTheBudget_KeepsTheMostRecentMessages()
+    {
+        var thread = new ChatThread(Guid.NewGuid(), Guid.NewGuid());
+        for (var i = 0; i < ChatContextDomainService.VerbatimWindowSize; i++)
+        {
+            thread.AddUserMessage($"Message {i} " + new string('m', 900));
+        }
+
+        var result = _service.BuildChatHistoryContext(thread);
+
+        result.Should().Contain("Message 5 ", "the most recent message is the last one to drop");
+        result.Should().Contain("Message 4 ");
+        result.Should().NotContain("Message 0 ", "the oldest one is the first to go");
+        VerbatimLength(result).Should().BeLessThanOrEqualTo(ChatContextDomainService.MaxVerbatimChars);
+    }
+
+    // The budget counts the message lines, without the header and the line breaks between them.
+    private static int VerbatimLength(string history) =>
+        history.Replace("Previous conversation:\n", string.Empty, StringComparison.Ordinal)
+            .Split('\n')
+            .Sum(line => line.Length);
+
     [Fact]
     public void BuildChatHistoryContext_WithSummary_IncludesBothSummaryAndRecent()
     {

@@ -351,6 +351,24 @@ public sealed class AnswerPipelinePartsTests
     }
 
     [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Build_AsksToWriteTheLineAgain_OnlyIfItLeavesMostOfTheBudget(int overTheBudget, bool asked)
+    {
+        // Sullo stack, con un profilo a 60 token, una riga di 215 caratteri da riscrivere ha consumato tutto il
+        // seguito: il modello si è fermato mentre la ripeteva ancora, e «Continua» non ha aggiunto niente. Una riga
+        // lunga in caratteri al più quanto il budget in token ne costa circa un terzo.
+        const int budget = 60;
+        var line = new string('x', budget + overTheBudget);
+
+        var prompt = AnswerPromptBuilder.Build(
+            Content(maxResponseTokens: budget), "it", "[Page 3] Ogni giocatore pesca.", "Come si pesca?", "continuation",
+            "Setup:\n" + line, false);
+
+        prompt.UserPrompt.Contains(AnswerPromptBuilder.UnfinishedLineHeader, StringComparison.Ordinal).Should().Be(asked);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void Build_AuthorisesTheVerifiedRules_OnlyWhenThereAreSome(bool hasVerifiedRules)
@@ -429,7 +447,7 @@ public sealed class AnswerPipelinePartsTests
 
     private static AgentProfileContent Content(
         Dictionary<string, string>? prompts = null, decimal temperature = 0.3m,
-        IReadOnlyDictionary<string, string>? intents = null) =>
+        IReadOnlyDictionary<string, string>? intents = null, int maxResponseTokens = 1500) =>
         AgentProfileContent.Create(
             "MeepleAI",
             "Test profile",
@@ -437,7 +455,7 @@ public sealed class AnswerPipelinePartsTests
             "deepseek-flash",
             "meta-llama/llama-3.3-70b-instruct",
             temperature,
-            1500,
+            maxResponseTokens,
             CitationStyle.PageReferencesInText,
             prompts ?? new Dictionary<string, string> { ["en"] = "EN prompt" },
             "en",

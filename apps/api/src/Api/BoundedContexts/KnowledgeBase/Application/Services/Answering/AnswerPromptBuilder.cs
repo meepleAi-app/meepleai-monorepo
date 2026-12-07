@@ -123,7 +123,8 @@ internal static class AnswerPromptBuilder
             // appended it as it came. The unfinished line goes apart, with the request to write it again in full:
             // ContinuationJoiner recognises the rewrite and the client replaces the line.
             var unfinishedLine = ContinuationJoiner.UnfinishedLastLine(continuationContext);
-            var unfinishedBlock = string.IsNullOrWhiteSpace(unfinishedLine) || unfinishedLine.Length > MaxUnfinishedLineToRewrite
+            var rewriteLimit = Math.Min(MaxUnfinishedLineToRewrite, profile.MaxResponseTokens);
+            var unfinishedBlock = string.IsNullOrWhiteSpace(unfinishedLine) || unfinishedLine.Length > rewriteLimit
                 ? string.Empty
                 : UnfinishedLineHeader + "\n" + unfinishedLine + "\n\n";
             user = $"PREVIOUS PARTIAL ANSWER (continue from here):\n{continuationContext}\n\n{unfinishedBlock}{user}";
@@ -136,6 +137,9 @@ internal static class AnswerPromptBuilder
     /// #5247: fin dove la riga incompleta si chiede di riscriverla. Il seguito ha i token della risposta, e una
     /// risposta senza a capo è una riga sola: riscriverla intera ne consumerebbe una parte grande, e il seguito si
     /// fermerebbe di nuovo vicino allo stesso punto, senza un altro «Continua». Una voce d'elenco ci sta.
+    /// Il limite scende anche al budget del profilo, in caratteri quanti sono i token: una riga così ne costa circa
+    /// un terzo. Senza, con un profilo a 60 token una riga di 215 caratteri ha consumato tutto il seguito, e
+    /// «Continua» non ha aggiunto niente.
     /// </summary>
     internal const int MaxUnfinishedLineToRewrite = 300;
 

@@ -113,16 +113,16 @@ public class GameSessionStateDomainTests
     }
 
     [Fact]
-    public void CreateSnapshot_DuplicateTurnNumber_ThrowsInvalidOperationException()
+    public void CreateSnapshot_DuplicateTurnNumber_ThrowsConflictException()
     {
         // Arrange
         var state = CreateTestState();
         state.CreateSnapshot(1, "First", "user");
 
-        // Act & Assert
+        // Act & Assert — #5254: a conflict (409), not an InvalidOperationException (500).
         var act = () =>
             state.CreateSnapshot(1, "Duplicate", "user");
-        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        var exception = act.Should().Throw<ConflictException>().Which;
         exception.Message.Should().ContainEquivalentOf("already exists");
     }
 

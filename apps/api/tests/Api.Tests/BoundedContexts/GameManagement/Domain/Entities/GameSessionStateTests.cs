@@ -319,7 +319,7 @@ public sealed class GameSessionStateTests : IDisposable
     }
 
     [Fact]
-    public void CreateSnapshot_WithDuplicateTurnNumber_ThrowsInvalidOperationException()
+    public void CreateSnapshot_WithDuplicateTurnNumber_ThrowsConflictException()
     {
         // Arrange
         var state = CreateValidSessionState();
@@ -329,7 +329,8 @@ public sealed class GameSessionStateTests : IDisposable
         var action = () => state.CreateSnapshot(1, "Duplicate turn", "user@example.com");
 
         // Assert
-        action.Should().Throw<InvalidOperationException>()
+        // #5254: 409, not the 500 the middleware gives an InvalidOperationException.
+        action.Should().Throw<ConflictException>()
             .WithMessage("*Snapshot for turn 1 already exists*");
     }
 

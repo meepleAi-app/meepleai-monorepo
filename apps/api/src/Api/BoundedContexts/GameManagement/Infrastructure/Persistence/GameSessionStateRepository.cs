@@ -52,22 +52,56 @@ internal class GameSessionStateRepository : RepositoryBase, IGameSessionStateRep
         await DbContext.GameSessionStates.AddAsync(stateEntity, cancellationToken).ConfigureAwait(false);
     }
 
-    public Task UpdateAsync(GameSessionState state, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Salva l'aggregato letto <c>AsNoTracking</c> e modificato.
+    /// </summary>
+    /// <remarks>
+    /// #5254: prima riattaccava il grafo con <c>DbSet.Update()</c>. Ogni snapshot ha già un id,
+    /// quindi <c>Update</c> li marcava tutti <c>Modified</c>, e uno snapshot NUOVO diventava un
+    /// <c>UPDATE</c> su una riga che non esiste: 0 righe, <c>DbUpdateConcurrencyException</c>, 409.
+    /// Fallivano così creazione di snapshot, restore e apply-suggestion. Ora la radice si attacca
+    /// <c>Modified</c> (il suo xmin letto fa da token, #3651/#3688) e gli snapshot si riconciliano
+    /// con quelli in database: <c>Added</c> i nuovi, <c>Unchanged</c> gli altri. Il dominio non
+    /// modifica né toglie uno snapshot dopo averlo creato, quindi non servono altri stati.
+    /// </remarks>
+    public async Task UpdateAsync(GameSessionState state, CancellationToken cancellationToken = default)
     {
         // Collect domain events BEFORE updating persistence entity
         CollectDomainEvents(state);
 
         var stateEntity = MapToPersistence(state);
+        var snapshots = stateEntity.Snapshots.ToList();
 
-        // Detach existing tracked entity to avoid conflicts
-        var tracked = DbContext.ChangeTracker.Entries<GameSessionStateEntity>()
+        var existingSnapshotIds = await DbContext.Set<GameStateSnapshotEntity>()
+            .AsNoTracking()
+            .Where(s => s.SessionStateId == stateEntity.Id)
+            .Select(s => s.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // Detach whatever this context already tracks for the aggregate, so the fresh graph is the
+        // only copy (a second instance with the same key would be an identity conflict).
+        foreach (var entry in DbContext.ChangeTracker.Entries<GameStateSnapshotEntity>()
+                     .Where(e => e.Entity.SessionStateId == stateEntity.Id).ToList())
+        {
+            entry.State = EntityState.Detached;
+        }
+
+        var trackedRoot = DbContext.ChangeTracker.Entries<GameSessionStateEntity>()
             .FirstOrDefault(e => e.Entity.Id == stateEntity.Id);
+        if (trackedRoot != null)
+            trackedRoot.State = EntityState.Detached;
 
-        if (tracked != null)
-            tracked.State = EntityState.Detached;
+        // Root first, on its own: Entry().State does not walk the graph, unlike Update().
+        stateEntity.Snapshots = new List<GameStateSnapshotEntity>();
+        DbContext.Entry(stateEntity).State = EntityState.Modified;
 
-        DbContext.GameSessionStates.Update(stateEntity);
-        return Task.CompletedTask;
+        foreach (var snapshot in snapshots)
+        {
+            DbContext.Entry(snapshot).State = existingSnapshotIds.Contains(snapshot.Id)
+                ? EntityState.Unchanged
+                : EntityState.Added;
+        }
     }
 
     public async Task<bool> ExistsBySessionIdAsync(Guid gameSessionId, CancellationToken cancellationToken = default)

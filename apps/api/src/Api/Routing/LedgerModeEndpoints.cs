@@ -59,6 +59,9 @@ internal static class LedgerModeEndpoints
         .RequireSession()
         .WithName("ParseLedgerMessage")
         .WithTags("Ledger Mode")
+        .WithSummary("Parse a chat message against the caller's session state")
+        .WithDescription("Extracts game-state changes from a message and the conflicts with the current state. " +
+            "Only the session creator (#5236): for anyone else the session is not found, like an unknown id.")
         .Produces<LedgerParseResultDto>(200)
         .Produces(400)
         .Produces(401)
@@ -101,9 +104,13 @@ internal static class LedgerModeEndpoints
         .RequireSession()
         .WithName("ConfirmStateChange")
         .WithTags("Ledger Mode")
+        .WithSummary("Apply confirmed state changes to the caller's session")
+        .WithDescription("Applies the confirmed changes to the game state and, with a description, snapshots it. " +
+            "Only the session creator (#5236): 403 for anyone else, 404 for an unknown session.")
         .Produces(204)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .Produces(409) // #3159: optimistic-concurrency conflict → X-Warning-Code: concurrent-edit
         .Produces(500);
@@ -123,10 +130,12 @@ internal static class LedgerModeEndpoints
             ILogger<Program> logger,
             CancellationToken ct = default) =>
         {
-            _ = (SessionStatusDto)context.Items[nameof(SessionStatusDto)]!;
+            var session = (SessionStatusDto)context.Items[nameof(SessionStatusDto)]!;
 
+            // #5236: the history of someone else's session is not found, like an unknown one.
             var query = new GetLedgerHistoryQuery(
                 SessionId: sessionId,
+                RequesterId: session!.Principal!.Subject.Id,
                 Limit: limit ?? 50
             );
 
@@ -142,6 +151,9 @@ internal static class LedgerModeEndpoints
         .RequireSession()
         .WithName("GetLedgerHistory")
         .WithTags("Ledger Mode")
+        .WithSummary("Get the state-change history of the caller's session")
+        .WithDescription("Returns the snapshots of the game state, newest turn first. " +
+            "Only the session creator (#5236): for anyone else the session is not found, like an unknown id.")
         .Produces<LedgerHistoryDto>(200)
         .Produces(401)
         .Produces(404)

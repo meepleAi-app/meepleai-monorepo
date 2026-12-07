@@ -5,14 +5,14 @@ namespace Api.BoundedContexts.GameManagement.Application.Validators;
 
 /// <summary>
 /// Validator for RestoreStateSnapshotCommand.
-/// Ensures SessionStateId and SnapshotId are non-empty GUIDs.
+/// Ensures GameSessionId and SnapshotId are non-empty GUIDs.
 /// </summary>
 internal sealed class RestoreStateSnapshotCommandValidator : AbstractValidator<RestoreStateSnapshotCommand>
 {
     public RestoreStateSnapshotCommandValidator()
     {
-        RuleFor(x => x.SessionStateId)
-            .NotEmpty().WithMessage("Session state ID is required");
+        RuleFor(x => x.GameSessionId)
+            .NotEmpty().WithMessage("Game session ID is required");
 
         RuleFor(x => x.SnapshotId)
             .NotEmpty().WithMessage("Snapshot ID is required");
@@ -21,14 +21,14 @@ internal sealed class RestoreStateSnapshotCommandValidator : AbstractValidator<R
 
 /// <summary>
 /// Validator for CreateStateSnapshotCommand.
-/// Ensures SessionStateId is non-empty, TurnNumber is valid, and Description is provided.
+/// Ensures GameSessionId is non-empty, TurnNumber is valid, and Description is provided.
 /// </summary>
 internal sealed class CreateStateSnapshotCommandValidator : AbstractValidator<CreateStateSnapshotCommand>
 {
     public CreateStateSnapshotCommandValidator()
     {
-        RuleFor(x => x.SessionStateId)
-            .NotEmpty().WithMessage("Session state ID is required");
+        RuleFor(x => x.GameSessionId)
+            .NotEmpty().WithMessage("Game session ID is required");
 
         RuleFor(x => x.TurnNumber)
             .GreaterThanOrEqualTo(0).WithMessage("Turn number must be zero or greater");
@@ -57,14 +57,14 @@ internal sealed class InitializeGameStateCommandValidator : AbstractValidator<In
 
 /// <summary>
 /// Validator for UpdateGameStateCommand.
-/// Ensures SessionStateId is non-empty and NewState is provided.
+/// Ensures GameSessionId is non-empty and NewState is provided.
 /// </summary>
 internal sealed class UpdateGameStateCommandValidator : AbstractValidator<UpdateGameStateCommand>
 {
     public UpdateGameStateCommandValidator()
     {
-        RuleFor(x => x.SessionStateId)
-            .NotEmpty().WithMessage("Session state ID is required");
+        RuleFor(x => x.GameSessionId)
+            .NotEmpty().WithMessage("Game session ID is required");
 
         RuleFor(x => x.NewState)
             .NotNull().WithMessage("New state is required");

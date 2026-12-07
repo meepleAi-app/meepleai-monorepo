@@ -3,6 +3,7 @@ using System.Text.Json;
 using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.DTOs;
 using Api.BoundedContexts.GameManagement.Application.Mappers;
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -19,15 +20,18 @@ internal sealed class ApplySuggestionCommandHandler
     : IRequestHandler<ApplySuggestionCommand, GameSessionStateDto>
 {
     private readonly IGameSessionStateRepository _sessionStateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ApplySuggestionCommandHandler> _logger;
 
     public ApplySuggestionCommandHandler(
         IGameSessionStateRepository sessionStateRepository,
+        IGameSessionRepository sessionRepository,
         IUnitOfWork unitOfWork,
         ILogger<ApplySuggestionCommandHandler> logger)
     {
         _sessionStateRepository = sessionStateRepository;
+        _sessionRepository = sessionRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -40,6 +44,11 @@ internal sealed class ApplySuggestionCommandHandler
             "Applying suggestion {SuggestionId} to session {SessionId}",
             request.SuggestionId,
             request.SessionId);
+
+        // #5236: only the session creator applies a suggestion (403), before the state is read.
+        // Until this fix UserId only stamped updatedBy, and anyone could rewrite anyone's state.
+        await _sessionRepository.EnsureCreatorAsync(request.SessionId, request.UserId, cancellationToken)
+            .ConfigureAwait(false);
 
         // 1. Get current game state
         var sessionState = await _sessionStateRepository

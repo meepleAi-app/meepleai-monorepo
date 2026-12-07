@@ -24,6 +24,7 @@ import { ANSWER_INTENT_LABELS, intentOf } from '@/lib/chat/answer-intent';
 import { cn } from '@/lib/utils';
 
 import { CitationBlock } from './CitationBlock';
+import { withoutReplacedLine } from './continuationReplace';
 import { ContinueButton } from './ContinueButton';
 import { persistAssistantAnswer } from './persistAssistantAnswer';
 import {
@@ -336,6 +337,10 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
                   )
                 );
               }
+            } else if (event.type === QA_EVENT_TYPES.CONTINUATION_REPLACE) {
+              // #5247: the model wrote the unfinished last line again; the tokens that follow start with it.
+              // The line goes only if the bubble ends with it, so nothing already read is lost.
+              appendedContent = withoutReplacedLine(appendedContent, event.data);
             } else if (event.type === QA_EVENT_TYPES.ERROR) {
               // #4389: il backend chiude la continuazione senza darla. Non è il ramo Error dell'invio,
               // che toglie la bolla o ne sostituisce il testo: qui la bolla tiene il testo già

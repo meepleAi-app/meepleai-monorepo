@@ -205,7 +205,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         var cacheKey = QaCacheKey(query, profile, language.Language, chatHistoryContext, thread.Intent);
         // #4169 (6c-3): una bozza cambia contenuto tenendo lo stesso id, quindi la sua prova non legge
         // né scrive la cache: una risposta salvata sotto quell'id sarebbe di un contenuto vecchio.
-        var skipCache = injectClaims || query.Trial is not null;
+        // #5247: nemmeno una continuazione: il suo seguito si raccorda con la parte mostrata (ContinuationJoiner),
+        // e uno servito dalla cache perderebbe la sostituzione della riga incompleta.
+        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null;
         var cachedResponse = skipCache
             ? null
             : await _cache.GetAsync<QaResponse>(cacheKey, cancellationToken).ConfigureAwait(false);
@@ -288,7 +290,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     {
         var injectClaims = !verifiedBlock.IsEmpty;
         // #4169 (6c-3): né le risposte con le regole iniettate né le prove della bozza vanno in cache.
-        var skipCache = injectClaims || query.Trial is not null;
+        // #5247: nemmeno una continuazione: il suo seguito si raccorda con la parte mostrata (ContinuationJoiner),
+        // e uno servito dalla cache perderebbe la sostituzione della riga incompleta.
+        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null;
         var startTime = _timeProvider.GetUtcNow();
 
         // Step 0: Check if documents are still being processed
@@ -355,6 +359,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // potrebbe ancora diventare la frase inglese; il suo Delivered è il testo che l'utente legge,
         // e quello si salva. tokenCount resta il conteggio dei pezzi del modello.
         var answerText = new RefusalStreamLocalizer(language);
+        // #5247: il seguito di «Continua» passa anche dal raccordo, dopo il localizzatore. Il suo Delivered è il
+        // testo che si accoda, dopo l'eventuale sostituzione della riga incompleta.
+        var joiner = query.Continuation is { } continuationOfThis
+            ? new ContinuationJoiner(continuationOfThis.PartialAnswer)
+            : null;
         var tokenCount = 0;
         LlmUsage? llmUsage = null;
         LlmCost? llmCost = null;
@@ -411,20 +420,20 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             {
                 tokenCount++;
                 var visible = answerText.Push(chunk.Content);
-                if (visible.Length > 0)
+                foreach (var streamed in Joined(joiner, visible))
                 {
-                    yield return CreateEvent(StreamingEventType.Token, new StreamingToken(visible));
+                    yield return streamed;
                 }
             }
         }
 
         var heldBack = answerText.Complete();
-        if (heldBack.Length > 0)
+        foreach (var streamed in Joined(joiner, heldBack, streamEnded: true))
         {
-            yield return CreateEvent(StreamingEventType.Token, new StreamingToken(heldBack));
+            yield return streamed;
         }
 
-        var delivered = answerText.Delivered;
+        var delivered = joiner?.Delivered ?? answerText.Delivered;
         var answer = delivered.Trim();
         var truncated = string.Equals(llmFinishReason, "length", StringComparison.Ordinal);
 
@@ -901,6 +910,44 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     /// </summary>
     private static string Fingerprint(string? text) =>
         string.IsNullOrEmpty(text) ? "-" : CryptographyHelper.ComputeSha256Hash(text);
+
+    /// <summary>
+    /// #5247: gli eventi di un pezzo già localizzato. Senza raccordo, il pezzo com'è; con il raccordo, prima la riga
+    /// incompleta da sostituire, se il modello l'ha riscritta, poi il testo da accodare. A fine stream il raccordo
+    /// decide anche su ciò che tratteneva.
+    /// </summary>
+    private IEnumerable<RagStreamingEvent> Joined(ContinuationJoiner? joiner, string visible, bool streamEnded = false)
+    {
+        if (joiner is null)
+        {
+            if (visible.Length > 0)
+            {
+                yield return CreateEvent(StreamingEventType.Token, new StreamingToken(visible));
+            }
+
+            yield break;
+        }
+
+        var steps = new List<JoinStep> { joiner.Push(visible) };
+        if (streamEnded)
+        {
+            steps.Add(joiner.Complete());
+        }
+
+        foreach (var step in steps)
+        {
+            if (step.Replace is not null)
+            {
+                yield return CreateEvent(
+                    StreamingEventType.ContinuationReplace, new StreamingContinuationReplace(step.Replace));
+            }
+
+            if (step.Text.Length > 0)
+            {
+                yield return CreateEvent(StreamingEventType.Token, new StreamingToken(step.Text));
+            }
+        }
+    }
 
     private RagStreamingEvent CreateEvent(StreamingEventType type, object? data)
     {

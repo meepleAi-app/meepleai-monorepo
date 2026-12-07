@@ -135,7 +135,11 @@ internal enum StreamingEventType
 
     // Inline citation and continuation events
     InlineCitation = 28,            // Positioned snippet matches within response text
-    ContinuationAvailable = 29      // Response truncated, continuation available
+    ContinuationAvailable = 29,     // Response truncated, continuation available
+
+    // #5247: before the first token of a continuation, the unfinished last line the client removes, because the
+    // model rewrote it in full. The client removes it only if the bubble ends with exactly that text.
+    ContinuationReplace = 30
 }
 
 internal record RagStreamingEvent(
@@ -264,6 +268,9 @@ internal record StreamingInlineCitations(
 internal record StreamingContinuation(
     string ContinuationToken,
     string Reason);
+
+/// <summary>#5247: the unfinished last line of the answer shown so far, which the continuation rewrites.</summary>
+internal record StreamingContinuationReplace(string Replace);
 
 // Admin Debug Chat: data records for debug streaming events
 internal record DebugAgentRouterData(

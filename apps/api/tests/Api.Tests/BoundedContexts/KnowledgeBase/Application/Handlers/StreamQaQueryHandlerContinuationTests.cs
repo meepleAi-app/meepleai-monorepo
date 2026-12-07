@@ -194,13 +194,16 @@ public partial class StreamQaQueryHandlerTests
         NothingWasCounted(tiers);
     }
 
+    /// <summary>
+    /// #5247: a continuation does not go through the cache, neither to read nor to write. Its sequel is joined to the
+    /// text already shown (the unfinished line replaced), and one served from the cache would lose the replacement.
+    /// It was, until then, the case where a cached second half was not counted; it is still not counted.
+    /// </summary>
     [Fact]
-    public async Task AContinuationFromTheCache_IsNotCounted()
+    public async Task AContinuation_IsNotServedFromTheCache_NorCached_NorCounted()
     {
         var gameId = Guid.NewGuid().ToString();
-        _cacheMock
-            .Setup(x => x.GenerateQaCacheKey(It.IsAny<string>(), It.IsAny<string>()))
-            .Returns("test-cache-key");
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
         _cacheMock
             .Setup(x => x.GetAsync<QaResponse>(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new QaResponse(
@@ -217,9 +220,36 @@ public partial class StreamQaQueryHandlerTests
 
         events.Should().Contain(e => e.Type == StreamingEventType.Complete);
         _llmServiceMock.Verify(
-            x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()), Times.Never,
-            "the second half comes from the cache");
+            x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()), Times.Once,
+            "the second half comes from the model");
+        _cacheMock.Verify(x => x.GetAsync<QaResponse>(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _cacheMock.Verify(
+            x => x.SetAsync(It.IsAny<string>(), It.IsAny<QaResponse>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            Times.Never);
         NothingWasCounted(tiers);
+    }
+
+    [Fact]
+    public async Task AContinuationThatRewritesTheUnfinishedLine_AsksToReplaceIt_BeforeTheFirstToken()
+    {
+        // #5247: the model writes the unfinished line again, as the prompt asks; the client replaces it whole.
+        var gameId = Guid.NewGuid().ToString();
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+        _llmServiceMock
+            .Setup(x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(StreamTokensAsync(["- **10", " punti**", " per ogni colore."]));
+        var query = new StreamQaQuery(gameId, string.Empty, TestUserId, "User",
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "Punteggio finale:\n- **10 punti"));
+
+        var events = await CollectEventsAsync(query);
+
+        var firstReplace = events.FindIndex(e => e.Type == StreamingEventType.ContinuationReplace);
+        firstReplace.Should().BeGreaterThanOrEqualTo(0);
+        firstReplace.Should().BeLessThan(events.FindIndex(e => e.Type == StreamingEventType.Token));
+        events[firstReplace].Data.Should().Be(new StreamingContinuationReplace("- **10 punti"));
+        string.Concat(events.Where(e => e.Type == StreamingEventType.Token).Select(e => ((StreamingToken)e.Data!).token))
+            .Should().Be("- **10 punti** per ogni colore.");
     }
 
     /// <summary>

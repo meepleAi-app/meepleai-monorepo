@@ -1,0 +1,195 @@
+using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
+using Api.Tests.Constants;
+using FluentAssertions;
+using Xunit;
+
+namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering;
+
+/// <summary>
+/// #5247: il seguito di «Continua» si raccorda con la parte tagliata. Il prompt chiede al modello di
+/// riscrivere l'ultima riga incompleta; se lo fa, la riga si sostituisce; se non lo fa, si toglie solo
+/// la sovrapposizione allineata. I casi letterali vengono dalla verifica di #4389 sul modello vero.
+/// </summary>
+[Trait("Category", TestCategories.Unit)]
+[Trait("BoundedContext", "KnowledgeBase")]
+public sealed class ContinuationJoinerTests
+{
+    /// <summary>
+    /// Ciò che l'utente legge: la parte già mostrata, con la riga incompleta tolta se il server lo chiede
+    /// e solo se la bolla finisce davvero con quel testo, poi il seguito. È ciò che fanno le due viste.
+    /// </summary>
+    private static string Screen(string partial, IEnumerable<string> chunks)
+    {
+        var joiner = new ContinuationJoiner(partial);
+        var screen = partial;
+        // In ordine: ogni pezzo, poi la fine dello stream. (Un .Append(joiner.Complete()) chiamerebbe Complete
+        // subito, prima dei Push della Select pigra.)
+        var steps = chunks.Select(joiner.Push).ToList();
+        steps.Add(joiner.Complete());
+        foreach (var step in steps)
+        {
+            if (step.Replace is { } replace && screen.EndsWith(replace, StringComparison.Ordinal))
+            {
+                screen = screen[..^replace.Length];
+            }
+
+            screen += step.Text;
+        }
+
+        return screen;
+    }
+
+    /// <summary>Lo stesso seguito in un pezzo solo e un carattere alla volta.</summary>
+    private static IEnumerable<string[]> AsChunks(string continuation) =>
+        [[continuation], continuation.Select(c => c.ToString()).ToArray()];
+
+    private static void BothWays(string partial, string continuation, string expected)
+    {
+        foreach (var chunks in AsChunks(continuation))
+        {
+            Screen(partial, chunks).Should().Be(expected, $"in {chunks.Length} chunk(s)");
+        }
+    }
+
+    // ─── Il modello riscrive la riga incompleta, come chiede il prompt ─────────
+
+    [Fact]
+    public void TheCutInsideABracket_RewrittenByTheModel_LeavesOneBracket()
+    {
+        BothWays(
+            "Punteggio:\n- Quando collochi una piastrella conta tutte le piastrelle collegate (",
+            "- Quando collochi una piastrella conta tutte le piastrelle collegate (inclusa quella appena collocata).",
+            "Punteggio:\n- Quando collochi una piastrella conta tutte le piastrelle collegate (inclusa quella appena collocata).");
+    }
+
+    [Fact]
+    public void TheCutInsideAPageReference_RewrittenByTheModel_RecoversThePage()
+    {
+        BothWays(
+            "Movimento:\n- Il segnalino si sposta sopra di essa [Page ",
+            "- Il segnalino si sposta sopra di essa [Page 7]\n- Se il segnalino esce dal tracciato, torna all'inizio.",
+            "Movimento:\n- Il segnalino si sposta sopra di essa [Page 7]\n- Se il segnalino esce dal tracciato, torna all'inizio.");
+    }
+
+    [Fact]
+    public void TheCutInsideBold_RewrittenByTheModel_LeavesTheBoldOnce()
+    {
+        BothWays(
+            "Punteggio finale:\n- **10 punti",
+            "- **10 punti** per ogni colore completo.",
+            "Punteggio finale:\n- **10 punti** per ogni colore completo.");
+    }
+
+    [Fact]
+    public void ARewriteThatEndsDifferently_ReplacesTheLine()
+    {
+        // La riga incompleta finisce con «e »; il modello la riscrive con «, poi». Togliendo solo la
+        // sovrapposizione esatta la riga resterebbe due volte.
+        BothWays(
+            "Turno:\n- Il giocatore attivo sceglie una fila e ",
+            "- Il giocatore attivo sceglie una fila, poi prende tutte le tessere.",
+            "Turno:\n- Il giocatore attivo sceglie una fila, poi prende tutte le tessere.");
+    }
+
+    [Fact]
+    public void ARewriteAfterALineBreak_ReplacesTheLineInPlace()
+    {
+        BothWays(
+            "Punteggio finale:\n- **10 punti",
+            "\n- **10 punti** per ogni colore completo.",
+            "Punteggio finale:\n- **10 punti** per ogni colore completo.");
+    }
+
+    [Fact]
+    public void AnIndentedLine_KeepsItsIndentation()
+    {
+        BothWays(
+            "Varianti:\n  - **2 giocatori",
+            "- **2 giocatori**: si usa una fila in meno.",
+            "Varianti:\n  - **2 giocatori**: si usa una fila in meno.");
+    }
+
+    [Fact]
+    public void ARewrite_AsksToReplaceExactlyTheUnfinishedLine()
+    {
+        var joiner = new ContinuationJoiner("Punteggio finale:\n- **10 punti");
+
+        var step = joiner.Push("- **10 punti** per ogni colore.");
+
+        step.Replace.Should().Be("- **10 punti");
+        step.Text.Should().Be("- **10 punti** per ogni colore.");
+        joiner.Delivered.Should().Be("- **10 punti** per ogni colore.");
+    }
+
+    // ─── Il modello non riscrive la riga: si toglie solo la sovrapposizione ────
+
+    [Fact]
+    public void TheCutInsideABracket_ContinuedWithoutRewriting_LeavesOneBracket()
+    {
+        BothWays(
+            "- Quando collochi una piastrella conta tutte le piastrelle collegate (",
+            "(inclusa quella appena collocata).",
+            "- Quando collochi una piastrella conta tutte le piastrelle collegate (inclusa quella appena collocata).");
+    }
+
+    [Fact]
+    public void TheCutInsideBold_ContinuedFromTheBold_LeavesTheBoldOnce()
+    {
+        BothWays(
+            "Punteggio finale:\n- **10 punti",
+            "**10 punti** per ogni colore completo.",
+            "Punteggio finale:\n- **10 punti** per ogni colore completo.");
+    }
+
+    [Fact]
+    public void TheCutInsideAPageReference_ContinuedOnANewItem_IsLeftAsTheModelWroteIt()
+    {
+        // Nessuna sovrapposizione: senza la riscrittura il numero di pagina non si recupera, e nulla si toglie.
+        BothWays(
+            "- Il segnalino si sposta sopra di essa [Page ",
+            "- Se il segnalino esce dal tracciato, torna all'inizio.",
+            "- Il segnalino si sposta sopra di essa [Page - Se il segnalino esce dal tracciato, torna all'inizio.");
+    }
+
+    [Fact]
+    public void AContinuationThatDoesNotOverlap_IsAppendedAsItIs()
+    {
+        BothWays(
+            "Ogni giocatore pesca",
+            " due carte e ne scarta una.",
+            "Ogni giocatore pesca due carte e ne scarta una.");
+    }
+
+    [Fact]
+    public void AnOverlapThatIsNotAligned_IsNotRemoved()
+    {
+        // «sca» chiude «pesca» ma non comincia una parola: non è una ripetizione, è una coincidenza.
+        BothWays(
+            "Ogni giocatore pesca",
+            "scaldandosi le mani.",
+            "Ogni giocatore pescascaldandosi le mani.");
+    }
+
+    // ─── Bordi ────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void APartialEndingWithALineBreak_HasNothingToJoin()
+    {
+        BothWays("Setup:\n- Mescola le tessere.\n", "- Pesca due carte.", "Setup:\n- Mescola le tessere.\n- Pesca due carte.");
+    }
+
+    [Fact]
+    public void AContinuationThatOnlyRepeatsTheStartOfTheLine_AddsNothing()
+    {
+        BothWays("Punteggio finale:\n- **10 punti", "- **10", "Punteggio finale:\n- **10 punti");
+    }
+
+    [Fact]
+    public void UnfinishedLastLine_IsTheTextAfterTheLastLineBreak()
+    {
+        ContinuationJoiner.UnfinishedLastLine("a\nb\n- **10 punti").Should().Be("- **10 punti");
+        ContinuationJoiner.UnfinishedLastLine("tutto su una riga").Should().Be("tutto su una riga");
+        ContinuationJoiner.UnfinishedLastLine("finisce a capo\n").Should().BeEmpty();
+        ContinuationJoiner.UnfinishedLastLine(null).Should().BeEmpty();
+    }
+}

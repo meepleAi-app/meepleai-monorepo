@@ -309,6 +309,31 @@ public sealed class AnswerPipelinePartsTests
         prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.ResponseStyleInstruction("continuation"));
     }
 
+    // #5247: a cut in the middle of a line left the model restarting the line or the word. The unfinished line
+    // goes apart, with the request to write it again in full, so the client can replace it whole.
+
+    [Fact]
+    public void Build_ShowsTheUnfinishedLastLineApart_AndAsksToWriteItAgain()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Ogni colore completo vale 10 punti.", "Come si conta?", "continuation",
+            "Punteggio finale:\n- **10 punti", false);
+
+        prompt.UserPrompt.Should().StartWith("PREVIOUS PARTIAL ANSWER (continue from here):\nPunteggio finale:\n- **10 punti\n\n");
+        prompt.UserPrompt.Should().Contain($"{AnswerPromptBuilder.UnfinishedLineHeader}\n- **10 punti\n\nCONTEXT FROM RULEBOOK:");
+        prompt.SystemPrompt.Should().Contain("write that line again in full first");
+    }
+
+    [Fact]
+    public void Build_APartialThatEndsWithALineBreak_HasNoUnfinishedLine()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Si mescolano le tessere.", "Come si prepara?", "continuation",
+            "Setup:\n- Mescola le tessere.\n", false);
+
+        prompt.UserPrompt.Should().NotContain(AnswerPromptBuilder.UnfinishedLineHeader);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -1,4 +1,5 @@
 #pragma warning disable MA0002 // Dictionary without StringComparer
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -17,15 +18,18 @@ internal sealed class ConfirmStateChangeCommandHandler
     : IRequestHandler<ConfirmStateChangeCommand, MediatR.Unit>
 {
     private readonly IGameSessionStateRepository _sessionStateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ConfirmStateChangeCommandHandler> _logger;
 
     public ConfirmStateChangeCommandHandler(
         IGameSessionStateRepository sessionStateRepository,
+        IGameSessionRepository sessionRepository,
         IUnitOfWork unitOfWork,
         ILogger<ConfirmStateChangeCommandHandler> logger)
     {
         _sessionStateRepository = sessionStateRepository;
+        _sessionRepository = sessionRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -40,6 +44,10 @@ internal sealed class ConfirmStateChangeCommandHandler
             "Confirming state change for session {SessionId} with {ChangeCount} changes",
             command.SessionId,
             command.StateChanges.Count);
+
+        // #5236: only the session creator confirms changes to its state (403), before it is read.
+        await _sessionRepository.EnsureCreatorAsync(command.SessionId, command.UserId, cancellationToken)
+            .ConfigureAwait(false);
 
         // Get current session state
         var sessionState = await _sessionStateRepository

@@ -44,6 +44,30 @@ public sealed class AddMessageCommandValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.Role);
     }
 
+    // #5265: the 2000-character limit held for every role, so a long answer of the assistant got a 422 and was
+    // never saved (on desktop its bubble disappeared). Questions keep 2000; answers go up to 32,000.
+    [Theory]
+    [InlineData("user", 2000, true)]
+    [InlineData("user", 2001, false)]
+    [InlineData("assistant", 2001, true)]
+    [InlineData("assistant", 32_000, true)]
+    [InlineData("assistant", 32_001, false)]
+    public void Validate_ContentLength_DependsOnTheRole(string role, int length, bool valid)
+    {
+        var command = new AddMessageCommand(Guid.NewGuid(), new string('a', length), role);
+
+        var result = _validator.TestValidate(command);
+
+        if (valid)
+        {
+            result.ShouldNotHaveValidationErrorFor(x => x.Content);
+        }
+        else
+        {
+            result.ShouldHaveValidationErrorFor(x => x.Content);
+        }
+    }
+
     // #4168: versione del profilo e lingua descrivono una risposta, non una domanda.
 
     [Fact]

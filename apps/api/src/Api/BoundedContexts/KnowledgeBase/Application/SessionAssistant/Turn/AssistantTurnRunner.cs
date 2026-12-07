@@ -35,7 +35,10 @@ internal sealed class AssistantTurnRunner
     /// <summary>Un tag di lingua («it», «en-US»): arriva dal client e finisce in ogni messaggio salvato.</summary>
     public const int MaxLanguageLength = 16;
 
-    /// <summary>Sotto il limite di un messaggio del thread (10.000), con il margine per l'avviso in coda.</summary>
+    /// <summary>
+    /// Sotto il limite di una risposta nel thread (<c>ChatMessage.MaxAssistantContentLength</c>, 32.000 da #5265;
+    /// era 10.000 quando questo valore è stato scelto), con il margine per l'avviso in coda.
+    /// </summary>
     public const int MaxAnswerLength = 9000;
 
     /// <summary>Quanti messaggi passati tornano al modello: sei scambi.</summary>

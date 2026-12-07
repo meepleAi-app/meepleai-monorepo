@@ -247,23 +247,37 @@ internal class ChatContextDomainService
     /// </summary>
     private static string FormatVerbatimMessages(IReadOnlyList<ChatMessage> messages)
     {
+        // #5265: newest first. Walking from the oldest and stopping at the first message that did not fit kept
+        // the oldest turns and dropped the most recent ones, and once long answers are saved one of them is
+        // enough to cut every later turn out. Whole messages while they fit; the first that does not enters
+        // cut to what is left of the budget, keeping its beginning; then the walk stops.
         var contextLines = new List<string>();
-        var totalChars = 0;
+        var remaining = MaxVerbatimChars;
 
-        foreach (var message in messages)
+        for (var i = messages.Count - 1; i >= 0 && remaining > 0; i--)
         {
-            var line = $"{message.Role}: {message.Content}";
+            var line = $"{messages[i].Role}: {messages[i].Content}";
 
-            if (totalChars + line.Length > MaxVerbatimChars)
-                break;
+            if (line.Length <= remaining)
+            {
+                contextLines.Add(line);
+                remaining -= line.Length;
+                continue;
+            }
 
-            contextLines.Add(line);
-            totalChars += line.Length;
+            // Room for the role, its separator and at least one character of the message, plus the ellipsis.
+            if (remaining > messages[i].Role.Length + 3)
+            {
+                contextLines.Add(line[..(remaining - 1)] + "…");
+            }
+
+            break;
         }
 
         if (contextLines.Count == 0)
             return string.Empty;
 
+        contextLines.Reverse();
         return "Previous conversation:\n" + string.Join("\n", contextLines);
     }
 }

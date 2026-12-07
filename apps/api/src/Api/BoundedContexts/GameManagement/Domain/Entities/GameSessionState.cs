@@ -193,8 +193,10 @@ internal sealed class GameSessionState : AggregateRoot<Guid>
     }
 
     /// <summary>
-    /// The turn the current state is at: its <c>"turn"</c> property when that is an integer, otherwise 1.
-    /// #5258: one rule for ledger/confirm and apply-suggestion, which number their snapshots with it.
+    /// The turn the current state is at: its <c>"turn"</c> property when that is a non-negative integer,
+    /// otherwise 1. #5258: one rule for ledger/confirm and apply-suggestion, which number their snapshots
+    /// with it. A negative turn falls back too: <see cref="CreateSnapshot"/> refuses it, and apply-suggestion,
+    /// which always snapshots, would answer 400 for a state it used to accept.
     /// </summary>
     public int GetCurrentTurn()
     {
@@ -203,6 +205,7 @@ internal sealed class GameSessionState : AggregateRoot<Guid>
             && root.TryGetProperty("turn", out var turn)
             && turn.ValueKind == JsonValueKind.Number
             && turn.TryGetInt32(out var value)
+            && value >= 0
                 ? value
                 : 1;
     }

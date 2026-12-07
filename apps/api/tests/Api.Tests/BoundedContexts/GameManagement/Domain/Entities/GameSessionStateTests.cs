@@ -460,6 +460,9 @@ public sealed class GameSessionStateTests : IDisposable
     [InlineData("{\"turn\": \"4\"}", 1)]
     [InlineData("{\"turn\": 2.5}", 1)]
     [InlineData("{\"turn\": null}", 1)]
+    [InlineData("{\"turn\": 0}", 0)]
+    [InlineData("{\"turn\": -1}", 1)]
+    [InlineData("[1, 2]", 1)]
     public void GetCurrentTurn_ReadsAnIntegerTurn_AndFallsBackToOne(string stateJson, int expected)
     {
         // #5258: one rule for the turn of the state, shared by ledger/confirm and apply-suggestion.

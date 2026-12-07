@@ -152,6 +152,31 @@ public sealed class TierDefinitionCommandValidatorsTests
         new CreateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
     }
 
+    /// <summary>
+    /// In modifica il nome è la chiave della rotta: uno più lungo della colonna non può esistere, e si
+    /// rifiuta con lo stesso limite (422) invece di cercarlo (404). Senza questo test, togliere il
+    /// limite dal validatore di modifica lasciava verde tutta la suite (revisione della PR #5257).
+    /// </summary>
+    [Fact]
+    public void Update_RejectsANameLongerThanTheColumn_NamingTheField()
+    {
+        var command = new UpdateTierDefinitionCommand(new string('n', 51), null, null, null, null);
+
+        var result = new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle(e => e.PropertyName == "Name")
+            .Which.ErrorMessage.Should().Contain("50");
+    }
+
+    [Fact]
+    public void Update_AcceptsANameAsLongAsTheColumn()
+    {
+        var command = new UpdateTierDefinitionCommand(new string('n', 50), null, null, null, null);
+
+        new UpdateTierDefinitionCommandValidator(Options.Create(new PdfProcessingOptions())).Validate(command).IsValid.Should().BeTrue();
+    }
+
     [Fact]
     public void Create_RejectsALlmModelTierLongerThanTheColumn_NamingTheField()
     {

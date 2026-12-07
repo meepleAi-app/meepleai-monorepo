@@ -22,17 +22,19 @@ namespace Api.BoundedContexts.SystemConfiguration.Application.Queries.Tier;
 /// <para>
 /// <b>Un piano dell'elenco che nel database non c'è non esce</b>, e la risposta resta un 200 con
 /// quello che c'è. Non lo si riempie con i default del codice (<c>TierLimits.FreeTier</c>): sarebbero
-/// numeri che nessuno ha scelto, e la pagina, senza il piano, non mostra numeri per quella card. Il
+/// numeri che nessuno ha scelto, e la pagina, senza il piano, non mostra la sua card. Il
 /// caso esce nel log come avviso: con il seed all'avvio non dovrebbe capitare.
 /// </para>
 /// <para>
 /// <b>Cache in memoria, <see cref="CacheDuration"/>.</b> La rotta è anonima, e senza cache ogni
 /// richiesta leggerebbe il database. Lo stesso modello di <c>TierEnforcementService</c>, che tiene un
 /// piano per cinque minuti: <c>UpdateTierDefinitionCommandHandler</c> toglie la chiave quando l'admin
-/// cambia un piano, quindi la modifica arriva alla richiesta successiva. Due limiti, scritti perché
-/// la durata è corta apposta: la rimozione vale per l'istanza che ha servito la modifica (un'altra
-/// istanza resta indietro fino alla scadenza), e la creazione di un piano non toglie la chiave (un
-/// <c>free</c> o un <c>premium</c> mancante e poi creato compare entro la scadenza).
+/// cambia un piano, quindi la modifica arriva alla richiesta successiva. Tre limiti, scritti perché
+/// la durata è corta apposta e ognuno vale al più una scadenza: la rimozione vale per l'istanza che
+/// ha servito la modifica (un'altra istanza resta indietro); la creazione di un piano non toglie la
+/// chiave (un <c>free</c> o un <c>premium</c> mancante e poi creato compare dopo); e una lettura
+/// partita prima del salvataggio dell'admin, che arriva a <c>Set</c> dopo la rimozione, rimette in
+/// cache i numeri vecchi.
 /// </para>
 /// </remarks>
 internal sealed class GetPublicTierLimitsQueryHandler

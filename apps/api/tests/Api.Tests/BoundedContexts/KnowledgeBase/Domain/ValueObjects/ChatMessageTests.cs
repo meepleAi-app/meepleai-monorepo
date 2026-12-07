@@ -126,6 +126,26 @@ public sealed class ChatMessageTests
     }
 
     [Fact]
+    public void Constructor_AnAssistantAnswerOf32000Characters_Succeeds()
+    {
+        // #5265: an answer of the assistant can be much longer than a question (a 1500-token answer, then its
+        // continuation). The thread is rebuilt from the database through this constructor, so a limit here
+        // shorter than the validator's would make the whole thread unreadable.
+        var message = new ChatMessage(new string('a', 32_000), ChatMessage.AssistantRole, 1);
+
+        message.Content.Should().HaveLength(32_000);
+    }
+
+    [Fact]
+    public void Constructor_AnAssistantAnswerOver32000Characters_ThrowsValidationException()
+    {
+        var action = () => new ChatMessage(new string('a', 32_001), ChatMessage.AssistantRole, 1);
+
+        action.Should().Throw<ValidationException>()
+            .WithMessage("*Message content cannot exceed 32,000 characters*");
+    }
+
+    [Fact]
     public void Constructor_WithContentExactly10000Characters_Succeeds()
     {
         // Arrange

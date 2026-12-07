@@ -115,6 +115,37 @@ public sealed class ChatThreadIntentEndpointsIntegrationTests
         response.StatusCode.Should().Be(expected);
     }
 
+    /// <summary>
+    /// #5265: the UI saves the answer of the assistant through this route, and its validator capped every role at
+    /// 2000 characters. A longer answer got a 422 and was never saved; on desktop its bubble disappeared. It lives
+    /// here because this class already creates threads through the endpoint.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5265")]
+    public async Task AddMessage_AnAnswerOf32000Characters_IsSavedWhole_AndLongerAnswersOrQuestionsAre422()
+    {
+        var threadId = await CreateThreadAsync(agentType: null);
+        var url = $"/api/v1/chat-threads/{threadId}/messages";
+        var answer = new string('r', 32_000);
+
+        var saved = await SendAsync(HttpMethod.Post, url, new { content = answer, role = "assistant" });
+        saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+
+        var tooLongAnswer = await SendAsync(HttpMethod.Post, url, new { content = new string('r', 32_001), role = "assistant" });
+        tooLongAnswer.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        var tooLongQuestion = await SendAsync(HttpMethod.Post, url, new { content = new string('q', 2001), role = "user" });
+        tooLongQuestion.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+
+        // Read back through the route: the thread is rebuilt from the database, message by message.
+        var read = await _client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, $"/api/v1/chat-threads/{threadId}", _token));
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync());
+        var messages = json.RootElement.GetProperty("messages").EnumerateArray().ToList();
+        messages.Should().ContainSingle("the refused requests store nothing");
+        messages[0].GetProperty("role").GetString().Should().Be("assistant");
+        messages[0].GetProperty("content").GetString().Should().Be(answer, "the answer comes back whole");
+    }
+
     private async Task<int> ThreadCountAsync()
     {
         using var scope = _factory.Services.CreateScope();

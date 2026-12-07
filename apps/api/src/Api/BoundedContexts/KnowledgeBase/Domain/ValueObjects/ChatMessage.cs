@@ -1,3 +1,4 @@
+using System.Globalization;
 using Api.SharedKernel.Domain.Exceptions;
 
 namespace Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
@@ -39,6 +40,17 @@ internal sealed class ChatMessage
     public static readonly string UserRole = "user";
     public static readonly string AssistantRole = "assistant";
 
+    /// <summary>The longest question the domain accepts. The request validator is stricter (2000).</summary>
+    public const int MaxUserContentLength = 10_000;
+
+    /// <summary>
+    /// #5265: the longest answer of the assistant, in the domain and in the request validator, which read it from
+    /// here so the two do not drift apart again. An answer is much longer than a question: a 1500-token answer,
+    /// then its continuation (#5231). The thread is rebuilt from the database through the constructor, so a limit
+    /// here shorter than the validator's would make the whole thread unreadable.
+    /// </summary>
+    public const int MaxAssistantContentLength = 32_000;
+
     // Private constructor for EF Core
     private ChatMessage()
     {
@@ -51,12 +63,15 @@ internal sealed class ChatMessage
         if (string.IsNullOrWhiteSpace(content))
             throw new ValidationException("Message content cannot be empty");
 
-        var trimmed = content.Trim();
-        if (trimmed.Length > 10000)
-            throw new ValidationException("Message content cannot exceed 10,000 characters");
-
         if (!string.Equals(role, UserRole, StringComparison.Ordinal) && !string.Equals(role, AssistantRole, StringComparison.Ordinal))
             throw new ValidationException($"Role must be '{UserRole}' or '{AssistantRole}'");
+
+        var trimmed = content.Trim();
+        var maxLength = string.Equals(role, AssistantRole, StringComparison.Ordinal)
+            ? MaxAssistantContentLength
+            : MaxUserContentLength;
+        if (trimmed.Length > maxLength)
+            throw new ValidationException(TooLongMessage(maxLength));
 
         Id = id ?? Guid.NewGuid();
         Content = trimmed;
@@ -85,12 +100,15 @@ internal sealed class ChatMessage
             throw new ValidationException("Message content cannot be empty");
 
         var trimmed = newContent.Trim();
-        if (trimmed.Length > 10000)
-            throw new ValidationException("Message content cannot exceed 10,000 characters");
+        if (trimmed.Length > MaxUserContentLength)
+            throw new ValidationException(TooLongMessage(MaxUserContentLength));
 
         Content = trimmed;
         UpdatedAt = DateTime.UtcNow;
     }
+
+    private static string TooLongMessage(int maxLength) =>
+        $"Message content cannot exceed {maxLength.ToString("N0", CultureInfo.InvariantCulture)} characters";
 
     /// <summary>
     /// Soft-deletes the message.

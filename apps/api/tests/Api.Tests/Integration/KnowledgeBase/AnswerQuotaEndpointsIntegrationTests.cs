@@ -336,8 +336,9 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         var theirToken = await TruncatedAnswerTokenAsync(token: stranger);
         TypesOf(await AskAsync(string.Empty, token: stranger, continuationToken: theirToken))
             .Should().Contain((int)StreamingEventType.Complete);
-        // Nello stile «detailed» la domanda manca la prima metà in cache: la risposta torna dal
-        // modello, tagliata nello stesso punto, con il suo gettone.
+        // Prima di #5245 lo stile «detailed» serviva a mancare la prima metà in cache. Ora una risposta
+        // tagliata non va in cache: la domanda torna comunque dal modello, tagliata nello stesso punto,
+        // con il suo gettone.
         var continuationToken = await TruncatedAnswerTokenAsync(responseStyle: "detailed");
         (await QuestionsCountedTodayAsync()).Should().Be(1, "the question whose answer was cut short is a question");
 

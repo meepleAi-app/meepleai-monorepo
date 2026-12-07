@@ -916,8 +916,9 @@ public sealed class AgentProfileFieldEffectTests
     /// «Continua» manda una domanda VUOTA e il gettone della risposta da proseguire. Con la domanda
     /// sola nella chiave, tutte le continuazioni di un gioco avevano la stessa chiave: la seconda
     /// riceveva il seguito della prima. #4389: i gettoni sono veri, di due risposte tagliate alla
-    /// STESSA domanda (lo stile diverso tiene la seconda fuori dalla cache), così le due
-    /// continuazioni differiscono solo per il testo da proseguire.
+    /// STESSA domanda, così le due continuazioni differiscono solo per il testo da proseguire. Lo
+    /// stile diverso teneva la seconda fuori dalla cache; da #5245 una risposta tagliata non ci va
+    /// comunque.
     /// </summary>
     [Fact]
     [Trait("Issue", "4279")]

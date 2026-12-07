@@ -189,6 +189,41 @@ public sealed class ContinuationTokenEndpointTests
             "one free continuation per answer: a chain would be generation without limit");
     }
 
+    // ─── #5245: la cache condivisa ────────────────────────────────────────────────
+    // La chiave della cache non contiene l'utente: chi fa la stessa domanda, senza thread, legge la stessa voce.
+    // Una risposta tagliata ci finiva, e il secondo utente riceveva la prima metà senza «Continua».
+
+    [Fact]
+    [Trait("Issue", "5245")]
+    public async Task ATruncatedAnswer_IsNotServedFromTheCache_SoTheNextAskerCanContinueTheirOwn()
+    {
+        _hostFixture.Llm.Then(AnswerEndingWith("length", "Each player", " draws"));
+        _hostFixture.Llm.Then(AnswerEndingWith("length", "Each player", " draws"));
+        var first = await AskAsync(Question);
+        TypesOf(first).Should().Contain(ContinuationAvailable);
+
+        var second = await AskAsync(Question, sessionToken: await AnotherOwnerOfTheGameAsync());
+
+        _hostFixture.Llm.Requests.Should().HaveCount(2, "the truncated answer was not cached, so the model answers again");
+        TextOf(second).Should().Be(FirstHalf);
+        TypesOf(second).Should().Contain(ContinuationAvailable, "the second asker can continue their own answer");
+    }
+
+    [Fact]
+    [Trait("Issue", "5245")]
+    public async Task AnAnswerThatEnds_IsServedFromTheCache_ToTheNextAsker()
+    {
+        // L'altra direzione: senza, il test sopra passerebbe anche con una cache che non funziona.
+        _hostFixture.Llm.Then(Answer("Each player", " draws five cards."));
+        await AskAsync(Question);
+
+        var second = await AskAsync(Question, sessionToken: await AnotherOwnerOfTheGameAsync());
+
+        _hostFixture.Llm.Requests.Should().ContainSingle("the second asker reads the cached answer");
+        TextOf(second).Should().Be("Each player draws five cards.");
+        TypesOf(second).Should().NotContain(ContinuationAvailable);
+    }
+
     [Fact]
     public async Task ATruncatedAnswerWithNoText_OffersNoToken()
     {

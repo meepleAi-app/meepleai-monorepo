@@ -426,12 +426,16 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
         var delivered = answerText.Delivered;
         var answer = delivered.Trim();
+        var truncated = string.Equals(llmFinishReason, "length", StringComparison.Ordinal);
 
         // Step 5: Calculate quality metrics, cache response, emit completion.
         // R1: never cache a claim-injected answer (the (game,query) key carries no card fingerprint, §6.2).
+        // #5245: nor an answer cut short by length. The key does not carry the user, so the next asker read the
+        // first half from the cache for a day, with no «Continua»: the token is issued only on this path. Each
+        // asker now gets the model's answer and, if it is cut again, a token of their own.
         var overallConfidence = await CalculateAndCacheResponseAsync(
             answer, ragSnippets, domainResults, confidence,
-            tokenCount, cacheKey, llmUsage, llmCost, skipCache, cancellationToken).ConfigureAwait(false);
+            tokenCount, cacheKey, llmUsage, llmCost, skipCache || truncated, cancellationToken).ConfigureAwait(false);
 
         // La risposta è stata consegnata per intero: si conta. Un rifiuto del gateway o
         // un'interruzione a metà escono prima di qui, e non contano. Nemmeno una risposta vuota, né
@@ -458,7 +462,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // una risposta vuota (non c'è niente da proseguire), né per una risposta che è già una
         // continuazione: una sola per risposta, o «Continua» diventerebbe generazione senza limite.
         // Se Redis non risponde l'id non c'è, e la risposta esce senza «Continua» (decisione 2).
-        if (string.Equals(llmFinishReason, "length", StringComparison.Ordinal)
+        if (truncated
             && answer.Length > 0
             && query.Continuation is null)
         {

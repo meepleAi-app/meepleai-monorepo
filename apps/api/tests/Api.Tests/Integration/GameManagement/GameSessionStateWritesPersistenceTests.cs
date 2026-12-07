@@ -34,6 +34,8 @@ public sealed class GameSessionStateWritesHostFixture(SharedTestcontainersFixtur
 ///     che il middleware manda nel ripiego: 500 invece di 409.</item>
 /// </list>
 /// Su Postgres vero: l'InMemory di EF fa upsert e il primo difetto non lo vede.
+/// Issue #5258: con le scritture finalmente in database, due regole di numerazione degli snapshot
+/// davano 409 senza concorrenza (restore ripetuto, apply-suggestion dopo un buco nei turni).
 /// </summary>
 [Collection("Integration-GroupC")]
 [Trait("Category", TestCategories.Integration)]
@@ -128,7 +130,9 @@ public sealed class GameSessionStateWritesPersistenceTests
     [Fact(DisplayName = "#5254: apply-suggestion applica il cambio e salva lo snapshot")]
     public async Task ApplySuggestion_AppliesTheChange_AndSavesTheSnapshot()
     {
-        var seeded = await SeedStateAsync(currentTurn: 1);
+        // #5258: lo stato è al turno 2, che non ha ancora uno snapshot. Al turno 1, che ne ha già
+        // uno, il gestore non ne aggiunge un secondo (vedi il test più sotto).
+        var seeded = await SeedStateAsync(currentTurn: 2);
 
         var (status, body) = await SendAsync(HttpMethod.Post, $"/api/v1/sessions/{seeded.SessionId}/apply-suggestion",
             new { suggestionId = Guid.NewGuid(), stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["mossa"] = "costruisci strada" } });
@@ -136,9 +140,66 @@ public sealed class GameSessionStateWritesPersistenceTests
 
         var stored = await ReadAsync(seeded.SessionId);
         stored.CurrentStateJson.Should().Contain("costruisci strada");
-        TurnOf(stored.CurrentStateJson).Should().Be(1, because: "il cambio si fonde con lo stato, non lo sostituisce");
+        TurnOf(stored.CurrentStateJson).Should().Be(2, because: "il cambio si fonde con lo stato, non lo sostituisce");
         stored.Version.Should().Be(2);
-        stored.Snapshots.Should().HaveCount(2, because: "dopo il cambio il gestore salva uno snapshot per l'undo");
+        stored.Snapshots.Select(s => s.TurnNumber).Should().BeEquivalentTo([1, 2],
+            because: "dopo il cambio il gestore salva uno snapshot per l'undo, al turno dello stato");
+    }
+
+    [Fact(DisplayName = "#5258: lo stesso snapshot ripristinato due volte risponde 200 entrambe le volte")]
+    public async Task Restore_TheSameSnapshotTwice_Is200BothTimes_WithTheBackupsOnTheNextFreeTurns()
+    {
+        // Il backup andava sempre al turno dello snapshot + 1000: il secondo restore cercava di
+        // ricreare il turno 1001 e rispondeva 409.
+        var seeded = await SeedStateAsync(currentTurn: 3);
+        var url = $"/api/v1/sessions/{seeded.SessionId}/state/restore/{seeded.SnapshotId}";
+
+        var (first, firstBody) = await SendAsync(HttpMethod.Post, url, content: null);
+        first.Should().Be(HttpStatusCode.OK, firstBody);
+        var (second, secondBody) = await SendAsync(HttpMethod.Post, url, content: null);
+        second.Should().Be(HttpStatusCode.OK, secondBody);
+
+        var stored = await ReadAsync(seeded.SessionId);
+        stored.Version.Should().Be(3);
+        TurnOf(stored.CurrentStateJson).Should().Be(1);
+        stored.Snapshots.Select(s => s.TurnNumber).Should().BeEquivalentTo([1, 1001, 1002]);
+        TurnOf(stored.Snapshots.Single(s => s.TurnNumber == 1001).StateJson).Should().Be(3,
+            because: "il primo backup contiene lo stato del turno 3");
+        TurnOf(stored.Snapshots.Single(s => s.TurnNumber == 1002).StateJson).Should().Be(1,
+            because: "il secondo contiene lo stato già ripristinato dal primo restore");
+    }
+
+    [Fact(DisplayName = "#5258: apply-suggestion su un turno che ha già uno snapshot applica il cambio e non ne aggiunge")]
+    public async Task ApplySuggestion_WhenTheTurnOfTheStateHasASnapshot_Is200_AppliesTheChange_AndAddsNone()
+    {
+        // Con gli snapshot ai turni {1, 3} il gestore numerava Snapshots.Count + 1 = 3: un doppione, 409.
+        var seeded = await SeedStateAsync(currentTurn: 3, moreSnapshotTurns: [3]);
+
+        var (status, body) = await SendAsync(HttpMethod.Post, $"/api/v1/sessions/{seeded.SessionId}/apply-suggestion",
+            new { suggestionId = Guid.NewGuid(), stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["mossa"] = "costruisci strada" } });
+        status.Should().Be(HttpStatusCode.OK, body);
+
+        var stored = await ReadAsync(seeded.SessionId);
+        stored.CurrentStateJson.Should().Contain("costruisci strada", because: "il cambio si applica anche senza uno snapshot nuovo");
+        stored.Version.Should().Be(2);
+        stored.Snapshots.Select(s => (s.TurnNumber, s.Description)).Should().BeEquivalentTo(
+            [(1, "iniziale"), (3, "turno 3")],
+            because: "il turno 3 ha già il suo snapshot e lo tiene");
+    }
+
+    [Fact(DisplayName = "#5258: apply-suggestion salva lo snapshot del turno dello stato")]
+    public async Task ApplySuggestion_SavesTheSnapshotOfTheTurnOfTheState()
+    {
+        var seeded = await SeedStateAsync(currentTurn: 4, moreSnapshotTurns: [3]);
+
+        var (status, body) = await SendAsync(HttpMethod.Post, $"/api/v1/sessions/{seeded.SessionId}/apply-suggestion",
+            new { suggestionId = Guid.NewGuid(), stateChanges = new Dictionary<string, object>(StringComparer.Ordinal) { ["mossa"] = "costruisci strada" } });
+        status.Should().Be(HttpStatusCode.OK, body);
+
+        var stored = await ReadAsync(seeded.SessionId);
+        stored.Snapshots.Select(s => s.TurnNumber).Should().BeEquivalentTo([1, 3, 4],
+            because: "lo snapshot va al turno dello stato (4), non al conteggio degli snapshot + 1 (3)");
+        stored.Snapshots.Single(s => s.TurnNumber == 4).StateJson.Should().Contain("costruisci strada");
     }
 
     [Fact(DisplayName = "#5254: ledger/confirm salva il cambio e lo snapshot del turno")]
@@ -254,9 +315,10 @@ public sealed class GameSessionStateWritesPersistenceTests
 
     /// <summary>
     /// Una sessione del chiamante con uno stato alla versione 1 e uno snapshot del turno 1 (stato
-    /// <c>{"turn":1}</c>). Lo stato corrente è al turno <paramref name="currentTurn"/>.
+    /// <c>{"turn":1}</c>). Lo stato corrente è al turno <paramref name="currentTurn"/>. Ogni turno di
+    /// <paramref name="moreSnapshotTurns"/> ha uno snapshot in più, descritto «turno N».
     /// </summary>
-    private async Task<Seeded> SeedStateAsync(int currentTurn, object? extra = null)
+    private async Task<Seeded> SeedStateAsync(int currentTurn, object? extra = null, IReadOnlyList<int>? moreSnapshotTurns = null)
     {
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -274,7 +336,7 @@ public sealed class GameSessionStateWritesPersistenceTests
 
         var stateId = Guid.NewGuid();
         var snapshotId = Guid.NewGuid();
-        db.GameSessionStates.Add(new GameSessionStateEntity
+        var state = new GameSessionStateEntity
         {
             Id = stateId,
             GameSessionId = sessionId,
@@ -298,7 +360,21 @@ public sealed class GameSessionStateWritesPersistenceTests
                     CreatedBy = "seed"
                 }
             }
-        });
+        };
+        foreach (var turn in moreSnapshotTurns ?? [])
+        {
+            state.Snapshots.Add(new GameStateSnapshotEntity
+            {
+                Id = Guid.NewGuid(),
+                SessionStateId = stateId,
+                StateJson = JsonSerializer.Serialize(new { turn }),
+                TurnNumber = turn,
+                Description = $"turno {turn}",
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = "seed"
+            });
+        }
+        db.GameSessionStates.Add(state);
         await db.SaveChangesAsync();
         return new Seeded(sessionId, snapshotId);
     }

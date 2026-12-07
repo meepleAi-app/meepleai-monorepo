@@ -163,6 +163,55 @@ public class ApplySuggestionCommandHandlerTests
     }
 
     [Fact]
+    public async Task Handle_PutsTheSnapshotOnTheTurnOfTheState_NotOnTheSnapshotCount()
+    {
+        // #5258: the turn was Snapshots.Count + 1. With snapshots at turns {1, 3} that is 3 again,
+        // a duplicate. The turn is now the one the state holds after the change, as in ledger/confirm.
+        var sessionState = CreateGameSessionState();
+        sessionState.CreateSnapshot(1, "turno 1", "system");
+        sessionState.CreateSnapshot(3, "turno 3", "system");
+        var command = new ApplySuggestionCommand(
+            SessionId: sessionState.GameSessionId,
+            SuggestionId: Guid.NewGuid(),
+            StateChanges: new Dictionary<string, object> { { "turn", 4 } },
+            UserId: SessionOwnerDoubles.Creator);
+
+        _sessionStateRepositoryMock
+            .Setup(r => r.GetBySessionIdAsync(sessionState.GameSessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(sessionState);
+
+        await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        sessionState.Snapshots.Select(s => s.TurnNumber).Should().Equal([1, 3, 4]);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheTurnOfTheStateAlreadyHasASnapshot_AppliesTheChangeWithoutASecondOne()
+    {
+        // #5258: two suggestions in the same turn. A duplicate snapshot would be a 409 that throws away
+        // the change too; the change applies and the turn keeps its first snapshot.
+        var sessionState = CreateGameSessionState();
+        sessionState.CreateSnapshot(1, "turno 1", "system");
+        sessionState.CreateSnapshot(3, "turno 3", "system");
+        sessionState.UpdateState(JsonDocument.Parse("{\"turn\": 3}"), "system");
+        var command = new ApplySuggestionCommand(
+            SessionId: sessionState.GameSessionId,
+            SuggestionId: Guid.NewGuid(),
+            StateChanges: new Dictionary<string, object> { { "mossa", "costruisci strada" } },
+            UserId: SessionOwnerDoubles.Creator);
+
+        _sessionStateRepositoryMock
+            .Setup(r => r.GetBySessionIdAsync(sessionState.GameSessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(sessionState);
+
+        await _handler.Handle(command, TestContext.Current.CancellationToken);
+
+        sessionState.Snapshots.Select(s => (s.TurnNumber, s.Description)).Should().Equal([(1, "turno 1"), (3, "turno 3")]);
+        sessionState.CurrentState.RootElement.GetProperty("mossa").GetString().Should().Be("costruisci strada");
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Handle_IncrementsVersionAfterUpdate()
     {
         // Arrange

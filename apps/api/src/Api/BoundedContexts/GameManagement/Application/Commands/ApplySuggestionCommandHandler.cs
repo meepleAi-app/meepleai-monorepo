@@ -79,13 +79,19 @@ internal sealed class ApplySuggestionCommandHandler
             newState: updatedState,
             updatedBy: request.UserId.ToString());
 
-        // 6. Create snapshot after applying changes (for undo capability)
-        // Calculate turn number from existing snapshots
-        var turnNumber = sessionState.Snapshots.Count + 1;
-        sessionState.CreateSnapshot(
-            turnNumber: turnNumber,
-            description: $"Applied suggestion {request.SuggestionId}",
-            createdBy: request.UserId.ToString());
+        // 6. Create snapshot after applying changes (for undo capability).
+        // #5258: on the turn the state is at, as ledger/confirm does. Snapshots.Count + 1 collided as
+        // soon as the turns had a gap ({1, 3} → 3). A turn that already has its snapshot keeps it:
+        // a second suggestion in the same turn applies its change without a duplicate, which would
+        // be a 409 that throws the change away too.
+        var turnNumber = sessionState.GetCurrentTurn();
+        if (sessionState.GetSnapshotByTurn(turnNumber) is null)
+        {
+            sessionState.CreateSnapshot(
+                turnNumber: turnNumber,
+                description: $"Applied suggestion {request.SuggestionId}",
+                createdBy: request.UserId.ToString());
+        }
 
         // 7. Persist changes
         await _sessionStateRepository.UpdateAsync(sessionState, cancellationToken)

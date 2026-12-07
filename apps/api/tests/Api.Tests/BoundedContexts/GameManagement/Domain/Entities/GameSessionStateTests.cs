@@ -434,6 +434,55 @@ public sealed class GameSessionStateTests : IDisposable
     }
 
     [Fact]
+    public void RestoreFromSnapshot_Twice_PutsEachBackupOnTheFirstFreeTurnFromThousandUp()
+    {
+        // #5258: the backup always went to TurnNumber + 1000, so restoring the same snapshot a
+        // second time collided with the first backup (409, "Snapshot for turn 1001 already exists").
+        var state = CreateValidSessionState();
+        var snapshot = state.CreateSnapshot(1, "Turn 1", "user@example.com");
+
+        state.RestoreFromSnapshot(snapshot.Id, "restorer@example.com");
+        state.RestoreFromSnapshot(snapshot.Id, "restorer@example.com");
+
+        state.Snapshots.Select(s => s.TurnNumber).Should().Equal([1, 1001, 1002]);
+        state.Snapshots.Where(s => s.TurnNumber > 1000).Should().AllSatisfy(s =>
+            s.Description.Should().Be("Pre-restore backup from turn 1"));
+    }
+
+    #endregion
+
+    #region GetCurrentTurn Tests
+
+    [Theory]
+    [InlineData("{\"turn\": 4}", 4)]
+    [InlineData("{\"turn\": 4, \"score\": 10}", 4)]
+    [InlineData("{\"score\": 10}", 1)]
+    [InlineData("{\"turn\": \"4\"}", 1)]
+    [InlineData("{\"turn\": 2.5}", 1)]
+    [InlineData("{\"turn\": null}", 1)]
+    public void GetCurrentTurn_ReadsAnIntegerTurn_AndFallsBackToOne(string stateJson, int expected)
+    {
+        // #5258: one rule for the turn of the state, shared by ledger/confirm and apply-suggestion.
+        var state = GameSessionState.Create(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), CreateJsonDocument(stateJson), "user@example.com");
+
+        state.GetCurrentTurn().Should().Be(expected);
+    }
+
+    [Fact]
+    public void GetCurrentTurn_FollowsTheLatestUpdate()
+    {
+        var state = CreateValidSessionState();
+        state.UpdateState(CreateJsonDocument("{\"turn\": 9}"), "user@example.com");
+
+        state.GetCurrentTurn().Should().Be(9);
+    }
+
+    #endregion
+
+    #region RestoreFromSnapshot events
+
+    [Fact]
     public void RestoreFromSnapshot_AddsDomainEvent()
     {
         // Arrange

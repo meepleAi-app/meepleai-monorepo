@@ -63,12 +63,11 @@ internal sealed class ConfirmStateChangeCommandHandler
         // Get current state as dictionary
         var currentStateDict = ParseJsonToDictionary(sessionState.CurrentState);
 
-        // Apply state changes.
-        // #5254: the request body binds every value as a JsonElement. Normalised the same way as the
-        // stored state, a changed "turn" is an int that GetCurrentTurn can read.
+        // Apply state changes. The request body binds every value as a JsonElement, which serialises
+        // as it came; the turn is read back from the serialised state (#5258), not from this dictionary.
         foreach (var (key, value) in command.StateChanges)
         {
-            currentStateDict[key] = value is JsonElement element ? ParseJsonValue(element) : value;
+            currentStateDict[key] = value;
             _logger.LogDebug("Applied change: {Key} = {Value}", key, value);
         }
 
@@ -82,7 +81,7 @@ internal sealed class ConfirmStateChangeCommandHandler
         // Create snapshot if description provided
         if (!string.IsNullOrWhiteSpace(command.Description))
         {
-            var currentTurn = GetCurrentTurn(currentStateDict);
+            var currentTurn = sessionState.GetCurrentTurn();
             sessionState.CreateSnapshot(
                 turnNumber: currentTurn,
                 description: command.Description,
@@ -149,9 +148,8 @@ internal sealed class ConfirmStateChangeCommandHandler
         return element.ValueKind switch
         {
             JsonValueKind.String => element.GetString(),
-            // #5254: the cast matters. `cond ? i : element.GetDouble()` has type double, so every
-            // integer came back boxed as a double, GetCurrentTurn never saw an int, and every
-            // snapshot landed on turn 1 — the second one was a duplicate.
+            // Integers stay ints: without the cast the ternary has type double (#5254). The turn no
+            // longer depends on it, since #5258 reads it from the serialised state.
             JsonValueKind.Number => element.TryGetInt32(out var i) ? (object)i : element.GetDouble(),
             JsonValueKind.True => true,
             JsonValueKind.False => false,
@@ -161,17 +159,5 @@ internal sealed class ConfirmStateChangeCommandHandler
             // a corruption of every nested state once the confirm started to persist.
             _ => element.Clone()
         };
-    }
-
-    /// <summary>
-    /// Gets current turn number from state
-    /// </summary>
-    private static int GetCurrentTurn(Dictionary<string, object?> state)
-    {
-        if (state.TryGetValue("turn", out var turnValue) && turnValue is int turn)
-        {
-            return turn;
-        }
-        return 1; // Default to turn 1 if not found
     }
 }

@@ -339,8 +339,6 @@ public sealed class GameSessionStateOwnerScopeTests
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
 
         var sessionId = Guid.NewGuid();
-        // `GameSession` pretende almeno un giocatore: il repository ricostruisce l'aggregato a ogni
-        // lettura, e un elenco vuoto lo fa rifiutare.
         var playersJson = JsonSerializer.Serialize(new List<SessionPlayerDto>
         {
             new(PlayerName: "Giocatore", PlayerOrder: 1, Color: null)

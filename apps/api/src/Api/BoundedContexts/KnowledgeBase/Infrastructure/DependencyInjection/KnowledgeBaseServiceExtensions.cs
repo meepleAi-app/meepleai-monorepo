@@ -106,9 +106,6 @@ internal static class KnowledgeBaseServiceExtensions
         // Scoped - uses ITierStrategyAccessRepository which depends on DbContext
         services.AddScoped<ITierStrategyAccessService, TierStrategyAccessService>();
 
-        // KB Domain abstraction over GM game session state (anti-corruption layer)
-        services.AddScoped<IGameSessionStateReader, GameSessionStateReaderAdapter>();
-
         // Issue #2405: Ledger Mode Handler + State Parser
         services.AddScoped<IStateParser, NaturalLanguageStateParser>();
 

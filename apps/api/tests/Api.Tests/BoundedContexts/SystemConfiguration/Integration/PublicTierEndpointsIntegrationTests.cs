@@ -5,6 +5,7 @@ using Api.BoundedContexts.SystemConfiguration.Application.Queries.Tier;
 using Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 using Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -153,26 +154,66 @@ public sealed class PublicTierEndpointsIntegrationTests
         await SeedPlansAsync();
         (await GetTiersAsync())[0].GetProperty("maxAgentQueriesPerDay").GetInt32().Should().Be(17);
 
-        string adminToken;
-        using (var scope = _hostFixture.CreateScopeOnCurrentDatabase())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-            (_, adminToken) = await TestSessionHelper.CreateAdminSessionAsync(
-                db, cancellationToken: TestContext.Current.CancellationToken);
-        }
-
-        using (var admin = _hostFixture.Factory.CreateClient(
-            new WebApplicationFactoryClientOptions { HandleCookies = false }))
-        using (var update = TestSessionHelper.CreateAuthenticatedRequest(
-            HttpMethod.Put, "/api/v1/admin/tiers/free", adminToken,
-            new { limits = TierLimitsDto.FromValueObject(Limits(queriesPerDay: 23, libraryGames: 7, privateGames: 2)) }))
-        using (var response = await admin.SendAsync(update, TestContext.Current.CancellationToken))
-        {
-            response.StatusCode.Should().Be(
-                HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        }
+        await PutAsAdminAsync(
+            "/api/v1/admin/tiers/free",
+            new { limits = TierLimitsDto.FromValueObject(Limits(queriesPerDay: 23, libraryGames: 7, privateGames: 2)) });
 
         (await GetTiersAsync())[0].GetProperty("maxAgentQueriesPerDay").GetInt32().Should().Be(23);
+    }
+
+    /// <summary>
+    /// D3-a: la card a pagamento prende il nome dal <c>DisplayName</c> del piano, perché se l'admin
+    /// rinomina il piano il nome cambia anche sulla pagina. Il gestore della PUT validava il nome e
+    /// non lo applicava: la risposta era un 200 col nome vecchio, e /pricing restava ferma.
+    /// </summary>
+    [Fact]
+    public async Task GetTiers_AfterTheAdminRenamesAPlan_ShowsTheNewName()
+    {
+        await SeedPlansAsync();
+        (await GetTiersAsync())[1].GetProperty("displayName").GetString().Should().Be("Premium");
+
+        var updated = await PutAsAdminAsync("/api/v1/admin/tiers/premium", new { displayName = "Pro" });
+        updated.GetProperty("displayName").GetString().Should().Be("Pro");
+
+        var premium = (await GetTiersAsync())[1];
+        premium.GetProperty("name").GetString().Should().Be("premium");
+        premium.GetProperty("displayName").GetString().Should().Be("Pro");
+    }
+
+    /// <summary>
+    /// La rotta è anonima, ma il browser di chi ha una sessione manda il cookie lo stesso, e la
+    /// risposta non deve dipenderne. <c>EmailVerificationMiddleware</c> guarda un elenco di percorsi
+    /// esenti, non <c>AllowAnonymous</c>: senza l'esenzione, la sessione di un utente che non ha
+    /// verificato l'email a grazia scaduta riceveva 403 al posto dei piani, e /pricing restava
+    /// nello stato d'errore. La stessa sessione su una rotta non esente resta bloccata: è la prova
+    /// che il test usa davvero una sessione che il middleware ferma.
+    /// </summary>
+    [Fact]
+    public async Task GetTiers_WithTheSessionOfAnUnverifiedUserPastTheGracePeriod_Is200()
+    {
+        await SeedPlansAsync();
+        var token = await CreateUnverifiedUserPastGraceSessionAsync();
+        var ct = TestContext.Current.CancellationToken;
+
+        using var client = _hostFixture.Factory.CreateClient(
+            new WebApplicationFactoryClientOptions { HandleCookies = false });
+
+        using (var usage = TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, "/api/v1/users/me/usage", token))
+        using (var blocked = await client.SendAsync(usage, ct))
+        {
+            var blockedBody = await blocked.Content.ReadAsStringAsync(ct);
+            blocked.StatusCode.Should().Be(HttpStatusCode.Forbidden, blockedBody);
+            blockedBody.Should().Contain("Email verification required");
+        }
+
+        using var request = TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, Route, token);
+        using var response = await client.SendAsync(request, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        JsonDocument.Parse(body).RootElement.EnumerateArray()
+            .Select(t => t.GetProperty("name").GetString())
+            .Should().Equal("free", "premium");
     }
 
     private async Task<IReadOnlyList<JsonElement>> GetTiersAsync()
@@ -184,6 +225,45 @@ public sealed class PublicTierEndpointsIntegrationTests
         var root = JsonDocument.Parse(body).RootElement;
         root.ValueKind.Should().Be(JsonValueKind.Array, body);
         return root.EnumerateArray().Select(e => e.Clone()).ToList();
+    }
+
+    /// <summary>Una PUT con la sessione di un admin; restituisce il corpo di un 200.</summary>
+    private async Task<JsonElement> PutAsAdminAsync(string path, object body)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        string adminToken;
+        using (var scope = _hostFixture.CreateScopeOnCurrentDatabase())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            (_, adminToken) = await TestSessionHelper.CreateAdminSessionAsync(db, cancellationToken: ct);
+        }
+
+        using var admin = _hostFixture.Factory.CreateClient(
+            new WebApplicationFactoryClientOptions { HandleCookies = false });
+        using var update = TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Put, path, adminToken, body);
+        using var response = await admin.SendAsync(update, ct);
+        var responseBody = await response.Content.ReadAsStringAsync(ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, responseBody);
+        return JsonDocument.Parse(responseBody).RootElement.Clone();
+    }
+
+    /// <summary>
+    /// La sessione di un utente che non ha verificato l'email e ha la grazia scaduta: quella che
+    /// <c>EmailVerificationMiddleware</c> ferma con 403 sulle rotte non esenti.
+    /// </summary>
+    private async Task<string> CreateUnverifiedUserPastGraceSessionAsync()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var scope = _hostFixture.CreateScopeOnCurrentDatabase();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var (userId, token) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: ct);
+        var user = await db.Set<UserEntity>().AsTracking().SingleAsync(u => u.Id == userId, ct);
+        user.EmailVerified = false;
+        user.VerificationGracePeriodEndsAt = DateTime.UtcNow.AddDays(-1);
+        await db.SaveChangesAsync(ct);
+        return token;
     }
 
     /// <summary>

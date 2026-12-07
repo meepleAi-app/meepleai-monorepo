@@ -130,6 +130,37 @@ public sealed class TierDefinitionTests
 
     #endregion
 
+    #region UpdateDisplayName Tests
+
+    /// <summary>#4387: il nome che /pricing mostra sulla card del piano (D3-a).</summary>
+    [Fact]
+    public void UpdateDisplayName_ChangesTheLabelNotTheKey()
+    {
+        var tier = TierDefinition.Create("premium", "Premium", TierLimits.PremiumTier, "standard");
+        var originalUpdatedAt = tier.UpdatedAt;
+
+        tier.UpdateDisplayName("Pro");
+
+        tier.DisplayName.Should().Be("Pro");
+        tier.Name.Should().Be("premium");
+        tier.UpdatedAt.Should().BeOnOrAfter(originalUpdatedAt);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void UpdateDisplayName_WithAnEmptyName_ThrowsAndKeepsTheOldOne(string displayName)
+    {
+        var tier = TierDefinition.Create("premium", "Premium", TierLimits.PremiumTier, "standard");
+
+        var act = () => tier.UpdateDisplayName(displayName);
+
+        act.Should().Throw<ArgumentException>().WithParameterName("displayName");
+        tier.DisplayName.Should().Be("Premium");
+    }
+
+    #endregion
+
     #region SetDefault Tests
 
     [Fact]

@@ -42,6 +42,19 @@ public class TierDefinition
         };
     }
 
+    /// <summary>
+    /// #4387: il nome del piano che si legge, non la chiave (<see cref="Name"/> resta quella).
+    /// /pricing lo mostra sulla card del piano (D3-a), quindi l'admin deve poterlo cambiare.
+    /// </summary>
+    public void UpdateDisplayName(string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName))
+            throw new ArgumentException("Display name is required", nameof(displayName));
+
+        DisplayName = displayName;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public void UpdateLimits(TierLimits newLimits)
     {
         Limits = newLimits;

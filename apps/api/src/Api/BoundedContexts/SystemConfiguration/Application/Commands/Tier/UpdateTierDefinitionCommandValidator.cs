@@ -17,7 +17,11 @@ internal sealed class UpdateTierDefinitionCommandValidator : AbstractValidator<U
             .MaximumLength(100)
             .WithMessage("Name must not exceed 100 characters");
 
+        // #4387: il gestore applica il nome. Uno vuoto lo rifiuterebbe anche il dominio, ma con un
+        // 400 che non nomina il campo.
         RuleFor(x => x.DisplayName)
+            .Must(displayName => !string.IsNullOrWhiteSpace(displayName))
+            .WithMessage("DisplayName must not be empty")
             .MaximumLength(200)
             .WithMessage("DisplayName must not exceed 200 characters")
             .When(x => x.DisplayName is not null);

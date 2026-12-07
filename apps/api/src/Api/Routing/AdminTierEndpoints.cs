@@ -45,7 +45,7 @@ internal static class AdminTierEndpoints
             .WithName("UpdateTierDefinition")
             .WithTags("Admin", "Tiers")
             .WithSummary("Update an existing tier definition")
-            .WithDescription("Updates limits, LLM model tier, or default status of a tier. Only provided fields are updated.")
+            .WithDescription("Updates the display name, limits, LLM model tier, or default status of a tier. Only provided fields are updated.")
             .Produces<TierDefinitionDto>()
             .Produces(StatusCodes.Status404NotFound);
 

@@ -100,6 +100,7 @@ const qa = vi.hoisted(() => ({
     TOKEN: 7,
     INLINE_CITATION: 28,
     CONTINUATION_AVAILABLE: 29,
+    CONTINUATION_REPLACE: 30,
   } as const,
   script: [] as Array<{ type: number; data: unknown }>,
   /** Le richieste ricevute da `qaStream`, nell'ordine. */
@@ -484,5 +485,79 @@ describe('ChatThreadView — «Continua» rifiutato o interrotto (#4389)', () =>
     expect(answers()[1]).not.toHaveTextContent('due carte');
     expect(within(answers()[0]).queryByTestId('continue-button')).not.toBeInTheDocument();
     await waitFor(() => expect(within(answers()[1]).getByTestId('continue-button')).toBeEnabled());
+  });
+});
+
+/**
+ * #5247 — il seguito di «Continua» si raccorda con la parte tagliata. Il server chiede al modello di
+ * riscrivere l'ultima riga incompleta e, se lo fa, manda quella riga prima del primo token: la bolla la
+ * toglie, e i token che seguono cominciano con la riga riscritta. La riga si toglie solo se la bolla
+ * finisce davvero con essa.
+ */
+describe('ChatThreadView — il seguito di «Continua» si raccorda (#5247)', () => {
+  beforeEach(setUpThread);
+
+  async function askAnswerCutAt(user: ReturnType<typeof userEvent.setup>, partial: string[]) {
+    qa.script = [
+      ...partial.map(token => ({ type: qa.EVENT.TOKEN, data: { token } })),
+      { type: qa.EVENT.CONTINUATION_AVAILABLE, data: { continuationToken: 'tok-1' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: partial.join(''), snippets: [] } },
+    ];
+    render(<ChatThreadView threadId="thread-1" />);
+    await waitFor(() => expect(screen.getByTestId('message-input')).toBeInTheDocument());
+    await user.type(screen.getByTestId('message-input'), 'Come si conta il punteggio?');
+    await user.click(screen.getByTestId('send-btn'));
+    return screen.findByTestId('continue-button');
+  }
+
+  it('a rewritten unfinished line replaces the old one: the bold shows once', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Punteggio finale:\n', '- **10 punti']);
+
+    qa.script = [
+      { type: qa.EVENT.CONTINUATION_REPLACE, data: { replace: '- **10 punti' } },
+      { type: qa.EVENT.TOKEN, data: { token: '- **10 punti** per ogni' } },
+      { type: qa.EVENT.TOKEN, data: { token: ' colore completo.' } },
+    ];
+    await user.click(continueButton);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(
+        '10 punti per ogni colore completo.'
+      )
+    );
+    const answer = screen.getByTestId('message-assistant');
+    expect(answer.textContent?.match(/10 punti/g)).toHaveLength(1);
+    expect(answer).not.toHaveTextContent('**');
+  });
+
+  it('a line to replace that the bubble does not end with is left alone, and the tokens are appended', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+
+    qa.script = [
+      { type: qa.EVENT.CONTINUATION_REPLACE, data: { replace: "una riga che non c'è" } },
+      { type: qa.EVENT.TOKEN, data: { token: ' due carte.' } },
+    ];
+    await user.click(continueButton);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent(
+        'Ogni giocatore pesca due carte.'
+      )
+    );
+  });
+
+  it('a continuation that brings no new text takes «Continua» away: its token is spent', async () => {
+    // The server holds what repeats the line already on screen; a continuation that only repeated it ends
+    // without a token. The token is spent all the same: a second click would only be refused.
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Punteggio finale:\n', '- **10 punti']);
+
+    qa.script = [{ type: qa.EVENT.COMPLETE, data: { answer: '', snippets: [] } }];
+    await user.click(continueButton);
+
+    await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent('10 punti');
   });
 });

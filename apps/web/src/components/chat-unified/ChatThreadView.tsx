@@ -45,6 +45,7 @@ import { ChatInfoPanel } from './ChatInfoPanel';
 import { ChatInputArea } from './ChatInputArea';
 import { ChatMessageList, type ChatMessageItem } from './ChatMessageList';
 import { ChatThreadHeader } from './ChatThreadHeader';
+import { withoutReplacedLine } from './continuationReplace';
 import { DebugStepCard } from './DebugStepCard';
 import { DebugSummaryBar } from './DebugSummaryBar';
 import { persistAssistantAnswer } from './persistAssistantAnswer';
@@ -367,6 +368,10 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
                   continuationToken: undefined,
                 });
               }
+            } else if (event.type === QA_EVENT_TYPES.CONTINUATION_REPLACE) {
+              // #5247: the model wrote the unfinished last line again; the tokens that follow start with it.
+              // The line goes only if the bubble ends with it, so nothing already read is lost.
+              appendedContent = withoutReplacedLine(appendedContent, event.data);
             } else if (event.type === QA_EVENT_TYPES.ERROR) {
               // #4389: il backend chiude la continuazione senza darla. Il motivo va dove va quello di
               // una domanda; il testo già arrivato resta nella bolla com'è.
@@ -392,6 +397,9 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
               return;
             }
           }
+          // #5247: a continuation that ended has spent its token, even without a token of text: the server
+          // holds what only repeats the line on screen. «Continua» would only be refused.
+          patchMessageById(target.id, { continuationToken: undefined });
         } catch (err) {
           // #4388: «Continua» apre una seconda risposta sulla stessa rotta: con due già aperte il
           // backend la rifiuta con 429, e la chat dice di aspettare. #4389: ogni altro fallimento

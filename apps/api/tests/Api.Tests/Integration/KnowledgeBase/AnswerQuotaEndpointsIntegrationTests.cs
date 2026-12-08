@@ -325,12 +325,14 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
 
     /// <summary>
     /// La cache è condivisa fra gli utenti: un altro ha già avuto la stessa risposta tagliata nello
-    /// stesso punto, e la sua seconda metà è in cache. La continuazione esce da lì, e non conta
-    /// nemmeno così.
+    /// stesso punto, e ha continuato. Fino a #5247 la sua seconda metà finiva in cache e la
+    /// continuazione usciva da lì. Ora una continuazione non passa dalla cache, perché il suo seguito
+    /// si raccorda con la parte già mostrata: esce dal modello, e non conta nemmeno così.
     /// </summary>
     [Fact]
     [Trait("Issue", "4389")]
-    public async Task AContinuationFromTheCache_IsNotCounted()
+    [Trait("Issue", "5247")]
+    public async Task AContinuation_IsNotServedFromTheCache_AndIsNotCounted()
     {
         var stranger = await AnotherOwnerOfTheGameAsync();
         var theirToken = await TruncatedAnswerTokenAsync(token: stranger);
@@ -344,7 +346,7 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
 
         var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
 
-        StatesOf(continued).Should().Contain("Retrieved from cache", "this test is about the cache path");
+        StatesOf(continued).Should().NotContain("Retrieved from cache", "a continuation never comes from the cache");
         TextOf(continued).Should().Be("Five cards.");
         (await QuestionsCountedTodayAsync()).Should().Be(1, "the second half of an answer is not another question");
     }

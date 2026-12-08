@@ -309,6 +309,65 @@ public sealed class AnswerPipelinePartsTests
         prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.ResponseStyleInstruction("continuation"));
     }
 
+    // #5247: a cut in the middle of a line left the model restarting the line or the word. The unfinished line
+    // goes apart, with the request to write it again in full, so the client can replace it whole.
+
+    [Fact]
+    public void Build_ShowsTheUnfinishedLastLineApart_AndAsksToWriteItAgain()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Ogni colore completo vale 10 punti.", "Come si conta?", "continuation",
+            "Punteggio finale:\n- **10 punti", false);
+
+        prompt.UserPrompt.Should().StartWith("PREVIOUS PARTIAL ANSWER (continue from here):\nPunteggio finale:\n- **10 punti\n\n");
+        prompt.UserPrompt.Should().Contain($"{AnswerPromptBuilder.UnfinishedLineHeader}\n- **10 punti\n\nCONTEXT FROM RULEBOOK:");
+        prompt.SystemPrompt.Should().Contain("write that line again in full first");
+    }
+
+    [Fact]
+    public void Build_APartialThatEndsWithALineBreak_HasNoUnfinishedLine()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Si mescolano le tessere.", "Come si prepara?", "continuation",
+            "Setup:\n- Mescola le tessere.\n", false);
+
+        prompt.UserPrompt.Should().NotContain(AnswerPromptBuilder.UnfinishedLineHeader);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Build_AsksToWriteTheLineAgain_OnlyUpToTheLimit(int overTheLimit, bool asked)
+    {
+        // Il seguito ha i token della risposta, e una risposta senza a capo è una riga sola: riscriverla intera
+        // ne consumerebbe una parte grande, e il seguito si fermerebbe di nuovo vicino allo stesso punto.
+        var line = new string('x', AnswerPromptBuilder.MaxUnfinishedLineToRewrite + overTheLimit);
+
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Ogni giocatore pesca.", "Come si pesca?", "continuation", "Setup:\n" + line, false);
+
+        prompt.UserPrompt.Contains(AnswerPromptBuilder.UnfinishedLineHeader, StringComparison.Ordinal).Should().Be(asked);
+        prompt.UserPrompt.Should().StartWith($"PREVIOUS PARTIAL ANSWER (continue from here):\nSetup:\n{line}\n\n");
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Build_AsksToWriteTheLineAgain_OnlyIfItLeavesMostOfTheBudget(int overTheBudget, bool asked)
+    {
+        // Sullo stack, con un profilo a 60 token, una riga di 215 caratteri da riscrivere ha consumato tutto il
+        // seguito: il modello si è fermato mentre la ripeteva ancora, e «Continua» non ha aggiunto niente. Una riga
+        // lunga in caratteri al più quanto il budget in token ne costa circa un terzo.
+        const int budget = 60;
+        var line = new string('x', budget + overTheBudget);
+
+        var prompt = AnswerPromptBuilder.Build(
+            Content(maxResponseTokens: budget), "it", "[Page 3] Ogni giocatore pesca.", "Come si pesca?", "continuation",
+            "Setup:\n" + line, false);
+
+        prompt.UserPrompt.Contains(AnswerPromptBuilder.UnfinishedLineHeader, StringComparison.Ordinal).Should().Be(asked);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -388,7 +447,7 @@ public sealed class AnswerPipelinePartsTests
 
     private static AgentProfileContent Content(
         Dictionary<string, string>? prompts = null, decimal temperature = 0.3m,
-        IReadOnlyDictionary<string, string>? intents = null) =>
+        IReadOnlyDictionary<string, string>? intents = null, int maxResponseTokens = 1500) =>
         AgentProfileContent.Create(
             "MeepleAI",
             "Test profile",
@@ -396,7 +455,7 @@ public sealed class AnswerPipelinePartsTests
             "deepseek-flash",
             "meta-llama/llama-3.3-70b-instruct",
             temperature,
-            1500,
+            maxResponseTokens,
             CitationStyle.PageReferencesInText,
             prompts ?? new Dictionary<string, string> { ["en"] = "EN prompt" },
             "en",

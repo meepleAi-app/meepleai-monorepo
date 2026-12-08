@@ -97,6 +97,7 @@ public sealed class ContinuationTokenEndpointTests
     private const int Token = (int)StreamingEventType.Token;
     private const int Complete = (int)StreamingEventType.Complete;
     private const int ContinuationAvailable = (int)StreamingEventType.ContinuationAvailable;
+    private const int ContinuationReplace = (int)StreamingEventType.ContinuationReplace;
     private const int FollowUpQuestions = (int)StreamingEventType.FollowUpQuestions;
 
     private const string Question = "How many cards does each player draw at setup?";
@@ -223,6 +224,70 @@ public sealed class ContinuationTokenEndpointTests
         TextOf(second).Should().Be("Each player draws five cards.");
         TypesOf(second).Should().NotContain(ContinuationAvailable);
     }
+
+    // ─── #5247: il raccordo del seguito ─────────────────────────────────────────
+
+    [Fact]
+    [Trait("Issue", "5247")]
+    public async Task AContinuationThatRewritesTheUnfinishedLine_ReplacesIt_AsThePromptAsked()
+    {
+        _hostFixture.Llm.Then(AnswerEndingWith("length", "Punteggio finale:\n", "- **10 punti"));
+        var token = OfferedToken(await AskAsync(Question));
+
+        _hostFixture.Llm.Then(Answer("- **10 punti**", " per ogni colore completo."));
+        var events = await AskAsync(string.Empty, continuationToken: token);
+
+        _hostFixture.Llm.Requests.Last().UserPrompt.Should().Contain(
+            $"{AnswerPromptBuilder.UnfinishedLineHeader}\n- **10 punti\n\n", "the prompt asks to write the line again");
+        var replaceAt = events.FindIndex(e => TypeOf(e) == ContinuationReplace);
+        replaceAt.Should().BeGreaterThanOrEqualTo(0);
+        replaceAt.Should().BeLessThan(events.FindIndex(e => TypeOf(e) == Token), "the line goes before the first token");
+        var data = events[replaceAt].GetProperty("data");
+        data.EnumerateObject().Select(p => p.Name).Should().Equal(["replace"], "the contract of the new event");
+        data.GetProperty("replace").GetString().Should().Be("- **10 punti");
+        Screen("Punteggio finale:\n- **10 punti", events).Should().Be("Punteggio finale:\n- **10 punti** per ogni colore completo.");
+    }
+
+    [Fact]
+    [Trait("Issue", "5247")]
+    public async Task AContinuationThatRepeatsOnlyTheBracket_LeavesOneBracket()
+    {
+        _hostFixture.Llm.Then(AnswerEndingWith("length", "Conta tutte le piastrelle collegate", " ("));
+        var token = OfferedToken(await AskAsync(Question));
+
+        _hostFixture.Llm.Then(Answer("(inclusa", " quella appena collocata)."));
+        var events = await AskAsync(string.Empty, continuationToken: token);
+
+        TypesOf(events).Should().NotContain(ContinuationReplace, "the model did not write the line again");
+        Screen("Conta tutte le piastrelle collegate (", events)
+            .Should().Be("Conta tutte le piastrelle collegate (inclusa quella appena collocata).");
+    }
+
+    /// <summary>Ciò che fanno le due viste: tolgono la riga se la bolla finisce con essa, poi accodano i token.</summary>
+    private static string Screen(string shown, IEnumerable<JsonElement> events)
+    {
+        foreach (var e in events)
+        {
+            if (TypeOf(e) == ContinuationReplace)
+            {
+                var replace = e.GetProperty("data").GetProperty("replace").GetString()!;
+                if (shown.EndsWith(replace, StringComparison.Ordinal))
+                {
+                    shown = shown[..^replace.Length];
+                }
+            }
+            else if (TypeOf(e) == Token)
+            {
+                shown += e.GetProperty("data").GetProperty("token").GetString();
+            }
+        }
+
+        return shown;
+    }
+
+    private static string OfferedToken(List<JsonElement> events) =>
+        events.Single(e => TypeOf(e) == ContinuationAvailable)
+            .GetProperty("data").GetProperty("continuationToken").GetString()!;
 
     [Fact]
     public async Task ATruncatedAnswerWithNoText_OffersNoToken()

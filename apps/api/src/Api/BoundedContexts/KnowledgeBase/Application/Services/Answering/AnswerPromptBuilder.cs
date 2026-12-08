@@ -46,8 +46,10 @@ internal static class AnswerPromptBuilder
     {
         "detailed" =>
             "Answer thoroughly: explain every relevant aspect with examples from the rulebook, using subsections if needed.",
+        // #5247: the unfinished last line is the one thing to write again, so the client can replace it whole.
         "continuation" =>
-            "Continue the previous answer from where it stopped. Do not repeat what was already said.",
+            "Continue the previous answer from where it stopped. Do not repeat what was already said, except the "
+            + "unfinished last line when the prompt shows one: write that line again in full first, then go on.",
         _ =>
             "Answer concisely and in a structured way, in at most 200 words. Focus on the question instead of "
             + "rewriting the rulebook, and use bullet points.",
@@ -117,11 +119,34 @@ internal static class AnswerPromptBuilder
         var user = $"{houseRuleBlock}CONTEXT FROM RULEBOOK:\n{context}\n\nQUESTION:\n{question}\n\nANSWER:";
         if (!string.IsNullOrWhiteSpace(continuationContext))
         {
-            user = $"PREVIOUS PARTIAL ANSWER (continue from here):\n{continuationContext}\n\n{user}";
+            // #5247: a cut in the middle of a line left the model restarting the line or the word, and the client
+            // appended it as it came. The unfinished line goes apart, with the request to write it again in full:
+            // ContinuationJoiner recognises the rewrite and the client replaces the line.
+            var unfinishedLine = ContinuationJoiner.UnfinishedLastLine(continuationContext);
+            var rewriteLimit = Math.Min(MaxUnfinishedLineToRewrite, profile.MaxResponseTokens);
+            var unfinishedBlock = string.IsNullOrWhiteSpace(unfinishedLine) || unfinishedLine.Length > rewriteLimit
+                ? string.Empty
+                : UnfinishedLineHeader + "\n" + unfinishedLine + "\n\n";
+            user = $"PREVIOUS PARTIAL ANSWER (continue from here):\n{continuationContext}\n\n{unfinishedBlock}{user}";
         }
 
         return new AnswerPrompt(system.ToString(), user, promptLanguage);
     }
+
+    /// <summary>
+    /// #5247: fin dove la riga incompleta si chiede di riscriverla. Il seguito ha i token della risposta, e una
+    /// risposta senza a capo è una riga sola: riscriverla intera ne consumerebbe una parte grande, e il seguito si
+    /// fermerebbe di nuovo vicino allo stesso punto, senza un altro «Continua». Una voce d'elenco ci sta.
+    /// Il limite scende anche al budget del profilo, in caratteri quanti sono i token: una riga così ne costa circa
+    /// un terzo. Senza, con un profilo a 60 token una riga di 215 caratteri ha consumato tutto il seguito, e
+    /// «Continua» non ha aggiunto niente.
+    /// </summary>
+    internal const int MaxUnfinishedLineToRewrite = 300;
+
+    /// <summary>#5247: introduce l'ultima riga incompleta della risposta da continuare.</summary>
+    internal const string UnfinishedLineHeader =
+        "UNFINISHED LAST LINE (the partial answer stops in the middle of it: start your reply by writing this line "
+        + "again in full, then continue):";
 
     /// <summary>
     /// #4168: le fonti di un'altra persona, nella libreria, sono regolamenti coperti da copyright.

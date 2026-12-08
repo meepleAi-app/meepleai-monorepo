@@ -24,6 +24,7 @@ import { ANSWER_INTENT_LABELS, intentOf } from '@/lib/chat/answer-intent';
 import { cn } from '@/lib/utils';
 
 import { CitationBlock } from './CitationBlock';
+import { withoutReplacedLine } from './continuationReplace';
 import { ContinueButton } from './ContinueButton';
 import { persistAssistantAnswer } from './persistAssistantAnswer';
 import {
@@ -315,7 +316,12 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
             m => m.role === 'assistant' && m.continuationToken === continuationToken
           );
           if (!target || !thread?.gameId) return;
-          let appendedContent = target.content;
+          // #5247: on an answer that could not be saved the notice follows the answer. The continuation goes
+          // into the answer, before the notice: appended after it, it read as part of the notice, and the
+          // unfinished line was no longer at the end of the bubble to be replaced.
+          const notSaved = `\n\n${ANSWER_NOT_SAVED_MESSAGE}`;
+          const notice = target.content.endsWith(notSaved) ? notSaved : '';
+          let appendedContent = target.content.slice(0, target.content.length - notice.length);
 
           for await (const event of qaStream(
             // #4998: the server reads the thread's intent and history from chatId, as for a question.
@@ -329,13 +335,17 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
                   : ((event.data as { token?: string })?.token ?? '');
               if (token) {
                 appendedContent += token;
-                const content = appendedContent;
+                const content = appendedContent + notice;
                 setMessages(prev =>
                   prev.map(m =>
                     m.id === target.id ? { ...m, content, continuationToken: undefined } : m
                   )
                 );
               }
+            } else if (event.type === QA_EVENT_TYPES.CONTINUATION_REPLACE) {
+              // #5247: the model wrote the unfinished last line again; the tokens that follow start with it.
+              // The line goes only if the bubble ends with it, so nothing already read is lost.
+              appendedContent = withoutReplacedLine(appendedContent, event.data);
             } else if (event.type === QA_EVENT_TYPES.ERROR) {
               // #4389: il backend chiude la continuazione senza darla. Non è il ramo Error dell'invio,
               // che toglie la bolla o ne sostituisce il testo: qui la bolla tiene il testo già
@@ -367,6 +377,11 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
               return;
             }
           }
+          // #5247: a continuation that ended has spent its token, even without a token of text: the server
+          // holds what only repeats the line on screen. «Continua» would only be refused.
+          setMessages(prev =>
+            prev.map(m => (m.id === target.id ? { ...m, continuationToken: undefined } : m))
+          );
         } catch (err) {
           // #4388: con due risposte già aperte il backend rifiuta «Continua» con 429. #4389: prima
           // questo catch inghiottiva tutto, 429 compreso, e il pulsante non faceva niente di visibile.

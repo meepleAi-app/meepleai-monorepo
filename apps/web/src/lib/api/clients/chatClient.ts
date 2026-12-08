@@ -374,11 +374,21 @@ export const QA_EVENT_TYPES = {
    */
   INLINE_CITATION: 28,
   CONTINUATION_AVAILABLE: 29,
+  /**
+   * #5247: before the first token of a continuation, the unfinished last line of the answer shown so far,
+   * which the model wrote again in full. The bubble drops it (only if it ends with exactly that text), then
+   * appends the tokens.
+   */
+  CONTINUATION_REPLACE: 30,
 } as const;
 
 export interface ContinuationData {
   continuationToken: string;
   reason: string;
+}
+
+export interface ContinuationReplaceData {
+  replace: string;
 }
 
 export interface QaStreamEvent {

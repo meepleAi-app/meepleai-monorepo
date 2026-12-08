@@ -13,6 +13,7 @@ import {
   Inbox,
   LayoutDashboard,
   Mail,
+  MessageSquare,
   MonitorCheck,
   Settings,
   Shield,
@@ -79,6 +80,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: 'Invitations', href: '/admin/users/invitations', icon: Mail },
       { label: 'Ruoli & Permessi', href: '/admin/users/roles', icon: Shield },
       { label: 'Access Requests', href: '/admin/users/access-requests', icon: UserCheck },
+      // #5266: the messages sent from /contact, read only. The admin notification links here.
+      { label: 'Contact Messages', href: '/admin/users/contact-messages', icon: MessageSquare },
     ],
   },
   {

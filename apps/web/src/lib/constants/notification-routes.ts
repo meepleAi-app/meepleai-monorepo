@@ -36,6 +36,7 @@ export const NotificationRoutes = {
   contributionsPending: '/contributions/requests?status=pending',
   adminKnowledgeBaseQueue: '/admin/knowledge-base/queue',
   adminMechanicExtractorDashboard: '/admin/knowledge-base/mechanic-extractor/dashboard',
+  adminContactMessages: '/admin/users/contact-messages', // #5266
   userBadges: '/users/me/badges',
   settingsSubscription: '/settings/subscription',
   adminAgentsUsage: '/admin/agents/usage',

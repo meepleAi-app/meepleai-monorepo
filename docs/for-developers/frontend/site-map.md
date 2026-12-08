@@ -251,8 +251,7 @@ _Route-group: `(public)` · 13 pagine_
 - **`/contact`**
   - `/contact` -> `/` (Button ghost `router.push('/')`)
   - `/contact` -> `/faq` (Button outline `router.push('/faq')` 'Domande Frequenti →')
-  - `/contact` -> `mailto:{emailValue}` (`<a href=mailto>` sidebar Contact Info)
-  - `/contact` -> POST `/api/v1/contact` (form onSubmit → `api.contact.send()`; on-success reset, NON naviga)
+  - `/contact` -> POST `/api/v1/contact` (form onSubmit → `api.contact.send()` con l'honeypot `website`; on-success reset, NON naviga). Nessun `mailto:` né link social (#5266)
 - **`/faq`**
   - `/faq` -> `/faq` (errorState retry `<Link>`; condizione: `hasError`, test-only `?error=1` non-prod)
   - `/faq` -> `/contact` (emptyState contactCta `<Link>`; condizione: `showEmptyState`, query non vuota + 0 risultati)
@@ -306,9 +305,10 @@ _Route-group: `(public)` · 13 pagine_
 - Submit Btn: `disabled` quando `status==='sending'`; label = `sending`/`submit` — `apps/web/src/app/(public)/contact/page.tsx`
 - Messaggio success (verde): mostrato solo se `status==='success'` — `apps/web/src/app/(public)/contact/page.tsx`
 - Messaggio error (rosso): mostrato solo se `status==='error'` — `apps/web/src/app/(public)/contact/page.tsx`
-- Form fields (name/email/subject/message): tutti `required`; subject `<select>` con `SUBJECT_KEYS=[general,support,feedback,partnership,press,other]` + placeholder vuoto; reset a stringa vuota on-success — `apps/web/src/app/(public)/contact/page.tsx`
-- Titolo card / label bottoni footer: testo cambia su `locale==='it'` — `apps/web/src/app/(public)/contact/page.tsx`
-- Bottoni social Twitter / Discord (sidebar): placeholder statici `<Button ghost sm>` SENZA href né onClick (non navigano) — `apps/web/src/app/(public)/contact/page.tsx`
+- Form fields (name/email/subject/message): tutti `required`; subject `<select>` con `CONTACT_SUBJECT_KEYS=[general,support,feedback,partnership,press,other]` (`contactClient.ts`, le sole chiavi che il backend accetta) + placeholder vuoto; reset a stringa vuota on-success — `apps/web/src/app/(public)/contact/page.tsx`
+- Honeypot `website` (#5266): sempre presente ma `sr-only` + `aria-hidden` + `tabIndex={-1}` + `autoComplete="off"`; una persona lo lascia vuoto, se è pieno il server risponde 200 senza salvare — `apps/web/src/app/(public)/contact/page.tsx`
+- Riquadro laterale «Cosa succede al tuo messaggio» (statico, `pages.contact.info.*`): arriva al team, conservato 90 giorni. Nessun tempo di risposta, nessun indirizzo email, nessun pulsante social (#5266) — `apps/web/src/app/(public)/contact/page.tsx`
+- Titolo card / label bottoni footer: i18n `pages.contact.form.title`, `pages.contact.nav.*` — `apps/web/src/app/(public)/contact/page.tsx`
 
 ##### `/faq`
 - Skeleton loading: solo se `IS_NON_PROD && searchParams.get('loading')==='1'` (test-only, ramo eliminato in prod via constant folding) — `apps/web/src/app/(public)/faq/page.tsx`
@@ -382,7 +382,7 @@ _Route-group: `(public)` · 13 pagine_
 | PricingCard | `apps/web/src/components/ui/pricing-card/pricing-card.tsx` | Card prezzo con features/cta; prop `highlighted` per il tier consigliato |
 | TakedownRequestForm | `apps/web/src/components/legal/TakedownRequestForm.tsx` | Form client-side: valida e compone mailto/clipboard verso `takedown@meepleai.app` (nessun backend intake) |
 | ManagePreferencesLink | `apps/web/src/app/(public)/cookies/ManagePreferencesLink.tsx` | Client island `<Link>` → /cookie-settings nel footerSlot |
-| api.contact (ContactClient) | `apps/web/src/lib/api/clients/contactClient.ts` | Client HTTP pubblico: `send()` → POST /api/v1/contact |
+| api.contact (ContactClient) | `apps/web/src/lib/api/clients/contactClient.ts` | Client HTTP pubblico: `send()` → POST /api/v1/contact (con l'honeypot `website`); `CONTACT_SUBJECT_KEYS` |
 | FAQ primitives + hook + data | `apps/web/src/components/ui/faq`, `hooks/useFaqHashQuery`, `lib/faq/{data,search}` | FAQSearchBar/CategoryTabs/AccordionItem/QuickAnswerCard + query hash-driven (`#q=`) + FAQS/POPULAR_FAQS/FAQ_CATEGORIES + filter/count/highlight |
 | SettingsList / ToggleSwitch / cookie-consent | `apps/web/src/components/ui/{settings-list,settings-row,toggle-switch}`, `lib/cookie-consent` | Righe impostazioni consenso + toggle + `getStoredConsent`/`setStoredConsent` |
 | Btn / Button / Card / Separator / Divider | `apps/web/src/components/ui/{btn,primitives/button,data-display/card,navigation/separator,divider}` | Primitive di navigazione (asChild Link / `router.push`), layout sezioni e separatori |
@@ -4469,8 +4469,8 @@ flowchart LR
 
 > Note: gli hub `/admin/monitor` e `/admin/monitor/operations` navigano tramite `?tab=…` sulla **stessa route** (self-loop, non mostrati). Gli edge verso `/admin/shared-games/all`, Grafana/Loki esterni, `router.back()`, e i vari modal/drawer/pannelli inline non sono archi route-to-route interni al cluster. ⚠ `/admin/monitor/operations` ha inoltre un redirect latente verso `/admin/operations?tab=<saved>` (route inesistente, bug in `AdminTabPersistence`).
 
-### Admin: utenti, ruoli, inviti, access-requests, config, tier, content, email
-_Route-group: `admin` · 12 pagine_
+### Admin: utenti, ruoli, inviti, access-requests, messaggi di contatto, config, tier, content, email
+_Route-group: `admin` · 13 pagine_
 
 Tutte le pagine sono avvolte da `admin/(dashboard)/layout.tsx` → **AdminShell** (`components/layout/AdminShell/AdminShell.tsx`, `data-theme=dark`: AppTopBar+MobileTopBar in `adminMode`, AdminSidebar su `lg+` / AdminSideDrawer da hamburger, `main#main-content` in DashboardEngineProvider) + `RequireRole['Admin']` + PdfProcessingNotifier. Guardia comune: **Server** `readViewModeCookieServer()` → se `meepleai_view_mode==='user'` `redirect('/')` prima del render (no flash); **Client** `RequireRole` (`getCurrentUser()`; se fallisce `router.replace('/login?from=…')`, se ruolo≠admin `router.replace('/')`; superadmin eredita ogni ruolo). Nota: il middleware edge è **`proxy.ts`** (Next 16 ha rinominato `middleware.ts`→`proxy.ts`) (la "Layer 1 middleware" del docstring di RequireRole è corretta).
 
@@ -4481,6 +4481,7 @@ Tutte le pagine sono avvolte da `admin/(dashboard)/layout.tsx` → **AdminShell*
 | `/admin/users` | AdminShell (dark) | srv+cli comune; edge `proxy.ts` | loading · populated · empty (testo varia per search) · refetching · paginated |
 | `/admin/users/[id]` | AdminShell | srv+cli comune; query `getUserDetail` enabled solo se `!!userId` | loading (skeleton) · error/not-found · loaded (3 tab) · role-change pending/ok/err · role-history load/empty/pop · audit-log load/empty/paginated/riga-espansa |
 | `/admin/users/access-requests` | AdminShell | srv+cli comune | loading (skeleton+KPI skeleton) · empty · error · populated · selection/bulk-approve · paginated |
+| `/admin/users/contact-messages` | AdminShell | srv+cli comune | loading (skeleton) · error (alert + 'Riprova') · empty · populated (sola lettura) · paginated (#5266) |
 | `/admin/users/activity` | AdminShell | srv+cli comune | loading · empty · error · populated · exporting (CSV) · paginated |
 | `/admin/users/invitations` | AdminShell | srv+cli comune | loading (skeleton+5 KPI) · empty · error · populated · client-filter (email) · paginated |
 | `/admin/users/roles` | AdminShell (server component, metadata+Suspense) | srv+cli comune | suspense-skeleton (CardSkeleton h-600) · static-rendered (matrice hardcoded) |
@@ -4505,6 +4506,8 @@ Tutte le pagine sono avvolte da `admin/(dashboard)/layout.tsx` → **AdminShell*
   - `/admin/users/[id] -> tab:overview|role|activity` (TabsTrigger; `defaultValue='overview'`, nessun route change)
 - **`/admin/users/access-requests`**
   - `/admin/users/access-requests -> modal:RejectDialog` (onClick 'Rifiuta' su riga Pending → `setRejectTarget(item)`)
+- **`/admin/users/contact-messages`**
+  - `/admin/users/contact-messages -> mailto:{email}?subject=Re: {etichetta dell'oggetto}` (link sull'indirizzo del mittente; l'indirizzo è percent-encoded, quindi un `?` scritto dal mittente non aggiunge campi)
 - **`/admin/users/activity`**
   - `/admin/users/activity -> download:audit-log-<YYYY-MM-DD>.csv` (onClick 'Esporta CSV' → `exportAuditLogs` → Blob → `anchor.click()`; nessuna navigazione route; `toast.error` 'Esportazione fallita' su catch)
 - **`/admin/users/invitations`**
@@ -4573,6 +4576,14 @@ _`/admin/users/roles` e `/admin/notifications/compose` non hanno edge di navigaz
 - Button 'Aggiorna': disabled quando `isRefetching`.
 - Pagination: solo quando `totalPages>1`.
 - Cambio `statusFilter` (Select): reset `page=1` + svuota selezione (`new Set()`).
+
+##### `/admin/users/contact-messages`
+- Sorgente: `api.adminContactMessages.getMessages({page, pageSize: 20})` → `GET /api/v1/admin/contact-messages`, schema Zod `ContactMessageListResponseSchema`; ordine dal più recente, deciso dal backend. Nessuna azione sui messaggi, che il backend cancella dopo 90 giorni (#5266).
+- Error banner (role=alert) 'Caricamento dei messaggi fallito.' con Button 'Riprova' quando `error`; al posto della lista.
+- Lista: skeleton (3) se `isLoading`; empty-state `InboxIcon` 'Nessun messaggio dal modulo contatti.' se `items.length===0`; altrimenti una card per messaggio: nome, email (`mailto:`), data (`<time dateTime>`), etichetta dell'oggetto (`pages.contact.subjects.<key>`; una chiave sconosciuta resta com'è), testo `whitespace-pre-wrap` (nessun HTML interpretato).
+- Button 'Aggiorna': disabled quando `isRefetching`.
+- Pagination: solo quando `totalPages>1` e nessun errore; frecce disabled ai bordi.
+- Voce di menu 'Contact Messages' (gruppo B, `admin-nav-config.ts`); ci porta anche la notifica agli admin di un nuovo messaggio.
 
 ##### `/admin/users/activity`
 - Button 'Esporta CSV': label 'Esportazione...' + disabled quando `exporting`.
@@ -4674,6 +4685,7 @@ _`/admin/users/roles` e `/admin/notifications/compose` non hanno edge di navigaz
 | UserCell | `apps/web/src/components/admin/users/UserCell.tsx` | Cella utente: avatar gradiente + displayName + email (solo se displayName) |
 | RejectDialog | `apps/web/src/components/admin/access-requests/RejectDialog.tsx` | Modal rifiuto con reason opzionale (max 500, counter x/500) |
 | accessRequestsClient | `apps/web/src/lib/api/clients/accessRequestsClient.ts` | stats/list/approve/reject/bulkApprove access-requests |
+| adminContactMessagesClient | `apps/web/src/lib/api/clients/adminContactMessagesClient.ts` | lista paginata in sola lettura dei messaggi di `/contact` (#5266) |
 | ActivityFilters | `apps/web/src/components/admin/users/activity-filters.tsx` | Filtri user-search/action-type/date-range (user-search non cablato) |
 | ActivityTable | `apps/web/src/components/admin/users/activity-table.tsx` | Tabella audit log paginata (`getAuditLogs`); export `getDateRange` |
 | PermissionsMatrix | `apps/web/src/components/admin/users/permissions-matrix.tsx` | Matrice permessi completamente statica (no query/mutazione) |

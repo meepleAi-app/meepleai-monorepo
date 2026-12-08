@@ -44,6 +44,7 @@ internal static class NotificationRoutes
     public const string ContributionsPending = "/contributions/requests?status=pending";
     public const string AdminKnowledgeBaseQueue = "/admin/knowledge-base/queue";
     public const string AdminMechanicExtractorDashboard = "/admin/knowledge-base/mechanic-extractor/dashboard";
+    public const string AdminContactMessages = "/admin/users/contact-messages"; // #5266
     public const string UserBadges = "/users/me/badges";
     public const string SettingsSubscription = "/settings/subscription";
     public const string AdminAgentsUsage = "/admin/agents/usage";

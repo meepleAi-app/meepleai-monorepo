@@ -67,6 +67,7 @@ import {
   createStagingAllowlistClient,
   createAdminNotificationsClient,
   createContactClient,
+  createAdminContactMessagesClient,
   createAgentMemoryClient,
   createAgentDocumentsClient,
   createInfrastructureClient,
@@ -125,6 +126,7 @@ import {
   type StagingAllowlistClient,
   type AdminNotificationsClient,
   type ContactClient,
+  type AdminContactMessagesClient,
   type AgentMemoryClient,
   type AgentDocumentsClient,
   type InfrastructureClient,
@@ -355,6 +357,9 @@ export interface ApiClient {
   /** Public contact form submission */
   contact: ContactClient;
 
+  /** Contact form messages, admin read-only list (#5266) */
+  adminContactMessages: AdminContactMessagesClient;
+
   /** Agent Memory — groups, game memory, player stats */
   agentMemory: AgentMemoryClient;
 
@@ -476,6 +481,7 @@ export function createApiClient(config?: ApiClientConfig): ApiClient {
     stagingAllowlist: createStagingAllowlistClient({ httpClient }), // #845 DevOps Wave 1
     adminNotifications: createAdminNotificationsClient({ httpClient }), // Admin manual notifications
     contact: createContactClient({ httpClient }), // Public contact form
+    adminContactMessages: createAdminContactMessagesClient({ httpClient }), // #5266
     agentMemory: createAgentMemoryClient({ httpClient }), // AgentMemory
     agentDocuments: createAgentDocumentsClient({ httpClient }), // User agent document selection
     infrastructure: createInfrastructureClient({ httpClient }), // AI Infrastructure Dashboard

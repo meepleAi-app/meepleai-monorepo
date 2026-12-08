@@ -974,7 +974,7 @@
         },
         "dataCollected": {
           "title": "3. Data Collected",
-          "content": "We collect the following categories of data: Registration data (email, display name, encrypted password); Usage data (AI queries, games in library, preferences); Technical data (IP address, browser type, operating system); Uploaded content (rulebook PDFs for processing). We do not collect sensitive data or data from minors under 16 years of age."
+          "content": "We collect the following categories of data: Registration data (email, display name, encrypted password); Usage data (AI queries, games in library, preferences); Technical data (IP address, browser type, operating system); Uploaded content (rulebook PDFs for processing).\n\n**Contact form**: if you write to us from the [Contact](/contact) page, we keep your name, email, subject and message so that we can reply. Only MeepleAI administrators can see them, and we delete them after 90 days.\n\nWe do not collect sensitive data or data from minors under 16 years of age."
         },
         "purposes": {
           "title": "4. Purposes of Processing",
@@ -1283,6 +1283,7 @@
       "title": "Contact Us",
       "description": "Do you have questions, suggestions, or feedback? We're here to help",
       "form": {
+        "title": "Send a Message",
         "name": "Full Name",
         "namePlaceholder": "Your name",
         "email": "Email",
@@ -1291,9 +1292,10 @@
         "subjectPlaceholder": "What is it about?",
         "message": "Message",
         "messagePlaceholder": "Write your message here...",
+        "honeypot": "Leave this field empty",
         "submit": "Send Message",
         "sending": "Sending...",
-        "success": "Message sent successfully! We'll respond as soon as possible.",
+        "success": "Message received. The MeepleAI team reads it; if a reply is needed, we'll write to the address you gave.",
         "error": "An error occurred sending the message. Please try again."
       },
       "subjects": {
@@ -1305,12 +1307,12 @@
         "other": "Other"
       },
       "info": {
-        "title": "Other Ways to Reach Us",
-        "email": "Email",
-        "emailValue": "info@meepleai.com",
-        "social": "Social",
-        "response": "Average response time",
-        "responseValue": "Within 48 hours"
+        "title": "What happens to your message",
+        "content": "It reaches the MeepleAI team. We keep it for 90 days, then delete it."
+      },
+      "nav": {
+        "home": "Back to Home",
+        "faq": "FAQ"
       }
     },
     "faq": {
@@ -1386,7 +1388,7 @@
         "q5": {
           "question": "Can I add a game that is not in the catalog?",
           "short": "During the alpha only admins can add games. Suggest new games via /contact.",
-          "long": "During the **private alpha**, adding new games to the catalog is restricted to admins to ensure KB quality.\n\nYou can **suggest a game** via `/contact`: send title, publisher, year, and a link to a reference game database. We review requests weekly. Post-alpha, users will be able to propose games self-service with moderated approval."
+          "long": "During the **private alpha**, adding new games to the catalog is restricted to admins to ensure KB quality.\n\nYou can **suggest a game** via `/contact`: send title, publisher, year, and a link to a reference game database. Post-alpha, users will be able to propose games self-service with moderated approval."
         },
         "q6": {
           "question": "How does my personal library work?",
@@ -1436,7 +1438,7 @@
       },
       "footer": {
         "title": "Didn't find an answer?",
-        "subtitle": "Our team responds within 24 hours. Reach out for requests, bugs or feedback on the platform."
+        "subtitle": "Reach out for requests, bugs or feedback on the platform: your message reaches the MeepleAI team."
       },
       "contactCta": "Contact us",
       "howItWorksCta": "How It Works"

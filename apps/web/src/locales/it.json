@@ -1043,7 +1043,7 @@
         },
         "dataCollected": {
           "title": "3. Dati Raccolti",
-          "content": "Raccogliamo le seguenti categorie di dati: Dati di registrazione (email, nome visualizzato, password criptata); Dati di utilizzo (query all'AI, giochi nella libreria, preferenze); Dati tecnici (indirizzo IP, tipo di browser, sistema operativo); Contenuti caricati (PDF di regolamenti per elaborazione). Non raccogliamo dati sensibili né dati di minori di 16 anni."
+          "content": "Raccogliamo le seguenti categorie di dati: Dati di registrazione (email, nome visualizzato, password criptata); Dati di utilizzo (query all'AI, giochi nella libreria, preferenze); Dati tecnici (indirizzo IP, tipo di browser, sistema operativo); Contenuti caricati (PDF di regolamenti per elaborazione).\n\n**Modulo di contatto**: se ci scrivi dalla pagina [Contatti](/contact), conserviamo nome, email, oggetto e testo del messaggio per poterti rispondere. Li vedono solo gli amministratori di MeepleAI e li cancelliamo dopo 90 giorni.\n\nNon raccogliamo dati sensibili né dati di minori di 16 anni."
         },
         "purposes": {
           "title": "4. Finalità del Trattamento",
@@ -1303,6 +1303,7 @@
       "subtitle": "Siamo qui per aiutarti",
       "description": "Hai domande, suggerimenti o feedback? Scrivici!",
       "form": {
+        "title": "Invia un messaggio",
         "name": "Nome",
         "namePlaceholder": "Il tuo nome",
         "email": "Email",
@@ -1311,18 +1312,19 @@
         "subjectPlaceholder": "Di cosa vuoi parlarci?",
         "message": "Messaggio",
         "messagePlaceholder": "Scrivi il tuo messaggio...",
+        "honeypot": "Lascia vuoto questo campo",
         "submit": "Invia Messaggio",
         "sending": "Invio in corso...",
-        "success": "Messaggio inviato con successo! Ti risponderemo il prima possibile.",
+        "success": "Messaggio ricevuto. Lo legge il team di MeepleAI; se serve una risposta, ti scriviamo all'indirizzo che hai indicato.",
         "error": "Si è verificato un errore. Riprova più tardi."
       },
       "info": {
-        "title": "Altre modalità di contatto",
-        "email": "Email",
-        "emailValue": "support@meepleai.com",
-        "social": "Social",
-        "response": "Tempi di Risposta",
-        "responseValue": "Rispondiamo solitamente entro 24-48 ore lavorative"
+        "title": "Cosa succede al tuo messaggio",
+        "content": "Arriva al team di MeepleAI. Lo conserviamo per 90 giorni, poi lo cancelliamo."
+      },
+      "nav": {
+        "home": "Torna alla Home",
+        "faq": "Domande Frequenti"
       },
       "subjects": {
         "general": "Domanda generale",
@@ -1406,7 +1408,7 @@
         "q5": {
           "question": "Posso aggiungere un gioco non presente nel catalogo?",
           "short": "Durante l'alpha solo gli admin possono aggiungere giochi. Suggerisci nuovi giochi via /contact.",
-          "long": "Durante l'**alpha privata**, l'aggiunta di nuovi giochi al catalogo è ristretta agli admin per garantire qualità delle KB.\n\nPuoi **suggerire un gioco** via `/contact`: indicaci titolo, editore, anno e un link a un database giochi di riferimento. Valutiamo le richieste settimanalmente. Post-alpha, gli utenti potranno proporre giochi self-service con approvazione moderata."
+          "long": "Durante l'**alpha privata**, l'aggiunta di nuovi giochi al catalogo è ristretta agli admin per garantire qualità delle KB.\n\nPuoi **suggerire un gioco** via `/contact`: indicaci titolo, editore, anno e un link a un database giochi di riferimento. Post-alpha, gli utenti potranno proporre giochi self-service con approvazione moderata."
         },
         "q6": {
           "question": "Come funziona la mia libreria personale?",
@@ -1456,7 +1458,7 @@
       },
       "footer": {
         "title": "Non hai trovato risposta?",
-        "subtitle": "Il nostro team risponde entro 24 ore. Scrivici per richieste, bug o feedback sulla piattaforma."
+        "subtitle": "Scrivici per richieste, bug o feedback sulla piattaforma: il messaggio arriva al team di MeepleAI."
       },
       "contactCta": "Contattaci",
       "howItWorksCta": "Come Funziona"

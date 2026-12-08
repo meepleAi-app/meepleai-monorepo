@@ -47,9 +47,9 @@ export const UserLibraryEntrySchema = z.object({
   currentState: GameStateTypeWithFallbackSchema,
   stateChangedAt: z.string().datetime({ offset: true }).nullable().optional(),
   stateNotes: z.string().nullable().optional(),
-  hasKb: z.boolean().default(false), // true if >= 1 PDF fully indexed in RAG
+  hasKb: z.boolean().default(false), // true if >= 1 PDF has a searchable index (#5267)
   kbCardCount: z.number().int().nonnegative().default(0), // total PDF documents linked
-  kbIndexedCount: z.number().int().nonnegative().default(0), // PDFs with ProcessingState.Ready
+  kbIndexedCount: z.number().int().nonnegative().default(0), // PDFs with a searchable index, whatever their state (#5267)
   kbProcessingCount: z.number().int().nonnegative().default(0), // PDFs currently in pipeline
   ownershipDeclaredAt: z.string().datetime({ offset: true }).nullable().optional(), // when user declared ownership
   hasRagAccess: z.boolean().default(false), // whether user has RAG access for this game

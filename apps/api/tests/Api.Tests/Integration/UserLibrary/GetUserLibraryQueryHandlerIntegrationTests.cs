@@ -190,10 +190,14 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
         ("Indexing", [new("Embedding", "processing", 12)]),
         ("Index failed", [new("Failed", "failed", 12)]),
         ("Private PDF only", [new("Ready", "completed", 12, Private: true)]),
+        ("Two indexed, one without index", [new("Ready", "completed", 12), new("Ready", "completed", 5), new("Ready")]),
+        // Stati che nessun percorso scrive più, e il maiuscolo: il PDF è fuori dalla pipeline.
+        ("Legacy states", [new("indexed"), new("completed"), new("READY")]),
         ("No PDF", []),
     ];
 
-    private static readonly string[] GamesWithKb = ["Indexed", "Indexed after a failure", "Reindexing"];
+    private static readonly string[] GamesWithKb =
+        ["Indexed", "Indexed after a failure", "Reindexing", "Two indexed, one without index"];
 
     [Fact]
     public async Task GetUserLibraryPaginated_HasKbTrue_ReturnsOnlyGamesWithAnIndexedPdf()
@@ -240,7 +244,7 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
             cancellationToken: TestContext.Current.CancellationToken);
 
         total.Should().Be(GamesWithKb.Length);
-        TitlesOf(entries).Should().Equal("Reindexing");
+        TitlesOf(entries).Should().Equal("Reindexing", "Two indexed, one without index");
     }
 
     [Fact]
@@ -276,6 +280,8 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
         Counts(byTitle["Indexing"]).Should().Be((0, 1, 1));
         Counts(byTitle["Index failed"]).Should().Be((0, 0, 1));
         Counts(byTitle["Private PDF only"]).Should().Be((0, 0, 0), "a private game's PDF is not the shared game's");
+        Counts(byTitle["Two indexed, one without index"]).Should().Be((2, 0, 3), "the count is exact, not a flag");
+        Counts(byTitle["Legacy states"]).Should().Be((0, 0, 3), "legacy and upper-case finished states are not processing");
         Counts(byTitle["No PDF"]).Should().Be((0, 0, 0));
 
         static (int Indexed, int Processing, int Cards) Counts(UserLibraryEntryDto dto) =>

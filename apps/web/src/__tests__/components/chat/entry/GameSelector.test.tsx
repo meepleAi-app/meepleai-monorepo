@@ -45,7 +45,7 @@ function serveLibrary(all: Array<{ gameId: string; gameTitle: string; hasKb?: bo
       .filter(
         e => !params?.search || e.gameTitle.toLowerCase().includes(params.search.toLowerCase())
       )
-      // #4227: hasKb filtra nella query, come LibraryKbStates.
+      // #4227: hasKb filtra nella query, come LibraryKbIndex (#5267).
       .filter(e => params?.hasKb === undefined || (e.hasKb ?? true) === params.hasKb);
     return Promise.resolve({
       items: pool.slice(0, size).map(e => ({

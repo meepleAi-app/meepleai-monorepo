@@ -129,7 +129,7 @@ public sealed class GetUserLibraryQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_WithReadyPdf_SetsHasKbTrue()
+    public async Task Handle_WithIndexedPdf_SetsHasKbTrue()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -156,15 +156,26 @@ public sealed class GetUserLibraryQueryHandlerTests : IDisposable
 
         // Post-migration (2026-04-19): PdfDocument.SharedGameId references SharedGame.Id directly,
         // not the intermediate GameEntity.Id. The handler keys KB stats by p.SharedGameId == entry.GameId (= SharedGame.Id).
+        var pdfId = Guid.NewGuid();
         _dbContext.PdfDocuments.Add(new PdfDocumentEntity
         {
-            Id = Guid.NewGuid(),
+            Id = pdfId,
             SharedGameId = gameId,
             FileName = "rules.pdf",
             FilePath = "/pdfs/rules.pdf",
             FileSizeBytes = 1024,
             UploadedByUserId = userId,
-            ProcessingState = "Ready" // Issue #4998: fully indexed in RAG
+            ProcessingState = "Ready"
+        });
+        // #5267: what makes it a KB is the searchable index, not the Ready state.
+        _dbContext.VectorDocuments.Add(new VectorDocumentEntity
+        {
+            Id = Guid.NewGuid(),
+            GameId = gameId,
+            SharedGameId = gameId,
+            PdfDocumentId = pdfId,
+            IndexingStatus = "completed",
+            ChunkCount = 12
         });
         await _dbContext.SaveChangesAsync();
 
@@ -198,7 +209,7 @@ public sealed class GetUserLibraryQueryHandlerTests : IDisposable
         result.Should().NotBeNull();
         result.Items.Should().ContainSingle();
         var item = result.Items.First();
-        item.HasKb.Should().BeTrue("Should have hasKb=true when a PDF is fully indexed (Ready)");
+        item.HasKb.Should().BeTrue("Should have hasKb=true when a PDF has a searchable index");
         item.KbCardCount.Should().Be(1);
         item.KbIndexedCount.Should().Be(1);
         item.KbProcessingCount.Should().Be(0);

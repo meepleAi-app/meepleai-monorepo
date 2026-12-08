@@ -4,6 +4,7 @@ using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.BoundedContexts.UserLibrary.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
+using Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.Services.Pdf;
 using Api.SharedKernel.Application.Interfaces;
@@ -69,18 +70,26 @@ internal class GetUserLibraryQueryHandler : IQueryHandler<GetUserLibraryQuery, P
         //
         // PDF -> SharedGame migration: pdf_documents.GameId removed. PDFs now reference
         // SharedGames.Id directly via pdf_documents.SharedGameId.
+        //
+        // #5267: a PDF is indexed when its index is searchable (LibraryKbIndex, shared with the
+        // hasKb filter of the repository, #4227), not when its processing state says Ready.
+        var indexedPdfIds = LibraryKbIndex.IndexedPdfIds(_dbContext);
         var pdfDocumentsRaw = await _dbContext.PdfDocuments
             .Where(p => p.SharedGameId.HasValue && sharedGameIds.Contains(p.SharedGameId.Value))
-            .Select(p => new { p.SharedGameId, p.PrivateGameId, p.ProcessingState })
+            .Select(p => new
+            {
+                p.SharedGameId,
+                p.PrivateGameId,
+                p.ProcessingState,
+                IsIndexed = indexedPdfIds.Contains(p.Id),
+            })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         // ProcessingState is stored as the enum member name (e.g., "Ready", "Failed")
         // because PdfDocumentEntity.ProcessingState is a string property (HasConversion<string>()).
-        // Which states count as completed lives in LibraryKbStates, shared with the hasKb filter
-        // of the repository (#4227).
-        static bool IsCompleted(string? state) => LibraryKbStates.IsCompleted(state);
-
+        // It tells whether a PDF is still in the pipeline: a reindex keeps the index and is in
+        // progress, so the same PDF counts as indexed and as processing.
         static bool IsFailed(string? state) =>
             string.Equals(state, nameof(PdfProcessingState.Failed), StringComparison.OrdinalIgnoreCase);
 
@@ -94,8 +103,8 @@ internal class GetUserLibraryQueryHandler : IQueryHandler<GetUserLibraryQuery, P
                 g => new
                 {
                     KbCardCount = g.Count(),
-                    KbIndexedCount = g.Count(p => IsCompleted(p.ProcessingState)),
-                    KbProcessingCount = g.Count(p => !IsCompleted(p.ProcessingState) && !IsFailed(p.ProcessingState)),
+                    KbIndexedCount = g.Count(p => p.IsIndexed),
+                    KbProcessingCount = g.Count(p => !LibraryKbStates.IsFinished(p.ProcessingState) && !IsFailed(p.ProcessingState)),
                 });
 
         // Batch load: Get all SharedGames in a single query (prevents N+1).

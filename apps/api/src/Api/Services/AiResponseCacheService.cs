@@ -20,9 +20,20 @@ namespace Api.Services;
 /// <c>GetOrCreateAsync</c> whose factory returned null, and HybridCache stores that null (on L1, and on
 /// L2 where Redis is on): the write after it was another <c>GetOrCreateAsync</c>, found the null and never
 /// ran, so no answer was ever served. Now the read cannot write and the write replaces any value. The
-/// whole service is behind <see cref="AiResponseCacheOptions.Enabled"/>, off by default. Invalidation
-/// still goes through <see cref="IHybridCacheService"/>, whose tag removal also reaches the entries
-/// written here (#4561).
+/// whole service is behind <see cref="AiResponseCacheOptions.Enabled"/>, off by default.
+/// <para>
+/// Reads pass the key's tags too, not only writes. A value found on L2 is copied into this replica's
+/// L1, and without tags that copy could not be removed by tag: an invalidation would leave it served
+/// until it expired. With an asynchronous L2 (Redis), HybridCache 10.0.0 also rejects an entry carrying
+/// tags it was not told about ("ParseFault"), and the read turns into a miss.
+/// </para>
+/// <para>
+/// Invalidation goes through <see cref="IHybridCacheService.RemoveByTagAsync"/>, whose native removal
+/// (#4561) reaches these entries on this replica's L1 and on L2. Another replica's L1 copy needs
+/// <c>RemoveByTagAcrossReplicasAsync</c>, one of the conditions for turning the cache on (#5270).
+/// <see cref="InvalidateEndpointAsync"/> reaches none of them: the wrapper's
+/// <c>RemoveByTagsAsync</c> only removes the keys it tracks itself, and nothing in production calls it.
+/// </para>
 /// </remarks>
 internal class AiResponseCacheService : IAiResponseCacheService
 {
@@ -70,43 +81,45 @@ internal class AiResponseCacheService : IAiResponseCacheService
         try
         {
             // HybridCache has no plain Get: GetOrCreateAsync with DisableUnderlyingData never calls the
-            // factory and never writes, so a miss leaves the key free for SetAsync.
+            // factory and never writes, so a miss leaves the key free for SetAsync. The tags are the
+            // write's: they go with the copy HybridCache makes into L1 from L2 (see the class remarks).
             var result = await _hybridCache.GetOrCreateAsync<T?>(
                 cacheKey,
                 static _ => ValueTask.FromResult<T?>(null),
                 ReadOnly,
-                cancellationToken: ct
+                ExtractTagsFromCacheKey(cacheKey),
+                ct
             ).ConfigureAwait(false);
 
             if (result == null)
             {
-                _logger.LogDebug("Cache miss for key: {CacheKey}", cacheKey);
+                _logger.LogDebug("Cache miss for key: {CacheKey}", LogSanitizer.Sanitize(cacheKey));
             }
             else
             {
-                _logger.LogInformation("Cache hit for key: {CacheKey}", cacheKey);
+                _logger.LogInformation("Cache hit for key: {CacheKey}", LogSanitizer.Sanitize(cacheKey));
             }
 
             return result;
         }
         catch (RedisConnectionException ex)
         {
-            _logger.LogWarning(ex, "Redis connection failed for key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "Redis connection failed for key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
             return null; // Fail-open: cache miss
         }
         catch (RedisTimeoutException ex)
         {
-            _logger.LogWarning(ex, "Redis timeout for key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "Redis timeout for key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
             return null;
         }
         catch (JsonException ex)
         {
-            _logger.LogWarning(ex, "JSON deserialization error for key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "JSON deserialization error for key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
             return null;
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning(ex, "Invalid cache operation for key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "Invalid cache operation for key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
             return null;
         }
     }
@@ -139,24 +152,24 @@ internal class AiResponseCacheService : IAiResponseCacheService
             ).ConfigureAwait(false);
 
             _logger.LogInformation("Cached response for key: {CacheKey} with tags: {Tags} (TTL: {TTL}s)",
-                cacheKey, tags != null ? string.Join(", ", tags) : "none", ttlSeconds);
+                LogSanitizer.Sanitize(cacheKey), tags != null ? string.Join(", ", tags) : "none", ttlSeconds);
         }
         catch (RedisConnectionException ex)
         {
-            _logger.LogWarning(ex, "Redis connection failed setting key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "Redis connection failed setting key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
             // Fail-open: cache write failure is non-critical
         }
         catch (RedisTimeoutException ex)
         {
-            _logger.LogWarning(ex, "Redis timeout setting key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "Redis timeout setting key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
         }
         catch (JsonException ex)
         {
-            _logger.LogWarning(ex, "JSON serialization error for key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "JSON serialization error for key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogWarning(ex, "Invalid cache operation for key {CacheKey}. Proceeding without cache.", cacheKey);
+            _logger.LogWarning(ex, "Invalid cache operation for key {CacheKey}. Proceeding without cache.", LogSanitizer.Sanitize(cacheKey));
         }
     }
 

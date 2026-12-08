@@ -54,11 +54,14 @@ public sealed class AiResponseCacheServiceHybridCacheTests
     {
         // Staging and production run with Redis as L2: there the null of a miss lived for a day and was
         // shared by every replica. This also round-trips a real QaResponse through the L2 serializer,
-        // which nothing had ever done: only the null had reached Redis.
+        // which nothing had ever done: only the null had reached Redis. The L2 answers asynchronously,
+        // as Redis does: with a read that does not pass the tags, HybridCache rejects the entry
+        // ("ParseFault") and replica B misses.
         var l2 = new SharedDistributedCache();
         var replicaA = Service(NewHybridCache(l2), enabled: true);
         var replicaB = Service(NewHybridCache(l2), enabled: true);
-        var key = replicaA.GenerateQaCacheKey(Guid.NewGuid().ToString(), "how many cards?");
+        var gameId = Guid.NewGuid().ToString();
+        var key = replicaA.GenerateQaCacheKey(gameId, "how many cards?");
 
         (await replicaA.GetAsync<QaResponse>(key, Ct)).Should().BeNull();
         l2.Keys.Should().NotContain(k => k.Contains(key, StringComparison.Ordinal), "a miss must not write anything");
@@ -67,6 +70,11 @@ public sealed class AiResponseCacheServiceHybridCacheTests
         l2.Keys.Should().Contain(k => k.Contains(key, StringComparison.Ordinal));
 
         (await replicaB.GetAsync<QaResponse>(key, Ct)).Should().BeEquivalentTo(Answer);
+
+        // Replica B now holds a copy in its L1. The copy carries the tags, so B's invalidation of the
+        // game removes it instead of serving it until it expires.
+        await replicaB.InvalidateGameAsync(gameId, Ct);
+        (await replicaB.GetAsync<QaResponse>(key, Ct)).Should().BeNull("the L1 copy is invalidated by tag");
     }
 
     [Fact]
@@ -160,7 +168,11 @@ public sealed class AiResponseCacheServiceHybridCacheTests
 
         public byte[]? Get(string key) => _entries.TryGetValue(key, out var value) ? value : null;
 
-        public Task<byte[]?> GetAsync(string key, CancellationToken token = default) => Task.FromResult(Get(key));
+        public async Task<byte[]?> GetAsync(string key, CancellationToken token = default)
+        {
+            await Task.Delay(1, token); // Redis answers asynchronously; a synchronous fake hid a defect
+            return Get(key);
+        }
 
         public void Refresh(string key)
         {
@@ -178,10 +190,10 @@ public sealed class AiResponseCacheServiceHybridCacheTests
 
         public void Set(string key, byte[] value, DistributedCacheEntryOptions options) => _entries[key] = value;
 
-        public Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
+        public async Task SetAsync(string key, byte[] value, DistributedCacheEntryOptions options, CancellationToken token = default)
         {
+            await Task.Delay(1, token);
             Set(key, value, options);
-            return Task.CompletedTask;
         }
     }
 }

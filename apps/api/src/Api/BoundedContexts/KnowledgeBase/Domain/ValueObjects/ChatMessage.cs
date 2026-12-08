@@ -1,4 +1,5 @@
 using System.Globalization;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.Exceptions;
 
 namespace Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
@@ -102,6 +103,33 @@ internal sealed class ChatMessage
         var trimmed = newContent.Trim();
         if (trimmed.Length > MaxUserContentLength)
             throw new ValidationException(TooLongMessage(MaxUserContentLength));
+
+        Content = trimmed;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// #5231: replaces the text of an answer of the assistant with the whole text after «Continua». Unlike
+    /// <see cref="UpdateContent"/>, the edit of a question, it keeps every message after this one. Replacing with the
+    /// same text again changes nothing, so a retried request does not double the continuation.
+    /// </summary>
+    public void ReplaceAnswer(string content)
+    {
+        if (!IsAssistantMessage)
+            throw new ConflictException("Only an answer of the assistant can be replaced");
+
+        if (IsDeleted)
+            throw new ConflictException("A deleted answer cannot be replaced");
+
+        if (IsInvalidated)
+            throw new ConflictException("An invalidated answer cannot be replaced");
+
+        if (string.IsNullOrWhiteSpace(content))
+            throw new ValidationException("Message content cannot be empty");
+
+        var trimmed = content.Trim();
+        if (trimmed.Length > MaxAssistantContentLength)
+            throw new ValidationException(TooLongMessage(MaxAssistantContentLength));
 
         Content = trimmed;
         UpdatedAt = DateTime.UtcNow;

@@ -48,7 +48,11 @@ import { ChatThreadHeader } from './ChatThreadHeader';
 import { withoutReplacedLine } from './continuationReplace';
 import { DebugStepCard } from './DebugStepCard';
 import { DebugSummaryBar } from './DebugSummaryBar';
-import { persistAssistantAnswer } from './persistAssistantAnswer';
+import {
+  CONTINUATION_NOT_SAVED_MESSAGE,
+  persistAssistantAnswer,
+  persistContinuedAnswer,
+} from './persistAssistantAnswer';
 import {
   CONTINUATION_INVALID,
   QA_CONTINUATION_FAILED_MESSAGE,
@@ -350,6 +354,9 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
           );
           if (!target || !thread?.gameId) return;
           let appendedContent = target.content;
+          // #5231: the text the bubble shows, which is what gets saved. A line replaced by #5247 leaves the
+          // bubble only with the token that follows it, so `appendedContent` alone can be ahead of the screen.
+          let shown = target.content;
 
           for await (const event of qaStream(
             // #4998: the server reads the thread's intent and history from chatId, as for a question.
@@ -363,6 +370,7 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
                   : ((event.data as { token?: string })?.token ?? '');
               if (token) {
                 appendedContent += token;
+                shown = appendedContent;
                 patchMessageById(target.id, {
                   content: appendedContent,
                   continuationToken: undefined,
@@ -400,6 +408,16 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
           // #5247: a continuation that ended has spent its token, even without a token of text: the server
           // holds what only repeats the line on screen. «Continua» would only be refused.
           patchMessageById(target.id, { continuationToken: undefined });
+          // #5231: the thread gets the whole answer on screen, in the same message. Only a continuation that
+          // ended is saved, as for the answer itself: one the server interrupted left above, and one the user
+          // stopped throws out of the loop. If the thread does not take it, the text stays and the banner says so.
+          if (shown !== target.content) {
+            const saved = await persistContinuedAnswer(threadId, target.id, shown);
+            // The page does not remount the view: a save still retrying after the user moved to another
+            // thread must not put its notice there.
+            if (!saved && shownThreadIdRef.current === threadId)
+              setError(CONTINUATION_NOT_SAVED_MESSAGE);
+          }
         } catch (err) {
           // #4388: «Continua» apre una seconda risposta sulla stessa rotta: con due già aperte il
           // backend la rifiuta con 429, e la chat dice di aspettare. #4389: ogni altro fallimento

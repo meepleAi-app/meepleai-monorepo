@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { api } from '@/lib/api';
 
 /** La risposta completa di un turno di QA, così come va salvata nel thread. */
@@ -32,4 +34,34 @@ export async function persistAssistantAnswer(
   });
 
   return saved?.messages?.filter(m => m.role === 'assistant').at(-1)?.backendMessageId ?? null;
+}
+
+/** #5231: la coda dell'avviso quando il seguito di «Continua» è a schermo ma il thread non l'ha accettato. */
+export const CONTINUATION_NOT_SAVED_MESSAGE =
+  'Il seguito della risposta non è stato salvato nella conversazione: ricaricando la pagina ci sarà solo la prima parte.';
+
+/** L'id di una risposta salvata è quello del backend, un UUID; quello provvisorio della bolla no. */
+const SavedMessageId = z.string().uuid();
+
+/**
+ * Salva nel thread la risposta dopo «Continua» (#5231): il testo intero a schermo, nello stesso messaggio.
+ *
+ * Prima il seguito restava solo nella bolla, e ricaricando il thread c'era solo la prima metà. Si salva il testo
+ * intero, non il seguito, e con qualunque raccordo di #5247: è quello che chi legge ha davanti.
+ *
+ * Restituisce `false` se il thread non ha il seguito: la bolla non porta l'id di una risposta salvata, oppure il
+ * salvataggio è stato rifiutato. Chi chiama lo dice a schermo; il testo resta nella bolla in ogni caso.
+ */
+export async function persistContinuedAnswer(
+  threadId: string,
+  messageId: string,
+  content: string
+): Promise<boolean> {
+  if (!SavedMessageId.safeParse(messageId).success) return false;
+  try {
+    await api.chat.replaceAssistantAnswer(threadId, messageId, content);
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -146,6 +146,100 @@ public sealed class ChatThreadIntentEndpointsIntegrationTests
         messages[0].GetProperty("content").GetString().Should().Be(answer, "the answer comes back whole");
     }
 
+    private async Task<List<JsonElement>> ReadMessagesAsync(Guid threadId)
+    {
+        var read = await _client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, $"/api/v1/chat-threads/{threadId}", _token));
+        read.StatusCode.Should().Be(HttpStatusCode.OK, await read.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await read.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("messages").EnumerateArray().Select(m => m.Clone()).ToList();
+    }
+
+    /// <summary>
+    /// #5231: a question, its answer cut for length, then a later turn. Returns the thread and the id of the cut answer.
+    /// </summary>
+    private async Task<(Guid ThreadId, Guid AnswerId)> CreateThreadWithACutAnswerAsync(string cut)
+    {
+        var threadId = await CreateThreadAsync(agentType: null);
+        var url = $"/api/v1/chat-threads/{threadId}/messages";
+        foreach (var (content, role) in new[] { ("Come si conta il punteggio?", "user"), (cut, "assistant"), ("E alla fine?", "user"), ("Vince chi ha più punti.", "assistant") })
+        {
+            var added = await SendAsync(HttpMethod.Post, url, new { content, role });
+            added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+        }
+
+        var messages = await ReadMessagesAsync(threadId);
+        return (threadId, messages[1].GetProperty("id").GetGuid());
+    }
+
+    /// <summary>
+    /// #5231: the text of «Continua» was never saved, and reloading the thread gave back only the first half. The UI
+    /// now sends the whole answer on screen to this route, which replaces the answer in the same message. It lives
+    /// here because this class already creates threads through the endpoint.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5231")]
+    public async Task ReplaceAnswer_SavesTheWholeText_InTheSameMessage_AndARetryDoesNotDoubleIt()
+    {
+        const string cut = "Punteggio finale:\n- **10 punti";
+        const string whole = "Punteggio finale:\n- **10 punti** per ogni colore completo.";
+        var (threadId, answerId) = await CreateThreadWithACutAnswerAsync(cut);
+        var url = $"/api/v1/chat-threads/{threadId}/messages/{answerId}/answer";
+
+        var first = await SendAsync(HttpMethod.Put, url, new { content = whole });
+        first.StatusCode.Should().Be(HttpStatusCode.NoContent, await first.Content.ReadAsStringAsync());
+        var retried = await SendAsync(HttpMethod.Put, url, new { content = whole });
+        retried.StatusCode.Should().Be(HttpStatusCode.NoContent, await retried.Content.ReadAsStringAsync());
+
+        // Read back through the route: the thread is rebuilt from the database.
+        var messages = await ReadMessagesAsync(threadId);
+        messages.Should().HaveCount(4, "the answer is replaced, not added");
+        messages[1].GetProperty("id").GetGuid().Should().Be(answerId, "the feedback on the answer starts from its id");
+        messages[1].GetProperty("sequenceNumber").GetInt32().Should().Be(1);
+        messages[1].GetProperty("content").GetString().Should().Be(whole, "the retry does not double the continuation");
+        messages[3].GetProperty("isInvalidated").GetBoolean().Should().BeFalse("a continuation is not the edit of a question");
+        messages[3].GetProperty("content").GetString().Should().Be("Vince chi ha più punti.");
+    }
+
+    [Fact]
+    [Trait("Issue", "5231")]
+    public async Task ReplaceAnswer_IsRefused_ForAnotherUser_AQuestion_AMissingMessage_AndATooLongText()
+    {
+        const string cut = "Punteggio finale:\n- **10 punti";
+        var (threadId, answerId) = await CreateThreadWithACutAnswerAsync(cut);
+        var answerUrl = $"/api/v1/chat-threads/{threadId}/messages/{answerId}/answer";
+        var questionId = (await ReadMessagesAsync(threadId))[0].GetProperty("id").GetGuid();
+
+        string otherToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            (_, otherToken) = await TestSessionHelper.CreateUserSessionAsync(db);
+        }
+
+        var ofAnotherUser = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Put, answerUrl, otherToken, new { content = "altro" }));
+        ofAnotherUser.StatusCode.Should().Be(HttpStatusCode.Forbidden, await ofAnotherUser.Content.ReadAsStringAsync());
+
+        var ofAQuestion = await SendAsync(HttpMethod.Put, $"/api/v1/chat-threads/{threadId}/messages/{questionId}/answer", new { content = "altro" });
+        ofAQuestion.StatusCode.Should().Be(HttpStatusCode.Conflict, await ofAQuestion.Content.ReadAsStringAsync());
+
+        var missing = await SendAsync(HttpMethod.Put, $"/api/v1/chat-threads/{threadId}/messages/{Guid.NewGuid()}/answer", new { content = "altro" });
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound, await missing.Content.ReadAsStringAsync());
+
+        var missingThread = await SendAsync(HttpMethod.Put, $"/api/v1/chat-threads/{Guid.NewGuid()}/messages/{answerId}/answer", new { content = "altro" });
+        missingThread.StatusCode.Should().Be(HttpStatusCode.NotFound, await missingThread.Content.ReadAsStringAsync());
+
+        var tooLong = await SendAsync(HttpMethod.Put, answerUrl, new { content = new string('r', 32_001) });
+        tooLong.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await tooLong.Content.ReadAsStringAsync());
+
+        var empty = await SendAsync(HttpMethod.Put, answerUrl, new { content = "  " });
+        empty.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await empty.Content.ReadAsStringAsync());
+
+        var messages = await ReadMessagesAsync(threadId);
+        messages[0].GetProperty("content").GetString().Should().Be("Come si conta il punteggio?");
+        messages[1].GetProperty("content").GetString().Should().Be(cut, "a refused request leaves the answer as it was");
+    }
+
     private async Task<int> ThreadCountAsync()
     {
         using var scope = _factory.Services.CreateScope();

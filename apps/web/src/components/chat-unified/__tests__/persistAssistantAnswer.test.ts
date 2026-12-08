@@ -4,12 +4,13 @@
 
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { persistAssistantAnswer } from '../persistAssistantAnswer';
+import { persistAssistantAnswer, persistContinuedAnswer } from '../persistAssistantAnswer';
 
 vi.mock('@/lib/api', () => ({
   api: {
     chat: {
       addMessage: vi.fn(),
+      replaceAssistantAnswer: vi.fn(),
     },
   },
 }));
@@ -82,5 +83,47 @@ describe('persistAssistantAnswer (#4838)', () => {
     (await addMessage()).mockRejectedValue(new Error('network down'));
 
     await expect(persistAssistantAnswer('thread-1', ANSWER)).rejects.toThrow('network down');
+  });
+});
+
+describe('persistContinuedAnswer (#5231)', () => {
+  const SAVED_ID = '00000000-0000-4000-8000-000000000001';
+
+  async function replaceAssistantAnswer(): Promise<Mock> {
+    const { api } = await import('@/lib/api');
+    return api.chat.replaceAssistantAnswer as Mock;
+  }
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    (await replaceAssistantAnswer()).mockResolvedValue(undefined);
+  });
+
+  it('saves the whole answer in the message the answer was saved as, and says it did', async () => {
+    await expect(
+      persistContinuedAnswer('thread-1', SAVED_ID, 'Cinque carte, poi una.')
+    ).resolves.toBe(true);
+
+    expect(await replaceAssistantAnswer()).toHaveBeenCalledWith(
+      'thread-1',
+      SAVED_ID,
+      'Cinque carte, poi una.'
+    );
+  });
+
+  it('with the provisional id of the bubble saves nothing: no message of the thread has it', async () => {
+    await expect(
+      persistContinuedAnswer('thread-1', 'assistant-1733650000000', 'Cinque carte, poi una.')
+    ).resolves.toBe(false);
+
+    expect(await replaceAssistantAnswer()).not.toHaveBeenCalled();
+  });
+
+  it('says it did not save when the thread refuses the request', async () => {
+    (await replaceAssistantAnswer()).mockRejectedValue(new Error('HTTP 503'));
+
+    await expect(
+      persistContinuedAnswer('thread-1', SAVED_ID, 'Cinque carte, poi una.')
+    ).resolves.toBe(false);
   });
 });

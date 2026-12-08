@@ -5,7 +5,11 @@
 
 ## Contesto
 
-La route `apps/web/src/app/(public)/pricing/page.tsx` esiste con 3 tier (Free/Pro/Team) ma è una pagina minimale costruita inline (HeroGradient + grid di `PricingCard` primitives). Manca un mockup canonico in `admin-mockups/design_files/` che la componga in un funnel d'acquisizione coerente — gap segnalato in [`docs/for-developers/audits/2026-05-12-mockup-gaps.md`](../../docs/for-developers/audits/2026-05-12-mockup-gaps.md) §5 e confermato in [`docs/for-developers/audits/2026-05-22-mockup-gaps.md`](../../docs/for-developers/audits/2026-05-22-mockup-gaps.md).
+La route `apps/web/src/app/(public)/pricing/page.tsx` esiste con 2 piani (Free e Premium) ma è una pagina minimale costruita inline (HeroGradient + grid di `PricingCard` primitives).
+
+> **Allineato il 2026-12-08 alla pagina di #4387, #5232 e #5233.** I limiti dei piani non si scrivono a mano: la pagina li legge da `GET /api/v1/tiers`. La card Team non c'è più, perché il backend non ha quel piano (#5232). Il piano a pagamento non si può scegliere, perché non esiste un pagamento: la sua CTA è «Presto disponibile», un pulsante disabilitato (#5233). Le versioni precedenti di questo brief elencavano «2 giochi salvati · 10 chat al mese», una CTA verso `/register?plan=pro` e un piano Team: non riprenderle.
+
+Manca un mockup canonico in `admin-mockups/design_files/` che la componga in un funnel d'acquisizione coerente — gap segnalato in [`docs/for-developers/audits/2026-05-12-mockup-gaps.md`](../../docs/for-developers/audits/2026-05-12-mockup-gaps.md) §5 e confermato in [`docs/for-developers/audits/2026-05-22-mockup-gaps.md`](../../docs/for-developers/audits/2026-05-22-mockup-gaps.md).
 
 Issue tracking: **#1739** (P2 — Design v1 · B12).
 
@@ -21,33 +25,30 @@ Questo brief produce il mockup definitivo per `/pricing`, allineando l'attuale p
   - `admin-mockups/design_files/02-desktop-patterns.html` — pattern hero gradient + grid
   - `admin-mockups/design_files/05-dark-mode.html` — light/dark verification surface
 - **Codebase**:
-  - `apps/web/src/app/(public)/pricing/page.tsx` — current implementation (3 tier già definiti, vedi tabella sotto)
-  - `apps/web/src/components/ui/pricing-card/pricing-card.tsx` — primitive `PricingCard` esistente con prop `highlighted` per il tier raccomandato
+  - `apps/web/src/app/(public)/pricing/page.tsx` (guscio server) e `page-client.tsx` (corpo) — current implementation (2 piani, vedi tabella sotto)
+  - `apps/web/src/components/ui/pricing-card/pricing-card.tsx` — primitive `PricingCard` esistente con prop `highlighted` per il piano raccomandato e `cta.disabled` per una CTA non cliccabile
   - `apps/web/src/components/ui/hero-gradient.tsx` — primitive Hero
-  - `apps/web/src/app/(public)/contact/page.tsx` — pagina target del CTA Team `/contact`
 
 ## Audience
 
 - **Visitatori non-loggati** (primary): landing pubblica linkata da homepage / footer / nav
 - **Free user in upgrade-intent** (secondary): user loggati che cliccano upsell banner / quota-exceeded modal
 
-Mobile-first obbligatorio: la pagina deve essere completa in 375px (single column), responsive a 768px (2 col) e 1280px+ (3 col cards lato a lato).
+Mobile-first obbligatorio: la pagina deve essere completa in 375px (single column) e responsive da 768px in su (2 col, le due card lato a lato).
 
-## Tier model (locked, 2026-05-31)
+## Piani (aggiornato 2026-12-08)
 
-I tier sono già implementati in code e validati. **NON inventare nuovi tier o prezzi** senza esplicita richiesta utente.
+I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezzi o limiti** senza esplicita richiesta utente.
 
-| Tier | Prezzo | Highlight | CTA target | Audience |
+| Piano | Prezzo | Highlight | CTA | Audience |
 |---|---|---|---|---|
-| Free | €0 | no | `/register` | Esploratori, casual gamer |
-| Pro | €9/mese | **sì** (`highlighted: true`) | `/register?plan=pro` | Boardgamer serio, gioca spesso |
-| Team | €29/mese | no | `/contact` (sales) | Boardgame café, club, gruppi organizzati |
+| Free | €0 | no | «Inizia gratis» → `/register` | Esploratori, casual gamer |
+| Premium (nome dal `DisplayName` del piano) | €9/mese | **sì** (`highlighted: true`) | «Presto disponibile», pulsante disabilitato: nessuno può pagare (#5233) | Boardgamer serio, gioca spesso |
 
-**Feature breakdown per tier** (vedi `apps/web/src/app/(public)/pricing/page.tsx:18-61` per la lista canonica):
+**Cosa mostra ogni card** (la lista canonica è `PLANS` in `apps/web/src/app/(public)/pricing/page-client.tsx`):
 
-- **Free**: 2 giochi salvati · 10 chat al mese · session mode base · accesso community catalog · support community
-- **Pro**: giochi illimitati · chat illimitate · RAG hybrid search · multi-agent completo · game nights & diary · priority support
-- **Team**: 5 account inclusi · KB condivisa team · admin panel · game nights multi-account · dedicated support · early access funzionalità
+- **Limiti, letti da `GET /api/v1/tiers`:** domande al giorno, giochi in libreria, giochi privati. Un limite `null` si scrive «… senza limite». Nel mockup usa dei segnaposto (`N domande al giorno`), non numeri: i numeri li decide l'admin da `/admin/config/tiers`.
+- **Voci qualitative, scritte nella pagina:** Free «Session mode base · Accesso community catalog · Support community»; Premium «RAG hybrid search · Multi-agent completo · Game nights & diary · Priority support». Queste voci sono in discussione in #5268, perché nessun piano le applica: non aggiungerne altre.
 
 ## Schermate da produrre (4 totali)
 
@@ -61,30 +62,27 @@ I tier sono già implementati in code e validati. **NON inventare nuovi tier o p
 
 1. **HeroGradient**:
    - Title: `Semplice, trasparente, [board-game friendly]` — l'ultimo span con `color: hsl(var(--c-game))` (entity orange) come in current page.tsx
-   - Subtitle: `Nessun contratto. Cancella quando vuoi. Il piano Free rimane gratuito per sempre.`
+   - Subtitle: `Nessun contratto. Il piano Free rimane gratuito per sempre.` («Cancella quando vuoi» è stato tolto: nessun meccanismo lo applica, #5233)
    - No CTA inline (la grid sotto serve quel ruolo)
 
-2. **Pricing cards grid** (3 col on desktop, grid-cols-3 gap-6):
-   - 3 `PricingCard` per i tier (Free / Pro / Team)
-   - Pro highlighted: border `--c-kb` 2px + badge "Più scelto" / "Raccomandato" sopra il prezzo
-   - Each card: tier name (h3, font weight 600) + prezzo (display large, h1 size) + descrizione 1-line + checklist features (6 max) + CTA button full-width
+2. **Pricing cards grid** (2 col on desktop, grid-cols-2 gap-6):
+   - 2 `PricingCard`, Free e Premium
+   - Premium highlighted: border `--c-kb` 2px + badge "Più scelto" / "Raccomandato" sopra il prezzo
+   - Each card: nome del piano (h3, font weight 600) + prezzo (display large, h1 size) + descrizione 1-line + checklist (le tre righe dei limiti, poi le voci qualitative) + CTA button full-width
+   - La CTA di Premium è disabilitata («Presto disponibile»): disegna lo stato disabilitato, leggibile
 
 3. **Feature comparison matrix** (nuova sezione, opzionale ma richiesta in #1739):
-   - Table responsive 4-col (Feature label · Free · Pro · Team) con check/cross icons coerenti
-   - Coperture: limiti giochi, limite chat, hybrid search, multi-agent, game nights, KB condivisa, admin panel, priority support, dedicated support
+   - Table responsive 3-col (Feature label · Free · Premium) con check/cross icons coerenti
+   - Coperture: solo ciò che i piani applicano davvero, cioè i limiti letti dalla rotta. Le voci qualitative aspettano #5268
    - Visivo: header sticky, rows alternate background `--bg-card-subtle`, cell `--c-success` green check / `--c-muted` cross
    - Mobile: collapse a horizontal scroll OR accordion per-tier (designer choice — documenta nel mockup)
 
 4. **FAQ commerciale** (5-7 domande chiave):
    - Pattern accordion (FAQ already in design system via `Accordion` primitive — check `admin-mockups/design_files/01-screens.html`)
-   - Domande candidate (Q proposte; designer può ricambiare il wording):
-     - "Posso cambiare piano in qualsiasi momento?"
-     - "Cosa succede al mio Free piano dopo i limiti mensili?"
-     - "Il pagamento è ricorrente automatico?"
-     - "C'è un rimborso se cancello?"
-     - "Cosa include il Team piano per gli account aggiuntivi?"
-     - "Posso usare MeepleAI per il mio boardgame café commercialmente?"
-     - "Quali metodi di pagamento accettate?" (Stripe / PayPal / SEPA — verificare con product)
+   - Domande candidate (Q proposte; designer può ricambiare il wording). Solo domande con una risposta vera oggi: nessun pagamento, rimborso, disdetta o cambio di piano esiste ancora (#5233), quindi non vanno chieste.
+     - "MeepleAI è gratuito?" (la stessa risposta della FAQ `q13`: gratuito durante l'alpha; piani e limiti su `/pricing`, #5249)
+     - "Cosa succede quando finisco le domande di oggi?" (il conteggio riparte a mezzanotte UTC)
+     - "Quando si potrà scegliere Premium?" (la risposta onesta oggi è «non ha ancora una data»)
 
 5. **Footer CTA block**:
    - Banner full-width con `--bg-gradient-game-soft` o coerente con hero
@@ -95,7 +93,7 @@ I tier sono già implementati in code e validati. **NON inventare nuovi tier o p
 
 Stesso layout di S1 con `data-theme="dark"` applicato. Verifica:
 - HeroGradient: gradient deve mantenere leggibilità (no contrast loss sull'header text)
-- Cards Pro highlighted: il border `--c-kb` resta visibile
+- Card Premium highlighted: il border `--c-kb` resta visibile; la CTA disabilitata resta leggibile
 - Tabella comparativa: alternate row background non rompe contrast WCAG AA
 - FAQ accordion: hover/expand state coerenti
 
@@ -114,16 +112,16 @@ Come S3 con `data-theme="dark"`. Verifica WCAG AA contrast su tutti gli elementi
 
 ## Stati / edge cases
 
-- **Empty state**: non applicabile (la pagina è statica pubblica)
-- **Loading state**: nessuno (no fetch backend; tier sono hardcoded in TypeScript)
-- **Error state**: nessuno
+- **Empty state**: un piano assente dalla risposta non ha una card (niente nome né numeri inventati)
+- **Loading state**: due skeleton al posto delle card, con un testo per i lettori di schermo («Carico i piani Free e a pagamento…»). Il server di norma manda già le card nell'HTML (ISR, 60 s): il caricamento si vede solo se la lettura sul server non è riuscita
+- **Error state**: un avviso («Non riesco a leggere i limiti dei piani…») al posto delle card, senza numeri
 - **Mobile menu integration**: la nav pubblica esistente (`public.html` header pattern) deve avere link "Pricing" attivo quando in questa pagina
 
 ## Componenti v2 da designare
 
 Riusa al massimo le primitive esistenti — non inventare:
 - `HeroGradient` (esistente in `apps/web/src/components/ui/hero-gradient.tsx`) — riusa as-is
-- `PricingCard` (esistente in `apps/web/src/components/ui/pricing-card/pricing-card.tsx`) — riusa as-is con prop `highlighted` per Pro
+- `PricingCard` (esistente in `apps/web/src/components/ui/pricing-card/pricing-card.tsx`) — riusa as-is con prop `highlighted` per Premium e `cta.disabled` per la sua CTA
 - `Accordion` (verificare path esatto) — per FAQ
 - `Button` (esistente, variant `primary` + `outline`) — per CTA
 
@@ -148,7 +146,7 @@ Nuove primitive da introdurre (se servono):
 - Implementazione FE (segue mockup tramite stub extraction, tracciato in separata PR)
 - Integrazione Stripe / backend billing
 - A/B test variants (singolo set canonico)
-- Tier policy decision (sono input dal team commerciale, già lockati 2026-05-31 — vedi tabella sopra)
+- Tier policy decision (sono decise nelle issue: #4387 per i limiti, #5232 per Team, #5233 per la CTA — vedi tabella sopra)
 - Annual-vs-monthly toggle (deferred a futura iterazione se richiesto)
 - Testimonial / social-proof block (deferred — non scope MVP)
 
@@ -156,14 +154,14 @@ Nuove primitive da introdurre (se servono):
 
 **DEC-1 — Mobile feature comparison strategy**: nel mockup mobile (375px), la feature matrix 4-col va presentata come:
 - **A**: Horizontal scroll della table (pattern dataset-heavy, mantiene comparativa side-by-side)
-- **B**: Accordion-per-tier (Free expandable → Pro expandable → Team expandable), feature lista per ciascuno
-- **C**: Sticky tier-tab header + content swap (3 buttons "Free | Pro | Team" → renderizza features del tier selezionato)
+- **B**: Accordion-per-tier (Free expandable → Premium expandable), feature lista per ciascuno
+- **C**: Sticky tier-tab header + content swap (2 buttons "Free | Premium" → renderizza features del piano selezionato)
 
 **Recommended**: **B** (accordion-per-tier) — più tap-friendly, sicuro su small screens, no horizontal scroll che è anti-pattern mobile per content commerciale.
 
 **DEC-2 — FAQ count + ordinamento**: 5 o 7 domande?
 
-**Recommended**: **5** (less is more per landing commerciale). Le 5 più impattanti per conversione: cambio piano, limiti free, rimborso, Team account aggiuntivi, metodi pagamento. Le altre 2 (commercial cafe + ricorrenza auto) → spostare nella FAQ generale del footer.
+**Recommended**: **3**, quelle sopra. Cambio piano, rimborso, account aggiuntivi e metodi di pagamento non hanno oggi una risposta vera (#5232, #5233): tornano quando ci sarà un pagamento.
 
 **DEC-3 — Tier badge wording**: "Più scelto" / "Raccomandato" / "Best value"?
 

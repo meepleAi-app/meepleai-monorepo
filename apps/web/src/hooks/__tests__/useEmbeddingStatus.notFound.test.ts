@@ -99,6 +99,17 @@ describe('useEmbeddingStatus — stato non trovato e cambio di gioco (#5248)', (
     expect(result.current.error).toBeNull();
   });
 
+  it('a 404 after a status in progress drops that status: it no longer describes the game', async () => {
+    const status = await getEmbeddingStatus();
+    status.mockResolvedValueOnce({ ...COMPLETED, status: 'Embedding', progress: 50 });
+    status.mockRejectedValue(notFound());
+
+    const { result } = renderHook(() => useEmbeddingStatus('nanolith', { pollingInterval: 50 }));
+
+    await waitFor(() => expect(result.current.isNotFound).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
   it('another game starts again from «not read»', async () => {
     const status = await getEmbeddingStatus();
     status.mockRejectedValueOnce(notFound());

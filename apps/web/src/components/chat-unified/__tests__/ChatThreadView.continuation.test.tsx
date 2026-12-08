@@ -12,6 +12,7 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { ChatThreadView } from '../ChatThreadView';
+import { CONTINUATION_NOT_SAVED_MESSAGE } from '../persistAssistantAnswer';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
@@ -22,6 +23,7 @@ vi.mock('@/lib/api', () => ({
     chat: {
       getThreadById: vi.fn(),
       addMessage: vi.fn(),
+      replaceAssistantAnswer: vi.fn(),
       updateThreadTitle: vi.fn(),
       deleteThread: vi.fn(),
       switchThreadAgent: vi.fn(),
@@ -121,6 +123,12 @@ vi.mock('@/lib/api/clients/chatClient', () => ({
   },
 }));
 
+/** #5231: gli id che il backend dà alle risposte salvate, uno per salvataggio, nell'ordine. */
+const saved = vi.hoisted(() => ({ count: 0 }));
+function savedId(n: number): string {
+  return `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+}
+
 const thread = {
   id: 'thread-1',
   title: 'Catan',
@@ -155,7 +163,19 @@ async function setUpThread() {
   const { api } = await import('@/lib/api');
   (api.chat.getThreadById as Mock).mockResolvedValue(thread);
   (api.games.getById as Mock).mockResolvedValue({ id: 'game-1', title: 'Catan' });
-  (api.chat.addMessage as Mock).mockResolvedValue(thread);
+  // Come il backend: la risposta salvata torna nel thread con il suo id, che la bolla prende (#4168, #5231).
+  saved.count = 0;
+  (api.chat.addMessage as Mock).mockImplementation(
+    async (_threadId: string, request: { role: string }) => {
+      if (request.role !== 'assistant') return thread;
+      saved.count += 1;
+      return {
+        ...thread,
+        messages: [{ role: 'assistant', backendMessageId: savedId(saved.count) }],
+      };
+    }
+  );
+  (api.chat.replaceAssistantAnswer as Mock).mockResolvedValue(undefined);
 }
 
 describe('ChatThreadView — «Continua» resta sul thread (#4998)', () => {
@@ -559,5 +579,114 @@ describe('ChatThreadView — il seguito di «Continua» si raccorda (#5247)', ()
 
     await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
     expect(screen.getByTestId('message-assistant')).toHaveTextContent('10 punti');
+  });
+});
+
+/**
+ * #5231 — il testo di «Continua» si salva nel thread.
+ *
+ * Prima il seguito restava solo nella bolla: ricaricando il thread c'era solo la prima metà. Ora, finita la
+ * continuazione, la vista manda al thread il testo intero a schermo, nello stesso messaggio della risposta.
+ */
+describe('ChatThreadView — il seguito di «Continua» si salva nel thread (#5231)', () => {
+  beforeEach(setUpThread);
+
+  async function askAnswerCutAt(user: ReturnType<typeof userEvent.setup>, partial: string[]) {
+    qa.script = [
+      ...partial.map(token => ({ type: qa.EVENT.TOKEN, data: { token } })),
+      { type: qa.EVENT.CONTINUATION_AVAILABLE, data: { continuationToken: 'tok-1' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: partial.join(''), snippets: [] } },
+    ];
+    render(<ChatThreadView threadId="thread-1" />);
+    await waitFor(() => expect(screen.getByTestId('message-input')).toBeInTheDocument());
+    await user.type(screen.getByTestId('message-input'), 'Quante carte si pescano?');
+    await user.click(screen.getByTestId('send-btn'));
+    return screen.findByTestId('continue-button');
+  }
+
+  async function replaceOf() {
+    const { api } = await import('@/lib/api');
+    return api.chat.replaceAssistantAnswer as Mock;
+  }
+
+  it('a completed continuation saves the whole answer on screen, in the message of the answer', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+
+    qa.script = [
+      { type: qa.EVENT.TOKEN, data: { token: ' due' } },
+      { type: qa.EVENT.TOKEN, data: { token: ' carte.' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: ' due carte.', snippets: [] } },
+    ];
+    await user.click(continueButton);
+
+    const replace = await replaceOf();
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace).toHaveBeenCalledWith('thread-1', savedId(1), 'Ogni giocatore pesca due carte.');
+    expect(screen.queryByText(CONTINUATION_NOT_SAVED_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('the text saved is the one on screen after the unfinished line is replaced (#5247)', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Punteggio finale:\n', '- **10 punti']);
+
+    qa.script = [
+      { type: qa.EVENT.CONTINUATION_REPLACE, data: { replace: '- **10 punti' } },
+      { type: qa.EVENT.TOKEN, data: { token: '- **10 punti** per ogni' } },
+      { type: qa.EVENT.TOKEN, data: { token: ' colore completo.' } },
+    ];
+    await user.click(continueButton);
+
+    const replace = await replaceOf();
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(replace).toHaveBeenCalledWith(
+      'thread-1',
+      savedId(1),
+      'Punteggio finale:\n- **10 punti** per ogni colore completo.'
+    );
+  });
+
+  it('a save that fails keeps the bubble and its text, and the banner says the continuation is not in the thread', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+    const replace = await replaceOf();
+    replace.mockRejectedValue(new Error('503'));
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
+    await user.click(continueButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTINUATION_NOT_SAVED_MESSAGE);
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent(
+      'Ogni giocatore pesca due carte.'
+    );
+  });
+
+  it('a continuation interrupted by the server is not saved: the text that had arrived stays on screen only', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+
+    qa.script = [
+      { type: qa.EVENT.TOKEN, data: { token: ' due' } },
+      {
+        type: qa.EVENT.ERROR,
+        data: { errorCode: 'AI_PROVIDER_UNAVAILABLE', errorMessage: 'Provider unavailable' },
+      },
+    ];
+    await user.click(continueButton);
+
+    await screen.findByRole('alert');
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent('Ogni giocatore pesca due');
+    expect(await replaceOf()).not.toHaveBeenCalled();
+  });
+
+  it('a continuation that brings no new text saves nothing: the thread already has that answer', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+
+    qa.script = [{ type: qa.EVENT.COMPLETE, data: { answer: '', snippets: [] } }];
+    await user.click(continueButton);
+
+    await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
+    expect(await replaceOf()).not.toHaveBeenCalled();
   });
 });

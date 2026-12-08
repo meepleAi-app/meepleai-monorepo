@@ -294,6 +294,35 @@ describe('ChatClient - Threads & Messages', () => {
       });
     });
 
+    describe('replaceAssistantAnswer (#5231)', () => {
+      it('puts the whole answer on the route of the answer, not on the edit of a question', async () => {
+        mockHttpClient.put.mockResolvedValueOnce(null);
+
+        const result = await chatClient.replaceAssistantAnswer(
+          'chat-1',
+          'msg-123',
+          'Ogni giocatore pesca due carte.'
+        );
+
+        expect(mockHttpClient.put).toHaveBeenCalledWith(
+          '/api/v1/chat-threads/chat-1/messages/msg-123/answer',
+          { content: 'Ogni giocatore pesca due carte.' }
+        );
+        expect(result).toBeUndefined();
+      });
+
+      it('encodes the ids in the path', async () => {
+        mockHttpClient.put.mockResolvedValueOnce(null);
+
+        await chatClient.replaceAssistantAnswer('chat/1', 'msg#123', 'Testo');
+
+        expect(mockHttpClient.put).toHaveBeenCalledWith(
+          '/api/v1/chat-threads/chat%2F1/messages/msg%23123/answer',
+          { content: 'Testo' }
+        );
+      });
+    });
+
     describe('deleteMessage', () => {
       it('should delete message', async () => {
         mockHttpClient.delete.mockResolvedValueOnce(undefined);

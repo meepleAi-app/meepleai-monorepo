@@ -362,6 +362,12 @@ internal static class KnowledgeBaseEndpoints
         .RequireSession()
         .WithTags("ChatThreads");
 
+        // #5231: the whole answer of the assistant after «Continua», in the same message
+        group.MapPut("/chat-threads/{threadId:guid}/messages/{messageId:guid}/answer", HandleReplaceAssistantAnswer)
+        .WithName("ReplaceAssistantAnswer")
+        .RequireSession()
+        .WithTags("ChatThreads");
+
         // ISSUE-1184: Delete message from thread
         group.MapDelete("/chat-threads/{threadId:guid}/messages/{messageId:guid}", HandleDeleteChatMessage)
         .WithName("DeleteChatMessage")
@@ -924,6 +930,21 @@ internal static class KnowledgeBaseEndpoints
             userId, messageId, threadId);
 
         return Results.Ok(result);
+    }
+
+    private static async Task<IResult> HandleReplaceAssistantAnswer(
+        Guid threadId,
+        Guid messageId,
+        ReplaceAssistantAnswerRequest req,
+        HttpContext context,
+        IMediator mediator,
+        CancellationToken ct)
+    {
+        var session = (SessionStatusDto)context.Items[nameof(SessionStatusDto)]!;
+        var userId = session!.Principal!.Subject.Id;
+
+        await mediator.Send(new ReplaceAssistantAnswerCommand(threadId, messageId, req.Content, userId), ct).ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> HandleDeleteChatMessage(

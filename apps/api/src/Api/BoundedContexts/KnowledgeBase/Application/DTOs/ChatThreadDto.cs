@@ -71,6 +71,11 @@ internal record AddMessageRequest(
 );
 
 /// <summary>
+/// #5231: the whole answer of the assistant after «Continua», as the bubble shows it.
+/// </summary>
+internal record ReplaceAssistantAnswerRequest(string Content);
+
+/// <summary>
 /// DTO for a paginated list of chat threads (Issue #4362).
 /// </summary>
 internal record ChatThreadListDto(

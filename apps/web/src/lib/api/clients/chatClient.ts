@@ -83,6 +83,8 @@ export interface ChatClient {
   // Chat Messages
   // Returns the full updated thread DTO (handler returns ChatThreadDto)
   updateMessage(chatId: string, messageId: string, content: string): Promise<ChatThreadDto>;
+  /** #5231: la risposta dell'assistente dopo «Continua», intera, nello stesso messaggio. */
+  replaceAssistantAnswer(threadId: string, messageId: string, content: string): Promise<void>;
   deleteMessage(chatId: string, messageId: string): Promise<void>;
 
   // Chat Export
@@ -209,6 +211,22 @@ export function createChatClient({ httpClient }: CreateChatClientParams): ChatCl
         `/api/v1/chat-threads/${chatId}/messages/${messageId}`,
         { content },
         ChatThreadDtoSchema
+      );
+    },
+
+    /**
+     * #5231: salva la risposta dell'assistente dopo «Continua», intera, nello stesso messaggio. Non è
+     * `updateMessage`, la modifica di una domanda, che rifiuta le risposte e invalida quelle dopo. Manda tutto il
+     * testo, non solo il seguito: un ritentativo su 502 o 503 dà la stessa risposta, non il seguito due volte.
+     */
+    async replaceAssistantAnswer(
+      threadId: string,
+      messageId: string,
+      content: string
+    ): Promise<void> {
+      await httpClient.put(
+        `/api/v1/chat-threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/answer`,
+        { content }
       );
     },
 

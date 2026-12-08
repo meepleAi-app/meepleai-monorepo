@@ -26,7 +26,11 @@ import { cn } from '@/lib/utils';
 import { CitationBlock } from './CitationBlock';
 import { withoutReplacedLine } from './continuationReplace';
 import { ContinueButton } from './ContinueButton';
-import { persistAssistantAnswer } from './persistAssistantAnswer';
+import {
+  CONTINUATION_NOT_SAVED_MESSAGE,
+  persistAssistantAnswer,
+  persistContinuedAnswer,
+} from './persistAssistantAnswer';
 import {
   CONTINUATION_INVALID,
   QA_CONTINUATION_FAILED_MESSAGE,
@@ -322,6 +326,10 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
           const notSaved = `\n\n${ANSWER_NOT_SAVED_MESSAGE}`;
           const notice = target.content.endsWith(notSaved) ? notSaved : '';
           let appendedContent = target.content.slice(0, target.content.length - notice.length);
+          // #5231: the answer the bubble shows, without the notice, which is what gets saved. A line replaced by
+          // #5247 leaves the bubble only with the token that follows it, so `appendedContent` can be ahead of it.
+          const before = appendedContent;
+          let shown = appendedContent;
 
           for await (const event of qaStream(
             // #4998: the server reads the thread's intent and history from chatId, as for a question.
@@ -335,6 +343,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
                   : ((event.data as { token?: string })?.token ?? '');
               if (token) {
                 appendedContent += token;
+                shown = appendedContent;
                 const content = appendedContent + notice;
                 setMessages(prev =>
                   prev.map(m =>
@@ -382,6 +391,21 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
           setMessages(prev =>
             prev.map(m => (m.id === target.id ? { ...m, continuationToken: undefined } : m))
           );
+          // #5231: the thread gets the whole answer on screen, in the same message. Only a continuation that
+          // ended is saved, as for the answer itself: one the server interrupted left above, and one the user
+          // stopped did not end. An answer the thread never took (its notice is there) has nothing to update,
+          // and its notice already says that reloading loses it.
+          if (!notice && shown !== before && !abortController.signal.aborted) {
+            const saved = await persistContinuedAnswer(threadId, target.id, shown);
+            if (!saved) {
+              // As for the answer itself (#4838): the text stays readable, and the bubble says that the
+              // continuation is not in the thread.
+              const content = `${shown}\n\n${CONTINUATION_NOT_SAVED_MESSAGE}`;
+              setMessages(prev =>
+                prev.map(m => (m.id === target.id ? { ...m, content, isError: true } : m))
+              );
+            }
+          }
         } catch (err) {
           // #4388: con due risposte già aperte il backend rifiuta «Continua» con 429. #4389: prima
           // questo catch inghiottiva tutto, 429 compreso, e il pulsante non faceva niente di visibile.
@@ -578,11 +602,18 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
             // un messaggio del thread.
             if (finalAnswer) {
               try {
-                await persistAssistantAnswer(threadId, {
+                const savedId = await persistAssistantAnswer(threadId, {
                   content: finalAnswer,
                   profileVersionId,
                   language: answerLanguage,
                 });
+                // #5231: la bolla prende l'id che il backend ha dato alla risposta, come sul desktop. Il seguito
+                // di «Continua» si salva in quel messaggio: con l'id provvisorio non si sa quale aggiornare.
+                if (savedId) {
+                  setMessages(prev =>
+                    prev.map(m => (m.id === assistantMsgId ? { ...m, id: savedId } : m))
+                  );
+                }
               } catch {
                 // Un salvataggio rifiutato (rete, sessione scaduta, 5xx) non deve lasciare la bolla
                 // identica a un successo: sarebbe il sintomo di #4838 su un'altra causa. La risposta

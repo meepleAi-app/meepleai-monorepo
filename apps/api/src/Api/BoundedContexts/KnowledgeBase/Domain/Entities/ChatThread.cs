@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Api.BoundedContexts.KnowledgeBase.Domain.Events;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.Entities;
 using System.Globalization;
 
@@ -186,6 +187,22 @@ internal sealed class ChatThread : AggregateRoot<Guid>
         InvalidateMessagesAfter(message.SequenceNumber);
 
         AddDomainEvent(new MessageUpdatedEvent(Id, messageId, newContent.Length));
+    }
+
+    /// <summary>
+    /// #5231: saves the whole answer of the assistant after «Continua», in the same message. The id, the place and
+    /// the feedback of the answer stay, and no message after it is invalidated: a continuation is not the edit of a
+    /// question. Between two tabs the last write wins; the thread has no concurrency token.
+    /// </summary>
+    public void ReplaceAssistantAnswer(Guid messageId, string content)
+    {
+        var message = _messages.FirstOrDefault(m => m.Id == messageId)
+            ?? throw new NotFoundException("ChatMessage", messageId.ToString());
+
+        if (Status.IsClosed)
+            throw new ConflictException("Cannot change an answer in a closed thread");
+
+        message.ReplaceAnswer(content);
     }
 
     /// <summary>

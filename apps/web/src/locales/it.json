@@ -1386,7 +1386,7 @@
         "q1": {
           "question": "Come creo un account su MeepleAI?",
           "short": "Durante l'alpha privata, accedi tramite invito ricevuto via email o iscriviti alla waitlist su /join.",
-          "long": "Durante l'**alpha privata** (in corso fino a Q2 2026), MeepleAI è accessibile solo tramite invito.\n\nCi sono due modi:\n\n1. **Inviti diretti**: se conosci un membro alpha, puoi chiedergli un link `/accept-invite/{token}`. Ogni utente ha 5 inviti.\n2. **Waitlist**: registrati su `/join` indicando il tuo gioco preferito. Inviamo nuovi inviti settimanalmente in base alla posizione.\n\nDopo il go-live pubblico (post-alpha), la registrazione sarà aperta a tutti."
+          "long": "Durante l'**alpha privata** MeepleAI è accessibile solo tramite invito.\n\nCi sono due modi:\n\n1. **Inviti diretti**: se conosci un membro alpha, puoi chiedergli un link `/accept-invite/{token}`. Ogni utente ha 5 inviti.\n2. **Waitlist**: registrati su `/join` indicando il tuo gioco preferito. Inviamo nuovi inviti settimanalmente in base alla posizione.\n\nDopo il go-live pubblico (post-alpha), la registrazione sarà aperta a tutti."
         },
         "q2": {
           "question": "Ho dimenticato la password, come la recupero?",
@@ -1445,13 +1445,13 @@
         },
         "q13": {
           "question": "MeepleAI è gratuito?",
-          "short": "Durante l'alpha sì, completamente gratuito. Post-alpha avremo un free tier + piano Pro a pagamento.",
-          "long": "Durante l'**alpha privata** MeepleAI è **completamente gratuito** per i membri invitati.\n\nPost-alpha (Q2 2026 stimato) avremo:\n\n- **Free tier**: catalogo pubblico, 50 msg AI/giorno, 1 toolkit installato\n- **Pro** (~ €5/mese): AI illimitata, toolkit illimitati, agenti privati, priorità support\n\nI membri alpha riceveranno **3 mesi Pro gratis** come ringraziamento."
+          "short": "Sì: durante l'alpha MeepleAI è gratuito.",
+          "long": "Durante l'**alpha privata** MeepleAI è **gratuito** per i membri invitati.\n\nI piani e i loro limiti sono sulla pagina `/pricing`, che li legge dai piani applicati."
         },
         "q14": {
           "question": "Quanto durerà l'alpha?",
-          "short": "L'alpha è iniziata Gen 2026. Stimiamo go-live pubblico in Q2 2026 (Apr-Giu).",
-          "long": "L'**alpha privata** è partita a **Gennaio 2026** con i primi 100 inviti.\n\nStimiamo il go-live pubblico per **Q2 2026** (Aprile-Giugno), in funzione di:\n\n- Stabilità infrastruttura\n- Catalogo giochi (target 100+ giochi indicizzati)\n- Feedback alpha members\n\nAggiornamenti regolari sul nostro changelog `/changelog`."
+          "short": "L'alpha è iniziata a gennaio 2026. Il go-live pubblico non ha ancora una data.",
+          "long": "L'**alpha privata** è partita a **gennaio 2026** con i primi 100 inviti.\n\nIl go-live pubblico non ha ancora una data: dipende da\n\n- stabilità dell'infrastruttura\n- catalogo giochi (obiettivo: 100+ giochi indicizzati)\n- feedback dei membri alpha\n\nAggiornamenti regolari sul nostro changelog `/changelog`."
         }
       },
       "footer": {

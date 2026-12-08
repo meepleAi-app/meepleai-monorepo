@@ -1366,7 +1366,7 @@
         "q1": {
           "question": "How do I create a MeepleAI account?",
           "short": "During the private alpha, sign in via the email invite or join the waitlist on /join.",
-          "long": "During the **private alpha** (running through Q2 2026), MeepleAI is invite-only.\n\nThere are two ways:\n\n1. **Direct invites**: if you know an alpha member, they can share an `/accept-invite/{token}` link. Each user has 5 invites.\n2. **Waitlist**: register on `/join` indicating your favourite game. We send out new invites weekly based on your position.\n\nAfter the public go-live (post-alpha), registration will open for everyone."
+          "long": "During the **private alpha** MeepleAI is invite-only.\n\nThere are two ways:\n\n1. **Direct invites**: if you know an alpha member, they can share an `/accept-invite/{token}` link. Each user has 5 invites.\n2. **Waitlist**: register on `/join` indicating your favourite game. We send out new invites weekly based on your position.\n\nAfter the public go-live (post-alpha), registration will open for everyone."
         },
         "q2": {
           "question": "I forgot my password — how do I reset it?",
@@ -1425,13 +1425,13 @@
         },
         "q13": {
           "question": "Is MeepleAI free?",
-          "short": "During the alpha yes, fully free. Post-alpha we'll have a free tier and a paid Pro plan.",
-          "long": "During the **private alpha** MeepleAI is **fully free** for invited members.\n\nPost-alpha (Q2 2026 estimated) we will offer:\n\n- **Free tier**: public catalog, 50 AI msg/day, 1 toolkit installed\n- **Pro** (~ €5/month): unlimited AI, unlimited toolkits, private agents, priority support\n\nAlpha members will receive **3 months Pro free** as a thank-you."
+          "short": "Yes: during the alpha MeepleAI is free.",
+          "long": "During the **private alpha** MeepleAI is **free** for invited members.\n\nThe plans and their limits are on the `/pricing` page, which reads them from the plans in force."
         },
         "q14": {
           "question": "How long will the alpha last?",
-          "short": "The alpha started Jan 2026. We estimate public go-live in Q2 2026 (Apr–Jun).",
-          "long": "The **private alpha** started in **January 2026** with the first 100 invites.\n\nWe estimate public go-live for **Q2 2026** (April–June), depending on:\n\n- Infrastructure stability\n- Game catalog (target 100+ indexed games)\n- Alpha members feedback\n\nRegular updates on our changelog `/changelog`."
+          "short": "The alpha started in January 2026. The public go-live has no date yet.",
+          "long": "The **private alpha** started in **January 2026** with the first 100 invites.\n\nThe public go-live has no date yet: it depends on\n\n- infrastructure stability\n- game catalog (goal: 100+ indexed games)\n- alpha members feedback\n\nRegular updates on our changelog `/changelog`."
         }
       },
       "footer": {

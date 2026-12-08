@@ -212,6 +212,19 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     expect(screen.queryByText(/aggiornamenti gratuiti/i)).not.toBeInTheDocument();
   });
 
+  it('dice ciò che vale in tutti i piani, e che durante l’alpha è gratuito (#5268)', async () => {
+    answerWith([FREE, PREMIUM]);
+    renderPage();
+
+    await screen.findByText('7 domande al giorno');
+    expect(screen.getByText(/^In tutti i piani: /)).toHaveTextContent(
+      'In tutti i piani: le risposte sui regolamenti dei tuoi giochi, il catalogo della community, le serate di gioco e il diario.'
+    );
+    expect(
+      screen.getByText("Nessun contratto. Durante l'alpha MeepleAI è gratuito.")
+    ).toBeInTheDocument();
+  });
+
   it('non promette più chat al mese, giochi salvati o limiti illimitati', async () => {
     answerWith([FREE, PREMIUM]);
     renderPage();

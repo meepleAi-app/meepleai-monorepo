@@ -99,6 +99,10 @@ jobs:
               # del selettore con questo file. Senza la riga, una PR solo backend che lo cambia salta
               # `frontend-tests` e la deriva che quel test deve fermare passa.
               - 'apps/api/src/Api/BoundedContexts/KnowledgeBase/Domain/ValueObjects/AnswerIntent.cs'
+              # #5268: apps/web/src/locales/__tests__/plan-promises.test.ts confronta la data di /terms con
+              # TermsVersion.Current. Senza la riga, una PR solo backend che cambia la versione salta
+              # `frontend-tests`, e la deriva la trova la prima PR front-end successiva, che non c'entra.
+              - 'apps/api/src/Api/BoundedContexts/Authentication/Domain/Constants/TermsVersion.cs'
             backend:
               - 'apps/api/**'
               # #4138: FrontendModelRoutingMirrorTests (backend unit) confronta questo file con

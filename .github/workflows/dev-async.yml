@@ -65,6 +65,8 @@ jobs:
               - '.github/actions/setup-playwright/**'
               # #4404: il test di parita' dell'elenco degli intenti legge questo file (vedi dev-fast.yml).
               - 'apps/api/src/Api/BoundedContexts/KnowledgeBase/Domain/ValueObjects/AnswerIntent.cs'
+              # #5268: il test che allinea la data di /terms a TermsVersion legge questo file (vedi dev-fast.yml).
+              - 'apps/api/src/Api/BoundedContexts/Authentication/Domain/Constants/TermsVersion.cs'
             backend:
               - 'apps/api/**'
               - 'global.json'

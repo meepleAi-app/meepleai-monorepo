@@ -48,7 +48,7 @@ I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezz
 **Cosa mostra ogni card** (la lista canonica è `PLANS` in `apps/web/src/app/(public)/pricing/page-client.tsx`):
 
 - **Limiti, letti da `GET /api/v1/tiers`:** domande al giorno, giochi in libreria, giochi privati. Un limite `null` si scrive «… senza limite». Nel mockup usa dei segnaposto (`N domande al giorno`), non numeri: i numeri li decide l'admin da `/admin/config/tiers`.
-- **Voci qualitative, scritte nella pagina:** Free «Session mode base · Accesso community catalog · Support community»; Premium «RAG hybrid search · Multi-agent completo · Game nights & diary · Priority support». Queste voci sono in discussione in #5268, perché nessun piano le applica: non aggiungerne altre.
+- **Nessuna voce qualitativa nelle card (#5268).** «Multi-agent completo», «Priority support» e «Support community» non esistevano; «RAG hybrid search» e «Game nights & diary» valgono per tutti i piani; «Session mode base» non diceva quale limite. Ciò che vale in tutti i piani lo dice una riga sotto le card. Non rimettere voci per piano che il codice non applica.
 
 ## Schermate da produrre (4 totali)
 
@@ -62,18 +62,18 @@ I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezz
 
 1. **HeroGradient**:
    - Title: `Semplice, trasparente, [board-game friendly]` — l'ultimo span con `color: hsl(var(--c-game))` (entity orange) come in current page.tsx
-   - Subtitle: `Nessun contratto. Il piano Free rimane gratuito per sempre.` («Cancella quando vuoi» è stato tolto: nessun meccanismo lo applica, #5233)
+   - Subtitle: `Nessun contratto. Durante l'alpha MeepleAI è gratuito.` («Cancella quando vuoi» è stato tolto: nessun meccanismo lo applica, #5233; «gratuito per sempre» è stato tolto in #5268)
    - No CTA inline (la grid sotto serve quel ruolo)
 
 2. **Pricing cards grid** (2 col on desktop, grid-cols-2 gap-6):
    - 2 `PricingCard`, Free e Premium
    - Premium highlighted: border `--c-game` 2px + badge «Consigliato» sopra il nome, come fa oggi `PricingCard`
-   - Each card: nome del piano (h3, font weight 600) + prezzo (display large, h1 size) + descrizione 1-line + checklist (le tre righe dei limiti, poi le voci qualitative) + CTA button full-width
+   - Each card: nome del piano (h3, font weight 600) + prezzo (display large, h1 size) + descrizione 1-line + checklist (le tre righe dei limiti, nient'altro) + CTA button full-width
    - La CTA di Premium è disabilitata («Presto disponibile»): disegna lo stato disabilitato, leggibile
 
 3. **Feature comparison matrix** (nuova sezione, opzionale ma richiesta in #1739):
    - Table responsive 3-col (Feature label · Free · Premium) con check/cross icons coerenti
-   - Coperture: solo ciò che i piani applicano davvero, cioè i limiti letti dalla rotta. Le voci qualitative aspettano #5268
+   - Coperture: solo ciò che i piani applicano davvero, cioè i limiti letti dalla rotta. Sotto le card, una riga: «In tutti i piani: le risposte sui regolamenti dei tuoi giochi, il catalogo della community, le serate di gioco e il diario.» (#5268)
    - Visivo: header sticky, rows alternate background `--bg-card-subtle`, cell `--c-success` green check / `--c-muted` cross
    - Mobile: collapse a horizontal scroll OR accordion per-tier (designer choice — documenta nel mockup)
 

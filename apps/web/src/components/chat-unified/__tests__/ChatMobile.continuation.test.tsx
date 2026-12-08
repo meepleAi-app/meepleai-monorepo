@@ -5,7 +5,7 @@
  * veniva generata come `auto`, senza cronologia, anche su un thread `tutor` o `secca`.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -68,6 +68,8 @@ const qa = vi.hoisted(() => ({
   signals: [] as Array<AbortSignal | undefined>,
   /** Se c'è, il trasporto fallisce con questo errore prima di dare un evento (un rifiuto HTTP). */
   failure: null as unknown,
+  /** Se c'è, il trasporto fallisce con questo errore dopo gli eventi dello script (uno stream annullato). */
+  failureAfterScript: null as unknown,
 }));
 
 vi.mock('@/lib/api/clients/chatClient', () => ({
@@ -77,6 +79,7 @@ vi.mock('@/lib/api/clients/chatClient', () => ({
     qa.signals.push(signal);
     if (qa.failure) throw qa.failure;
     for (const ev of qa.script) yield ev as QaEvent;
+    if (qa.failureAfterScript) throw qa.failureAfterScript;
   },
 }));
 
@@ -102,6 +105,7 @@ async function setUpThread() {
   qa.requests = [];
   qa.signals = [];
   qa.failure = null;
+  qa.failureAfterScript = null;
 
   const { api } = await import('@/lib/api');
   (api.chat.getThreadById as Mock).mockResolvedValue(thread);
@@ -730,6 +734,25 @@ describe('ChatMobile — il seguito di «Continua» si salva nel thread (#5231)'
     expect(answer).toHaveTextContent('Ogni giocatore pesca due carte.');
     expect(answer.textContent?.endsWith(ANSWER_NOT_SAVED_MESSAGE)).toBe(true);
     expect(answer).not.toHaveTextContent(CONTINUATION_NOT_SAVED_MESSAGE);
+    expect(await replaceOf()).not.toHaveBeenCalled();
+  });
+
+  it('a continuation cancelled after its text arrived is not saved: it did not end', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due' } }];
+    qa.failureAfterScript = new DOMException('The operation was aborted.', 'AbortError');
+    await user.click(continueButton);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent('Ogni giocatore pesca due')
+    );
+    await waitFor(() => expect(qa.requests).toHaveLength(2));
+    // The token went with the first piece of text, so «Continua» does not come back: let the handler finish.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
     expect(await replaceOf()).not.toHaveBeenCalled();
   });
 

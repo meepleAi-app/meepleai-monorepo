@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.BoundedContexts.KnowledgeBase.Domain.Events;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Middleware.Exceptions;
 using FluentAssertions;
@@ -50,6 +51,25 @@ public sealed class ChatThreadReplaceAnswerTests
         thread.Messages[1].UpdatedAt.Should().NotBeNull();
         laterAnswer.IsInvalidated.Should().BeFalse("a continuation is not the edit of a question");
         laterAnswer.Content.Should().Be("Vince chi ha più punti.");
+    }
+
+    [Fact]
+    public void ReplaceAssistantAnswer_KeepsTheProvenanceOfTheAnswer_AndRaisesTheEventOfAChangedMessage()
+    {
+        var thread = new ChatThread(Guid.NewGuid(), Guid.NewGuid());
+        thread.AddUserMessage("Come si conta il punteggio?");
+        var profileVersionId = Guid.NewGuid();
+        thread.AddAssistantMessage(Cut, profileVersionId, "it");
+        var answer = thread.Messages[1];
+        thread.ClearDomainEvents();
+
+        thread.ReplaceAssistantAnswer(answer.Id, Whole);
+
+        answer.ProfileVersionId.Should().Be(profileVersionId, "the feedback refers to the version that answered (#4168)");
+        answer.Language.Should().Be("it");
+        var changed = thread.DomainEvents.Should().ContainSingle().Which.Should().BeOfType<MessageUpdatedEvent>().Subject;
+        changed.MessageId.Should().Be(answer.Id);
+        changed.NewContentLength.Should().Be(Whole.Length);
     }
 
     [Fact]

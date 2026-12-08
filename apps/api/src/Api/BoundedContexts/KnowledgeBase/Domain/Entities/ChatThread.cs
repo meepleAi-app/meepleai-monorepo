@@ -192,7 +192,8 @@ internal sealed class ChatThread : AggregateRoot<Guid>
     /// <summary>
     /// #5231: saves the whole answer of the assistant after «Continua», in the same message. The id, the place and
     /// the feedback of the answer stay, and no message after it is invalidated: a continuation is not the edit of a
-    /// question. Between two tabs the last write wins; the thread has no concurrency token.
+    /// question. Between two tabs the last write wins; the thread has no concurrency token. It raises the event of
+    /// any change to a message, so the audit says that the text is no longer the one that was added.
     /// </summary>
     public void ReplaceAssistantAnswer(Guid messageId, string content)
     {
@@ -203,6 +204,8 @@ internal sealed class ChatThread : AggregateRoot<Guid>
             throw new ConflictException("Cannot change an answer in a closed thread");
 
         message.ReplaceAnswer(content);
+
+        AddDomainEvent(new MessageUpdatedEvent(Id, messageId, message.Content.Length));
     }
 
     /// <summary>

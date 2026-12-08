@@ -413,7 +413,10 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
           // stopped throws out of the loop. If the thread does not take it, the text stays and the banner says so.
           if (shown !== target.content) {
             const saved = await persistContinuedAnswer(threadId, target.id, shown);
-            if (!saved) setError(CONTINUATION_NOT_SAVED_MESSAGE);
+            // The page does not remount the view: a save still retrying after the user moved to another
+            // thread must not put its notice there.
+            if (!saved && shownThreadIdRef.current === threadId)
+              setError(CONTINUATION_NOT_SAVED_MESSAGE);
           }
         } catch (err) {
           // #4388: «Continua» apre una seconda risposta sulla stessa rotta: con due già aperte il

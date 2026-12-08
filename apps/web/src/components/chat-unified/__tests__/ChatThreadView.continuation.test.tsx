@@ -6,7 +6,7 @@
  * senza `chatId` veniva generata come `auto`, senza cronologia, anche su un thread `tutor` o `secca`.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -111,6 +111,8 @@ const qa = vi.hoisted(() => ({
   signals: [] as Array<AbortSignal | undefined>,
   /** Se c'è, il trasporto fallisce con questo errore prima di dare un evento (un rifiuto HTTP). */
   failure: null as unknown,
+  /** Se c'è, il trasporto fallisce con questo errore dopo gli eventi dello script (uno stream annullato). */
+  failureAfterScript: null as unknown,
 }));
 
 vi.mock('@/lib/api/clients/chatClient', () => ({
@@ -120,6 +122,7 @@ vi.mock('@/lib/api/clients/chatClient', () => ({
     qa.signals.push(signal);
     if (qa.failure) throw qa.failure;
     for (const ev of qa.script) yield ev as QaEvent;
+    if (qa.failureAfterScript) throw qa.failureAfterScript;
   },
 }));
 
@@ -145,6 +148,7 @@ async function setUpThread() {
   qa.requests = [];
   qa.signals = [];
   qa.failure = null;
+  qa.failureAfterScript = null;
 
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -659,6 +663,68 @@ describe('ChatThreadView — il seguito di «Continua» si salva nel thread (#52
     expect(screen.getByTestId('message-assistant')).toHaveTextContent(
       'Ogni giocatore pesca due carte.'
     );
+  });
+
+  it('a continuation cancelled after its text arrived is not saved: it did not end', async () => {
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due' } }];
+    qa.failureAfterScript = new DOMException('The operation was aborted.', 'AbortError');
+    await user.click(continueButton);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('message-assistant')).toHaveTextContent('Ogni giocatore pesca due')
+    );
+    await waitFor(() => expect(qa.requests).toHaveLength(2));
+    // The token went with the first piece of text, so «Continua» does not come back: let the handler finish.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    });
+    expect(await replaceOf()).not.toHaveBeenCalled();
+  });
+
+  it('a save that fails after the user moved to another thread leaves that thread without the notice', async () => {
+    // The page does not remount the view, and a refused save is retried for seconds: the notice belongs to
+    // the thread of the continuation, not to the one on screen when the retries end.
+    qa.script = [
+      { type: qa.EVENT.TOKEN, data: { token: 'Ogni giocatore pesca' } },
+      { type: qa.EVENT.CONTINUATION_AVAILABLE, data: { continuationToken: 'tok-1' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: 'Ogni giocatore pesca', snippets: [] } },
+    ];
+    const user = userEvent.setup();
+    const { rerender } = render(<ChatThreadView threadId="thread-1" />);
+    await waitFor(() => expect(screen.getByTestId('message-input')).toBeInTheDocument());
+    await user.type(screen.getByTestId('message-input'), 'Quante carte si pescano?');
+    await user.click(screen.getByTestId('send-btn'));
+    const continueButton = await screen.findByTestId('continue-button');
+    const replace = await replaceOf();
+    let refuse: (reason: unknown) => void = () => {};
+    replace.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      })
+    );
+
+    qa.script = [{ type: qa.EVENT.TOKEN, data: { token: ' due carte.' } }];
+    await user.click(continueButton);
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+
+    const { api } = await import('@/lib/api');
+    (api.chat.getThreadById as Mock).mockResolvedValue({
+      ...thread,
+      id: 'thread-2',
+      title: 'Azul',
+    });
+    rerender(<ChatThreadView threadId="thread-2" />);
+    await waitFor(() => expect(api.chat.getThreadById).toHaveBeenCalledWith('thread-2'));
+    await screen.findByTestId('message-input');
+
+    await act(async () => {
+      refuse(new Error('HTTP 503'));
+    });
+
+    expect(screen.queryByText(CONTINUATION_NOT_SAVED_MESSAGE)).not.toBeInTheDocument();
   });
 
   it('a continuation interrupted by the server is not saved: the text that had arrived stays on screen only', async () => {

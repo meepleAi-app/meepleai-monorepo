@@ -1,7 +1,7 @@
 /**
  * Pricing Page — il corpo client.
  *
- * 3-tier pricing (Free / Premium / Team) built with v2 primitives.
+ * Free and Premium, built with v2 primitives.
  * Source of truth: admin-mockups/design_files/public.jsx PricingPage.
  *
  * #4387: i limiti di Free e Premium non sono scritti qui. Vengono dalla rotta pubblica
@@ -12,7 +12,9 @@
  * I piani arrivano già letti dal server (`./page.tsx`), così l'HTML ha le card; se la lettura sul
  * server non è riuscita, li legge il browser.
  * In caricamento e in errore le card di Free e Premium non ci sono: niente numeri né nomi inventati.
- * Team non ha un piano nel backend e resta com'è (D4-a, #5232).
+ * #5232: la card Team non c'è più, perché il backend non ha un piano Team. #5233: il piano a pagamento non si può
+ * ancora scegliere, quindi la sua CTA dice «Presto disponibile» e non porta da nessuna parte; e la pagina non
+ * promette disdetta né cambi di piano, che nessun meccanismo applica.
  */
 
 'use client';
@@ -42,7 +44,7 @@ interface PlanCopy {
   readonly highlighted?: boolean;
   /** Le voci qualitative, dopo le righe con i limiti. */
   readonly features: readonly PricingFeature[];
-  readonly cta: (displayName: string) => Card['cta'];
+  readonly cta: Card['cta'];
 }
 
 /**
@@ -60,7 +62,7 @@ const PLANS: ReadonlyArray<readonly [name: string, copy: PlanCopy]> = [
         { label: 'Accesso community catalog', included: true },
         { label: 'Support community', included: true },
       ],
-      cta: () => ({ label: 'Inizia gratis', href: '/register' }),
+      cta: { label: 'Inizia gratis', href: '/register' },
     },
   ],
   [
@@ -75,27 +77,12 @@ const PLANS: ReadonlyArray<readonly [name: string, copy: PlanCopy]> = [
         { label: 'Game nights & diary', included: true },
         { label: 'Priority support', included: true },
       ],
-      // La destinazione resta `plan=pro` finché nessuno legge il parametro (D5-a, #5233);
-      // l'etichetta segue il nome della card.
-      cta: displayName => ({ label: `Scegli ${displayName}`, href: '/register?plan=pro' }),
+      // #5233: nessuno può pagare. La CTA portava a `/register?plan=pro`, che nessuno legge: registrava un utente
+      // Free, e chi era già autenticato tornava in libreria senza un messaggio.
+      cta: { label: 'Presto disponibile', disabled: true },
     },
   ],
 ];
-
-const TEAM: Card = {
-  tier: 'Team',
-  price: '€29/mese',
-  description: 'Per boardgame café, club e gruppi organizzati.',
-  features: [
-    { label: '5 account inclusi', included: true },
-    { label: 'KB condivisa del team', included: true },
-    { label: 'Admin panel', included: true },
-    { label: 'Game nights multi-account', included: true },
-    { label: 'Dedicated support', included: true },
-    { label: 'Early access funzionalità', included: true },
-  ],
-  cta: { label: 'Contattaci', href: '/contact' },
-};
 
 interface LimitRow {
   readonly read: (tier: PublicTierLimits) => number | null;
@@ -141,7 +128,7 @@ function planCard(tier: PublicTierLimits, copy: PlanCopy): Card {
       ...LIMIT_ROWS.map(row => ({ label: limitLabel(row, row.read(tier)), included: true })),
       ...copy.features,
     ],
-    cta: copy.cta(tier.displayName),
+    cta: copy.cta,
   };
 }
 
@@ -211,18 +198,16 @@ export function PricingPageClient({
             <span style={{ color: 'hsl(var(--c-game))' }}>board-game friendly</span>
           </>
         }
-        subtitle="Nessun contratto. Cancella quando vuoi. Il piano Free rimane gratuito per sempre."
+        subtitle="Nessun contratto. Il piano Free rimane gratuito per sempre."
         className="py-12 md:py-16"
       />
       <div className="max-w-6xl mx-auto py-12 px-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 items-stretch max-w-4xl mx-auto">
           <PlanCards initialTiers={initialTiers} initialTiersFetchedAt={initialTiersFetchedAt} />
-          <PricingCard {...TEAM} />
         </div>
 
         <p className="mt-12 text-center text-sm text-muted-foreground max-w-2xl mx-auto">
-          Tutti i piani includono aggiornamenti gratuiti. Cambi idea? Puoi passare da un piano
-          all&apos;altro in qualsiasi momento.
+          Tutti i piani includono aggiornamenti gratuiti.
         </p>
 
         <div className="mt-12 flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-border">

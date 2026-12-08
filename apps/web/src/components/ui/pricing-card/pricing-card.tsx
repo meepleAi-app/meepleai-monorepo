@@ -14,6 +14,11 @@ export interface PricingCardCta {
   readonly label: string;
   readonly onClick?: () => void;
   readonly href?: string;
+  /**
+   * #5233: the plan cannot be chosen yet. The CTA is a disabled button with its label, neither a link nor a click:
+   * `href` and `onClick` are ignored.
+   */
+  readonly disabled?: boolean;
 }
 
 export interface PricingCardProps {
@@ -73,7 +78,11 @@ export function PricingCard({
     ? { borderColor: 'hsl(var(--c-game))' }
     : undefined;
 
-  const ctaEl = cta.href ? (
+  const ctaEl = cta.disabled ? (
+    <Btn variant={highlighted ? 'primary' : 'outline'} entity="game" size="lg" fullWidth disabled>
+      {cta.label}
+    </Btn>
+  ) : cta.href ? (
     <Btn variant={highlighted ? 'primary' : 'outline'} entity="game" size="lg" fullWidth asChild>
       <a href={cta.href}>{cta.label}</a>
     </Btn>

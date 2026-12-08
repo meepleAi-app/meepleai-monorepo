@@ -54,8 +54,7 @@ const PREMIUM = {
 
 /**
  * Una riga con un limite, in qualunque forma: quella nuova («7 domande al giorno», «Giochi privati
- * senza limite») e quelle vecchie («10 chat al mese», «2 giochi salvati», «Giochi illimitati»). La
- * card Team («5 account inclusi») non ci rientra, e resta com'è (D4-a).
+ * senza limite») e quelle vecchie («10 chat al mese», «2 giochi salvati», «Giochi illimitati»).
  */
 const LIMIT_ROW = /\d+\s+(domand[ae]|chat|gioc(o|hi))\b|illimitat|senza limite/i;
 
@@ -73,7 +72,11 @@ function expectNoPaidCard(): void {
   expect(screen.queryByText(/premium|\bpro\b/i)).not.toBeInTheDocument();
   expect(screen.queryByText('€9/mese')).not.toBeInTheDocument();
   expect(screen.queryByRole('link', { name: /^Scegli/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: PAID_CTA })).not.toBeInTheDocument();
 }
+
+/** #5233: la CTA della card a pagamento, che non porta da nessuna parte. */
+const PAID_CTA = 'Presto disponibile';
 
 function answerWith(body: unknown): void {
   server.use(http.get(TIERS_URL, () => HttpResponse.json(body)));
@@ -144,18 +147,45 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     expect(within(premiumCard).getByText('€9/mese')).toBeInTheDocument();
   });
 
-  it('la card a pagamento prende il nome dal DisplayName, e la CTA lo segue (D3-a, D5-a)', async () => {
+  it('la card a pagamento prende il nome dal DisplayName (D3-a)', async () => {
     answerWith([FREE, PREMIUM]);
     renderPage();
 
     await screen.findByText('150 domande al giorno');
+    expect(cardNamed('Premium Plus')).toHaveAttribute('data-highlighted', 'true');
     expect(screen.queryByText('Pro')).not.toBeInTheDocument();
-    expect(screen.queryByText('Scegli Pro')).not.toBeInTheDocument();
-    // La destinazione resta quella di prima: chi legge `plan` è #5233.
-    expect(screen.getByRole('link', { name: 'Scegli Premium Plus' })).toHaveAttribute(
+  });
+
+  /**
+   * #5233: la CTA portava a `/register?plan=pro`, che nessuno legge, e registrava un utente Free. Chi era già
+   * autenticato, cioè chi arriva dall'avviso di quota, tornava in libreria senza un messaggio. Oggi nessuno può
+   * pagare: la CTA dice «Presto disponibile» e non porta da nessuna parte.
+   */
+  it('la CTA della card a pagamento dice «Presto disponibile» e non porta da nessuna parte (#5233)', async () => {
+    answerWith([FREE, PREMIUM]);
+    renderPage();
+
+    await screen.findByText('150 domande al giorno');
+    const paidCard = cardNamed('Premium Plus');
+    const cta = within(paidCard).getByRole('button', { name: PAID_CTA });
+    expect(cta).toBeDisabled();
+    expect(within(paidCard).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Scegli/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href*="plan="]')).toBeNull();
+    // La card gratuita resta un link alla registrazione.
+    expect(within(cardNamed('Free')).getByRole('link', { name: 'Inizia gratis' })).toHaveAttribute(
       'href',
-      '/register?plan=pro'
+      '/register'
     );
+  });
+
+  it('non promette disdetta né cambi di piano, che nessun meccanismo applica (#5233)', async () => {
+    answerWith([FREE, PREMIUM]);
+    renderPage();
+
+    await screen.findByText('7 domande al giorno');
+    expect(screen.queryByText(/cancella quando vuoi/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/in qualsiasi momento/i)).not.toBeInTheDocument();
   });
 
   it('non promette più chat al mese, giochi salvati o limiti illimitati', async () => {
@@ -173,18 +203,22 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     }
   });
 
-  it('la card Team resta com’è (D4-a)', async () => {
+  /**
+   * #5232, decisione 1: il backend non ha un piano Team, e la card vendeva account multipli, una KB condivisa e un
+   * pannello admin che nessun piano applica. La pagina mostra Free e Premium, su due colonne.
+   */
+  it('la card Team non c’è più: Free e Premium su due colonne (#5232)', async () => {
     answerWith([FREE, PREMIUM]);
     renderPage();
 
     await screen.findByText('7 domande al giorno');
-    const teamCard = cardNamed('Team');
-    expect(within(teamCard).getByText('€29/mese')).toBeInTheDocument();
-    expect(within(teamCard).getByText('5 account inclusi')).toBeInTheDocument();
-    expect(within(teamCard).getByRole('link', { name: 'Contattaci' })).toHaveAttribute(
-      'href',
-      '/contact'
-    );
+    expect(screen.queryByText('Team')).not.toBeInTheDocument();
+    expect(screen.queryByText('€29/mese')).not.toBeInTheDocument();
+    expect(screen.queryByText('5 account inclusi')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Contattaci' })).not.toBeInTheDocument();
+    const cards = document.querySelectorAll('[data-highlighted]');
+    expect(cards).toHaveLength(2);
+    expect(cards[0].parentElement).toHaveClass('md:grid-cols-2');
   });
 
   it('un piano che non è free né premium non compare, anche se la risposta lo porta (D2-a)', async () => {
@@ -261,7 +295,8 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     expectNoLimitRows();
     expect(screen.getByRole('status')).toHaveTextContent('Carico i piani');
     expectNoPaidCard();
-    expect(screen.getByText('5 account inclusi')).toBeInTheDocument();
+    // #5232: senza i piani non c'è nessuna card; prima restava quella Team, scritta nella pagina.
+    expect(document.querySelectorAll('[data-highlighted]')).toHaveLength(0);
 
     // La richiesta si chiude dentro il test: il caricamento era proprio il suo.
     release();
@@ -278,7 +313,8 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     );
     expectNoLimitRows();
     expectNoPaidCard();
-    expect(screen.getByText('5 account inclusi')).toBeInTheDocument();
+    // #5232: senza i piani non c'è nessuna card; prima restava quella Team, scritta nella pagina.
+    expect(document.querySelectorAll('[data-highlighted]')).toHaveLength(0);
   });
 
   it('la richiesta del browser non porta la sessione: la risposta non ne dipende', async () => {
@@ -353,12 +389,14 @@ describe('/pricing — l’HTML del server (#4387)', () => {
       '€0',
       '€9/mese',
       'Inizia gratis',
-      'Scegli Premium Plus',
-      '€29/mese',
+      PAID_CTA,
     ]) {
       expect(html).toContain(text);
     }
     expect(html).toContain('href="/register"');
+    for (const gone of ['plan=pro', '€29/mese', 'Contattaci', 'Cancella quando vuoi']) {
+      expect(html).not.toContain(gone);
+    }
     expect(html).not.toContain('Carico i piani');
   });
 

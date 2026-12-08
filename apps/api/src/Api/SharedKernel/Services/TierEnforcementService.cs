@@ -64,7 +64,11 @@ internal sealed class TierEnforcementService : ITierEnforcementService
 
         // Contributors are resolved as premium. "pro" is an alias of premium (UserTier), and no
         // plan carries that name: without this, a pro user got the free plan's limits (#4168).
-        var tierName = user.IsContributor || string.Equals(user.Tier, "pro", StringComparison.OrdinalIgnoreCase)
+        // #5232: "enterprise" neither. It is the highest tier for the LLM routing, the BGG rate limit
+        // and the permissions, and it got the free plan's quotas.
+        var tierName = user.IsContributor
+            || string.Equals(user.Tier, "pro", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(user.Tier, "enterprise", StringComparison.OrdinalIgnoreCase)
             ? "premium"
             : user.Tier;
 

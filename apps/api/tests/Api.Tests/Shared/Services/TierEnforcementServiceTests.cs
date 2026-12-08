@@ -346,14 +346,45 @@ public sealed class TierEnforcementServiceTests : IDisposable
     }
 
     /// <summary>
+    /// #5232: «enterprise» è il tier più alto per il routing LLM, il rate limit BGG e i permessi, ma nessun piano porta
+    /// quel nome: per le quote prendeva i limiti del gratuito. Ora si risolve su «premium», come «pro».
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5232")]
+    public async Task CheckUsageAsync_AnEnterpriseUser_GetsThePremiumPlan()
+    {
+        var userId = Guid.NewGuid();
+        await SeedUser(userId, role: "user", tier: "enterprise");
+        await SeedTierDefinition("free", TierLimits.FreeTier);
+        await SeedTierDefinition("premium", TierLimits.PremiumTier);
+        _mockDb.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
+            .ReturnsAsync((RedisValue)"25");
+
+        var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
+
+        usage.Should().Be(new TierUsageCheck(Current: 25, Max: TierLimits.PremiumTier.MaxAgentQueriesPerDay, CounterReadable: true));
+        usage.Exceeded.Should().BeFalse();
+        _mockLogger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never,
+            "a plan that exists is not a fallback");
+    }
+
+    /// <summary>
     /// Un piano che non esiste fra le definizioni dà i limiti del gratuito, come prima: ma non più
     /// in silenzio, perché con la quota di domande quel ripiego ferma l'utente a 20 al giorno.
+    /// #5232: il nome è fittizio; «enterprise» ora si risolve su «premium».
     /// </summary>
     [Fact]
     public async Task CheckUsageAsync_AUserOnAPlanThatDoesNotExist_GetsTheFreeLimits_AndItIsLogged()
     {
         var userId = Guid.NewGuid();
-        await SeedUser(userId, role: "user", tier: "enterprise");
+        await SeedUser(userId, role: "user", tier: "piano-inesistente");
         await SeedTierDefinition("free", TierLimits.FreeTier);
         _mockDb.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
             .ReturnsAsync(RedisValue.Null);
@@ -365,7 +396,7 @@ public sealed class TierEnforcementServiceTests : IDisposable
             l => l.Log(
                 LogLevel.Warning,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains("enterprise", StringComparison.Ordinal)),
+                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains("piano-inesistente", StringComparison.Ordinal)),
                 It.IsAny<Exception?>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.AtLeastOnce);

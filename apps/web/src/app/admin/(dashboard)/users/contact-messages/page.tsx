@@ -133,8 +133,8 @@ export default function ContactMessagesPage(): React.JSX.Element {
           role="alert"
           className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 flex items-center gap-3"
         >
-          <AlertCircleIcon className="h-5 w-5 text-destructive shrink-0" />
-          <p className="flex-1 text-sm font-medium text-destructive">
+          <AlertCircleIcon className="h-5 w-5 text-destructive-text shrink-0" />
+          <p className="flex-1 text-sm font-medium text-destructive-text">
             Caricamento dei messaggi fallito.
           </p>
           <Button variant="outline" size="sm" onClick={() => refetch()}>

@@ -393,9 +393,9 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
           );
           // #5231: the thread gets the whole answer on screen, in the same message. Only a continuation that
           // ended is saved, as for the answer itself: one the server interrupted left above, and one the user
-          // stopped did not end. An answer the thread never took (its notice is there) has nothing to update,
-          // and its notice already says that reloading loses it.
-          if (!notice && shown !== before && !abortController.signal.aborted) {
+          // stopped throws out of the loop. An answer the thread never took (its notice is there) has nothing to
+          // update, and its notice already says that reloading loses it.
+          if (!notice && shown !== before) {
             const saved = await persistContinuedAnswer(threadId, target.id, shown);
             if (!saved) {
               // As for the answer itself (#4838): the text stays readable, and the bubble says that the

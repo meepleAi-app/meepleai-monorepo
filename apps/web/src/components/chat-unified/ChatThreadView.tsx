@@ -410,8 +410,8 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
           patchMessageById(target.id, { continuationToken: undefined });
           // #5231: the thread gets the whole answer on screen, in the same message. Only a continuation that
           // ended is saved, as for the answer itself: one the server interrupted left above, and one the user
-          // stopped did not end. If the thread does not take it, the text stays and the banner says so.
-          if (shown !== target.content && !abortController.signal.aborted) {
+          // stopped throws out of the loop. If the thread does not take it, the text stays and the banner says so.
+          if (shown !== target.content) {
             const saved = await persistContinuedAnswer(threadId, target.id, shown);
             if (!saved) setError(CONTINUATION_NOT_SAVED_MESSAGE);
           }

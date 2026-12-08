@@ -679,6 +679,23 @@ describe('ChatThreadView — il seguito di «Continua» si salva nel thread (#52
     expect(await replaceOf()).not.toHaveBeenCalled();
   });
 
+  it('a line to replace with no token after it leaves the screen as it was, and saves nothing', async () => {
+    // The bubble changes only with a token: without one the line is still on screen, so the text to save
+    // is the one on screen, not the one with the line already taken off.
+    const user = userEvent.setup();
+    const continueButton = await askAnswerCutAt(user, ['Punteggio finale:\n', '- **10 punti']);
+
+    qa.script = [
+      { type: qa.EVENT.CONTINUATION_REPLACE, data: { replace: '- **10 punti' } },
+      { type: qa.EVENT.COMPLETE, data: { answer: '', snippets: [] } },
+    ];
+    await user.click(continueButton);
+
+    await waitFor(() => expect(screen.queryByTestId('continue-button')).not.toBeInTheDocument());
+    expect(screen.getByTestId('message-assistant')).toHaveTextContent('10 punti');
+    expect(await replaceOf()).not.toHaveBeenCalled();
+  });
+
   it('a continuation that brings no new text saves nothing: the thread already has that answer', async () => {
     const user = userEvent.setup();
     const continueButton = await askAnswerCutAt(user, ['Ogni giocatore pesca']);

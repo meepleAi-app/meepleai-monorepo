@@ -21,7 +21,8 @@ namespace Api.Tests.UserNotifications.Application.EventHandlers;
 
 /// <summary>
 /// #5266: every admin and superadmin who can sign in is told, in-app and by email, that a message arrived
-/// from the contact form, with the sender, the subject, an excerpt and a link to the list.
+/// from the contact form, with its subject and a link to the list, and with nothing the sender wrote: the
+/// notification outlives the 90 days of the message, and an anonymous sender must not reach every admin.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "UserNotifications")]
@@ -66,7 +67,7 @@ public sealed class ContactMessageReceivedAdminNotificationHandlerTests : IAsync
     }
 
     [Fact]
-    public async Task NotifiesEveryAdminWhoCanSignIn_WithSenderSubjectTextAndLink()
+    public async Task NotifiesEveryAdminWhoCanSignIn_WithTheSubjectAndTheLink_AndNothingTheSenderWrote()
     {
         var message = Stored("Il PDF di Catan non si carica.");
         var evt = new ContactMessageReceivedEvent(message.Id);
@@ -81,31 +82,17 @@ public sealed class ContactMessageReceivedAdminNotificationHandlerTests : IAsync
                     && m.Type == NotificationType.AdminContactMessageReceived
                     && m.SourceEventId == evt.EventId
                     && m.DeepLinkPath == "/admin/users/contact-messages"
-                    && ((GenericPayload)m.Payload).Body.Contains("Ada")
-                    && ((GenericPayload)m.Payload).Body.Contains("ada@example.com")
                     && ((GenericPayload)m.Payload).Body.Contains("Supporto tecnico")
-                    && ((GenericPayload)m.Payload).Body.Contains("Il PDF di Catan non si carica.")),
+                    && !((GenericPayload)m.Payload).Body.Contains("Ada")
+                    && !((GenericPayload)m.Payload).Body.Contains("ada@example.com")
+                    && !((GenericPayload)m.Payload).Body.Contains("Catan")
+                    && !((GenericPayload)m.Payload).Title.Contains("Ada")),
                 It.IsAny<CancellationToken>()), Times.Once);
         }
 
         _dispatcher.Verify(d => d.DispatchAsync(
             It.Is<NotificationMessage>(m => m.RecipientUserId == _suspendedAdminId),
             It.IsAny<CancellationToken>()), Times.Never, "a suspended admin cannot sign in to read it");
-    }
-
-    [Fact]
-    public async Task QuotesOnlyAnExcerptOfALongMessage()
-    {
-        var text = new string('x', ContactMessageReceivedAdminNotificationHandler.ExcerptLength + 50);
-        var message = Stored(text);
-
-        await _sut.Handle(new ContactMessageReceivedEvent(message.Id), TestContext.Current.CancellationToken);
-
-        _dispatcher.Verify(d => d.DispatchAsync(
-            It.Is<NotificationMessage>(m =>
-                ((GenericPayload)m.Payload).Body.Contains(new string('x', ContactMessageReceivedAdminNotificationHandler.ExcerptLength) + "…")
-                && !((GenericPayload)m.Payload).Body.Contains(text)),
-            It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
     [Fact]

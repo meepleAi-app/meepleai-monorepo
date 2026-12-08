@@ -58,7 +58,7 @@ public sealed class ContactMessagesIntegrationTests : IClassFixture<ContactMessa
     private sealed record ContactMessagesPage(List<ContactMessageItem> Items, int TotalCount, int Page, int PageSize);
 
     [Fact]
-    public async Task AMessageSentFromTheForm_IsInTheAdminList_WithItsTextAndSender_AndEveryAdminIsNotified()
+    public async Task AMessageSentFromTheForm_IsInTheAdminList_WithItsTextAndSender_AndTheAdminIsNotified()
     {
         Guid adminId;
         string adminToken;
@@ -92,9 +92,11 @@ public sealed class ContactMessagesIntegrationTests : IClassFixture<ContactMessa
         item.Email.Should().Be("ada@example.com");
         item.Subject.Should().Be("support");
 
-        var notifications = await NotificationsAsync(adminId);
-        notifications.Should().ContainSingle(n => n.Message.Contains(text));
-        notifications.Single(n => n.Message.Contains(text)).Link.Should().Be("/admin/users/contact-messages");
+        // The notification points to the list and carries nothing the sender wrote (#5266 review): its copies
+        // outlive the 90 days of the message.
+        var notification = (await NotificationsAsync(adminId)).Should().ContainSingle().Which;
+        notification.Link.Should().Be("/admin/users/contact-messages");
+        notification.Message.Should().NotContain(text).And.NotContain("ada@example.com").And.NotContain("Ada Lovelace");
     }
 
     [Fact]
@@ -114,7 +116,6 @@ public sealed class ContactMessagesIntegrationTests : IClassFixture<ContactMessa
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         (await db.ContactMessages.AnyAsync(m => m.Message == text, Ct)).Should().BeFalse();
-        (await db.Notifications.AnyAsync(n => n.Message.Contains(text), Ct)).Should().BeFalse();
     }
 
     [Fact]

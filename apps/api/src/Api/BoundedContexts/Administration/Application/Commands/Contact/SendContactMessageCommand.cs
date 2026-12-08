@@ -11,7 +11,8 @@ namespace Api.BoundedContexts.Administration.Application.Commands.Contact;
 /// <param name="Subject">A key of the form's drop-down (<c>ContactSubject</c>), never free text.</param>
 /// <param name="Website">
 /// #5266: honeypot. The form hides this field from people, so a person leaves it empty; a bot that fills
-/// every field does not. When it is filled the request still gets a success, and nothing is saved.
+/// every field does not. When it is filled, a request that passes validation still gets a success, and
+/// nothing is saved (an invalid one gets the validation error, before the honeypot is looked at).
 /// </param>
 /// <param name="Message">The text of the message.</param>
 internal record SendContactMessageCommand(

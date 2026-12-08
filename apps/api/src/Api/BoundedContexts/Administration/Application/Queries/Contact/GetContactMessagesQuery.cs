@@ -43,7 +43,8 @@ internal sealed class GetContactMessagesQueryHandler : IQueryHandler<GetContactM
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var page = Math.Max(1, request.Page);
+        // Clamped so (page - 1) * pageSize cannot overflow into a negative Skip.
+        var page = Math.Clamp(request.Page, 1, int.MaxValue / MaxPageSize);
         var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
 
         var total = await _db.ContactMessages.CountAsync(cancellationToken).ConfigureAwait(false);

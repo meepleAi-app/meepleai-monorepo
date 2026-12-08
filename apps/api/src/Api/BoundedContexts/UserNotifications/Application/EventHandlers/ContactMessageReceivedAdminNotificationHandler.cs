@@ -17,17 +17,23 @@ namespace Api.BoundedContexts.UserNotifications.Application.EventHandlers;
 /// and by email, with a link to the read-only list.
 /// </summary>
 /// <remarks>
+/// <para>
+/// The notification carries the subject and nothing the sender wrote: no name, no address, no text. Its copies
+/// live outside <c>contact_messages</c> (the <c>notifications</c> row, which is never deleted while unread, the
+/// email queue, the admins' inboxes), so the 90 days the privacy notice promises would not hold for them; and
+/// an anonymous sender could not put a message of their choice in front of every admin. The admin reads the
+/// message in the list.
+/// </para>
+/// <para>
 /// Not <c>IAlertingService</c>, the channel of the access requests: it drops every alert of the same kind
 /// for an hour, and a second message in that hour would reach nobody. The dispatcher deduplicates by
 /// (recipient, <see cref="SharedKernel.Domain.Events.DomainEventBase.EventId"/>), which survives the outbox
 /// (#4841), so a second delivery of the same event notifies nobody twice.
+/// </para>
 /// </remarks>
 internal sealed class ContactMessageReceivedAdminNotificationHandler
     : DomainEventHandlerBase<ContactMessageReceivedEvent>
 {
-    /// <summary>How much of the message the notification quotes.</summary>
-    internal const int ExcerptLength = 200;
-
     private static readonly Dictionary<string, string> SubjectLabels = new(StringComparer.Ordinal)
     {
         [ContactSubject.General] = "Domanda generale",
@@ -82,12 +88,9 @@ internal sealed class ContactMessageReceivedAdminNotificationHandler
         }
 
         var subject = SubjectLabels.GetValueOrDefault(message.Subject, message.Subject);
-        var excerpt = message.Message.Length <= ExcerptLength
-            ? message.Message
-            : string.Concat(message.Message.AsSpan(0, ExcerptLength), "…");
         var payload = new GenericPayload(
             "[Admin] Nuovo messaggio dal modulo contatti",
-            $"{message.Name} ({message.Email}) ha scritto, oggetto «{subject}»: {excerpt}");
+            $"È arrivato un messaggio dal modulo contatti, oggetto «{subject}». Lo trovi nella lista dei messaggi.");
 
         foreach (var admin in admins)
         {

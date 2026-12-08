@@ -136,9 +136,11 @@ public sealed class ContactMessageTests
     {
         await using var db = TestDbContextFactory.CreateInMemoryDbContext();
         var old = Row(Now.AddDays(-ContactMessage.RetentionDays - 1));
+        var justPast = Row(Now.AddDays(-ContactMessage.RetentionDays).AddSeconds(-1));
+        var exactlyAtTheLimit = Row(Now.AddDays(-ContactMessage.RetentionDays));
         var recent = Row(Now.AddDays(-ContactMessage.RetentionDays + 1));
         var today = Row(Now);
-        db.ContactMessages.AddRange(old, recent, today);
+        db.ContactMessages.AddRange(old, justPast, exactlyAtTheLimit, recent, today);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         db.ChangeTracker.Clear();
 
@@ -150,7 +152,7 @@ public sealed class ContactMessageTests
         await job.Execute(context.Object);
 
         db.ContactMessages.Select(m => m.Id).ToList()
-            .Should().BeEquivalentTo(new[] { recent.Id, today.Id });
+            .Should().BeEquivalentTo(new[] { exactlyAtTheLimit.Id, recent.Id, today.Id }, "a message is kept for 90 days, not one second more");
     }
 
     [Fact]

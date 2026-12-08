@@ -63,13 +63,17 @@ public sealed class AiResponseCacheServiceHybridCacheTests
         var gameId = Guid.NewGuid().ToString();
         var key = replicaA.GenerateQaCacheKey(gameId, "how many cards?");
 
+        // Both replicas miss before the answer exists. A read that stored its null would keep it in that
+        // replica's L1, and replica B would go on missing after A writes the answer.
         (await replicaA.GetAsync<QaResponse>(key, Ct)).Should().BeNull();
+        (await replicaB.GetAsync<QaResponse>(key, Ct)).Should().BeNull();
+        await Task.Delay(200, Ct); // HybridCache writes to L2 in the background: give a write the time to land
         l2.Keys.Should().NotContain(k => k.Contains(key, StringComparison.Ordinal), "a miss must not write anything");
 
         await replicaA.SetAsync(key, Answer, ct: Ct);
         l2.Keys.Should().Contain(k => k.Contains(key, StringComparison.Ordinal));
 
-        (await replicaB.GetAsync<QaResponse>(key, Ct)).Should().BeEquivalentTo(Answer);
+        (await replicaB.GetAsync<QaResponse>(key, Ct)).Should().BeEquivalentTo(Answer, "B's earlier miss left nothing behind");
 
         // Replica B now holds a copy in its L1. The copy carries the tags, so B's invalidation of the
         // game removes it instead of serving it until it expires.

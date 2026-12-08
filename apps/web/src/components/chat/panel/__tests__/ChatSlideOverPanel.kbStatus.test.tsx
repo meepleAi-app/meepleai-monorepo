@@ -28,7 +28,8 @@ const LIBRARY_ITEMS = [
     gameImageUrl: null,
     gameIconUrl: null,
     hasKb: true,
-    kbCardCount: 1,
+    // One PDF indexed, one still to process: the label counts the indexed one.
+    kbCardCount: 2,
     kbIndexedCount: 1,
   },
   {
@@ -40,6 +41,16 @@ const LIBRARY_ITEMS = [
     hasKb: true,
     kbCardCount: 2,
     kbIndexedCount: 2,
+  },
+  {
+    gameId: 'senza-pdf',
+    gameTitle: 'Gioco senza PDF',
+    gameYearPublished: null,
+    gameImageUrl: null,
+    gameIconUrl: null,
+    hasKb: false,
+    kbCardCount: 0,
+    kbIndexedCount: 0,
   },
 ];
 
@@ -152,6 +163,24 @@ describe('ChatSlideOverPanel — PDF e stato della KB del gioco scelto (#5248)',
 
     expect(contextLabel()).toBe('2017 · 1 PDF · KB pronta');
     expect(dotOf('Azul')).toBe('ready');
+    expect(screen.getByText('KB pronta · Powered by MeepleAI')).toBeInTheDocument();
+  });
+
+  it('un gioco della libreria senza PDF, scelto dalla tendina: «0 PDF · KB senza indice», non «in indicizzazione»', async () => {
+    // Il server risponde «Pending» anche per un gioco senza PDF.
+    live.byGame['senza-pdf'] = {
+      data: { status: 'Pending', progress: 0, totalChunks: 0, processedChunks: 0 },
+      error: null,
+      isNotFound: false,
+    };
+    const user = userEvent.setup();
+    useChatPanelStore.getState().open();
+    render(<ChatSlideOverPanel />);
+
+    await user.click(screen.getByRole('button', { name: /seleziona gioco/i }));
+    await user.click(screen.getByRole('option', { name: 'Gioco senza PDF' }));
+
+    expect(contextLabel()).toBe('0 PDF · KB senza indice');
   });
 
   it("Nanolith, un PDF senza indice (lo stato risponde 404): l'etichetta non dice «pronta»", async () => {

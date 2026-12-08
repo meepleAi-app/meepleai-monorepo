@@ -9,18 +9,22 @@ export interface LiveKbStatus {
 }
 
 /**
- * #5248: the state of a game's KB as the chat panel shows it, from the state read live.
+ * #5248: the state of a game's KB as the chat panel shows it, from the state read live and, when known, the PDFs
+ * linked to the game.
  *
  * The panel used to say «ready» for a KB whose processing ended without a chunk, and «indexing» for one the server did
  * not find, one that failed, and one not read yet. A KB answers only if it has chunks.
  */
-export function kbPanelStatus(live: LiveKbStatus): ChatKbStatus {
+export function kbPanelStatus(live: LiveKbStatus, documentCount?: number): ChatKbStatus {
   if (live.data) {
     switch (live.data.status) {
       case 'Completed':
         return live.data.totalChunks > 0 ? 'ready' : 'no-index';
       case 'Failed':
         return 'failed';
+      case 'Pending':
+        // A game with no PDF is «Pending» too, and it would read «indexing» for ever.
+        return documentCount === 0 ? 'no-index' : 'indexing';
       default:
         return 'indexing';
     }

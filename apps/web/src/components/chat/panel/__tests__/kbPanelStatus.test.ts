@@ -30,6 +30,14 @@ describe('kbPanelStatus (#5248)', () => {
     expect(kbPanelStatus({ data: live, error: null, isNotFound: false })).toBe(expected);
   });
 
+  it('Pending on a game with no PDF is a KB with no index, not one being indexed', () => {
+    const live = { data: data('Pending', 0), error: null, isNotFound: false };
+
+    expect(kbPanelStatus(live, 0)).toBe('no-index');
+    expect(kbPanelStatus(live, 1)).toBe('indexing');
+    expect(kbPanelStatus(live)).toBe('indexing');
+  });
+
   it('a status the server did not find (404) is unknown, not ready', () => {
     expect(kbPanelStatus({ data: null, error: null, isNotFound: true })).toBe('unknown');
   });

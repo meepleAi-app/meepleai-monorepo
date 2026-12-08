@@ -118,7 +118,7 @@ export function ChatSlideOverPanel() {
   const liveKb = useEmbeddingStatus(gameContext?.id ?? null, {
     enabled: !!gameContext?.id,
   });
-  const liveKbStatus = kbPanelStatus(liveKb);
+  const liveKbStatus = kbPanelStatus(liveKb, gameContext?.documentCount);
   const enrichedGameContext = gameContext ? { ...gameContext, kbStatus: liveKbStatus } : null;
 
   // SSE streaming
@@ -308,6 +308,7 @@ export function ChatSlideOverPanel() {
         // #5248: the PDFs of the game that are indexed, from its library entry. The state is read live: until then
         // it is loading, not ready.
         pdfCount: entry.kbIndexedCount,
+        documentCount: entry.kbCardCount,
         kbStatus: 'loading',
         imageUrl: entry.gameImageUrl ?? entry.gameIconUrl ?? undefined,
       });

@@ -24,6 +24,11 @@ export interface ChatGameContext {
   name: string;
   year?: number;
   pdfCount: number;
+  /**
+   * #5248: the PDFs linked to the game, in any state, when the opener knows it. The server answers «Pending» both
+   * for a PDF waiting to be processed and for a game with no PDF: only this count tells them apart.
+   */
+  documentCount?: number;
   kbStatus: ChatKbStatus;
   imageUrl?: string;
 }

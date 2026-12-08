@@ -422,8 +422,7 @@ flowchart LR
   gc -->|"ctaPrimary"| register
   pricing --> home
   pricing --> faq
-  pricing -->|"tier Team"| contact
-  pricing -->|"Free/Pro"| register
+  pricing -->|"Free"| register
   terms --> privacy
   terms --> cookies
   privacy --> terms

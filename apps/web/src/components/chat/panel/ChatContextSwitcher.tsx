@@ -6,6 +6,8 @@ import Link from 'next/link';
 
 import type { ChatGameContext } from '@/lib/stores/chat-panel-store';
 
+import { kbStatusLabel } from './kbPanelStatus';
+
 export interface AvailableGame {
   id: string;
   name: string;
@@ -109,8 +111,7 @@ export function ChatContextSwitcher({
             </div>
             <div className="mt-1 text-[0.66rem] font-semibold text-[var(--text-muted)]">
               {gameContext.year ? `${gameContext.year} · ` : ''}
-              {gameContext.pdfCount} PDF · KB{' '}
-              {gameContext.kbStatus === 'ready' ? 'pronta' : gameContext.kbStatus}
+              {gameContext.pdfCount} PDF · {kbStatusLabel(gameContext.kbStatus)}
             </div>
           </div>
           <span aria-hidden className="text-xs text-[var(--text-muted)]">

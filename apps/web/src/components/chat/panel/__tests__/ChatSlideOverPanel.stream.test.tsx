@@ -31,7 +31,13 @@ vi.mock('@/hooks/queries/useLibrarySearch', () => ({
 }));
 
 vi.mock('@/hooks/useEmbeddingStatus', () => ({
-  useEmbeddingStatus: () => ({ isReady: true, data: { status: 'Completed' } }),
+  // #5248: a KB that answers has chunks; without them the panel shows a KB with no index.
+  useEmbeddingStatus: () => ({
+    isReady: true,
+    data: { status: 'Completed', progress: 100, totalChunks: 10, processedChunks: 10 },
+    error: null,
+    isNotFound: false,
+  }),
 }));
 
 vi.mock('@/components/chat/entry/ThreadCreator', () => ({

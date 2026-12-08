@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '@/lib/api';
+import { isNotFoundError } from '@/lib/api/core/errors';
 import type {
   EmbeddingStatus,
   KnowledgeBaseStatus,
@@ -62,6 +63,12 @@ export interface UseEmbeddingStatusReturn {
   chunkProgress: string;
   /** Error object if fetch failed */
   error: Error | null;
+  /**
+   * #5248: the server answered 404 for the game (no status, or no access to it). Before the first read it is false,
+   * as `data` is null: the two are different, and a KB that does not exist is not one still loading. It stays true
+   * until a status arrives, and `error` holds the 404 as for any other failed read.
+   */
+  isNotFound: boolean;
   /** Manually trigger a refetch */
   refetch: () => void;
 }
@@ -121,6 +128,7 @@ export function useEmbeddingStatus(
   const [data, setData] = useState<KnowledgeBaseStatus | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [isNotFound, setIsNotFound] = useState(false);
 
   // Refs for cleanup and deduplication
   const isMountedRef = useRef(true);
@@ -129,6 +137,9 @@ export function useEmbeddingStatus(
   const hasNotifiedReadyRef = useRef(false);
   const hasNotifiedErrorRef = useRef(false);
   const dataRef = useRef<KnowledgeBaseStatus | null>(null);
+  // #5248: the game the hook reads now. A read of the game before, answering after the change, is dropped: it used
+  // to write its status on the new game, and a «ready» on a game with no KB was the symptom of the issue.
+  const gameIdRef = useRef(gameId);
 
   // Stable callback refs
   const onReadyRef = useRef(onReady);
@@ -140,11 +151,13 @@ export function useEmbeddingStatus(
 
   // Reset on gameId change
   useEffect(() => {
+    gameIdRef.current = gameId;
     hasNotifiedReadyRef.current = false;
     hasNotifiedErrorRef.current = false;
     dataRef.current = null;
     setData(null);
     setError(null);
+    setIsNotFound(false);
     retryCountRef.current = 0;
   }, [gameId]);
 
@@ -154,17 +167,22 @@ export function useEmbeddingStatus(
     // Skip if already in terminal state
     if (dataRef.current && isTerminalStatus(dataRef.current.status)) return;
 
+    const isCurrent = () => isMountedRef.current && gameIdRef.current === gameId;
+
     try {
+      // #5248: the error of the read before stays until a read succeeds. Cleared here, every poll after a failure
+      // showed «loading» for the time of the request, then the failure again.
       setIsLoading(true);
-      setError(null);
 
       const result = await api.knowledgeBase.getEmbeddingStatus(gameId);
 
-      if (!isMountedRef.current) return;
+      if (!isCurrent()) return;
 
       if (result) {
         dataRef.current = result;
         setData(result);
+        setError(null);
+        setIsNotFound(false);
         retryCountRef.current = 0;
 
         // Notify on completion
@@ -186,19 +204,29 @@ export function useEmbeddingStatus(
         }
       }
     } catch (err) {
-      if (!isMountedRef.current) return;
+      if (!isCurrent()) return;
+
+      // #5248: a 404 is an answer, not a fault: retrying it 1.5 s later gives the same answer. The status read before
+      // no longer describes the game.
+      if (isNotFoundError(err)) {
+        dataRef.current = null;
+        setData(null);
+        setIsNotFound(true);
+        setError(err instanceof Error ? err : new Error('Embedding status not found'));
+        return;
+      }
 
       if (retryCountRef.current < MAX_RETRY_ATTEMPTS) {
         retryCountRef.current += 1;
         setTimeout(() => {
-          if (isMountedRef.current) void fetchStatus();
+          if (isCurrent()) void fetchStatus();
         }, RETRY_DELAY_MS);
         return;
       }
 
       setError(err instanceof Error ? err : new Error('Failed to fetch embedding status'));
     } finally {
-      if (isMountedRef.current) setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
   }, [gameId]);
 
@@ -255,6 +283,7 @@ export function useEmbeddingStatus(
     stageLabel: getStageLabel(currentStatus, data),
     chunkProgress: getChunkProgress(data),
     error,
+    isNotFound,
     refetch,
   };
 }

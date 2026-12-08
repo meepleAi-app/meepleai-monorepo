@@ -12,11 +12,13 @@ import { useToast } from '@/hooks/useToast';
 import { api } from '@/lib/api';
 import type { ChatSessionSummaryDto } from '@/lib/api/schemas/chat-sessions.schemas';
 import type { UserLibraryEntry } from '@/lib/api/schemas/library.schemas';
+import type { ChatKbStatus } from '@/lib/stores/chat-panel-store';
 
 import { ChatContextSwitcher, type AvailableGame } from './ChatContextSwitcher';
 import { ChatMainArea, type ChatMessage } from './ChatMainArea';
 import { ChatPanelHeader } from './ChatPanelHeader';
 import { ChatSidebar, type ChatRecentItem, type ChatKbGame } from './ChatSidebar';
+import { kbPanelStatus } from './kbPanelStatus';
 
 // ─── Adapters: API DTOs → panel view models ────────────────────────────────
 
@@ -60,12 +62,19 @@ function sessionToRecentItem(
   };
 }
 
-/** A library game whose knowledge base is ready (`hasKb`: at least one PDF fully indexed). */
-function libraryEntryToKbGame(entry: UserLibraryEntry): ChatKbGame {
+/**
+ * A library game whose knowledge base is ready (`hasKb`: at least one PDF fully indexed). The list takes that
+ * criterion as it is (#5267); the game on screen shows its live state instead, the one of the context label (#5248).
+ */
+function libraryEntryToKbGame(
+  entry: UserLibraryEntry,
+  selectedGameId: string | null,
+  selectedStatus: ChatKbStatus
+): ChatKbGame {
   return {
     id: entry.gameId,
     name: entry.gameTitle,
-    status: 'ready',
+    status: entry.gameId === selectedGameId ? selectedStatus : 'ready',
     imageUrl: entry.gameImageUrl ?? entry.gameIconUrl ?? undefined,
   };
 }
@@ -104,12 +113,12 @@ export function ChatSlideOverPanel() {
   // now posts to /agents/qa/stream, scoped by game, so the game context is all this
   // panel needs; #4138 loses one more reader of useGameAgents.
 
-  // Live KB status for the selected game
-  const { isReady: kbIsReady, data: kbStatusData } = useEmbeddingStatus(gameContext?.id ?? null, {
+  // Live KB status for the selected game. #5248: one state for the context label, the header and the dot of the game
+  // in the list. It used to say «ready» for a KB with no chunk, and «indexing» for one not found or failed.
+  const liveKb = useEmbeddingStatus(gameContext?.id ?? null, {
     enabled: !!gameContext?.id,
   });
-  const liveKbStatus: 'ready' | 'indexing' =
-    kbStatusData?.status === 'Completed' || kbIsReady ? 'ready' : 'indexing';
+  const liveKbStatus = kbPanelStatus(liveKb, gameContext?.documentCount);
   const enrichedGameContext = gameContext ? { ...gameContext, kbStatus: liveKbStatus } : null;
 
   // SSE streaming
@@ -179,9 +188,11 @@ export function ChatSlideOverPanel() {
   }, [recentSessions, threadId]);
 
   // Adapt games to KB game list
+  const selectedGameId = gameContext?.id ?? null;
   const kbGames: ChatKbGame[] = useMemo(
-    () => sidebarLibrary.items.map(libraryEntryToKbGame),
-    [sidebarLibrary.items]
+    () =>
+      sidebarLibrary.items.map(entry => libraryEntryToKbGame(entry, selectedGameId, liveKbStatus)),
+    [sidebarLibrary.items, selectedGameId, liveKbStatus]
   );
 
   // Suggested questions come from the last Complete event; fall back to empty
@@ -294,8 +305,11 @@ export function ChatSlideOverPanel() {
         id: entry.gameId,
         name: entry.gameTitle,
         year: entry.gameYearPublished ?? undefined,
-        pdfCount: 0,
-        kbStatus: 'ready',
+        // #5248: the PDFs of the game that are indexed, from its library entry. The state is read live: until then
+        // it is loading, not ready.
+        pdfCount: entry.kbIndexedCount,
+        documentCount: entry.kbCardCount,
+        kbStatus: 'loading',
         imageUrl: entry.gameImageUrl ?? entry.gameIconUrl ?? undefined,
       });
       setMessages([]);

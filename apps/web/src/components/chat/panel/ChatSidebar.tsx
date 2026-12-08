@@ -2,7 +2,10 @@
 'use client';
 
 import { SafeImg } from '@/components/ui/data-display/safe-img';
+import type { ChatKbStatus } from '@/lib/stores/chat-panel-store';
 import { cn } from '@/lib/utils';
+
+import { kbStatusLabel } from './kbPanelStatus';
 
 export interface ChatRecentItem {
   id: string;
@@ -15,7 +18,7 @@ export interface ChatRecentItem {
 export interface ChatKbGame {
   id: string;
   name: string;
-  status: 'ready' | 'indexing' | 'failed';
+  status: ChatKbStatus;
   imageUrl?: string;
 }
 
@@ -32,10 +35,14 @@ interface ChatSidebarProps {
   kbGamesTruncated?: boolean;
 }
 
+// #5248: green only for a KB that answers; grey for one with no index, one not found, one not read yet.
 const STATUS_COLORS: Record<ChatKbGame['status'], string> = {
   ready: 'hsl(140 60% 45%)',
   indexing: 'hsl(38 92% 50%)',
   failed: 'hsl(0 70% 55%)',
+  'no-index': 'hsl(30 8% 60%)',
+  unknown: 'hsl(30 8% 60%)',
+  loading: 'hsl(30 8% 78%)',
 };
 
 export function ChatSidebar({
@@ -123,10 +130,11 @@ export function ChatSidebar({
           </span>
           <span
             aria-hidden="true"
-            title={`KB status: ${game.status}`}
+            title={kbStatusLabel(game.status)}
+            data-kb-status={game.status}
             className={cn(
               'h-[7px] w-[7px] flex-shrink-0 rounded-full',
-              game.status === 'indexing' && 'animate-pulse'
+              (game.status === 'indexing' || game.status === 'loading') && 'animate-pulse'
             )}
             style={{ background: STATUS_COLORS[game.status] }}
           />

@@ -53,7 +53,7 @@ internal interface IUserLibraryRepository : IRepository<UserLibraryEntry, Guid>
     /// <param name="search">Optional search term to filter by game title</param>
     /// <param name="favoritesOnly">If true, only return favorite games</param>
     /// <param name="stateFilter">Optional array of game states to filter by ("Nuovo", "InPrestito", "Wishlist", "Owned")</param>
-    /// <param name="hasKb">When set, only games that have (true) or lack (false) a KB: see <see cref="LibraryKbStates"/></param>
+    /// <param name="hasKb">When set, only games that have (true) or lack (false) a KB: a shared-game PDF with a searchable index (LibraryKbIndex, #5267)</param>
     /// <param name="sortBy">Sort field: "addedAt", "title", "favorite"</param>
     /// <param name="descending">Sort direction</param>
     /// <param name="page">Page number (1-based)</param>

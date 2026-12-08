@@ -1,3 +1,5 @@
+using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Repositories;
+using Api.BoundedContexts.UserLibrary.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
 using Api.BoundedContexts.UserLibrary.Domain.ValueObjects;
 using Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
@@ -5,6 +7,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
+using Api.Services.Pdf;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
@@ -168,25 +171,32 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
         entries.Should().HaveCount(3);
     }
 
-    // === #4227: filtro KB lato server ===
-    // HasKb nel DTO vale "almeno un PDF del gioco condiviso completato" (GetUserLibraryQueryHandler).
-    // Il filtro deve dire la stessa cosa in SQL, compresi gli stati legacy e il maiuscolo/minuscolo.
+    // === #4227, #5267: «ha una KB» in libreria ===
+    // Un gioco ha una KB quando almeno un PDF del gioco condiviso ha un vector_document completato
+    // con almeno un chunk: è ciò che la ricerca vettoriale trova. Lo stato del PDF non basta (un
+    // PDF Ready senza indice, #5267) e non serve (un reindex rimette Pending e lascia l'indice).
+    // Il filtro del repository e i conteggi dell'handler devono dire la stessa cosa.
 
-    // "private:" marca un PDF legato a un gioco privato: non conta per il gioco condiviso.
-    private static readonly (string Title, string[] PdfStates)[] KbLibrary =
+    /// <summary>Un PDF del gioco. <c>IndexStatus</c> null = nessun vector_document.</summary>
+    private sealed record KbPdf(string State, string? IndexStatus = null, int Chunks = 0, bool Private = false);
+
+    private static readonly (string Title, KbPdf[] Pdfs)[] KbLibrary =
     [
-        ("Ready", ["Ready"]),
-        ("Legacy indexed", ["indexed"]),
-        ("Ready after a failure", ["Failed", "Ready"]),
-        ("Upper case", ["READY"]),
-        ("Still processing", ["Embedding"]),
-        ("Failed", ["Failed"]),
-        ("Private PDF only", ["private:Ready"]),
+        ("Indexed", [new("Ready", "completed", 12)]),
+        ("Indexed after a failure", [new("Failed"), new("Ready", "completed", 8)]),
+        ("Reindexing", [new("Pending", "completed", 12)]),
+        ("Ready without index", [new("Ready")]),
+        ("Completed without chunks", [new("Ready", "completed", 0)]),
+        ("Indexing", [new("Embedding", "processing", 12)]),
+        ("Index failed", [new("Failed", "failed", 12)]),
+        ("Private PDF only", [new("Ready", "completed", 12, Private: true)]),
         ("No PDF", []),
     ];
 
+    private static readonly string[] GamesWithKb = ["Indexed", "Indexed after a failure", "Reindexing"];
+
     [Fact]
-    public async Task GetUserLibraryPaginated_HasKbTrue_ReturnsOnlyGamesWithACompletedPdf()
+    public async Task GetUserLibraryPaginated_HasKbTrue_ReturnsOnlyGamesWithAnIndexedPdf()
     {
         var userId = await SeedKbLibraryAsync(KbLibrary);
         var repository = new UserLibraryRepository(_dbContext!, Mock.Of<IDomainEventCollector>());
@@ -196,8 +206,8 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
             sortBy: "addedAt", descending: true, page: 1, pageSize: 50,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        total.Should().Be(4);
-        TitlesOf(entries).Should().BeEquivalentTo("Ready", "Legacy indexed", "Ready after a failure", "Upper case");
+        total.Should().Be(GamesWithKb.Length);
+        TitlesOf(entries).Should().BeEquivalentTo(GamesWithKb);
     }
 
     [Fact]
@@ -211,8 +221,9 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
             sortBy: "addedAt", descending: true, page: 1, pageSize: 50,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        total.Should().Be(4);
-        TitlesOf(entries).Should().BeEquivalentTo("Still processing", "Failed", "Private PDF only", "No PDF");
+        var withoutKb = KbLibrary.Select(g => g.Title).Except(GamesWithKb).ToArray();
+        total.Should().Be(withoutKb.Length);
+        TitlesOf(entries).Should().BeEquivalentTo(withoutKb);
     }
 
     [Fact]
@@ -228,8 +239,47 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
             sortBy: "title", descending: false, page: 2, pageSize: 2,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        total.Should().Be(4);
-        TitlesOf(entries).Should().Equal("Ready after a failure", "Upper case");
+        total.Should().Be(GamesWithKb.Length);
+        TitlesOf(entries).Should().Equal("Reindexing");
+    }
+
+    [Fact]
+    public async Task GetUserLibrary_KbCounts_FollowTheIndex_AndAgreeWithTheFilter()
+    {
+        // #5267: il conteggio dei PDF indicizzati segue l'indice, il conteggio di quelli in
+        // elaborazione segue lo stato del PDF. HasKb dell'handler e il filtro del repository
+        // vanno d'accordo gioco per gioco.
+        var userId = await SeedKbLibraryAsync(KbLibrary);
+        var collector = Mock.Of<IDomainEventCollector>();
+        var handler = new GetUserLibraryQueryHandler(
+            new UserLibraryRepository(_dbContext!, collector),
+            new SharedGameRepository(_dbContext!, collector),
+            _dbContext!,
+            Mock.Of<IBlobStorageService>());
+
+        var result = await handler.Handle(
+            new GetUserLibraryQuery(userId, PageSize: 50),
+            TestContext.Current.CancellationToken);
+
+        var byTitle = result.Items.ToDictionary(i => i.GameTitle);
+        byTitle.Should().HaveCount(KbLibrary.Length);
+
+        byTitle.Where(kv => kv.Value.HasKb).Select(kv => kv.Key)
+            .Should().BeEquivalentTo(GamesWithKb, "HasKb must say what the hasKb filter says");
+
+        // (indicizzati, in elaborazione, schede) per gioco
+        Counts(byTitle["Indexed"]).Should().Be((1, 0, 1));
+        Counts(byTitle["Indexed after a failure"]).Should().Be((1, 0, 2));
+        Counts(byTitle["Reindexing"]).Should().Be((1, 1, 1), "a reindex keeps the index and is in progress");
+        Counts(byTitle["Ready without index"]).Should().Be((0, 0, 1), "Ready is not an index (#5267)");
+        Counts(byTitle["Completed without chunks"]).Should().Be((0, 0, 1));
+        Counts(byTitle["Indexing"]).Should().Be((0, 1, 1));
+        Counts(byTitle["Index failed"]).Should().Be((0, 0, 1));
+        Counts(byTitle["Private PDF only"]).Should().Be((0, 0, 0), "a private game's PDF is not the shared game's");
+        Counts(byTitle["No PDF"]).Should().Be((0, 0, 0));
+
+        static (int Indexed, int Processing, int Cards) Counts(UserLibraryEntryDto dto) =>
+            (dto.KbIndexedCount, dto.KbProcessingCount, dto.KbCardCount);
     }
 
     private IEnumerable<string> TitlesOf(IEnumerable<Api.BoundedContexts.UserLibrary.Domain.Entities.UserLibraryEntry> entries)
@@ -239,27 +289,47 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
         return ids.Select(id => titles[id]);
     }
 
-    private async Task<Guid> SeedKbLibraryAsync((string Title, string[] PdfStates)[] games)
+    private async Task<Guid> SeedKbLibraryAsync((string Title, KbPdf[] Pdfs)[] games)
     {
         var userId = await SeedUserAndLibraryAsync(games.Select(g => g.Title).ToArray());
         var gameIdByTitle = _dbContext!.SharedGames
             .Where(g => g.CreatedBy == userId)
             .ToDictionary(g => g.Title, g => g.Id);
 
-        foreach (var (title, states) in games)
+        foreach (var (title, pdfs) in games)
         {
-            foreach (var state in states)
+            foreach (var pdf in pdfs)
             {
-                var isPrivate = state.StartsWith("private:", StringComparison.Ordinal);
+                var pdfId = Guid.NewGuid();
+                var sharedGameId = gameIdByTitle[title];
                 _dbContext.PdfDocuments.Add(new PdfDocumentEntity
                 {
-                    Id = Guid.NewGuid(),
-                    SharedGameId = gameIdByTitle[title],
-                    PrivateGameId = isPrivate ? Guid.NewGuid() : null,
+                    Id = pdfId,
+                    SharedGameId = sharedGameId,
+                    PrivateGameId = pdf.Private ? Guid.NewGuid() : null,
                     FileName = "rules.pdf",
                     FilePath = "/uploads/rules.pdf",
                     UploadedByUserId = userId,
-                    ProcessingState = isPrivate ? state["private:".Length..] : state,
+                    ProcessingState = pdf.State,
+                });
+
+                if (pdf.IndexStatus is null)
+                {
+                    continue;
+                }
+
+                // Come la riga che lascia IndexPdfCommandHandler (GameId e SharedGameId dal PDF),
+                // con lo stato e i chunk del caso. PrivateGameId resta null: ha una chiave esterna
+                // verso private_games, e il criterio legge il PrivateGameId del PDF.
+                _dbContext.VectorDocuments.Add(new VectorDocumentEntity
+                {
+                    Id = Guid.NewGuid(),
+                    GameId = sharedGameId,
+                    SharedGameId = sharedGameId,
+                    PdfDocumentId = pdfId,
+                    IndexingStatus = pdf.IndexStatus,
+                    ChunkCount = pdf.Chunks,
+                    IndexedAt = pdf.IndexStatus == "completed" ? DateTime.UtcNow : null,
                 });
             }
         }

@@ -1,19 +1,19 @@
 namespace Api.BoundedContexts.UserLibrary.Domain.Repositories;
 
 /// <summary>
-/// When a library game "has a KB": at least one PDF of the shared game, not tied to a private
-/// game, whose processing completed. <c>GetUserLibraryQueryHandler</c> computes <c>HasKb</c>
-/// with it in memory, and the repository filters <c>hasKb</c> with it in SQL (#4227): the two
-/// must say the same thing, so the states live here once.
+/// The processing states in which a PDF has left the pipeline without failing. The library counts
+/// the PDFs still in the pipeline with it (<c>KbProcessingCount</c>). Whether a game has a KB is a
+/// different question, answered by the index, not by this state: see
+/// <c>LibraryKbIndex</c> (#5267).
 /// </summary>
 internal static class LibraryKbStates
 {
     /// <summary>
-    /// Completed processing states, lower-case. <c>ProcessingState</c> is stored as the enum
+    /// Finished processing states, lower-case. <c>ProcessingState</c> is stored as the enum
     /// member name (<c>Ready</c>); legacy rows carry <c>Indexed</c> or <c>completed</c>.
     /// </summary>
-    public static readonly string[] CompletedLowerCase = ["ready", "indexed", "completed"];
+    private static readonly string[] FinishedLowerCase = ["ready", "indexed", "completed"];
 
-    public static bool IsCompleted(string? state) =>
-        state is not null && CompletedLowerCase.Contains(state, StringComparer.OrdinalIgnoreCase);
+    public static bool IsFinished(string? state) =>
+        state is not null && FinishedLowerCase.Contains(state, StringComparer.OrdinalIgnoreCase);
 }

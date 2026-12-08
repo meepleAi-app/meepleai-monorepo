@@ -8,13 +8,16 @@
  * `GET /api/v1/tiers`, cioè dai piani che il backend applica e che l'admin cambia da
  * `/admin/config/tiers`: domande al giorno (la stessa unità dell'avviso di quota della chat),
  * giochi in libreria, giochi privati. Anche il nome della card viene dal piano (D3-a).
- * La pagina scrive solo quello che il piano non porta: prezzo, descrizione, voci qualitative e CTA.
+ * La pagina scrive solo quello che il piano non porta: prezzo, descrizione e CTA.
  * I piani arrivano già letti dal server (`./page.tsx`), così l'HTML ha le card; se la lettura sul
  * server non è riuscita, li legge il browser.
  * In caricamento e in errore le card di Free e Premium non ci sono: niente numeri né nomi inventati.
  * #5232: la card Team non c'è più, perché il backend non ha un piano Team. #5233: il piano a pagamento non si può
  * ancora scegliere, quindi la sua CTA dice «Presto disponibile» e non porta da nessuna parte; e la pagina non
  * promette disdetta né cambi di piano, che nessun meccanismo applica.
+ * #5268: le card non hanno più voci qualitative. «Multi-agent completo», «Priority support» e «Support community»
+ * non esistono; «RAG hybrid search» e «Game nights & diary» valgono per tutti i piani, e ora lo dice la riga sotto le
+ * card; «Session mode base» non diceva quale limite. Via anche «gratuito per sempre» e «aggiornamenti gratuiti».
  */
 
 'use client';
@@ -26,11 +29,7 @@ import { useRouter } from 'next/navigation';
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { HeroGradient } from '@/components/ui/hero-gradient';
-import {
-  PricingCard,
-  type PricingCardProps,
-  type PricingFeature,
-} from '@/components/ui/pricing-card/pricing-card';
+import { PricingCard, type PricingCardProps } from '@/components/ui/pricing-card/pricing-card';
 import { Button } from '@/components/ui/primitives/button';
 import { usePublicTiers } from '@/hooks/queries/usePublicTiers';
 import type { PublicTierLimits } from '@/lib/api/schemas/tier.schemas';
@@ -42,8 +41,6 @@ interface PlanCopy {
   readonly price: string;
   readonly description: string;
   readonly highlighted?: boolean;
-  /** Le voci qualitative, dopo le righe con i limiti. */
-  readonly features: readonly PricingFeature[];
   readonly cta: Card['cta'];
 }
 
@@ -57,11 +54,6 @@ const PLANS: ReadonlyArray<readonly [name: string, copy: PlanCopy]> = [
     {
       price: '€0',
       description: 'Perfetto per esplorare MeepleAI con i tuoi giochi preferiti.',
-      features: [
-        { label: 'Session mode base', included: true },
-        { label: 'Accesso community catalog', included: true },
-        { label: 'Support community', included: true },
-      ],
       cta: { label: 'Inizia gratis', href: '/register' },
     },
   ],
@@ -71,12 +63,6 @@ const PLANS: ReadonlyArray<readonly [name: string, copy: PlanCopy]> = [
       price: '€9/mese',
       description: 'Per il boardgamer serio che gioca spesso e vuole il massimo.',
       highlighted: true,
-      features: [
-        { label: 'RAG hybrid search', included: true },
-        { label: 'Multi-agent completo', included: true },
-        { label: 'Game nights & diary', included: true },
-        { label: 'Priority support', included: true },
-      ],
       // #5233: nessuno può pagare. La CTA portava a `/register?plan=pro`, che nessuno legge: registrava un utente
       // Free, e chi era già autenticato tornava in libreria senza un messaggio.
       cta: { label: 'Presto disponibile', disabled: true },
@@ -124,10 +110,7 @@ function planCard(tier: PublicTierLimits, copy: PlanCopy): Card {
     price: copy.price,
     description: copy.description,
     highlighted: copy.highlighted,
-    features: [
-      ...LIMIT_ROWS.map(row => ({ label: limitLabel(row, row.read(tier)), included: true })),
-      ...copy.features,
-    ],
+    features: LIMIT_ROWS.map(row => ({ label: limitLabel(row, row.read(tier)), included: true })),
     cta: copy.cta,
   };
 }
@@ -198,7 +181,7 @@ export function PricingPageClient({
             <span style={{ color: 'hsl(var(--c-game))' }}>board-game friendly</span>
           </>
         }
-        subtitle="Nessun contratto. Il piano Free rimane gratuito per sempre."
+        subtitle="Nessun contratto. Durante l'alpha MeepleAI è gratuito."
         className="py-12 md:py-16"
       />
       <div className="max-w-6xl mx-auto py-12 px-4">
@@ -207,7 +190,8 @@ export function PricingPageClient({
         </div>
 
         <p className="mt-12 text-center text-sm text-muted-foreground max-w-2xl mx-auto">
-          Tutti i piani includono aggiornamenti gratuiti.
+          In tutti i piani: le risposte sui regolamenti dei tuoi giochi, il catalogo della
+          community, le serate di gioco e il diario.
         </p>
 
         <div className="mt-12 flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-border">

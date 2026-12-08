@@ -188,6 +188,30 @@ describe('/pricing — i limiti dei piani (#4387)', () => {
     expect(screen.queryByText(/in qualsiasi momento/i)).not.toBeInTheDocument();
   });
 
+  /**
+   * #5268: «Multi-agent completo», «Priority support» e «Support community» non esistono; «RAG hybrid search» e
+   * «Game nights & diary» valgono per tutti i piani, non per il Premium; «Session mode base» non diceva quale limite.
+   * «Gratuito per sempre» e «aggiornamenti gratuiti» promettevano cose che nessuno ha deciso.
+   */
+  it('le card dicono solo ciò che il codice applica, e ciò che vale per tutti non sta nel Premium (#5268)', async () => {
+    answerWith([FREE, PREMIUM]);
+    renderPage();
+
+    await screen.findByText('7 domande al giorno');
+    for (const gone of [
+      'Multi-agent completo',
+      'Priority support',
+      'Support community',
+      'Session mode base',
+      'RAG hybrid search',
+      'Game nights & diary',
+    ]) {
+      expect(screen.queryByText(gone)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText(/per sempre|forever/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/aggiornamenti gratuiti/i)).not.toBeInTheDocument();
+  });
+
   it('non promette più chat al mese, giochi salvati o limiti illimitati', async () => {
     answerWith([FREE, PREMIUM]);
     renderPage();

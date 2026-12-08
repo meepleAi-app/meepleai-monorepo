@@ -94,7 +94,7 @@ L'app mobile (PWA) usa lo stesso account: la libreria è **identica** su web e m
 
 ## Limiti noti
 
-- ⚠️ **Max 5000 giochi** per libreria (limite anti-abuse, raggiungibile solo da grossi collezionisti).
+- ⚠️ **Giochi in libreria**: il numero massimo dipende dal piano dell'account. I limiti sono nella pagina `/pricing`.
 - ⚠️ **Foto custom della copia** (back of box, condizioni) non ancora supportate — solo copertina ufficiale BGG.
 - ❌ **Quotazione/valore di mercato** non tracciata (puoi annotare in nota privata).
 

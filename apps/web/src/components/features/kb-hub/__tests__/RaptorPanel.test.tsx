@@ -6,11 +6,9 @@ import { RaptorPanel } from '../RaptorPanel';
 const baseLabels = {
   title: 'RAPTOR Rebuild',
   description: 'Recursive Abstractive Processing Tree Of Retrieval',
-  lockedBadge: 'PRO',
-  activeBadge: 'PRO ✓',
-  lockedNote: 'RAPTOR richiede piano Pro.',
-  upgradeCta: 'Upgrade to Pro',
-  upgradeLink: 'Scopri piano Pro',
+  lockedBadge: 'Non disponibile',
+  lockedNote: 'Non si può avviare da qui.',
+  lockedCta: 'Ricostruisci RAPTOR',
   rebuildCta: 'Rebuild RAPTOR',
   metrics: {
     lastRebuild: 'Ultimo rebuild',
@@ -21,22 +19,27 @@ const baseLabels = {
 };
 
 describe('RaptorPanel (Issue #1481)', () => {
-  it('renders locked state for free tier with disabled CTA', () => {
+  it('renders locked state for free tier with disabled CTA and no upgrade link (#5268)', () => {
     const { container } = render(<RaptorPanel tier="free" labels={baseLabels} />);
     expect(screen.getByText('RAPTOR Rebuild')).toBeInTheDocument();
-    expect(screen.getByText('PRO')).toBeInTheDocument(); // locked badge
-    expect(screen.getByText('RAPTOR richiede piano Pro.')).toBeInTheDocument();
-    const upgradeBtn = container.querySelector(
-      '[data-slot="kb-hub-raptor-upgrade-cta"]'
+    expect(screen.getByText('Non disponibile')).toBeInTheDocument(); // locked badge
+    expect(screen.getByText('Non si può avviare da qui.')).toBeInTheDocument();
+    const lockedBtn = container.querySelector(
+      '[data-slot="kb-hub-raptor-locked-cta"]'
     ) as HTMLButtonElement;
-    expect(upgradeBtn).toBeInTheDocument();
-    expect(upgradeBtn).toBeDisabled();
+    expect(lockedBtn).toBeInTheDocument();
+    expect(lockedBtn).toBeDisabled();
+    expect(lockedBtn).toHaveTextContent('Ricostruisci RAPTOR');
+    // The disabled CTA is the only button: no plan unlocks the rebuild from here.
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
-  it('renders active state for pro tier with enabled rebuild CTA', () => {
+  it('renders the available state with an enabled rebuild CTA and no badge', () => {
     const onRebuild = vi.fn();
-    render(<RaptorPanel tier="pro" labels={baseLabels} onRebuild={onRebuild} />);
-    expect(screen.getByText('PRO ✓')).toBeInTheDocument();
+    const { container } = render(
+      <RaptorPanel tier="pro" labels={baseLabels} onRebuild={onRebuild} />
+    );
+    expect(container.querySelector('[data-slot="kb-hub-raptor-badge"]')).not.toBeInTheDocument();
     const rebuildBtn = screen.getByRole('button', { name: 'Rebuild RAPTOR' });
     expect(rebuildBtn).toBeInTheDocument();
     fireEvent.click(rebuildBtn);
@@ -78,12 +81,5 @@ describe('RaptorPanel (Issue #1481)', () => {
       <RaptorPanel tier="free" labels={baseLabels} estimateChunks={1247} estimatedCost="$1.20" />
     );
     expect(container.querySelector('[data-slot="kb-hub-raptor-estimate"]')).not.toBeInTheDocument();
-  });
-
-  it('invokes onUpgrade when upgrade link clicked (free tier)', () => {
-    const onUpgrade = vi.fn();
-    render(<RaptorPanel tier="free" labels={baseLabels} onUpgrade={onUpgrade} />);
-    fireEvent.click(screen.getByRole('button', { name: /Scopri piano Pro/ }));
-    expect(onUpgrade).toHaveBeenCalledTimes(1);
   });
 });

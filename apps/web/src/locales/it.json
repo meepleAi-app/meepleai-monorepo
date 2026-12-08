@@ -939,8 +939,8 @@
           "content": "MeepleAI è un assistente basato su intelligenza artificiale progettato per aiutare gli utenti a comprendere le regole dei giochi da tavolo. Il servizio include: elaborazione di PDF di regolamenti, risposte a domande sulle regole tramite AI, gestione di una libreria personale di giochi, e accesso a un catalogo condiviso dalla community."
         },
         "freemiumModel": {
-          "title": "3. Modello Freemium",
-          "content": "MeepleAI offre funzionalità base gratuite e funzionalità premium a pagamento. Le funzionalità gratuite includono un numero limitato di query giornaliere e l'accesso al catalogo. Le funzionalità premium includono query illimitate, elaborazione prioritaria e funzionalità avanzate. I dettagli specifici sono disponibili nella pagina dei prezzi."
+          "title": "3. Piani e limiti d'uso",
+          "content": "Al momento MeepleAI è gratuito: non è richiesto alcun pagamento e non è possibile acquistare un piano. Ogni account ha un piano, assegnato da MeepleAI, che stabilisce limiti d'uso, come il numero di domande al giorno. I limiti dei piani Free e Premium sono indicati nella [pagina dei prezzi](/pricing) e possono cambiare."
         },
         "userAccount": {
           "title": "4. Account Utente",
@@ -2225,11 +2225,9 @@
           "raptor": {
             "title": "RAPTOR Rebuild",
             "description": "Recursive Abstractive Processing Tree Of Retrieval",
-            "lockedBadge": "🔒 PRO",
-            "activeBadge": "PRO ✓",
-            "lockedNote": "RAPTOR richiede piano Pro. Abilita clustering gerarchico per retrieval Q&A avanzato.",
-            "upgradeCta": "🔒 Rebuild RAPTOR — Upgrade to Pro",
-            "upgradeLink": "Scopri piano Pro",
+            "lockedBadge": "🔒 Non disponibile",
+            "lockedNote": "La ricostruzione RAPTOR non si può avviare da questa pagina.",
+            "lockedCta": "🔒 Ricostruisci RAPTOR",
             "rebuildCta": "🦅 Rebuild RAPTOR",
             "metrics": {
               "lastRebuild": "Ultimo rebuild",

@@ -870,8 +870,8 @@
           "content": "MeepleAI is an artificial intelligence-based assistant designed to help users understand board game rules. The service includes: processing PDF rulebooks, answering questions about rules via AI, managing a personal game library, and accessing a community-shared catalog."
         },
         "freemiumModel": {
-          "title": "3. Freemium Model",
-          "content": "MeepleAI offers free basic features and paid premium features. Free features include a limited number of daily queries and catalog access. Premium features include unlimited queries, priority processing, and advanced functionality. Specific details are available on the pricing page."
+          "title": "3. Plans and usage limits",
+          "content": "MeepleAI is currently free of charge: no payment is required and no plan can be purchased. Each account has a plan, assigned by MeepleAI, that sets usage limits such as the number of questions per day. The limits of the Free and Premium plans are shown on the [pricing page](/pricing) and may change."
         },
         "userAccount": {
           "title": "4. User Account",
@@ -2205,11 +2205,9 @@
           "raptor": {
             "title": "RAPTOR Rebuild",
             "description": "Recursive Abstractive Processing Tree Of Retrieval",
-            "lockedBadge": "🔒 PRO",
-            "activeBadge": "PRO ✓",
-            "lockedNote": "RAPTOR requires Pro plan. Enables hierarchical clustering for advanced Q&A retrieval.",
-            "upgradeCta": "🔒 Rebuild RAPTOR — Upgrade to Pro",
-            "upgradeLink": "Discover Pro plan",
+            "lockedBadge": "🔒 Not available",
+            "lockedNote": "The RAPTOR rebuild cannot be started from this page.",
+            "lockedCta": "🔒 Rebuild RAPTOR",
             "rebuildCta": "🦅 Rebuild RAPTOR",
             "metrics": {
               "lastRebuild": "Last rebuild",

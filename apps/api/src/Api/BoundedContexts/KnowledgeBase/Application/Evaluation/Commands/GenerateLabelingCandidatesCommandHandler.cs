@@ -50,7 +50,9 @@ internal sealed class GenerateLabelingCandidatesCommandHandler
                 sample.Question,
                 SearchMode.Hybrid,
                 language: null,
-                bypassCache: false,
+                // #5270: candidates for a human to label come from the retrieval as it is now, never
+                // from an answer cached for a day.
+                bypassCache: true,
                 cancellationToken).ConfigureAwait(false);
 
             var candidates = (response.snippets ?? [])

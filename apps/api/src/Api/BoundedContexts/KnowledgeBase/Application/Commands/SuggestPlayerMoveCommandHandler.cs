@@ -207,7 +207,10 @@ internal sealed class SuggestPlayerMoveCommandHandler
         var hashBytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(combined));
         var hashString = Convert.ToHexString(hashBytes);
 
-        return $"player-move:{gameId}:{hashString}";
+        // #5270: the "meepleai:{endpoint}:{gameId}:" shape is what AiResponseCacheService reads its tags
+        // from. Without the prefix the tags came out as game:{hash} and endpoint:{gameId}, and the
+        // per-game invalidation never reached these entries.
+        return $"meepleai:player-move:{gameId}:{hashString}";
     }
 
     /// <summary>

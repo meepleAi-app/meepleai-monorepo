@@ -111,8 +111,11 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         );
 
         // Create AiResponseCacheService
+        // #5270: the cache is off by default; these tests are about it, so it is on here.
         _cacheService = new AiResponseCacheService(
             hybridCacheService,
+            hybridCache,
+            Microsoft.Extensions.Options.Options.Create(new Api.Configuration.AiResponseCacheOptions { Enabled = true }),
             new Mock<ILogger<AiResponseCacheService>>().Object
         );
 

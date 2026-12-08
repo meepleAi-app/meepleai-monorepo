@@ -266,9 +266,11 @@ public class SuggestPlayerMoveCommandHandlerTests
         await _handler.Handle(command, CancellationToken.None);
 
         // Assert
+        // #5270: the key starts with "meepleai:player-move:{gameId}:", the shape the cache reads its
+        // tags from, so the per-game invalidation reaches it.
         _mockCache.Verify(
             c => c.SetAsync(
-                It.IsAny<string>(),
+                It.Is<string>(k => k.StartsWith($"meepleai:player-move:{gameId}:", StringComparison.Ordinal)),
                 It.IsAny<PlayerModeSuggestionResponse>(),
                 3600,
                 It.IsAny<CancellationToken>()),

@@ -145,3 +145,6 @@ export * from './agent-documents.schemas';
 
 // Indexer Versions schemas (Issue #1673)
 export * from './indexer-versions.schemas';
+
+// Contact form messages, admin list (#5266)
+export * from './contact-messages.schemas';

@@ -38,6 +38,7 @@ public sealed class NotificationRoutesTests
         "/contributions/requests?status=pending",
         "/admin/knowledge-base/queue",
         "/admin/knowledge-base/mechanic-extractor/dashboard",
+        "/admin/users/contact-messages",
         "/users/me/badges",
         "/settings/subscription",
         "/admin/agents/usage",

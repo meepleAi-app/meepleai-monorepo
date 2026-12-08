@@ -332,6 +332,7 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
         if (type == NotificationType.AdminManualNotification) return "[Admin] Notifica manuale";
         if (type == NotificationType.AdminPdfProcessingStarted) return "[Admin] Elaborazione PDF avviata";
         if (type == NotificationType.AdminMechanicCardSuppressed) return "[Admin] Scheda Meccanica Soppressa";
+        if (type == NotificationType.AdminContactMessageReceived) return "[Admin] Nuovo messaggio dal modulo contatti";
 
         return "Notifica MeepleAI";
     }
@@ -374,7 +375,8 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
             || type == NotificationType.AdminAccessRequestCreated
             || type == NotificationType.AdminManualNotification
             || type == NotificationType.AdminPdfProcessingStarted
-            || type == NotificationType.AdminMechanicCardSuppressed)
+            || type == NotificationType.AdminMechanicCardSuppressed
+            || type == NotificationType.AdminContactMessageReceived)
             return false;
 
         if (type == NotificationType.DocumentReady || type == NotificationType.RuleSpecGenerated)

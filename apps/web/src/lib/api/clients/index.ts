@@ -51,6 +51,7 @@ export * from './accessRequestsClient'; // Invite-only registration
 export * from './stagingAllowlistClient'; // #845 DevOps Wave 1
 export * from './adminNotificationsClient'; // Admin manual notifications
 export * from './contactClient'; // Public contact form
+export * from './adminContactMessagesClient'; // #5266 — admin list of the contact form messages
 export * from './agentMemoryClient'; // AgentMemory — groups, game memory
 export * from './agentDocumentsClient'; // User-scoped agent document selection
 export * from './infrastructureClient'; // AI Infrastructure Dashboard

@@ -58,7 +58,8 @@ export default function PrivacyPage() {
       pageKey="privacy"
       sections={PRIVACY_SECTIONS}
       defaultOpenSection="introduction"
-      lastUpdated={new Date('2026-03-09')}
+      // #5266: the contact form, with what it keeps and for how long, in «Dati raccolti».
+      lastUpdated={new Date('2026-12-08')}
       nextLink={{
         href: '/terms',
         labelIt: 'Termini e Condizioni',

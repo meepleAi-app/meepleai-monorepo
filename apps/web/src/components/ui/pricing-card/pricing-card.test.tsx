@@ -161,4 +161,26 @@ describe('PricingCard', () => {
     );
     expect(container.firstChild).toHaveClass('custom-pricing');
   });
+
+  /**
+   * #5233: una CTA che non porta da nessuna parte, perché il piano non si può ancora scegliere. Si legge, ma non è
+   * un link e un clic non fa niente.
+   */
+  it('a disabled CTA is a disabled button, not a link, and a click does nothing', async () => {
+    const onClick = vi.fn();
+    render(
+      <PricingCard
+        tier="Premium"
+        price="€9/mese"
+        features={baseFeatures}
+        cta={{ label: 'Presto disponibile', disabled: true, onClick, href: '/register' }}
+      />
+    );
+
+    const cta = screen.getByRole('button', { name: 'Presto disponibile' });
+    expect(cta).toBeDisabled();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    await userEvent.click(cta);
+    expect(onClick).not.toHaveBeenCalled();
+  });
 });

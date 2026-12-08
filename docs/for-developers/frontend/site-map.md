@@ -228,7 +228,7 @@ _Route-group: `(public)` · 13 pagine_
 | `/faq` | PublicLayout + `<main>` annidato (doppio landmark) | — | loading* · error* · default/popular · populated · empty · Suspense fallback (*test-only, non-prod) |
 | `/how-it-works` | PublicLayout + `<main>` annidato | — | static (solo i18n) |
 | `/how-it-works/game-comprehension` | PublicLayout + `<main>` annidato | — | static + toggle `panelOpen` + tooltip transitorio |
-| `/pricing` | PublicLayout | — | populated già nell'HTML del server (limiti da `GET /api/v1/tiers`, ISR 60 s, #4387) · se il server non li legge: loading (skeleton Free/Premium) · error (alert, nessun numero) · populated dal browser; Team statico |
+| `/pricing` | PublicLayout | — | populated già nell'HTML del server (limiti da `GET /api/v1/tiers`, ISR 60 s, #4387) · se il server non li legge: loading (skeleton Free/Premium) · error (alert, nessun numero) · populated dal browser |
 | `/terms` | PublicLayout > LegalPageLayout | — | static + toggle locale IT/EN + accordion single-collapsible |
 | `/privacy` | PublicLayout > LegalPageLayout | — | static + toggle locale + accordion |
 | `/cookies` | PublicLayout > LegalPageLayout | — | static + toggle locale + accordion |
@@ -268,8 +268,6 @@ _Route-group: `(public)` · 13 pagine_
   - `.../game-comprehension` -> `/how-it-works` (CTA finale Btn ghost asChild `<Link>` 'ctaSecondary')
 - **`/pricing`**
   - `/pricing` -> `/register` (PricingCard Free 'Inizia gratis', href)
-  - `/pricing` -> `/register?plan=pro` (PricingCard del piano premium, 'Scegli {DisplayName}', href; `plan` non letto: #5233)
-  - `/pricing` -> `/contact` (PricingCard Team 'Contattaci', href)
   - `/pricing` -> `/` (Button ghost `router.push('/')`)
   - `/pricing` -> `/faq` (Button outline `router.push('/faq')` 'Domande frequenti →')
 - **`/terms`**
@@ -333,7 +331,7 @@ _Route-group: `(public)` · 13 pagine_
 
 ##### `/pricing`
 - PricingCard del piano premium: `highlighted: true` → rendering evidenziato (unico tier con highlight) — `apps/web/src/app/(public)/pricing/page-client.tsx`
-- Griglia 3 tier: Free e Premium da `usePublicTiers` (`GET /api/v1/tiers`, anonima): nome dal `DisplayName`, righe «N domande al giorno», «N giochi in libreria», «N giochi privati» (`null` → «… senza limite»); prezzi, voci qualitative e Team scritti nella pagina. Il guscio server (`page.tsx`, `revalidate = 60`) legge i piani e li passa come `initialData`, così l'HTML ha già le card; se la lettura fallisce li legge il browser. In caricamento e in errore le due card non ci sono (#4387) — `apps/web/src/app/(public)/pricing/page.tsx`, `page-client.tsx`
+- Griglia di 2 piani: Free e Premium da `usePublicTiers` (`GET /api/v1/tiers`, anonima): nome dal `DisplayName`, righe «N domande al giorno», «N giochi in libreria», «N giochi privati» (`null` → «… senza limite»); prezzi e voci qualitative scritti nella pagina. La card Team non c'è più: il backend non ha un piano Team (#5232). La CTA del piano a pagamento è «Presto disponibile», un pulsante disabilitato, perché nessuno può pagare (#5233). Il guscio server (`page.tsx`, `revalidate = 60`) legge i piani e li passa come `initialData`, così l'HTML ha già le card; se la lettura fallisce li legge il browser. In caricamento e in errore le due card non ci sono (#4387) — `apps/web/src/app/(public)/pricing/page.tsx`, `page-client.tsx`
 
 ##### `/terms`
 - LegalLocaleToggle (IT/EN): radiogroup che cambia locale via LegalLocaleProvider (IntlProvider nidificato + localStorage), indipendente dal locale app; bottone attivo = variant default — `apps/web/src/components/legal/LegalLocaleToggle.tsx`
@@ -424,8 +422,7 @@ flowchart LR
   gc -->|"ctaPrimary"| register
   pricing --> home
   pricing --> faq
-  pricing -->|"tier Team"| contact
-  pricing -->|"Free/Pro"| register
+  pricing -->|"Free"| register
   terms --> privacy
   terms --> cookies
   privacy --> terms

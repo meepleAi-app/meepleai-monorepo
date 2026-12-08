@@ -18,7 +18,7 @@ Questo brief produce il mockup definitivo per `/pricing`, allineando l'attuale p
 ## Fonti di riferimento
 
 - `_common.md` — entity palette + typography + responsive contract + light/dark obbligo
-- `tokens.css` — **source of truth tokens** (HSL CSS vars); usa `--c-kb` (teal) per CTA principali in coerenza con altre public landing
+- `tokens.css` — **source of truth tokens** (HSL CSS vars); la pagina di oggi usa `--c-game` (entity orange) per la card evidenziata e per le CTA (`PricingCard`, `entity="game"`)
 - **Mockup esistenti come pattern**:
   - `admin-mockups/design_files/public.html` + `public.jsx` (root, sezione PricingPage) — current scope minimale di partenza
   - `admin-mockups/design_files/sp3-*.html` — pattern public-secondary v2 (footer/header)
@@ -56,7 +56,7 @@ I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezz
 
 **File**: `admin-mockups/design_files/sp4-pricing.html` + `sp4-pricing.jsx`
 
-**Pattern**: HeroGradient full-width + 3-col pricing grid + feature comparison + FAQ + footer CTA.
+**Pattern**: HeroGradient full-width + 2-col pricing grid + feature comparison + FAQ + footer CTA.
 
 **Sezioni** (in ordine verticale):
 
@@ -67,7 +67,7 @@ I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezz
 
 2. **Pricing cards grid** (2 col on desktop, grid-cols-2 gap-6):
    - 2 `PricingCard`, Free e Premium
-   - Premium highlighted: border `--c-kb` 2px + badge "Più scelto" / "Raccomandato" sopra il prezzo
+   - Premium highlighted: border `--c-game` 2px + badge «Consigliato» sopra il nome, come fa oggi `PricingCard`
    - Each card: nome del piano (h3, font weight 600) + prezzo (display large, h1 size) + descrizione 1-line + checklist (le tre righe dei limiti, poi le voci qualitative) + CTA button full-width
    - La CTA di Premium è disabilitata («Presto disponibile»): disegna lo stato disabilitato, leggibile
 
@@ -77,7 +77,7 @@ I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezz
    - Visivo: header sticky, rows alternate background `--bg-card-subtle`, cell `--c-success` green check / `--c-muted` cross
    - Mobile: collapse a horizontal scroll OR accordion per-tier (designer choice — documenta nel mockup)
 
-4. **FAQ commerciale** (5-7 domande chiave):
+4. **FAQ commerciale** (3 domande chiave):
    - Pattern accordion (FAQ already in design system via `Accordion` primitive — check `admin-mockups/design_files/01-screens.html`)
    - Domande candidate (Q proposte; designer può ricambiare il wording). Solo domande con una risposta vera oggi: nessun pagamento, rimborso, disdetta o cambio di piano esiste ancora (#5233), quindi non vanno chieste.
      - "MeepleAI è gratuito?" (la stessa risposta della FAQ `q13`: gratuito durante l'alpha; piani e limiti su `/pricing`, #5249)
@@ -93,16 +93,16 @@ I piani sono quelli del backend (`TierDefinition`). **NON inventare piani, prezz
 
 Stesso layout di S1 con `data-theme="dark"` applicato. Verifica:
 - HeroGradient: gradient deve mantenere leggibilità (no contrast loss sull'header text)
-- Card Premium highlighted: il border `--c-kb` resta visibile; la CTA disabilitata resta leggibile
+- Card Premium highlighted: il border `--c-game` resta visibile; la CTA disabilitata resta leggibile
 - Tabella comparativa: alternate row background non rompe contrast WCAG AA
 - FAQ accordion: hover/expand state coerenti
 
 ### S3. Mobile landing — light mode (375px)
 
-**Pattern**: single column. HeroGradient con title size scalato (h2 invece di h1), 3 cards stacked verticalmente, feature matrix collapsed (vedi nota S1 §3 — accordion-per-tier consigliato), FAQ stesso accordion ridotto a single column.
+**Pattern**: single column. HeroGradient con title size scalato (h2 invece di h1), 2 card una sopra l'altra, feature matrix collapsed (vedi nota S1 §3 — accordion-per-tier consigliato), FAQ stesso accordion ridotto a single column.
 
 Stati specifici:
-- Pricing card highlighted: stesso border ma con badge "Più scelto" in posizione top-right
+- Pricing card highlighted: stesso border, con il badge «Consigliato»
 - CTA button: full-width 100% in ogni card
 - Footer CTA: stack verticale (primary sopra, secondary sotto)
 
@@ -152,20 +152,20 @@ Nuove primitive da introdurre (se servono):
 
 ## Decisioni richieste (block handoff fino a risposta)
 
-**DEC-1 — Mobile feature comparison strategy**: nel mockup mobile (375px), la feature matrix 4-col va presentata come:
+**DEC-1 — Mobile feature comparison strategy**: nel mockup mobile (375px), la feature matrix 3-col va presentata come:
 - **A**: Horizontal scroll della table (pattern dataset-heavy, mantiene comparativa side-by-side)
 - **B**: Accordion-per-tier (Free expandable → Premium expandable), feature lista per ciascuno
 - **C**: Sticky tier-tab header + content swap (2 buttons "Free | Premium" → renderizza features del piano selezionato)
 
 **Recommended**: **B** (accordion-per-tier) — più tap-friendly, sicuro su small screens, no horizontal scroll che è anti-pattern mobile per content commerciale.
 
-**DEC-2 — FAQ count + ordinamento**: 5 o 7 domande?
+**DEC-2 — FAQ count + ordinamento**: quante domande?
 
 **Recommended**: **3**, quelle sopra. Cambio piano, rimborso, account aggiuntivi e metodi di pagamento non hanno oggi una risposta vera (#5232, #5233): tornano quando ci sarà un pagamento.
 
 **DEC-3 — Tier badge wording**: "Più scelto" / "Raccomandato" / "Best value"?
 
-**Recommended**: **"Più scelto"** — coerente con tone of voice MeepleAI italiano (vedi `apps/web/src/app/(public)/pricing/page.tsx:73-77` "board-game friendly"). Evita anglicismi salvo necessario.
+**Oggi**: la pagina usa **«Consigliato»** (`pricing-card.tsx`). Cambiarlo è una scelta di design, da fare nel mockup e poi nel componente. Coerente con il tone of voice italiano del titolo («board-game friendly», `apps/web/src/app/(public)/pricing/page-client.tsx`): evita anglicismi salvo necessario.
 
 ---
 

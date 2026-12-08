@@ -1386,7 +1386,7 @@
         "q1": {
           "question": "Come creo un account su MeepleAI?",
           "short": "Durante l'alpha privata, accedi tramite invito ricevuto via email o iscriviti alla waitlist su /join.",
-          "long": "Durante l'**alpha privata** MeepleAI è accessibile solo tramite invito.\n\nCi sono due modi:\n\n1. **Inviti diretti**: se conosci un membro alpha, puoi chiedergli un link `/accept-invite/{token}`. Ogni utente ha 5 inviti.\n2. **Waitlist**: registrati su `/join` indicando il tuo gioco preferito. Inviamo nuovi inviti settimanalmente in base alla posizione.\n\nDopo il go-live pubblico (post-alpha), la registrazione sarà aperta a tutti."
+          "long": "Durante l'**alpha privata** MeepleAI è accessibile solo tramite invito.\n\nCi sono due modi:\n\n1. **Invito**: gli inviti li manda il team di MeepleAI, via email, con il link per creare l'account.\n2. **Waitlist**: registrati su `/join` indicando il tuo gioco preferito.\n\nDopo il go-live pubblico (post-alpha), la registrazione sarà aperta a tutti."
         },
         "q2": {
           "question": "Ho dimenticato la password, come la recupero?",
@@ -1426,7 +1426,7 @@
         "q9": {
           "question": "Posso scegliere quale modello AI usare?",
           "short": "Sì. Ogni agente espone i modelli supportati (Claude, GPT-4o, Gemini). Cambialo dal menu chat in alto.",
-          "long": "Sì. Ogni agente dichiara i **modelli supportati**. Dal menu chat (in alto a destra durante una conversazione) puoi switchare tra:\n\n- **Claude Sonnet** (default, qualità top)\n- **GPT-4o** (veloce, economico)\n- **Gemini Pro** (long-context per regolamenti grossi)\n\nDurante l'alpha tutti i modelli sono **gratis** con limite 100 msg/giorno."
+          "long": "Sì. Ogni agente dichiara i **modelli supportati**. Dal menu chat (in alto a destra durante una conversazione) puoi switchare tra:\n\n- **Claude Sonnet** (default, qualità top)\n- **GPT-4o** (veloce, economico)\n- **Gemini Pro** (long-context per regolamenti grossi)\n\nDurante l'alpha le domande sono **gratuite**, entro il limite giornaliero del tuo piano: lo trovi su `/pricing`."
         },
         "q10": {
           "question": "Quali dati raccoglie MeepleAI?",
@@ -1451,7 +1451,7 @@
         "q14": {
           "question": "Quanto durerà l'alpha?",
           "short": "L'alpha è iniziata a gennaio 2026. Il go-live pubblico non ha ancora una data.",
-          "long": "L'**alpha privata** è partita a **gennaio 2026** con i primi 100 inviti.\n\nIl go-live pubblico non ha ancora una data: dipende da\n\n- stabilità dell'infrastruttura\n- catalogo giochi (obiettivo: 100+ giochi indicizzati)\n- feedback dei membri alpha\n\nAggiornamenti regolari sul nostro changelog `/changelog`."
+          "long": "L'**alpha privata** è partita a **gennaio 2026** con i primi 100 inviti.\n\nIl go-live pubblico non ha ancora una data: dipende da\n\n- stabilità dell'infrastruttura\n- catalogo giochi (obiettivo: 100+ giochi indicizzati)\n- feedback dei membri alpha"
         }
       },
       "footer": {

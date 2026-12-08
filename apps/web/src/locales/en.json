@@ -1366,7 +1366,7 @@
         "q1": {
           "question": "How do I create a MeepleAI account?",
           "short": "During the private alpha, sign in via the email invite or join the waitlist on /join.",
-          "long": "During the **private alpha** MeepleAI is invite-only.\n\nThere are two ways:\n\n1. **Direct invites**: if you know an alpha member, they can share an `/accept-invite/{token}` link. Each user has 5 invites.\n2. **Waitlist**: register on `/join` indicating your favourite game. We send out new invites weekly based on your position.\n\nAfter the public go-live (post-alpha), registration will open for everyone."
+          "long": "During the **private alpha** MeepleAI is invite-only.\n\nThere are two ways:\n\n1. **Invite**: invites are sent by the MeepleAI team, by email, with the link to create your account.\n2. **Waitlist**: register on `/join` indicating your favourite game.\n\nAfter the public go-live (post-alpha), registration will open for everyone."
         },
         "q2": {
           "question": "I forgot my password — how do I reset it?",
@@ -1406,7 +1406,7 @@
         "q9": {
           "question": "Can I choose which AI model to use?",
           "short": "Yes. Each agent exposes the supported models (Claude, GPT-4o, Gemini). Switch from the chat menu at the top.",
-          "long": "Yes. Each agent declares the **supported models**. From the chat menu (top right during a conversation) you can switch between:\n\n- **Claude Sonnet** (default, top quality)\n- **GPT-4o** (fast, cheap)\n- **Gemini Pro** (long-context for large rulebooks)\n\nDuring the alpha all models are **free** with a 100 msg/day limit."
+          "long": "Yes. Each agent declares the **supported models**. From the chat menu (top right during a conversation) you can switch between:\n\n- **Claude Sonnet** (default, top quality)\n- **GPT-4o** (fast, cheap)\n- **Gemini Pro** (long-context for large rulebooks)\n\nDuring the alpha questions are **free**, within your plan's daily limit: see `/pricing`."
         },
         "q10": {
           "question": "What data does MeepleAI collect?",
@@ -1431,7 +1431,7 @@
         "q14": {
           "question": "How long will the alpha last?",
           "short": "The alpha started in January 2026. The public go-live has no date yet.",
-          "long": "The **private alpha** started in **January 2026** with the first 100 invites.\n\nThe public go-live has no date yet: it depends on\n\n- infrastructure stability\n- game catalog (goal: 100+ indexed games)\n- alpha members feedback\n\nRegular updates on our changelog `/changelog`."
+          "long": "The **private alpha** started in **January 2026** with the first 100 invites.\n\nThe public go-live has no date yet: it depends on\n\n- infrastructure stability\n- game catalog (goal: 100+ indexed games)\n- alpha members feedback"
         }
       },
       "footer": {

@@ -9,5 +9,5 @@ namespace Api.BoundedContexts.Authentication.Domain.Constants;
 public static class TermsVersion
 {
     /// <summary>Current ToS version identifier (date-based; matches terms/page.tsx lastUpdated).</summary>
-    public const string Current = "2026-07-15";
+    public const string Current = "2026-12-08";
 }

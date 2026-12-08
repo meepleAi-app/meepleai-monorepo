@@ -1,11 +1,13 @@
 /**
- * RaptorPanel — RAPTOR rebuild panel (free locked / pro active variants).
+ * RaptorPanel — RAPTOR rebuild panel (locked / available variants).
  *
  * Pure presentational. Issue #1481.
  * Mapped from `admin-mockups/design_files/sp4-kb-hub.jsx` RaptorPanel.
  *
- * MVP defaults tier='free' (no user tier data from BE yet). Mockup gold replaced
- * with semantic `text-warning` / `bg-warning` for AA-safe DS-15 conformity.
+ * The KB page mounts it with tier='free', i.e. locked, for everyone: the user's capability is not
+ * sent to the frontend and the rebuild mutation is not wired. So the locked copy names no plan and
+ * offers no upgrade (#5268): no plan unlocks it from here. Mockup gold replaced with semantic
+ * `text-warning` / `bg-warning` for AA-safe DS-15 conformity.
  */
 
 'use client';
@@ -20,10 +22,8 @@ export interface RaptorPanelLabels {
   readonly title: string;
   readonly description: string;
   readonly lockedBadge: string;
-  readonly activeBadge: string;
   readonly lockedNote: string;
-  readonly upgradeCta: string;
-  readonly upgradeLink: string;
+  readonly lockedCta: string;
   readonly rebuildCta: string;
   readonly metrics: {
     readonly lastRebuild: string;
@@ -37,7 +37,6 @@ export interface RaptorPanelProps {
   readonly tier: RaptorTier;
   readonly labels: RaptorPanelLabels;
   readonly onRebuild?: () => void;
-  readonly onUpgrade?: () => void;
   // Deferred (P83):
   readonly lastRebuildRelative?: string;
   readonly summariesCount?: number;
@@ -52,7 +51,6 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
     tier,
     labels,
     onRebuild,
-    onUpgrade,
     lastRebuildRelative,
     summariesCount,
     estimateChunks,
@@ -103,17 +101,14 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
             <span className="font-display text-sm font-extrabold text-foreground">
               {labels.title}
             </span>
-            <span
-              data-slot="kb-hub-raptor-badge"
-              className={clsx(
-                'rounded-full border px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider',
-                locked
-                  ? 'border-[hsl(var(--c-warning)/0.25)] bg-[hsl(var(--c-warning)/0.15)] text-[hsl(var(--c-warning-ink))]'
-                  : 'border-[hsl(var(--c-warning)/0)] bg-[hsl(var(--c-warning-ink))] text-white'
-              )}
-            >
-              {locked ? labels.lockedBadge : labels.activeBadge}
-            </span>
+            {locked && (
+              <span
+                data-slot="kb-hub-raptor-badge"
+                className="rounded-full border border-[hsl(var(--c-warning)/0.25)] bg-[hsl(var(--c-warning)/0.15)] px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider text-[hsl(var(--c-warning-ink))]"
+              >
+                {labels.lockedBadge}
+              </span>
+            )}
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{labels.description}</p>
         </div>
@@ -152,23 +147,11 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
             <button
               type="button"
               disabled
-              data-slot="kb-hub-raptor-upgrade-cta"
+              data-slot="kb-hub-raptor-locked-cta"
               className="w-full cursor-not-allowed rounded-md border border-border bg-muted px-4 py-2.5 font-display text-sm font-bold text-muted-foreground opacity-50"
             >
-              {labels.upgradeCta}
+              {labels.lockedCta}
             </button>
-            {onUpgrade && (
-              <div className="mt-2.5 text-center">
-                <button
-                  type="button"
-                  onClick={onUpgrade}
-                  data-slot="kb-hub-raptor-upgrade-link"
-                  className="text-xs font-semibold text-[hsl(var(--c-warning-ink))] hover:underline"
-                >
-                  {labels.upgradeLink} →
-                </button>
-              </div>
-            )}
           </>
         ) : (
           <>

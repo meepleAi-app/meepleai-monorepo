@@ -12,7 +12,7 @@ Un assistente AI per giochi da tavolo. Carichi il manuale di un gioco in PDF e l
 
 ### Devo pagare?
 
-No durante la fase **Alpha** (gratis e senza limiti). Post-Alpha sarà a credito (1 chat ≈ 1 credito), con un piano free generoso. Dettagli: pagina *Crediti & Piani* (in arrivo).
+No: durante la fase **Alpha** MeepleAI è gratuito, e non è possibile acquistare un piano. Ogni account ha dei limiti d'uso, per esempio le domande al giorno, che dipendono dal suo piano: li trovi nella pagina `/pricing`.
 
 ### Funziona con il mio gioco preferito?
 

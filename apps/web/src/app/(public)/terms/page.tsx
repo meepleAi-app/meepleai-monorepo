@@ -51,7 +51,7 @@ export default function TermsPage() {
       defaultOpenSection="acceptance"
       // #2954 F1: keep this date in sync with the backend TermsVersion.Current constant
       // (apps/api/src/Api/BoundedContexts/Authentication/Domain/Constants/TermsVersion.cs).
-      lastUpdated={new Date('2026-07-15')}
+      lastUpdated={new Date('2026-12-08')}
       prevLink={{
         href: '/privacy',
         labelIt: 'Informativa Privacy',

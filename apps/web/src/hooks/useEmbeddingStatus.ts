@@ -62,6 +62,11 @@ export interface UseEmbeddingStatusReturn {
   chunkProgress: string;
   /** Error object if fetch failed */
   error: Error | null;
+  /**
+   * #5248: the last read found no status for the game (the server answered 404). Before the first read it is
+   * false, as `data` is null: the two are different, and a KB that does not exist is not one still loading.
+   */
+  isNotFound: boolean;
   /** Manually trigger a refetch */
   refetch: () => void;
 }
@@ -121,6 +126,7 @@ export function useEmbeddingStatus(
   const [data, setData] = useState<KnowledgeBaseStatus | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
+  const [isNotFound, setIsNotFound] = useState(false);
 
   // Refs for cleanup and deduplication
   const isMountedRef = useRef(true);
@@ -145,6 +151,7 @@ export function useEmbeddingStatus(
     dataRef.current = null;
     setData(null);
     setError(null);
+    setIsNotFound(false);
     retryCountRef.current = 0;
   }, [gameId]);
 
@@ -162,6 +169,7 @@ export function useEmbeddingStatus(
 
       if (!isMountedRef.current) return;
 
+      setIsNotFound(!result);
       if (result) {
         dataRef.current = result;
         setData(result);
@@ -255,6 +263,7 @@ export function useEmbeddingStatus(
     stageLabel: getStageLabel(currentStatus, data),
     chunkProgress: getChunkProgress(data),
     error,
+    isNotFound,
     refetch,
   };
 }

@@ -13,12 +13,18 @@
 
 import { create } from 'zustand';
 
+/**
+ * #5248: the state of a game's KB as the chat panel shows it. `no-index` is a KB whose processing ended without a
+ * chunk; `unknown` a state the server did not find or could not give; `loading` one not read yet.
+ */
+export type ChatKbStatus = 'ready' | 'no-index' | 'failed' | 'indexing' | 'unknown' | 'loading';
+
 export interface ChatGameContext {
   id: string;
   name: string;
   year?: number;
   pdfCount: number;
-  kbStatus: 'ready' | 'indexing' | 'failed';
+  kbStatus: ChatKbStatus;
   imageUrl?: string;
 }
 

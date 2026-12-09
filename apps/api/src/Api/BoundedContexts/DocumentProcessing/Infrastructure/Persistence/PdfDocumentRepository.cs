@@ -7,6 +7,7 @@ using Api.Infrastructure;
 using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Api.Infrastructure.Persistence;
 
 namespace Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence;
 
@@ -202,11 +203,12 @@ internal class PdfDocumentRepository : RepositoryBase, IPdfDocumentRepository
     }
 
     public async Task<PdfDocument?> FindByContentHashForCatalogGameAsync(
-        string contentHash, Guid sharedGameId, CancellationToken cancellationToken = default)
+        string contentHash, Guid sharedGameId, Guid viewerUserId, CancellationToken cancellationToken = default)
     {
         var entity = await DbContext.PdfDocuments
             .AsNoTracking()
             .Where(p => p.ContentHash == contentHash && p.SharedGameId == sharedGameId)
+            .Where(PdfVisibility.VisibleToUser(viewerUserId))
             .OrderByDescending(p => p.UploadedAt)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 

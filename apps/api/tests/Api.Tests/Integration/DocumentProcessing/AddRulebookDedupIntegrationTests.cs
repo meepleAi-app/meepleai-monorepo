@@ -233,6 +233,8 @@ public sealed class AddRulebookDedupIntegrationTests : IAsyncLifetime
             UploadedAt = DateTime.UtcNow,
             ContentHash = hash,
             ProcessingState = nameof(Api.BoundedContexts.DocumentProcessing.Domain.Enums.PdfProcessingState.Ready),
+            // #5281: reused across users only when public (A is an editor: their upload is born public).
+            IsPublic = true,
         });
         _dbContext.EntityLinks.Add(EntityLink.Create(
             MeepleEntityType.Game, _gameId, MeepleEntityType.KbCard, existingId,
@@ -276,6 +278,60 @@ public sealed class AddRulebookDedupIntegrationTests : IAsyncLifetime
         result.IsNew.Should().BeTrue();
         var pdfCount = await _dbContext!.PdfDocuments.CountAsync(p => p.SharedGameId == _gameId, TestCancellationToken);
         pdfCount.Should().Be(1, "a fresh upload must create exactly one new record");
+        // #5281: the uploader is an editor, so the rulebook is catalog content.
+        (await _dbContext.PdfDocuments.SingleAsync(p => p.SharedGameId == _gameId, TestCancellationToken))
+            .IsPublic.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// #5281: a user's rulebook is born private, and another user's PRIVATE rulebook of the same game is not reused:
+    /// it is theirs, and from #5281 it answers only them.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task Handle_SameFileAnotherUserKeepsPrivate_StoresAPrivateRulebookOfTheirOwn()
+    {
+        var content = PdfBytes("kept-private");
+        var dedup = _serviceProvider!.GetRequiredService<IPdfDeduplicationService>();
+        string hash;
+        using (var s = new MemoryStream(content))
+            hash = await dedup.ComputeContentHashAsync(s, TestCancellationToken);
+
+        var player = Guid.NewGuid();
+        _dbContext!.Users.Add(new UserEntity
+        {
+            Id = player,
+            Email = "rb-player@meepleai.dev",
+            DisplayName = "RB player",
+            Role = "user",
+            Tier = "Free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        _dbContext.UserLibraryEntries.Add(new UserLibraryEntryEntity { Id = Guid.NewGuid(), UserId = player, SharedGameId = _gameId });
+        var theirs = Guid.NewGuid();
+        _dbContext.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = theirs,
+            SharedGameId = _gameId,
+            UploadedByUserId = _userId,
+            FileName = "theirs.pdf",
+            FilePath = "/test/theirs.pdf",
+            FileSizeBytes = content.Length,
+            UploadedAt = DateTime.UtcNow,
+            ContentHash = hash,
+            ProcessingState = nameof(Api.BoundedContexts.DocumentProcessing.Domain.Enums.PdfProcessingState.Ready),
+            IsPublic = false,
+        });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
+        _dbContext.ChangeTracker.Clear();
+
+        var handler = _serviceProvider.GetRequiredService<AddRulebookCommandHandler>();
+        var result = await handler.Handle(new AddRulebookCommand(_gameId, player, MakePdfFile(content)), TestCancellationToken);
+
+        result.IsNew.Should().BeTrue("another user's private rulebook is not this user's");
+        result.PdfDocumentId.Should().NotBe(theirs);
+        (await _dbContext.PdfDocuments.SingleAsync(p => p.Id == result.PdfDocumentId, TestCancellationToken))
+            .IsPublic.Should().BeFalse("a user's rulebook is born private");
     }
 
     /// <summary>

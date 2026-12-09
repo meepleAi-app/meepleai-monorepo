@@ -360,7 +360,8 @@ internal static class PdfRetrievalEndpoints
             return Results.Forbid();
         }
 
-        var result = await mediator.Send(new SetPdfVisibilityCommand(pdfId, request.IsPublic), ct).ConfigureAwait(false);
+        var result = await mediator.Send(
+            new SetPdfVisibilityCommand(pdfId, request.IsPublic, session.Principal!.Subject.Role), ct).ConfigureAwait(false);
 
         if (!result.Success)
         {

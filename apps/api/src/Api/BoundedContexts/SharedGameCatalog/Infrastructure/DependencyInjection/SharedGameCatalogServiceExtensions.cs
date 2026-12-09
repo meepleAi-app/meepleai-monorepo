@@ -80,6 +80,7 @@ internal static class SharedGameCatalogServiceExtensions
         services.AddScoped<ISharedGameTranslationRepository, SharedGameTranslationRepository>(); // Issue #2339: Shared game non-EN translations
         services.AddScoped<IGameTitleResolver, GameTitleResolver>(); // Issue #2339: Batch translation enricher for list queries
         services.AddScoped<ISharedGameCacheInvalidator, SharedGameCacheInvalidator>(); // #4603: unico punto di evizione di dettaglio e lista
+        services.AddScoped<ICatalogKbFlagProjection, CatalogKbFlagProjection>(); // #5280: has_knowledge_base ricalcolato dalla fonte
 
         // Register domain services
         services.AddScoped<DocumentVersioningService>(); // Issue #2391 Sprint 1

@@ -1,0 +1,29 @@
+namespace Api.Infrastructure.Persistence;
+
+/// <summary>
+/// #5267, #5280: when a PDF's index is searchable — its vector_document is <c>completed</c> with at least one chunk.
+/// That is what the vector search can find. The PDF's processing state is not: a <c>Ready</c> PDF can have no index
+/// (the demo seed, a share-request copy waiting for its job), and a reindex through the queued pipeline puts an indexed
+/// PDF back to <c>Pending</c> while its completed index stays searchable. A reindex through
+/// <c>IndexPdfCommandHandler</c> marks the index <c>processing</c> instead, and the PDF stops counting until it
+/// completes.
+/// </summary>
+/// <remarks>
+/// The criterion the library (<c>LibraryKbIndex</c>) and the catalog flag (<c>CatalogKbFlagProjection</c>) share. Who
+/// may read the PDF is a separate rule (<see cref="PdfVisibility"/>): the library counts the PDFs its user may read,
+/// the catalog flag the public ones.
+/// </remarks>
+internal static class KbIndex
+{
+    /// <summary><c>VectorDocumentEntity.IndexingStatus</c> once the embeddings are written (#4609).</summary>
+    public const string CompletedStatus = "completed";
+
+    /// <summary>The ids of the PDFs whose index is searchable, as a subquery EF inlines.</summary>
+    public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.VectorDocuments
+            .Where(v => v.IndexingStatus == CompletedStatus && v.ChunkCount > 0)
+            .Select(v => v.PdfDocumentId);
+    }
+}

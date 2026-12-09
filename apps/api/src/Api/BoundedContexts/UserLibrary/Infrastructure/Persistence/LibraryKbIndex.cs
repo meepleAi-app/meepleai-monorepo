@@ -16,9 +16,9 @@ namespace Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 /// <para>
 /// The <c>hasKb</c> filter of <see cref="UserLibraryRepository"/> and the counts of
 /// <c>GetUserLibraryQueryHandler</c> both read <see cref="CatalogPdfsVisibleTo"/> and <see cref="IndexedPdfIds"/>,
-/// so they say the same thing (#4227). <c>KbsCount</c>, <c>kb-status</c> and <c>RagAccessService</c> look at the
-/// completed vector_document too, but by the index's game id and without the chunk check: aligning the other
-/// criteria is #5280.
+/// so they say the same thing (#4227). The catalog flag <c>has_knowledge_base</c> reads the same index criterion on the
+/// public PDFs (#5280). <c>KbsCount</c>, <c>kb-status</c> and <c>RagAccessService</c> look at the completed
+/// vector_document too, but by the index's game id and without the chunk check (#5288).
 /// </para>
 /// <para>
 /// #5281: the PDFs counted are those <c>PdfVisibility</c> lets the user read — the public ones and their own, with no
@@ -29,9 +29,6 @@ namespace Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 /// </remarks>
 internal static class LibraryKbIndex
 {
-    /// <summary><c>VectorDocumentEntity.IndexingStatus</c> once the embeddings are written (#4609).</summary>
-    private const string CompletedStatus = "completed";
-
     /// <summary>
     /// The PDFs that count in <paramref name="userId"/>'s library: those of a catalog game (not tied to a private
     /// game) that the user may read (#5281), as a query EF inlines.
@@ -41,9 +38,9 @@ internal static class LibraryKbIndex
             .Where(p => p.SharedGameId != null && p.PrivateGameId == null)
             .Where(PdfVisibility.VisibleToUser(userId));
 
-    /// <summary>The ids of the PDFs whose index is searchable, as a subquery EF inlines.</summary>
-    public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db) =>
-        db.VectorDocuments
-            .Where(v => v.IndexingStatus == CompletedStatus && v.ChunkCount > 0)
-            .Select(v => v.PdfDocumentId);
+    /// <summary>
+    /// The ids of the PDFs whose index is searchable, as a subquery EF inlines: the criterion the catalog flag shares
+    /// (<see cref="KbIndex"/>, #5280).
+    /// </summary>
+    public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db) => KbIndex.IndexedPdfIds(db);
 }

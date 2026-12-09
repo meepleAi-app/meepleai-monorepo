@@ -1,0 +1,151 @@
+using Api.Infrastructure;
+using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
+
+namespace Api.BoundedContexts.SharedGameCatalog.Application.Services;
+
+/// <summary>
+/// #5280: keeps <c>shared_games.has_knowledge_base</c> equal to its source. A catalog game has a KB when one of its
+/// PDFs, not tied to a private game and public, has a searchable index (<see cref="KbIndex"/>). Public because the flag
+/// is one for everyone, like the badge and the «AI ready» filter that read it (ADR-101): another user's private upload
+/// answers only them, and the demo seed's PDFs without an index answer nobody.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The writers used to set the flag to <c>true</c> and never back, and only from a <c>Ready</c> PDF: a game whose only
+/// PDF was a user's private upload, or a seed row with no index, was «AI ready» for everyone and answered nothing.
+/// Every write here recomputes the flag from the source inside the UPDATE, in both directions, so the order in which
+/// the events arrive does not matter: the last statement reads the last committed source.
+/// </para>
+/// <para>
+/// A change evicts the catalog caches that carry the flag — the list (<c>search-games</c>), the rails and the game's
+/// detail — through <see cref="ISharedGameCacheInvalidator"/>, best effort: the flag is already written.
+/// </para>
+/// </remarks>
+internal interface ICatalogKbFlagProjection
+{
+    /// <summary>
+    /// Recomputes one game's flag from the source in a single UPDATE, in both directions, and evicts the catalog caches
+    /// when it changed.
+    /// </summary>
+    /// <returns>The new value when it changed; <c>null</c> when it did not, or the game does not exist.</returns>
+    Task<bool?> RecomputeAsync(Guid sharedGameId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Recomputes the games whose flag differs from the source, at most <paramref name="maxGamesPerDirection"/> raised
+    /// and as many lowered, and evicts the catalog caches of the games it looked at.
+    /// </summary>
+    Task<CatalogKbFlagReconciliation> ReconcileAsync(int maxGamesPerDirection, CancellationToken cancellationToken);
+}
+
+/// <summary>What a reconciliation found and changed.</summary>
+/// <param name="RaisedGameIds">The games found with the flag down and a public index.</param>
+/// <param name="Raised">How many of them the UPDATE raised: fewer when another writer got there first.</param>
+/// <param name="LoweredGameIds">The games found with the flag up and no public index.</param>
+/// <param name="Lowered">How many of them the UPDATE lowered.</param>
+internal sealed record CatalogKbFlagReconciliation(
+    IReadOnlyList<Guid> RaisedGameIds,
+    int Raised,
+    IReadOnlyList<Guid> LoweredGameIds,
+    int Lowered)
+{
+    public static CatalogKbFlagReconciliation None { get; } = new([], 0, [], 0);
+}
+
+internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
+{
+    private readonly MeepleAiDbContext _db;
+    private readonly ISharedGameCacheInvalidator _caches;
+
+    public CatalogKbFlagProjection(MeepleAiDbContext db, ISharedGameCacheInvalidator caches)
+    {
+        _db = db ?? throw new ArgumentNullException(nameof(db));
+        _caches = caches ?? throw new ArgumentNullException(nameof(caches));
+    }
+
+    public async Task<bool?> RecomputeAsync(Guid sharedGameId, CancellationToken cancellationToken)
+    {
+        var pdfs = PublicIndexedCatalogPdfs();
+
+        var changed = await _db.SharedGames
+            .Where(g => g.Id == sharedGameId && g.HasKnowledgeBase != pdfs.Any(p => p.SharedGameId == g.Id))
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(g => g.HasKnowledgeBase, g => pdfs.Any(p => p.SharedGameId == g.Id)),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (changed == 0)
+        {
+            return null;
+        }
+
+        var hasKnowledgeBase = await _db.SharedGames
+            .AsNoTracking()
+            .Where(g => g.Id == sharedGameId)
+            .Select(g => g.HasKnowledgeBase)
+            .FirstAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        // The flag is written: the evictions must not depend on the caller (same reason as SharedGameCacheInvalidator).
+        await _caches.EvictDetailAndListAsync(sharedGameId, CancellationToken.None).ConfigureAwait(false);
+        return hasKnowledgeBase;
+    }
+
+    public async Task<CatalogKbFlagReconciliation> ReconcileAsync(int maxGamesPerDirection, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxGamesPerDirection);
+        var pdfs = PublicIndexedCatalogPdfs();
+
+        var toRaise = await _db.SharedGames
+            .AsNoTracking()
+            .Where(g => !g.HasKnowledgeBase && pdfs.Any(p => p.SharedGameId == g.Id))
+            .OrderBy(g => g.Id)
+            .Select(g => g.Id)
+            .Take(maxGamesPerDirection)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var toLower = await _db.SharedGames
+            .AsNoTracking()
+            .Where(g => g.HasKnowledgeBase && !pdfs.Any(p => p.SharedGameId == g.Id))
+            .OrderBy(g => g.Id)
+            .Select(g => g.Id)
+            .Take(maxGamesPerDirection)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        if (toRaise.Count == 0 && toLower.Count == 0)
+        {
+            return CatalogKbFlagReconciliation.None;
+        }
+
+        // One UPDATE per direction, each with the predicate inside: a game another writer fixed in between is not
+        // touched, and the counts say what this run changed.
+        var raised = toRaise.Count == 0
+            ? 0
+            : await _db.SharedGames
+                .Where(g => toRaise.Contains(g.Id) && !g.HasKnowledgeBase && pdfs.Any(p => p.SharedGameId == g.Id))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.HasKnowledgeBase, true), cancellationToken)
+                .ConfigureAwait(false);
+        var lowered = toLower.Count == 0
+            ? 0
+            : await _db.SharedGames
+                .Where(g => toLower.Contains(g.Id) && g.HasKnowledgeBase && !pdfs.Any(p => p.SharedGameId == g.Id))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.HasKnowledgeBase, false), cancellationToken)
+                .ConfigureAwait(false);
+
+        await _caches.EvictDetailsAndListAsync([.. toRaise, .. toLower], CancellationToken.None).ConfigureAwait(false);
+        return new CatalogKbFlagReconciliation(toRaise, raised, toLower, lowered);
+    }
+
+    /// <summary>
+    /// The PDFs that give their catalog game a KB: public (<see cref="PdfVisibility"/>, the flag is everyone's), of a
+    /// catalog game and not tied to a private one (#5290), with a searchable index.
+    /// </summary>
+    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs()
+    {
+        var indexed = KbIndex.IndexedPdfIds(_db);
+        return _db.PdfDocuments
+            .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
+            .Where(p => p.SharedGameId != null && p.PrivateGameId == null && indexed.Contains(p.Id));
+    }
+}

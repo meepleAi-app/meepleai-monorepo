@@ -142,7 +142,8 @@ internal class StreamDebugQaQueryHandler : IStreamingQueryHandler<StreamDebugQaQ
         // ── Step 2: Document readiness check ─────────────────────────────
         var docStopwatch = Stopwatch.StartNew();
         var documentIdsList = query.DocumentIds?.ToList();
-        var readiness = await CheckDocumentsReadyAsync(gameGuid, documentIdsList, cancellationToken).ConfigureAwait(false);
+        // #5281: the debug view reads the public PDFs (as its retrieval below), so its readiness counts those.
+        var readiness = await CheckDocumentsReadyAsync(gameGuid, documentIdsList, PdfViewer.PublicOnly, cancellationToken).ConfigureAwait(false);
         docStopwatch.Stop();
 
         yield return CreateEvent(StreamingEventType.DebugDocumentCheck,
@@ -493,7 +494,7 @@ internal class StreamDebugQaQueryHandler : IStreamingQueryHandler<StreamDebugQaQ
     }
 
     private async Task<DocumentReadiness> CheckDocumentsReadyAsync(
-        Guid gameId, List<Guid>? documentIds, CancellationToken ct)
+        Guid gameId, List<Guid>? documentIds, PdfViewer viewer, CancellationToken ct)
     {
         IReadOnlyList<DocumentProcessing.Domain.Entities.PdfDocument>? documents;
 
@@ -513,7 +514,7 @@ internal class StreamDebugQaQueryHandler : IStreamingQueryHandler<StreamDebugQaQ
             documents = await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
         }
 
-        return DocumentReadiness.Of(documents);
+        return DocumentReadiness.Of(documents, viewer);
     }
 
     private RagStreamingEvent CreateEvent(StreamingEventType type, object? data)

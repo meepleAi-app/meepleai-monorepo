@@ -73,13 +73,14 @@ internal class GetUserLibraryQueryHandler : IQueryHandler<GetUserLibraryQuery, P
         //
         // #5267: a PDF is indexed when its index is searchable (LibraryKbIndex, shared with the
         // hasKb filter of the repository, #4227), not when its processing state says Ready.
+        // #5281: only the shared-game PDFs this user may read are counted, in every count: another
+        // user's private PDF is neither their KB nor a card, processing or failed.
         var indexedPdfIds = LibraryKbIndex.IndexedPdfIds(_dbContext);
-        var pdfDocumentsRaw = await _dbContext.PdfDocuments
+        var pdfDocumentsRaw = await LibraryKbIndex.CatalogPdfsVisibleTo(_dbContext, query.UserId)
             .Where(p => p.SharedGameId.HasValue && sharedGameIds.Contains(p.SharedGameId.Value))
             .Select(p => new
             {
                 p.SharedGameId,
-                p.PrivateGameId,
                 p.ProcessingState,
                 IsIndexed = indexedPdfIds.Contains(p.Id),
             })
@@ -93,10 +94,9 @@ internal class GetUserLibraryQueryHandler : IQueryHandler<GetUserLibraryQuery, P
         static bool IsFailed(string? state) =>
             string.Equals(state, nameof(PdfProcessingState.Failed), StringComparison.OrdinalIgnoreCase);
 
-        // Shared game PDFs: PrivateGameId IS NULL. Group by SharedGameId so the
-        // dictionary key matches entry.GameId used below.
+        // Shared game PDFs only (PrivateGameId IS NULL, filtered by LibraryKbIndex). Group by
+        // SharedGameId so the dictionary key matches entry.GameId used below.
         var kbStatsByGame = pdfDocumentsRaw
-            .Where(p => !p.PrivateGameId.HasValue && p.SharedGameId.HasValue)
             .GroupBy(p => p.SharedGameId!.Value)
             .ToDictionary(
                 g => g.Key,

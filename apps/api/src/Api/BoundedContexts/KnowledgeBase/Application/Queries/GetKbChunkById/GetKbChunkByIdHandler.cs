@@ -1,8 +1,10 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Infrastructure.Services;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbChunkById;
@@ -119,9 +121,11 @@ internal sealed class GetKbChunkByIdHandler : IQueryHandler<GetKbChunkByIdQuery,
             throw new NotFoundException($"KB document {query.DocumentId} not found");
         }
 
-        if (!docAccess.IsPublic
-            && docAccess.UploadedByUserId != query.RequestingUserId
-            && !query.UserIsAdmin)
+        // #5281: the rule of ADR-101 (PdfVisibility), plus the admin override, which holds in the KB views only.
+        var mayRead = PdfVisibility.IsVisibleTo(
+                docAccess.IsPublic, docAccess.UploadedByUserId, PdfViewer.Of(query.RequestingUserId))
+            || query.UserIsAdmin;
+        if (!mayRead)
         {
             throw new ForbiddenException($"Access denied to document {query.DocumentId}");
         }

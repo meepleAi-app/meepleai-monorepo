@@ -2,6 +2,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -53,7 +54,7 @@ public class MultiGameHybridSearchServiceTests
         double minScore = 0.0,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default) =>
-        sut.SearchAsync(query, gameIds, limit, Seed, mode, minScore, pdfDocumentIds, cancellationToken);
+        sut.SearchAsync(query, gameIds, PdfViewer.PublicOnly, limit, Seed, mode, minScore, pdfDocumentIds, cancellationToken);
 
     // ---------------------------------------------------------------------------
     // EC-1: empty gameIds → empty result, no per-game search
@@ -82,7 +83,9 @@ public class MultiGameHybridSearchServiceTests
         var sut = CreateSut();
         var perGame = new PerGameRetrievalParameters(VectorMinScore: 0.62, VectorWeight: 0.4f, KeywordWeight: 0.6f);
 
-        var result = await sut.SearchAsync("test query", new[] { gameId }, 10, perGame);
+        var viewer = PdfViewer.User(Guid.NewGuid());
+
+        var result = await sut.SearchAsync("test query", new[] { gameId }, viewer, 10, perGame);
 
         result.Should().HaveCount(3);
         result.Should().AllSatisfy(r => r.GameId.Should().Be(gameId));
@@ -93,7 +96,8 @@ public class MultiGameHybridSearchServiceTests
         sent.MinScore.Should().Be(0.62, "la soglia del braccio vettoriale è quella del profilo");
         sent.VectorWeight.Should().Be(0.4f);
         sent.KeywordWeight.Should().Be(0.6f);
-        sent.Access.Should().Be(SearchAccess.AlreadyChecked, "i giochi arrivano già filtrati per accesso");
+        sent.Access.Should().Be(SearchAccess.AlreadyCheckedFor(viewer),
+            "i giochi arrivano già filtrati per accesso, e chi chiede legge i PDF pubblici e i suoi (#5281)");
         sent.QueryVector.Should().NotBeNullOrEmpty("l'embedding della domanda è calcolato una volta, a monte");
     }
 

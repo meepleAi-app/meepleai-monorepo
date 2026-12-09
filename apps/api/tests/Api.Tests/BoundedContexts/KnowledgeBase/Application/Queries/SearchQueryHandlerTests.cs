@@ -8,6 +8,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.Mappers;
 using Api.Infrastructure.Entities;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -54,10 +55,10 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<Guid, Vector, int, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, vector, _, _, _, _) => capturedVectors.Add(vector))
+            .Callback<Guid, Vector, int, double, PdfViewer, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, vector, _, _, _, _, _) => capturedVectors.Add(vector))
             .ReturnsAsync(new List<Embedding>());
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync,
         // so capture the query vector here (this is the method actually invoked).
@@ -67,10 +68,10 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<Guid, Vector, int, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, vector, _, _, _, _) => capturedVectors.Add(vector))
+            .Callback<Guid, Vector, int, double, PdfViewer, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, vector, _, _, _, _, _) => capturedVectors.Add(vector))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
 
         var ragAccessMock = new Mock<IRagAccessService>();
@@ -84,7 +85,7 @@ public sealed class SearchQueryHandlerTests
         var query = new SearchQuery(
             GameId: TestGameId,
             Query: TestQuery,
-            Access: SearchAccess.AlreadyChecked,
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
             TopK: 5,
             MinScore: 0.55,
             SearchMode: "vector",
@@ -135,10 +136,10 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<Guid, Vector, int, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, vector, _, _, _, _) => capturedVectors.Add(vector))
+            .Callback<Guid, Vector, int, double, PdfViewer, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, vector, _, _, _, _, _) => capturedVectors.Add(vector))
             .ReturnsAsync(new List<Embedding>());
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync,
         // so capture the generated query vector here (this is the method actually invoked).
@@ -148,10 +149,10 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<Guid, Vector, int, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, vector, _, _, _, _) => capturedVectors.Add(vector))
+            .Callback<Guid, Vector, int, double, PdfViewer, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, vector, _, _, _, _, _) => capturedVectors.Add(vector))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
 
         var ragAccessMock = new Mock<IRagAccessService>();
@@ -164,7 +165,7 @@ public sealed class SearchQueryHandlerTests
         var query = new SearchQuery(
             GameId: TestGameId,
             Query: TestQuery,
-            Access: SearchAccess.AlreadyChecked,
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
             TopK: 5,
             MinScore: 0.55,
             SearchMode: "vector",
@@ -208,7 +209,7 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding>());
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync.
@@ -218,7 +219,7 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
 
@@ -232,7 +233,7 @@ public sealed class SearchQueryHandlerTests
         var query = new SearchQuery(
             GameId: TestGameId,
             Query: TestQuery,
-            Access: SearchAccess.AlreadyChecked,
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
             TopK: 5,
             MinScore: 0.55,
             SearchMode: "vector",
@@ -323,7 +324,7 @@ public sealed class SearchQueryHandlerTests
             new SearchQuery(
                 GameId: TestGameId,
                 Query: TestQuery,
-                Access: SearchAccess.AlreadyChecked,
+                Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
                 SearchMode: "vector"),
             TestCancellationToken);
 
@@ -348,7 +349,7 @@ public sealed class SearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
         return mock;
@@ -384,7 +385,7 @@ public sealed class SearchQueryHandlerTests
             .Setup(k => k.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<bool>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<string>(),
@@ -471,7 +472,7 @@ public sealed class SearchQueryHandlerTests
         embeddingRepository
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding> { new(embedding, 0.81) });
         var keyword = KeywordSearchReturning(new KeywordSearchResult
         {
@@ -539,7 +540,7 @@ public sealed class SearchQueryHandlerTests
         embeddingRepository
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding> { new(embedding, 0.77) });
         var logger = new Mock<ILogger<SearchQueryHandler>>();
         logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
@@ -566,7 +567,7 @@ public sealed class SearchQueryHandlerTests
     private static SearchQuery HybridQuery() => new(
         GameId: TestGameId,
         Query: TestQuery,
-        Access: SearchAccess.AlreadyChecked,
+        Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
         TopK: 5,
         MinScore: 0.0,
         SearchMode: "hybrid",
@@ -577,7 +578,7 @@ public sealed class SearchQueryHandlerTests
         var mock = CreateEmptyKeywordSearchServiceMock();
         mock
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(results.ToList());
         return mock;
@@ -648,7 +649,7 @@ public sealed class SearchQueryHandlerTests
         embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)scoredEmbeddings);
 
         var embeddingServiceMock = new Mock<IEmbeddingService>();
@@ -672,7 +673,7 @@ public sealed class SearchQueryHandlerTests
         var query = new SearchQuery(
             GameId: gameId,
             Query: TestQuery,
-            Access: SearchAccess.AlreadyChecked,
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
             TopK: 5,
             MinScore: 0.0,
             SearchMode: "hybrid",
@@ -705,7 +706,7 @@ public sealed class SearchQueryHandlerTests
         embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
 
         var embeddingServiceMock = new Mock<IEmbeddingService>();
@@ -742,7 +743,7 @@ public sealed class SearchQueryHandlerTests
             .Setup(k => k.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<bool>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<string>(),
@@ -764,7 +765,7 @@ public sealed class SearchQueryHandlerTests
         var query = new SearchQuery(
             GameId: gameId,
             Query: TestQuery,
-            Access: SearchAccess.AlreadyChecked,
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
             TopK: 5,
             MinScore: 0.0,
             SearchMode: "hybrid",

@@ -8,6 +8,7 @@ using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -1063,14 +1064,14 @@ public sealed class GlobalKbSearchEndpointTests : IAsyncLifetime
         mock.Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<Guid>, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, gameIds, _, _, _, _, documentIds, _) =>
+            .Callback<string, IReadOnlyList<Guid>, PdfViewer, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, gameIds, _, _, _, _, _, documentIds, _) =>
                 {
                     // Capture the gameIds the handler asked the search to run on. This is what
                     // RBAC enforcement actually controls — verifying the post-enrichment Results
@@ -1082,6 +1083,7 @@ public sealed class GlobalKbSearchEndpointTests : IAsyncLifetime
             .ReturnsAsync((
                 string _,
                 IReadOnlyList<Guid> gameIds,
+                PdfViewer _viewer,
                 int limit,
                 PerGameRetrievalParameters _perGame,
                 SearchMode mode,

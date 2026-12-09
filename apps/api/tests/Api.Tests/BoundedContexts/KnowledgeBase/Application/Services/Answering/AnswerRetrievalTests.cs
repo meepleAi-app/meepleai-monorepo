@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Enums;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.SharedKernel.Domain.Enums;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Moq;
@@ -25,7 +26,7 @@ public sealed class AnswerRetrievalTests
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static AnswerRetrievalRequest Request => new(Game, Question);
+    private static AnswerRetrievalRequest Request => new(Game, Question, PdfViewer.PublicOnly);
 
     // RetrieveAsync è ciò che legge la risposta: i suoi passaggi sono fissati per valore, con e senza
     // reranker, e il recupero mostrato per intero deve dare gli stessi.

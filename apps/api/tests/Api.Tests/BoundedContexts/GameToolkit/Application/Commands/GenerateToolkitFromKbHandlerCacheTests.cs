@@ -167,7 +167,7 @@ public sealed class GenerateToolkitFromKbHandlerCacheTests
         // Hybrid search (returns one chunk)
         var hybridSearch = new Mock<IHybridSearchService>();
         hybridSearch.Setup(s => s.SearchAsync(
-                It.IsAny<string>(), GameId, SearchMode.Hybrid, It.IsAny<int>(),
+                It.IsAny<string>(), GameId, It.IsAny<PdfViewer>(), SearchMode.Hybrid, It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(), It.IsAny<float>(), It.IsAny<float>(),
                 It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<HybridSearchResult>

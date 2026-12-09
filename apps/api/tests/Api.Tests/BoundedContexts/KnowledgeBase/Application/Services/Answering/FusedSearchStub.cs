@@ -6,6 +6,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using SearchResult = Api.BoundedContexts.KnowledgeBase.Domain.Entities.SearchResult;
@@ -37,11 +38,11 @@ internal sealed class FusedSearchStub
             .ReturnsAsync(new EmbeddingResult { Success = true, Embeddings = new List<float[]> { new[] { 0.1f, 0.2f, 0.3f } } });
         Embeddings
             .Setup(e => e.SearchByVectorWithScoresAsync(
-                It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ScoredEmbedding>());
         Keywords
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(),
                 It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
         if (fused is not null)
@@ -72,7 +73,7 @@ internal sealed class FusedSearchStub
     {
         Embeddings
             .Setup(e => e.SearchByVectorWithScoresAsync(
-                It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(embeddings.Select(e => new ScoredEmbedding(e, 0.8)).ToList());
         return this;
     }
@@ -82,7 +83,7 @@ internal sealed class FusedSearchStub
     {
         Embeddings
             .Setup(e => e.SearchByVectorWithScoresAsync(
-                It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("pgvector down"));
         return this;
     }

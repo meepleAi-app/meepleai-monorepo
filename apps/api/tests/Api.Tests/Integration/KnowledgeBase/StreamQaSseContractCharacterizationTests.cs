@@ -353,6 +353,8 @@ public sealed class StreamQaSseContractCharacterizationTests
         db.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = _pdfId,
+            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+            IsPublic = true,
             FileName = "rulebook.pdf",
             FilePath = "/tmp/rulebook.pdf",
             FileSizeBytes = 1024,

@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Services;
 using Api.Helpers;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,7 +44,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var gameIds = Enumerable.Range(0, 40).Select(_ => Guid.NewGuid()).ToArray();
         var sut = CreateSut(embeddingSucceeds: true);
 
-        await sut.SearchAsync("come si prepara Catan?", gameIds, 10, PerGameSearchStub.Seed);
+        await sut.SearchAsync("come si prepara Catan?", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         _embeddingMock.Verify(
             e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()),
@@ -57,7 +58,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var gameIds = Enumerable.Range(0, 5).Select(_ => Guid.NewGuid()).ToArray();
         var sut = CreateSut(embeddingSucceeds: true);
 
-        await sut.SearchAsync("come si prepara Catan?", gameIds, 10, PerGameSearchStub.Seed);
+        await sut.SearchAsync("come si prepara Catan?", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         var seen = _perGame.Received.Select(q => q.QueryVector).ToList();
         seen.Should().HaveCount(5);
@@ -75,7 +76,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var gameIds = Enumerable.Range(0, 12).Select(_ => Guid.NewGuid()).ToArray();
         var sut = CreateSut(embeddingSucceeds: false);
 
-        var result = await sut.SearchAsync("come si prepara Catan?", gameIds, 10, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("come si prepara Catan?", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         _embeddingMock.Verify(
             e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()),
@@ -98,7 +99,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         // corpus reale — e qui il difetto sarebbe globale invece che per gioco.
         var sut = CreateSut(embeddingSucceeds: true);
 
-        await sut.SearchAsync("come si prepara Catan?", new[] { Guid.NewGuid() }, 10, PerGameSearchStub.Seed);
+        await sut.SearchAsync("come si prepara Catan?", new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         _embeddingMock.Verify(
             e => e.GenerateEmbeddingAsync("come si prepara Catan?", EmbeddingPurpose.Query, It.IsAny<CancellationToken>()),
@@ -113,7 +114,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var gameIds = Enumerable.Range(0, 6).Select(_ => Guid.NewGuid()).ToArray();
         var sut = CreateSut(embeddingSucceeds: true);
 
-        await sut.SearchAsync("catan setup", gameIds, 10, PerGameSearchStub.Seed, mode: SearchMode.Keyword);
+        await sut.SearchAsync("catan setup", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed, mode: SearchMode.Keyword);
 
         _embeddingMock.Verify(
             e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()),
@@ -130,7 +131,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
     {
         var sut = CreateSut(embeddingSucceeds: true);
 
-        var result = await sut.SearchAsync("catan setup", Array.Empty<Guid>(), 10, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("catan setup", Array.Empty<Guid>(), PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         result.Should().BeEmpty();
         _embeddingMock.Verify(
@@ -151,7 +152,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         // correzione, nata per togliere chiamate, ne aggiungerebbe una dove prima erano zero.
         var sut = CreateSut(embeddingSucceeds: true);
 
-        var result = await sut.SearchAsync(query, new[] { Guid.NewGuid() }, 10, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync(query, new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         result.Should().BeEmpty();
         _embeddingMock.Verify(
@@ -168,7 +169,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var tooLong = new string('x', QueryValidator.MaxQueryLength + 1);
         var sut = CreateSut(embeddingSucceeds: true);
 
-        var result = await sut.SearchAsync(tooLong, new[] { Guid.NewGuid() }, 10, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync(tooLong, new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         result.Should().BeEmpty();
         _embeddingMock.Verify(
@@ -192,7 +193,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var act = async () => await sut.SearchAsync(
             "come si prepara Catan?",
             Enumerable.Range(0, 20).Select(_ => Guid.NewGuid()).ToArray(),
-            10,
+            PdfViewer.PublicOnly, 10,
             PerGameSearchStub.Seed,
             cancellationToken: cts.Token);
 
@@ -217,7 +218,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
 
         var sut = CreateSut(embeddingSucceeds: true, configureEmbedding: false);
 
-        await sut.SearchAsync("come si prepara Catan?", new[] { Guid.NewGuid(), Guid.NewGuid() }, 10, PerGameSearchStub.Seed);
+        await sut.SearchAsync("come si prepara Catan?", new[] { Guid.NewGuid(), Guid.NewGuid() }, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         calls.Should().Be(2, "un fallimento transitorio va ritentato una volta, non zero e non per gioco");
         _perGame.Received.Should().HaveCount(2).And.AllSatisfy(q =>
@@ -233,7 +234,7 @@ public sealed class MultiGameHybridSearchServiceQueryEmbeddingTests
         var gameIds = Enumerable.Range(0, 30).Select(_ => Guid.NewGuid()).ToArray();
         var sut = CreateSut(embeddingSucceeds: false);
 
-        await sut.SearchAsync("come si prepara Catan?", gameIds, 10, PerGameSearchStub.Seed);
+        await sut.SearchAsync("come si prepara Catan?", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         _embeddingMock.Verify(
             e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()),

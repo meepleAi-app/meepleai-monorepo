@@ -130,12 +130,26 @@ public sealed class PdfDeduplicationScopeIntegrationTests : IAsyncLifetime
     public async Task ACatalogUpload_ReusesThePdfOfAnotherUserOnTheSameGame()
     {
         var catalogGame = await SeedCatalogGameAsync();
-        var existing = await SeedPdfAsync(_userA, sharedGameId: catalogGame);
+        // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+        var existing = await SeedPdfAsync(_userA, sharedGameId: catalogGame, isPublic: true);
 
         var result = await _service!.EvaluateAsync(Hash, catalogGame, null, _userB, Ct);
 
         result.Decision.Should().Be(PdfDedupDecision.ReuseExisting);
         result.ExistingPdfDocumentId.Should().Be(existing);
+    }
+
+    /// <summary>#5281: another user's PDF that is not public is theirs, on the catalog game too — B may not read it.</summary>
+    [Fact]
+    public async Task ACatalogUpload_DoesNotReuseTheNonPublicPdfOfAnotherUserOnTheSameGame()
+    {
+        var catalogGame = await SeedCatalogGameAsync();
+        await SeedPdfAsync(_userA, sharedGameId: catalogGame, isPublic: false);
+
+        var result = await _service!.EvaluateAsync(Hash, catalogGame, null, _userB, Ct);
+
+        result.Decision.Should().Be(PdfDedupDecision.NewUpload, "B may not read A's non-public PDF");
+        result.ExistingPdfDocumentId.Should().BeNull();
     }
 
     /// <summary>
@@ -147,7 +161,8 @@ public sealed class PdfDeduplicationScopeIntegrationTests : IAsyncLifetime
     {
         var firstCatalogGame = await SeedCatalogGameAsync();
         var secondCatalogGame = await SeedCatalogGameAsync();
-        await SeedPdfAsync(_userA, sharedGameId: firstCatalogGame);
+        // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+        await SeedPdfAsync(_userA, sharedGameId: firstCatalogGame, isPublic: true);
 
         var result = await _service!.EvaluateAsync(Hash, secondCatalogGame, null, _userB, Ct);
 
@@ -160,7 +175,8 @@ public sealed class PdfDeduplicationScopeIntegrationTests : IAsyncLifetime
     public async Task ACatalogUpload_DoesNotReuseAFailedCatalogPdf()
     {
         var catalogGame = await SeedCatalogGameAsync();
-        await SeedPdfAsync(_userA, sharedGameId: catalogGame, state: "Failed");
+        // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+        await SeedPdfAsync(_userA, sharedGameId: catalogGame, state: "Failed", isPublic: true);
 
         var result = await _service!.EvaluateAsync(Hash, catalogGame, null, _userB, Ct);
 
@@ -328,7 +344,7 @@ public sealed class PdfDeduplicationScopeIntegrationTests : IAsyncLifetime
     }
 
     private async Task<Guid> SeedPdfAsync(
-        Guid uploaderId, Guid? sharedGameId = null, Guid? privateGameId = null, string state = "Ready")
+        Guid uploaderId, Guid? sharedGameId = null, Guid? privateGameId = null, string state = "Ready", bool isPublic = false)
     {
         var id = Guid.NewGuid();
         _db!.PdfDocuments.Add(new PdfDocumentEntity
@@ -342,6 +358,7 @@ public sealed class PdfDeduplicationScopeIntegrationTests : IAsyncLifetime
             ContentHash = Hash,
             SharedGameId = sharedGameId,
             PrivateGameId = privateGameId,
+            IsPublic = isPublic,
         });
         await _db.SaveChangesAsync(Ct);
         return id;

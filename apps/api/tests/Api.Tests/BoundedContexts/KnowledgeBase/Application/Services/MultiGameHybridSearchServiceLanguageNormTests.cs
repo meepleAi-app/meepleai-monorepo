@@ -2,6 +2,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -51,7 +52,7 @@ public sealed class MultiGameHybridSearchServiceLanguageNormTests
         };
         var sut = SetUpPerGameResults(games, perGame);
 
-        var result = await sut.SearchAsync("how do I set up the board?", games, 10, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("how do I set up the board?", games, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         result.Select(r => r.VectorScore).Should().BeEquivalentTo(
             new float?[] { 0.90f, 0.80f, 0.70f, 0.60f },
@@ -76,7 +77,7 @@ public sealed class MultiGameHybridSearchServiceLanguageNormTests
                 .Concat(englishGames.Skip(1).Select(g => Chunk(g, 0.80f, "en")))
                 .ToArray());
 
-        var result = await sut.SearchAsync("come si prepara il tabellone?", italianGames.Concat(englishGames).ToArray(), 12, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("come si prepara il tabellone?", italianGames.Concat(englishGames).ToArray(), PdfViewer.PublicOnly, 12, PerGameSearchStub.Seed);
 
         result[0].Content.Should().Be("TARGET",
             "l'offset uniforme della banda italiana non deve più decidere il primo risultato");
@@ -101,7 +102,7 @@ public sealed class MultiGameHybridSearchServiceLanguageNormTests
                 .Concat(englishGames.Skip(1).Select(g => Chunk(g, 0.80f, "en")))
                 .ToArray());
 
-        var result = await sut.SearchAsync("come si prepara il tabellone?", all, 12, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("come si prepara il tabellone?", all, PdfViewer.PublicOnly, 12, PerGameSearchStub.Seed);
 
         // Il target ha la cosine GREZZA più bassa (0.82) dei sei chunk italiani (0.86), quindi su
         // quel segnale sarebbe stato settimo. Che sia primo è la correzione, e la cosine riportata
@@ -129,7 +130,7 @@ public sealed class MultiGameHybridSearchServiceLanguageNormTests
                 .Append(Chunk(germanGame, 0.50f, "de", content: "LONE_DE"))
                 .ToArray());
 
-        var result = await sut.SearchAsync("wie baue ich das Spielbrett auf?", all, 10, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("wie baue ich das Spielbrett auf?", all, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         result[^1].Content.Should().Be("LONE_DE",
             "un gruppo con un solo membro non ha una media da cui stimare un offset");
@@ -154,7 +155,7 @@ public sealed class MultiGameHybridSearchServiceLanguageNormTests
                 .Concat(keywordGames.Select(KeywordOnlyChunk))
                 .ToArray());
 
-        var result = await sut.SearchAsync("come si prepara il tabellone?", all, 20, PerGameSearchStub.Seed);
+        var result = await sut.SearchAsync("come si prepara il tabellone?", all, PdfViewer.PublicOnly, 20, PerGameSearchStub.Seed);
 
         result[0].Content.Should().Be("TARGET");
     }

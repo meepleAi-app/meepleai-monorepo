@@ -6,6 +6,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Observability;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Services;
 using FluentAssertions;
@@ -130,7 +131,7 @@ public sealed class SearchQueryHandlerVectorArmTests
         repository
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .Returns(async () =>
             {
                 await cts.CancelAsync();
@@ -148,7 +149,7 @@ public sealed class SearchQueryHandlerVectorArmTests
     private static SearchQuery Query(string mode) => new(
         GameId: TestGameId,
         Query: TestQuery,
-        Access: SearchAccess.AlreadyChecked,
+        Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
         TopK: 5,
         MinScore: 0.0,
         SearchMode: mode,
@@ -160,7 +161,7 @@ public sealed class SearchQueryHandlerVectorArmTests
         mock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("A second operation was started on this context instance"));
         return mock;
     }
@@ -171,7 +172,7 @@ public sealed class SearchQueryHandlerVectorArmTests
         mock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
         return mock;
     }
@@ -186,7 +187,7 @@ public sealed class SearchQueryHandlerVectorArmTests
         mock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding> { new(embedding, 0.8) });
         return mock;
     }
@@ -210,7 +211,7 @@ public sealed class SearchQueryHandlerVectorArmTests
         var mock = new Mock<IKeywordSearchService>();
         mock
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(results.ToList());
         return mock;

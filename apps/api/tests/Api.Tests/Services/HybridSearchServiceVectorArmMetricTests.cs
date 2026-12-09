@@ -3,6 +3,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Observability;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -46,11 +47,11 @@ public sealed class HybridSearchServiceVectorArmMetricTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException(
                 "A second operation was started on this context instance"));
 
-        await CreateService(vectorStore).SearchAsync("catan setup", Guid.NewGuid(), SearchMode.Hybrid);
+        await CreateService(vectorStore).SearchAsync("catan setup", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         probe.Count(MeepleAiMetrics.RagArmOutcome.Failed).Should().Be(1);
         probe.Count(MeepleAiMetrics.RagArmOutcome.Empty).Should().Be(0,
@@ -69,7 +70,7 @@ public sealed class HybridSearchServiceVectorArmMetricTests
         embeddings.Setup(x => x.GetEmbeddingDimensions()).Returns(8);
         embeddings.Setup(x => x.GetModelName()).Returns("test-model");
 
-        await CreateService(embeddings: embeddings).SearchAsync("catan setup", Guid.NewGuid(), SearchMode.Hybrid);
+        await CreateService(embeddings: embeddings).SearchAsync("catan setup", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         probe.Count(MeepleAiMetrics.RagArmOutcome.Failed).Should().Be(1);
     }
@@ -82,7 +83,7 @@ public sealed class HybridSearchServiceVectorArmMetricTests
         // l'allarme sarebbe rumoroso e verrebbe ignorato.
         using var probe = new VectorArmOutcomeProbe();
 
-        await CreateService().SearchAsync("catan setup", Guid.NewGuid(), SearchMode.Hybrid);
+        await CreateService().SearchAsync("catan setup", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         probe.Count(MeepleAiMetrics.RagArmOutcome.Empty).Should().Be(1);
         probe.Count(MeepleAiMetrics.RagArmOutcome.Failed).Should().Be(0);
@@ -96,10 +97,10 @@ public sealed class HybridSearchServiceVectorArmMetricTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KbEntities.ScoredEmbedding> { Scored() });
 
-        await CreateService(vectorStore).SearchAsync("catan setup", Guid.NewGuid(), SearchMode.Hybrid);
+        await CreateService(vectorStore).SearchAsync("catan setup", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         probe.Count(MeepleAiMetrics.RagArmOutcome.Hit).Should().Be(1);
     }
@@ -111,7 +112,7 @@ public sealed class HybridSearchServiceVectorArmMetricTests
         // falserebbero il rapporto senza che nulla lo segnali.
         using var probe = new VectorArmOutcomeProbe();
 
-        await CreateService().SearchAsync("catan setup", Guid.NewGuid(), SearchMode.Hybrid);
+        await CreateService().SearchAsync("catan setup", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         probe.Total.Should().Be(1);
     }
@@ -128,7 +129,7 @@ public sealed class HybridSearchServiceVectorArmMetricTests
             vectorStore
                 .Setup(v => v.SearchWithScoresAsync(
                     It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                    It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                    It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<KbEntities.ScoredEmbedding>());
         }
 
@@ -148,7 +149,7 @@ public sealed class HybridSearchServiceVectorArmMetricTests
             .ReturnsAsync("english");
         keyword
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
 

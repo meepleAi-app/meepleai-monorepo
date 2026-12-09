@@ -2,6 +2,7 @@ using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.ContextEngineering;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -150,7 +151,7 @@ public class HybridSearchEngineTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -195,7 +196,7 @@ public class HybridSearchEngineTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -235,7 +236,7 @@ public class HybridSearchEngineTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -290,7 +291,7 @@ public class HybridSearchEngineTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -299,8 +300,8 @@ public class HybridSearchEngineTests
                 It.IsAny<GameBookRole>(),
                 It.IsAny<QueryEmbedding?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, Guid, SearchMode, int, List<Guid>?, float, float, double, GameBookRole, QueryEmbedding?, CancellationToken>(
-                (q, g, m, l, d, vw, kw, ms, rh, pe, ct) =>
+            .Callback<string, Guid, PdfViewer, SearchMode, int, List<Guid>?, float, float, double, GameBookRole, QueryEmbedding?, CancellationToken>(
+                (q, g, v, m, l, d, vw, kw, ms, rh, pe, ct) =>
                 {
                     capturedVectorWeight = vw;
                     capturedKeywordWeight = kw;
@@ -342,7 +343,7 @@ public class HybridSearchEngineTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -351,8 +352,8 @@ public class HybridSearchEngineTests
                 It.IsAny<GameBookRole>(),
                 It.IsAny<QueryEmbedding?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, Guid, SearchMode, int, List<Guid>?, float, float, double, GameBookRole, QueryEmbedding?, CancellationToken>(
-                (q, g, m, l, d, vw, kw, ms, rh, pe, ct) => capturedVectorWeight = vw)
+            .Callback<string, Guid, PdfViewer, SearchMode, int, List<Guid>?, float, float, double, GameBookRole, QueryEmbedding?, CancellationToken>(
+                (q, g, v, m, l, d, vw, kw, ms, rh, pe, ct) => capturedVectorWeight = vw)
             .ReturnsAsync(new List<HybridSearchResult>());
 
         var engine = new HybridSearchEngine(
@@ -382,7 +383,7 @@ public class HybridSearchEngineTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),

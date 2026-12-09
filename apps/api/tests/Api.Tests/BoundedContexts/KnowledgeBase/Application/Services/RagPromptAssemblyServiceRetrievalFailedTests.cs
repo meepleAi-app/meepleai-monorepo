@@ -51,12 +51,12 @@ public sealed class RagPromptAssemblyServiceRetrievalFailedTests
             .ReturnsAsync(Array.Empty<Guid>());
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
-                It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>());
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ScoredEmbedding>());
         _embeddingMock
             .Setup(e => e.GenerateEmbeddingAsync(
@@ -82,7 +82,7 @@ public sealed class RagPromptAssemblyServiceRetrievalFailedTests
     private Task<Api.BoundedContexts.KnowledgeBase.Application.Models.AssembledPrompt> Assemble()
         => CreateService().AssemblePromptAsync(
             "tutor", "Catan", null, "Il ladro si sposta subito?",
-            TestGameId, null, null, "it", CancellationToken.None,
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.LiveSession);
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class RagPromptAssemblyServiceRetrievalFailedTests
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("vector store unavailable"));
 
         var assembled = await Assemble();

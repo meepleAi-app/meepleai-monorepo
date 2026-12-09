@@ -1,6 +1,7 @@
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -31,7 +32,7 @@ public sealed class MultiGameHybridSearchServiceTuningLogTests
         // La proprietà che conta in produzione: la guardia IsEnabled precede ogni allocazione.
         var (sut, logger) = CreateSut(debugEnabled: false);
 
-        await sut.SearchAsync("how do I set up Catan?", new[] { Guid.NewGuid() }, 5, PerGameSearchStub.Seed);
+        await sut.SearchAsync("how do I set up Catan?", new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 5, PerGameSearchStub.Seed);
 
         LogCallsAt(logger, LogLevel.Debug).Should().Be(0);
     }
@@ -41,7 +42,7 @@ public sealed class MultiGameHybridSearchServiceTuningLogTests
     {
         var (sut, logger) = CreateSut(debugEnabled: true);
 
-        await sut.SearchAsync("how do I set up Catan?", new[] { Guid.NewGuid() }, 5, PerGameSearchStub.Seed);
+        await sut.SearchAsync("how do I set up Catan?", new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 5, PerGameSearchStub.Seed);
 
         LogCallsAt(logger, LogLevel.Debug).Should().Be(1,
             "il consumatore estrae una riga per query: due righe romperebbero l'associazione query -> aggregato");
@@ -56,7 +57,7 @@ public sealed class MultiGameHybridSearchServiceTuningLogTests
         // colonna e si perdeva due volte: non era nella SELECT dell'adapter e non era nel dump.
         var (sut, logger) = CreateSut(debugEnabled: true, candidateLanguage: "it");
 
-        await sut.SearchAsync("come si prepara il tabellone di Catan?", new[] { Guid.NewGuid() }, 5, PerGameSearchStub.Seed);
+        await sut.SearchAsync("come si prepara il tabellone di Catan?", new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 5, PerGameSearchStub.Seed);
 
         TuningPayload(logger).Should().Contain("\"l\":\"it\"");
     }

@@ -1,4 +1,5 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.Observability;
 using Api.SharedKernel.Application.Interfaces;
@@ -35,6 +36,13 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         {
             _logger.LogWarning("PDF {PdfId} not found when setting visibility", command.PdfId);
             return new SetPdfVisibilityResult(false, "PDF not found", null);
+        }
+
+        if (command.IsPublic && !PdfVisibility.MayMakePublic(command.CallerRole, pdf.SharedGameId, pdf.PrivateGameId))
+        {
+            // #5281: on a catalog game a public PDF answers every user. Only an editor or above may publish one; a
+            // user contributes it through a share request.
+            throw new AccessDeniedException("Only an editor or an admin can make a PDF of a catalog game public");
         }
 
         if (command.IsPublic)

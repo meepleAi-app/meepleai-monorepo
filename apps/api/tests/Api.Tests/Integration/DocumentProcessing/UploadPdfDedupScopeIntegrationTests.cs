@@ -205,13 +205,13 @@ public sealed class UploadPdfDedupScopeIntegrationTests
         (await PdfsOfAsync(sharedGameId: catalogGame)).Should().Be(1, "nothing new is stored");
     }
 
-    /// <summary>The reuse across users stays, on the same catalog game.</summary>
+    /// <summary>The reuse across users stays, on the same catalog game, for a public PDF (#5281).</summary>
     [Fact]
     public async Task AStandardUpload_OfAFileOfAnotherUserOnTheSameCatalogGame_IsTheSharedKb()
     {
         var catalogGame = await SeedCatalogGameAsync();
         var otherUser = await SeedOtherUserAsync();
-        var existing = await SeedPdfAsync(sharedGameId: catalogGame, uploadedBy: otherUser);
+        var existing = await SeedPdfAsync(sharedGameId: catalogGame, uploadedBy: otherUser, isPublic: true);
 
         var result = await UploadAsync(gameId: catalogGame);
 
@@ -249,9 +249,97 @@ public sealed class UploadPdfDedupScopeIntegrationTests
         (await PdfsOfAsync(sharedGameId: catalogGame)).Should().Be(2, "the failed row stays and a new one is stored");
     }
 
+    // ─── #5281: who sees what, at creation and in the deduplication ─────────
+
+    /// <summary>
+    /// #5281: another user's PRIVATE PDF of the same catalog game is theirs. Handing it over gave this user a document
+    /// that never answers them (from #5281 a PDF answers only its uploader unless it is public).
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task AStandardUpload_OfAFileAnotherUserKeepsPrivate_StoresAPrivatePdfOfItsOwn()
+    {
+        var catalogGame = await SeedCatalogGameAsync();
+        var otherUser = await SeedOtherUserAsync();
+        var theirs = await SeedPdfAsync(sharedGameId: catalogGame, uploadedBy: otherUser);
+
+        var result = await UploadAsync(gameId: catalogGame);
+
+        result.Message.Should().NotContain("Game not found", "the test has to reach the question it asks");
+        result.ExistingKb.Should().BeNull("another user's private PDF is not an existing KB of this user");
+        var mine = await PdfsOfUploaderAsync(catalogGame, _userId);
+        mine.Should().ContainSingle().Which.IsPublic.Should().BeFalse("a user's upload is born private");
+        mine.Single().Id.Should().NotBe(theirs);
+    }
+
+    /// <summary>
+    /// #5281: an admin uploading a file a user keeps private gets a public copy of the catalog, not the user's private
+    /// PDF ("Existing KB found in shared catalog" left the catalog without a public document).
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task AStandardUpload_ByAnAdmin_OfAFileAUserKeepsPrivate_StoresAPublicCopy()
+    {
+        var catalogGame = await SeedCatalogGameAsync();
+        var otherUser = await SeedOtherUserAsync();
+        await SeedPdfAsync(sharedGameId: catalogGame, uploadedBy: otherUser);
+        var adminId = await SeedStaffAsync("admin");
+
+        var result = await UploadAsync(gameId: catalogGame, uploader: adminId);
+
+        result.ExistingKb.Should().BeNull(result.Message);
+        (await PdfsOfUploaderAsync(catalogGame, adminId)).Should().ContainSingle()
+            .Which.IsPublic.Should().BeTrue("an admin's upload on a catalog game is catalog content");
+    }
+
+    /// <summary>#5281: an editor's upload on a catalog game is born public, as an admin's.</summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task AStandardUpload_ByAnEditor_IsBornPublic()
+    {
+        var catalogGame = await SeedCatalogGameAsync();
+        var editorId = await SeedStaffAsync("editor");
+
+        await UploadAsync(gameId: catalogGame, uploader: editorId);
+
+        (await PdfsOfUploaderAsync(catalogGame, editorId)).Should().ContainSingle().Which.IsPublic.Should().BeTrue();
+    }
+
+    /// <summary>#5281: a private game's PDF is born private, whoever uploads it.</summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task APrivateUpload_IsBornPrivate()
+    {
+        await UploadAsync(privateGameId: _firstGame);
+
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        (await db.PdfDocuments.Where(p => p.PrivateGameId == _firstGame).Select(p => p.IsPublic).ToListAsync(Ct))
+            .Should().ContainSingle().Which.Should().BeFalse();
+    }
+
     // ─── Support ────────────────────────────────────────────────
 
-    private async Task<PdfUploadResult> UploadAsync(Guid? privateGameId = null, Guid? gameId = null)
+    private async Task<Guid> SeedStaffAsync(string role)
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (id, _) = role == "editor"
+            ? await TestSessionHelper.CreateEditorSessionAsync(db, cancellationToken: Ct)
+            : await TestSessionHelper.CreateAdminSessionAsync(db, cancellationToken: Ct);
+        return id;
+    }
+
+    private async Task<List<PdfDocumentEntity>> PdfsOfUploaderAsync(Guid sharedGameId, Guid uploader)
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        return await db.PdfDocuments.AsNoTracking()
+            .Where(p => p.SharedGameId == sharedGameId && p.UploadedByUserId == uploader)
+            .ToListAsync(Ct);
+    }
+
+    private async Task<PdfUploadResult> UploadAsync(Guid? privateGameId = null, Guid? gameId = null, Guid? uploader = null)
     {
         var stream = new MemoryStream(PdfBytes);
         var file = new FormFile(stream, 0, PdfBytes.Length, "file", "rulebook.pdf")
@@ -266,7 +354,7 @@ public sealed class UploadPdfDedupScopeIntegrationTests
                 GameId: gameId?.ToString(),
                 Metadata: null,
                 PrivateGameId: privateGameId,
-                UserId: _userId,
+                UserId: uploader ?? _userId,
                 File: file), Ct);
     }
 
@@ -331,7 +419,8 @@ public sealed class UploadPdfDedupScopeIntegrationTests
     }
 
     private async Task<Guid> SeedPdfAsync(
-        Guid? sharedGameId = null, Guid? privateGameId = null, Guid? uploadedBy = null, string state = "Ready")
+        Guid? sharedGameId = null, Guid? privateGameId = null, Guid? uploadedBy = null, string state = "Ready",
+        bool isPublic = false)
     {
         using var scope = _hostFixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -347,6 +436,7 @@ public sealed class UploadPdfDedupScopeIntegrationTests
             ContentHash = Hash,
             SharedGameId = sharedGameId,
             PrivateGameId = privateGameId,
+            IsPublic = isPublic,
         });
         await db.SaveChangesAsync(Ct);
         return id;

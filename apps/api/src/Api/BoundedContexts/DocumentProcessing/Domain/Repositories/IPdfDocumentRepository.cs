@@ -17,10 +17,12 @@ internal interface IPdfDocumentRepository : IRepository<PdfDocument, Guid>
     /// Finds a PDF that was uploaded against ONE catalog game (<c>SharedGameId</c> equal to it) by content hash, across
     /// users. The catalog deduplication looks only here (#4326): a private PDF is not a catalog document, and neither is
     /// the PDF of another catalog game: retrieval reads a game's documents by <c>SharedGameId</c>, so a link to a PDF
-    /// of a different game left the game without one.
+    /// of a different game left the game without one. Only the PDFs <paramref name="viewerUserId"/> may read: the public
+    /// ones and their own (#5281) — another user's private PDF is theirs, and handing it over gave the uploader a
+    /// document that never answers them.
     /// </summary>
     Task<PdfDocument?> FindByContentHashForCatalogGameAsync(
-        string contentHash, Guid sharedGameId, CancellationToken cancellationToken = default);
+        string contentHash, Guid sharedGameId, Guid viewerUserId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Finds the PDF that a user already uploaded to ONE private game, by content hash. Private deduplication reuses

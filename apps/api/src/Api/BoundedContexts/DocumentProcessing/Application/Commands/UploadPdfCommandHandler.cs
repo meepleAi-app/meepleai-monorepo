@@ -7,6 +7,7 @@ using Api.BoundedContexts.DocumentProcessing.Infrastructure.Configuration;
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.External;
 using Api.Constants;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Security;
 using Api.Models;
@@ -173,7 +174,7 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
         }
 
         // Check user quota and permissions (also resolves/creates game)
-        var (quotaAllowed, quotaError, _, resolvedGameId, processViaQueue) = await CheckUserQuotaAsync(
+        var (quotaAllowed, quotaError, _, resolvedGameId, processViaQueue, uploaderRole) = await CheckUserQuotaAsync(
             userId, command.GameId, command.Metadata, file, cancellationToken).ConfigureAwait(false);
 
         if (!quotaAllowed || !resolvedGameId.HasValue)
@@ -220,10 +221,13 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
             return new PdfUploadResult(true, "Existing KB found in your uploads", null, kbInfo);
         }
 
-        // Check 2: PDFs of THIS catalog game with same content, uploaded by anybody
+        // Check 2: PDFs of THIS catalog game with same content, uploaded by anybody — but only the public ones (#5281).
+        // Another user's private PDF is theirs: handing it over would give this user a document that never answers
+        // them, and an editor or admin uploading the same file must get a public copy, not a private one.
         var sharedMatch = await _db.PdfDocuments
             .AsNoTracking()
             .Where(p => p.ContentHash == contentHash && p.SharedGameId == catalogGameId
+                        && p.IsPublic
                         && p.ProcessingState != failedCatalogState)
             .Select(p => new
             {
@@ -251,7 +255,7 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
 
         // Store file and create database record
         var (storageSuccess, storageResult, pdfDoc) = await StoreFileAndCreateRecordAsync(
-            file, fileName, gameId, userId, null, cancellationToken, contentHash).ConfigureAwait(false);
+            file, fileName, gameId, userId, null, cancellationToken, contentHash, uploaderRole).ConfigureAwait(false);
 
         if (!storageSuccess)
         {
@@ -408,7 +412,7 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
     /// Checks user quota and permissions for PDF upload.
     /// Returns (allowed, errorMessage, userTier, gameId).
     /// </summary>
-    private async Task<(bool Allowed, string? ErrorMessage, string? UserTier, Guid? GameId, bool ProcessViaQueue)> CheckUserQuotaAsync(
+    private async Task<(bool Allowed, string? ErrorMessage, string? UserTier, Guid? GameId, bool ProcessViaQueue, string? UploaderRole)> CheckUserQuotaAsync(
         Guid userId,
         string? gameId,
         PdfUploadMetadata? metadata,
@@ -423,21 +427,21 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
 
             if (!gameSuccess || !resolvedGameId.HasValue)
             {
-                return (false, gameError!, null, null, false);
+                return (false, gameError!, null, null, false, null);
             }
 
             // Get user and validate quota
             var user = await GetUserForQuotaCheckAsync(userId, file, cancellationToken).ConfigureAwait(false);
             if (!user.HasValue)
             {
-                return (false, "User not found. Please ensure you are authenticated.", null, null, false);
+                return (false, "User not found. Please ensure you are authenticated.", null, null, false, null);
             }
 
             var (uId, uTier, uRole) = user.Value;
             var (allowed, error, tier, _) = await ValidateUserQuotaAsync(uId, uTier, uRole, file, cancellationToken).ConfigureAwait(false);
 
             // #4443 R2: an admin or editor upload is processed by the queue (decision A).
-            return (allowed, error, tier, resolvedGameId, Role.Parse(uRole).HasPermission(Role.Editor));
+            return (allowed, error, tier, resolvedGameId, Role.Parse(uRole).HasPermission(Role.Editor), uRole);
         }
         catch (OperationCanceledException)
         {
@@ -447,7 +451,7 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
         {
             RecordUploadMetricSafely("db_unavailable", file.Length);
             _logger.LogError(ex, "Database unavailable during PDF upload");
-            return (false, "Database unavailable. Please retry the upload.", null, null, false);
+            return (false, "Database unavailable. Please retry the upload.", null, null, false, null);
         }
     }
 
@@ -602,7 +606,8 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
         Guid userId,
         Guid? privateGameId,
         CancellationToken cancellationToken,
-        string? contentHash = null)
+        string? contentHash = null,
+        string? uploaderRole = null)
     {
         try
         {
@@ -664,7 +669,9 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
                 UploadedAt = _timeProvider.GetUtcNow().UtcDateTime,
 
                 PrivateGameId = privateGameId, // Issue #3664
-                ContentHash = contentHash
+                ContentHash = contentHash,
+                // #5281: an editor's or admin's upload on a catalog game is catalog content; a user's stays theirs.
+                IsPublic = PdfVisibility.IsPublicAtCreation(uploaderRole, resolvedSharedGameId, privateGameId),
             };
 
             _db.PdfDocuments.Add(pdfDoc);

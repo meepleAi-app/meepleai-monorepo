@@ -37,6 +37,14 @@ internal static class PdfVisibility
     public static bool MayMakePublic(string? callerRole, Guid? sharedGameId, Guid? privateGameId) =>
         !IsOnCatalogGame(sharedGameId, privateGameId) || IsStaff(callerRole);
 
+    /// <summary>
+    /// Whether <paramref name="callerRole"/> may make a PDF private. A PDF that reached the catalog through an approved
+    /// share request (<paramref name="contributorId"/> set) is the catalog's: its contributor is its uploader, but only an
+    /// editor or above may take it out — and only they could put it back (review of #5294). Any other PDF's owner may.
+    /// </summary>
+    public static bool MayMakePrivate(string? callerRole, Guid? contributorId) =>
+        contributorId is null || IsStaff(callerRole);
+
     private static bool IsOnCatalogGame(Guid? sharedGameId, Guid? privateGameId) =>
         sharedGameId is not null && privateGameId is null;
 

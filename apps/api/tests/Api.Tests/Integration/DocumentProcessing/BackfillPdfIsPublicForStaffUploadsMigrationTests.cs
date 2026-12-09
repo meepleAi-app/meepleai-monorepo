@@ -70,6 +70,14 @@ public sealed class BackfillPdfIsPublicForStaffUploadsMigrationTests(SharedTestc
             });
             var catalogPdfs = uploaders.ToDictionary(u => u.Key, u => Pdf(context, u.Value, game, null));
             var adminsPrivateGamePdf = Pdf(context, uploaders["admin"], null, privateGame);
+            // The private PDF of a library entry has the shape of a catalog upload (the domain constructor puts the
+            // game in SharedGameId): the entry that points to it is what tells it apart (review of #5294).
+            var adminsLibraryPdf = Pdf(context, uploaders["admin"], game, null);
+            await context.SaveChangesAsync(ct);
+            context.UserLibraryEntries.Add(new UserLibraryEntryEntity
+            {
+                Id = Guid.NewGuid(), UserId = uploaders["admin"], SharedGameId = game, PrivatePdfId = adminsLibraryPdf,
+            });
             await context.SaveChangesAsync(ct);
 
             await migrator.MigrateAsync(Backfill, ct);
@@ -83,6 +91,7 @@ public sealed class BackfillPdfIsPublicForStaffUploadsMigrationTests(SharedTestc
             isPublic[catalogPdfs["superadmin"]].Should().BeTrue();
             isPublic[catalogPdfs["Admin"]].Should().BeTrue("a role written by hand in another case is still the role");
             isPublic[adminsPrivateGamePdf].Should().BeFalse("a private game's PDF stays its owner's");
+            isPublic[adminsLibraryPdf].Should().BeFalse("a library entry's private PDF stays its owner's, staff or not");
         }
         finally
         {

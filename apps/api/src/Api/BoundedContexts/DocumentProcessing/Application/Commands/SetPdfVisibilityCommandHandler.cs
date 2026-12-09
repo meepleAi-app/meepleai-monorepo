@@ -45,6 +45,12 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
             throw new AccessDeniedException("Only an editor or an admin can make a PDF of a catalog game public");
         }
 
+        if (!command.IsPublic && !PdfVisibility.MayMakePrivate(command.CallerRole, pdf.ContributorId))
+        {
+            // An approved contribution belongs to the catalog: its contributor could take it out and not put it back.
+            throw new AccessDeniedException("Only an editor or an admin can make an approved contribution private");
+        }
+
         if (command.IsPublic)
         {
             pdf.MakePublic();

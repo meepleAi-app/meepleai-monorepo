@@ -193,9 +193,14 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
         // A failed PDF is not a KB to point at: the upload goes on, as in the deduplication service.
         var catalogGameId = resolvedGameId.Value;
         var failedCatalogState = nameof(PdfProcessingState.Failed);
+        // #5281: an editor's or admin's upload is catalog content, so their own PRIVATE copy of the file (one they made
+        // private, or a library PDF) is not what they are uploading: only an own public PDF is reused, or the catalog
+        // would stay without a public copy (review of #5294).
+        var bornPublic = PdfVisibility.IsPublicAtCreation(uploaderRole, catalogGameId, null);
         var userMatch = await _db.PdfDocuments
             .AsNoTracking()
             .Where(p => p.ContentHash == contentHash && p.UploadedByUserId == userId && p.SharedGameId == catalogGameId
+                        && (!bornPublic || p.IsPublic)
                         && p.ProcessingState != failedCatalogState)
             .Select(p => new
             {

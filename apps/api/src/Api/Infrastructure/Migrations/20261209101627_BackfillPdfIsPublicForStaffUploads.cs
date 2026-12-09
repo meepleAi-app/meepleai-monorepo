@@ -20,6 +20,12 @@ namespace Api.Infrastructure.Migrations
     /// Only catalog games (<c>shared_game_id</c> set, <c>PrivateGameId</c> null): a private game's PDF stays its owner's.
     /// Roles are stored lowercase (<c>Role</c>); <c>lower()</c> guards a row written by hand. A creator is not staff.
     /// </para>
+    /// <para>
+    /// The private PDF of a library entry (<c>UploadPrivatePdfCommandHandler</c>, <c>MakePrivate</c>) has the same shape —
+    /// the domain constructor puts the game in <c>SharedGameId</c> — and the staff can upload one too: it is recognised by
+    /// the library entry that points to it (<c>user_library_entries."PrivatePdfId"</c>) and stays private. The link is
+    /// set to null when the entry's PDF is deleted, which is the only way it goes (review of #5294).
+    /// </para>
     /// </remarks>
     public partial class BackfillPdfIsPublicForStaffUploads : Migration
     {
@@ -35,7 +41,10 @@ namespace Api.Infrastructure.Migrations
                   AND lower(u."Role") IN ('editor', 'admin', 'superadmin')
                   AND pd.shared_game_id IS NOT NULL
                   AND pd."PrivateGameId" IS NULL
-                  AND NOT pd."IsPublic";
+                  AND NOT pd."IsPublic"
+                  AND NOT EXISTS (
+                      SELECT 1 FROM user_library_entries AS ule
+                      WHERE ule."PrivatePdfId" = pd."Id");
                 """);
         }
 

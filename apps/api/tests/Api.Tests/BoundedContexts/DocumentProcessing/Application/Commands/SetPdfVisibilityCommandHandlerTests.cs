@@ -59,6 +59,38 @@ public sealed class SetPdfVisibilityCommandHandlerTests
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // Review of #5294: an approved contribution belongs to the catalog. Its contributor is its uploader, so the owner
+    // check of the endpoint lets them in; taking it out is for the staff, the only ones who could put it back.
+    [Fact]
+    public async Task TheContributor_MayNotMakeAnApprovedContributionPrivate()
+    {
+        var copy = ApprovedCopy();
+
+        var act = () => Handler().Handle(new SetPdfVisibilityCommand(copy.Id, false, "user"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        copy.IsPublic.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AnAdmin_MayMakeAnApprovedContributionPrivate()
+    {
+        var copy = ApprovedCopy();
+
+        var result = await Handler().Handle(new SetPdfVisibilityCommand(copy.Id, false, "admin"), CancellationToken.None);
+
+        result.Success.Should().BeTrue();
+        copy.IsPublic.Should().BeFalse();
+    }
+
+    private PdfDocument ApprovedCopy()
+    {
+        var source = new PdfDocumentBuilder().Build();
+        var copy = PdfDocument.CreateCopy(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "pdfs/copy/file_rules.pdf");
+        _pdfs.Setup(r => r.GetByIdAsync(copy.Id, It.IsAny<CancellationToken>())).ReturnsAsync(copy);
+        return copy;
+    }
+
     [Fact]
     public async Task AUser_MayMakeTheirCatalogPdfPrivate()
     {

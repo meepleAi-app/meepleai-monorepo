@@ -73,6 +73,7 @@ Architecture Decision Records for MeepleAI. Each ADR captures significant archit
 | [097](adr-097-meai-facade-over-the-llm-gateway.md) | Microsoft.Extensions.AI come facciata del gateway per il tool calling (numerato fuori fascia: 080–090 è piena) | 2026-10-12 | Accepted |
 | [098](adr-098-arbiter-is-a-task-not-an-agent.md) | L'arbitro è un compito dell'agente unico, non un agente: disputa solo in partita, validatore come suo strumento, selettore della chat a intenti (emenda ADR-092; numerato fuori fascia: 080–090 è piena) | 2026-10-15 | Accepted |
 | [100](adr-100-processing-queue-owns-admin-uploads.md) | La coda è l'unica proprietaria dell'elaborazione degli upload admin: presa in carico atomica per ogni percorso, priorità reale, coda piena = 429 (numerato fuori fascia: 080–099 è piena) | 2026-10-18 | Accepted |
+| [101](adr-101-pdf-visibility-in-answers.md) | Un PDF risponde a chi lo può leggere: i pubblici e i propri. Una regola per ricerca, viste KB, libreria e flag; chi nasce pubblico; chi cambia la visibilità (numerato fuori fascia: 080–099 è piena) | 2026-12-09 | Accepted |
 
 ### Frontend Routing & Information Architecture (091–099)
 

@@ -64,6 +64,22 @@ public sealed class PdfVisibilityTests
         PdfVisibility.MayMakePublic("user", null, PrivateGame).Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData("user", false)]
+    [InlineData("creator", false)]
+    [InlineData("editor", true)]
+    [InlineData("admin", true)]
+    public void AnApprovedContribution_OnlyTheStaffMayMakeItPrivate(string role, bool expected)
+    {
+        PdfVisibility.MayMakePrivate(role, contributorId: Guid.NewGuid()).Should().Be(expected);
+    }
+
+    [Fact]
+    public void AnyOtherPdf_ItsOwnerMayMakeItPrivate()
+    {
+        PdfVisibility.MayMakePrivate("user", contributorId: null).Should().BeTrue();
+    }
+
     [Fact]
     public void AUserSees_ThePublicPdfsAndTheirOwn_NotSomebodyElsesPrivateOne()
     {

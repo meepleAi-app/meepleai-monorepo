@@ -292,6 +292,41 @@ public sealed class UploadPdfDedupScopeIntegrationTests
             .Which.IsPublic.Should().BeTrue("an admin's upload on a catalog game is catalog content");
     }
 
+    /// <summary>
+    /// #5281 (review of #5294): an admin re-uploading a file they keep PRIVATE on the same game gets a public copy. Their
+    /// private one is not what they are uploading, and reusing it left the catalog without a public document (the
+    /// admin wizard turns "Existing KB found in your uploads" into a 409).
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task AStandardUpload_ByAnAdmin_OfAFileTheyKeepPrivate_StoresAPublicCopy()
+    {
+        var catalogGame = await SeedCatalogGameAsync();
+        var adminId = await SeedStaffAsync("admin");
+        var theirPrivate = await SeedPdfAsync(sharedGameId: catalogGame, uploadedBy: adminId);
+
+        var result = await UploadAsync(gameId: catalogGame, uploader: adminId);
+
+        result.ExistingKb.Should().BeNull(result.Message);
+        var theirs = await PdfsOfUploaderAsync(catalogGame, adminId);
+        theirs.Should().HaveCount(2);
+        theirs.Single(p => p.Id != theirPrivate).IsPublic.Should().BeTrue();
+    }
+
+    /// <summary>#5281: a user's own PDF of the same game is still reused, private as it is: it answers them.</summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task AStandardUpload_ByAUser_OfAFileTheyKeepPrivate_IsTheirExistingKb()
+    {
+        var catalogGame = await SeedCatalogGameAsync();
+        var theirs = await SeedPdfAsync(sharedGameId: catalogGame);
+
+        var result = await UploadAsync(gameId: catalogGame);
+
+        result.ExistingKb.Should().NotBeNull(result.Message);
+        result.ExistingKb!.PdfDocumentId.Should().Be(theirs);
+    }
+
     /// <summary>#5281: an editor's upload on a catalog game is born public, as an admin's.</summary>
     [Fact]
     [Trait("Issue", "5281")]

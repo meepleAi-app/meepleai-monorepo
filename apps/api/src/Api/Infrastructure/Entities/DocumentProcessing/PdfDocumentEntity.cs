@@ -9,8 +9,9 @@ public class PdfDocumentEntity
 {
     /// <summary>
     /// FilePath prefix that marks a demo/dogfood mock placeholder row (no real blob, no
-    /// text_chunks), seeded by <c>SeedBadswormPersonaCommandHandler</c> as
-    /// <c>seed/badsworm/&lt;game&gt;/rulebook.pdf</c>. Real content always lives under
+    /// text_chunks), once seeded by <c>SeedBadswormPersonaCommandHandler</c> as
+    /// <c>seed/badsworm/&lt;game&gt;/rulebook.pdf</c>. Since #5280 that seed creates none and deletes the
+    /// ones earlier runs left, so the exclusions below only matter until then. Real content always lives under
     /// <c>pdfs/{id}/…</c>. Rows with this prefix are excluded from the RAG readiness signal
     /// (<c>SeedStateHealthCheck</c>) and from <c>StalePdfRecoveryService</c>, so their deliberate
     /// non-Ready demo states neither degrade <c>seed_state</c> nor get force-processed into

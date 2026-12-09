@@ -1,5 +1,6 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 
@@ -26,6 +27,7 @@ internal interface IMultiGameHybridSearchService
     /// </summary>
     /// <param name="query">The user's natural-language query.</param>
     /// <param name="gameIds">Accessible game IDs (pre-filtered by RBAC). Empty → returns empty immediately (EC-1).</param>
+    /// <param name="viewer">#5281: for whom each game's PDFs are read — the public ones and the viewer's own (ADR-101).</param>
     /// <param name="limit">Maximum number of results to return (hard cap, EC-7).</param>
     /// <param name="perGame">
     /// #4168 (5e-c-2): i parametri del recupero per gioco, gli stessi della risposta per gioco (soglia
@@ -47,6 +49,7 @@ internal interface IMultiGameHybridSearchService
     Task<IReadOnlyList<MultiGameSearchResultItem>> SearchAsync(
         string query,
         IReadOnlyList<Guid> gameIds,
+        PdfViewer viewer,
         int limit,
         PerGameRetrievalParameters perGame,
         SearchMode mode = SearchMode.Hybrid,

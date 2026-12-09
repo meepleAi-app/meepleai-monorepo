@@ -1,4 +1,5 @@
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - Contains Service with Configuration classes
 namespace Api.Services;
@@ -15,6 +16,7 @@ internal interface IHybridSearchService
     /// </summary>
     /// <param name="query">Search query</param>
     /// <param name="gameId">Game ID to filter results</param>
+    /// <param name="viewer">#5281: for whom the search reads the PDFs of the game — the public ones and the viewer's own, filtered in both arms before the LIMIT (ADR-101).</param>
     /// <param name="mode">Search mode: Semantic (vector only), Keyword (full-text only), or Hybrid (combined)</param>
     /// <param name="limit">Maximum number of results</param>
     /// <param name="pdfDocumentIds">Optional filter by document (Issue #2051): <c>pdf_documents.Id</c> values, the identity both arms compare (#4243). Null or empty = all documents</param>
@@ -33,6 +35,7 @@ internal interface IHybridSearchService
     Task<List<HybridSearchResult>> SearchAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         SearchMode mode = SearchMode.Hybrid,
         int limit = 10,
         List<Guid>? pdfDocumentIds = null,

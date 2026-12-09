@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Observability;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Services;
 using FluentAssertions;
@@ -33,7 +34,7 @@ public sealed class MultiGameHybridSearchServiceVectorArmMetricTests
         using var probe = new VectorArmOutcomeProbe();
         var gameIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToArray();
 
-        await CreateSut(embeddingSucceeds: false).SearchAsync("come si prepara Catan?", gameIds, 10, PerGameSearchStub.Seed);
+        await CreateSut(embeddingSucceeds: false).SearchAsync("come si prepara Catan?", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         probe.Count(MeepleAiMetrics.RagArmOutcome.Failed).Should().Be(3, "un braccio vettoriale non eseguito per gioco");
     }
@@ -45,7 +46,7 @@ public sealed class MultiGameHybridSearchServiceVectorArmMetricTests
         var gameIds = Enumerable.Range(0, 2).Select(_ => Guid.NewGuid()).ToArray();
 
         await CreateSut(embeddingSucceeds: false)
-            .SearchAsync("come si prepara Catan?", gameIds, 10, PerGameSearchStub.Seed, mode: SearchMode.Semantic);
+            .SearchAsync("come si prepara Catan?", gameIds, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed, mode: SearchMode.Semantic);
 
         probe.Count(MeepleAiMetrics.RagArmOutcome.Failed).Should().Be(2);
     }
@@ -57,7 +58,7 @@ public sealed class MultiGameHybridSearchServiceVectorArmMetricTests
         using var probe = new VectorArmOutcomeProbe();
 
         await CreateSut(embeddingSucceeds: false)
-            .SearchAsync("catan setup", new[] { Guid.NewGuid() }, 10, PerGameSearchStub.Seed, mode: SearchMode.Keyword);
+            .SearchAsync("catan setup", new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed, mode: SearchMode.Keyword);
 
         probe.Total.Should().Be(0);
     }
@@ -69,7 +70,7 @@ public sealed class MultiGameHybridSearchServiceVectorArmMetricTests
         // simulato: contarlo anche qui lo raddoppierebbe.
         using var probe = new VectorArmOutcomeProbe();
 
-        await CreateSut(embeddingSucceeds: true).SearchAsync("come si prepara Catan?", new[] { Guid.NewGuid() }, 10, PerGameSearchStub.Seed);
+        await CreateSut(embeddingSucceeds: true).SearchAsync("come si prepara Catan?", new[] { Guid.NewGuid() }, PdfViewer.PublicOnly, 10, PerGameSearchStub.Seed);
 
         probe.Total.Should().Be(0);
     }

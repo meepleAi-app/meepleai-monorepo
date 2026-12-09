@@ -6,6 +6,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.Infrastructure;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KbQuality.Infrastructure.Adapters;
 
@@ -44,7 +45,7 @@ internal sealed class KbSearchProviderAdapter(IMediator mediator, MeepleAiDbCont
         var pdfMeta = await db.PdfDocuments
             .AsNoTracking()
             .Where(p => p.Id == docId)
-            .Select(p => new { p.SharedGameId, p.PrivateGameId, p.Language })
+            .Select(p => new { p.SharedGameId, p.PrivateGameId, p.Language, p.UploadedByUserId })
             .FirstOrDefaultAsync(ct)
             .ConfigureAwait(false);
 
@@ -65,7 +66,8 @@ internal sealed class KbSearchProviderAdapter(IMediator mediator, MeepleAiDbCont
             GameId: gameId,
             Query: question,
             // Evaluation runs start from /admin/kb/docs/{docId}/evaluations (RequireAdminOrAbove).
-            Access: SearchAccess.AlreadyChecked,
+            // #5281: the evaluation is about ONE document: read it as its uploader does, so it is never filtered out.
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.User(pdfMeta.UploadedByUserId)),
             TopK: topK,
             Language: pdfMeta.Language ?? "en",
             PdfDocumentIds: new[] { docId });

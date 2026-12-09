@@ -10,6 +10,7 @@ using AgentDefinitionEntity = Api.BoundedContexts.KnowledgeBase.Domain.Entities.
 using Api.Models;
 using Api.Services;
 using Api.Services.LlmClients;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -470,7 +471,7 @@ public sealed class PlaygroundChatCommandHandlerTests
         // limit is now the wider rerank candidate pool (20), not the final top-K (Issue #2708).
         _mockHybridSearchService
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), gameId, SearchMode.Hybrid, 20,
+                It.IsAny<string>(), gameId, It.IsAny<PdfViewer>(), SearchMode.Hybrid, 20,
                 null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<HybridSearchResult>
             {
@@ -539,7 +540,7 @@ public sealed class PlaygroundChatCommandHandlerTests
 
         _mockHybridSearchService
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), gameId, SearchMode.Hybrid, 20,
+                It.IsAny<string>(), gameId, It.IsAny<PdfViewer>(), SearchMode.Hybrid, 20,
                 null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(pool);
 
@@ -603,7 +604,7 @@ public sealed class PlaygroundChatCommandHandlerTests
         events.Should().NotContain(e => e.Type == StreamingEventType.Citations);
         _mockHybridSearchService.Verify(
             s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<SearchMode>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(), It.IsAny<List<Guid>?>(), It.IsAny<float>(),
                 It.IsAny<float>(), It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()),
             Times.Never);

@@ -1,6 +1,8 @@
 using System.Linq.Expressions;
 using Api.Infrastructure.Entities;
 using Api.SharedKernel.Domain.ValueObjects;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace Api.Infrastructure.Persistence;
 
@@ -17,9 +19,45 @@ namespace Api.Infrastructure.Persistence;
 /// </remarks>
 internal static class PdfVisibility
 {
+    /// <summary>The name of the parameter <see cref="SqlPredicate"/> reads; bind it with <see cref="SqlParameter"/>.</summary>
+    public const string SqlParameterName = "pdfViewer";
+
     /// <summary>The PDFs <paramref name="userId"/> may read: the public ones and their own.</summary>
     public static Expression<Func<PdfDocumentEntity, bool>> VisibleToUser(Guid userId) =>
         p => p.IsPublic || p.UploadedByUserId == userId;
+
+    /// <summary>The PDFs <paramref name="viewer"/> may read: the public ones, and theirs when a user is asking.</summary>
+    public static Expression<Func<PdfDocumentEntity, bool>> VisibleTo(PdfViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        return viewer.UserId is { } userId ? VisibleToUser(userId) : p => p.IsPublic;
+    }
+
+    /// <summary>The ids of the PDFs <paramref name="viewer"/> may read, as a subquery EF inlines.</summary>
+    public static IQueryable<Guid> VisiblePdfIds(MeepleAiDbContext db, PdfViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.PdfDocuments.Where(VisibleTo(viewer)).Select(p => p.Id);
+    }
+
+    /// <summary>
+    /// The same rule for the searches written in SQL, on a <c>pdf_documents</c> row aliased <paramref name="alias"/>.
+    /// It goes into the WHERE, before the LIMIT: a filter applied to the results after the LIMIT loses the public
+    /// passages that other users' private chunks pushed out. With nobody asking the parameter is NULL, the comparison
+    /// is not true, and only the public PDFs pass.
+    /// </summary>
+    public static string SqlPredicate(string alias) =>
+        "(" + alias + ".\"IsPublic\" OR " + alias + ".\"UploadedByUserId\" = @" + SqlParameterName + ")";
+
+    /// <summary>The value of <see cref="SqlPredicate"/>'s parameter, typed even when it is NULL.</summary>
+    public static NpgsqlParameter SqlParameter(PdfViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        return new NpgsqlParameter(SqlParameterName, NpgsqlDbType.Uuid)
+        {
+            Value = viewer.UserId is { } id ? id : DBNull.Value,
+        };
+    }
 
     /// <summary>
     /// Whether a PDF is born public. Only on a catalog game, and only when the uploader is an editor or above

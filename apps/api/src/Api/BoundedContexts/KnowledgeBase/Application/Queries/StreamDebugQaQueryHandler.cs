@@ -248,6 +248,7 @@ internal class StreamDebugQaQueryHandler : IStreamingQueryHandler<StreamDebugQaQ
             chatThread,
             userTier: UserTier.Enterprise, // Admin debug gets ALL RAG enhancements
             agentLanguage,
+            PdfViewer.PublicOnly, // #5281: the debug view shows what a user gets — the public PDFs
             cancellationToken,
             debugCollector,
             profileOverride).ConfigureAwait(false);

@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Chunking;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.External.Reranking;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using FluentAssertions;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
@@ -77,7 +78,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -138,7 +139,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -177,7 +178,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -217,7 +218,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -262,7 +263,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -335,7 +336,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -407,7 +408,7 @@ public class ResilientRetrievalServiceTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                SearchMode.Semantic,
+                It.IsAny<PdfViewer>(), SearchMode.Semantic,
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -433,7 +434,7 @@ public class ResilientRetrievalServiceTests
             h => h.SearchAsync(
                 "test query",
                 gameId,
-                SearchMode.Semantic,
+                It.IsAny<PdfViewer>(), SearchMode.Semantic,
                 15, // topK * CandidateMultiplier (5 * 3)
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),

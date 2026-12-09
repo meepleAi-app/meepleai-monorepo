@@ -2,6 +2,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -103,7 +104,7 @@ public sealed class KeywordSearchServiceQueryCharactersIntegrationTests : IAsync
         var question = language == "it"
             ? PortQuestion
             : "To use a special harbor (2:1), do I need a city or is a settlement enough?";
-        var results = await service.SearchAsync(question, gameId, language: language, cancellationToken: Ct);
+        var results = await service.SearchAsync(question, gameId, PdfViewer.PublicOnly, language: language, cancellationToken: Ct);
 
         results.Should().Contain(r => Guid.Parse(r.ChunkId) == chunkId,
             "the rule is in the chunk, and the colon of «2:1» is punctuation, not tsquery syntax");
@@ -121,7 +122,7 @@ public sealed class KeywordSearchServiceQueryCharactersIntegrationTests : IAsync
         var (gameId, _) = await SeedGameWithChunkAsync("it", ItalianPortChunk);
         var service = new KeywordSearchService(_dbContext!, NullLogger<KeywordSearchService>.Instance);
 
-        var act = () => service.SearchAsync(question, gameId, language: "it", cancellationToken: Ct);
+        var act = () => service.SearchAsync(question, gameId, PdfViewer.PublicOnly, language: "it", cancellationToken: Ct);
 
         await act.Should().NotThrowAsync();
     }
@@ -158,6 +159,8 @@ public sealed class KeywordSearchServiceQueryCharactersIntegrationTests : IAsync
         _dbContext.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = pdfId,
+            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+            IsPublic = true,
             FileName = "keyword-chars-test.pdf",
             FilePath = "/tmp/keyword-chars-test.pdf",
             FileSizeBytes = 2048,

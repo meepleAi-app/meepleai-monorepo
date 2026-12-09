@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.GameToolkit.Application.DTOs;
 using Api.BoundedContexts.GameToolkit.Application.Validators;
 using Api.BoundedContexts.GameToolkit.Domain.Entities;
@@ -53,6 +54,7 @@ internal class GenerateToolkitFromKbHandler
     private readonly ILogger<GenerateToolkitFromKbHandler> _logger;
     private readonly IAiToolkitSuggestionCacheRepository? _cacheRepository;
     private readonly IUnitOfWork? _unitOfWork;
+    private readonly IPdfDocumentRepository? _pdfDocuments;
 
     public GenerateToolkitFromKbHandler(
         IHybridSearchService hybridSearchService,
@@ -62,7 +64,8 @@ internal class GenerateToolkitFromKbHandler
         ILogger<GenerateToolkitFromKbHandler> logger,
         IValidator<AiToolkitSuggestionDto>? suggestionValidator = null,
         IAiToolkitSuggestionCacheRepository? cacheRepository = null,
-        IUnitOfWork? unitOfWork = null)
+        IUnitOfWork? unitOfWork = null,
+        IPdfDocumentRepository? pdfDocuments = null)
     {
         _hybridSearchService = hybridSearchService ?? throw new ArgumentNullException(nameof(hybridSearchService));
         _llmService = llmService ?? throw new ArgumentNullException(nameof(llmService));
@@ -74,6 +77,7 @@ internal class GenerateToolkitFromKbHandler
         _suggestionValidator = suggestionValidator ?? new AiToolkitSuggestionValidator();
         _cacheRepository = cacheRepository; // null = cache disabled (legacy/test mode)
         _unitOfWork = unitOfWork;
+        _pdfDocuments = pdfDocuments; // null = cannot tell whose the PDFs are: no cache
     }
 
     public async Task<AiToolkitSuggestionDto> Handle(
@@ -82,13 +86,19 @@ internal class GenerateToolkitFromKbHandler
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        // #5281 (ADR-101): the cache is per game, the search reads the public PDFs and the requester's. A requester with
+        // PDFs of their own on the game that are not public would write a suggestion built on them for everyone, and
+        // read one built without them: for them there is no cache, either way.
+        var useCache = _cacheRepository is not null
+            && !await MayOwnNonPublicPdfsAsync(command, cancellationToken).ConfigureAwait(false);
+
         // ADR-069 (#2383): Cache-aside read. Errors are swallowed — cache infra must not
         // degrade LLM generation UX.
-        if (_cacheRepository is not null)
+        if (useCache)
         {
             try
             {
-                var cached = await _cacheRepository.GetByGameIdAsync(command.GameId, cancellationToken)
+                var cached = await _cacheRepository!.GetByGameIdAsync(command.GameId, cancellationToken)
                     .ConfigureAwait(false);
                 if (cached is not null)
                 {
@@ -172,7 +182,8 @@ internal class GenerateToolkitFromKbHandler
         {
             var queryResults = await _hybridSearchService
                 .SearchAsync(
-                    extractionQuery, command.GameId, SearchMode.Hybrid, MaxChunksPerQuery,
+                    // #5281: the toolkit is the requester's: the public PDFs and theirs.
+                    extractionQuery, command.GameId, PdfViewer.User(command.UserId), SearchMode.Hybrid, MaxChunksPerQuery,
                     pdfDocumentIds: null, vectorWeight: 0.7f, keywordWeight: 0.3f,
                     keywordMinScore: 0.01,
                     cancellationToken: cancellationToken)
@@ -274,7 +285,7 @@ internal class GenerateToolkitFromKbHandler
         // (or refactoring to a domain-event-driven write-back). Adding new writes earlier
         // would cause the SaveChangesAsync here to commit them too, breaking the
         // "cache failure doesn't affect business state" guarantee.
-        if (_cacheRepository is not null)
+        if (useCache)
         {
             try
             {
@@ -282,7 +293,7 @@ internal class GenerateToolkitFromKbHandler
                     command.GameId,
                     JsonSerializer.Serialize(result, CacheJsonOptions),
                     kbVersion: null); // KbVersion tracking deferred per ADR-069 spec §"Out of scope"
-                await _cacheRepository.UpsertAsync(entry, cancellationToken).ConfigureAwait(false);
+                await _cacheRepository!.UpsertAsync(entry, cancellationToken).ConfigureAwait(false);
                 if (_unitOfWork is not null)
                     await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -295,6 +306,30 @@ internal class GenerateToolkitFromKbHandler
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Whether the requester may have PDFs of their own on the game that are not public. When that cannot be told — no
+    /// repository, or the check failed — the answer is yes: a missed cache costs a generation, a shared one leaks a PDF.
+    /// </summary>
+    private async Task<bool> MayOwnNonPublicPdfsAsync(GenerateToolkitFromKbCommand command, CancellationToken cancellationToken)
+    {
+        if (_pdfDocuments is null)
+            return true;
+
+        try
+        {
+            return await _pdfDocuments
+                .HasOwnNonPublicPdfsAsync(command.GameId, command.UserId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex,
+                "Could not tell whether the requester has non-public PDFs on game {GameId}; generating without the cache",
+                command.GameId);
+            return true;
+        }
     }
 
     private static string BuildUserPrompt(string gameTitle, IReadOnlyList<HybridSearchResult> chunks)

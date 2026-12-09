@@ -1,8 +1,10 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using MediatR;
@@ -50,6 +52,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     {
         // Arrange
         var docId = Guid.NewGuid();
+        SeedPublicPdf(docId);
         _db.RaptorSummaries.AddRange(
             CreateSummary(docId, treeLevel: 2, "This is an overview of combat rules and movement"),
             CreateSummary(docId, treeLevel: 1, "Detailed section about combat mechanics and dice"),
@@ -59,7 +62,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
 
         // Act
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat movement", topK: 10, CancellationToken.None);
+            _gameId, "combat movement", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         results.Should().NotBeEmpty();
@@ -73,6 +76,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     {
         // Arrange
         var docId = Guid.NewGuid();
+        SeedPublicPdf(docId);
         _db.RaptorSummaries.AddRange(
             CreateSummary(docId, treeLevel: 2, "combat rules overview"),
             CreateSummary(docId, treeLevel: 1, "combat details section"),
@@ -81,7 +85,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
 
         // Act
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat", topK: 2, CancellationToken.None);
+            _gameId, "combat", topK: 2, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         results.Should().HaveCount(2);
@@ -92,6 +96,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     {
         // Arrange
         var docId = Guid.NewGuid();
+        SeedPublicPdf(docId);
         _db.RaptorSummaries.AddRange(
             CreateSummary(docId, treeLevel: 0, "combat rules"),
             CreateSummary(docId, treeLevel: 2, "combat rules"));
@@ -99,7 +104,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
 
         // Act
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat", topK: 10, CancellationToken.None);
+            _gameId, "combat", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — same score, higher tree level should come first
         results.Should().HaveCount(2);
@@ -113,6 +118,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     {
         // Arrange
         var docId = Guid.NewGuid();
+        SeedPublicPdf(docId);
         _db.RaptorSummaries.AddRange(
             CreateSummary(docId, treeLevel: 1, "combat and movement rules"),
             CreateSummary(docId, treeLevel: 1, "trading and economy rules"));
@@ -120,7 +126,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
 
         // Act
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat", topK: 10, CancellationToken.None);
+            _gameId, "combat", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         results.Should().HaveCount(1);
@@ -131,7 +137,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     public async Task SearchRaptorSummariesAsync_ReturnsEmpty_WhenNoSummariesExist()
     {
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat", topK: 10, CancellationToken.None);
+            _gameId, "combat", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         results.Should().BeEmpty();
     }
@@ -140,7 +146,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     public async Task SearchRaptorSummariesAsync_ReturnsEmpty_WhenQueryIsEmpty()
     {
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "", topK: 10, CancellationToken.None);
+            _gameId, "", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         results.Should().BeEmpty();
     }
@@ -149,7 +155,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     public async Task SearchRaptorSummariesAsync_ReturnsEmpty_WhenQueryIsWhitespace()
     {
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "   ", topK: 10, CancellationToken.None);
+            _gameId, "   ", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         results.Should().BeEmpty();
     }
@@ -159,6 +165,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
     {
         // Arrange
         var docId = Guid.NewGuid();
+        SeedPublicPdf(docId);
         var otherGameId = Guid.NewGuid();
         _db.RaptorSummaries.Add(new RaptorSummaryEntity
         {
@@ -175,7 +182,7 @@ public sealed class RaptorSummarySearchTests : IDisposable
 
         // Act
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat", topK: 10, CancellationToken.None);
+            _gameId, "combat", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         results.Should().BeEmpty();
@@ -186,17 +193,54 @@ public sealed class RaptorSummarySearchTests : IDisposable
     {
         // Arrange
         var docId = Guid.NewGuid();
+        SeedPublicPdf(docId);
         _db.RaptorSummaries.Add(CreateSummary(docId, treeLevel: 1, "combat rules"));
         await _db.SaveChangesAsync();
 
         // Act
         var results = await _sut.SearchRaptorSummariesAsync(
-            _gameId, "combat", topK: 10, CancellationToken.None);
+            _gameId, "combat", topK: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — RAPTOR summaries use -1 as sentinel chunk index
         results.Should().ContainSingle()
             .Which.ChunkIndex.Should().Be(-1);
     }
+
+    /// <summary>#5281: the summary of a PDF the viewer may not read is not theirs to read either.</summary>
+    [Fact]
+    public async Task SearchRaptorSummariesAsync_SkipsTheSummariesOfSomeoneElsesPrivatePdf()
+    {
+        var owner = Guid.NewGuid();
+        var publicDoc = Guid.NewGuid();
+        var privateDoc = Guid.NewGuid();
+        SeedPublicPdf(publicDoc);
+        SeedPdf(privateDoc, owner, isPublic: false);
+        _db.RaptorSummaries.AddRange(
+            CreateSummary(publicDoc, treeLevel: 1, "combat rules"),
+            CreateSummary(privateDoc, treeLevel: 1, "combat house rules"));
+        await _db.SaveChangesAsync();
+
+        var stranger = await _sut.SearchRaptorSummariesAsync(
+            _gameId, "combat", topK: 10, PdfViewer.User(Guid.NewGuid()), CancellationToken.None);
+        var uploader = await _sut.SearchRaptorSummariesAsync(
+            _gameId, "combat", topK: 10, PdfViewer.User(owner), CancellationToken.None);
+
+        stranger.Select(r => r.PdfDocumentId).Should().Equal(publicDoc);
+        uploader.Select(r => r.PdfDocumentId).Should().BeEquivalentTo([publicDoc, privateDoc]);
+    }
+
+    // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+    private void SeedPublicPdf(Guid docId) => SeedPdf(docId, Guid.NewGuid(), isPublic: true);
+
+    private void SeedPdf(Guid docId, Guid uploader, bool isPublic) =>
+        _db.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = docId,
+            FileName = "rulebook.pdf",
+            FilePath = $"pdfs/{docId}/rulebook.pdf",
+            UploadedByUserId = uploader,
+            IsPublic = isPublic,
+        });
 
     private RaptorSummaryEntity CreateSummary(Guid docId, int treeLevel, string text) => new()
     {

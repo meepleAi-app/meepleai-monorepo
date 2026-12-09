@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -44,7 +45,7 @@ public sealed class HybridSearchServiceQueryPurposeTests
         await service.SearchAsync(
             "How do I set up the board and place the two initial settlements and roads in Catan?",
             Guid.NewGuid(),
-            SearchMode.Hybrid);
+            PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         embeddings.RequestedPurposes.Should().ContainSingle()
             .Which.Should().Be(EmbeddingPurpose.Query);
@@ -58,7 +59,7 @@ public sealed class HybridSearchServiceQueryPurposeTests
         var embeddings = new MockEmbeddingService();
         var service = CreateService(embeddings);
 
-        await service.SearchAsync("come funziona il commercio?", Guid.NewGuid(), SearchMode.Semantic);
+        await service.SearchAsync("come funziona il commercio?", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Semantic);
 
         embeddings.RequestedPurposes.Should().ContainSingle()
             .Which.Should().Be(EmbeddingPurpose.Query);
@@ -71,7 +72,7 @@ public sealed class HybridSearchServiceQueryPurposeTests
         var embeddings = new MockEmbeddingService();
         var service = CreateService(embeddings);
 
-        await service.SearchAsync("catan setup", Guid.NewGuid(), SearchMode.Keyword);
+        await service.SearchAsync("catan setup", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Keyword);
 
         embeddings.RequestedPurposes.Should().BeEmpty();
     }
@@ -84,7 +85,7 @@ public sealed class HybridSearchServiceQueryPurposeTests
             .ReturnsAsync("english");
         keyword
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
 
@@ -92,7 +93,7 @@ public sealed class HybridSearchServiceQueryPurposeTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KbEntities.ScoredEmbedding>());
 
         return new HybridSearchService(

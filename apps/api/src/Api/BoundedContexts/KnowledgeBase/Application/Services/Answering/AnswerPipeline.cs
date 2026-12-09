@@ -22,6 +22,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 
@@ -207,7 +208,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // né scrive la cache: una risposta salvata sotto quell'id sarebbe di un contenuto vecchio.
         // #5247: nemmeno una continuazione: il suo seguito si raccorda con la parte mostrata (ContinuationJoiner),
         // e uno servito dalla cache perderebbe la sostituzione della riga incompleta.
-        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null;
+        // #5281: an asker with PDFs of their own on the game that are not public may get an answer built on them, which
+        // the cache shared by the game must not keep, nor may a cached answer built without them hide them from the asker.
+        var ownNonPublicPdfs = Guid.TryParse(query.GameId, out var cacheGameId)
+            && await _pdfDocumentRepository.HasOwnNonPublicPdfsAsync(cacheGameId, query.UserId, cancellationToken).ConfigureAwait(false);
+        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null || ownNonPublicPdfs;
         var cachedResponse = skipCache
             ? null
             : await _cache.GetAsync<QaResponse>(cacheKey, cancellationToken).ConfigureAwait(false);
@@ -272,7 +277,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
         // Stream fresh QA response
         await foreach (var evt in AskStreamInternalAsync(
-            query, profile, language.Language, verifiedBlock, thread, cacheKey, quota, cancellationToken).ConfigureAwait(false))
+            query, profile, language.Language, verifiedBlock, thread, cacheKey, quota, ownNonPublicPdfs, cancellationToken).ConfigureAwait(false))
         {
             yield return evt;
         }
@@ -286,13 +291,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         ChatThreadContext thread,
         string cacheKey,
         AnswerQuota quota,
+        bool ownNonPublicPdfs,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var injectClaims = !verifiedBlock.IsEmpty;
         // #4169 (6c-3): né le risposte con le regole iniettate né le prove della bozza vanno in cache.
         // #5247: nemmeno una continuazione: il suo seguito si raccorda con la parte mostrata (ContinuationJoiner),
         // e uno servito dalla cache perderebbe la sostituzione della riga incompleta.
-        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null;
+        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null || ownNonPublicPdfs;
         var startTime = _timeProvider.GetUtcNow();
 
         // Step 0: Check if documents are still being processed
@@ -510,7 +516,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // Passi 3, 4 e 7: recupero, reranking e tier delle citazioni (#4410, E1). Un filtro per documenti
         // che non nomina nessun documento del gioco (#4243) non trova niente.
         var passages = await _passageSearch.SearchAsync(
-            new AnswerRetrievalRequest(Guid.Parse(gameId), queryText, pdfDocumentIds),
+            // #5281: the public PDFs and the asker's.
+            new AnswerRetrievalRequest(Guid.Parse(gameId), queryText, PdfViewer.Of(userId), pdfDocumentIds),
             profile, language, userId, cancellationToken).ConfigureAwait(false);
         if (passages.IsEmpty)
         {

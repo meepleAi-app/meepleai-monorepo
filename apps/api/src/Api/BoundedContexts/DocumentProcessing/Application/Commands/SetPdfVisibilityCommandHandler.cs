@@ -1,5 +1,8 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.BoundedContexts.GameToolkit.Domain.Repositories;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Infrastructure.Persistence;
+using Api.Services;
 using Api.Middleware.Exceptions;
 using Api.Observability;
 using Api.SharedKernel.Application.Interfaces;
@@ -15,15 +18,24 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
 {
     private readonly IPdfDocumentRepository _pdfRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IAiResponseCacheService _answerCache;
+    private readonly ISemanticResponseCache _semanticCache;
+    private readonly IAiToolkitSuggestionCacheRepository _toolkitSuggestions;
     private readonly ILogger<SetPdfVisibilityCommandHandler> _logger;
 
     public SetPdfVisibilityCommandHandler(
         IPdfDocumentRepository pdfRepository,
         IUnitOfWork unitOfWork,
+        IAiResponseCacheService answerCache,
+        ISemanticResponseCache semanticCache,
+        IAiToolkitSuggestionCacheRepository toolkitSuggestions,
         ILogger<SetPdfVisibilityCommandHandler> logger)
     {
         _pdfRepository = pdfRepository ?? throw new ArgumentNullException(nameof(pdfRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _answerCache = answerCache ?? throw new ArgumentNullException(nameof(answerCache));
+        _semanticCache = semanticCache ?? throw new ArgumentNullException(nameof(semanticCache));
+        _toolkitSuggestions = toolkitSuggestions ?? throw new ArgumentNullException(nameof(toolkitSuggestions));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -79,10 +91,49 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
                 $"Document {command.PdfId} was modified by another concurrent operation; please retry.");
         }
 
+        // #5281: a PDF that changes visibility changes who it answers. What is cached for its game — the answers, and the
+        // toolkit suggestion — was built with the old visibility: a PDF made private would keep answering everyone from
+        // the cache, a PDF made public would stay missing from what was cached without it. Best effort, as the deletion
+        // paths do: the change is saved.
+        if ((pdf.SharedGameId ?? pdf.PrivateGameId) is { } gameId)
+        {
+            await InvalidateAnswersSafelyAsync(gameId, cancellationToken).ConfigureAwait(false);
+        }
+
         var statusMessage = command.IsPublic
             ? "PDF is now visible in the public library"
             : "PDF is now private";
 
         return new SetPdfVisibilityResult(true, statusMessage, command.PdfId);
+    }
+
+    private async Task InvalidateAnswersSafelyAsync(Guid gameId, CancellationToken cancellationToken)
+    {
+        // Each cache on its own: one that fails must not keep the others stale.
+        await InvalidateSafelyAsync(gameId, "answers", ct => _answerCache.InvalidateGameAsync(gameId.ToString(), ct), cancellationToken)
+            .ConfigureAwait(false);
+        await InvalidateSafelyAsync(gameId, "semantic answers", ct => _semanticCache.InvalidateGameAsync(gameId, ct), cancellationToken)
+            .ConfigureAwait(false);
+        await InvalidateSafelyAsync(gameId, "toolkit suggestion", ct => _toolkitSuggestions.DeleteByGameIdAsync(gameId, ct), cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task InvalidateSafelyAsync(
+        Guid gameId, string cache, Func<CancellationToken, Task> invalidate, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await invalidate(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+#pragma warning disable CA1031 // Do not catch general exception types — best effort, the change is saved
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            _logger.LogWarning(ex, "Could not invalidate the cached {Cache} of game {GameId} after a visibility change", cache, gameId);
+        }
     }
 }

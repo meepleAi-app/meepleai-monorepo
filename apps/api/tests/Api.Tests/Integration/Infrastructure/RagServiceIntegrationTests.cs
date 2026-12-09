@@ -3,6 +3,7 @@ using Api.Infrastructure;
 using Api.Models;
 using Api.Services;
 using Api.Services.Rag;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -225,7 +226,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         };
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(hybridResults);
 
         _llmServiceMock
@@ -279,7 +280,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         };
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), SearchMode.Semantic, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), SearchMode.Semantic, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(semanticResults);
 
         _llmServiceMock
@@ -331,7 +332,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         };
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), SearchMode.Keyword, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), SearchMode.Keyword, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(keywordResults);
 
         _llmServiceMock
@@ -451,7 +452,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         };
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(hybridResults);
 
         _llmServiceMock
@@ -500,7 +501,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         };
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(hybridResults);
 
         var callCount = 0;
@@ -555,7 +556,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         };
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<SearchMode>(), 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(), 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(hybridResults);
 
         var callCount = 0;
@@ -653,7 +654,7 @@ public sealed class RagServiceIntegrationTests : IAsyncLifetime
         var query = "Non-existent rule";
 
         _hybridSearchServiceMock
-            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(query, Guid.Parse(gameId), It.IsAny<PdfViewer>(), SearchMode.Hybrid, 5, null, 0.7f, 0.3f, It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<HybridSearchResult>());
 
         // Act

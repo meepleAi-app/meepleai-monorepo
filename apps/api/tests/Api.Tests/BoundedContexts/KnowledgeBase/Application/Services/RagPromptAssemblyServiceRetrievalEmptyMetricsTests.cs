@@ -84,7 +84,7 @@ public class RagPromptAssemblyServiceRetrievalEmptyMetricsTests
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ScoredEmbedding>());
 
         SetupSuccessfulEmbedding();
@@ -151,7 +151,7 @@ public class RagPromptAssemblyServiceRetrievalEmptyMetricsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — returned fallback prompt (expected for empty context) AND counter fired
         result.Should().NotBeNull();
@@ -194,7 +194,7 @@ public class RagPromptAssemblyServiceRetrievalEmptyMetricsTests
         // Act — use MinScore=0 so the chunk survives the score filter
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None,
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None,
             profileOverride: new RetrievalProfile(TopK: 5, MinScore: 0f, FtsTopK: 10, WindowRadius: 1));
 
         listener.Dispose();
@@ -225,7 +225,7 @@ public class RagPromptAssemblyServiceRetrievalEmptyMetricsTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>());
     }
 
@@ -240,7 +240,7 @@ public class RagPromptAssemblyServiceRetrievalEmptyMetricsTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ftsResults);
     }
 

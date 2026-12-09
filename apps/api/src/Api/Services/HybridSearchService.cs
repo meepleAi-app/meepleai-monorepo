@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using KbEntities = Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - Contains Service with Configuration classes
 namespace Api.Services;
@@ -43,6 +44,7 @@ internal class HybridSearchService : IHybridSearchService
     public async Task<List<HybridSearchResult>> SearchAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         SearchMode mode = SearchMode.Hybrid,
         int limit = 10,
         List<Guid>? pdfDocumentIds = null,
@@ -78,13 +80,13 @@ internal class HybridSearchService : IHybridSearchService
             switch (mode)
             {
                 case SearchMode.Semantic:
-                    return await SearchSemanticOnlyAsync(query, gameId, safeLimit, documentFilter, queryRoleHint, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
+                    return await SearchSemanticOnlyAsync(query, gameId, viewer, safeLimit, documentFilter, queryRoleHint, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
 
                 case SearchMode.Keyword:
-                    return await SearchKeywordOnlyAsync(query, gameId, safeLimit, documentFilter, keywordMinScore, queryRoleHint, cancellationToken).ConfigureAwait(false);
+                    return await SearchKeywordOnlyAsync(query, gameId, viewer, safeLimit, documentFilter, keywordMinScore, queryRoleHint, cancellationToken).ConfigureAwait(false);
 
                 case SearchMode.Hybrid:
-                    return await SearchHybridAsync(query, gameId, safeLimit, vectorWeight, keywordWeight, documentFilter, keywordMinScore, queryRoleHint, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
+                    return await SearchHybridAsync(query, gameId, viewer, safeLimit, vectorWeight, keywordWeight, documentFilter, keywordMinScore, queryRoleHint, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
 
                 default:
                     throw new ArgumentException($"Unsupported search mode: {mode}", nameof(mode));
@@ -115,6 +117,7 @@ internal class HybridSearchService : IHybridSearchService
     private async Task<List<HybridSearchResult>> SearchSemanticOnlyAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit,
         List<Guid>? pdfDocumentIds,
         GameBookRole queryRoleHint,
@@ -122,7 +125,7 @@ internal class HybridSearchService : IHybridSearchService
         CancellationToken cancellationToken)
     {
         var vectorResults = await ExecuteVectorSearchAsync(
-            query, gameId, limit, pdfDocumentIds, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
+            query, gameId, viewer, limit, pdfDocumentIds, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
 
         var results = vectorResults.Select((r, index) =>
         {
@@ -175,6 +178,7 @@ internal class HybridSearchService : IHybridSearchService
     private async Task<List<HybridSearchResult>> SearchKeywordOnlyAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit,
         List<Guid>? pdfDocumentIds,
         double keywordMinScore,
@@ -184,6 +188,7 @@ internal class HybridSearchService : IHybridSearchService
         var keywordResults = await _keywordSearchService.SearchAsync(
             query,
             gameId,
+            viewer,
             limit,
             phraseSearch: query.Contains('"'), // Enable phrase search if query has quotes
             boostTerms: _config.BoostTerms,
@@ -241,6 +246,7 @@ internal class HybridSearchService : IHybridSearchService
     private async Task<List<HybridSearchResult>> SearchHybridAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit,
         float vectorWeight,
         float keywordWeight,
@@ -292,11 +298,12 @@ internal class HybridSearchService : IHybridSearchService
         // #2480 aveva gia' corretto la stessa classe di errore FRA giochi, dando a ciascuno il
         // proprio scope; questo e' il caso residuo DENTRO un singolo gioco.
         var vectorEmbeddings = await ExecuteVectorSearchAsync(
-            query, gameId, fetchLimit, pdfDocumentIds, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
+            query, gameId, viewer, fetchLimit, pdfDocumentIds, precomputedQueryEmbedding, cancellationToken).ConfigureAwait(false);
 
         var keywordResults = await _keywordSearchService.SearchAsync(
             query,
             gameId,
+            viewer,
             fetchLimit,
             phraseSearch: query.Contains('"'),
             boostTerms: _config.BoostTerms,
@@ -470,6 +477,7 @@ internal class HybridSearchService : IHybridSearchService
     private async Task<List<KbEntities.ScoredEmbedding>> ExecuteVectorSearchAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit,
         List<Guid>? pdfDocumentIds,
         QueryEmbedding? precomputedQueryEmbedding,
@@ -536,6 +544,7 @@ internal class HybridSearchService : IHybridSearchService
                 queryVector,
                 topK: limit,
                 minScore: 0.3,
+                viewer: viewer,
                 pdfDocumentIds: pdfDocumentIds,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
 

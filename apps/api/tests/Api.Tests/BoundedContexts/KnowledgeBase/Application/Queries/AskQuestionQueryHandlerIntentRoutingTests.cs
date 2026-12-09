@@ -13,6 +13,7 @@ using Api.Configuration;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Translation;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -113,13 +114,13 @@ public sealed class AskQuestionQueryHandlerIntentRoutingTests
         embeddingRepoMock
             .Setup(r => r.SearchByVectorAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding>());
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync.
         embeddingRepoMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
 
         var searchEmbeddingServiceMock = new Mock<IEmbeddingService>();
@@ -133,7 +134,7 @@ public sealed class AskQuestionQueryHandlerIntentRoutingTests
             .Setup(k => k.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<bool>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<string>(),

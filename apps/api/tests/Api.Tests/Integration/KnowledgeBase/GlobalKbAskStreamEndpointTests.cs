@@ -10,6 +10,7 @@ using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Models;
 using Api.Services;          // StreamChunk, LlmUsage, LlmCost, ILlmService, RequestSource
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -481,17 +482,18 @@ public sealed class GlobalKbAskStreamEndpointTests : IAsyncLifetime
         mock.Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<Guid>, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, gameIds, _, _, _, _, _, _) => _capturedSearchGameIds.Add(gameIds))
+            .Callback<string, IReadOnlyList<Guid>, PdfViewer, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, gameIds, _, _, _, _, _, _, _) => _capturedSearchGameIds.Add(gameIds))
             .ReturnsAsync((
                 string _,
                 IReadOnlyList<Guid> gameIds,
+                PdfViewer _viewer,
                 int limit,
                 PerGameRetrievalParameters _perGame,
                 SearchMode mode,

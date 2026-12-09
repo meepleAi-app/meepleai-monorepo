@@ -10,6 +10,7 @@ using Api.Models;
 using Api.Services;
 using Api.Services.LlmClients;
 using Api.Services.Rag;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.TestHelpers;
 using Api.Tests.Helpers;
 using MediatR;
@@ -338,7 +339,7 @@ public sealed class RagServiceIntegrationTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 gameId,
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),

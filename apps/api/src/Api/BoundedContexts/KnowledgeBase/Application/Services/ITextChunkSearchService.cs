@@ -1,3 +1,5 @@
+using Api.SharedKernel.Domain.ValueObjects;
+
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 
 /// <summary>
@@ -7,6 +9,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 /// </summary>
 internal interface ITextChunkSearchService
 {
+    // #5281: the searches take the PdfViewer, with no default (ADR-101).
     /// <summary>
     /// Performs PostgreSQL full-text search on text_chunks table.
     /// Returns chunks matching the query, ranked by relevance.
@@ -15,6 +18,7 @@ internal interface ITextChunkSearchService
         Guid gameId,
         string query,
         int limit,
+        PdfViewer viewer,
         CancellationToken ct);
 
     /// <summary>
@@ -35,6 +39,7 @@ internal interface ITextChunkSearchService
         Guid gameId,
         string query,
         int topK,
+        PdfViewer viewer,
         CancellationToken ct);
 }
 

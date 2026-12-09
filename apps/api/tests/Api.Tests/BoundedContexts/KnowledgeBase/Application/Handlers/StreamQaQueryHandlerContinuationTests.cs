@@ -5,6 +5,7 @@ using Api.Infrastructure.Entities;
 using Api.Middleware.Exceptions;
 using Api.Models;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -160,7 +161,7 @@ public partial class StreamQaQueryHandlerTests
         events.Should().NotContain(e => e.Type == StreamingEventType.Error);
         _languageDetectionMock.Verify(x => x.Detect(TruncatedQuestion, It.IsAny<string?>()), Times.AtLeastOnce);
         _keywordSearchServiceMock.Verify(
-            x => x.SearchAsync(TruncatedQuestion, It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()),
+            x => x.SearchAsync(TruncatedQuestion, It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
         var request = _llmServiceMock.Invocations
             .Where(i => i.Method.Name == nameof(ILlmService.GenerateAnswerStreamAsync))

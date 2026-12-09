@@ -3,6 +3,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -102,7 +103,7 @@ public sealed class HybridSearchServiceFusionParityTests
         mock
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(scoredEmbeddings.ToList());
         return mock;
     }
@@ -112,7 +113,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var mock = new Mock<IKeywordSearchService>();
         mock
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(results.ToList());
@@ -156,7 +157,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var sut = BuildSut(vectorStore, keyword);
 
         var results = await sut.SearchAsync(
-            "anything", queryGameId, SearchMode.Hybrid,
+            "anything", queryGameId, PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         results.Should().HaveCount(2);
@@ -197,7 +198,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var sut = BuildSut(vectorStore, keyword);
 
         var results = await sut.SearchAsync(
-            "anything", queryGameId, SearchMode.Hybrid,
+            "anything", queryGameId, PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         results.Should().HaveCount(1);
@@ -230,7 +231,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var sut = BuildSut(vectorStore, keyword);
 
         var results = await sut.SearchAsync(
-            "anything", queryGameId, SearchMode.Hybrid,
+            "anything", queryGameId, PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         results.Should().HaveCount(1);
@@ -266,7 +267,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var sut = BuildSut(vectorStore, keyword);
 
         var results = await sut.SearchAsync(
-            "anything", queryGameId, SearchMode.Hybrid,
+            "anything", queryGameId, PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         results.Should().HaveCount(1);
@@ -296,7 +297,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var sut = BuildSut(vectorStore, keyword);
 
         var results = await sut.SearchAsync(
-            "anything", queryGameId, SearchMode.Hybrid,
+            "anything", queryGameId, PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         results.Should().HaveCount(1);
@@ -322,7 +323,7 @@ public sealed class HybridSearchServiceFusionParityTests
         var sut = BuildSut(vectorStore, keyword);
 
         var results = await sut.SearchAsync(
-            "anything", queryGameId, SearchMode.Hybrid,
+            "anything", queryGameId, PdfViewer.PublicOnly, SearchMode.Hybrid,
             vectorWeight: 0.5f, keywordWeight: 0.5f,
             cancellationToken: TestContext.Current.CancellationToken);
 

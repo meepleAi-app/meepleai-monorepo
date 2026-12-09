@@ -15,6 +15,7 @@ using Api.Infrastructure.Translation;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 
@@ -210,7 +211,13 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
         // #4279: lo stesso vale per una domanda che nomina un thread. La cronologia di quella
         // conversazione entra nel prompt, e la cache semantica non la conosce: e' per gioco, lingua
         // e versione. Oggi nessun chiamante di produzione passa un thread a questo gestore.
-        if (!query.BypassCache && !injectClaims && houseRuleMatch is null && !query.ThreadId.HasValue)
+        // #5281: an asker with PDFs of their own on the game that are not public may get an answer built on them, which
+        // must not be served to everyone from the cache of the game — nor may a cached answer, built without them, hide
+        // their own PDFs from them. The read guard closes both ways: no read, no queryVector, no write.
+        var ownNonPublicPdfs = query.UserId is { } askerId
+            && await _pdfDocumentRepository.HasOwnNonPublicPdfsAsync(query.GameId, askerId, cancellationToken).ConfigureAwait(false);
+
+        if (!query.BypassCache && !injectClaims && houseRuleMatch is null && !query.ThreadId.HasValue && !ownNonPublicPdfs)
         {
             try
             {
@@ -454,7 +461,7 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
         // R1: never cache a claim-injected answer (no card fingerprint in the key — spec §6.2).
         // #3855: ne' una risposta modellata su una house rule, per la stessa ragione piu' il fatto
         // che la regola e' di un utente e la cache e' di tutto il gioco.
-        if (!query.BypassCache && queryVector != null && !injectClaims && houseRuleMatch is null
+        if (!query.BypassCache && queryVector != null && !injectClaims && houseRuleMatch is null && !ownNonPublicPdfs
             && !IsLowQualityResponse(response))
         {
             // #3855: si conserva la tripla, non il solo snippet. Buttare pagina e documento qui e'
@@ -549,6 +556,8 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
             new AnswerRetrievalRequest(
                 query.GameId,
                 query.Question,
+                // #5281: the public PDFs and the asker's; nobody (the wizard's auto-test) reads the public ones only.
+                PdfViewer.Of(query.UserId),
                 SearchMode: query.SearchMode ?? "hybrid",
                 QueryVector: precomputedQueryVector), // Issue #563: reuse cache-lookup vector when available
             profile, language, cancellationToken).ConfigureAwait(false);

@@ -5,6 +5,7 @@ using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -201,13 +202,13 @@ public sealed class PgVectorStoreAdapterConnectionTests : IAsyncLifetime
         switch (operation)
         {
             case Operation.Search:
-                await _adapter!.SearchAsync(gameId, vector, topK: 5, minScore: 0.0, cancellationToken: Ct);
+                await _adapter!.SearchAsync(gameId, vector, topK: 5, minScore: 0.0, viewer: PdfViewer.PublicOnly, cancellationToken: Ct);
                 break;
             case Operation.SearchWithScores:
-                await _adapter!.SearchWithScoresAsync(gameId, vector, topK: 5, minScore: 0.0, cancellationToken: Ct);
+                await _adapter!.SearchWithScoresAsync(gameId, vector, topK: 5, minScore: 0.0, viewer: PdfViewer.PublicOnly, cancellationToken: Ct);
                 break;
             case Operation.SearchByMultipleGameIds:
-                await _adapter!.SearchByMultipleGameIdsAsync([gameId], vector, topK: 5, minScore: 0.0, cancellationToken: Ct);
+                await _adapter!.SearchByMultipleGameIdsAsync([gameId], vector, topK: 5, minScore: 0.0, viewer: PdfViewer.PublicOnly, cancellationToken: Ct);
                 break;
             case Operation.IndexBatch:
                 await _adapter!.IndexBatchAsync([AnEmbeddingOf(vectorDocumentId, 0)], Ct);

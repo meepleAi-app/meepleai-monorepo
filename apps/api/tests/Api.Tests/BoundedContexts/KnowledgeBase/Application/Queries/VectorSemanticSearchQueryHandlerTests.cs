@@ -5,6 +5,7 @@ using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -63,7 +64,7 @@ public sealed class VectorSemanticSearchQueryHandlerTests
         result.Results.Should().BeEmpty();
 
         vectorStoreMock.Verify(
-            s => s.SearchAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
+            s => s.SearchAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -100,7 +101,7 @@ public sealed class VectorSemanticSearchQueryHandlerTests
 
         var vectorStoreMock = new Mock<IVectorStoreAdapter>();
         vectorStoreMock
-            .Setup(s => s.SearchAsync(gameId, It.IsAny<Vector>(), 5, It.IsAny<double>(), null, It.IsAny<CancellationToken>()))
+            .Setup(s => s.SearchAsync(gameId, It.IsAny<Vector>(), 5, It.IsAny<double>(), It.IsAny<PdfViewer>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(returnedEmbeddings);
 
         var handler = CreateHandler(context, embeddingServiceMock.Object, vectorStoreMock.Object);
@@ -121,7 +122,7 @@ public sealed class VectorSemanticSearchQueryHandlerTests
         item.PageNumber.Should().Be(1);
 
         vectorStoreMock.Verify(
-            s => s.SearchAsync(gameId, It.IsAny<Vector>(), 5, It.IsAny<double>(), null, It.IsAny<CancellationToken>()),
+            s => s.SearchAsync(gameId, It.IsAny<Vector>(), 5, It.IsAny<double>(), It.IsAny<PdfViewer>(), null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -179,7 +180,7 @@ public sealed class VectorSemanticSearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 10,
                 It.IsAny<double>(),
-                null,
+                It.IsAny<PdfViewer>(), null,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding> { embeddingA, embeddingB });
 
@@ -202,7 +203,7 @@ public sealed class VectorSemanticSearchQueryHandlerTests
                 It.IsAny<Vector>(),
                 10,
                 It.IsAny<double>(),
-                null,
+                It.IsAny<PdfViewer>(), null,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }

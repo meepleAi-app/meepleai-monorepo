@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 // Api.Models also declares an EvaluationMetrics; pin only the two wire types we need to avoid ambiguity.
 using Snippet = Api.Models.Snippet;
 using QaResponse = Api.Models.QaResponse;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Evaluation.Services;
 
@@ -259,7 +260,8 @@ internal sealed class DatasetEvaluationService : IDatasetEvaluationService
             chatThread: null,
             userTier: null,
             agentLanguage: "en",
-            cancellationToken,
+            viewer: PdfViewer.PublicOnly, // #5281: an evaluation, nobody asking — the public PDFs only
+            ct: cancellationToken,
             retrievalPolicy: RetrievalPolicy.LiveSessionWith(enhancements)).ConfigureAwait(false);
 
         // #4166: una valutazione spende dalla quota delle valutazioni, non dal budget delle risposte.

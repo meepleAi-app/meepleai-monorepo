@@ -14,6 +14,12 @@ internal interface IPdfDocumentRepository : IRepository<PdfDocument, Guid>
     Task<bool> ExistsByContentHashAsync(string contentHash, Guid? gameId, Guid? privateGameId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// #5281: whether <paramref name="userId"/> has PDFs of their own on <paramref name="gameId"/> that are not public.
+    /// Their answers may come from them, so those answers do not go into, nor come out of, a cache shared by the game.
+    /// </summary>
+    Task<bool> HasOwnNonPublicPdfsAsync(Guid gameId, Guid userId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Finds a PDF that was uploaded against ONE catalog game (<c>SharedGameId</c> equal to it) by content hash, across
     /// users. The catalog deduplication looks only here (#4326): a private PDF is not a catalog document, and neither is
     /// the PDF of another catalog game: retrieval reads a game's documents by <c>SharedGameId</c>, so a link to a PDF

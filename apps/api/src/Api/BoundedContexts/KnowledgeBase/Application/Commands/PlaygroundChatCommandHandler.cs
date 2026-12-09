@@ -16,6 +16,7 @@ using Api.Services;
 using Api.Services.LlmClients;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.Extensions.Logging;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 
@@ -245,6 +246,7 @@ internal sealed partial class PlaygroundChatCommandHandler : IStreamingQueryHand
                 searchResults = await _hybridSearchService.SearchAsync(
                     command.Message,
                     command.GameId.Value,
+                    PdfViewer.PublicOnly, // #5281: an admin tool that tries what a user would get — the public PDFs
                     SearchMode.Hybrid,
                     limit: RerankCandidatePoolSize,
                     cancellationToken: cancellationToken).ConfigureAwait(false);

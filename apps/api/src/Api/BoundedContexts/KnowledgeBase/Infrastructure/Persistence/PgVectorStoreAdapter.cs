@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 using DomainVector = Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects.Vector;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 
@@ -32,6 +34,14 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
     /// </remarks>
     private const string VectorDocumentsOfPdfs =
         "SELECT \"Id\" FROM vector_documents WHERE \"PdfDocumentId\" = ANY(@pdfDocumentIds)";
+
+    /// <summary>
+    /// #5281: the vector documents of the PDFs the viewer may read — the public ones and theirs. In the WHERE, before
+    /// the LIMIT: the game filter alone let a user's private upload answer everyone.
+    /// </summary>
+    private static readonly string VectorDocumentsVisible =
+        "SELECT vdv.\"Id\" FROM vector_documents vdv JOIN pdf_documents pdv ON pdv.\"Id\" = vdv.\"PdfDocumentId\" WHERE "
+        + PdfVisibility.SqlPredicate("pdv");
 
     /// <summary>
     /// Il vettore di un chunk che ha figli non è un candidato.
@@ -61,6 +71,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
         DomainVector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default)
     {
@@ -83,6 +94,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
             WHERE game_id = @gameId
               AND 1 - (vector <=> @queryVector) >= @minScore
               AND {NotAParent($"{TableName}.source_chunk_id")}
+              AND vector_document_id IN ({VectorDocumentsVisible})
             """;
 
         if (pdfDocumentIds is { Count: > 0 })
@@ -106,6 +118,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
             command.Parameters.AddWithValue("@gameId", gameId);
             command.Parameters.AddWithValue("@minScore", minScore);
             command.Parameters.AddWithValue("@topK", topK);
+            command.Parameters.Add(PdfVisibility.SqlParameter(viewer));
 
             if (pdfDocumentIds is { Count: > 0 })
             {
@@ -170,6 +183,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
         DomainVector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default)
     {
@@ -198,10 +212,12 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
                    e.is_translation
             FROM {TableName} e
             JOIN vector_documents vd ON vd."Id" = e.vector_document_id
+            JOIN pdf_documents pd ON pd."Id" = vd."PdfDocumentId"
             LEFT JOIN text_chunks tc ON tc."Id" = e.source_chunk_id
             WHERE e.game_id = @gameId
               AND 1 - (e.vector <=> @queryVector) >= @minScore
               AND {NotAParent("e.source_chunk_id")}
+              AND {PdfVisibility.SqlPredicate("pd")}
             """;
 
         if (pdfDocumentIds is { Count: > 0 })
@@ -225,6 +241,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
             command.Parameters.AddWithValue("@gameId", gameId);
             command.Parameters.AddWithValue("@minScore", minScore);
             command.Parameters.AddWithValue("@topK", topK);
+            command.Parameters.Add(PdfVisibility.SqlParameter(viewer));
 
             if (pdfDocumentIds is { Count: > 0 })
             {
@@ -314,6 +331,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
         DomainVector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default)
     {
@@ -336,6 +354,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
             WHERE game_id = ANY(@gameIds)
               AND 1 - (vector <=> @queryVector) >= @minScore
               AND {NotAParent($"{TableName}.source_chunk_id")}
+              AND vector_document_id IN ({VectorDocumentsVisible})
             """;
 
         if (pdfDocumentIds is { Count: > 0 })
@@ -359,6 +378,7 @@ internal sealed class PgVectorStoreAdapter : IVectorStoreAdapter
             command.Parameters.AddWithValue("@gameIds", gameIds.ToArray());
             command.Parameters.AddWithValue("@minScore", minScore);
             command.Parameters.AddWithValue("@topK", topK);
+            command.Parameters.Add(PdfVisibility.SqlParameter(viewer));
 
             if (pdfDocumentIds is { Count: > 0 })
             {

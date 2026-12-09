@@ -12,6 +12,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -76,7 +77,7 @@ public class AskQuestionQueryHandlerSecurityTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding>());
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync.
@@ -86,7 +87,7 @@ public class AskQuestionQueryHandlerSecurityTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyList<ScoredEmbedding>)new List<ScoredEmbedding>());
 
@@ -109,7 +110,7 @@ public class AskQuestionQueryHandlerSecurityTests
             .Setup(h => h.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<bool>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<string>(),

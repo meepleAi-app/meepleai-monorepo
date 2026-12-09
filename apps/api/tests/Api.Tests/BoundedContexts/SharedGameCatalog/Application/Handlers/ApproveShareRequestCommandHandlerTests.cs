@@ -39,8 +39,8 @@ public class ApproveShareRequestCommandHandlerTests
         // As the real service when every copy succeeds: one new document id for each source.
         _documentsMock
             .Setup(d => d.CopyDocumentsToSharedGame(
-                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((List<Guid> ids, Guid _, Guid _, CancellationToken _) => ids.Select(_ => Guid.NewGuid()).ToList());
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<Guid> ids, Guid _, Guid _, Guid _, CancellationToken _) => ids.Select(_ => Guid.NewGuid()).ToList());
 
         _handler = new ApproveShareRequestCommandHandler(
             _repositoryMock.Object,
@@ -230,6 +230,7 @@ public class ApproveShareRequestCommandHandlerTests
             It.Is<List<Guid>>(ids => ids.SequenceEqual(new[] { documentId })),
             TestGameId,
             TestUserId,
+            TestAdminId, // #5279: the copies' processing jobs are queued in the approver's name
             It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -301,7 +302,7 @@ public class ApproveShareRequestCommandHandlerTests
         GivenTheRepositoryReturns(request);
         _documentsMock
             .Setup(d => d.CopyDocumentsToSharedGame(
-                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Guid> { Guid.NewGuid() });
 
         var act = () => _handler.Handle(
@@ -319,11 +320,11 @@ public class ApproveShareRequestCommandHandlerTests
 
     private void VerifyCopiesInto(Guid sharedGameId, Times times) =>
         _documentsMock.Verify(d => d.CopyDocumentsToSharedGame(
-            It.IsAny<List<Guid>>(), sharedGameId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
+            It.IsAny<List<Guid>>(), sharedGameId, It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
 
     private void VerifyNoCopy() =>
         _documentsMock.Verify(d => d.CopyDocumentsToSharedGame(
-            It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
 
     private static ShareRequest CreateShareRequestInReview(Guid reviewingAdminId)
     {

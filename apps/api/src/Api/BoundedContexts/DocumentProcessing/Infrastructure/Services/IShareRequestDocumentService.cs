@@ -54,15 +54,23 @@ public interface IShareRequestDocumentService
     /// Copies documents from user library to shared game storage.
     /// Called during share request approval.
     /// </summary>
+    /// <remarks>
+    /// #5279: each copy starts <c>Pending</c> and gets a queued <c>ProcessingJob</c>. Both join the caller's unit of
+    /// work and are saved with the approval: approval, copies and jobs are saved together or not at all. The files are
+    /// written to storage now.
+    /// </remarks>
     /// <param name="sourceDocumentIds">Source document IDs from user library.</param>
     /// <param name="sharedGameId">Target shared game ID.</param>
     /// <param name="contributorId">User ID of the contributor.</param>
+    /// <param name="queuedBy">Who approves: the processing jobs are queued in their name, and the job notifications
+    /// (which link to the admin queue) go to them, not to the contributor.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>List of newly created document IDs in shared game storage.</returns>
     Task<List<Guid>> CopyDocumentsToSharedGame(
         List<Guid> sourceDocumentIds,
         Guid sharedGameId,
         Guid contributorId,
+        Guid queuedBy,
         CancellationToken cancellationToken = default);
 
     /// <summary>

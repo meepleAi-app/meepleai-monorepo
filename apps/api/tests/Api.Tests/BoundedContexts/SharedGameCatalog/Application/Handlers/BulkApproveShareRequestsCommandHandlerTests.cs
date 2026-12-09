@@ -38,8 +38,8 @@ public class BulkApproveShareRequestsCommandHandlerTests
         // As the real service when every copy succeeds: one new document id for each source.
         _mockDocuments
             .Setup(d => d.CopyDocumentsToSharedGame(
-                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((List<Guid> ids, Guid _, Guid _, CancellationToken _) => ids.Select(_ => Guid.NewGuid()).ToList());
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<Guid> ids, Guid _, Guid _, Guid _, CancellationToken _) => ids.Select(_ => Guid.NewGuid()).ToList());
         _mockAuditLogRepository = new Mock<IAuditLogRepository>();
         _mockUnitOfWork = new Mock<IUnitOfWork>();
         _handler = new BulkApproveShareRequestsCommandHandler(
@@ -305,7 +305,7 @@ public class BulkApproveShareRequestsCommandHandlerTests
         GivenTheBatch(first, second);
         _mockDocuments
             .Setup(d => d.CopyDocumentsToSharedGame(
-                It.IsAny<List<Guid>>(), second.SourceGameId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<List<Guid>>(), second.SourceGameId, It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Guid>());
 
         var result = await _handler.Handle(
@@ -331,11 +331,11 @@ public class BulkApproveShareRequestsCommandHandlerTests
 
     private void VerifyCopiesInto(Guid sharedGameId, Times times) =>
         _mockDocuments.Verify(d => d.CopyDocumentsToSharedGame(
-            It.IsAny<List<Guid>>(), sharedGameId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
+            It.IsAny<List<Guid>>(), sharedGameId, It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
 
     private void VerifyNoCopy() =>
         _mockDocuments.Verify(d => d.CopyDocumentsToSharedGame(
-            It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+            It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
 
     // #5076: a CoverChange in the batch fails it too: approved here, its pending cover never reached the game.
     [Fact]

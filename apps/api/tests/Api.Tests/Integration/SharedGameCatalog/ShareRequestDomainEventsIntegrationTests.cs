@@ -66,8 +66,8 @@ public sealed class ShareRequestEventsHostFixture(SharedTestcontainersFixture sh
         // that gets fewer copies than documents is refused.
         documents
             .Setup(d => d.CopyDocumentsToSharedGame(
-                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((List<Guid> ids, Guid _, Guid _, CancellationToken _) => ids.Select(_ => Guid.NewGuid()).ToList());
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<Guid> ids, Guid _, Guid _, Guid _, CancellationToken _) => ids.Select(_ => Guid.NewGuid()).ToList());
         return documents;
     }
 }
@@ -259,7 +259,7 @@ public sealed class ShareRequestDomainEventsIntegrationTests : IClassFixture<Sha
         var copy = Guid.NewGuid();
         _documents
             .Setup(d => d.CopyDocumentsToSharedGame(
-                It.IsAny<List<Guid>>(), gameId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                It.IsAny<List<Guid>>(), gameId, It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Guid> { copy });
         var request = ShareRequest.Create(userId, gameId, ContributionType.NewGame);
         request.AttachDocument(original, "regolamento-5139.pdf", "application/pdf", 2048);
@@ -595,5 +595,5 @@ public sealed class ShareRequestDomainEventsIntegrationTests : IClassFixture<Sha
 
     private void VerifyDocumentCopies(Guid sharedGameId, Times times) =>
         _documents.Verify(d => d.CopyDocumentsToSharedGame(
-            It.IsAny<List<Guid>>(), sharedGameId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
+            It.IsAny<List<Guid>>(), sharedGameId, It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), times);
 }

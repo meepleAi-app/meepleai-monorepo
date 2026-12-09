@@ -36,7 +36,8 @@ internal static class ShareRequestApprovalDocuments
 
     /// <summary>
     /// Copies the attached documents into <paramref name="destinationId"/>, once. The <c>PdfDocument</c> rows of the
-    /// copies join the caller's unit of work and are saved with the approval; the files are written to storage now,
+    /// copies, each <c>Pending</c> with a queued processing job in the name of <paramref name="approvedBy"/> (#5279), join
+    /// the caller's unit of work and are saved with the approval; the files are written to storage now,
     /// so a save that fails afterwards leaves them there. Call it after <see cref="ShareRequest.Approve"/>, which can
     /// still refuse, so that at least a refused approval leaves no copied file behind.
     /// </summary>
@@ -50,6 +51,7 @@ internal static class ShareRequestApprovalDocuments
         IShareRequestDocumentService documentService,
         ShareRequest shareRequest,
         Guid destinationId,
+        Guid approvedBy,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(documentService);
@@ -60,7 +62,7 @@ internal static class ShareRequestApprovalDocuments
             return [];
 
         var copies = await documentService
-            .CopyDocumentsToSharedGame(documentIds, destinationId, shareRequest.UserId, cancellationToken)
+            .CopyDocumentsToSharedGame(documentIds, destinationId, shareRequest.UserId, approvedBy, cancellationToken)
             .ConfigureAwait(false);
 
         if (copies.Count != documentIds.Count)

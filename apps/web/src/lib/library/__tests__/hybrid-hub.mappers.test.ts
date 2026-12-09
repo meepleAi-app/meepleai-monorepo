@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -303,9 +303,24 @@ describe('chatToHubItem', () => {
     expect(result.href).toBe(`/chat/${baseChat.id}`);
   });
 
-  // #5300: `/chats/{id}` era un 404. La pagina di un thread sta in `app/(chat)/chat/[threadId]`.
+  // #5300: `/chats/{id}` era un 404. Il primo segmento dell'href deve essere una cartella di
+  // `app/` (anche dentro un gruppo di rotte) con una pagina dinamica sotto.
   it('links to a route that exists', () => {
-    expect(existsSync(join(process.cwd(), 'src/app/(chat)/chat/[threadId]/page.tsx'))).toBe(true);
+    const [, segment, id] = chatToHubItem(baseChat).href!.split('/');
+    expect(id).toBe(baseChat.id);
+    const app = join(process.cwd(), 'src', 'app');
+    const candidates = [
+      join(app, segment),
+      ...readdirSync(app)
+        .filter(name => name.startsWith('('))
+        .map(group => join(app, group, segment)),
+    ];
+    const hasDynamicPage = (dir: string) =>
+      existsSync(dir) &&
+      readdirSync(dir).some(
+        name => /^\[[^.\]]+\]$/.test(name) && existsSync(join(dir, name, 'page.tsx'))
+      );
+    expect(candidates.some(hasDynamicPage)).toBe(true);
   });
 
   it('prefers lastMessageAt over createdAt for updatedAt', () => {

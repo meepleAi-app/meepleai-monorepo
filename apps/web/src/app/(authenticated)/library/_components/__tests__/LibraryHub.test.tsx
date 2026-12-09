@@ -335,7 +335,7 @@ function chatItem(
     title: 'How to play?',
     subtitle: 'Catan',
     updatedAt: '2026-03-01T00:00:00Z',
-    href: '/chats/c1',
+    href: '/chat/c1',
     messageCount: 3,
     ...overrides,
   };
@@ -633,7 +633,7 @@ describe('LibraryHub (Phase 2a hybrid hub)', () => {
     expect(firstCard).not.toBeNull();
     fireEvent.click(firstCard);
     // default sort is 'recent' (updatedAt desc) → chat c1 (2026-03) is first.
-    expect(routerPush).toHaveBeenCalledWith('/chats/c1');
+    expect(routerPush).toHaveBeenCalledWith('/chat/c1');
   });
 
   // ─── Hero CTA → router.push add-game query ─────────────────────────────

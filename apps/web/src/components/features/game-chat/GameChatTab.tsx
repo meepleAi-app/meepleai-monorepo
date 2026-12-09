@@ -93,6 +93,7 @@ export function GameChatTab({
   // Le risposte fuori contesto di cui l'utente ha chiuso i pulsanti con «Resta qui».
   const [dismissedOoc, setDismissedOoc] = useState<ReadonlySet<string>>(() => new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // G2: auto-scroll to bottom on hydrate complete + new message
   useEffect(() => {
@@ -122,7 +123,11 @@ export function GameChatTab({
             {
               kind: 'stay',
               label: 'Resta qui',
-              onClick: () => setDismissedOoc(prev => new Set(prev).add(msg.id)),
+              // Il pulsante sparisce: il focus torna nel campo, non sul body.
+              onClick: () => {
+                setDismissedOoc(prev => new Set(prev).add(msg.id));
+                inputRef.current?.focus();
+              },
             },
           ]
         : [];
@@ -285,6 +290,7 @@ export function GameChatTab({
             onSubmit={handleSubmit}
             disabled={chat.isLoading}
             placeholder="Scrivi una domanda all'assistente…"
+            inputRef={inputRef}
           />
         </div>
       </div>

@@ -27,25 +27,40 @@ vi.mock('@/hooks/queries/useLibrary', () => ({ useLibraryGameDetail }));
 
 type Prefill = { prefilledGameId?: string; prefilledGameName?: string };
 
-vi.mock('@/components/session/SessionCreationWizard', () => ({
-  SessionCreationWizard: (p: Prefill) => (
-    <div
-      data-testid="desktop-wizard"
-      data-game-id={p.prefilledGameId ?? ''}
-      data-game-name={p.prefilledGameName ?? ''}
-    />
-  ),
-}));
+// I finti fanno come i veri: leggono il gioco solo al montaggio (`data-mounted-game-id`).
+vi.mock('@/components/session/SessionCreationWizard', async () => {
+  const { useState } = await import('react');
+  return {
+    SessionCreationWizard: (p: Prefill) => {
+      const [mountedGameId] = useState(p.prefilledGameId ?? '');
+      return (
+        <div
+          data-testid="desktop-wizard"
+          data-game-id={p.prefilledGameId ?? ''}
+          data-game-name={p.prefilledGameName ?? ''}
+          data-mounted-game-id={mountedGameId}
+        />
+      );
+    },
+  };
+});
 
-vi.mock('../session-wizard-mobile', () => ({
-  SessionWizardMobile: (p: Prefill) => (
-    <div
-      data-testid="mobile-wizard"
-      data-game-id={p.prefilledGameId ?? ''}
-      data-game-name={p.prefilledGameName ?? ''}
-    />
-  ),
-}));
+vi.mock('../session-wizard-mobile', async () => {
+  const { useState } = await import('react');
+  return {
+    SessionWizardMobile: (p: Prefill) => {
+      const [mountedGameId] = useState(p.prefilledGameId ?? '');
+      return (
+        <div
+          data-testid="mobile-wizard"
+          data-game-id={p.prefilledGameId ?? ''}
+          data-game-name={p.prefilledGameName ?? ''}
+          data-mounted-game-id={mountedGameId}
+        />
+      );
+    },
+  };
+});
 
 vi.mock('@/components/game-night/GameNightWizard', () => ({ GameNightWizard: () => null }));
 
@@ -125,6 +140,26 @@ describe('/sessions/new — il gioco di ?gameId (#5300)', () => {
     const wizard = screen.getByTestId('mobile-wizard');
     expect(wizard).toHaveAttribute('data-game-id', '');
     expect(wizard).toHaveAttribute('data-game-name', 'Catan');
+  });
+
+  it('un nome fatto di spazi vale come nessun nome: il titolo arriva dal server', () => {
+    state.params = new URLSearchParams('gameId=g1&gameName=%20%20');
+    lookup({ data: { gameTitle: 'Catan' } });
+    render(<NewSessionPage />);
+    expect(useLibraryGameDetail).toHaveBeenCalledWith('g1', true);
+    expect(screen.getByTestId('desktop-wizard')).toHaveAttribute('data-game-name', 'Catan');
+  });
+
+  it.each([
+    ['desktop', true],
+    ['mobile', false],
+  ])('%s: un altro gioco nell’indirizzo è un wizard nuovo', (kind, isDesktop) => {
+    state.isDesktop = isDesktop;
+    state.params = new URLSearchParams('gameId=g1&gameName=Catan');
+    const { rerender } = render(<NewSessionPage />);
+    state.params = new URLSearchParams('gameId=g2&gameName=Carcassonne');
+    rerender(<NewSessionPage />);
+    expect(screen.getByTestId(`${kind}-wizard`)).toHaveAttribute('data-mounted-game-id', 'g2');
   });
 
   it('senza parametri: nessuna richiesta e nessun gioco scelto', () => {

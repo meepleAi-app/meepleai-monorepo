@@ -45,8 +45,9 @@ interface GamePrefill {
  */
 function useGamePrefill(): { readonly isLoading: boolean; readonly prefill: GamePrefill } {
   const searchParams = useSearchParams();
-  const gameId = searchParams.get('gameId') || undefined;
-  const gameName = searchParams.get('gameName') || undefined;
+  // A name made of spaces is no name: the desktop wizard would skip the game step with it.
+  const gameId = searchParams.get('gameId')?.trim() || undefined;
+  const gameName = searchParams.get('gameName')?.trim() || undefined;
   const lookup = useLibraryGameDetail(gameId ?? '', !!gameId && !gameName);
 
   if (!gameId) return { isLoading: false, prefill: { prefilledGameName: gameName } };
@@ -111,7 +112,8 @@ function DesktopWizardSection({ prefill }: { readonly prefill: GamePrefill }) {
       )}
 
       {/* Existing Session Creation Wizard */}
-      {!showWizard && <SessionCreationWizard {...prefill} />}
+      {/* The wizards read the game only when they mount: a new game is a new wizard. */}
+      {!showWizard && <SessionCreationWizard key={prefill.prefilledGameId} {...prefill} />}
     </div>
   );
 }
@@ -135,7 +137,7 @@ function NewSessionContent(): ReactElement {
     <DesktopWizardSection prefill={prefill} />
   ) : (
     <div className="container mx-auto px-4 py-6">
-      <SessionWizardMobile {...prefill} />
+      <SessionWizardMobile key={prefill.prefilledGameId} {...prefill} />
     </div>
   );
 }

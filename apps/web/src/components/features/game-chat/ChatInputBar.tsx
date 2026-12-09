@@ -5,7 +5,7 @@
  */
 'use client';
 
-import type { ChangeEvent, KeyboardEvent, ReactElement } from 'react';
+import type { ChangeEvent, KeyboardEvent, ReactElement, Ref } from 'react';
 
 import clsx from 'clsx';
 
@@ -16,6 +16,8 @@ export interface ChatInputBarProps {
   readonly disabled?: boolean;
   readonly placeholder?: string;
   readonly className?: string;
+  /** Per riportare il focus nel campo (#5300: dopo «Resta qui»). */
+  readonly inputRef?: Ref<HTMLInputElement>;
 }
 
 export function ChatInputBar({
@@ -25,6 +27,7 @@ export function ChatInputBar({
   disabled = false,
   placeholder = 'Scrivi una domanda…',
   className,
+  inputRef,
 }: ChatInputBarProps): ReactElement {
   const trySubmit = () => {
     const trimmed = value.trim();
@@ -45,6 +48,7 @@ export function ChatInputBar({
       className={clsx('flex items-center gap-2 border-t border-border-light px-4 py-3', className)}
     >
       <input
+        ref={inputRef}
         type="text"
         data-testid="message-input"
         aria-label="Messaggio"

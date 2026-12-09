@@ -39,7 +39,6 @@ export {
   GameTableDrawer,
   GameTableZoneTools,
   GameTableZoneKnowledge,
-  GameTableZoneSessions,
   GameStatsPanel,
   GameTableSkeleton,
 } from './game-table';

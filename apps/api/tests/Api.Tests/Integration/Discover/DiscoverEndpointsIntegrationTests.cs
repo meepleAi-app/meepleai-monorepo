@@ -504,6 +504,42 @@ public sealed class DiscoverEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task RecentKbDocs_OmitsAUsersNonPublicUpload()
+    {
+        // #5281: the feed is one cached list for everyone; a user's own upload answers only them, so it is not listed.
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
+
+        await SeedPdfDocumentAsync(
+            dbContext,
+            userId,
+            fileName: "public.pdf",
+            processingState: "Ready",
+            processedAt: DateTime.UtcNow.AddHours(-1));
+        await SeedPdfDocumentAsync(
+            dbContext,
+            userId,
+            fileName: "own-upload.pdf",
+            processingState: "Ready",
+            processedAt: DateTime.UtcNow.AddMinutes(-30),
+            isPublic: false);
+
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/kb-docs/recent?limit=10",
+            sessionToken);
+
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var items = body.GetProperty("items");
+        items.GetArrayLength().Should().Be(1);
+        items[0].GetProperty("title").GetString().Should().Be("public");
+    }
+
+    [Fact]
     public async Task RecentKbDocs_SortedByLastIngestedAtDescending()
     {
         using var scope = _factory.Services.CreateScope();
@@ -737,13 +773,17 @@ public sealed class DiscoverEndpointsIntegrationTests
         string processingState,
         DateTime? processedAt,
         string documentCategory = "Rulebook",
-        Guid? sharedGameId = null)
+        Guid? sharedGameId = null,
+        bool isPublic = true)
     {
         var id = Guid.NewGuid();
         dbContext.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = id,
             SharedGameId = sharedGameId, // honor caller-supplied FK (parameter was declared but unused)
+            // #5281: the feed is one list for everyone, so it shows only public PDFs: the catalog's KB, as staff uploads
+            // are born. A user's own upload stays out of it.
+            IsPublic = isPublic,
             FileName = fileName,
             FilePath = $"/uploads/{id}.pdf",
             FileSizeBytes = 1024,

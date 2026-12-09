@@ -236,7 +236,7 @@ public sealed class DeletePdfKbCacheIntegrationTests
 
     /// <summary>
     /// #4626: Discover («Documenti recenti», <c>GET /api/v1/kb-docs/recent</c>) tiene per cinque minuti la lista
-    /// condivisa dei PDF <c>Ready</c> che non sono di un gioco privato, con le etichette
+    /// condivisa dei PDF <c>Ready</c> e pubblici (#5281) che non sono di un gioco privato, con le etichette
     /// <c>kb</c>/<c>discover</c>/<c>recentDocs</c>. Nessuno le toglieva: un PDF di catalogo cancellato restava nel feed
     /// e, aperto, dava 404. I PDF privati del test non compaiono mai nel feed.
     /// </summary>
@@ -288,8 +288,9 @@ public sealed class DeletePdfKbCacheIntegrationTests
     // ─── Supporto ────────────────────────────────────────────────
 
     /// <summary>
-    /// Un PDF di catalogo come lo vede il feed: <c>Ready</c>, di un gioco condiviso e di nessun gioco privato.
-    /// Caricato dal proprietario del test, che quindi può cancellarlo da <c>DELETE /pdf/{id}</c>.
+    /// Un PDF di catalogo come lo vede il feed: <c>Ready</c>, pubblico (#5281: il feed è uno per tutti), di un gioco
+    /// condiviso e di nessun gioco privato. Caricato dal proprietario del test, che quindi può cancellarlo da
+    /// <c>DELETE /pdf/{id}</c>.
     /// </summary>
     private async Task<Guid> SeedCatalogPdfAsync(string title)
     {
@@ -314,6 +315,7 @@ public sealed class DeletePdfKbCacheIntegrationTests
             ProcessingState = "Ready",
             ProcessedAt = DateTime.UtcNow,
             SharedGameId = gameId,
+            IsPublic = true,
         });
         await db.SaveChangesAsync(Ct);
         return pdfId;

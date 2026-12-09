@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Domain.Enums;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -22,14 +23,15 @@ internal class GetPdfImageRegionsQueryHandler
     public async Task<IReadOnlyList<ImageRegionDto>> Handle(
         GetPdfImageRegionsQuery query, CancellationToken cancellationToken)
     {
-        // Owner-or-shared-game scoping (mirror GetPdfTextQueryHandler #3222): shared-game PDFs are
-        // public (citation viewer); private PDFs require ownership; admins bypass. A missing or
-        // unauthorized PDF returns an empty list — indistinguishable from a region-less PDF, so it
-        // leaks neither existence nor another user's table/figure layout.
+        // Scoping mirrors GetPdfTextQueryHandler (#3222); admins bypass. A missing or unauthorized PDF returns an
+        // empty list — indistinguishable from a region-less PDF, so it leaks neither existence nor another user's
+        // table/figure layout.
+        // #5281: the overlay is part of reading the file (ADR-101 §10), and it treated every PDF with a catalog game
+        // as public, IsPublic ignored.
         var pdf = await _dbContext.PdfDocuments
             .Where(p => p.Id == query.PdfId)
             .AsNoTracking()
-            .Select(p => new { p.SharedGameId, p.UploadedByUserId })
+            .Select(p => new { p.IsPublic, p.UploadedByUserId, p.SharedGameId, p.PrivateGameId })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -38,9 +40,14 @@ internal class GetPdfImageRegionsQueryHandler
             return Array.Empty<ImageRegionDto>();
         }
 
-        var isSharedGamePdf = pdf.SharedGameId.HasValue;
-        var isOwner = pdf.UploadedByUserId == query.UserId;
-        if (!query.IsAdmin && !isSharedGamePdf && !isOwner)
+        var mayRead = await PdfVisibility.MayReadTheFileAsync(
+                _dbContext,
+                new PdfFileFacts(pdf.IsPublic, pdf.UploadedByUserId, pdf.SharedGameId, pdf.PrivateGameId),
+                query.UserId,
+                query.IsAdmin,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!mayRead)
         {
             return Array.Empty<ImageRegionDto>();
         }

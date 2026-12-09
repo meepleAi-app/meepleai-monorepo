@@ -21,6 +21,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
     private readonly IAiResponseCacheService _answerCache;
     private readonly ISemanticResponseCache _semanticCache;
     private readonly IAiToolkitSuggestionCacheRepository _toolkitSuggestions;
+    private readonly IHybridCacheService _cache;
     private readonly ILogger<SetPdfVisibilityCommandHandler> _logger;
 
     public SetPdfVisibilityCommandHandler(
@@ -29,6 +30,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         IAiResponseCacheService answerCache,
         ISemanticResponseCache semanticCache,
         IAiToolkitSuggestionCacheRepository toolkitSuggestions,
+        IHybridCacheService cache,
         ILogger<SetPdfVisibilityCommandHandler> logger)
     {
         _pdfRepository = pdfRepository ?? throw new ArgumentNullException(nameof(pdfRepository));
@@ -36,6 +38,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         _answerCache = answerCache ?? throw new ArgumentNullException(nameof(answerCache));
         _semanticCache = semanticCache ?? throw new ArgumentNullException(nameof(semanticCache));
         _toolkitSuggestions = toolkitSuggestions ?? throw new ArgumentNullException(nameof(toolkitSuggestions));
+        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -100,6 +103,18 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
             await InvalidateAnswersSafelyAsync(gameId, cancellationToken).ConfigureAwait(false);
         }
 
+        // #5281: the KB views of the PDF (document, its chunks, one chunk) are cached per viewer for an hour, with the
+        // access check inside the cached value: a PDF made private stayed readable to whoever had opened it, a PDF made
+        // public stayed a 403. Same tags as the deletion paths (DeletedKbDocumentCaches), each on its own.
+        await InvalidateSafelyAsync(command.PdfId, "KB document view", ct => _cache.RemoveByTagAsync($"kbDoc:{command.PdfId:N}", ct), cancellationToken)
+            .ConfigureAwait(false);
+        await InvalidateSafelyAsync(command.PdfId, "KB chunks view", ct => _cache.RemoveByTagAsync($"kbChunks:{command.PdfId:N}", ct), cancellationToken)
+            .ConfigureAwait(false);
+        // #5281: the Discover feed lists the public PDFs only, from one cache shared by everyone (tag of
+        // GetRecentKbDocsQueryHandler): a PDF made public belongs in it, one made private must leave it.
+        await InvalidateSafelyAsync(command.PdfId, "Discover recent documents", ct => _cache.RemoveByTagAsync("recentDocs", ct), cancellationToken)
+            .ConfigureAwait(false);
+
         var statusMessage = command.IsPublic
             ? "PDF is now visible in the public library"
             : "PDF is now private";
@@ -118,8 +133,9 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
             .ConfigureAwait(false);
     }
 
+    // ownerId is the game, or the PDF, whose cache it is: it only goes to the log.
     private async Task InvalidateSafelyAsync(
-        Guid gameId, string cache, Func<CancellationToken, Task> invalidate, CancellationToken cancellationToken)
+        Guid ownerId, string cache, Func<CancellationToken, Task> invalidate, CancellationToken cancellationToken)
     {
         try
         {
@@ -133,7 +149,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         catch (Exception ex)
 #pragma warning restore CA1031
         {
-            _logger.LogWarning(ex, "Could not invalidate the cached {Cache} of game {GameId} after a visibility change", cache, gameId);
+            _logger.LogWarning(ex, "Could not invalidate the cached {Cache} of {OwnerId} after a visibility change", cache, ownerId);
         }
     }
 }

@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.Infrastructure.Entities;
+using Api.Middleware.Exceptions;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -30,6 +31,7 @@ public sealed class SetPdfCoverFromPageCommandHandlerTests
         {
             Id = pdfId,
             SharedGameId = gameId,
+            IsPublic = true,
             FileName = "rules.pdf",
             FilePath = "/uploads/x_rules.pdf",
             UploadedByUserId = Guid.NewGuid(),
@@ -57,5 +59,39 @@ public sealed class SetPdfCoverFromPageCommandHandlerTests
         sent.PageNumber.Should().Be(5);
         first.Should().StartWith($"covers/{gameId:D}/pdf-cover-");
         second.Should().NotBe(first, "a later choice must not overwrite the image an earlier one points to");
+    }
+
+    [Theory]
+    [InlineData(false, "make the PDF public first")]
+    [InlineData(true, "private game")]
+    public async Task APdfThatIsNotAPublicPdfOfTheGame_IsRefused_AndNothingIsRendered(bool onAPrivateGame, string why)
+    {
+        // #5281: the catalog cover is shown to everyone, and the render runs with no requester: an editor published a
+        // page of a user's own upload on the game. Only a public PDF of the game becomes its cover.
+        var gameId = Guid.NewGuid();
+        var pdfId = Guid.NewGuid();
+        using var db = TestDbContextFactory.CreateInMemoryDbContext();
+        db.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = pdfId,
+            SharedGameId = gameId,
+            PrivateGameId = onAPrivateGame ? Guid.NewGuid() : null,
+            IsPublic = onAPrivateGame,
+            FileName = "rules.pdf",
+            FilePath = "/uploads/x_rules.pdf",
+            UploadedByUserId = Guid.NewGuid(),
+            ProcessingState = "Ready",
+            PageCount = 12,
+        });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var mediator = new Mock<IMediator>(MockBehavior.Strict);
+        var handler = new SetPdfCoverFromPageCommandHandler(
+            db, mediator.Object, NullLogger<SetPdfCoverFromPageCommandHandler>.Instance);
+
+        var act = () => handler.Handle(
+            new SetPdfCoverFromPageCommand(gameId, pdfId, 3, Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.Message.Should().Contain(why);
+        mediator.Verify(m => m.Send(It.IsAny<MaterializePdfCoverCommand>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

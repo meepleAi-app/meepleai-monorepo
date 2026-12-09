@@ -53,6 +53,7 @@ internal interface IUserGamebookViewRepository
 ///   - <see cref="HasActiveCampaign"/>: EXISTS gamebook_campaign_sessions WHERE owner_user_id = userId AND game_id = SharedGameId AND NOT is_deleted
 ///   - <see cref="HasPrivatePdf"/>: PrivateGameId NOT NULL (the library entry references a private game)
 ///   - <see cref="ChunkCount"/>: COUNT(text_chunks) WHERE shared_game_id = GameId — knowledge base size signal
+///   - #5281: on a catalog game, the chunk and PDF counts read only the PDFs the user may read (public or their own)
 ///   - <see cref="SessionsCount"/>: COUNT(gamebook_campaign_sessions) WHERE game_id = GameId AND owner_user_id = userId AND NOT is_deleted
 ///   - <see cref="ReadyPdfCount"/>: COUNT(pdf_documents WHERE shared_game_id = GameId AND processing_state = 'Ready')
 ///   - <see cref="IndexingPdfCount"/>: COUNT(pdf_documents WHERE shared_game_id = GameId AND processing_state IN ('Pending','Extracting','Chunking','Embedding','Indexing'))

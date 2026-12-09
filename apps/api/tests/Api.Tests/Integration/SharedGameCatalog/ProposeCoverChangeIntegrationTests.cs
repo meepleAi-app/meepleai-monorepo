@@ -12,6 +12,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.DomainEventOutbox;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.Services.Pdf;
@@ -56,6 +57,7 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
     private readonly string _testDbName;
     private MeepleAiDbContext _dbContext = null!;
     private ServiceProvider _serviceProvider = null!;
+    private readonly Mock<IPdfCoverUploadPipeline> _uploadPipeline = new();
 
     public ProposeCoverChangeIntegrationTests(SharedTestcontainersFixture fixture)
     {
@@ -91,11 +93,10 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
             .ReturnsAsync(new byte[] { 0x52, 0x49, 0x46, 0x46 }); // RIFF (WebP container magic)
         services.AddScoped<IWebpVariantGenerator>(_ => webpMock.Object);
 
-        var pipelineMock = new Mock<IPdfCoverUploadPipeline>();
-        pipelineMock
+        _uploadPipeline
             .Setup(p => p.UploadAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((string key, byte[] _, CancellationToken _) => key);
-        services.AddScoped<IPdfCoverUploadPipeline>(_ => pipelineMock.Object);
+        services.AddScoped<IPdfCoverUploadPipeline>(_ => _uploadPipeline.Object);
 
         // IBlobStorageService: GetPdfPageImageQueryHandler retrieves the PDF bytes
         // from storage before rendering. Returns a trivial non-empty stream — the
@@ -189,7 +190,7 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
         using var actScope = _serviceProvider.CreateScope();
         var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
 
-        var cmd = new ProposeCoverChangeCommand(userId, sharedGame.Id, pdfDocument.Id, PageNumber: 2);
+        var cmd = new ProposeCoverChangeCommand(userId, sharedGame.Id, pdfDocument.Id, PageNumber: 2, UserIsAdmin: false);
 
         var shareRequestId = await mediator.Send(cmd, CancellationToken.None);
 
@@ -281,10 +282,10 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
         using var actScope = _serviceProvider.CreateScope();
         var mediator = actScope.ServiceProvider.GetRequiredService<IMediator>();
 
-        var cmdA = new ProposeCoverChangeCommand(userId, sharedGame.Id, pdfDocument.Id, PageNumber: 2);
+        var cmdA = new ProposeCoverChangeCommand(userId, sharedGame.Id, pdfDocument.Id, PageNumber: 2, UserIsAdmin: false);
         var shareRequestIdA = await mediator.Send(cmdA, CancellationToken.None);
 
-        var cmdB = new ProposeCoverChangeCommand(userId, sharedGame.Id, pdfDocument.Id, PageNumber: 7);
+        var cmdB = new ProposeCoverChangeCommand(userId, sharedGame.Id, pdfDocument.Id, PageNumber: 7, UserIsAdmin: false);
         var shareRequestIdB = await mediator.Send(cmdB, CancellationToken.None);
 
         // Assert
@@ -323,7 +324,7 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
 
         using var scope = _serviceProvider.CreateScope();
         var shareRequestId = await scope.ServiceProvider.GetRequiredService<IMediator>()
-            .Send(new ProposeCoverChangeCommand(userId, game.Id, pdf.Id, PageNumber: 3), CancellationToken.None);
+            .Send(new ProposeCoverChangeCommand(userId, game.Id, pdf.Id, PageNumber: 3, UserIsAdmin: false), CancellationToken.None);
 
         _dbContext.ChangeTracker.Clear();
         var gameRow = await _dbContext.Set<SharedGameEntity>().AsNoTracking().SingleAsync(g => g.Id == game.Id);
@@ -339,12 +340,13 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Propose_WithAPdfOfAnotherGame_IsRefused()
     {
-        var (userId, proposedFor, _) = await SeedGameWithPdfAsync("target", withCover: false);
-        var (_, owner, othersPdf) = await SeedGameWithPdfAsync("owner", withCover: true);
+        var (_, proposedFor, _) = await SeedGameWithPdfAsync("target", withCover: false);
+        var (othersUploader, owner, othersPdf) = await SeedGameWithPdfAsync("owner", withCover: true);
 
+        // #5281: proposed by the PDF's uploader, who may read it, so the refusal is the game's and not the file's.
         using var scope = _serviceProvider.CreateScope();
         var act = () => scope.ServiceProvider.GetRequiredService<IMediator>()
-            .Send(new ProposeCoverChangeCommand(userId, proposedFor.Id, othersPdf.Id, PageNumber: 2), CancellationToken.None);
+            .Send(new ProposeCoverChangeCommand(othersUploader, proposedFor.Id, othersPdf.Id, PageNumber: 2, UserIsAdmin: false), CancellationToken.None);
 
         await act.Should().ThrowAsync<ConflictException>();
         _dbContext.ChangeTracker.Clear();
@@ -362,9 +364,141 @@ public sealed class ProposeCoverChangeIntegrationTests : IAsyncLifetime
 
         using var scope = _serviceProvider.CreateScope();
         var act = () => scope.ServiceProvider.GetRequiredService<IMediator>()
-            .Send(new ProposeCoverChangeCommand(userId, game.Id, pdf.Id, PageNumber: 11), CancellationToken.None);
+            .Send(new ProposeCoverChangeCommand(userId, game.Id, pdf.Id, PageNumber: 11, UserIsAdmin: false), CancellationToken.None);
 
         await act.Should().ThrowAsync<ConflictException>();
+    }
+
+    /// <summary>Who proposes a cover from a PDF they did not upload, and whether the PDF is public.</summary>
+    public enum Proposer
+    {
+        /// <summary>The PDF is not public.</summary>
+        TheUploader,
+        /// <summary>The PDF is not public, and they declared to own the game (ADR-096).</summary>
+        ADeclaredOwnerOfTheGame,
+        /// <summary>The PDF is not public.</summary>
+        AnAdmin,
+        /// <summary>The PDF is public.</summary>
+        AnyUserForAPublicPdf,
+    }
+
+    /// <summary>
+    /// #5281: the proposal renders a page of the file and shows it to the proposer, so whoever may read the file may
+    /// propose (ADR-101 §10).
+    /// </summary>
+    [Theory]
+    [InlineData(Proposer.TheUploader)]
+    [InlineData(Proposer.ADeclaredOwnerOfTheGame)]
+    [InlineData(Proposer.AnAdmin)]
+    [InlineData(Proposer.AnyUserForAPublicPdf)]
+    public async Task Propose_BySomeoneWhoMayReadTheFile_CreatesTheRequest(Proposer proposer)
+    {
+        var (uploaderId, game, pdf) = await SeedGameWithPdfAsync($"reader-{proposer}", withCover: false);
+        var proposerId = proposer == Proposer.TheUploader ? uploaderId : await SeedUserAsync($"proposer-{proposer}");
+        if (proposer == Proposer.ADeclaredOwnerOfTheGame)
+        {
+            _dbContext.UserLibraryEntries.Add(new UserLibraryEntryEntity
+            {
+                Id = Guid.NewGuid(),
+                UserId = proposerId,
+                SharedGameId = game.Id,
+                OwnershipDeclaredAt = DateTime.UtcNow,
+            });
+            await _dbContext.SaveChangesAsync(CancellationToken.None);
+            _dbContext.ChangeTracker.Clear();
+        }
+
+        if (proposer == Proposer.AnyUserForAPublicPdf)
+        {
+            await _dbContext.PdfDocuments.Where(p => p.Id == pdf.Id)
+                .ExecuteUpdateAsync(u => u.SetProperty(p => p.IsPublic, true), CancellationToken.None);
+        }
+
+        using var scope = _serviceProvider.CreateScope();
+        var shareRequestId = await scope.ServiceProvider.GetRequiredService<IMediator>().Send(
+            new ProposeCoverChangeCommand(
+                proposerId, game.Id, pdf.Id, PageNumber: 2, UserIsAdmin: proposer == Proposer.AnAdmin),
+            CancellationToken.None);
+
+        _dbContext.ChangeTracker.Clear();
+        var request = await scope.ServiceProvider.GetRequiredService<IShareRequestRepository>().GetByIdAsync(shareRequestId);
+        request.Should().NotBeNull();
+        request!.UserId.Should().Be(proposerId);
+        _uploadPipeline.Verify(
+            p => p.UploadAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// #5281: the endpoint only required a session, and the page is rendered with no requester: any user rendered
+    /// any page of another user's private PDF, and was then shown it. Refused before anything is rendered.
+    /// </summary>
+    [Fact]
+    public async Task Propose_BySomeoneWhoMayNotReadTheFile_IsRefused_AndNothingIsRendered()
+    {
+        var (_, game, pdf) = await SeedGameWithPdfAsync("not-a-reader", withCover: false);
+        var stranger = await SeedUserAsync("stranger");
+        // Being in the library is not declaring to own the game.
+        _dbContext.UserLibraryEntries.Add(new UserLibraryEntryEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = stranger,
+            SharedGameId = game.Id,
+            OwnershipDeclaredAt = null,
+        });
+        await _dbContext.SaveChangesAsync(CancellationToken.None);
+        _dbContext.ChangeTracker.Clear();
+
+        using var scope = _serviceProvider.CreateScope();
+        var act = () => scope.ServiceProvider.GetRequiredService<IMediator>()
+            .Send(new ProposeCoverChangeCommand(stranger, game.Id, pdf.Id, PageNumber: 2, UserIsAdmin: false), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        await AssertNothingWasProposedOrRenderedAsync(game.Id);
+    }
+
+    /// <summary>
+    /// #5281: a private game's PDF is not one of the catalog game's documents, even when it also names the catalog game
+    /// (a library entry's "private" PDF, #5290) and even for its uploader.
+    /// </summary>
+    [Fact]
+    public async Task Propose_APdfOfAPrivateGame_IsRefused_AndNothingIsRendered()
+    {
+        var (uploaderId, game, pdf) = await SeedGameWithPdfAsync("private-game", withCover: false);
+        await _dbContext.PdfDocuments.Where(p => p.Id == pdf.Id)
+            .ExecuteUpdateAsync(u => u.SetProperty(p => p.PrivateGameId, Guid.NewGuid()), CancellationToken.None);
+
+        using var scope = _serviceProvider.CreateScope();
+        var act = () => scope.ServiceProvider.GetRequiredService<IMediator>()
+            .Send(new ProposeCoverChangeCommand(uploaderId, game.Id, pdf.Id, PageNumber: 2, UserIsAdmin: false), CancellationToken.None);
+
+        await act.Should().ThrowAsync<ConflictException>();
+        await AssertNothingWasProposedOrRenderedAsync(game.Id);
+    }
+
+    private async Task AssertNothingWasProposedOrRenderedAsync(Guid gameId)
+    {
+        _dbContext.ChangeTracker.Clear();
+        (await _dbContext.Set<ShareRequestEntity>().AsNoTracking().CountAsync(r => r.TargetSharedGameId == gameId))
+            .Should().Be(0);
+        _uploadPipeline.Verify(
+            p => p.UploadAsync(It.IsAny<string>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private async Task<Guid> SeedUserAsync(string tag)
+    {
+        var userId = Guid.NewGuid();
+        _dbContext.Set<UserEntity>().Add(new UserEntity
+        {
+            Id = userId,
+            Email = $"propose-cover-{tag}-{userId:N}@test.com",
+            DisplayName = "Propose Cover Test User",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _dbContext.SaveChangesAsync(CancellationToken.None);
+        _dbContext.ChangeTracker.Clear();
+        return userId;
     }
 
     private static string OriginalCoverKey(Guid pdfId) => $"covers/pdf/{pdfId:D}/cover";

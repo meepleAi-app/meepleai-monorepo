@@ -53,10 +53,12 @@ internal static class SharedGameCatalogUserEndpoints
             .RequireAuthorization()
             .WithName("ProposeCoverFromPdf")
             .WithSummary("Propose a cover-from-PDF for a shared game (Authenticated)")
-            .WithDescription("Materializes a pending cover from a page of an uploaded PDF and creates a Pending CoverChange share request for admin review.")
+            .WithDescription("Materializes a pending cover from a page of an uploaded PDF and creates a Pending CoverChange share request for admin review. The proposer must be able to read the PDF's file (403 otherwise).")
             .Produces(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status401Unauthorized)
+            .Produces(StatusCodes.Status403Forbidden)
             .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status409Conflict)
             .Produces(StatusCodes.Status503ServiceUnavailable);
     }
 
@@ -139,7 +141,10 @@ internal static class SharedGameCatalogUserEndpoints
 
         try
         {
-            var command = new ProposeCoverChangeCommand(userId, gameId, body.PdfDocumentId, body.PageNumber);
+            // #5281: who proposes, and whether they are an admin, come from the session: the handler checks that they
+            // may read the PDF's file.
+            var command = new ProposeCoverChangeCommand(
+                userId, gameId, body.PdfDocumentId, body.PageNumber, UserIsAdmin: context.User.IsAdmin());
             var shareRequestId = await mediator.Send(command, ct).ConfigureAwait(false);
             return Results.Ok(new { shareRequestId });
         }

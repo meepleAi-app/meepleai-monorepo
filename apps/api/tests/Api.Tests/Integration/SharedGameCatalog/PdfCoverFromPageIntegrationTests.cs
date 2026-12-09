@@ -53,6 +53,19 @@ public sealed class PdfCoverFromPageIntegrationTests : IClassFixture<PdfCoverFro
     }
 
     [Fact]
+    public async Task APdfOfTheGameThatIsNotPublic_IsAConflict()
+    {
+        // #5281: la copertina del catalogo la vedono tutti, quindi viene solo da un PDF pubblico del gioco. Il disegno
+        // gira senza chi chiede: un editor pubblicava una pagina dell'upload privato di un utente.
+        var (token, gameId, pdfId) = await SeedAsync("Ready", pageCount: 12, isPublic: false);
+
+        var response = await SetCoverAsync(token, gameId, pdfId, page: 3);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("make the PDF public first");
+    }
+
+    [Fact]
     public async Task APdfStillBeingProcessed_IsAConflict()
     {
         // Disegnare la copertina scrive la riga del PDF che l'elaborazione tiene ancora: il
@@ -115,7 +128,12 @@ public sealed class PdfCoverFromPageIntegrationTests : IClassFixture<PdfCoverFro
                 new { pdfDocumentId = pdfId, pageNumber = page }),
             Ct);
 
-    private async Task<(string Token, Guid GameId, Guid PdfId)> SeedAsync(string processingState, int? pageCount)
+    /// <summary>
+    /// Un admin, un gioco e un suo PDF caricato dall'admin: pubblico, come nasce un upload dello staff (#5281), salvo
+    /// <paramref name="isPublic"/>.
+    /// </summary>
+    private async Task<(string Token, Guid GameId, Guid PdfId)> SeedAsync(
+        string processingState, int? pageCount, bool isPublic = true)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -129,6 +147,7 @@ public sealed class PdfCoverFromPageIntegrationTests : IClassFixture<PdfCoverFro
             FileName = "rules.pdf",
             FilePath = $"/uploads/{pdfId:N}_rules.pdf",
             UploadedByUserId = adminId,
+            IsPublic = isPublic,
             ProcessingState = processingState,
             PageCount = pageCount,
         });

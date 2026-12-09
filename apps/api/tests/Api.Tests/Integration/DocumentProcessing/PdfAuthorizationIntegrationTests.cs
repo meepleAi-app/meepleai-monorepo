@@ -52,6 +52,7 @@ public sealed class PdfAuthorizationIntegrationTests : IClassFixture<PdfAuthoriz
     private string _superAdminToken = null!;
     private Guid _privatePdfId;
     private Guid _sharedPdfId;
+    private Guid _notPublicSharedPdfId;
 
     public PdfAuthorizationIntegrationTests(PdfAuthorizationHostFixture host)
     {
@@ -96,10 +97,28 @@ public sealed class PdfAuthorizationIntegrationTests : IClassFixture<PdfAuthoriz
             UploadedByUserId = ownerId,
             UploadedAt = DateTime.UtcNow,
             SharedGameId = sharedGameId,
+            // #5281: a catalog game's PDF is anyone's text when it is public (ADR-101 §10).
+            IsPublic = true,
             ExtractedText = "SHARED CATALOG RULEBOOK TEXT",
             ProcessingState = "Ready",
             PageCount = 5,
             CharacterCount = 28,
+        });
+        _notPublicSharedPdfId = Guid.NewGuid();
+        db.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = _notPublicSharedPdfId,
+            FileName = "my-upload.pdf",
+            FilePath = "pdfs/my-upload.pdf",
+            FileSizeBytes = 1024,
+            UploadedByUserId = ownerId,
+            UploadedAt = DateTime.UtcNow,
+            SharedGameId = sharedGameId,
+            IsPublic = false,
+            ExtractedText = "A USER'S OWN UPLOAD ON A CATALOG GAME",
+            ProcessingState = "Ready",
+            PageCount = 5,
+            CharacterCount = 37,
         });
         await db.SaveChangesAsync();
 
@@ -144,6 +163,19 @@ public sealed class PdfAuthorizationIntegrationTests : IClassFixture<PdfAuthoriz
         var resp = await _otherClient.SendAsync(
             TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, TextUrl(_sharedPdfId), _otherToken));
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// #5281: a user's own upload on a catalog game is not public, and its text is not anyone's: before, every PDF with
+    /// a catalog game counted as public here (ADR-101 §10).
+    /// </summary>
+    [Fact(Timeout = 90_000)]
+    [Trait("Issue", "5281")]
+    public async Task GetPdfText_NonOwner_NotPublicSharedGamePdf_Returns404()
+    {
+        var resp = await _otherClient.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, TextUrl(_notPublicSharedPdfId), _otherToken));
+        resp.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact(Timeout = 90_000)]

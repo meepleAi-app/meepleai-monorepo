@@ -157,11 +157,13 @@ internal static class PdfRetrievalEndpoints
     }
 
     // #4348: chi chiede, perché i PDF di un gioco privato li vede solo il proprietario.
+    // #5281: e se è un admin, perché l'elenco dà i PDF che chi chiede può scaricare (ADR-101 §10).
     private static async Task<IResult> HandleListPdfs(Guid gameId, HttpContext context, IMediator mediator, CancellationToken ct)
     {
         var session = (SessionStatusDto)context.Items[nameof(SessionStatusDto)]!;
+        bool isAdmin = session!.RequireRole(UserRole.Admin).IsAuthorized;
         var pdfs = await mediator.Send(
-            new GetPdfDocumentsByGameQuery(gameId, session!.Principal!.Subject.Id), ct).ConfigureAwait(false);
+            new GetPdfDocumentsByGameQuery(gameId, session!.Principal!.Subject.Id, isAdmin), ct).ConfigureAwait(false);
         return Results.Json(new { pdfs });
     }
 
@@ -204,9 +206,10 @@ internal static class PdfRetrievalEndpoints
     {
         var session = (SessionStatusDto)context.Items[nameof(SessionStatusDto)]!;
         var userId = session!.Principal!.Subject.Id;
+        bool isAdmin = session!.RequireRole(UserRole.Admin).IsAuthorized;
 
         var result = await mediator.Send(
-            new GetPdfPageTextQuery(pdfId, pageNumber, userId), ct).ConfigureAwait(false);
+            new GetPdfPageTextQuery(pdfId, pageNumber, userId, isAdmin), ct).ConfigureAwait(false);
 
         return Results.Json(result);
     }

@@ -1,5 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Services;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.Services.Pdf;
 using Api.SharedKernel.Application.Interfaces;
@@ -17,17 +19,20 @@ internal sealed class GetPdfPageImageQueryHandler : IQueryHandler<GetPdfPageImag
     private readonly IBlobStorageService _blobStorageService;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<GetPdfPageImageQueryHandler> _logger;
+    private readonly MeepleAiDbContext _db;
 
     public GetPdfPageImageQueryHandler(
         IPdfDocumentRepository pdfRepo,
         IBlobStorageService blobStorageService,
         IHttpClientFactory httpClientFactory,
-        ILogger<GetPdfPageImageQueryHandler> logger)
+        ILogger<GetPdfPageImageQueryHandler> logger,
+        MeepleAiDbContext db)
     {
         _pdfRepo = pdfRepo ?? throw new ArgumentNullException(nameof(pdfRepo));
         _blobStorageService = blobStorageService ?? throw new ArgumentNullException(nameof(blobStorageService));
         _httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _db = db ?? throw new ArgumentNullException(nameof(db));
     }
 
     public async Task<byte[]> Handle(GetPdfPageImageQuery query, CancellationToken cancellationToken)
@@ -40,6 +45,19 @@ internal sealed class GetPdfPageImageQueryHandler : IQueryHandler<GetPdfPageImag
         var pdfDoc = await _pdfRepo.GetByIdAsync(query.PdfDocumentId, cancellationToken).ConfigureAwait(false);
         if (pdfDoc == null)
             throw new NotFoundException($"PdfDocument {query.PdfDocumentId} not found");
+
+        // #5281: any page of any PDF was rendered for any session. A page is the file's content: it follows the file
+        // rule — the uploader, an admin, anyone for a public PDF, and whoever declared they own the catalog game.
+        if (query.RequesterUserId is { } requester
+            && !await PdfVisibility.MayReadTheFileAsync(
+                _db,
+                new PdfFileFacts(pdfDoc.IsPublic, pdfDoc.UploadedByUserId, pdfDoc.SharedGameId, pdfDoc.PrivateGameId),
+                requester,
+                query.RequesterIsAdmin,
+                cancellationToken).ConfigureAwait(false))
+        {
+            throw new AccessDeniedException($"Access denied to PDF {query.PdfDocumentId}");
+        }
 
         // #5091: both halves of the key from the stored path. The bucket was rebuilt from the pdfId, which only
         // the seeded corpus uses, so the page of any uploaded PDF was a 404.

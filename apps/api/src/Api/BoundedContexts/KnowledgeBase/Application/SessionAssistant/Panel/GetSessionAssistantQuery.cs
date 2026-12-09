@@ -77,7 +77,7 @@ internal sealed class GetSessionAssistantQueryHandler : IQueryHandler<GetSession
         // The notice only means something while the assistant answers: with it off or the game over, the panel
         // shows the reason instead and ignores the flag, so the probe's queries are not spent.
         bool? rulesLoaded = availability.Enabled
-            ? await _rules.HasIndexedRulesAsync(access.GameId, cancellationToken).ConfigureAwait(false)
+            ? await _rules.HasIndexedRulesAsync(access.GameId, access.OwnerUserId, cancellationToken).ConfigureAwait(false)
             : null;
 
         var thread = await _threads.FindByLiveSessionIdAsync(query.LiveSessionId, cancellationToken).ConfigureAwait(false);

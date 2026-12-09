@@ -1,9 +1,12 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Events;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
+using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Api.BoundedContexts.SharedGameCatalog.Application.EventHandlers;
@@ -13,8 +16,14 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.EventHandlers;
 /// DocumentProcessing BC onto the corresponding SharedGame so library queries
 /// can compute a presigned R2 URL without a cross-BC join at query time.
 /// </summary>
+/// <remarks>
+/// #5281: only a public PDF of the catalog game becomes its cover (<see cref="PdfVisibility.MayBecomeTheCatalogCover"/>).
+/// This is the one place that promotes a PDF page to the game, for every producer of the event: the processing
+/// pipeline, <c>BackfillPdfCoversJob</c> and <c>MaterializePdfCoverCommand</c>. The PDF keeps its own cover either way.
+/// </remarks>
 internal sealed class PdfCoverGeneratedEventHandler : INotificationHandler<PdfCoverGeneratedEvent>
 {
+    private readonly MeepleAiDbContext _db;
     private readonly ISharedGameRepository _repository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IHybridCacheService _cache;
@@ -22,12 +31,14 @@ internal sealed class PdfCoverGeneratedEventHandler : INotificationHandler<PdfCo
     private readonly ILogger<PdfCoverGeneratedEventHandler> _logger;
 
     public PdfCoverGeneratedEventHandler(
+        MeepleAiDbContext db,
         ISharedGameRepository repository,
         IUnitOfWork unitOfWork,
         IHybridCacheService cache,
         ICacheInvalidationRetryPolicy cacheRetryPolicy,
         ILogger<PdfCoverGeneratedEventHandler> logger)
     {
+        _db = db ?? throw new ArgumentNullException(nameof(db));
         _repository = repository ?? throw new ArgumentNullException(nameof(repository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
@@ -42,6 +53,22 @@ internal sealed class PdfCoverGeneratedEventHandler : INotificationHandler<PdfCo
             _logger.LogDebug(
                 "PdfCoverGenerated event for PDF {PdfDocumentId} has no SharedGameId, skipping.",
                 notification.PdfDocumentId);
+            return;
+        }
+
+        // #5281: the catalog cover is shown to everyone, and CoverUrlResolver ranks it above the BGG one: a page of a
+        // user's own upload on a catalog game became it, published to all. Read when the event is handled, not when it
+        // was raised, so a PDF made private in between does not publish its page either.
+        var pdf = await _db.PdfDocuments
+            .AsNoTracking()
+            .Where(p => p.Id == notification.PdfDocumentId)
+            .Select(p => new { p.IsPublic, p.SharedGameId, p.PrivateGameId })
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (pdf is null || !PdfVisibility.MayBecomeTheCatalogCover(pdf.IsPublic, pdf.SharedGameId, pdf.PrivateGameId))
+        {
+            _logger.LogInformation(
+                "PDF {PdfDocumentId} is not a public PDF of a catalog game: its cover does not become SharedGame {SharedGameId}'s.",
+                notification.PdfDocumentId, notification.SharedGameId);
             return;
         }
 
@@ -86,7 +113,7 @@ internal sealed class PdfCoverGeneratedEventHandler : INotificationHandler<PdfCo
         // read-model caches so /shared-games and /shared-games/{id} reflect the new
         // coverUrl immediately instead of waiting for the 15min/1h TTL. Cross-replica
         // L1+L2 eviction via Redis Pub/Sub, mirroring #3138 / VectorDocumentIndexedForKbFlagHandler
-        // (ADR-062). Only reached after the real key change (the three early returns above are no-ops).
+        // (ADR-062). Only reached after the real key change (the early returns above are no-ops).
         //
         // #4659: best effort (TryExecuteAsync). The cover key is already saved: a step that gives up after the
         // retries is logged and the other one still runs, instead of failing the handler.

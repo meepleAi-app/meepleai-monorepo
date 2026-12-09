@@ -1,5 +1,6 @@
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +13,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// <list type="number">
 ///   <item>Resolve the legacy <c>GameEntity.Id</c> — accept either <c>GameEntity.Id</c> or <c>SharedGameEntity.Id</c>.
 ///         (The seeder uses the same Guid for both; in production they may differ.)</item>
-///   <item>Load all <c>PdfDocumentEntity</c> rows for that legacy game.</item>
+///   <item>Load the <c>PdfDocumentEntity</c> rows for that game that the viewer may read (#5281: public or theirs).</item>
 ///   <item>Count PDFs whose string <c>ProcessingState</c> is <c>"Ready"</c> / <c>"Failed"</c>.</item>
 ///   <item>Probe <c>VectorDocumentEntity</c> for any completed index on one of the Ready PDFs
 ///         (1 row per PDF, UNIQUE on <c>PdfDocumentId</c>).</item>
@@ -66,8 +67,12 @@ internal sealed class GetKbReadinessQueryHandler : IQueryHandler<GetKbReadinessQ
         // OR-broadening is safe because SharedGameId and PrivateGameId are drawn from disjoint Guid spaces
         // (both are random v4 UUIDs; collision probability is cryptographically negligible).
         // Callers pass an opaque gameId without needing to disambiguate the kind.
+        // #5281: only the PDFs the answers read for the viewer (ADR-101), no admin override. Another user's private
+        // PDF made the game "ready" for everybody while the answers would find nothing, and when it failed it gave
+        // everybody a "PartiallyReady" warning about a document they never see.
         var pdfs = await _db.PdfDocuments
             .AsNoTracking()
+            .Where(PdfVisibility.VisibleTo(request.Viewer))
             .Where(p =>
                 (legacyGameId != null && p.PrivateGameId == legacyGameId) ||
                 (sharedGameId != null && p.SharedGameId == sharedGameId))

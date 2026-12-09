@@ -1,7 +1,9 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Middleware.Exceptions;
+using Api.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.DocumentProcessing.TestHelpers;
 using Api.Tests.Constants;
@@ -24,6 +26,8 @@ public sealed class SetPdfVisibilityCommandHandlerTests
 {
     private readonly Mock<IPdfDocumentRepository> _pdfs = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
+    private readonly Mock<IAiResponseCacheService> _answerCache = new();
+    private readonly Mock<ISemanticResponseCache> _semanticCache = new();
     private readonly PdfDocument _catalogPdf = new PdfDocumentBuilder().WithGameId(Guid.NewGuid()).Build();
 
     public SetPdfVisibilityCommandHandlerTests()
@@ -32,7 +36,7 @@ public sealed class SetPdfVisibilityCommandHandlerTests
     }
 
     private SetPdfVisibilityCommandHandler Handler() =>
-        new(_pdfs.Object, _unitOfWork.Object, NullLogger<SetPdfVisibilityCommandHandler>.Instance);
+        new(_pdfs.Object, _unitOfWork.Object, _answerCache.Object, _semanticCache.Object, NullLogger<SetPdfVisibilityCommandHandler>.Instance);
 
     [Fact]
     public async Task AUser_MayNotMakeACatalogPdfPublic()
@@ -89,6 +93,28 @@ public sealed class SetPdfVisibilityCommandHandlerTests
         var copy = PdfDocument.CreateCopy(source, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), "pdfs/copy/file_rules.pdf");
         _pdfs.Setup(r => r.GetByIdAsync(copy.Id, It.IsAny<CancellationToken>())).ReturnsAsync(copy);
         return copy;
+    }
+
+    // #5281: a PDF that changes visibility changes who it answers, so the answers cached for its game go.
+    [Fact]
+    public async Task AVisibilityChange_InvalidatesTheCachedAnswersOfItsGame()
+    {
+        var gameId = _catalogPdf.SharedGameId!.Value;
+
+        await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, true, "admin"), CancellationToken.None);
+
+        _answerCache.Verify(c => c.InvalidateGameAsync(gameId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        _semanticCache.Verify(c => c.InvalidateGameAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ARefusedChange_InvalidatesNothing()
+    {
+        var act = () => Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, true, "user"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        _answerCache.VerifyNoOtherCalls();
+        _semanticCache.VerifyNoOtherCalls();
     }
 
     [Fact]

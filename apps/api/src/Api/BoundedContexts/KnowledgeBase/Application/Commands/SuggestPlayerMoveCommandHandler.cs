@@ -9,6 +9,7 @@ using Api.Infrastructure.Entities;
 using Api.Models;
 using Api.Services;
 using MediatR;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 
@@ -113,7 +114,7 @@ internal sealed class SuggestPlayerMoveCommandHandler
         try
         {
             // Check cache first
-            var cacheKey = GenerateCacheKey(request.GameId, request.GameState, request.Query);
+            var cacheKey = GenerateCacheKey(request.GameId, request.GameState, request.Query, request.UserId);
             var cachedResponse = await _cache.GetAsync<PlayerModeSuggestionResponse>(
                 cacheKey,
                 cancellationToken).ConfigureAwait(false);
@@ -139,6 +140,7 @@ internal sealed class SuggestPlayerMoveCommandHandler
                 request.GameId,
                 request.Query,
                 parsedState,
+                PdfViewer.User(request.UserId), // #5281: the public PDFs and the requester's
                 cancellationToken
             ).ConfigureAwait(false);
 
@@ -196,12 +198,15 @@ internal sealed class SuggestPlayerMoveCommandHandler
     private static string GenerateCacheKey(
         string gameId,
         IReadOnlyDictionary<string, object> gameState,
-        string? query)
+        string? query,
+        Guid userId)
     {
         // Serialize game state to JSON for consistent cache key
         var stateJson = JsonSerializer.Serialize(gameState);
         var queryPart = query ?? "no-query";
-        var combined = $"{gameId}|{stateJson}|{queryPart}";
+        // #5281: the suggestion reads the public PDFs and the requester's own, so it is the requester's: the user is in
+        // the hash, and one user's answer, built on a PDF of theirs, is never served to another.
+        var combined = $"{gameId}|{stateJson}|{queryPart}|{userId:N}";
 
         // Use SHA256 for collision-resistant hashing (CA1850: prefer static HashData)
         var hashBytes = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(combined));
@@ -221,6 +226,7 @@ internal sealed class SuggestPlayerMoveCommandHandler
         string gameId,
         string? query,
         ParsedGameState parsedState,
+        PdfViewer viewer,
         CancellationToken cancellationToken)
     {
         try
@@ -232,7 +238,7 @@ internal sealed class SuggestPlayerMoveCommandHandler
                 GameId: Guid.Parse(gameId),
                 Query: searchQuery,
                 // Checked at the top of Handle, before the cache.
-                Access: SearchAccess.AlreadyChecked,
+                Access: SearchAccess.AlreadyCheckedFor(viewer),
                 TopK: 10,
                 MinScore: 0.55,
                 SearchMode: "hybrid",

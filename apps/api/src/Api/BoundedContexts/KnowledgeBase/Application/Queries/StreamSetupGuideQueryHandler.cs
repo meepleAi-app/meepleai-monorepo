@@ -17,6 +17,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 
@@ -113,7 +114,8 @@ etc.";
         cancellationToken.ThrowIfCancellationRequested();
 
         // Generate setup guide using internal method (no yield in try-catch)
-        var result = await GenerateSetupGuideInternalAsync(query.GameId, query.PlayerCount, cancellationToken).ConfigureAwait(false);
+        // #5281: the guide is for the user who asks: the public PDFs and theirs.
+        var result = await GenerateSetupGuideInternalAsync(query.GameId, query.PlayerCount, PdfViewer.User(query.UserId), cancellationToken).ConfigureAwait(false);
 
         if (!result.Success)
         {
@@ -153,6 +155,7 @@ etc.";
     private async Task<SetupGuideGenerationResult> GenerateSetupGuideInternalAsync(
         string gameId,
         int playerCount,
+        PdfViewer viewer,
         CancellationToken cancellationToken)
     {
         try
@@ -167,7 +170,7 @@ etc.";
 
             // Step 2: Search pgvector for setup-related chunks
             var (searchSuccess, context, allReferences, confidence) = await SearchSetupContextAsync(
-                gameId, queryEmbedding!, cancellationToken).ConfigureAwait(false);
+                gameId, queryEmbedding!, viewer, cancellationToken).ConfigureAwait(false);
             if (!searchSuccess)
             {
                 return SetupGuideGenerationResult.CreateDefault();
@@ -241,6 +244,7 @@ etc.";
     private async Task<(bool success, string? context, List<Snippet>? references, double? confidence)> SearchSetupContextAsync(
         string gameId,
         float[] queryEmbedding,
+        PdfViewer viewer,
         CancellationToken cancellationToken)
     {
         // ADR-083 Fase 1 (#2504): retrieve setup-related chunks from pgvector
@@ -257,8 +261,9 @@ etc.";
             new Vector(queryEmbedding),
             SetupSearchTopK,
             SetupSearchMinScore,
+            viewer,
             pdfDocumentIds: null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (embeddings == null || embeddings.Count == 0)
         {

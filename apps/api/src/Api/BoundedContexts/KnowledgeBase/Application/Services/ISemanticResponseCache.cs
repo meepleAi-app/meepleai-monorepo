@@ -57,7 +57,11 @@ internal sealed record CachedRagResponse(
 /// </summary>
 internal sealed record SemanticCacheScope(Guid ProfileVersionId, string Language)
 {
-    /// <summary>Il prefisso delle chiavi dell'ambito per un gioco.</summary>
+    /// <summary>
+    /// Il prefisso delle chiavi dell'ambito per un gioco. #5281: v4. Fino a v3 una risposta poteva essere costruita sul
+    /// PDF privato di un utente e servita a tutti dalla cache del gioco: le voci v3 non si leggono più (la purga per
+    /// gioco usa il prefisso nudo `rag:cache:{gameId}:*` e le toglie comunque).
+    /// </summary>
     public string KeyPrefix(Guid gameId) =>
-        $"rag:cache:{gameId}:v3:{ProfileVersionId:N}:{new string(Language.Where(char.IsAsciiLetter).ToArray()).ToLowerInvariant()}:";
+        $"rag:cache:{gameId}:v4:{ProfileVersionId:N}:{new string(Language.Where(char.IsAsciiLetter).ToArray()).ToLowerInvariant()}:";
 }

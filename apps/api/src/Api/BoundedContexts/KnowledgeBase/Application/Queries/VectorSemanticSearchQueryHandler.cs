@@ -4,6 +4,7 @@ using Api.Infrastructure;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 
@@ -80,6 +81,7 @@ internal sealed class VectorSemanticSearchQueryHandler
                     queryVector,
                     query.Limit,
                     DefaultMinScore,
+                    PdfViewer.PublicOnly, // #5281: an admin tool measuring what a user would find — the public PDFs
                     pdfDocumentIds: null,
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
@@ -115,6 +117,7 @@ internal sealed class VectorSemanticSearchQueryHandler
                     queryVector,
                     query.Limit,
                     DefaultMinScore,
+                    PdfViewer.PublicOnly, // #5281: an admin tool measuring what a user would find — the public PDFs
                     pdfDocumentIds: null,
                     cancellationToken: cancellationToken)
                 .ConfigureAwait(false);

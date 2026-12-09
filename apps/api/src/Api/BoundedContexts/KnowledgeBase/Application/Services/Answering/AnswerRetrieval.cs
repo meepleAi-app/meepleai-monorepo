@@ -6,6 +6,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - the step and its request
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
@@ -78,7 +79,7 @@ internal sealed class AnswerRetrieval
                 // Whoever uses this class passes the RAG gate first: AnswerPipeline always, and
                 // AskQuestionQueryHandler whenever the question names a user. Its senders without a
                 // user sit behind admin routes: the game wizard's auto-test and the retrieval probe (#4482).
-                Access: SearchAccess.AlreadyChecked,
+                Access: SearchAccess.AlreadyCheckedFor(request.Viewer),
                 TopK: profile.CandidatePoolSize,
                 MinScore: (double)profile.MinScore,
                 SearchMode: request.SearchMode,
@@ -129,6 +130,7 @@ internal sealed class AnswerRetrieval
     public async Task<List<MultiGameSearchResultItem>> RetrieveAcrossGamesAsync(
         string question,
         IReadOnlyList<Guid> gameIds,
+        PdfViewer viewer,
         AgentProfileContent profile,
         CancellationToken cancellationToken)
     {
@@ -138,6 +140,7 @@ internal sealed class AnswerRetrieval
         var pool = await _multiGameSearch.SearchAsync(
             question,
             gameIds,
+            viewer,
             limit: profile.CandidatePoolSize,
             perGame: PerGameRetrievalParameters.From(profile),
             mode: SearchMode.Hybrid,
@@ -182,9 +185,11 @@ internal sealed record RetrievedPassages(
 }
 
 /// <summary>Cosa cercare: il gioco, la domanda, ed eventualmente i documenti e il vettore già calcolato.</summary>
+/// <remarks>#5281: <c>Viewer</c> says whose PDFs the answer may use besides the public ones (ADR-101).</remarks>
 internal sealed record AnswerRetrievalRequest(
     Guid GameId,
     string Question,
+    PdfViewer Viewer,
     IReadOnlyList<Guid>? PdfDocumentIds = null,
     string SearchMode = "hybrid",
     float[]? QueryVector = null);

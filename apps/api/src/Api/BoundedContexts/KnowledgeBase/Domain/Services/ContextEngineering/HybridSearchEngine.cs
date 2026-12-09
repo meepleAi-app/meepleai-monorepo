@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.Services;
 using Microsoft.Extensions.Logging;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Domain.Services.ContextEngineering;
 
@@ -80,6 +81,7 @@ internal sealed class HybridSearchEngine : IHybridSearchEngine
             var hybridResults = await _hybridSearchService.SearchAsync(
                 request.Query,
                 request.GameId,
+                PdfViewer.PublicOnly, // #5281: the request carries no user — the public PDFs only
                 SearchMode.Hybrid,
                 limit: request.MaxResults * 2, // Fetch 2x for reranking
                 pdfDocumentIds: request.DocumentIds,

@@ -172,7 +172,8 @@ internal class GenerateToolkitFromKbHandler
         {
             var queryResults = await _hybridSearchService
                 .SearchAsync(
-                    extractionQuery, command.GameId, SearchMode.Hybrid, MaxChunksPerQuery,
+                    // #5281: the toolkit is the requester's: the public PDFs and theirs.
+                    extractionQuery, command.GameId, PdfViewer.User(command.UserId), SearchMode.Hybrid, MaxChunksPerQuery,
                     pdfDocumentIds: null, vectorWeight: 0.7f, keywordWeight: 0.3f,
                     keywordMinScore: 0.01,
                     cancellationToken: cancellationToken)

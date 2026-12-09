@@ -6,6 +6,7 @@ using Api.Services;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - Contains Service with Configuration classes
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Reranking;
@@ -129,6 +130,7 @@ internal sealed class ResilientRetrievalService : IRerankedRetrievalService, IDi
         return await _hybridSearchService.SearchAsync(
             request.Query,
             request.GameId,
+            PdfViewer.PublicOnly, // #5281: the request carries no user — the public PDFs only
             mode,
             candidateCount,
             keywordMinScore: 0.01,

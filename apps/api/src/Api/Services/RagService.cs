@@ -9,6 +9,7 @@ using Api.Services.Rag;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.Services;
 
@@ -683,6 +684,7 @@ internal class RagService : IRagService
         return await _hybridSearchService.SearchAsync(
             query,
             gameGuid,
+            PdfViewer.PublicOnly, // #5281: evaluations and labeling, nobody asking — the public PDFs only
             mode: searchMode,
             limit: topK,
             cancellationToken: cancellationToken).ConfigureAwait(false);

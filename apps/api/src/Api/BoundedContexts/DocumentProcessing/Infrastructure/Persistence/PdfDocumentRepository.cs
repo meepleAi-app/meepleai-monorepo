@@ -202,6 +202,18 @@ internal class PdfDocumentRepository : RepositoryBase, IPdfDocumentRepository
         return await DbContext.PdfDocuments.AnyAsync(p => p.Id == id, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<bool> HasOwnNonPublicPdfsAsync(Guid gameId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await DbContext.PdfDocuments
+            .AsNoTracking()
+            .AnyAsync(
+                p => (p.SharedGameId == gameId || p.PrivateGameId == gameId)
+                     && p.UploadedByUserId == userId
+                     && !p.IsPublic,
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
     public async Task<PdfDocument?> FindByContentHashForCatalogGameAsync(
         string contentHash, Guid sharedGameId, Guid viewerUserId, CancellationToken cancellationToken = default)
     {

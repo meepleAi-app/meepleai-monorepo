@@ -4,6 +4,7 @@ using Api.Infrastructure;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.SearchDocumentChunks;
 
@@ -54,7 +55,7 @@ internal sealed class SearchDocumentChunksByVectorQueryHandler
         var vectorDoc = await _db.VectorDocuments
             .AsNoTracking()
             .Where(v => v.PdfDocumentId == query.PdfDocumentId)
-            .Select(v => new { v.Id, v.GameId })
+            .Select(v => new { v.Id, v.GameId, UploadedBy = v.PdfDocument.UploadedByUserId })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -92,8 +93,10 @@ internal sealed class SearchDocumentChunksByVectorQueryHandler
                 queryVector,
                 topK,
                 query.MinScore,
+                // #5281: an admin explores ONE document: read it as its uploader does, so it is never filtered out.
+                PdfViewer.User(vectorDoc.UploadedBy),
                 pdfDocumentIds: new[] { query.PdfDocumentId },
-                cancellationToken)
+                cancellationToken: cancellationToken)
             .ConfigureAwait(false);
 
         // Step 4: Map and sort by score descending (pgvector already sorts by distance asc,

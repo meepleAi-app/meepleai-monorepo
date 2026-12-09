@@ -1,7 +1,10 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 
@@ -27,6 +30,7 @@ internal sealed class TextChunkSearchService : ITextChunkSearchService
         Guid gameId,
         string query,
         int limit,
+        PdfViewer viewer,
         CancellationToken ct)
     {
         try
@@ -42,17 +46,34 @@ internal sealed class TextChunkSearchService : ITextChunkSearchService
             // documento intero contiene quasi sempre e un chunk vero raramente, e ts_rank non divide
             // per la lunghezza. Misurato su Ark Nova: primo con 0,9999 contro 0,91 del miglior chunk.
             // Stesso filtro di KeywordSearchService e PgVectorStoreAdapter.
+            // #5281: only the chunks of the PDFs the viewer may read (the public ones and theirs), in the WHERE, before
+            // the LIMIT. Raw SQL with explicit parameters, so the predicate is the same text every search uses.
+            var sql =
+                """
+                SELECT tc.*
+                FROM text_chunks tc
+                WHERE (tc."GameId" = @gameId OR tc."SharedGameId" = @gameId)
+                  AND tc.search_vector @@ plainto_tsquery('english', @query)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM text_chunks child
+                      WHERE child."ParentChunkId" = tc."Id")
+                  AND EXISTS (
+                      SELECT 1 FROM pdf_documents pd
+                      WHERE pd."Id" = tc."PdfDocumentId" AND
+                """
+                + PdfVisibility.SqlPredicate("pd")
+                + """
+                )
+                ORDER BY ts_rank(tc.search_vector, plainto_tsquery('english', @query)) DESC
+                LIMIT @limit
+                """;
             var results = await _dbContext.TextChunks
-                .FromSqlInterpolated($@"
-                    SELECT tc.*
-                    FROM text_chunks tc
-                    WHERE (tc.""GameId"" = {gameId} OR tc.""SharedGameId"" = {gameId})
-                      AND tc.search_vector @@ plainto_tsquery('english', {sanitizedQuery})
-                      AND NOT EXISTS (
-                          SELECT 1 FROM text_chunks child
-                          WHERE child.""ParentChunkId"" = tc.""Id"")
-                    ORDER BY ts_rank(tc.search_vector, plainto_tsquery('english', {sanitizedQuery})) DESC
-                    LIMIT {limit}")
+                .FromSqlRaw(
+                    sql,
+                    new NpgsqlParameter("gameId", gameId),
+                    new NpgsqlParameter("query", sanitizedQuery),
+                    new NpgsqlParameter("limit", limit),
+                    PdfVisibility.SqlParameter(viewer))
                 .AsNoTracking()
                 .Select(tc => new TextChunkMatch(
                     tc.PdfDocumentId,
@@ -126,6 +147,7 @@ internal sealed class TextChunkSearchService : ITextChunkSearchService
         Guid gameId,
         string query,
         int topK,
+        PdfViewer viewer,
         CancellationToken ct)
     {
         try
@@ -145,6 +167,8 @@ internal sealed class TextChunkSearchService : ITextChunkSearchService
             var summaries = await _dbContext.RaptorSummaries
                 .AsNoTracking()
                 .Where(s => s.GameId == gameId)
+                // #5281: the summary of a PDF the viewer may not read is not theirs to read either.
+                .Where(s => PdfVisibility.VisiblePdfIds(_dbContext, viewer).Contains(s.PdfDocumentId))
                 .OrderByDescending(s => s.TreeLevel)
                 .ToListAsync(ct)
                 .ConfigureAwait(false);

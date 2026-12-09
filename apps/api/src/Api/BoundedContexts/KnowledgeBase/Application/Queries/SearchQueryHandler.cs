@@ -12,6 +12,7 @@ using Api.Infrastructure.Entities;
 using Api.Observability;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - the handler and the outcome it reports (#4482)
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -134,15 +135,15 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
         var (searchResults, vectorArm) = searchMode switch
         {
             "keyword" => (await SearchKeywordArmAsync(
-                query.Query, query.GameId, query.TopK, pdfDocumentIds, cancellationToken).ConfigureAwait(false),
+                query.Query, query.GameId, access.Viewer, query.TopK, pdfDocumentIds, cancellationToken).ConfigureAwait(false),
                 VectorArmOutcome.NotRun),
 
             "vector" => VectorOnly(await PerformVectorSearchAsync(
-                query.GameId, queryVector, query.TopK, query.MinScore, pdfDocumentIds, cancellationToken).ConfigureAwait(false)),
+                query.GameId, queryVector, query.TopK, query.MinScore, access.Viewer, pdfDocumentIds, cancellationToken).ConfigureAwait(false)),
 
             // Phase D (D6): forward QueryRoleHint to the hybrid search re-ranker.
             "hybrid" => await PerformHybridSearchAsync(
-                query.GameId, queryVector, query.Query, query.TopK, query.MinScore, pdfDocumentIds, query.QueryRoleHint,
+                query.GameId, queryVector, query.Query, query.TopK, query.MinScore, access.Viewer, pdfDocumentIds, query.QueryRoleHint,
                 query.VectorWeight, query.KeywordWeight, cancellationToken).ConfigureAwait(false),
 
             _ => throw new ArgumentException($"Invalid search mode: {query.SearchMode}", nameof(query))
@@ -174,6 +175,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? documentIds,
         CancellationToken cancellationToken)
     {
@@ -186,7 +188,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
         try
         {
             scoredEmbeddings = await _embeddingRepository.SearchByVectorWithScoresAsync(
-                gameId, queryVector, topK, minScore, documentIds, cancellationToken).ConfigureAwait(false)
+                gameId, queryVector, topK, minScore, viewer, documentIds, cancellationToken).ConfigureAwait(false)
                 ?? (IReadOnlyList<Domain.Entities.ScoredEmbedding>)Array.Empty<Domain.Entities.ScoredEmbedding>();
         }
         catch (Exception) when (!cancellationToken.IsCancellationRequested)
@@ -251,6 +253,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
         string query,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? documentIds,
         GameBookRole queryRoleHint,
         float vectorWeight,
@@ -266,7 +269,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
         try
         {
             vectorResults = await PerformVectorSearchAsync(
-                gameId, queryVector, topK, minScore, documentIds, cancellationToken).ConfigureAwait(false);
+                gameId, queryVector, topK, minScore, viewer, documentIds, cancellationToken).ConfigureAwait(false);
             vectorArm = ArmOutcome(vectorResults);
         }
 #pragma warning disable CA1031 // Degradazione: un guasto del braccio vettoriale non deve far cadere la ricerca
@@ -294,7 +297,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
             .ResolveGameTitleAsync(gameId, cancellationToken)
             .ConfigureAwait(false);
 
-        var keywordResults = await SearchKeywordArmAsync(query, gameId, topK, documentIds, cancellationToken)
+        var keywordResults = await SearchKeywordArmAsync(query, gameId, viewer, topK, documentIds, cancellationToken)
             .ConfigureAwait(false);
 
         // Use RRF fusion domain service. #3270: derive heading-match query terms from the raw query
@@ -327,6 +330,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
     private async Task<List<Domain.Entities.SearchResult>> SearchKeywordArmAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int topK,
         IReadOnlyList<Guid>? documentIds,
         CancellationToken cancellationToken)
@@ -339,6 +343,7 @@ internal class SearchQueryHandler : IQueryHandler<SearchQuery, List<SearchResult
         var rawKeyword = await _keywordSearchService.SearchAsync(
             query,
             gameId,
+            viewer,
             topK,
             phraseSearch: query.Contains('"'),            // reproduce HybridSearchService.cs:189 derivation
             boostTerms: null,                             // was _config.BoostTerms — a no-op on the tsquery

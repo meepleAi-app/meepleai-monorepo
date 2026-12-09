@@ -4,7 +4,7 @@
  * Compone gli 11 sotto-componenti del barrel game-chat. Wraps useGameChat.
  * Renderizza FSM in base ai campi della response:
  *   - isLowQuality === true → LowConfidenceDisclaimer (banner giallo)
- *   - outOfContext === true → OutOfContextActions (3 action pill)
+ *   - outOfContext === true → OutOfContextActions («Cambia gioco», «Resta qui»)
  *   - sempre: ConfidenceBadge (3-tier color) e CitationChip[] per ogni citation
  *
  * Hybrid C citation behavior (Q4): tap chip → CitationModal preview.
@@ -90,6 +90,8 @@ export function GameChatTab({
   const chat = useGameChat(gameId);
   const [inputValue, setInputValue] = useState('');
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  // Le risposte fuori contesto di cui l'utente ha chiuso i pulsanti con «Resta qui».
+  const [dismissedOoc, setDismissedOoc] = useState<ReadonlySet<string>>(() => new Set());
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // G2: auto-scroll to bottom on hydrate complete + new message
@@ -112,13 +114,18 @@ export function GameChatTab({
 
   const renderAgentExtras = (msg: ChatMessage): ReactNode => {
     const showOoc = msg.outOfContext === true;
-    const oocActions: OutOfContextAction[] = showOoc
-      ? [
-          { kind: 'switch-game', label: 'Cambia gioco', onClick: () => {} },
-          { kind: 'find-agent', label: 'Cerca un agente', onClick: () => {} },
-          { kind: 'stay', label: 'Resta qui', onClick: () => {} },
-        ]
-      : [];
+    // #5300: il gioco si cambia dalla libreria; «Resta qui» chiude i pulsanti di questa risposta.
+    const oocActions: OutOfContextAction[] =
+      showOoc && !dismissedOoc.has(msg.id)
+        ? [
+            { kind: 'switch-game', label: 'Cambia gioco', href: '/library' },
+            {
+              kind: 'stay',
+              label: 'Resta qui',
+              onClick: () => setDismissedOoc(prev => new Set(prev).add(msg.id)),
+            },
+          ]
+        : [];
 
     const lowConfAlts: DisclaimerAlternative[] =
       msg.isLowQuality && !showOoc
@@ -227,8 +234,11 @@ export function GameChatTab({
                       // si vedevano gli asterischi e l'elenco schiacciato in un paragrafo. Il testo
                       // dell'utente resta testo semplice. Le cautele sull'output del modello e gli
                       // stili degli elenchi stanno in AssistantMarkdown, condiviso con la chat (#4202).
+                      // #5300: solo quando il disclaimer c'è davvero. Una risposta fuori contesto è
+                      // anche a bassa qualità, ma il disclaimer lì non si mostra: sopprimere il testo
+                      // lasciava una bolla senza parole, con i soli pulsanti.
                       content={
-                        msg.isLowQuality ? (
+                        msg.isLowQuality && msg.outOfContext !== true ? (
                           ''
                         ) : (
                           <AssistantMarkdown

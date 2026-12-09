@@ -119,16 +119,56 @@ describe('GameChatTab', () => {
     expect(screen.getByRole('status')).toHaveAttribute('data-tier', 'bassa');
   });
 
-  it('out-of-context path: shows action pills', async () => {
-    vi.mocked(qaStream).mockReturnValueOnce(mockStream(oocEvents) as any);
-    render(<GameChatTab gameId="wingspan" />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'tg?' } });
-    fireEvent.click(screen.getByRole('button', { name: /invia/i }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /cambia gioco/i })).toBeInTheDocument()
-    );
-    expect(screen.getByRole('button', { name: /cerca un agente/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /resta/i })).toBeInTheDocument();
+  // #5300: i pulsanti di una risposta fuori contesto avevano `onClick: () => {}`.
+  describe('out-of-context path', () => {
+    async function askOutOfContext(question: string) {
+      vi.mocked(qaStream).mockReturnValueOnce(mockStream(oocEvents) as any);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: question } });
+      fireEvent.click(screen.getByRole('button', { name: /invia/i }));
+    }
+
+    it('«Cambia gioco» porta alla libreria, dove si cambia gioco', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      const link = await screen.findByRole('link', { name: /cambia gioco/i });
+      expect(link).toHaveAttribute('href', '/library');
+    });
+
+    it('non offre «Cerca un agente»: l’agente è uno solo', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      await screen.findByRole('link', { name: /cambia gioco/i });
+      expect(screen.queryByRole('button', { name: /cerca un agente/i })).not.toBeInTheDocument();
+    });
+
+    it('mostra il testo della risposta, non solo i pulsanti', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      await screen.findByRole('link', { name: /cambia gioco/i });
+      expect(screen.getByText(/non ho informazioni su tainted grail/i)).toBeInTheDocument();
+    });
+
+    it('«Resta qui» chiude i pulsanti e lascia la risposta', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      fireEvent.click(await screen.findByRole('button', { name: /resta qui/i }));
+      expect(screen.queryByRole('link', { name: /cambia gioco/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /resta qui/i })).not.toBeInTheDocument();
+      expect(screen.getByText(/non ho informazioni su tainted grail/i)).toBeInTheDocument();
+    });
+
+    it('«Resta qui» chiude solo i pulsanti della sua risposta', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      await screen.findByRole('link', { name: /cambia gioco/i });
+      await askOutOfContext('e Gloomhaven?');
+      await waitFor(() =>
+        expect(screen.getAllByRole('button', { name: /resta qui/i })).toHaveLength(2)
+      );
+      fireEvent.click(screen.getAllByRole('button', { name: /resta qui/i })[1]);
+      expect(screen.getAllByRole('link', { name: /cambia gioco/i })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: /resta qui/i })).toHaveLength(1);
+    });
   });
 
   it('citation chip click opens CitationModal', async () => {

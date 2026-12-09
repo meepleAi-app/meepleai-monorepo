@@ -12,9 +12,13 @@
  *
  * Shows "Serata di Gioco" quick start option + existing 5-step wizard.
  * On mobile (<lg), renders the simplified SessionWizardMobile instead.
+ *
+ * Issue #5300: `?gameId` (and `?gameName`) are read once here and reach both wizards. The desktop
+ * one used to ignore them. When the name is missing it comes from the server: a wizard with an id
+ * and no name skipped the game step and then created nothing.
  */
 
-import { useCallback, useState, Suspense } from 'react';
+import { useCallback, useState, Suspense, type ReactElement } from 'react';
 
 import { PartyPopper } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -22,22 +26,42 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { GameNightWizard } from '@/components/game-night/GameNightWizard';
 import { SessionCreationWizard } from '@/components/session/SessionCreationWizard';
 import { Button } from '@/components/ui/primitives/button';
+import { useLibraryGameDetail } from '@/hooks/queries/useLibrary';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 import { SessionWizardMobile } from './session-wizard-mobile';
 
 const DESKTOP_BREAKPOINT_QUERY = '(min-width: 1024px)';
 
-function MobileWizardSection() {
-  const searchParams = useSearchParams();
-  const prefilledGameId = searchParams.get('gameId') ?? undefined;
-  const prefilledGameName = searchParams.get('gameName') ?? undefined;
-  return (
-    <SessionWizardMobile prefilledGameId={prefilledGameId} prefilledGameName={prefilledGameName} />
-  );
+interface GamePrefill {
+  readonly prefilledGameId?: string;
+  readonly prefilledGameName?: string;
 }
 
-function DesktopWizardSection() {
+/**
+ * The game of `?gameId`, with its name. An id is passed only together with a name: the link's,
+ * or the title the server knows. An id the server does not resolve is dropped, and the wizard
+ * starts from the game step.
+ */
+function useGamePrefill(): { readonly isLoading: boolean; readonly prefill: GamePrefill } {
+  const searchParams = useSearchParams();
+  const gameId = searchParams.get('gameId') || undefined;
+  const gameName = searchParams.get('gameName') || undefined;
+  const lookup = useLibraryGameDetail(gameId ?? '', !!gameId && !gameName);
+
+  if (!gameId) return { isLoading: false, prefill: { prefilledGameName: gameName } };
+  if (gameName) {
+    return { isLoading: false, prefill: { prefilledGameId: gameId, prefilledGameName: gameName } };
+  }
+  if (lookup.isLoading) return { isLoading: true, prefill: {} };
+  const title = lookup.data?.gameTitle;
+  return {
+    isLoading: false,
+    prefill: title ? { prefilledGameId: gameId, prefilledGameName: title } : {},
+  };
+}
+
+function DesktopWizardSection({ prefill }: { readonly prefill: GamePrefill }) {
   const [showWizard, setShowWizard] = useState(false);
   const router = useRouter();
 
@@ -87,26 +111,40 @@ function DesktopWizardSection() {
       )}
 
       {/* Existing Session Creation Wizard */}
-      {!showWizard && <SessionCreationWizard />}
+      {!showWizard && <SessionCreationWizard {...prefill} />}
+    </div>
+  );
+}
+
+function NewSessionContent(): ReactElement {
+  // Issue #2089: viewport-aware conditional render eliminates DOM duplication.
+  const isDesktop = useMediaQuery(DESKTOP_BREAKPOINT_QUERY);
+  const { isLoading, prefill } = useGamePrefill();
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto px-4 py-6">
+        <p role="status" className="text-sm text-muted-foreground">
+          Caricamento del gioco…
+        </p>
+      </div>
+    );
+  }
+
+  return isDesktop ? (
+    <DesktopWizardSection prefill={prefill} />
+  ) : (
+    <div className="container mx-auto px-4 py-6">
+      <SessionWizardMobile {...prefill} />
     </div>
   );
 }
 
 export default function NewSessionPage() {
-  // Issue #2089: viewport-aware conditional render eliminates DOM duplication.
-  // useMediaQuery returns false during SSR (no window). To avoid hydration mismatch
-  // we render NEITHER section server-side; both sections are client-only modules anyway.
-  const isDesktop = useMediaQuery(DESKTOP_BREAKPOINT_QUERY);
-
+  // useSearchParams needs a Suspense boundary.
   return (
     <Suspense fallback={null}>
-      {isDesktop ? (
-        <DesktopWizardSection />
-      ) : (
-        <div className="container mx-auto px-4 py-6">
-          <MobileWizardSection />
-        </div>
-      )}
+      <NewSessionContent />
     </Suspense>
   );
 }

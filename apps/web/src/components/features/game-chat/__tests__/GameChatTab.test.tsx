@@ -119,16 +119,75 @@ describe('GameChatTab', () => {
     expect(screen.getByRole('status')).toHaveAttribute('data-tier', 'bassa');
   });
 
-  it('out-of-context path: shows action pills', async () => {
-    vi.mocked(qaStream).mockReturnValueOnce(mockStream(oocEvents) as any);
-    render(<GameChatTab gameId="wingspan" />);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'tg?' } });
-    fireEvent.click(screen.getByRole('button', { name: /invia/i }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /cambia gioco/i })).toBeInTheDocument()
-    );
-    expect(screen.getByRole('button', { name: /cerca un agente/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /resta/i })).toBeInTheDocument();
+  // #5300: i pulsanti di una risposta fuori contesto avevano `onClick: () => {}`.
+  describe('out-of-context path', () => {
+    async function askOutOfContext(question: string, events = oocEvents) {
+      vi.mocked(qaStream).mockReturnValueOnce(mockStream(events) as any);
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: question } });
+      fireEvent.click(screen.getByRole('button', { name: /invia/i }));
+    }
+
+    it('«Cambia gioco» porta alla libreria, dove si cambia gioco', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      const link = await screen.findByRole('link', { name: /cambia gioco/i });
+      expect(link).toHaveAttribute('href', '/library');
+    });
+
+    it('non offre «Cerca un agente»: l’agente è uno solo', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      await screen.findByRole('link', { name: /cambia gioco/i });
+      expect(screen.queryByText(/cerca un agente/i)).not.toBeInTheDocument();
+    });
+
+    it('mostra il testo della risposta, non solo i pulsanti', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      await screen.findByRole('link', { name: /cambia gioco/i });
+      expect(screen.getByText(/non ho informazioni su tainted grail/i)).toBeInTheDocument();
+    });
+
+    it('«Resta qui» chiude i pulsanti e lascia la risposta', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      fireEvent.click(await screen.findByRole('button', { name: /resta qui/i }));
+      expect(screen.queryByRole('link', { name: /cambia gioco/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /resta qui/i })).not.toBeInTheDocument();
+      expect(screen.getByText(/non ho informazioni su tainted grail/i)).toBeInTheDocument();
+    });
+
+    it('«Resta qui» riporta il focus nel campo della domanda', async () => {
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      fireEvent.click(await screen.findByRole('button', { name: /resta qui/i }));
+      expect(screen.getByRole('textbox')).toHaveFocus();
+    });
+
+    it('«Resta qui» chiude solo i pulsanti della sua risposta', async () => {
+      const gloomhavenEvents = [
+        { type: 7, data: 'Non ho informazioni su Gloomhaven.' },
+        { type: 4, data: { confidence: 0.0, Citations: [] } },
+      ];
+      render(<GameChatTab gameId="wingspan" />);
+      await askOutOfContext('tg?');
+      await screen.findByRole('link', { name: /cambia gioco/i });
+      await askOutOfContext('e Gloomhaven?', gloomhavenEvents);
+      const bubbleOf = (text: RegExp) =>
+        screen.getByText(text).closest<HTMLElement>('[data-testid="chat-bubble"]')!;
+      await waitFor(() => expect(bubbleOf(/su gloomhaven/i)).toBeInTheDocument());
+
+      fireEvent.click(
+        within(bubbleOf(/su gloomhaven/i)).getByRole('button', { name: /resta qui/i })
+      );
+
+      const tainted = within(bubbleOf(/su tainted grail/i));
+      expect(tainted.getByRole('link', { name: /cambia gioco/i })).toBeInTheDocument();
+      expect(tainted.getByRole('button', { name: /resta qui/i })).toBeInTheDocument();
+      const gloomhaven = within(bubbleOf(/su gloomhaven/i));
+      expect(gloomhaven.queryByRole('link', { name: /cambia gioco/i })).not.toBeInTheDocument();
+      expect(gloomhaven.queryByRole('button', { name: /resta qui/i })).not.toBeInTheDocument();
+    });
   });
 
   it('citation chip click opens CitationModal', async () => {

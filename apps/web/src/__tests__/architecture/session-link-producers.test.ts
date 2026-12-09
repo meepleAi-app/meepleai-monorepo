@@ -96,12 +96,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   ],
 
   // ── codice che nessuno monta ──
-  // Il modulo mobile/drawer lo importa solo un test. Il nome SessionDrawerContent coincide con
-  // quello vivo della card estesa, quindi si cerca il percorso del modulo, non il componente.
-  'components/layout/mobile/drawer/SessionDrawerContent.tsx': [
-    { dead: 'nessuno importa mobile/drawer', unusedWhen: /layout\/mobile\/drawer/ },
-    { dead: 'nessuno importa mobile/drawer', unusedWhen: /layout\/mobile\/drawer/ },
-  ],
   'app/(authenticated)/dashboard/_components/sections/SessionsTimeline.tsx': [
     { dead: 'nessuno lo monta', unusedWhen: mountOf('SessionsTimeline') },
   ],

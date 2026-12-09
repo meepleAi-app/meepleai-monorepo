@@ -2,7 +2,8 @@
  * Smoke E2E — out-of-context state (nightly real-backend variant).
  *
  * Mock SSE V2: confidence=0, citations=[] → useGameChat deriva outOfContext=true
- * → OutOfContextActions rendered (3 pill: switch-game, find-agent, stay)
+ * → OutOfContextActions rendered: «Cambia gioco» (link a /library) e «Resta qui», che li chiude.
+ *   «Cerca un agente» non c'è più (#5300).
  *
  * Auth model: smoke-user (admin) + inline seedGameForChat — no snapshot DB needed,
  * compatible with `make dev-core` stack used by nightly cron.
@@ -45,8 +46,15 @@ test.describe('SMOKE — game-chat out of context', () => {
 
     const actions = page.locator('[data-slot="out-of-context-actions"]');
     await expect(actions).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('button[data-action-kind="switch-game"]')).toBeVisible();
-    await expect(page.locator('button[data-action-kind="find-agent"]')).toBeVisible();
-    await expect(page.locator('button[data-action-kind="stay"]')).toBeVisible();
+    await expect(page.locator('a[data-action-kind="switch-game"]')).toHaveAttribute(
+      'href',
+      '/library'
+    );
+    await expect(page.locator('[data-action-kind="find-agent"]')).toHaveCount(0);
+    await expect(page.getByText('Non ho informazioni su questo argomento.')).toBeVisible();
+
+    await page.locator('button[data-action-kind="stay"]').click();
+    await expect(actions).toHaveCount(0);
+    await expect(input).toBeFocused();
   });
 });

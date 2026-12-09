@@ -1,3 +1,6 @@
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { AgentDto } from '@/lib/api/schemas/agents.schemas';
@@ -297,7 +300,27 @@ describe('chatToHubItem', () => {
     expect(result.subtitle).toBe('Catan');
     expect(result.gameName).toBe('Catan');
     expect(result.messageCount).toBe(8);
-    expect(result.href).toBe(`/chats/${baseChat.id}`);
+    expect(result.href).toBe(`/chat/${baseChat.id}`);
+  });
+
+  // #5300: `/chats/{id}` era un 404. Il primo segmento dell'href deve essere una cartella di
+  // `app/` (anche dentro un gruppo di rotte) con una pagina dinamica sotto.
+  it('links to a route that exists', () => {
+    const [, segment, id] = chatToHubItem(baseChat).href!.split('/');
+    expect(id).toBe(baseChat.id);
+    const app = join(process.cwd(), 'src', 'app');
+    const candidates = [
+      join(app, segment),
+      ...readdirSync(app)
+        .filter(name => name.startsWith('('))
+        .map(group => join(app, group, segment)),
+    ];
+    const hasDynamicPage = (dir: string) =>
+      existsSync(dir) &&
+      readdirSync(dir).some(
+        name => /^\[[^.\]]+\]$/.test(name) && existsSync(join(dir, name, 'page.tsx'))
+      );
+    expect(candidates.some(hasDynamicPage)).toBe(true);
   });
 
   it('prefers lastMessageAt over createdAt for updatedAt', () => {

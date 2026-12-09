@@ -451,15 +451,27 @@ function ReviewStep({
 
 // ========== Main Wizard ==========
 
-export function SessionCreationWizard() {
+export interface SessionCreationWizardProps {
+  /** #5300: il gioco scelto prima di arrivare qui (`/sessions/new?gameId=`). Vale con il nome. */
+  readonly prefilledGameId?: string;
+  readonly prefilledGameName?: string;
+}
+
+export function SessionCreationWizard({
+  prefilledGameId,
+  prefilledGameName,
+}: SessionCreationWizardProps = {}) {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  // #5300: con un gioco già scelto si parte dal punteggio; «Indietro» riporta alla scelta.
+  const prefilledGame: GameOption | null =
+    prefilledGameId && prefilledGameName ? { id: prefilledGameId, title: prefilledGameName } : null;
+  const [step, setStep] = useState(prefilledGame ? 1 : 0);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Step 1: Game
-  const [selectedGame, setSelectedGame] = useState<GameOption | null>(null);
-  const [gameName, setGameName] = useState('');
+  const [selectedGame, setSelectedGame] = useState<GameOption | null>(prefilledGame);
+  const [gameName, setGameName] = useState(prefilledGame?.title ?? '');
 
   // Step 2: Scoring
   const [dimensions, setDimensions] = useState<ScoringDimension[]>(DEFAULT_DIMENSIONS);

@@ -406,3 +406,54 @@ describe('SessionCreationWizard — #4750: utente cambiato a metà', () => {
     expect(addPlayer.mock.calls[0][1]).not.toHaveProperty('userId');
   });
 });
+
+// ── #5300: il gioco arriva da ?gameId ─────────────────────────────────────────
+
+describe('SessionCreationWizard — #5300: gioco già scelto', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    currentUser.value = undefined;
+  });
+
+  it('parte dal punteggio, con il gioco già scelto', () => {
+    render(<SessionCreationWizard prefilledGameId="game-abc" prefilledGameName="Catan" />);
+    expect(screen.getByText('Configura Punteggi')).toBeInTheDocument();
+    expect(screen.queryByText('Scegli il gioco')).not.toBeInTheDocument();
+  });
+
+  it('crea la sessione con l’id e il nome del gioco ricevuti', async () => {
+    createSession.mockResolvedValue('live-1');
+    addPlayer.mockResolvedValue('player-1');
+    startSession.mockResolvedValue(undefined);
+
+    render(<SessionCreationWizard prefilledGameId="game-abc" prefilledGameName="Catan" />);
+    fireEvent.click(screen.getByText('Avanti')); // scoring → players
+    fireEvent.change(screen.getByPlaceholderText('Nome giocatore'), {
+      target: { value: 'Marco' },
+    });
+    fireEvent.click(screen.getByText('Aggiungi'));
+    fireEvent.click(screen.getByText('Avanti')); // players → review
+    expect(screen.getByText('Catan')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Crea Sessione'));
+
+    await waitFor(() =>
+      expect(createSession).toHaveBeenCalledWith(
+        expect.objectContaining({ gameName: 'Catan', gameId: 'game-abc' })
+      )
+    );
+  });
+
+  it('«Indietro» riporta alla scelta del gioco, dove si può cambiare', () => {
+    render(<SessionCreationWizard prefilledGameId="game-abc" prefilledGameName="Catan" />);
+    fireEvent.click(screen.getByText('Indietro'));
+    expect(screen.getByText('Scegli il gioco')).toBeInTheDocument();
+    // Il gioco resta scelto: «Avanti» è acceso senza toccare il selettore.
+    expect(screen.getByText('Avanti').closest('button')).toBeEnabled();
+  });
+
+  it('senza un gioco ricevuto parte dalla scelta del gioco, come prima', () => {
+    render(<SessionCreationWizard />);
+    expect(screen.getByText('Scegli il gioco')).toBeInTheDocument();
+    expect(screen.getByText('Avanti').closest('button')).toBeDisabled();
+  });
+});

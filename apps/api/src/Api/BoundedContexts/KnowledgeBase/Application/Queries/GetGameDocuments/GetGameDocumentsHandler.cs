@@ -15,7 +15,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetGameDocuments
 /// <remarks>
 /// #5281: the list fed the chat's document filter with the file names of every PDF of the game, other users'
 /// private ones included. It now lists the PDFs <c>PdfVisibility</c> lets the requester read — the public ones
-/// and their own — with no admin override: this is what answers read, not a KB view (ADR-101 §8).
+/// and their own. An admin sees every PDF: the same list is the game's branch of the admin KB explorer, a
+/// moderation view (ADR-101 §8). What an admin's answers read does not change: the search applies the viewer
+/// itself, whatever document the filter names (review of #5296).
 /// </remarks>
 internal sealed class GetGameDocumentsHandler : IQueryHandler<GetGameDocumentsQuery, IReadOnlyList<GameDocumentDto>>
 {
@@ -40,9 +42,9 @@ internal sealed class GetGameDocumentsHandler : IQueryHandler<GetGameDocumentsQu
             "Fetching KB documents for game {GameId} by user {UserId}",
             query.GameId, query.UserId);
 
-        // #5281: only the PDFs the requester may read; no admin override, this list feeds the answers' filter.
-        var visiblePdfs = _dbContext.PdfDocuments.AsNoTracking()
-            .Where(PdfVisibility.VisibleTo(PdfViewer.Of(query.UserId)));
+        // #5281: only the PDFs the requester may read; an admin moderates, and sees them all (ADR-101 §8).
+        var pdfs = _dbContext.PdfDocuments.AsNoTracking();
+        var visiblePdfs = query.UserIsAdmin ? pdfs : pdfs.Where(PdfVisibility.VisibleTo(PdfViewer.Of(query.UserId)));
 
         var documents = await (
             from vd in _dbContext.VectorDocuments.AsNoTracking()

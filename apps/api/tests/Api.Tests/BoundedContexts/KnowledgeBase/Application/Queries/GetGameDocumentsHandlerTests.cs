@@ -11,8 +11,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries;
 
 /// <summary>
 /// #5281: the documents of a game feed the chat's document filter. They listed the file name of every PDF of the
-/// game, other users' private ones included; now only those the requester may read — the public ones and their own,
-/// with no admin override (ADR-101 §8).
+/// game, other users' private ones included; now only those the requester may read — the public ones and their own.
+/// An admin sees them all: the same list is the admin KB explorer's, a moderation view (ADR-101 §8).
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -49,9 +49,22 @@ public sealed class GetGameDocumentsHandlerTests : IDisposable
         (await HandleAsync(Me)).Should().BeEmpty("another user's private PDF is not mine to name in a filter");
     }
 
-    private Task<IReadOnlyList<GameDocumentDto>> HandleAsync(Guid userId) =>
+    // Review of #5296: the admin KB explorer lists a game's documents through this query; without the override a game
+    // whose KB is a user's private PDF showed its chunk count and expanded to "Nessun documento".
+    [Fact]
+    public async Task AnAdmin_SeesEveryPdfOfTheGame_InTheExplorer()
+    {
+        var staffs = await SeedIndexedPdfAsync("staff.pdf", isPublic: true, uploadedBy: SomeoneElse);
+        var theirs = await SeedIndexedPdfAsync("theirs.pdf", isPublic: false, uploadedBy: SomeoneElse);
+
+        var documents = await HandleAsync(Me, userIsAdmin: true);
+
+        documents.Select(d => d.Id).Should().BeEquivalentTo([staffs, theirs]);
+    }
+
+    private Task<IReadOnlyList<GameDocumentDto>> HandleAsync(Guid userId, bool userIsAdmin = false) =>
         new GetGameDocumentsHandler(_db, NullLogger<GetGameDocumentsHandler>.Instance)
-            .Handle(new GetGameDocumentsQuery(_gameId, userId), TestContext.Current.CancellationToken);
+            .Handle(new GetGameDocumentsQuery(_gameId, userId, userIsAdmin), TestContext.Current.CancellationToken);
 
     /// <summary>A PDF of the game with its completed index; returns the index id, which the list reports as <c>Id</c>.</summary>
     private async Task<Guid> SeedIndexedPdfAsync(string fileName, bool isPublic, Guid uploadedBy)

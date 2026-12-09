@@ -1422,7 +1422,8 @@ internal static class KnowledgeBaseEndpoints
 
         logger.LogDebug("GetGameDocuments for game {GameId} by user {UserId}", gameId, userId);
 
-        var query = new GetGameDocumentsQuery(gameId, userId);
+        // #5281: an admin's list is the KB explorer's, a moderation view: every PDF (ADR-101 §8).
+        var query = new GetGameDocumentsQuery(gameId, userId, UserIsAdmin: session.RequireRole(UserRole.Admin).IsAuthorized);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return Results.Ok(result);

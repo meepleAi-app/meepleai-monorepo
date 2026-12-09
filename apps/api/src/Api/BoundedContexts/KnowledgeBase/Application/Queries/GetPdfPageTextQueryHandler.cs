@@ -1,5 +1,6 @@
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -31,7 +32,7 @@ internal sealed class GetPdfPageTextQueryHandler : IRequestHandler<GetPdfPageTex
         var pdfDocument = await _dbContext.PdfDocuments
             .AsNoTracking()
             .Where(p => p.Id == request.PdfId)
-            .Select(p => new { p.Id, p.FileName, p.PageCount, p.SharedGameId, p.UploadedByUserId })
+            .Select(p => new { p.Id, p.FileName, p.PageCount, p.SharedGameId, p.PrivateGameId, p.UploadedByUserId, p.IsPublic })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
         if (pdfDocument is null)
@@ -39,11 +40,19 @@ internal sealed class GetPdfPageTextQueryHandler : IRequestHandler<GetPdfPageTex
             throw new NotFoundException("PdfDocument", request.PdfId.ToString());
         }
 
-        // 1b. Authorization: shared-game PDFs are public (citation viewer); private PDFs require ownership
-        var isSharedGamePdf = pdfDocument.SharedGameId.HasValue;
-        var isOwner = pdfDocument.UploadedByUserId == request.UserId;
+        // 1b. Authorization (404 when refused, no existence leak).
+        // #5281: reading a page is reading the file (ADR-101 §10). It treated every PDF with a catalog game as public,
+        // IsPublic ignored, and gave an admin nothing the other file endpoints give them.
+        var mayRead = await PdfVisibility.MayReadTheFileAsync(
+                _dbContext,
+                new PdfFileFacts(
+                    pdfDocument.IsPublic, pdfDocument.UploadedByUserId, pdfDocument.SharedGameId, pdfDocument.PrivateGameId),
+                request.UserId,
+                request.IsAdmin,
+                cancellationToken)
+            .ConfigureAwait(false);
 
-        if (!isSharedGamePdf && !isOwner)
+        if (!mayRead)
         {
             _logger.LogWarning(
                 "User {UserId} denied access to PDF page text for {PdfId} (owner: {OwnerId})",

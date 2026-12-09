@@ -1,7 +1,9 @@
 using Api.BoundedContexts.EntityRelationships.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Application.DTOs;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries;
@@ -38,6 +40,12 @@ internal sealed class GetGamesWithKbQueryHandler
         var isAdmin = string.Equals(role, "admin", StringComparison.OrdinalIgnoreCase)
                       || string.Equals(role, "superadmin", StringComparison.OrdinalIgnoreCase);
 
+        // #5281: and, within those games, the PDFs the chat answers this user from (ADR-101): the public ones and their
+        // own — the rule of the answers, with no admin override, since this is the selection screen of the chat, not a
+        // moderation view. The links are anybody's (#4641), so another user's private upload reached this list through
+        // that user's own link, with its name and its id. An admin keeps every game (the gate above), not every PDF.
+        var visiblePdfs = _db.PdfDocuments.Where(PdfVisibility.VisibleTo(PdfViewer.Of(query.UserId)));
+
         // Cross-context read via direct EF joins through EntityLink.
         // UserLibraryEntries (user's games) → EntityLink (Game→KbCard) → PdfDocument
         // Note: Uses SharedGameId (mapped column) not GameId (ignored CLR-only wrapper).
@@ -49,7 +57,7 @@ internal sealed class GetGamesWithKbQueryHandler
                 equals new { Type = link.SourceEntityType, Id = link.SourceEntityId }
             where link.TargetEntityType == MeepleEntityType.KbCard
                 && !link.IsDeleted
-            join pdf in _db.PdfDocuments
+            join pdf in visiblePdfs
                 on link.TargetEntityId equals pdf.Id
             join game in _db.SharedGames
                 on lib.SharedGameId equals game.Id

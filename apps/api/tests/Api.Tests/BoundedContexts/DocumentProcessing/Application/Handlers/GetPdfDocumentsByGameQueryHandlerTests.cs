@@ -22,6 +22,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
 {
     private readonly Mock<IPdfDocumentRepository> _documentRepositoryMock;
     private readonly Mock<IPrivateGameRepository> _privateGameRepositoryMock;
+    private readonly Mock<IUserLibraryRepository> _userLibraryRepositoryMock = new();
     private readonly GetPdfDocumentsByGameQueryHandler _handler;
 
     public GetPdfDocumentsByGameQueryHandlerTests()
@@ -29,7 +30,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
         _documentRepositoryMock = new Mock<IPdfDocumentRepository>();
         _privateGameRepositoryMock = new Mock<IPrivateGameRepository>();
         _handler = new GetPdfDocumentsByGameQueryHandler(
-            _documentRepositoryMock.Object, _privateGameRepositoryMock.Object);
+            _documentRepositoryMock.Object, _privateGameRepositoryMock.Object, _userLibraryRepositoryMock.Object);
     }
     [Fact]
     public async Task Handle_WithMultipleDocuments_ReturnsAllMappedDtos()
@@ -59,7 +60,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -103,7 +104,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -126,7 +127,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -171,7 +172,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -210,7 +211,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -231,7 +232,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -252,7 +253,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(nonExistentGameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(nonExistentGameId);
+        var query = new GetPdfDocumentsByGameQuery(nonExistentGameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -280,7 +281,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, cancellationToken))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, cancellationToken);
@@ -342,11 +343,108 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .ReturnsAsync(new List<PdfDocument>());
 
         var result = await _handler.Handle(
-            new GetPdfDocumentsByGameQuery(privateGameId), TestContext.Current.CancellationToken);
+            new GetPdfDocumentsByGameQuery(privateGameId, RequesterIsAdmin: true), TestContext.Current.CancellationToken);
 
         result.Should().BeEmpty();
         _documentRepositoryMock.Verify(
             r => r.FindByPrivateGameIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // ─── #5281: l'elenco dà i PDF che chi chiede può scaricare (ADR-101 §10) ───
+    // È da qui che un utente apre o scarica un PDF: i pubblici, i suoi, tutti se ha dichiarato di possedere il gioco,
+    // tutti per un admin. Prima elencava anche i PDF privati degli altri, con nome e id.
+
+    [Fact]
+    public async Task Handle_AUser_GetsThePublicPdfsAndTheirOwn_NotSomeoneElsesPrivateOne()
+    {
+        var (gameId, me, publicPdf, mine, theirs) = GivenACatalogGameWithThreePdfs();
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        result.Select(d => d.Id).Should().BeEquivalentTo([publicPdf.Id, mine.Id]);
+        result.Select(d => d.Id).Should().NotContain(theirs.Id);
+    }
+
+    [Fact]
+    public async Task Handle_ADeclaredOwnerOfTheGame_GetsEveryPdf()
+    {
+        var (gameId, me, publicPdf, mine, theirs) = GivenACatalogGameWithThreePdfs();
+        var entry = new UserLibraryEntry(Guid.NewGuid(), me, gameId);
+        entry.DeclareOwnership();
+        _userLibraryRepositoryMock
+            .Setup(r => r.GetByUserAndGameAsync(me, gameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(entry);
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        result.Select(d => d.Id).Should().BeEquivalentTo([publicPdf.Id, mine.Id, theirs.Id]);
+    }
+
+    [Fact]
+    public async Task Handle_ALibraryEntryWithoutADeclaration_DoesNotOpenSomeoneElsesPrivatePdf()
+    {
+        var (gameId, me, _, _, theirs) = GivenACatalogGameWithThreePdfs();
+        _userLibraryRepositoryMock
+            .Setup(r => r.GetByUserAndGameAsync(me, gameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserLibraryEntry(Guid.NewGuid(), me, gameId));
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        result.Select(d => d.Id).Should().NotContain(theirs.Id);
+    }
+
+    [Fact]
+    public async Task Handle_AnAdmin_GetsEveryPdf_WithoutReadingTheLibrary()
+    {
+        var (gameId, _, publicPdf, mine, theirs) = GivenACatalogGameWithThreePdfs();
+
+        var result = await _handler.Handle(
+            new GetPdfDocumentsByGameQuery(gameId, Guid.NewGuid(), RequesterIsAdmin: true), TestContext.Current.CancellationToken);
+
+        result.Select(d => d.Id).Should().BeEquivalentTo([publicPdf.Id, mine.Id, theirs.Id]);
+        _userLibraryRepositoryMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Handle_NobodyAsking_GetsThePublicPdfsOnly()
+    {
+        var (gameId, _, publicPdf, _, _) = GivenACatalogGameWithThreePdfs();
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId), TestContext.Current.CancellationToken);
+
+        result.Select(d => d.Id).Should().Equal(publicPdf.Id);
+        _userLibraryRepositoryMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Handle_WhenEveryPdfIsReadable_DoesNotReadTheLibrary()
+    {
+        var gameId = Guid.NewGuid();
+        var me = Guid.NewGuid();
+        var publicPdf = new PdfDocumentBuilder().WithGameId(gameId).Build();
+        publicPdf.MakePublic();
+        _documentRepositoryMock
+            .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PdfDocument> { publicPdf, new PdfDocumentBuilder().WithGameId(gameId).WithUploadedBy(me).Build() });
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        result.Should().HaveCount(2);
+        _userLibraryRepositoryMock.VerifyNoOtherCalls();
+    }
+
+    private (Guid GameId, Guid Me, PdfDocument PublicPdf, PdfDocument Mine, PdfDocument Theirs) GivenACatalogGameWithThreePdfs()
+    {
+        var gameId = Guid.NewGuid();
+        var me = Guid.NewGuid();
+        var publicPdf = new PdfDocumentBuilder().WithGameId(gameId).WithFileName("catalog.pdf").Build();
+        publicPdf.MakePublic();
+        var mine = new PdfDocumentBuilder().WithGameId(gameId).WithFileName("mine.pdf").WithUploadedBy(me).Build();
+        var theirs = new PdfDocumentBuilder().WithGameId(gameId).WithFileName("theirs.pdf").Build();
+        _documentRepositoryMock
+            .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PdfDocument> { publicPdf, mine, theirs });
+        return (gameId, me, publicPdf, mine, theirs);
     }
 
     private void GivenAPrivateGame(Guid privateGameId, Guid ownerId) =>

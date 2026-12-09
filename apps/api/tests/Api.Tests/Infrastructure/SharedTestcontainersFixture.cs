@@ -983,13 +983,14 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
     }
 
     private static PdfDocumentEntity CreatePdfRow(
-        Guid pdfId, Guid gameId, Guid uploadedBy, string fileName, string processingState)
+        Guid pdfId, Guid gameId, Guid uploadedBy, string fileName, string processingState, bool isPublic = false)
     {
         return new PdfDocumentEntity
         {
             Id = pdfId,
             SharedGameId = gameId, // Post-Phase 2d: PdfDocument FKs straight to shared_games via SharedGameId
             UploadedByUserId = uploadedBy,
+            IsPublic = isPublic,
             FileName = fileName,
             FilePath = $"/test/{fileName}",
             FileSizeBytes = 1024,
@@ -1129,6 +1130,7 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
     /// with ChunkCount=<paramref name="vectorCount"/>. No user, no library.
     /// Used by handler-level tests that don't need the full user stack.
     /// When <paramref name="vectorCount"/> == 0, no VectorDocument row is created (KB-not-ready case).
+    /// The PDF is public, as the catalog's KB is (#5281): its uploader is nobody the tests ask as.
     /// </summary>
     public async Task<Guid> SeedGameWithIndexedPdfAsync(MeepleAiDbContext db, int vectorCount)
     {
@@ -1139,7 +1141,7 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
         db.Users.Add(CreateUserRow(dummyUserId));
 
         db.SharedGames.Add(CreateSharedGameRow(gameId, "SF21 Seeded Game", dummyUserId));
-        db.PdfDocuments.Add(CreatePdfRow(pdfId, gameId, dummyUserId, "rules.pdf", "Ready"));
+        db.PdfDocuments.Add(CreatePdfRow(pdfId, gameId, dummyUserId, "rules.pdf", "Ready", isPublic: true));
 
         if (vectorCount > 0)
         {
@@ -1153,7 +1155,7 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
     /// <summary>
     /// Seeds a game with mixed PDF states: <paramref name="indexedCount"/> Ready PDFs (each with a
     /// VectorDocument of ChunkCount=<paramref name="vectorsPerIndexed"/>) plus
-    /// <paramref name="failedCount"/> Failed PDFs (no VectorDocument).
+    /// <paramref name="failedCount"/> Failed PDFs (no VectorDocument). All public, as the catalog's KB is (#5281).
     /// </summary>
     public async Task<Guid> SeedGameWithMixedPdfsAsync(
         MeepleAiDbContext db, int indexedCount, int failedCount, int vectorsPerIndexed)
@@ -1168,7 +1170,7 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
         for (int i = 0; i < indexedCount; i++)
         {
             var pdfId = Guid.NewGuid();
-            db.PdfDocuments.Add(CreatePdfRow(pdfId, gameId, dummyUserId, $"ok-{i}.pdf", "Ready"));
+            db.PdfDocuments.Add(CreatePdfRow(pdfId, gameId, dummyUserId, $"ok-{i}.pdf", "Ready", isPublic: true));
             if (vectorsPerIndexed > 0)
             {
                 db.VectorDocuments.Add(CreateVectorDocRow(pdfId, gameId, vectorsPerIndexed));
@@ -1178,7 +1180,7 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
         for (int i = 0; i < failedCount; i++)
         {
             var pdfId = Guid.NewGuid();
-            db.PdfDocuments.Add(CreatePdfRow(pdfId, gameId, dummyUserId, $"fail-{i}.pdf", "Failed"));
+            db.PdfDocuments.Add(CreatePdfRow(pdfId, gameId, dummyUserId, $"fail-{i}.pdf", "Failed", isPublic: true));
         }
 
         await db.SaveChangesAsync();

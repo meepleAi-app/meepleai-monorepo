@@ -262,6 +262,50 @@ public sealed class CreateSessionCommandHandlerTests : IDisposable
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
+    /// <summary>
+    /// #5281 (ADR-101 §9): the KB must be ready for the host creating the session — the PDFs its answers read, the public
+    /// ones and the host's. Another user's private ready PDF does not open the session, nor does their failed one block it.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task Handle_AsksTheKbReadinessForTheHost()
+    {
+        var userId = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        _db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = userId,
+            Email = "host@example.com",
+            Role = "user",
+            Tier = "free"
+        });
+        await _db.SaveChangesAsync();
+        _quotaServiceMock
+            .Setup(s => s.CheckQuotaAsync(
+                userId,
+                It.IsAny<Api.SharedKernel.Domain.ValueObjects.UserTier>(),
+                It.IsAny<Api.SharedKernel.Domain.ValueObjects.Role>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SessionQuotaResult.Allowed(0, 3));
+
+        await _handler.Handle(
+            new CreateSessionCommand(
+                userId,
+                gameId,
+                "Generic",
+                null,
+                null,
+                [new ParticipantDto { DisplayName = "Owner", IsOwner = true, UserId = userId }]),
+            CancellationToken.None);
+
+        _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbReadinessQuery>(q =>
+                    q.GameId == gameId && q.Viewer.Equals(Api.SharedKernel.Domain.ValueObjects.PdfViewer.User(userId))),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
     // WS1 DEC-3 (#2633): the game-night orchestrators own the session↔night link on the
     // GameNightEvent aggregate, so SkipGameNightEnvelope=true must create ONLY the tracking
     // Session — no phantom ad-hoc night, no game_night_sessions link, no game-night diary rows.

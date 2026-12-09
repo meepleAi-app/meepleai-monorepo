@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Api.Infrastructure.Entities;
 using Api.SharedKernel.Domain.ValueObjects;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 
@@ -74,6 +75,73 @@ internal static class PdfVisibility
     }
 
     /// <summary>
+    /// #5281 (ADR-101 §10): whether <paramref name="requesterId"/> may download a PDF's file or read its text. A
+    /// permission of its own, wider than the answers: a public PDF of a catalog game is any user's; one that is not public
+    /// is its uploader's, an admin's, and of whoever declared to own that catalog game (ADR-096). A private game's PDF is
+    /// its uploader's and an admin's, public or not. Declared ownership does not bring another user's PDF into the
+    /// answers or the KB views: those read <see cref="VisibleTo"/>.
+    /// </summary>
+    /// <param name="pdf">The PDF's visibility, uploader and game.</param>
+    /// <param name="requesterId">Who asks for the file; <see cref="Guid.Empty"/> is nobody, and uploaded nothing.</param>
+    /// <param name="requesterIsAdmin">Whether they are an admin (or a superadmin).</param>
+    /// <param name="requesterDeclaredOwnership">Whether they declared to own the PDF's catalog game.</param>
+    public static bool MayReadTheFile(
+        PdfFileFacts pdf, Guid requesterId, bool requesterIsAdmin, bool requesterDeclaredOwnership)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        return requesterIsAdmin
+            || (requesterId != Guid.Empty && pdf.UploadedByUserId == requesterId)
+            || (IsOnCatalogGame(pdf.SharedGameId, pdf.PrivateGameId) && (pdf.IsPublic || requesterDeclaredOwnership));
+    }
+
+    /// <summary>
+    /// <see cref="MayReadTheFile"/> on one PDF, looking up the requester's declared ownership of its catalog game only
+    /// when the answer depends on it: a public PDF, one's own upload and an admin need no query.
+    /// </summary>
+    /// <param name="db">Where the ownership is read.</param>
+    /// <param name="pdf">The PDF's visibility, uploader and game.</param>
+    /// <param name="requesterId">Who asks for the file.</param>
+    /// <param name="requesterIsAdmin">Whether they are an admin (or a superadmin).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public static async Task<bool> MayReadTheFileAsync(
+        MeepleAiDbContext db, PdfFileFacts pdf, Guid requesterId, bool requesterIsAdmin, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        if (MayReadTheFile(pdf, requesterId, requesterIsAdmin, requesterDeclaredOwnership: false))
+        {
+            return true;
+        }
+
+        if (!IsOnCatalogGame(pdf.SharedGameId, pdf.PrivateGameId))
+        {
+            return false;
+        }
+
+        var declared = await HasDeclaredOwnershipAsync(db, requesterId, pdf.SharedGameId!.Value, cancellationToken)
+            .ConfigureAwait(false);
+        return MayReadTheFile(pdf, requesterId, requesterIsAdmin, declared);
+    }
+
+    /// <summary>
+    /// Whether <paramref name="userId"/> declared to own the catalog game <paramref name="sharedGameId"/>: a library
+    /// entry with <c>OwnershipDeclaredAt</c> set (ADR-096), the same fact the per-game gate of the answers reads.
+    /// </summary>
+    /// <param name="db">Where the library is read.</param>
+    /// <param name="userId">The user.</param>
+    /// <param name="sharedGameId">The catalog game.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    public static Task<bool> HasDeclaredOwnershipAsync(
+        MeepleAiDbContext db, Guid userId, Guid sharedGameId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.UserLibraryEntries
+            .AsNoTracking()
+            .AnyAsync(
+                e => e.UserId == userId && e.SharedGameId == sharedGameId && e.OwnershipDeclaredAt != null,
+                cancellationToken);
+    }
+
+    /// <summary>
     /// Whether a PDF is born public. Only on a catalog game, and only when the uploader is an editor or above
     /// (editor, admin, superadmin — not a creator): their uploads are catalog content. A private game's PDF, and a
     /// user's upload, are born private.
@@ -103,3 +171,10 @@ internal static class PdfVisibility
     private static bool IsStaff(string? role) =>
         Role.TryParse(role, out var parsed) && parsed.HasPermission(Role.Editor);
 }
+
+/// <summary>#5281: what decides who may read a PDF's file (<see cref="PdfVisibility.MayReadTheFile"/>).</summary>
+/// <param name="IsPublic">The PDF's <c>IsPublic</c>.</param>
+/// <param name="UploadedByUserId">The PDF's <c>UploadedByUserId</c>.</param>
+/// <param name="SharedGameId">The PDF's catalog game, if any.</param>
+/// <param name="PrivateGameId">The PDF's private game, if any.</param>
+internal sealed record PdfFileFacts(bool IsPublic, Guid UploadedByUserId, Guid? SharedGameId, Guid? PrivateGameId);

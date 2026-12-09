@@ -1,11 +1,14 @@
+using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.BoundedContexts.UserLibrary.Domain.ValueObjects;
 using Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserLibrary;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Xunit;
 
@@ -131,5 +134,93 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
         item.Year.Should().Be(2021);
         item.HasPrivatePdf.Should().BeTrue();
         item.HasActiveCampaign.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// #5281: on a catalog game the card counts the PDFs the answers read for the user (ADR-101): the public ones and their
+    /// own. Another user's private upload, ready or failed, gave the card a "ready" or an "error" it does not have for
+    /// them, and its chunks to the size of the knowledge base.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task GetGamebookEntriesAsync_OnACatalogGame_CountsThePdfsTheUserMayRead()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var me = await SeedUserAsync("me");
+        var someoneElse = await SeedUserAsync("other");
+        var gameId = await TestSessionHelper.SeedSharedGameAsync(_dbContext!, "HP-TEST Catalog Gamebook");
+        _dbContext!.UserLibraryEntries.Add(new UserLibraryEntryEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = me,
+            SharedGameId = gameId,
+            CurrentState = (int)GameStateType.Owned,
+            StateChangedAt = DateTime.UtcNow,
+            AddedAt = DateTime.UtcNow,
+        });
+        // The shared side lists a catalog game with a campaign under way.
+        _dbContext.GamebookCampaignSessions.Add(GamebookCampaignSession.Create(GameRef.Shared(gameId), me, "Campaign"));
+        AddPdf(gameId, someoneElse, "Ready", isPublic: true, chunks: 2);   // the catalog's
+        AddPdf(gameId, me, "Indexing", isPublic: false, chunks: 1);         // mine
+        AddPdf(gameId, someoneElse, "Ready", isPublic: false, chunks: 5);   // theirs, ready
+        AddPdf(gameId, someoneElse, "Failed", isPublic: false, chunks: 0);  // theirs, failed
+        await _dbContext.SaveChangesAsync(ct);
+        _dbContext.ChangeTracker.Clear();
+
+        var result = await new UserGamebookViewRepository(_dbContext).GetGamebookEntriesAsync(me, ct);
+
+        var item = result.Should().ContainSingle().Subject;
+        item.GameId.Should().Be(gameId);
+        item.ReadyPdfCount.Should().Be(1, "the public one; theirs is not read for me");
+        item.IndexingPdfCount.Should().Be(1, "mine");
+        item.FailedPdfCount.Should().Be(0, "their failed upload is no error of my gamebook");
+        item.ChunkCount.Should().Be(3, "the chunks of the public PDF and of mine");
+    }
+
+    private async Task<Guid> SeedUserAsync(string tag)
+    {
+        var id = Guid.NewGuid();
+        _dbContext!.Users.Add(new UserEntity
+        {
+            Id = id,
+            Email = $"gamebookview_{tag}_{id:N}@meepleai.test",
+            DisplayName = "Gamebook View Test User",
+            PasswordHash = "test-hash",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return id;
+    }
+
+    private void AddPdf(Guid gameId, Guid uploader, string state, bool isPublic, int chunks)
+    {
+        var pdfId = Guid.NewGuid();
+        _dbContext!.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = pdfId,
+            SharedGameId = gameId,
+            UploadedByUserId = uploader,
+            IsPublic = isPublic,
+            FileName = $"{state}.pdf",
+            FilePath = $"/test/{pdfId:N}.pdf",
+            FileSizeBytes = 1024,
+            ContentType = "application/pdf",
+            UploadedAt = DateTime.UtcNow,
+            ProcessingState = state,
+        });
+        for (var i = 0; i < chunks; i++)
+        {
+            _dbContext.TextChunks.Add(new TextChunkEntity
+            {
+                Id = Guid.NewGuid(),
+                PdfDocumentId = pdfId,
+                SharedGameId = gameId,
+                Content = $"chunk {i}",
+                ChunkIndex = i,
+                CharacterCount = 7,
+            });
+        }
     }
 }

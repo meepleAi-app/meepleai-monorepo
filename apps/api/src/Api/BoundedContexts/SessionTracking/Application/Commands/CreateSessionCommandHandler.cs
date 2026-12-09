@@ -66,8 +66,9 @@ public class CreateSessionCommandHandler : ICommandHandler<CreateSessionCommand,
         // depend on RAG KB readiness, so it must not 422 on a game whose KB is not indexed.
         if (!request.SkipKbReadinessGate)
         {
+            // #5281: ready for the host creating the session — the PDFs the answers of the session read (ADR-101 §9).
             var kbReadiness = await _mediator
-                .Send(new GetKbReadinessQuery(request.GameId), cancellationToken)
+                .Send(new GetKbReadinessQuery(request.GameId, PdfViewer.Of(request.UserId)), cancellationToken)
                 .ConfigureAwait(false);
 
             if (!kbReadiness.IsReady)

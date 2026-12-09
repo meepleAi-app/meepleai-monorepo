@@ -1,7 +1,7 @@
 # ADR-101 — Un PDF risponde a chi lo può leggere: i pubblici e i propri
 
 **Date**: 2026-12-09
-**Status**: Accepted. Sono le decisioni di #5281, prese il 2026-12-09 dopo un panel di specifica, più le due dello stesso pomeriggio (chi rende pubblico un PDF, chi guarda nella chat della partita).
+**Status**: Accepted. Sono le decisioni di #5281, prese il 2026-12-09 dopo un panel di specifica, più le tre dello stesso giorno (chi rende pubblico un PDF, chi guarda nella chat della partita, chi scarica il file).
 **Related**: #5281 · ADR-096 (cancello per gioco: chi può interrogare un gioco) · ADR-059 (postura legale del catalogo) · #5267, #5280 (il criterio «ha una KB») · #5289 (`IsActiveForRag`) · #5290 (PDF «privato» di una voce di libreria)
 
 > Numerato fuori fascia: 080–099 è piena.
@@ -17,6 +17,7 @@
 7. **Le cache per gioco non mescolano chi vede cose diverse.** Una risposta, o un suggerimento di toolkit, costruiti sui PDF propri non pubblici di un utente non finiscono nella cache condivisa del gioco, e per lui quella cache non si legge. Cambiare la visibilità di un PDF svuota le cache del suo gioco.
 8. **La deroga per l'admin vale solo nelle viste della KB** (moderazione), non nelle risposte: un admin che chiede riceve ciò che riceve un utente, più i suoi PDF.
 9. **Nella chat della partita**, dove la risposta va a tutto il tavolo, chi guarda è l'**host**: i PDF pubblici più quelli dell'host, chiunque chieda. È coerente con l'assistente in partita, dove parla solo l'host. Host qui vuol dire chi ha creato la sessione (`Session.UserId`): un'altra persona promossa al ruolo di host non cambia i PDF che il tavolo legge.
+10. **Scaricare il file.** Scaricare un PDF o leggerne il testo (il testo intero, quello di una pagina, le regioni delle immagini) è un permesso a sé, più largo delle risposte. Un PDF pubblico di un gioco del catalogo lo scarica ogni utente. Uno non pubblico lo scaricano chi l'ha caricato, un admin e chi ha dichiarato di possedere quel gioco del catalogo (`OwnershipDeclaredAt`, ADR-096). Il PDF di un gioco privato resta di chi l'ha caricato e degli admin, pubblico o no. La regola è `PdfVisibility.MayReadTheFile`; la usano i quattro endpoint del file e del testo e gli elenchi da cui si apre o si scarica un PDF (`/games/{id}/pdfs`, `/library/games/{id}/pdfs`), che mostrano esattamente ciò che chi chiede può scaricare. Le risposte e le viste della KB non cambiano: dichiarare di possedere un gioco non porta il PDF privato di un altro nelle risposte né nelle viste della KB, e gli elenchi che alimentano la chat (i giochi con una KB, i conteggi dei gamebook) seguono la regola delle risposte.
 
 ## Contesto
 
@@ -36,8 +37,12 @@ Nello stesso tempo tutti gli upload nascevano privati, anche quelli degli admin 
 - L'upload di un utente su un gioco del catalogo risponde solo a lui, finché non lo contribuisce con una share request. Gli altri giocatori di una sua serata non lo vedono, salvo nella chat di una partita che ha creato lui: lì risponde a tutto il tavolo.
 - Un parametro in più su ogni interfaccia di ricerca, e un test architetturale che impedisce di aggiungerne una senza.
 - I PDF dello staff diventano leggibili da tutti nelle viste della KB, come lo erano già quelli del seeder.
+- Fino a questa decisione ogni PDF di un gioco del catalogo si scaricava, e se ne leggeva il testo, da chiunque avesse una sessione: `IsPublic` non contava. Ora l'upload privato di un utente lo scaricano lui, gli admin e chi ha dichiarato di possedere il gioco; quest'ultimo però non se lo ritrova nelle risposte. Due permessi diversi sullo stesso PDF, voluti: chi possiede il gioco ha il manuale in mano, ma le sue risposte restano quelle di tutti più le sue.
+- La readiness della KB di un gioco (`/games/{id}/kb-readiness`, il 422 `kb_not_ready` alla creazione di una sessione, l'avviso dell'assistente in partita) conta i PDF che le risposte leggono per chi chiede, l'host quando si crea la sessione o si consulta l'assistente (§9). Il PDF privato di un altro, pronto o fallito, non rende pronto il gioco né aggiunge un avviso.
+- Cambiare la visibilità di un PDF svuota anche le cache delle sue viste della KB (`kbDoc:{id}`, `kbChunks:{id}`), che tengono per un'ora il controllo d'accesso dentro il valore.
 - Limiti noti, che non portano testo di un PDF privato a chi non lo può leggere:
   - la lingua della ricerca lessicale di un gioco si sceglie contando i chunk di tutti i suoi PDF, anche privati: un PDF privato grande in un'altra lingua cambia la configurazione full-text per tutti (non il testo che ricevono);
   - le relazioni del grafo (`game_entity_relations`) sono per gioco, senza il PDF da cui vengono, quindi non si possono filtrare: le leggono solo il debug dello streaming e le valutazioni;
-  - una risposta già in corso quando un PDF cambia visibilità può riscrivere la cache appena svuotata: la finestra è una chiamata al modello.
+  - una risposta già in corso quando un PDF cambia visibilità può riscrivere la cache appena svuotata: la finestra è una chiamata al modello;
+  - l'indice dei gamebook di un utente sta in cache per utente cinque minuti: dopo un cambio di visibilità i suoi conteggi possono restare vecchi per quel tempo.
 - Restano fuori, tracciati a parte: `IsActiveForRag` mai letto dalla ricerca (#5289), il PDF «privato» di una voce di libreria che sta sul gioco del catalogo (#5290).

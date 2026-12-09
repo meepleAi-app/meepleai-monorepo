@@ -138,13 +138,25 @@ internal static class PdfUploadEndpoints
         group.MapGet("/ingest/pdf/{pdfId:guid}/page-image", async (
             Guid pdfId,
             [FromQuery] int page,
+            HttpContext context,
             IMediator mediator,
             CancellationToken ct) =>
         {
             if (page < 1)
                 return Results.BadRequest(new { error = "page must be >= 1" });
 
-            var imageBytes = await mediator.Send(new GetPdfPageImageQuery(pdfId, page), ct).ConfigureAwait(false);
+            // #5281: the page of a PDF follows the file rule, judged on the session's user.
+            var (authenticated, session, error) = context.TryGetActiveSession();
+            if (!authenticated)
+                return error!;
+
+            var imageBytes = await mediator.Send(
+                new GetPdfPageImageQuery(
+                    pdfId,
+                    page,
+                    session!.Principal!.Subject.Id,
+                    session.RequireRole(UserRole.Admin).IsAuthorized),
+                ct).ConfigureAwait(false);
             return Results.File(imageBytes, "image/jpeg");
         })
         .RequireSession()
@@ -155,6 +167,7 @@ internal static class PdfUploadEndpoints
         .Produces<byte[]>(200, "image/jpeg")
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404);
     }
 

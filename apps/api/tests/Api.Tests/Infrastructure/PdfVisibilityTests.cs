@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Api.Tests.Infrastructure;
 
-/// <summary>#5281: who sees a PDF, who makes it public, and when it is born public — one rule.</summary>
+/// <summary>#5281: who sees a PDF, who reads its file, who makes it public, and when it is born public — one rule.</summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("Issue", "5281")]
 public sealed class PdfVisibilityTests
@@ -141,6 +141,99 @@ public sealed class PdfVisibilityTests
 
         act.Should().Throw<ArgumentNullException>();
     }
+
+    /// <summary>What a PDF is, for the rule of its file.</summary>
+    public enum FileKind
+    {
+        PublicOnACatalogGame,
+        NotPublicOnACatalogGame,
+        OnAPrivateGame,
+        PublicOnAPrivateGame,
+        /// <summary>A library entry's "private" PDF (#5290): both ids set, the private one wins.</summary>
+        OnAPrivateGameOfACatalogGame,
+        OfNoGame,
+    }
+
+    /// <summary>Who asks for the file.</summary>
+    public enum FileRequester
+    {
+        TheUploader,
+        AnAdmin,
+        ADeclaredOwnerOfTheGame,
+        SomeoneElse,
+    }
+
+    [Theory]
+    [InlineData(FileKind.PublicOnACatalogGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.PublicOnACatalogGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.PublicOnACatalogGame, FileRequester.ADeclaredOwnerOfTheGame, true)]
+    [InlineData(FileKind.PublicOnACatalogGame, FileRequester.SomeoneElse, true)]
+    [InlineData(FileKind.NotPublicOnACatalogGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.NotPublicOnACatalogGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.NotPublicOnACatalogGame, FileRequester.ADeclaredOwnerOfTheGame, true)]
+    [InlineData(FileKind.NotPublicOnACatalogGame, FileRequester.SomeoneElse, false)]
+    [InlineData(FileKind.OnAPrivateGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.OnAPrivateGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.OnAPrivateGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
+    [InlineData(FileKind.OnAPrivateGame, FileRequester.SomeoneElse, false)]
+    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
+    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.SomeoneElse, false)]
+    [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
+    [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.SomeoneElse, false)]
+    [InlineData(FileKind.OfNoGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.OfNoGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.OfNoGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
+    [InlineData(FileKind.OfNoGame, FileRequester.SomeoneElse, false)]
+    public void TheFile_IsReadByWhomTheRuleSays(FileKind kind, FileRequester requester, bool expected)
+    {
+        // #5281, decision of 2026-12-09 (ADR-101 §10): a public catalog PDF is anyone's; one that is not public is its
+        // uploader's, an admin's, and of whoever declared to own the catalog game; a private game's PDF is its
+        // uploader's and an admin's, public or not.
+        var uploader = Guid.NewGuid();
+        var file = FileOf(kind, uploader);
+
+        var mayRead = PdfVisibility.MayReadTheFile(
+            file,
+            requester == FileRequester.TheUploader ? uploader : Guid.NewGuid(),
+            requesterIsAdmin: requester == FileRequester.AnAdmin,
+            requesterDeclaredOwnership: requester == FileRequester.ADeclaredOwnerOfTheGame);
+
+        mayRead.Should().Be(expected);
+    }
+
+    [Fact]
+    public void DeclaringOwnership_OpensTheFile_NotTheAnswers()
+    {
+        // The two permissions differ on purpose: the answers and the KB views read the public PDFs and one's own only.
+        var file = FileOf(FileKind.NotPublicOnACatalogGame, uploader: Guid.NewGuid());
+        var owner = Guid.NewGuid();
+
+        PdfVisibility.MayReadTheFile(file, owner, requesterIsAdmin: false, requesterDeclaredOwnership: true).Should().BeTrue();
+        PdfVisibility.IsVisibleTo(file.IsPublic, file.UploadedByUserId, PdfViewer.User(owner)).Should().BeFalse();
+    }
+
+    [Fact]
+    public void NobodyAsking_DoesNotReadTheFileOfAPdfWhoseUploaderIsTheEmptyId()
+    {
+        var file = new PdfFileFacts(IsPublic: false, UploadedByUserId: Guid.Empty, SharedGameId: Game, PrivateGameId: null);
+
+        PdfVisibility.MayReadTheFile(file, Guid.Empty, requesterIsAdmin: false, requesterDeclaredOwnership: false)
+            .Should().BeFalse();
+    }
+
+    private static PdfFileFacts FileOf(FileKind kind, Guid uploader) => kind switch
+    {
+        FileKind.PublicOnACatalogGame => new(true, uploader, Game, null),
+        FileKind.NotPublicOnACatalogGame => new(false, uploader, Game, null),
+        FileKind.OnAPrivateGame => new(false, uploader, null, PrivateGame),
+        FileKind.PublicOnAPrivateGame => new(true, uploader, null, PrivateGame),
+        FileKind.OnAPrivateGameOfACatalogGame => new(false, uploader, Game, PrivateGame),
+        _ => new(false, uploader, null, null),
+    };
 
     private static PdfDocumentEntity Pdf(bool isPublic, Guid uploadedBy) => new()
     {

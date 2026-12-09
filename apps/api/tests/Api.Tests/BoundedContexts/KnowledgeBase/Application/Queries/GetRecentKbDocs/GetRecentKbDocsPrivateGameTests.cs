@@ -62,11 +62,11 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
         recent.Select(d => d.Title).Should().NotContain("il-mio-prototipo");
     }
 
-    /// <summary>Il controllo: il PDF di un gioco del catalogo resta nell'elenco.</summary>
+    /// <summary>Il controllo: il PDF pubblico di un gioco del catalogo resta nell'elenco.</summary>
     [Fact]
     public async Task TheReadyPdfOfASharedGame_IsListed()
     {
-        var sharedPdf = await SeedReadyPdfAsync("regolamento.pdf", sharedGameId: Guid.NewGuid(), privateGameId: null);
+        var sharedPdf = await SeedReadyPdfAsync("regolamento.pdf", sharedGameId: Guid.NewGuid(), privateGameId: null, isPublic: true);
         await SeedReadyPdfAsync("il-mio-prototipo.pdf", sharedGameId: null, privateGameId: Guid.NewGuid());
 
         var recent = await _sut.Handle(new GetRecentKbDocsQuery(10), TestContext.Current.CancellationToken);
@@ -74,7 +74,23 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
         recent.Should().ContainSingle().Which.Id.Should().Be(sharedPdf);
     }
 
-    private async Task<Guid> SeedReadyPdfAsync(string fileName, Guid? sharedGameId, Guid? privateGameId)
+    /// <summary>
+    /// #5281: il feed è uguale per tutti (una cache condivisa), quindi elenca solo i PDF pubblici. Il caricamento di un
+    /// utente su un gioco del catalogo non è pubblico finché non lo contribuisce: nome e id non sono di altri.
+    /// </summary>
+    [Fact]
+    public async Task AUsersNonPublicUploadOnACatalogGame_IsNotListed()
+    {
+        var publicPdf = await SeedReadyPdfAsync("regolamento.pdf", sharedGameId: Guid.NewGuid(), privateGameId: null, isPublic: true);
+        var upload = await SeedReadyPdfAsync("le-mie-note.pdf", sharedGameId: Guid.NewGuid(), privateGameId: null, isPublic: false);
+
+        var recent = await _sut.Handle(new GetRecentKbDocsQuery(10), TestContext.Current.CancellationToken);
+
+        recent.Select(d => d.Id).Should().Equal(publicPdf);
+        recent.Should().NotContain(d => d.Id == upload);
+    }
+
+    private async Task<Guid> SeedReadyPdfAsync(string fileName, Guid? sharedGameId, Guid? privateGameId, bool isPublic = false)
     {
         var id = Guid.NewGuid();
         _db.PdfDocuments.Add(new PdfDocumentEntity
@@ -88,6 +104,7 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
             ProcessedAt = DateTime.UtcNow,
             SharedGameId = sharedGameId,
             PrivateGameId = privateGameId,
+            IsPublic = isPublic,
         });
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return id;

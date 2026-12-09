@@ -93,7 +93,9 @@ internal sealed class GetRecentKbDocsQueryHandler
             .AsNoTracking()
             // #4244: never the PDF of a private game. This list is the same for every signed-in
             // user and sits in a shared cache; a private game belongs to its owner alone.
-            .Where(p => p.ProcessingState == ReadyState && p.PrivateGameId == null)
+            // #5281: and only the public ones. The feed is the same for every user (one shared cache), so a PDF that is
+            // not public — another user's upload on a catalog game — is nobody's to list here (ADR-101: nobody asking).
+            .Where(p => p.ProcessingState == ReadyState && p.PrivateGameId == null && p.IsPublic)
             .OrderByDescending(p => p.ProcessedAt ?? p.UploadedAt)
             .Take(limit)
             .Select(p => new

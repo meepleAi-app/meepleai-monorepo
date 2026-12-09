@@ -84,6 +84,9 @@ public sealed class GameManagementE2ETests : E2ETestBase
             UploadedByUserId = kbOwner.Id,
             SharedGameId = game.Id,
             ProcessingState = "Ready",
+            // #5281: the KB must be ready for whoever creates the session, and another user's PDF is part of it only
+            // when it is public (ADR-101): the catalog's KB.
+            IsPublic = true,
         };
         DbContext.PdfDocuments.Add(pdf);
 

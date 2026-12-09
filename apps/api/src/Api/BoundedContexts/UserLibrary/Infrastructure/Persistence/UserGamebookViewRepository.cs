@@ -1,5 +1,6 @@
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +38,13 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
         //   4. UNION with PrivateGameId-based entries via PrivateGames JOIN
         //
         // Filter: entry must have either an active campaign OR a private rulebook.
+        //
+        // #5281: on a catalog game the counts are of the PDFs the answers read for this user (ADR-101): the public ones
+        // and their own, no admin override — the card says whether the gamebook's rulebook can be asked. Another user's
+        // private upload, ready, processing or failed, gave the card a "ready", "indexing" or "error" it does not have
+        // for them, and its chunks to the size of the knowledge base. A private game's PDFs are its owner's: untouched.
+        var visiblePdfs = _dbContext.PdfDocuments.AsNoTracking().Where(PdfVisibility.VisibleToUser(userId));
+
         var sharedSide = from entry in _dbContext.UserLibraryEntries.AsNoTracking()
                          where entry.UserId == userId && entry.SharedGameId != null
                          join shared in _dbContext.SharedGames.AsNoTracking()
@@ -61,18 +69,19 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
                                  && c.GameRef.Id == entry.SharedGameId!.Value
                                  && !c.IsDeleted)
                          let chunkCount = _dbContext.TextChunks
-                             .Count(t => t.SharedGameId == entry.SharedGameId!.Value)
-                         let readyPdfCount = _dbContext.PdfDocuments
+                             .Count(t => t.SharedGameId == entry.SharedGameId!.Value
+                                 && visiblePdfs.Any(p => p.Id == t.PdfDocumentId))
+                         let readyPdfCount = visiblePdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
                                  && p.ProcessingState == "Ready")
-                         let indexingPdfCount = _dbContext.PdfDocuments
+                         let indexingPdfCount = visiblePdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
                                  && (p.ProcessingState == "Pending"
                                      || p.ProcessingState == "Extracting"
                                      || p.ProcessingState == "Chunking"
                                      || p.ProcessingState == "Embedding"
                                      || p.ProcessingState == "Indexing"))
-                         let failedPdfCount = _dbContext.PdfDocuments
+                         let failedPdfCount = visiblePdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
                                  && p.ProcessingState == "Failed")
                          select new UserGamebookViewItem(

@@ -13,5 +13,11 @@ internal interface IAssistantRulesReadiness
     /// Prende il gioco e non la sessione: la sessione la legge già chi chiama, e rileggerla intera per ogni
     /// apertura del pannello costa una query con cinque collezioni.
     /// </summary>
-    Task<bool?> HasIndexedRulesAsync(Guid? gameId, CancellationToken cancellationToken);
+    /// <param name="gameId">Il gioco della sessione, se ne ha uno.</param>
+    /// <param name="hostUserId">
+    /// L'host della sessione (#5281): <c>cerca_regole</c> legge i PDF pubblici e i suoi (ADR-101 §9), quindi il
+    /// regolamento è pronto se è pronto per lui.
+    /// </param>
+    /// <param name="cancellationToken">Token di annullamento.</param>
+    Task<bool?> HasIndexedRulesAsync(Guid? gameId, Guid hostUserId, CancellationToken cancellationToken);
 }

@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant;
 using Api.Infrastructure;
+using Api.SharedKernel.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +20,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant;
 /// </remarks>
 internal sealed class LiveSessionRulesReadiness(IMediator mediator, MeepleAiDbContext db) : IAssistantRulesReadiness
 {
-    public async Task<bool?> HasIndexedRulesAsync(Guid? gameId, CancellationToken cancellationToken)
+    public async Task<bool?> HasIndexedRulesAsync(Guid? gameId, Guid hostUserId, CancellationToken cancellationToken)
     {
         if (gameId is not { } id)
         {
@@ -35,7 +36,10 @@ internal sealed class LiveSessionRulesReadiness(IMediator mediator, MeepleAiDbCo
             return null;
         }
 
-        var readiness = await mediator.Send(new GetKbReadinessQuery(id), cancellationToken).ConfigureAwait(false);
+        // #5281: the rulebook the assistant can consult is the host's — the public PDFs and theirs (ADR-101 §9).
+        var readiness = await mediator
+            .Send(new GetKbReadinessQuery(id, PdfViewer.Of(hostUserId)), cancellationToken)
+            .ConfigureAwait(false);
         return readiness.IsReady;
     }
 }

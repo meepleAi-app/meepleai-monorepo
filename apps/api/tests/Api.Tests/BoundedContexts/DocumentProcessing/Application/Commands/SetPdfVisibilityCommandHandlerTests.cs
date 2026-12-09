@@ -30,6 +30,7 @@ public sealed class SetPdfVisibilityCommandHandlerTests
     private readonly Mock<IAiResponseCacheService> _answerCache = new();
     private readonly Mock<ISemanticResponseCache> _semanticCache = new();
     private readonly Mock<IAiToolkitSuggestionCacheRepository> _toolkitSuggestions = new();
+    private readonly Mock<IHybridCacheService> _cache = new();
     private readonly PdfDocument _catalogPdf = new PdfDocumentBuilder().WithGameId(Guid.NewGuid()).Build();
 
     public SetPdfVisibilityCommandHandlerTests()
@@ -39,7 +40,7 @@ public sealed class SetPdfVisibilityCommandHandlerTests
 
     private SetPdfVisibilityCommandHandler Handler() =>
         new(_pdfs.Object, _unitOfWork.Object, _answerCache.Object, _semanticCache.Object, _toolkitSuggestions.Object,
-            NullLogger<SetPdfVisibilityCommandHandler>.Instance);
+            _cache.Object, NullLogger<SetPdfVisibilityCommandHandler>.Instance);
 
     [Fact]
     public async Task AUser_MayNotMakeACatalogPdfPublic()
@@ -135,7 +136,41 @@ public sealed class SetPdfVisibilityCommandHandlerTests
         _answerCache.VerifyNoOtherCalls();
         _semanticCache.VerifyNoOtherCalls();
         _toolkitSuggestions.VerifyNoOtherCalls();
+        _cache.VerifyNoOtherCalls();
     }
+
+    // #5281: the KB views of a PDF are cached per viewer for an hour with the access check inside: a PDF made private
+    // stayed readable to whoever had opened it. A visibility change clears them, with the tags the deletion paths use.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVisibilityChange_InvalidatesTheKbViewsOfThePdf(bool makePublic)
+    {
+        if (!makePublic)
+        {
+            _catalogPdf.MakePublic();
+        }
+
+        await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, makePublic, "admin"), CancellationToken.None);
+
+        _cache.Verify(c => c.RemoveByTagAsync($"kbDoc:{_catalogPdf.Id:N}", It.IsAny<CancellationToken>()), Times.Once);
+        _cache.Verify(c => c.RemoveByTagAsync($"kbChunks:{_catalogPdf.Id:N}", It.IsAny<CancellationToken>()), Times.Once);
+        // The Discover feed lists only public PDFs, from one cache shared by everyone.
+        _cache.Verify(c => c.RemoveByTagAsync("recentDocs", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AKbViewCacheThatFails_DoesNotKeepTheOtherStale()
+    {
+        _cache.Setup(c => c.RemoveByTagAsync($"kbDoc:{_catalogPdf.Id:N}", It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("redis down"));
+
+        var result = await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, true, "admin"), CancellationToken.None);
+
+        result.Success.Should().BeTrue("the change is saved; the caches are best effort");
+        _cache.Verify(c => c.RemoveByTagAsync($"kbChunks:{_catalogPdf.Id:N}", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
 
     [Fact]
     public async Task AUser_MayMakeTheirCatalogPdfPrivate()

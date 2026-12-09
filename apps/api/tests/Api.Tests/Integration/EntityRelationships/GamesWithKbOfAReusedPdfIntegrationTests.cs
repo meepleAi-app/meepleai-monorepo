@@ -98,6 +98,8 @@ public sealed class GamesWithKbOfAReusedPdfIntegrationTests : IAsyncLifetime
             ProcessedAt = DateTime.UtcNow,
             ContentHash = "hash-4641",
             ProcessingState = nameof(PdfProcessingState.Ready),
+            // #5281: the upload deduplication hands B the file of A only when B may read it (ADR-101 §6): a public one.
+            IsPublic = true,
         });
         await _db.SaveChangesAsync(Ct);
     }
@@ -205,5 +207,48 @@ public sealed class GamesWithKbOfAReusedPdfIntegrationTests : IAsyncLifetime
         var asB = await new GetGamesWithKbQueryHandler(_db).Handle(new GetGamesWithKbQuery(_userB), Ct);
 
         asB.Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// #5281: within the games a user may chat with, the PDFs are those the chat answers them from (ADR-101): the public
+    /// ones and their own. The links are anybody's, so another user's private upload reached B's list through A's link,
+    /// with its name and id. The rule of the answers, with no admin override: this is the chat's selection screen.
+    /// </summary>
+    [Theory]
+    [InlineData("User")]
+    [InlineData("Admin")]
+    [Trait("Issue", "5281")]
+    public async Task AnotherUsersPrivatePdf_IsNotOffered_EvenToAnAdmin(string roleOfB)
+    {
+        var privatePdfId = Guid.NewGuid();
+        _db.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = privatePdfId,
+            SharedGameId = _gameId,
+            UploadedByUserId = _userA,
+            FileName = "a-private-upload.pdf",
+            FilePath = "/test/a-private-upload.pdf",
+            FileSizeBytes = 1024,
+            UploadedAt = DateTime.UtcNow,
+            ProcessedAt = DateTime.UtcNow,
+            ProcessingState = nameof(PdfProcessingState.Ready),
+            IsPublic = false,
+        });
+        _db.EntityLinks.Add(EntityLink.Create(
+            MeepleEntityType.Game, _gameId, MeepleEntityType.KbCard, privatePdfId,
+            EntityLinkType.RelatedTo, EntityLinkScope.User, _userA));
+        await _db.SaveChangesAsync(Ct);
+        await LinkBothUsersAsync();
+        await _db.Users
+            .Where(u => u.Id == _userB)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Role, roleOfB), Ct);
+        var handler = new GetGamesWithKbQueryHandler(_db);
+
+        var asB = await handler.Handle(new GetGamesWithKbQuery(_userB), Ct);
+        var asA = await handler.Handle(new GetGamesWithKbQuery(_userA), Ct);
+
+        asB.Should().ContainSingle().Which.Rulebooks.Select(r => r.PdfDocumentId).Should().Equal(_pdfId);
+        asA.Should().ContainSingle().Which.Rulebooks.Select(r => r.PdfDocumentId)
+            .Should().BeEquivalentTo([_pdfId, privatePdfId], "the uploader's own PDF answers them");
     }
 }

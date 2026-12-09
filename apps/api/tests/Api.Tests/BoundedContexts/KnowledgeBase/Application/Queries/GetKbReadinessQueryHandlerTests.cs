@@ -1,8 +1,11 @@
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +33,9 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
     private MeepleAiDbContext? _dbContext;
 
     private static CancellationToken TestCancellationToken => TestContext.Current.CancellationToken;
+
+    /// <summary>Someone who uploaded nothing: the seeded PDFs are public, the catalog's KB.</summary>
+    private static readonly PdfViewer AUser = PdfViewer.User(Guid.NewGuid());
 
     public GetKbReadinessQueryHandlerTests(SharedTestcontainersFixture fixture)
     {
@@ -86,7 +92,7 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
     {
         // Arrange
         var handler = new GetKbReadinessQueryHandler(_dbContext!);
-        var query = new GetKbReadinessQuery(Guid.NewGuid());
+        var query = new GetKbReadinessQuery(Guid.NewGuid(), AUser);
 
         // Act
         var result = await handler.Handle(query, TestCancellationToken);
@@ -108,7 +114,7 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
         var handler = new GetKbReadinessQueryHandler(_dbContext!);
 
         // Act
-        var result = await handler.Handle(new GetKbReadinessQuery(gameId), TestCancellationToken);
+        var result = await handler.Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
 
         // Assert
         result.IsReady.Should().BeTrue();
@@ -126,7 +132,7 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
         var handler = new GetKbReadinessQueryHandler(_dbContext!);
 
         // Act
-        var result = await handler.Handle(new GetKbReadinessQuery(gameId), TestCancellationToken);
+        var result = await handler.Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
 
         // Assert
         result.IsReady.Should().BeFalse();
@@ -148,7 +154,7 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
         var handler = new GetKbReadinessQueryHandler(_dbContext!);
 
         // Act
-        var result = await handler.Handle(new GetKbReadinessQuery(gameId), TestCancellationToken);
+        var result = await handler.Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
 
         // Assert
         result.IsReady.Should().BeTrue();
@@ -157,5 +163,111 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
         result.FailedPdfCount.Should().Be(1);
         result.Warnings.Should().NotBeEmpty();
         result.Warnings.Should().ContainSingle(w => w.Contains("failed to index", StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ─── #5281: ready for whom asks — the PDFs the answers read for them (ADR-101) ───
+
+    [Fact]
+    public async Task Handle_AnotherUsersPrivateReadyPdf_DoesNotMakeTheGameReadyForMe()
+    {
+        var gameId = await TestSessionHelper.SeedSharedGameAsync(_dbContext!, "Readiness of a private upload");
+        var uploader = await SeedUserAsync();
+        await AddPdfAsync(gameId, uploader, "Ready", isPublic: false, indexed: true);
+        var handler = new GetKbReadinessQueryHandler(_dbContext!);
+
+        var forMe = await handler.Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
+        var forTheUploader = await handler.Handle(new GetKbReadinessQuery(gameId, PdfViewer.User(uploader)), TestCancellationToken);
+
+        forMe.IsReady.Should().BeFalse("the answers would never read that PDF for me");
+        forMe.State.Should().Be("None");
+        forMe.ReadyPdfCount.Should().Be(0);
+        forTheUploader.IsReady.Should().BeTrue("their answers read it");
+    }
+
+    [Fact]
+    public async Task Handle_AnotherUsersPrivateFailedPdf_DoesNotWarnMe()
+    {
+        var gameId = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        var uploader = await SeedUserAsync();
+        await AddPdfAsync(gameId, uploader, "Failed", isPublic: false, indexed: false);
+        var handler = new GetKbReadinessQueryHandler(_dbContext!);
+
+        var forMe = await handler.Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
+        var forTheUploader = await handler.Handle(new GetKbReadinessQuery(gameId, PdfViewer.User(uploader)), TestCancellationToken);
+
+        forMe.State.Should().Be("Ready", "a document I never see cannot make my answers incomplete");
+        forMe.FailedPdfCount.Should().Be(0);
+        forMe.Warnings.Should().BeEmpty();
+        forTheUploader.State.Should().Be("PartiallyReady");
+        forTheUploader.FailedPdfCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Handle_MyOwnPrivateReadyPdf_MakesTheGameReadyForMe_NotForNobody()
+    {
+        var gameId = await TestSessionHelper.SeedSharedGameAsync(_dbContext!, "Readiness of my upload");
+        var me = await SeedUserAsync();
+        await AddPdfAsync(gameId, me, "Ready", isPublic: false, indexed: true);
+        var handler = new GetKbReadinessQueryHandler(_dbContext!);
+
+        var forMe = await handler.Handle(new GetKbReadinessQuery(gameId, PdfViewer.User(me)), TestCancellationToken);
+        var forNobody = await handler.Handle(new GetKbReadinessQuery(gameId, PdfViewer.PublicOnly), TestCancellationToken);
+
+        forMe.IsReady.Should().BeTrue();
+        forMe.ReadyPdfCount.Should().Be(1);
+        forNobody.IsReady.Should().BeFalse();
+    }
+
+    private async Task<Guid> SeedUserAsync()
+    {
+        var id = Guid.NewGuid();
+        _dbContext!.Users.Add(new UserEntity
+        {
+            Id = id,
+            Email = $"kbreadiness-{id:N}@meepleai.test",
+            DisplayName = "Readiness Test User",
+            PasswordHash = "test-hash",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
+        return id;
+    }
+
+    private async Task AddPdfAsync(Guid gameId, Guid uploader, string state, bool isPublic, bool indexed)
+    {
+        var pdfId = Guid.NewGuid();
+        _dbContext!.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = pdfId,
+            SharedGameId = gameId,
+            UploadedByUserId = uploader,
+            IsPublic = isPublic,
+            FileName = $"{state}.pdf",
+            FilePath = $"/test/{pdfId:N}.pdf",
+            FileSizeBytes = 1024,
+            ContentType = "application/pdf",
+            UploadedAt = DateTime.UtcNow,
+            ProcessingState = state,
+            ProcessedAt = string.Equals(state, "Ready", StringComparison.Ordinal) ? DateTime.UtcNow : null,
+        });
+        if (indexed)
+        {
+            _dbContext.VectorDocuments.Add(new VectorDocumentEntity
+            {
+                Id = Guid.NewGuid(),
+                PdfDocumentId = pdfId,
+                GameId = gameId,
+                ChunkCount = 3,
+                TotalCharacters = 1500,
+                IndexingStatus = "completed",
+                IndexedAt = DateTime.UtcNow,
+                EmbeddingModel = "test-embed",
+                EmbeddingDimensions = 768,
+            });
+        }
+
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
     }
 }

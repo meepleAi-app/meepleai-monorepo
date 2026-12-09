@@ -33,6 +33,20 @@ internal static class PdfVisibility
         return viewer.UserId is { } userId ? VisibleToUser(userId) : p => p.IsPublic;
     }
 
+    /// <summary>
+    /// The same rule as <see cref="VisibleTo"/>, on a PDF already read: for the checks that load one PDF's visibility
+    /// and uploader and decide in memory (the KB views, the readiness of a game's documents). Kept next to the
+    /// expression so the two cannot drift; a test compares them on every combination.
+    /// </summary>
+    /// <param name="isPublic">The PDF's <c>IsPublic</c>.</param>
+    /// <param name="uploadedByUserId">The PDF's <c>UploadedByUserId</c>.</param>
+    /// <param name="viewer">Who is asking; <see cref="PdfViewer.PublicOnly"/> when nobody is.</param>
+    public static bool IsVisibleTo(bool isPublic, Guid uploadedByUserId, PdfViewer viewer)
+    {
+        ArgumentNullException.ThrowIfNull(viewer);
+        return isPublic || (viewer.UserId is { } userId && uploadedByUserId == userId);
+    }
+
     /// <summary>The ids of the PDFs <paramref name="viewer"/> may read, as a subquery EF inlines.</summary>
     public static IQueryable<Guid> VisiblePdfIds(MeepleAiDbContext db, PdfViewer viewer)
     {

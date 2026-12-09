@@ -1,5 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 
@@ -18,6 +20,11 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <c>StreamDebugQaQueryHandler</c>): they were three copies of the same count, and a fix to one of
 /// them would have left the others answering differently.
 /// </para>
+/// <para>
+/// #5281: only the PDFs the asker may read are counted (<c>PdfVisibility</c>: the public ones and their own).
+/// Another user's private PDF on a catalog game, still processing or failed, blocked or flagged everyone's answers,
+/// although the retrieval would never read it for them.
+/// </para>
 /// </remarks>
 internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
 {
@@ -27,17 +34,26 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     /// <summary>Every PDF of the game failed: there is nothing to answer from.</summary>
     public const string FailedErrorCode = "DOCUMENTS_FAILED";
 
-    public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents)
+    /// <summary>The readiness of the PDFs of a game that <paramref name="viewer"/> may read.</summary>
+    /// <param name="documents">The PDFs of the game, or those the question names.</param>
+    /// <param name="viewer">Who asks: the same viewer the retrieval reads for, <see cref="PdfViewer.PublicOnly"/> when nobody does.</param>
+    public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer)
     {
-        if (documents is null or { Count: 0 })
+        ArgumentNullException.ThrowIfNull(viewer);
+
+        // #5281: a PDF the asker cannot read is not part of their answer, so it neither blocks nor flags it.
+        var visible = documents?
+            .Where(d => PdfVisibility.IsVisibleTo(d.IsPublic, d.UploadedByUserId, viewer))
+            .ToList();
+        if (visible is null or { Count: 0 })
         {
             return new DocumentReadiness(0, 0, 0);
         }
 
-        var failed = documents.Count(d => d.ProcessingState == PdfProcessingState.Failed);
-        var inProgress = documents.Count(d =>
+        var failed = visible.Count(d => d.ProcessingState == PdfProcessingState.Failed);
+        var inProgress = visible.Count(d =>
             d.ProcessingState != PdfProcessingState.Ready && d.ProcessingState != PdfProcessingState.Failed);
-        return new DocumentReadiness(documents.Count, inProgress, failed);
+        return new DocumentReadiness(visible.Count, inProgress, failed);
     }
 
     /// <summary>No PDF blocks the question. A game without PDFs is not blocked here: the retrieval says it has nothing.</summary>

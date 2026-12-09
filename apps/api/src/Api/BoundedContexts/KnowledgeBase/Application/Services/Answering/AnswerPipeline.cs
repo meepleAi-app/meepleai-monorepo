@@ -307,7 +307,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // #4243: the client names documents by vector document id (GameDocumentDto.Id), the retrieval
         // filters by PDF id. Translated once, here, for the readiness check and for both arms.
         var pdfFilter = await ResolvePdfFilterAsync(gameGuid, query.DocumentIds, cancellationToken).ConfigureAwait(false);
-        var readiness = await CheckDocumentsReadyAsync(gameGuid, pdfFilter, cancellationToken).ConfigureAwait(false);
+        // #5281: the readiness counts the PDFs the retrieval reads for this asker, the public ones and theirs.
+        var readiness = await CheckDocumentsReadyAsync(gameGuid, pdfFilter, PdfViewer.Of(query.UserId), cancellationToken).ConfigureAwait(false);
         if (!readiness.CanAnswer)
         {
             _logger.LogInformation(
@@ -825,7 +826,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     private async Task<DocumentReadiness> CheckDocumentsReadyAsync(
-        Guid gameId, List<Guid>? pdfDocumentIds, CancellationToken ct)
+        Guid gameId, List<Guid>? pdfDocumentIds, PdfViewer viewer, CancellationToken ct)
     {
         // #4244: the PDFs of the game, shared or private. Before, only the shared catalogue was
         // looked at, so for a private game this guard passed whatever the state of its PDFs.
@@ -833,7 +834,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             ? await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false)
             : await _pdfDocumentRepository.GetByIdsAsync(pdfDocumentIds, ct).ConfigureAwait(false);
 
-        return DocumentReadiness.Of(documents);
+        return DocumentReadiness.Of(documents, viewer);
     }
 
     /// <summary>

@@ -3,6 +3,7 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -61,7 +62,8 @@ public sealed class SeedBadswormPersonaMockPdfsIntegrationTests(PersonaSeedHostF
         var pdfs = scope.ServiceProvider.GetRequiredService<IPdfDocumentRepository>();
         foreach (var gameId in new[] { sevenWonders, spiritIsland, catan })
         {
-            DocumentReadiness.Of(await pdfs.FindByGameIdAsync(gameId, Ct)).CanAnswer
+            // #5281: asked as the persona, whose own PDFs count: a mock PDF left by the seed would block it.
+            DocumentReadiness.Of(await pdfs.FindByGameIdAsync(gameId, Ct), PdfViewer.User(userId)).CanAnswer
                 .Should().BeTrue("the persona seed must leave no PDF that blocks the answers of a shared game");
         }
     }

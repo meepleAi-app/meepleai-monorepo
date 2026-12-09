@@ -35,6 +35,7 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
     private MeepleAiDbContext? _dbContext;
     private string? _connectionString;
     private readonly string _databaseName = $"test_getuserlibrary_ilike_{Guid.NewGuid():N}";
+    private Guid _someoneElseId;
 
     public GetUserLibraryQueryHandlerIntegrationTests(SharedTestcontainersFixture fixture)
     {
@@ -177,8 +178,14 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
     // PDF Ready senza indice, #5267) e non serve (un reindex rimette Pending e lascia l'indice).
     // Il filtro del repository e i conteggi dell'handler devono dire la stessa cosa.
 
-    /// <summary>Un PDF del gioco. <c>IndexStatus</c> null = nessun vector_document.</summary>
-    private sealed record KbPdf(string State, string? IndexStatus = null, int Chunks = 0, bool Private = false);
+    /// <summary>
+    /// Un PDF del gioco. <c>IndexStatus</c> null = nessun vector_document. <c>Private</c> = PDF di un gioco privato.
+    /// <c>BySomeoneElse</c> = caricato da un altro utente invece che da chi ha la libreria; <c>IsPublic</c> come la
+    /// colonna (#5281).
+    /// </summary>
+    private sealed record KbPdf(
+        string State, string? IndexStatus = null, int Chunks = 0, bool Private = false,
+        bool BySomeoneElse = false, bool IsPublic = false);
 
     private static readonly (string Title, KbPdf[] Pdfs)[] KbLibrary =
     [
@@ -288,6 +295,108 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
             (dto.KbIndexedCount, dto.KbProcessingCount, dto.KbCardCount);
     }
 
+    // === #5281: «ha una KB» per chi ha la libreria ===
+    // Un PDF conta nella libreria di un utente quando lui lo può leggere: pubblico, o caricato da lui
+    // (PdfVisibility, ADR-101). Il PDF privato di un altro, indicizzato, in elaborazione o fallito, non dà
+    // la KB al gioco e non entra in nessun conteggio; il mio PDF privato indicizzato sì.
+
+    private static readonly (string Title, KbPdf[] Pdfs)[] VisibilityLibrary =
+    [
+        ("Their private, indexed", [new("Ready", "completed", 12, BySomeoneElse: true)]),
+        ("Their private, processing", [new("Embedding", "processing", 12, BySomeoneElse: true)]),
+        ("Their private, failed", [new("Failed", "failed", 12, BySomeoneElse: true)]),
+        ("Their public, indexed", [new("Ready", "completed", 12, BySomeoneElse: true, IsPublic: true)]),
+        ("My private, indexed", [new("Ready", "completed", 12)]),
+        ("Public indexed, their private processing",
+            [new("Ready", "completed", 12, BySomeoneElse: true, IsPublic: true), new("Embedding", "processing", 12, BySomeoneElse: true)]),
+    ];
+
+    private static readonly string[] GamesWithAVisibleKb =
+        ["Their public, indexed", "My private, indexed", "Public indexed, their private processing"];
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetUserLibraryPaginated_HasKb_ReadsOnlyThePdfsTheUserMayRead(bool hasKb)
+    {
+        var userId = await SeedKbLibraryAsync(VisibilityLibrary);
+        var repository = new UserLibraryRepository(_dbContext!, Mock.Of<IDomainEventCollector>());
+
+        var (entries, total) = await repository.GetUserLibraryPaginatedAsync(
+            userId, search: null, favoritesOnly: null, stateFilter: null, hasKb: hasKb,
+            sortBy: "addedAt", descending: true, page: 1, pageSize: 50,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var expected = hasKb
+            ? GamesWithAVisibleKb
+            : VisibilityLibrary.Select(g => g.Title).Except(GamesWithAVisibleKb).ToArray();
+        total.Should().Be(expected.Length);
+        TitlesOf(entries).Should().BeEquivalentTo(expected, "another user's private PDF is not a KB in my library");
+    }
+
+    [Fact]
+    public async Task GetUserLibrary_KbCounts_CountOnlyThePdfsTheUserMayRead()
+    {
+        var userId = await SeedKbLibraryAsync(VisibilityLibrary);
+        var collector = Mock.Of<IDomainEventCollector>();
+        var handler = new GetUserLibraryQueryHandler(
+            new UserLibraryRepository(_dbContext!, collector),
+            new SharedGameRepository(_dbContext!, collector),
+            _dbContext!,
+            Mock.Of<IBlobStorageService>());
+
+        var result = await handler.Handle(
+            new GetUserLibraryQuery(userId, PageSize: 50),
+            TestContext.Current.CancellationToken);
+
+        var byTitle = result.Items.ToDictionary(i => i.GameTitle);
+        byTitle.Should().HaveCount(VisibilityLibrary.Length);
+        byTitle.Where(kv => kv.Value.HasKb).Select(kv => kv.Key)
+            .Should().BeEquivalentTo(GamesWithAVisibleKb, "HasKb must say what the hasKb filter says");
+
+        // (indicizzati, in elaborazione, schede) per gioco
+        Counts(byTitle["Their private, indexed"]).Should().Be((0, 0, 0), "another user's private PDF is not mine");
+        Counts(byTitle["Their private, processing"]).Should().Be((0, 0, 0), "nor is it processing for me");
+        Counts(byTitle["Their private, failed"]).Should().Be((0, 0, 0), "nor is it a card of mine");
+        Counts(byTitle["Their public, indexed"]).Should().Be((1, 0, 1));
+        Counts(byTitle["My private, indexed"]).Should().Be((1, 0, 1), "my own private PDF is mine");
+        Counts(byTitle["Public indexed, their private processing"]).Should().Be((1, 0, 1));
+
+        static (int Indexed, int Processing, int Cards) Counts(UserLibraryEntryDto dto) =>
+            (dto.KbIndexedCount, dto.KbProcessingCount, dto.KbCardCount);
+    }
+
+    [Fact]
+    public async Task TheSamePrivatePdf_IsAKbInItsUploadersLibrary_AndNotInMine()
+    {
+        var userId = await SeedKbLibraryAsync(VisibilityLibrary);
+        var gameId = _dbContext!.SharedGames.Single(g => g.Title == "Their private, indexed").Id;
+        _dbContext.UserLibraryEntries.Add(new UserLibraryEntryEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = _someoneElseId,
+            SharedGameId = gameId,
+            CurrentState = (int)GameStateType.Owned,
+            StateChangedAt = DateTime.UtcNow,
+            AddedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _dbContext.ChangeTracker.Clear();
+        var repository = new UserLibraryRepository(_dbContext, Mock.Of<IDomainEventCollector>());
+
+        var (theirs, _) = await repository.GetUserLibraryPaginatedAsync(
+            _someoneElseId, search: null, favoritesOnly: null, stateFilter: null, hasKb: true,
+            sortBy: "addedAt", descending: true, page: 1, pageSize: 50,
+            cancellationToken: TestContext.Current.CancellationToken);
+        var (mine, _) = await repository.GetUserLibraryPaginatedAsync(
+            userId, search: null, favoritesOnly: null, stateFilter: null, hasKb: true,
+            sortBy: "addedAt", descending: true, page: 1, pageSize: 50,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        theirs.Select(e => e.GameId).Should().Equal(gameId);
+        mine.Select(e => e.GameId).Should().NotContain(gameId);
+    }
+
     private IEnumerable<string> TitlesOf(IEnumerable<Api.BoundedContexts.UserLibrary.Domain.Entities.UserLibraryEntry> entries)
     {
         var ids = entries.Select(e => e.GameId).ToList();
@@ -298,6 +407,7 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedKbLibraryAsync((string Title, KbPdf[] Pdfs)[] games)
     {
         var userId = await SeedUserAndLibraryAsync(games.Select(g => g.Title).ToArray());
+        _someoneElseId = await SeedUserAsync();
         var gameIdByTitle = _dbContext!.SharedGames
             .Where(g => g.CreatedBy == userId)
             .ToDictionary(g => g.Title, g => g.Id);
@@ -315,7 +425,8 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
                     PrivateGameId = pdf.Private ? Guid.NewGuid() : null,
                     FileName = "rules.pdf",
                     FilePath = "/uploads/rules.pdf",
-                    UploadedByUserId = userId,
+                    UploadedByUserId = pdf.BySomeoneElse ? _someoneElseId : userId,
+                    IsPublic = pdf.IsPublic,
                     ProcessingState = pdf.State,
                 });
 
@@ -340,6 +451,25 @@ public class GetUserLibraryQueryHandlerIntegrationTests : IAsyncLifetime
             }
         }
 
+        await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _dbContext.ChangeTracker.Clear();
+        return userId;
+    }
+
+    /// <summary>Another user, who uploads PDFs on the games of the library (#5281).</summary>
+    private async Task<Guid> SeedUserAsync()
+    {
+        var userId = Guid.NewGuid();
+        _dbContext!.Users.Add(new UserEntity
+        {
+            Id = userId,
+            Email = $"test_{Guid.NewGuid():N}@example.com",
+            DisplayName = "Someone else",
+            PasswordHash = "hashedpassword",
+            Role = "User",
+            Tier = "Free",
+            CreatedAt = DateTime.UtcNow
+        });
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
         _dbContext.ChangeTracker.Clear();
         return userId;

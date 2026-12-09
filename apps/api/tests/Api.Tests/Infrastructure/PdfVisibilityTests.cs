@@ -1,5 +1,6 @@
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Xunit;
@@ -90,6 +91,55 @@ public sealed class PdfVisibilityTests
         visible(Pdf(isPublic: true, uploadedBy: someoneElse)).Should().BeTrue();
         visible(Pdf(isPublic: false, uploadedBy: me)).Should().BeTrue();
         visible(Pdf(isPublic: false, uploadedBy: someoneElse)).Should().BeFalse();
+    }
+
+    /// <summary>Who asks, relative to the PDF's uploader.</summary>
+    public enum Asker
+    {
+        TheUploader,
+        SomeoneElse,
+        Nobody,
+    }
+
+    [Theory]
+    [InlineData(true, Asker.TheUploader, true)]
+    [InlineData(true, Asker.SomeoneElse, true)]
+    [InlineData(true, Asker.Nobody, true)]
+    [InlineData(false, Asker.TheUploader, true)]
+    [InlineData(false, Asker.SomeoneElse, false)]
+    [InlineData(false, Asker.Nobody, false)]
+    public void TheInMemoryTwin_AgreesWithTheCompiledExpression_OnEveryCombination(bool isPublic, Asker asker, bool expected)
+    {
+        // #5281: the KB views and the readiness of a game's documents decide in memory; the searches with the
+        // expression. Two writings of one rule: they must give the same answer on every combination.
+        var uploader = Guid.NewGuid();
+        var viewer = asker switch
+        {
+            Asker.TheUploader => PdfViewer.User(uploader),
+            Asker.SomeoneElse => PdfViewer.User(Guid.NewGuid()),
+            _ => PdfViewer.PublicOnly,
+        };
+
+        var inMemory = PdfVisibility.IsVisibleTo(isPublic, uploader, viewer);
+        var compiled = PdfVisibility.VisibleTo(viewer).Compile()(Pdf(isPublic, uploader));
+
+        inMemory.Should().Be(expected);
+        compiled.Should().Be(expected, "the expression and its in-memory twin are the same rule");
+    }
+
+    [Fact]
+    public void NobodyAsking_DoesNotSeeAPdfWhoseUploaderIsTheEmptyId()
+    {
+        // PublicOnly carries no user: an empty uploader id must not match "nobody".
+        PdfVisibility.IsVisibleTo(isPublic: false, Guid.Empty, PdfViewer.PublicOnly).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheInMemoryTwin_RefusesAMissingViewer()
+    {
+        var act = () => PdfVisibility.IsVisibleTo(isPublic: true, Guid.NewGuid(), null!);
+
+        act.Should().Throw<ArgumentNullException>();
     }
 
     private static PdfDocumentEntity Pdf(bool isPublic, Guid uploadedBy) => new()

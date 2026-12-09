@@ -321,7 +321,8 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
         }
 
         // Step 0: Check if documents are still being processed
-        var readiness = await CheckDocumentsReadyAsync(query.GameId, null, cancellationToken).ConfigureAwait(false);
+        // #5281: the readiness counts the PDFs the retrieval reads for this asker, the public ones and theirs.
+        var readiness = await CheckDocumentsReadyAsync(query.GameId, null, PdfViewer.Of(query.UserId), cancellationToken).ConfigureAwait(false);
         if (!readiness.CanAnswer)
         {
             _logger.LogInformation(
@@ -798,13 +799,13 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
         response.IsLowQuality || RulebookRefusal.IsRefusal(response.Answer);
 
     private async Task<DocumentReadiness> CheckDocumentsReadyAsync(
-        Guid gameId, List<Guid>? documentIds, CancellationToken ct)
+        Guid gameId, List<Guid>? documentIds, PdfViewer viewer, CancellationToken ct)
     {
         // #4244: the PDFs of the game, shared or private (see GameDocuments).
         var documents = documentIds?.Count > 0
             ? await _pdfDocumentRepository.GetByIdsAsync(documentIds, ct).ConfigureAwait(false)
             : await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
 
-        return DocumentReadiness.Of(documents);
+        return DocumentReadiness.Of(documents, viewer);
     }
 }

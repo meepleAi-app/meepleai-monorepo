@@ -1,9 +1,11 @@
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbDocumentById;
@@ -116,9 +118,11 @@ internal sealed class GetKbDocumentByIdHandler : IQueryHandler<GetKbDocumentById
         }
 
         // Access control — private doc, non-owner, non-admin viewer → 403.
-        if (!data.pdf.IsPublic
-            && data.pdf.UploadedByUserId != query.RequestingUserId
-            && !query.UserIsAdmin)
+        // #5281: the rule of ADR-101 (PdfVisibility), plus the admin override, which holds in the KB views only.
+        var mayRead = PdfVisibility.IsVisibleTo(
+                data.pdf.IsPublic, data.pdf.UploadedByUserId, PdfViewer.Of(query.RequestingUserId))
+            || query.UserIsAdmin;
+        if (!mayRead)
         {
             throw new ForbiddenException($"Access denied to document {query.DocumentId}");
         }

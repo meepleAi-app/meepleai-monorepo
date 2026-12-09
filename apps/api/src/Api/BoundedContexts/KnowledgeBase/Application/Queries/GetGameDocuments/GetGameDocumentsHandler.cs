@@ -1,5 +1,7 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetGameDocuments;
@@ -7,9 +9,16 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetGameDocuments
 /// <summary>
 /// Handles GetGameDocumentsQuery.
 /// Queries VectorDocument entities joined with PdfDocument for metadata,
-/// filtered by GameId. Access control is enforced at the endpoint level
-/// via RequireSession(), consistent with other KB query handlers.
+/// filtered by GameId. The endpoint requires a session (RequireSession()); the
+/// documents listed are those whose PDF the requester may read (#5281).
 /// </summary>
+/// <remarks>
+/// #5281: the list fed the chat's document filter with the file names of every PDF of the game, other users'
+/// private ones included. It now lists the PDFs <c>PdfVisibility</c> lets the requester read — the public ones
+/// and their own. An admin sees every PDF: the same list is the game's branch of the admin KB explorer, a
+/// moderation view (ADR-101 §8). What an admin's answers read does not change: the search applies the viewer
+/// itself, whatever document the filter names (review of #5296).
+/// </remarks>
 internal sealed class GetGameDocumentsHandler : IQueryHandler<GetGameDocumentsQuery, IReadOnlyList<GameDocumentDto>>
 {
     private readonly MeepleAiDbContext _dbContext;
@@ -33,9 +42,13 @@ internal sealed class GetGameDocumentsHandler : IQueryHandler<GetGameDocumentsQu
             "Fetching KB documents for game {GameId} by user {UserId}",
             query.GameId, query.UserId);
 
+        // #5281: only the PDFs the requester may read; an admin moderates, and sees them all (ADR-101 §8).
+        var pdfs = _dbContext.PdfDocuments.AsNoTracking();
+        var visiblePdfs = query.UserIsAdmin ? pdfs : pdfs.Where(PdfVisibility.VisibleTo(PdfViewer.Of(query.UserId)));
+
         var documents = await (
             from vd in _dbContext.VectorDocuments.AsNoTracking()
-            join pdf in _dbContext.PdfDocuments.AsNoTracking()
+            join pdf in visiblePdfs
                 on vd.PdfDocumentId equals pdf.Id
             where vd.GameId == query.GameId
             orderby vd.IndexedAt descending

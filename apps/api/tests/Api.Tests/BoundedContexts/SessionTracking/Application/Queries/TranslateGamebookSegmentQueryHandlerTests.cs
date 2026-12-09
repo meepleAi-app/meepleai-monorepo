@@ -361,8 +361,9 @@ public sealed class TranslateGamebookSegmentQueryHandlerTests
     }
 
     // #5278: the quota is informative. The handler records usage after a successful translation and never asks
-    // whether the user may translate: `/gamebook` says that translating goes on after the quota is reached.
-    // If a gate is added here, this test fails, and the web text has to change in the same PR.
+    // ITierEnforcementService whether the user may translate: `/gamebook` says that translating goes on after the
+    // quota is reached. This guards that one service only: a gate added through another dependency would not fail
+    // here. Whoever makes the quota blocking changes the `gamebook.index.quota.hardLimit` text in the same PR.
     [Fact]
     public async Task Handle_DoesNotCheckTheQuotaBeforeTranslating()
     {

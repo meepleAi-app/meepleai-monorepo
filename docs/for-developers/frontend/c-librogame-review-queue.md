@@ -7,11 +7,13 @@
 
 13 mockup `librogame-*` migrati in **76 Storybook story export** sui componenti `/gamebook` esistenti. Snapshot suite: `apps/web/e2e/storybook/librogame.snapshot.spec.ts` (baseline PNG **deferiti** al batch di chiusura Phase — gate `continue-on-error`).
 
+> **Dal 2026-12-09 ([#5278](https://github.com/meepleAi-app/meepleai-monorepo/issues/5278))** `librogame-runthrough-quota-credits` non ha più una storia: vedi la sezione «Rimossi» in fondo. I conteggi qui sopra sono quelli della migrazione del 2026-06-22.
+
 > **Come revisionare**: apri Storybook (`pnpm -C apps/web storybook`) → naviga `Pages/Librogame/<Name>`. Confronta ogni Frame con il mockup `admin-mockups/design_files/<stem>.html`.
 
 ---
 
-## ✅ Shipped — `design_intent: current` (5 mockup, 27 frame)
+## ✅ Shipped — `design_intent: current`
 
 La story renderizza il **componente reale**; lo stato del mockup corrisponde al prodotto attuale.
 
@@ -21,7 +23,6 @@ La story renderizza il **componente reale**; lo stato del mockup corrisponde al 
 | `librogame-runthrough-library-search` | `gamebook/_components/GamebookIndexView.stories.tsx` | 6 | ⚠️ Il mockup HTML ritrae il hub `/library`; la story copre la FSM `/gamebook` (6 celle) come entry-point del persona flow. Vedi JSDoc story |
 | `librogame-runthrough-setup-wizard` | `CampaignSetupDrawer.stories.tsx` | 4 | 3 step + validation-err, via test-seam `initialStep`/`initialTitle` |
 | `librogame-runthrough-encounter-cheatsheet` | `EncounterCheatsheetView.stories.tsx` | 4 | Puro props-driven (`status`): idle/parsing/rendered/error |
-| `librogame-runthrough-quota-credits` | — | — | Storia rimossa da #5278 insieme a `CheckoutModal` e `SoftWarningCredits`: il checkout simulava un acquisto che non esiste |
 
 ---
 
@@ -56,3 +57,11 @@ Il mockup ritrae UI più ricca di quanto il componente reale implementi oggi. La
 - **Stati canonici fidelity**: l'enum `StateName` (`default|empty|loading|error|sse|offline|quota-soft|quota-hard`) non esprime gli stati di dominio (es. `segments_ready`, `collision`); i nomi precisi sono nei `name` delle story + `_state_mapping_note` nei fidelity.
 - **0 riferimenti BGG** in tutto il cluster (vincolo #2123).
 - **Scostamento conteggio**: 76 frame effettivi vs ~73 stimati nel piano (+3, alcuni mockup avevano più stati del previsto).
+
+---
+
+## 🗑️ Rimossi
+
+| Mockup | Story | Note |
+|---|---|---|
+| `librogame-runthrough-quota-credits` | — (era `CheckoutModal.stories.tsx`) | Rimossa da #5278 insieme a `CheckoutModal` e `SoftWarningCredits`: il checkout simulava un acquisto che non esiste, e la quota delle traduzioni non blocca. Il fidelity file è `forward-refactor-obsolete`; l'HTML resta come riferimento. |

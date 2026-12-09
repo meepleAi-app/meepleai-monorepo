@@ -137,13 +137,14 @@ export function QuotaWidget({ quota, variant, labels, className }: QuotaWidgetPr
         </div>
       )}
 
-      {/* Quota-reached banner — hard. Informs, does not block (#5278). */}
+      {/* Quota-reached banner — hard. Informs, does not block (#5278): same weight as the soft
+          banner and an info icon, not the warning sign of a blocking message. */}
       {isHard && (
         <div
           data-slot="quota-widget-hard-banner"
-          className="flex items-center gap-2 rounded-md bg-entity-event/10 px-3 py-2 text-xs font-bold text-entity-event"
+          className="flex items-center gap-2 rounded-md bg-entity-event/10 px-3 py-2 text-xs font-medium text-entity-event"
         >
-          <span aria-hidden="true">⚠️</span>
+          <span aria-hidden="true">ℹ️</span>
           <span>{labels.hardLimit}</span>
         </div>
       )}

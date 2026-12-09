@@ -1,5 +1,6 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Services;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
+using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Middleware.Exceptions;
@@ -17,17 +18,23 @@ internal sealed class ShareRequestDocumentService : IShareRequestDocumentService
     private readonly IPdfDocumentRepository _documentRepo;
     private readonly IShareRequestRepository _shareRequestRepo;
     private readonly IBlobStorageService _blobStorage;
+    private readonly IProcessingJobRepository _jobRepo;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<ShareRequestDocumentService> _logger;
 
     public ShareRequestDocumentService(
         IPdfDocumentRepository documentRepo,
         IShareRequestRepository shareRequestRepo,
         IBlobStorageService blobStorage,
+        IProcessingJobRepository jobRepo,
+        TimeProvider timeProvider,
         ILogger<ShareRequestDocumentService> logger)
     {
         _documentRepo = documentRepo;
         _shareRequestRepo = shareRequestRepo;
         _blobStorage = blobStorage;
+        _jobRepo = jobRepo;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -176,10 +183,14 @@ internal sealed class ShareRequestDocumentService : IShareRequestDocumentService
         List<Guid> sourceDocumentIds,
         Guid sharedGameId,
         Guid contributorId,
+        Guid queuedBy,
         CancellationToken cancellationToken = default)
     {
         if (sourceDocumentIds == null || sourceDocumentIds.Count == 0)
             return new List<Guid>();
+
+        if (queuedBy == Guid.Empty)
+            throw new ArgumentException("Who approves the copies is required: their processing jobs are queued in that name", nameof(queuedBy));
 
         var newDocumentIds = new List<Guid>();
         var sourceDocuments = await _documentRepo.GetByIdsAsync(sourceDocumentIds, cancellationToken).ConfigureAwait(false);
@@ -235,12 +246,27 @@ internal sealed class ShareRequestDocumentService : IShareRequestDocumentService
                     contributorId,
                     stored.FilePath);
 
+                // #5279: the copy has no index and starts Pending; its job joins the same unit of work as the copy and
+                // the approval, so the three are saved together or not at all — the worker picks Queued jobs up from
+                // the table. Nobody queued the copies before: a copy of a Ready source stayed Ready with nothing to
+                // search. The queue cap does not apply (bypassQueueCap; the size is therefore not read): a bulk
+                // approval can bring more copies than the cap, and refusing here would refuse an approval whose files
+                // are already written.
+                var job = ProcessingJob.Create(
+                    newDocument.Id,
+                    queuedBy,
+                    (int)ProcessingPriority.Normal,
+                    currentQueueSize: 0,
+                    _timeProvider,
+                    bypassQueueCap: true);
+
                 await _documentRepo.AddAsync(newDocument, cancellationToken).ConfigureAwait(false);
+                await _jobRepo.AddAsync(job, cancellationToken).ConfigureAwait(false);
                 newDocumentIds.Add(newDocument.Id);
 
                 _logger.LogInformation(
-                    "Copied document {SourceId} to shared game {SharedGameId} as {NewId}",
-                    sourceDoc.Id, sharedGameId, newDocument.Id);
+                    "Copied document {SourceId} to shared game {SharedGameId} as {NewId}, queued as job {JobId}",
+                    sourceDoc.Id, sharedGameId, newDocument.Id, job.Id);
             }
             catch (Exception ex)
             {

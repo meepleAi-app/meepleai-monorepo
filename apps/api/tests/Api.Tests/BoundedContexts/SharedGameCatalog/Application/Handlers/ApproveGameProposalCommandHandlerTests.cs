@@ -499,6 +499,44 @@ public class ApproveGameProposalCommandHandlerTests
 
     // Note: Document copying is tested in integration tests where we can properly seed the database
 
+    // #5279: the attached documents are copied into the new shared game, from the contributor, and the copies'
+    // processing jobs are queued in the name of the admin who approves.
+    [Fact]
+    public async Task Handle_ApproveAsNewWithAnAttachedDocument_CopiesIt_QueuedInTheApproversName()
+    {
+        var documentId = Guid.NewGuid();
+        var shareRequest = ShareRequest.CreateGameProposal(TestUserId, TestPrivateGameId, "Proposing new game");
+        shareRequest.AttachDocument(documentId, "rules.pdf", "application/pdf", 1024);
+        shareRequest.StartReview(TestAdminId);
+        _shareRequestRepoMock
+            .Setup(r => r.GetByIdForUpdateAsync(shareRequest.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(shareRequest);
+        _privateGameRepoMock
+            .Setup(r => r.GetByIdAsync(TestPrivateGameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreatePrivateGame());
+        SharedGame? created = null;
+        _sharedGameRepoMock
+            .Setup(r => r.AddAsync(It.IsAny<SharedGame>(), It.IsAny<CancellationToken>()))
+            .Callback<SharedGame, CancellationToken>((g, _) => created = g)
+            .Returns(Task.CompletedTask);
+        _documentServiceMock
+            .Setup(d => d.CopyDocumentsToSharedGame(
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Guid.NewGuid()]);
+
+        await _handler.Handle(
+            new ApproveGameProposalCommand(shareRequest.Id, TestAdminId, ProposalApprovalAction.ApproveAsNew, null, null),
+            TestContext.Current.CancellationToken);
+
+        created.Should().NotBeNull();
+        _documentServiceMock.Verify(d => d.CopyDocumentsToSharedGame(
+            It.Is<List<Guid>>(ids => ids.SequenceEqual(new[] { documentId })),
+            created!.Id,
+            TestUserId,
+            TestAdminId,
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private static ShareRequest CreateShareRequestInReview()
     {
         // #5076: the proposal as its only producer writes it (ProposePrivateGameCommandHandler).

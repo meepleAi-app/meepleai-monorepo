@@ -143,6 +143,7 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
                 documentIds,
                 targetSharedGameId,
                 shareRequest.UserId,
+                command.AdminId,
                 cancellationToken).ConfigureAwait(false);
 
             _logger.LogInformation(

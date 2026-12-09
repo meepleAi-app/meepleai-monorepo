@@ -1028,11 +1028,14 @@ internal sealed class PdfDocument : AggregateRoot<Guid>
             UploadedByUserId = contributorId, // Contributor becomes uploader
             UploadedAt = DateTime.UtcNow,
 
-            // Issue #4215: Copy processing state
-            ProcessingState = source.ProcessingState,
+            // #5279: the copy has its own id and its own file, and no index — no vector_document, no chunks, no
+            // embeddings. It starts where a new upload starts, and ShareRequestDocumentService queues it in the same
+            // unit of work. Copying the source's state (#4215) made a copy of a Ready source Ready with nothing to
+            // search, and left a copy of a source still in the pipeline in that state with no job to move it.
+            ProcessingState = PdfProcessingState.Pending,
 
-            ProcessedAt = source.ProcessedAt,
-            PageCount = source.PageCount,
+            ProcessedAt = null,
+            PageCount = null,
             ProcessingError = null, // Clear errors on copy
             Language = source.Language,
             CollectionId = null, // Not in collection initially
@@ -1049,20 +1052,16 @@ internal sealed class PdfDocument : AggregateRoot<Guid>
             // Issue #5444: Copy base document linkage
             BaseDocumentId = source.BaseDocumentId,
 
-            // Issue #5446: Copy disclaimer and RAG state
+            // Issue #5446: Copy disclaimer
             CopyrightDisclaimerAcceptedAt = source.CopyrightDisclaimerAcceptedAt,
             CopyrightDisclaimerAcceptedBy = source.CopyrightDisclaimerAcceptedBy,
-            IsActiveForRag = source.IsActiveForRag,
+            // #5279: the contributor's toggle is about their own document; the approved copy belongs to the shared game.
+            IsActiveForRag = true,
 
             // Issue #5447: Copy version label
             VersionLabel = source.VersionLabel,
 
-            // Issue #4219: Copy timing fields for accurate metrics
-            UploadingStartedAt = source.UploadingStartedAt,
-            ExtractingStartedAt = source.ExtractingStartedAt,
-            ChunkingStartedAt = source.ChunkingStartedAt,
-            EmbeddingStartedAt = source.EmbeddingStartedAt,
-            IndexingStartedAt = source.IndexingStartedAt,
+            // #5279: no phase timestamps — they belong to the source's run; the copy's own run records its own.
 
             // E5-1: Copy language confidence and override
             LanguageConfidence = source.LanguageConfidence,

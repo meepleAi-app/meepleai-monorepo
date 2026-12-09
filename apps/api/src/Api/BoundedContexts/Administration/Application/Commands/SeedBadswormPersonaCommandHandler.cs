@@ -11,30 +11,25 @@ namespace Api.BoundedContexts.Administration.Application.Commands;
 /// Handler for SeedBadswormPersonaCommand.
 ///
 /// Populates 10 library entries for badsworm@gmail.com (project owner, persona used
-/// for the Nanolith libro-game dogfood demo) plus mocked PdfDocument rows with
-/// distinct ProcessingState values so the UI can render every KB lifecycle state.
+/// for the Nanolith libro-game dogfood demo): Nanolith, Catan, Root, Wingspan, Pandemic,
+/// Ark Nova, 7 Wonders, Spirit Island, Terraforming Mars, Brass: Birmingham.
 ///
-/// Library composition:
-///   1. Nanolith            — KB Ready  (libro game, hero use case)
-///   2. Catan               — KB Ready
-///   3. Root                — KB Ready
-///   4. Wingspan            — KB Ready
-///   5. Pandemic            — KB Ready
-///   6. Ark Nova            — KB Ready
-///   7. 7 Wonders           — KB Embedding (processing)
-///   8. Spirit Island       — KB Pending   (uploaded, not started)
-///   9. Terraforming Mars   — no KB
-///  10. Brass: Birmingham   — no KB
+/// #5280: it no longer creates PdfDocument rows. It used to add mock placeholders under the
+/// <see cref="PdfDocumentEntity.DemoMockFilePathPrefix"/> prefix, in Ready, Embedding and Pending,
+/// with no file and no index, "so the UI can render every KB lifecycle state". The prefix kept them
+/// out of the pipeline, so they stayed in that state for good, and they sat on shared games:
+/// <c>DocumentReadiness</c> blocked the answers of 7 Wonders and Spirit Island for every user (a PDF
+/// in progress), the drift audit marked the Ready ones' games "AI-ready", and the library counted them.
+/// A game's KB state comes from its real PDFs; the lifecycle states are shown with frontend fixtures.
+///
+/// Every run first deletes the mock rows earlier runs left (<see cref="DeleteMockPdfsAsync"/>):
+/// idempotent, and nothing to do where they never existed. It runs where this seed runs (Staging and
+/// Dev profiles), before the skips below, because a library already seeded is exactly where they are.
 ///
 /// Idempotency:
 ///   - skip if badsworm user not found
 ///   - skip if badsworm already has ≥10 library entries
 ///   - per-game: insert library entry only if missing (lookup by (UserId, SharedGameId))
-///   - per-pdf:  insert mock document only if missing (lookup by (UploadedByUserId, SharedGameId))
-///
-/// The PdfDocument rows are mock placeholders (no real file blob). They drive the
-/// dashboard "GIOCHI" section count and the KB-state visual cues; full RAG queries
-/// against these games will return empty results until the embedding pipeline runs.
 /// </summary>
 internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBadswormPersonaCommand>
 {
@@ -42,18 +37,18 @@ internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBa
     private const int OwnedStateInt = 3; // GameStateType.Owned
     private const int ExpectedLibrarySize = 10;
 
-    private static readonly LibraryGameSpec[] LibrarySpec =
+    private static readonly string[] LibraryTitles =
     {
-        new("Nanolith",            "Ready",     "it"),
-        new("Catan",               "Ready",     "en"),
-        new("Root",                "Ready",     "en"),
-        new("Wingspan",            "Ready",     "en"),
-        new("Pandemic",            "Ready",     "en"),
-        new("Ark Nova",            "Ready",     "en"),
-        new("7 Wonders",           "Embedding", "en"),
-        new("Spirit Island",       "Pending",   "en"),
-        new("Terraforming Mars",   null,        "en"),
-        new("Brass: Birmingham",   null,        "en"),
+        "Nanolith",
+        "Catan",
+        "Root",
+        "Wingspan",
+        "Pandemic",
+        "Ark Nova",
+        "7 Wonders",
+        "Spirit Island",
+        "Terraforming Mars",
+        "Brass: Birmingham",
     };
 
     private readonly MeepleAiDbContext _db;
@@ -70,6 +65,8 @@ internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBa
     public async Task Handle(SeedBadswormPersonaCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+
+        await DeleteMockPdfsAsync(cancellationToken).ConfigureAwait(false);
 
         var badsworm = await _db.Users
             .FirstOrDefaultAsync(u => u.Email == BadswormEmail, cancellationToken)
@@ -95,20 +92,19 @@ internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBa
         }
 
         var libraryAdded = 0;
-        var pdfsAdded = 0;
         var missingGames = new List<string>();
 
-        foreach (var spec in LibrarySpec)
+        foreach (var title in LibraryTitles)
         {
             var sharedGame = await _db.SharedGames
-                .Where(g => !g.IsDeleted && g.Title == spec.Title)
+                .Where(g => !g.IsDeleted && g.Title == title)
                 .Select(g => new { g.Id, g.Title })
                 .FirstOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             if (sharedGame == null)
             {
-                missingGames.Add(spec.Title);
+                missingGames.Add(title);
                 continue;
             }
 
@@ -132,60 +128,20 @@ internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBa
                 });
                 libraryAdded++;
             }
-
-            if (spec.PdfState is null)
-            {
-                continue;
-            }
-
-            var pdfExists = await _db.PdfDocuments
-                .AnyAsync(
-                    p => p.UploadedByUserId == badsworm.Id && p.SharedGameId == sharedGame.Id,
-                    cancellationToken)
-                .ConfigureAwait(false);
-
-            if (pdfExists)
-            {
-                continue;
-            }
-
-            var isReady = string.Equals(spec.PdfState, "Ready", StringComparison.Ordinal);
-            _db.PdfDocuments.Add(new PdfDocumentEntity
-            {
-                Id = Guid.NewGuid(),
-                FileName = $"rulebook-{Slugify(spec.Title)}.pdf",
-                // seed/ prefix marks this as a demo mock placeholder (no real blob): it is
-                // excluded from SeedStateHealthCheck + StalePdfRecoveryService (#3075).
-                FilePath = $"{PdfDocumentEntity.DemoMockFilePathPrefix}badsworm/{Slugify(spec.Title)}/rulebook.pdf",
-                FileSizeBytes = 250_000,
-                ContentType = "application/pdf",
-                UploadedByUserId = badsworm.Id,
-                UploadedAt = DateTime.UtcNow,
-                SharedGameId = sharedGame.Id,
-                ProcessingState = spec.PdfState,
-                ProcessedAt = isReady ? DateTime.UtcNow : null,
-                IsActiveForRag = isReady,
-                Language = spec.Language,
-                IsPublic = false,
-                DocumentCategory = "Rulebook",
-                LicenseType = 0,
-                ProcessingPriority = "Normal",
-            });
-            pdfsAdded++;
         }
 
-        if (libraryAdded == 0 && pdfsAdded == 0)
+        if (libraryAdded == 0)
         {
             _logger.LogInformation(
-                "Badsworm persona seed: no changes (library entries={Count}, pdfs already present)",
+                "Badsworm persona seed: no changes (library entries={Count})",
                 existingCount);
         }
         else
         {
             await _db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             _logger.LogInformation(
-                "Badsworm persona seeded: +{Library} library entries, +{Pdfs} pdf documents",
-                libraryAdded, pdfsAdded);
+                "Badsworm persona seeded: +{Library} library entries",
+                libraryAdded);
         }
 
         if (missingGames.Count > 0)
@@ -197,14 +153,26 @@ internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBa
         }
     }
 
-    private static string Slugify(string title)
+    /// <summary>
+    /// #5280: deletes the mock PdfDocument rows earlier runs of this seed created — the
+    /// <see cref="PdfDocumentEntity.DemoMockFilePathPrefix"/> prefix, no file. Only rows with no
+    /// <c>vector_document</c> (a mock never had one: if a row has an index, it is not one of these)
+    /// and that no shared-game document points to (that foreign key does not cascade).
+    /// </summary>
+    private async Task DeleteMockPdfsAsync(CancellationToken cancellationToken)
     {
-        return title
-            .Replace(' ', '-')
-            .Replace(':', '-')
-            .Replace("--", "-")
-            .ToLowerInvariant();
-    }
+        var deleted = await _db.PdfDocuments
+            .Where(p => p.FilePath.StartsWith(PdfDocumentEntity.DemoMockFilePathPrefix)
+                && !_db.VectorDocuments.Any(v => v.PdfDocumentId == p.Id)
+                && !_db.SharedGameDocuments.Any(d => d.PdfDocumentId == p.Id))
+            .ExecuteDeleteAsync(cancellationToken)
+            .ConfigureAwait(false);
 
-    private sealed record LibraryGameSpec(string Title, string? PdfState, string Language);
+        if (deleted > 0)
+        {
+            _logger.LogInformation(
+                "Badsworm persona seed: deleted {Count} mock pdf documents left by earlier runs (#5280)",
+                deleted);
+        }
+    }
 }

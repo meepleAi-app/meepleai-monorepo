@@ -1,0 +1,103 @@
+<style>
+  .ph { width: 250px; margin: 0 auto; background: #f7f3ee; border: 8px solid #222; border-radius: 28px; overflow: hidden;
+        font-family: system-ui, sans-serif; color: #2a2420; font-size: 12px; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .ph .top { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 6px; font-weight: 600; }
+  .ph .body { padding: 6px 12px 12px; min-height: 360px; position: relative; }
+  .ph .muted { color: #8a7f74; font-size: 11px; }
+  .ph .big { display: block; width: 100%; border: 0; border-radius: 14px; padding: 13px; font-size: 14px; font-weight: 700; margin-top: 8px; }
+  .ph .primary { background: #c2552d; color: #fff; }
+  .ph .second { background: #fff; color: #2a2420; border: 1.5px solid #e3d9cd; }
+  .ph .chip { display: inline-block; background: #fff; border: 1px solid #e3d9cd; border-radius: 999px; padding: 4px 9px; margin: 3px 3px 0 0; font-size: 11px; }
+  .ph .cover { border-radius: 10px; background: linear-gradient(135deg,#7a9a6b,#3f5d48); color: #fff; font-weight: 700; display: flex; align-items: flex-end; padding: 8px; }
+  .ph .row { display: flex; gap: 6px; }
+  .ph .tabbar { display: flex; justify-content: space-around; align-items: center; border-top: 1px solid #e3d9cd; background: #fff; padding: 8px 0; font-size: 10px; color: #8a7f74; }
+  .ph .fab { width: 46px; height: 46px; border-radius: 50%; background: #c2552d; color: #fff; font-size: 26px; display: flex; align-items: center; justify-content: center; margin-top: -26px; box-shadow: 0 4px 10px rgba(194,85,45,.45); }
+  .ph .live { background: #2a2420; color: #fff; border-radius: 12px; padding: 8px 10px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+  .ph .input { background: #fff; border: 1.5px solid #e3d9cd; border-radius: 16px; padding: 14px 12px; color: #8a7f74; font-size: 13px; }
+  .ph .card { background: #fff; border: 1px solid #e3d9cd; border-radius: 12px; padding: 9px 10px; margin-top: 8px; }
+  .ph .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; padding: 12px; box-shadow: 0 -6px 16px rgba(0,0,0,.15); }
+  .ph .scrim { position: absolute; inset: 0; background: rgba(42,36,32,.35); }
+  .who { font-size: 12px; color: var(--text-secondary); margin: 6px 0 4px; }
+  .card-image.tall { aspect-ratio: auto; padding: 18px 8px; }
+</style>
+
+<h2>Da quale direzione partiamo?</h2>
+<p class="subtitle">Tre modi di rendere semplici le due azioni più frequenti, ognuno preso da un'app di successo con gesti simili ai nostri. Scegli quella che senti più tua come punto di partenza: le altre due possono prestarle dei pezzi.</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image tall">
+      <div class="ph">
+        <div class="top"><span>‹ Libreria</span><span>⋯</span></div>
+        <div class="body">
+          <div class="cover" style="height:120px">Ark Nova</div>
+          <div style="margin-top:8px;font-weight:700;font-size:15px">Ark Nova</div>
+          <div class="muted">1–4 giocatori · 90–150 min · ✓ Regole pronte</div>
+          <button class="big primary">▶ Gioca adesso</button>
+          <button class="big second">💬 Chiedi alle regole</button>
+          <div class="card"><b>Ultima partita</b><div class="muted">sabato · 3 giocatori · ha vinto Luca</div></div>
+          <div class="card"><b>Domande recenti</b><div class="muted">«Come si contano i progetti di conservazione?»</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A · La libreria con il pulsante grande</h3>
+      <p class="who">Come Steam (scheda del gioco con «Gioca») e Spotify (album con «Play»)</p>
+      <p>Si parte sempre dal gioco. La sua pagina ha due pulsanti grandi, uno per giocare e uno per chiedere, più quello che serve sapere: se le regole sono pronte, l'ultima partita giocata, le ultime domande fatte. È la strada più corta di oggi, resa l'unica.</p>
+      <p><b>Costa:</b> per chiedere di un gioco devi prima trovarlo nella libreria.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image tall">
+      <div class="ph">
+        <div class="top"><span>MeepleAI</span><span>👤</span></div>
+        <div class="body">
+          <div style="font-size:17px;font-weight:700;margin:6px 0 10px">Cosa vuoi sapere?</div>
+          <div class="input">Chiedi una regola…</div>
+          <div style="margin-top:6px"><span class="chip">🎲 Ark Nova ▾</span><span class="chip">✓ regole pronte</span></div>
+          <div class="muted" style="margin-top:12px">Domande frequenti</div>
+          <div><span class="chip">Come finisce la partita?</span><span class="chip">Cosa fa l'azione Associazione?</span></div>
+          <div class="muted" style="margin-top:12px">I tuoi giochi</div>
+          <div class="row" style="margin-top:4px"><div class="cover" style="height:54px;flex:1">Ark Nova</div><div class="cover" style="height:54px;flex:1;background:linear-gradient(135deg,#c79a3a,#8a5a1c)">Catan</div><div class="cover" style="height:54px;flex:1;background:linear-gradient(135deg,#5b7fb0,#2f4a72)">Wingspan</div></div>
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center"><span><b>Si gioca?</b><br><span class="muted">avvia una partita</span></span><span style="font-size:18px">▶</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B · La domanda al centro</h3>
+      <p class="who">Come Perplexity e NotebookLM (una casella, le fonti accanto)</p>
+      <p>La home è una casella sola: scrivi la domanda, il gioco è già scelto (l'ultimo usato) e si cambia con un tocco. Le risposte mostrano la pagina del PDF da cui vengono. Avviare una partita c'è, ma passa in secondo piano.</p>
+      <p><b>Costa:</b> chi apre l'app per giocare trova la domanda davanti.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image tall">
+      <div class="ph">
+        <div class="top"><span>Ciao Marco</span><span>👤</span></div>
+        <div class="body" style="min-height:320px">
+          <div class="live"><span>● Catan · in corso da 45 min</span><span>Apri ›</span></div>
+          <div class="card"><b>Venerdì · serata da Giulia</b><div class="muted">4 confermati · Ark Nova, Wingspan</div></div>
+          <div class="card"><b>Ark Nova</b><div class="muted">hai chiesto «quante carte si pescano?»</div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div style="font-weight:700;margin-bottom:4px">Cosa facciamo?</div>
+            <button class="big primary">💬 Chiedi una regola</button>
+            <button class="big second">▶ Inizia una partita</button>
+            <button class="big second">📅 Organizza una serata</button>
+          </div>
+        </div>
+        <div class="tabbar"><span>Home</span><span>Giochi</span><span class="fab">+</span><span>Serate</span><span>Tu</span></div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C · Un pulsante, sempre lì</h3>
+      <p class="who">Come Strava («Registra» al centro) e Spotify (la barra di ciò che sta suonando)</p>
+      <p>Un pulsante al centro della barra in basso apre sempre le tre azioni: chiedere, giocare, organizzare. Una partita in corso resta in alto in ogni schermata, come la canzone su Spotify, e la si riapre con un tocco.</p>
+      <p><b>Costa:</b> un tocco in più prima di ogni azione, in cambio di un posto fisso e uguale ovunque.</p>
+    </div>
+  </div>
+
+</div>

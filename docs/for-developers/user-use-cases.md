@@ -148,7 +148,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
-| GBK-01 | vedere i propri manuali fotografati e la quota mensile di traduzione | `/gamebook` | ⚠️ | I pacchetti di crediti sono scritti nel codice (`lib/gamebook/checkout-packs.ts`) e non c'è nessun pagamento. |
+| GBK-01 | vedere i propri manuali fotografati e la quota mensile di traduzione | `/gamebook` | ⚠️ | La quota si mostra ma non blocca: a quota finita si continua a tradurre, e la pagina lo dice. Nessun acquisto: il checkout simulato è stato tolto (#5278). |
 | GBK-02 | fotografare un manuale e caricare le foto in blocco, seguendone lo stato | `/gamebook/upload` | ✅ | La ricerca BGG compare solo agli admin. |
 | GBK-03 | creare, riprendere, rinominare ed eliminare campagne | `/library/[gameId]/play` | ✅ | |
 | GBK-04 | giocare una campagna: aggiornare i progressi, aprire la chat, chiudere la campagna | `/library/[gameId]/play/[campaignId]` | ✅ | Se la campagna è legata a una serata compare una striscia. |

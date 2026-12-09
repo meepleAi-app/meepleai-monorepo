@@ -9,19 +9,22 @@
  *
  * Variants:
  *   - `default`  : healthy quota (< 90% used) — green progress bar (toolkit
- *                  entity), no warning banner, no upgrade CTA.
+ *                  entity), no banner.
  *   - `soft`     : ≥ 90% used (< 100%) — amber progress bar (event entity),
- *                  warning banner inline, upgrade CTA visible.
- *   - `hard`     : 100% used — red progress bar (event entity), blocking
- *                  banner with role="alert", prominent upgrade CTA.
+ *                  warning banner inline.
+ *   - `hard`     : 100% used — red progress bar (event entity), banner that
+ *                  says the quota is reached.
+ *
+ * No variant offers a purchase or an upgrade (#5278): there is nothing to buy,
+ * and reaching the quota blocks nothing — the translation handlers record usage
+ * after a successful translation without checking it first. The `hard` banner
+ * therefore informs, it does not interrupt: it is not a `role="alert"`.
  *
  * The component is purely presentational — variant precedence is decided
  * by the orchestrator's FSM (`deriveGamebookIndexState`) and passed in.
  *
  * a11y:
  *   - Outer container has `role="status"` so SR announce quota changes.
- *   - `hard` variant uses an inner `role="alert"` banner for immediate
- *     announcement when quota is exceeded.
  *
  * data-slot="quota-widget" with `data-variant` mirror for E2E selectors.
  */
@@ -47,15 +50,11 @@ export interface QuotaWidgetLabels {
   readonly softWarning: string;
   /** Hard limit banner text (only rendered when variant=hard). */
   readonly hardLimit: string;
-  /** Upgrade CTA label (rendered when variant != default). */
-  readonly upgrade: string;
 }
 
 export interface QuotaWidgetProps {
   readonly quota: QuotaInfo;
   readonly variant: QuotaWidgetVariant;
-  /** Click handler for upgrade CTA — required when variant != default. */
-  readonly onUpgradeClick?: () => void;
   readonly labels: QuotaWidgetLabels;
   readonly className?: string;
 }
@@ -68,17 +67,10 @@ function computeFillPercent(used: number, total: number): number {
 
 // toolkit + event entity colours replaced with Tailwind entity-token classes (P2 #807 Task 6+7+8)
 
-export function QuotaWidget({
-  quota,
-  variant,
-  onUpgradeClick,
-  labels,
-  className,
-}: QuotaWidgetProps): ReactElement {
+export function QuotaWidget({ quota, variant, labels, className }: QuotaWidgetProps): ReactElement {
   const fillPct = computeFillPercent(quota.used, quota.total);
   const isHard = variant === 'hard';
   const isSoft = variant === 'soft';
-  const showUpgrade = isSoft || isHard;
   const fillClass = variant === 'default' ? 'bg-entity-toolkit' : 'bg-entity-event';
 
   return (
@@ -129,29 +121,10 @@ export function QuotaWidget({
         />
       </div>
 
-      {/* Footer row — reset date + upgrade CTA */}
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-wide text-foreground">
-          {labels.resetIn}
-        </p>
-        {showUpgrade && onUpgradeClick && (
-          <button
-            type="button"
-            onClick={onUpgradeClick}
-            data-slot="quota-widget-upgrade-cta"
-            className={clsx(
-              'inline-flex items-center text-xs font-bold text-entity-event',
-              'transition-opacity motion-reduce:transition-none hover:opacity-80',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded'
-            )}
-          >
-            {labels.upgrade}
-            <span aria-hidden="true" className="ml-1">
-              →
-            </span>
-          </button>
-        )}
-      </div>
+      {/* Footer row — reset date */}
+      <p className="font-mono text-[10px] uppercase tracking-wide text-foreground">
+        {labels.resetIn}
+      </p>
 
       {/* Inline warning banner — soft */}
       {isSoft && (
@@ -164,14 +137,14 @@ export function QuotaWidget({
         </div>
       )}
 
-      {/* Blocking banner — hard */}
+      {/* Quota-reached banner — hard. Informs, does not block (#5278): same weight as the soft
+          banner and an info icon, not the warning sign of a blocking message. */}
       {isHard && (
         <div
           data-slot="quota-widget-hard-banner"
-          role="alert"
-          className="flex items-center gap-2 rounded-md bg-entity-event/10 px-3 py-2 text-xs font-bold text-entity-event"
+          className="flex items-center gap-2 rounded-md bg-entity-event/10 px-3 py-2 text-xs font-medium text-entity-event"
         >
-          <span aria-hidden="true">⚠️</span>
+          <span aria-hidden="true">ℹ️</span>
           <span>{labels.hardLimit}</span>
         </div>
       )}

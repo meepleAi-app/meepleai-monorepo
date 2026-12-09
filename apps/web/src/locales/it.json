@@ -4573,8 +4573,7 @@
         "usedCount": "{used, plural, =0 {0 di {total}} one {1 di {total}} other {{used} di {total}}}",
         "resetIn": "Resetta il {date}",
         "softWarning": "Stai per esaurire la quota mensile",
-        "hardLimit": "Quota raggiunta — acquista crediti per continuare",
-        "upgrade": "Acquista crediti"
+        "hardLimit": "Hai raggiunto la quota di questo mese. Per ora puoi continuare a tradurre."
       },
       "card": {
         "statusReady": "Pronto",

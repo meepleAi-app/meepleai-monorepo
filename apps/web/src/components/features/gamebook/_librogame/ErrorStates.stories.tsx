@@ -307,10 +307,10 @@ export const Frame09_NetworkMidOcr: Story = {
   },
 };
 
-// ── Frame 10 · Quota Exhausted — daily quota 100%, bridge to credits (mockup Stato J) ──
+// ── Frame 10 · Quota Exhausted — mockup Stato J, OBSOLETE (#5278) ──
 
 export const Frame10_QuotaExhausted: Story = {
-  name: '10 · Quota Exhausted — token quota 100% mid-stream, bridge credits overlay (mockup Stato J)',
+  name: '10 · Quota Exhausted — OBSOLETO (#5278): la quota non blocca e non ci sono crediti',
   args: {
     variant: 'quota-exhausted',
   },
@@ -318,6 +318,9 @@ export const Frame10_QuotaExhausted: Story = {
     docs: {
       description: {
         story:
+          '⚠️ OBSOLETO (#5278): questo frame riproduce il mockup storico e non descrive l’app. ' +
+          'In produzione la quota delle traduzioni non blocca (si continua a tradurre), non esistono ' +
+          'crediti da ricaricare e l’overlay quota-credits è stato rimosso. ' +
           'Mockup Stato J (quota-exhausted): quota token termina mentre AI sta traducendo. ' +
           'Pattern "soft" danger-warn (non è errore tecnico, è limite di piano "Esploratore"). ' +
           'Quota meter 100% fill (danger red). Bridge a quota-credits overlay. ' +

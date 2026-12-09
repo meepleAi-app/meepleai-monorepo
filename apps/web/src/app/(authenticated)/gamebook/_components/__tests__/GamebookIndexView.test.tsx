@@ -74,8 +74,8 @@ const MESSAGES: Record<string, string> = {
     '{used, plural, =0 {0 di {total}} one {1 di {total}} other {{used} di {total}}}',
   'gamebook.index.quota.resetIn': 'Resetta il {date}',
   'gamebook.index.quota.softWarning': 'Stai per esaurire la quota mensile',
-  'gamebook.index.quota.hardLimit': 'Quota raggiunta — acquista crediti per continuare',
-  'gamebook.index.quota.upgrade': 'Acquista crediti',
+  'gamebook.index.quota.hardLimit':
+    'Hai raggiunto la quota di questo mese. Per ora puoi continuare a tradurre.',
   'gamebook.index.card.statusReady': 'Pronto',
   'gamebook.index.card.statusIndexing': 'Indicizzazione…',
   'gamebook.index.card.statusError': 'Errore · Riprova',
@@ -390,7 +390,7 @@ describe('GamebookIndexView — navigation', () => {
     expect(routerPush).not.toHaveBeenCalledWith(expect.stringMatching(/^\/gamebook\/[0-9a-f-]+$/));
   });
 
-  it('Hero CTA in quota-hard cell triggers upgrade handler (no navigation to upload)', () => {
+  it('Hero CTA in quota-hard cell still navigates to /gamebook/upload (#5278: the quota blocks nothing)', () => {
     setHookSuccess(
       gamebookIndexFixtures['quota-hard'].gamebooks,
       gamebookIndexFixtures['quota-hard'].quota
@@ -400,8 +400,7 @@ describe('GamebookIndexView — navigation', () => {
       '[data-slot="gamebook-hero-cta"]'
     ) as HTMLButtonElement | null;
     fireEvent.click(cta!);
-    // Upgrade handler is no-op in v1 → router.push must NOT have been called.
-    expect(routerPush).not.toHaveBeenCalled();
+    expect(routerPush).toHaveBeenCalledWith('/gamebook/upload');
   });
 
   it('Error retry button refetches both queries', () => {

@@ -360,6 +360,38 @@ public sealed class TranslateGamebookSegmentQueryHandlerTests
             Times.Once);
     }
 
+    // #5278: the quota is informative. The handler records usage after a successful translation and never asks
+    // ITierEnforcementService whether the user may translate: `/gamebook` says that translating goes on after the
+    // quota is reached. This guards that one service only: a gate added through another dependency would not fail
+    // here. Whoever makes the quota blocking changes the `gamebook.index.quota.hardLimit` text in the same PR.
+    [Fact]
+    public async Task Handle_DoesNotCheckTheQuotaBeforeTranslating()
+    {
+        var campaignRepo = new FakeCampaignRepo();
+        var artifactRepo = new FakeArtifactRepo();
+        var ownerId = Guid.NewGuid();
+        var campaign = GamebookCampaignSession.Create(GameRef.Shared(Guid.NewGuid()), ownerId, "Quota Campaign");
+        campaignRepo.Store.Add(campaign);
+        var bookId = Guid.NewGuid();
+        var artifact = GamebookPhotoArtifact.Create(campaign.Id, bookId, $"gamebook-photos/{campaign.Id}/photo-quota");
+        artifact.RecordSegments(
+            new[] { GamebookSegment.Create(47, "The Hive awakens.", null) }, "The Hive awakens.");
+        artifactRepo.Store.Add(artifact);
+
+        var tierService = new Mock<ITierEnforcementService>();
+        var handler = BuildHandler(
+            campaignRepo, artifactRepo, new FakeParagraphRepo(), new FakeGlossaryRepo(), new FakeProgressRepo(),
+            tierService: tierService.Object);
+        var query = new TranslateGamebookSegmentQuery(campaign.Id, artifact.Id, 47, ownerId, bookId);
+
+        await foreach (var _ in handler.Handle(query, CancellationToken.None)) { }
+
+        tierService.Verify(
+            s => s.RecordUsageAsync(ownerId, TierAction.TranslateGamebookParagraph, It.IsAny<CancellationToken>()),
+            Times.Once);
+        tierService.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task Handle_OnFailure_DoesNotRecordGamebookTranslationQuotaUsage()
     {

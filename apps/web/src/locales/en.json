@@ -4561,8 +4561,7 @@
         "usedCount": "{used, plural, =0 {0 of {total}} one {1 of {total}} other {{used} of {total}}}",
         "resetIn": "Resets on {date}",
         "softWarning": "You're about to exhaust your monthly quota",
-        "hardLimit": "Quota reached — buy credits to continue",
-        "upgrade": "Buy credits"
+        "hardLimit": "You've reached this month's quota. For now, you can keep translating."
       },
       "card": {
         "statusReady": "Ready",

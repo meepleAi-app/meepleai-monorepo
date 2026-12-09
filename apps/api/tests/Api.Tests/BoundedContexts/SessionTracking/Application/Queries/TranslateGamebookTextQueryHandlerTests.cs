@@ -239,6 +239,27 @@ public sealed class TranslateGamebookTextQueryHandlerTests
             Times.Once);
     }
 
+    // #5278: the quota is informative. The handler records usage after a successful translation and never asks
+    // ITierEnforcementService whether the user may translate: `/gamebook` says that translating goes on after the
+    // quota is reached. This guards that one service only: a gate added through another dependency would not fail
+    // here. Whoever makes the quota blocking changes the `gamebook.index.quota.hardLimit` text in the same PR.
+    [Fact]
+    public async Task Handle_DoesNotCheckTheQuotaBeforeTranslating()
+    {
+        var (campaigns, glossary) = BuildRepos();
+        var campaign = campaigns.Store[0];
+        var tierService = new Mock<ITierEnforcementService>();
+        var handler = BuildHandler(campaigns, glossary, tierService: tierService.Object);
+        var query = new TranslateGamebookTextQuery(campaign.Id, "Hello.", "EN", "IT", GameBookId, UserId);
+
+        await foreach (var _ in handler.Handle(query, CancellationToken.None)) { }
+
+        tierService.Verify(
+            s => s.RecordUsageAsync(UserId, TierAction.TranslateGamebookParagraph, It.IsAny<CancellationToken>()),
+            Times.Once);
+        tierService.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task Handle_OnFailure_DoesNotRecordGamebookTranslationQuotaUsage()
     {

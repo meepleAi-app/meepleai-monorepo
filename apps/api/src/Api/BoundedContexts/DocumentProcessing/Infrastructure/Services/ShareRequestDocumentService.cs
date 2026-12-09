@@ -249,8 +249,9 @@ internal sealed class ShareRequestDocumentService : IShareRequestDocumentService
                 // #5279: the copy has no index and starts Pending; its job joins the same unit of work as the copy and
                 // the approval, so the three are saved together or not at all — the worker picks Queued jobs up from
                 // the table. Nobody queued the copies before: a copy of a Ready source stayed Ready with nothing to
-                // search. The queue cap is bypassed: a bulk approval can bring more copies than the cap, and refusing
-                // here would refuse an approval whose files are already written.
+                // search. The queue cap does not apply (bypassQueueCap; the size is therefore not read): a bulk
+                // approval can bring more copies than the cap, and refusing here would refuse an approval whose files
+                // are already written.
                 var job = ProcessingJob.Create(
                     newDocument.Id,
                     queuedBy,

@@ -256,6 +256,9 @@ public class BulkApproveShareRequestsCommandHandlerTests
         result.SuccessCount.Should().Be(2);
         VerifyCopiesInto(newGame.SourceGameId, Times.Once());
         VerifyCopiesInto(existingGameId, Times.Once());
+        // #5279: the copies' processing jobs are queued in the name of who approves the batch, not of the contributor.
+        _mockDocuments.Verify(d => d.CopyDocumentsToSharedGame(
+            It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), editorId, It.IsAny<CancellationToken>()), Times.Exactly(2));
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 

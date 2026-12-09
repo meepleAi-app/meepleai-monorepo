@@ -62,8 +62,9 @@ public interface IShareRequestDocumentService
     /// <param name="sourceDocumentIds">Source document IDs from user library.</param>
     /// <param name="sharedGameId">Target shared game ID.</param>
     /// <param name="contributorId">User ID of the contributor.</param>
-    /// <param name="queuedBy">Who approves: the processing jobs are queued in their name, and the job notifications
-    /// (which link to the admin queue) go to them, not to the contributor.</param>
+    /// <param name="queuedBy">Who approves: the copies' first processing jobs are queued in their name, and those
+    /// jobs' notifications (which link to the admin queue) go to them, not to the contributor. A later retry or
+    /// reindex queues in the name of the document's uploader, as for any document.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>List of newly created document IDs in shared game storage.</returns>
     Task<List<Guid>> CopyDocumentsToSharedGame(

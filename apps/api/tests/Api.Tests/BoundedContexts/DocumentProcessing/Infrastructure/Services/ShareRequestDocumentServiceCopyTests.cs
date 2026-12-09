@@ -124,6 +124,18 @@ public sealed class ShareRequestDocumentServiceCopyTests
         _queued.Should().ContainSingle().Which.PdfDocumentId.Should().Be(copied.Single());
     }
 
+    // #5279: a job needs someone to be queued for; an empty approver is a caller's bug, refused before any file is copied.
+    [Fact]
+    public async Task Copy_WithoutWhoApproves_IsRefused_BeforeAnyFileIsCopied()
+    {
+        var act = () => _service.CopyDocumentsToSharedGame(
+            [Guid.NewGuid()], Guid.NewGuid(), Guid.NewGuid(), Guid.Empty, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ArgumentException>().WithParameterName("queuedBy");
+        _storage.VerifyNoOtherCalls();
+        _added.Should().BeEmpty();
+    }
+
     private static PdfDocument Document(string filePath, string fileName) =>
         new PdfDocumentBuilder().WithFilePath(filePath).WithFileName(fileName).Build();
 }

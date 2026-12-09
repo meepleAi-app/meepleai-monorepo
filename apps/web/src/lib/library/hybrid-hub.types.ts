@@ -21,7 +21,7 @@
  * `href` is the canonical navigation target rendered by the grid card click.
  * Final URL shapes are still subject to routing decisions in Phase 2; the
  * mappers stick to current public routes (`/library/{gameId}`,
- * `/agents/{id}`, `/knowledge-base/{id}`, `/sessions/{id}`, `/chats/{id}`)
+ * `/agents/{id}`, `/knowledge-base/{id}`, `/sessions/{id}`, `/chat/{id}`)
  * and any redirect can be done at the routing layer later.
  */
 

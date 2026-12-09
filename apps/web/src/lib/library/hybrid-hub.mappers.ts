@@ -122,7 +122,7 @@ export function chatToHubItem(chat: ChatSessionSummaryDto): ChatHubItem {
     title: chat.title ?? `Chat ${chat.id.slice(0, 8)}`,
     subtitle: chat.gameTitle ?? chat.agentName ?? undefined,
     updatedAt: chat.lastMessageAt ?? chat.createdAt,
-    href: `/chats/${chat.id}`,
+    href: `/chat/${chat.id}`,
     gameName: chat.gameTitle ?? undefined,
     messageCount: chat.messageCount,
   };

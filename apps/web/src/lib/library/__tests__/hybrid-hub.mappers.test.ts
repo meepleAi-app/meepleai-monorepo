@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import type { AgentDto } from '@/lib/api/schemas/agents.schemas';
@@ -297,7 +300,12 @@ describe('chatToHubItem', () => {
     expect(result.subtitle).toBe('Catan');
     expect(result.gameName).toBe('Catan');
     expect(result.messageCount).toBe(8);
-    expect(result.href).toBe(`/chats/${baseChat.id}`);
+    expect(result.href).toBe(`/chat/${baseChat.id}`);
+  });
+
+  // #5300: `/chats/{id}` era un 404. La pagina di un thread sta in `app/(chat)/chat/[threadId]`.
+  it('links to a route that exists', () => {
+    expect(existsSync(join(process.cwd(), 'src/app/(chat)/chat/[threadId]/page.tsx'))).toBe(true);
   });
 
   it('prefers lastMessageAt over createdAt for updatedAt', () => {

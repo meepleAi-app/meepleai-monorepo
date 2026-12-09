@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.BoundedContexts.GameToolkit.Application.Commands;
 using Api.BoundedContexts.GameToolkit.Application.DTOs;
@@ -135,6 +136,48 @@ public sealed class GenerateToolkitFromKbHandlerCacheTests
         result.Subject.Should().NotBeNull();
     }
 
+    // ─── #5281: the cache is per game, the search reads the requester's PDFs too ───
+
+    [Fact]
+    public async Task Handle_RequesterWithOwnNonPublicPdfs_NeitherReadsNorWritesTheCacheOfTheGame()
+    {
+        // A cached suggestion built without their PDFs would hide them; one built on them would reach everyone.
+        var cacheRepo = new Mock<IAiToolkitSuggestionCacheRepository>();
+        var pdfs = new Mock<IPdfDocumentRepository>();
+        pdfs.Setup(r => r.HasOwnNonPublicPdfsAsync(GameId, UserId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await BuildHandler(cacheRepo: cacheRepo, llmService: AnLlm(), pdfDocuments: pdfs)
+            .Handle(new GenerateToolkitFromKbCommand(GameId, UserId), CancellationToken.None);
+
+        result.Should().NotBeNull();
+        cacheRepo.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Handle_WhenItCannotTellWhosePdfsTheGameHas_DoesNotUseTheCache()
+    {
+        var cacheRepo = new Mock<IAiToolkitSuggestionCacheRepository>();
+        var pdfs = new Mock<IPdfDocumentRepository>();
+        pdfs.Setup(r => r.HasOwnNonPublicPdfsAsync(GameId, UserId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("db down"));
+
+        var result = await BuildHandler(cacheRepo: cacheRepo, llmService: AnLlm(), pdfDocuments: pdfs)
+            .Handle(new GenerateToolkitFromKbCommand(GameId, UserId), CancellationToken.None);
+
+        result.Should().NotBeNull("the cache is an optimisation: the suggestion is still generated");
+        cacheRepo.VerifyNoOtherCalls();
+    }
+
+    private static Mock<ILlmService> AnLlm()
+    {
+        var llmService = new Mock<ILlmService>();
+        llmService.Setup(l => l.GenerateJsonAsync<AiToolkitSuggestionDto>(
+                It.IsAny<string>(), It.IsAny<string>(),
+                RequestSource.RagPipeline, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(BuildSampleDto());
+        return llmService;
+    }
+
     // ─── Helpers ────────────────────────────────────────────────────────────────
 
     private static AiToolkitSuggestionDto BuildSampleDto() =>
@@ -152,7 +195,8 @@ public sealed class GenerateToolkitFromKbHandlerCacheTests
     private static GenerateToolkitFromKbHandler BuildHandler(
         Mock<IAiToolkitSuggestionCacheRepository>? cacheRepo = null,
         Mock<ILlmService>? llmService = null,
-        Mock<IUnitOfWork>? unitOfWork = null)
+        Mock<IUnitOfWork>? unitOfWork = null,
+        Mock<IPdfDocumentRepository>? pdfDocuments = null)
     {
         // Set up game core data (always succeeds)
         var gameCoreData = new Mock<IGameCoreDataProvider>();
@@ -193,6 +237,9 @@ public sealed class GenerateToolkitFromKbHandlerCacheTests
         unitOfWork ??= new Mock<IUnitOfWork>();
         unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
 
+        // #5281: by default the requester has no PDFs of their own on the game that are not public
+        pdfDocuments ??= new Mock<IPdfDocumentRepository>();
+
         return new GenerateToolkitFromKbHandler(
             hybridSearch.Object,
             llmService.Object,
@@ -201,6 +248,7 @@ public sealed class GenerateToolkitFromKbHandlerCacheTests
             NullLogger<GenerateToolkitFromKbHandler>.Instance,
             suggestionValidator: null,
             cacheRepository: cacheRepo.Object,
-            unitOfWork: unitOfWork.Object);
+            unitOfWork: unitOfWork.Object,
+            pdfDocuments: pdfDocuments.Object);
     }
 }

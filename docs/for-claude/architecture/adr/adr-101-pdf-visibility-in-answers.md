@@ -14,9 +14,9 @@
 4. **Chi nasce pubblico.** Su un gioco del catalogo un PDF nasce pubblico se lo carica un editor o superiore (editor, admin, superadmin; non un creator), o se arriva nel catalogo da una share request approvata. Il PDF che un utente carica resta suo. Un PDF di un gioco privato resta del proprietario. I PDF già caricati dallo staff sono resi pubblici da una migrazione di soli dati, esclusi i PDF privati di una voce di libreria.
 5. **Chi cambia la visibilità.** Su un gioco del catalogo rendere pubblico un PDF è solo di editor e admin: un utente contribuisce passando dalla share request, che un admin approva. Il proprietario può rendere privato il suo PDF, salvo una contribuzione approvata, che è del catalogo.
 6. **La deduplica dell'upload riusa solo un PDF che chi carica può leggere.** Il PDF privato di un altro utente non si consegna più. Un editor o un admin non riusa nemmeno una propria copia privata: carica contenuto del catalogo.
-7. **Le cache delle risposte non mescolano chi vede cose diverse.** Una risposta costruita sui PDF propri non pubblici di un utente non finisce nella cache condivisa del gioco.
+7. **Le cache per gioco non mescolano chi vede cose diverse.** Una risposta, o un suggerimento di toolkit, costruiti sui PDF propri non pubblici di un utente non finiscono nella cache condivisa del gioco, e per lui quella cache non si legge. Cambiare la visibilità di un PDF svuota le cache del suo gioco.
 8. **La deroga per l'admin vale solo nelle viste della KB** (moderazione), non nelle risposte: un admin che chiede riceve ciò che riceve un utente, più i suoi PDF.
-9. **Nella chat della partita**, dove la risposta va a tutto il tavolo, chi guarda è l'**host**: i PDF pubblici più quelli dell'host, chiunque chieda. È coerente con l'assistente in partita, dove parla solo l'host.
+9. **Nella chat della partita**, dove la risposta va a tutto il tavolo, chi guarda è l'**host**: i PDF pubblici più quelli dell'host, chiunque chieda. È coerente con l'assistente in partita, dove parla solo l'host. Host qui vuol dire chi ha creato la sessione (`Session.UserId`): un'altra persona promossa al ruolo di host non cambia i PDF che il tavolo legge.
 
 ## Contesto
 
@@ -33,7 +33,11 @@ Nello stesso tempo tutti gli upload nascevano privati, anche quelli degli admin 
 
 ## Conseguenze
 
-- L'upload di un utente su un gioco del catalogo risponde solo a lui, finché non lo contribuisce con una share request. Gli altri giocatori di una sua serata non lo vedono, salvo che sia l'host a chiedere nella chat della partita.
+- L'upload di un utente su un gioco del catalogo risponde solo a lui, finché non lo contribuisce con una share request. Gli altri giocatori di una sua serata non lo vedono, salvo nella chat di una partita che ha creato lui: lì risponde a tutto il tavolo.
 - Un parametro in più su ogni interfaccia di ricerca, e un test architetturale che impedisce di aggiungerne una senza.
 - I PDF dello staff diventano leggibili da tutti nelle viste della KB, come lo erano già quelli del seeder.
+- Limiti noti, che non portano testo di un PDF privato a chi non lo può leggere:
+  - la lingua della ricerca lessicale di un gioco si sceglie contando i chunk di tutti i suoi PDF, anche privati: un PDF privato grande in un'altra lingua cambia la configurazione full-text per tutti (non il testo che ricevono);
+  - le relazioni del grafo (`game_entity_relations`) sono per gioco, senza il PDF da cui vengono, quindi non si possono filtrare: le leggono solo il debug dello streaming e le valutazioni;
+  - una risposta già in corso quando un PDF cambia visibilità può riscrivere la cache appena svuotata: la finestra è una chiamata al modello.
 - Restano fuori, tracciati a parte: `IsActiveForRag` mai letto dalla ricerca (#5289), il PDF «privato» di una voce di libreria che sta sul gioco del catalogo (#5290).

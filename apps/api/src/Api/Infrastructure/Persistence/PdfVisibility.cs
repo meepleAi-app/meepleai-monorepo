@@ -76,11 +76,15 @@ internal static class PdfVisibility
 
     /// <summary>
     /// #5281 (ADR-101 §10): whether <paramref name="requesterId"/> may download a PDF's file or read its text. A
-    /// permission of its own, wider than the answers: a public PDF of a catalog game is any user's; one that is not public
-    /// is its uploader's, an admin's, and of whoever declared to own that catalog game (ADR-096). A private game's PDF is
-    /// its uploader's and an admin's, public or not. Declared ownership does not bring another user's PDF into the
-    /// answers or the KB views: those read <see cref="VisibleTo"/>.
+    /// permission of its own, wider than the answers: a public PDF is any user's, whatever its game; one that is not
+    /// public is its uploader's, an admin's, and — on a catalog game — of whoever declared to own that game (ADR-096). A
+    /// private game's PDF that is not public stays its uploader's and an admin's. Declared ownership does not bring
+    /// another user's PDF into the answers or the KB views: those read <see cref="VisibleTo"/>.
     /// </summary>
+    /// <remarks>
+    /// A public PDF is public as a file too: the KB views already show its chunks to everyone
+    /// (<see cref="IsVisibleTo"/>), and the owner of a private game may make its PDF public (<see cref="MayMakePublic"/>).
+    /// </remarks>
     /// <param name="pdf">The PDF's visibility, uploader and game.</param>
     /// <param name="requesterId">Who asks for the file; <see cref="Guid.Empty"/> is nobody, and uploaded nothing.</param>
     /// <param name="requesterIsAdmin">Whether they are an admin (or a superadmin).</param>
@@ -91,8 +95,20 @@ internal static class PdfVisibility
         ArgumentNullException.ThrowIfNull(pdf);
         return requesterIsAdmin
             || (requesterId != Guid.Empty && pdf.UploadedByUserId == requesterId)
-            || (IsOnCatalogGame(pdf.SharedGameId, pdf.PrivateGameId) && (pdf.IsPublic || requesterDeclaredOwnership));
+            || pdf.IsPublic
+            || (IsOnCatalogGame(pdf.SharedGameId, pdf.PrivateGameId) && requesterDeclaredOwnership);
     }
+
+    /// <summary>
+    /// #5281: whether a page of a PDF may become its catalog game's cover (<c>SharedGame.PdfCoverR2Key</c>). The catalog
+    /// cover is shown to everyone, above the BGG one, so it comes only from a PDF everyone may read: a public PDF of a
+    /// catalog game. A user's own upload, or a private game's PDF, keeps its page to itself.
+    /// </summary>
+    /// <param name="isPublic">The PDF's <c>IsPublic</c>.</param>
+    /// <param name="sharedGameId">The PDF's catalog game, if any.</param>
+    /// <param name="privateGameId">The PDF's private game, if any.</param>
+    public static bool MayBecomeTheCatalogCover(bool isPublic, Guid? sharedGameId, Guid? privateGameId) =>
+        isPublic && IsOnCatalogGame(sharedGameId, privateGameId);
 
     /// <summary>
     /// <see cref="MayReadTheFile"/> on one PDF, looking up the requester's declared ownership of its catalog game only

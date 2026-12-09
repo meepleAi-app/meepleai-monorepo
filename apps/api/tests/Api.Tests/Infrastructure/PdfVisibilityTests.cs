@@ -152,6 +152,7 @@ public sealed class PdfVisibilityTests
         /// <summary>A library entry's "private" PDF (#5290): both ids set, the private one wins.</summary>
         OnAPrivateGameOfACatalogGame,
         OfNoGame,
+        PublicOfNoGame,
     }
 
     /// <summary>Who asks for the file.</summary>
@@ -178,8 +179,8 @@ public sealed class PdfVisibilityTests
     [InlineData(FileKind.OnAPrivateGame, FileRequester.SomeoneElse, false)]
     [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.TheUploader, true)]
     [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.AnAdmin, true)]
-    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
-    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.SomeoneElse, false)]
+    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.ADeclaredOwnerOfTheGame, true)]
+    [InlineData(FileKind.PublicOnAPrivateGame, FileRequester.SomeoneElse, true)]
     [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.TheUploader, true)]
     [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.AnAdmin, true)]
     [InlineData(FileKind.OnAPrivateGameOfACatalogGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
@@ -188,11 +189,15 @@ public sealed class PdfVisibilityTests
     [InlineData(FileKind.OfNoGame, FileRequester.AnAdmin, true)]
     [InlineData(FileKind.OfNoGame, FileRequester.ADeclaredOwnerOfTheGame, false)]
     [InlineData(FileKind.OfNoGame, FileRequester.SomeoneElse, false)]
+    [InlineData(FileKind.PublicOfNoGame, FileRequester.TheUploader, true)]
+    [InlineData(FileKind.PublicOfNoGame, FileRequester.AnAdmin, true)]
+    [InlineData(FileKind.PublicOfNoGame, FileRequester.ADeclaredOwnerOfTheGame, true)]
+    [InlineData(FileKind.PublicOfNoGame, FileRequester.SomeoneElse, true)]
     public void TheFile_IsReadByWhomTheRuleSays(FileKind kind, FileRequester requester, bool expected)
     {
-        // #5281, decision of 2026-12-09 (ADR-101 §10): a public catalog PDF is anyone's; one that is not public is its
-        // uploader's, an admin's, and of whoever declared to own the catalog game; a private game's PDF is its
-        // uploader's and an admin's, public or not.
+        // #5281, decision of 2026-12-09 (ADR-101 §10): a public PDF is anyone's, whatever its game; one that is not
+        // public is its uploader's, an admin's, and — on a catalog game — of whoever declared to own that game. A public
+        // PDF of a private game used to stay its uploader's, while the KB views showed its chunks to everyone.
         var uploader = Guid.NewGuid();
         var file = FileOf(kind, uploader);
 
@@ -232,8 +237,40 @@ public sealed class PdfVisibilityTests
         FileKind.OnAPrivateGame => new(false, uploader, null, PrivateGame),
         FileKind.PublicOnAPrivateGame => new(true, uploader, null, PrivateGame),
         FileKind.OnAPrivateGameOfACatalogGame => new(false, uploader, Game, PrivateGame),
+        FileKind.PublicOfNoGame => new(true, uploader, null, null),
         _ => new(false, uploader, null, null),
     };
+
+    [Theory]
+    [InlineData(FileKind.PublicOnACatalogGame, true)]
+    [InlineData(FileKind.NotPublicOnACatalogGame, false)]
+    [InlineData(FileKind.OnAPrivateGame, false)]
+    [InlineData(FileKind.PublicOnAPrivateGame, false)]
+    [InlineData(FileKind.OnAPrivateGameOfACatalogGame, false)]
+    [InlineData(FileKind.OfNoGame, false)]
+    [InlineData(FileKind.PublicOfNoGame, false)]
+    public void TheCatalogCover_ComesOnlyFromAPublicPdfOfACatalogGame(FileKind kind, bool expected)
+    {
+        // #5281: the catalog cover is shown to everyone. A user's own upload on a catalog game became it.
+        var file = FileOf(kind, uploader: Guid.NewGuid());
+
+        PdfVisibility.MayBecomeTheCatalogCover(file.IsPublic, file.SharedGameId, file.PrivateGameId).Should().Be(expected);
+    }
+
+    [Fact]
+    public void APublicPdfOfACatalogGameShownAsTheCover_IsAFileEveryoneMayRead()
+    {
+        // The cover rule is narrower than the file rule: whatever becomes the catalog cover, everyone may read anyway.
+        foreach (var kind in Enum.GetValues<FileKind>())
+        {
+            var file = FileOf(kind, uploader: Guid.NewGuid());
+            if (PdfVisibility.MayBecomeTheCatalogCover(file.IsPublic, file.SharedGameId, file.PrivateGameId))
+            {
+                PdfVisibility.MayReadTheFile(file, Guid.NewGuid(), requesterIsAdmin: false, requesterDeclaredOwnership: false)
+                    .Should().BeTrue(kind.ToString());
+            }
+        }
+    }
 
     private static PdfDocumentEntity Pdf(bool isPublic, Guid uploadedBy) => new()
     {

@@ -47,7 +47,7 @@ internal sealed class GetPdfPageImageQueryHandler : IQueryHandler<GetPdfPageImag
             throw new NotFoundException($"PdfDocument {query.PdfDocumentId} not found");
 
         // #5281: any page of any PDF was rendered for any session. A page is the file's content: it follows the file
-        // rule — the uploader, an admin, anyone for a public catalog PDF, and whoever declared they own the game.
+        // rule — the uploader, an admin, anyone for a public PDF, and whoever declared they own the catalog game.
         if (query.RequesterUserId is { } requester
             && !await PdfVisibility.MayReadTheFileAsync(
                 _db,

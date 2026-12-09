@@ -122,7 +122,7 @@ internal static class SharedGameCatalogAdminEndpoints
             .RequireRateLimiting("SharedGamesAdmin")
             .WithName("SetPdfCoverFromPage")
             .WithSummary("Set the game's cover from a page of its PDF (Admin/Editor)")
-            .WithDescription("Renders the page of one of the game's PDFs, stores it in R2 and makes it the game's PDF cover. The PDF must be Ready: rendering writes the PDF row, which the processing still holds while it runs.")
+            .WithDescription("Renders the page of one of the game's PDFs, stores it in R2 and makes it the game's PDF cover. The PDF must be public (the cover is shown to everyone) and Ready: rendering writes the PDF row, which the processing still holds while it runs.")
             .Produces<SetPdfCoverFromPageResponse>()
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict)

@@ -2,6 +2,7 @@ using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -23,16 +24,20 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Commands.ProposeCove
 /// <c>MaterializePdfCoverCommand</c>, which makes the page the PDF's cover, and
 /// <c>PdfCoverGeneratedEvent</c> then copied it onto the game during the proposal. The PDF must be
 /// one of the game's documents: the same rule as <c>SetPdfCoverFromPageCommand</c>, the admin path.
+/// #5281: and the proposer must be able to read its file (ADR-101 §10). The render is a page of the file, and the
+/// proposer is later shown it; a private game's PDF is not one of the catalog game's documents.
 /// </remarks>
-/// <param name="UserId">The authenticated user proposing the cover.</param>
+/// <param name="UserId">The authenticated user proposing the cover: the session's, never one the client chose.</param>
 /// <param name="SharedGameId">The target SharedGame the cover is proposed for.</param>
 /// <param name="PdfDocumentId">The source PDF the cover page is extracted from.</param>
 /// <param name="PageNumber">1-based page number to render as the cover.</param>
+/// <param name="UserIsAdmin">Whether the proposer is an admin (or a superadmin), from the same session.</param>
 internal sealed record ProposeCoverChangeCommand(
     Guid UserId,
     Guid SharedGameId,
     Guid PdfDocumentId,
-    int PageNumber
+    int PageNumber,
+    bool UserIsAdmin
 ) : ICommand<Guid>;
 
 /// <summary>
@@ -80,11 +85,29 @@ internal sealed class ProposeCoverChangeCommandHandler : ICommandHandler<Propose
         var pdf = await _dbContext.PdfDocuments
             .AsNoTracking()
             .Where(p => p.Id == command.PdfDocumentId)
-            .Select(p => new { p.SharedGameId, p.PageCount })
+            .Select(p => new { p.SharedGameId, p.PrivateGameId, p.IsPublic, p.UploadedByUserId, p.PageCount })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("PdfDocument", command.PdfDocumentId.ToString());
 
-        if (pdf.SharedGameId != command.SharedGameId)
+        // #5281: the proposal renders a page of the file with no requester (PdfPageCoverRenderer is the server's own
+        // render) and later hands the proposer a link to it, so only who may read the file may propose (ADR-101 §10):
+        // the uploader, an admin, anyone for a public PDF, a declared owner of the catalog game. Checked first, so a
+        // proposer who may not read the PDF learns nothing more about it. Before, any session rendered any page of
+        // another user's private PDF.
+        var mayRead = await PdfVisibility.MayReadTheFileAsync(
+                _dbContext,
+                new PdfFileFacts(pdf.IsPublic, pdf.UploadedByUserId, pdf.SharedGameId, pdf.PrivateGameId),
+                command.UserId,
+                command.UserIsAdmin,
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!mayRead)
+        {
+            throw new AccessDeniedException($"Access denied to PDF {command.PdfDocumentId}");
+        }
+
+        // #5281: a private game's PDF is not one of the catalog game's documents, even when it also names it (#5290).
+        if (pdf.SharedGameId != command.SharedGameId || pdf.PrivateGameId is not null)
         {
             throw new ConflictException("The PDF is not one of this game's documents.");
         }

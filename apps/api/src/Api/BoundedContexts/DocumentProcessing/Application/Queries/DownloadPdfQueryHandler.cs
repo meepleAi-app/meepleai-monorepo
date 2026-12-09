@@ -65,9 +65,9 @@ internal class DownloadPdfQueryHandler : IQueryHandler<DownloadPdfQuery, PdfDown
         }
 
         // Step 2: Authorization check
-        // #5281: downloading the file is the rule of ADR-101 §10 — a public PDF of a catalog game is any user's; one
-        // that is not public is its uploader's, an admin's and of whoever declared to own the game; a private game's
-        // PDF is its uploader's and an admin's. Before, every PDF of a catalog game was anyone's, IsPublic ignored.
+        // #5281: downloading the file is the rule of ADR-101 §10 — a public PDF is any user's, whatever its game; one
+        // that is not public is its uploader's, an admin's and, on a catalog game, of whoever declared to own it. Before,
+        // every PDF of a catalog game was anyone's, IsPublic ignored.
         var mayRead = await PdfVisibility.MayReadTheFileAsync(
                 _dbContext,
                 new PdfFileFacts(pdf.IsPublic, pdf.UploadedByUserId, pdf.SharedGameId, pdf.PrivateGameId),

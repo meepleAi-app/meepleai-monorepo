@@ -105,9 +105,11 @@ public sealed class PdfCoverPropagationIntegrationTests : IAsyncLifetime
         _dbContext.SharedGames.Add(sg);
         await _dbContext.SaveChangesAsync();
 
+        // #5281: a public PDF of the catalog game, as a staff upload is born: only such a PDF becomes the game's cover.
         var pdf = CreatePdfDocument(Guid.NewGuid(), sg.Id, userId,
             coverGenerationStatus: "Pending",
-            coverR2Key: null);
+            coverR2Key: null,
+            isPublic: true);
         _dbContext.PdfDocuments.Add(pdf);
         await _dbContext.SaveChangesAsync();
         _dbContext.ChangeTracker.Clear();
@@ -131,6 +133,49 @@ public sealed class PdfCoverPropagationIntegrationTests : IAsyncLifetime
         // Assert — handler must have populated shared_games.pdf_cover_r2_key
         var refreshed = await _dbContext.SharedGames.AsNoTracking().SingleAsync(x => x.Id == sg.Id);
         refreshed.PdfCoverR2Key.Should().Be("pdf-cover-integration");
+    }
+
+    /// <summary>
+    /// #5281: the pipeline and <c>BackfillPdfCoversJob</c> raise the event for every PDF, a user's own upload on a
+    /// catalog game too, and the handler made its page the catalog cover, shown to everyone. The PDF keeps its cover;
+    /// the game does not take it.
+    /// </summary>
+    [Fact]
+    public async Task PdfCoverGeneratedEvent_OfAPdfThatIsNotPublic_DoesNotBecomeTheGamesCover()
+    {
+        var userId = Guid.NewGuid();
+        _dbContext.Users.Add(CreateUser(userId));
+        await _dbContext.SaveChangesAsync();
+
+        var sg = CreateSharedGame(Guid.NewGuid(), userId, pdfCoverR2Key: "the-public-cover");
+        _dbContext.SharedGames.Add(sg);
+        await _dbContext.SaveChangesAsync();
+
+        var pdf = CreatePdfDocument(Guid.NewGuid(), sg.Id, userId,
+            coverGenerationStatus: "Pending",
+            coverR2Key: null,
+            isPublic: false);
+        _dbContext.PdfDocuments.Add(pdf);
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+
+        // Tracked explicitly: the context defaults to NoTracking (#3866), and the PDF row is asserted below.
+        var trackedPdf = await _dbContext.PdfDocuments.AsTracking().SingleAsync(p => p.Id == pdf.Id);
+        trackedPdf.CoverR2Key = "a-users-own-page";
+        trackedPdf.CoverGenerationStatus = "Generated";
+        trackedPdf.CoverPageIndex = 0;
+        _eventCollector.Collect(new PdfCoverGeneratedEvent(
+            pdfDocumentId: pdf.Id,
+            sharedGameId: sg.Id,
+            coverR2Key: "a-users-own-page",
+            coverPageIndex: 0));
+
+        await _dbContext.SaveChangesAsync();
+
+        var refreshed = await _dbContext.SharedGames.AsNoTracking().SingleAsync(x => x.Id == sg.Id);
+        refreshed.PdfCoverR2Key.Should().Be("the-public-cover");
+        var pdfRow = await _dbContext.PdfDocuments.AsNoTracking().SingleAsync(x => x.Id == pdf.Id);
+        pdfRow.CoverR2Key.Should().Be("a-users-own-page", "the PDF keeps its own cover");
     }
 
     [Fact]
@@ -196,10 +241,12 @@ public sealed class PdfCoverPropagationIntegrationTests : IAsyncLifetime
         Guid sharedGameId,
         Guid uploadedByUserId,
         string coverGenerationStatus,
-        string? coverR2Key) => new()
+        string? coverR2Key,
+        bool isPublic) => new()
         {
             Id = pdfId,
             SharedGameId = sharedGameId,
+            IsPublic = isPublic,
             UploadedByUserId = uploadedByUserId,
             FileName = $"test-{pdfId:N}.pdf",
             FilePath = $"/test/{pdfId:N}.pdf",

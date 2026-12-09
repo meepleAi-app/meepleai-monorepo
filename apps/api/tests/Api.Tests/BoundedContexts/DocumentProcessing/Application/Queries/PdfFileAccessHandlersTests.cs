@@ -18,8 +18,9 @@ namespace Api.Tests.BoundedContexts.DocumentProcessing.Application.Queries;
 
 /// <summary>
 /// #5281, decision of 2026-12-09 (ADR-101 §10): downloading a PDF, or reading its text, is a permission of its own. A
-/// public PDF of a catalog game is any user's; one that is not public is its uploader's, an admin's, and of whoever
-/// declared to own that catalog game; a private game's PDF is its uploader's and an admin's. The four endpoints that
+/// public PDF is any user's, whatever its game; one that is not public is its uploader's, an admin's, and — on a catalog
+/// game — of whoever declared to own that game; a private game's PDF that is not public is its uploader's and an
+/// admin's. The four endpoints that
 /// hand out the file or its text treated every PDF with a catalog game as anyone's, <c>IsPublic</c> ignored. Every row
 /// of the rule goes through each of them, with the ownership read from the library as in production.
 /// </summary>
@@ -93,8 +94,9 @@ public sealed class PdfFileAccessHandlersTests : IDisposable
         (Kind.OnAPrivateGame, Requester.SomeoneElse, false),
         (Kind.PublicOnAPrivateGame, Requester.TheUploader, true),
         (Kind.PublicOnAPrivateGame, Requester.AnAdmin, true),
-        (Kind.PublicOnAPrivateGame, Requester.ADeclaredOwnerOfTheCatalogGame, false),
-        (Kind.PublicOnAPrivateGame, Requester.SomeoneElse, false),
+        // A public PDF is public as a file too: the KB views show its chunks to everyone.
+        (Kind.PublicOnAPrivateGame, Requester.ADeclaredOwnerOfTheCatalogGame, true),
+        (Kind.PublicOnAPrivateGame, Requester.SomeoneElse, true),
     ];
 
     public static TheoryData<FileEndpoint, Kind, Requester, bool> EveryEndpointOnEveryRow()

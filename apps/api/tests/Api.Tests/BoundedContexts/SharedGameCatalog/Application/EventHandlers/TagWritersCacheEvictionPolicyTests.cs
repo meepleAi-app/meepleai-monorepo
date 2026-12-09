@@ -94,14 +94,28 @@ public sealed class TagWritersCacheEvictionPolicyTests
         game.SetPdfCoverR2Key("old-key");
         var repository = new Mock<ISharedGameRepository>();
         repository.Setup(r => r.GetByIdAsync(sharedGameId, It.IsAny<CancellationToken>())).ReturnsAsync(game);
+        // #5281: only a public PDF of the catalog game becomes its cover.
+        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
+        var pdfId = Guid.NewGuid();
+        db.PdfDocuments.Add(new Api.Infrastructure.Entities.PdfDocumentEntity
+        {
+            Id = pdfId,
+            SharedGameId = sharedGameId,
+            IsPublic = true,
+            FileName = "rules.pdf",
+            FilePath = $"/uploads/{pdfId:N}_rules.pdf",
+            UploadedByUserId = Guid.NewGuid(),
+            ProcessingState = "Ready",
+        });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         var policy = GivingUpRetryPolicy.Always();
         var logger = new RecordingLogger<PdfCoverGeneratedEventHandler>();
         var handler = new PdfCoverGeneratedEventHandler(
-            repository.Object, Mock.Of<IUnitOfWork>(), Mock.Of<IHybridCacheService>(), policy, logger);
+            db, repository.Object, Mock.Of<IUnitOfWork>(), Mock.Of<IHybridCacheService>(), policy, logger);
         using var caller = new CancellationTokenSource();
 
         var act = () => handler.Handle(
-            new PdfCoverGeneratedEvent(Guid.NewGuid(), sharedGameId, "new-key", 0), caller.Token);
+            new PdfCoverGeneratedEvent(pdfId, sharedGameId, "new-key", 0), caller.Token);
 
         await act.Should().NotThrowAsync();
         policy.Operations.Should().Equal("shared-games.list", "shared-games.detail");

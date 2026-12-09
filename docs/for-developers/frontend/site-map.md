@@ -2641,8 +2641,7 @@ _Route-group: `(authenticated)` · 10 pagine_
   - `/knowledge-base/global` -> overlay KbEditorDesktopLazy (presenza `?edit=1` + doc owned, `editTargetDto != null`)
   - `/knowledge-base/global` -> `/library` (DrawerShell onEmptyCta; SOLO dal drawer Ask quando libreria vuota — la home NON naviga)
 - **`/gamebook`**
-  - `/gamebook` -> `/gamebook/upload` (GamebookHero CTA / EmptyGamebooks onAddManualClick; loading/error/empty/default, NON isHardLimit)
-  - `/gamebook` -> modal CheckoutModal (Hero CTA rebind / QuotaWidget onUpgradeClick / SoftWarningCredits onUpgrade; `isHardLimit` o upgrade — `initialStep=1` se hard, altrimenti 2)
+  - `/gamebook` -> `/gamebook/upload` (GamebookHero CTA / EmptyGamebooks onAddManualClick; in ogni cella, anche quota-hard — #5278)
   - `/gamebook` -> `/library/[gameId]/play` (GamebookCard onClick; solo `status==='ready'`, usa `gameId` — `/gamebook/[id]` mai implementato #865)
 - **`/gamebook/upload`**
   - `/gamebook/upload` -> `?step=2&gameId=<id>` (handleGameSelect; selezione gioco Step 1)
@@ -2701,10 +2700,8 @@ _Route-group: `(authenticated)` · 10 pagine_
 - Cell error — GamebookHero (KPI 0) + blocco `role=alert` + bottone Riprova (`handleRetry` → refetch entrambe le query). `apps/web/src/app/(authenticated)/gamebook/_components/GamebookIndexView.tsx`
 - Cell empty — GamebookHero (KPI 0) + QuotaWidget(default) + EmptyGamebooks (cta → upload). `apps/web/src/app/(authenticated)/gamebook/_components/GamebookIndexView.tsx`
 - Cells default/quota-soft/quota-hard — GamebookHero (KPI reali da `kpiCounts`) + QuotaWidget(hard/soft/default) + griglia GamebookCard. `apps/web/src/app/(authenticated)/gamebook/_components/GamebookIndexView.tsx`
-- GamebookHero CTA add-manual — `onAddManualClick = handleUpgradeClick` quando `isHardLimit` (quota-hard); altrimenti `handleAddManualClick` (→ `/gamebook/upload`). `apps/web/src/components/features/gamebook/`
+- GamebookHero CTA add-manual — sempre `handleAddManualClick` (→ `/gamebook/upload`), anche a quota piena: la quota non blocca (#5278). `apps/web/src/components/features/gamebook/`
 - QuotaWidget variant — 'hard' se quota-hard, 'soft' se quota-soft, altrimenti 'default'. `apps/web/src/components/features/gamebook/`
-- SoftWarningCredits — mostrato solo se `showSoftWarning` (useSoftWarningDismissal su used/total); `sm:hidden` toast-mobile / `hidden sm:block` modal-desktop. `apps/web/src/components/features/gamebook/`
-- CheckoutModal — open quando `checkoutOpen`; `initialStep=1` se hard (`fsmQuota.used>=total`) altrimenti 2. Visual-only, no Stripe reale (`onPurchaseSuccess` no-op). `apps/web/src/components/features/gamebook/`
 - GamebookCard click — `handleGamebookClick` naviga solo se `status==='ready'`; card indexing/error non naviga. `apps/web/src/components/features/gamebook/`
 - fixture override (`?fixture=`) — gated da `STATE_OVERRIDE_ENABLED` (dev/E2E): loading/error/empty/default/quota-soft/quota-hard forzano la cell; loading/error short-circuit upstream. `apps/web/src/app/(authenticated)/gamebook/_components/GamebookIndexView.tsx`
 
@@ -2765,10 +2762,9 @@ _Route-group: `(authenticated)` · 10 pagine_
 | KbEditorDesktop | `apps/web/src/components/features/kb-globale/KbEditorDesktop.tsx` | Editor metadati doc (lazy, owned-only) |
 | useKbAskStream | `apps/web/src/hooks/useKbAskStream.ts` | FSM 5-stati streaming Ask con citazioni |
 | useUserKbDocs / useGlobalKbSearch / useKbDocDetail / useKbChunkDetail | `apps/web/src/hooks/queries/` | Docs owned / ricerca globale / envelope doc detail (ready\|locked) / risoluzione chunk→pagina |
-| GamebookIndexView | `apps/web/src/app/(authenticated)/gamebook/_components/GamebookIndexView.tsx` | Orchestrator index: FSM 6-cell, `?fixture` SSOT, i18n ICU, checkout/soft-warning, kpiCounts |
-| GamebookHero / GamebookCard / QuotaWidget / EmptyGamebooks / SoftWarningCredits / CheckoutModal | `apps/web/src/components/features/gamebook/` | Hero KPI+CTA / card manuale (status/progress/chip) / widget quota / empty / avviso soft / modal checkout visual-only |
-| useGamebooks / useQuotaInfo | `apps/web/src/hooks/queries/useGamebooks.ts` | Query gamebook+quota (v1 STUB fixture — backend non esposto) |
-| useSoftWarningDismissal | `apps/web/src/lib/gamebook/hooks/useSoftWarningDismissal.ts` | Dismissal soft-warning quota |
+| GamebookIndexView | `apps/web/src/app/(authenticated)/gamebook/_components/GamebookIndexView.tsx` | Orchestrator index: FSM 6-cell, `?fixture` SSOT, i18n ICU, kpiCounts |
+| GamebookHero / GamebookCard / QuotaWidget / EmptyGamebooks | `apps/web/src/components/features/gamebook/` | Hero KPI+CTA / card manuale (status/progress/chip) / widget quota (nessun acquisto, #5278) / empty |
+| useGamebooks / useQuotaInfo | `apps/web/src/hooks/queries/useGamebooks.ts` | Query gamebook (`GET /api/v1/gamebooks`) + quota (`GET /api/v1/users/me/quota`, #2750) |
 | GamebookUploadView | `apps/web/src/app/(authenticated)/gamebook/upload/_components/GamebookUploadView.tsx` | Orchestrator wizard upload: 14-cell FSM, URL SSOT (step/gameId/batchId/tab/q/fixture), camera+upload+polling+offline-budget+cancel |
 | StepIndicator / GameSearchBar / CameraViewfinder / PageThumb / NoResultsPanel / OfflineBanner / CancelModal | `apps/web/src/components/features/gamebook/` | Indicatore 3-step / ricerca giochi / mirino camera / thumbnail pagina / no-results+ActionCard / banner offline / modal annulla |
 | useBggSearch / usePhotoBatchUpload / usePhotoBatchStatus | `apps/web/src/hooks/queries/` + `apps/web/src/lib/gamebook/hooks/` | Ricerca BGG (admin) / mutation upload batch / polling stato batch |

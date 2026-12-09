@@ -84,7 +84,7 @@ export interface DeriveStateInput {
 /**
  * Soft-warning threshold for quota. When `used / total >= QUOTA_SOFT_RATIO`
  * (and < 1.0), the FSM emits the `quota-soft` cell which renders the
- * QuotaWidget in warning state and surfaces the upgrade CTA.
+ * QuotaWidget in warning state (no upgrade CTA: there is nothing to buy, #5278).
  */
 export const QUOTA_SOFT_RATIO = 0.9;
 

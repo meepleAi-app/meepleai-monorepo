@@ -5,17 +5,17 @@
  *   - data-slot + data-variant
  *   - title + counter render
  *   - progress bar fill width per variant
- *   - default variant: no banner, no upgrade CTA
- *   - soft variant: warning banner + upgrade CTA visible
- *   - hard variant: blocking banner with role="alert" + upgrade CTA
- *   - upgrade CTA fires onUpgradeClick
+ *   - default variant: no banner
+ *   - soft variant: warning banner
+ *   - hard variant: quota-reached banner, not a role="alert" (#5278: it blocks nothing)
+ *   - no variant renders an upgrade CTA (#5278: there is nothing to buy)
  *   - role="status" on container
  *   - reset date label render
  *   - zero-total guard (defensive)
  */
 
-import { render, screen, fireEvent } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 
 import { QuotaWidget } from '../QuotaWidget';
 import type { QuotaWidgetProps } from '../QuotaWidget';
@@ -27,8 +27,7 @@ const LABELS: QuotaWidgetProps['labels'] = {
   usedLabel: '12 / 50',
   resetIn: 'Resetta il 1 giugno',
   softWarning: 'Stai per esaurire la quota mensile',
-  hardLimit: 'Quota raggiunta — acquista crediti',
-  upgrade: 'Acquista crediti',
+  hardLimit: 'Hai raggiunto la quota di questo mese. Per ora puoi continuare a tradurre.',
 };
 
 const QUOTA_DEFAULT: QuotaInfo = {
@@ -110,52 +109,36 @@ describe('QuotaWidget', () => {
     expect(fill.style.width).toBe('100%');
   });
 
-  it('default variant: no warning banner, no upgrade CTA', () => {
+  it('default variant: no warning banner', () => {
     render(<QuotaWidget quota={QUOTA_DEFAULT} variant="default" labels={LABELS} />);
     expect(document.querySelector('[data-slot="quota-widget-soft-banner"]')).toBeNull();
     expect(document.querySelector('[data-slot="quota-widget-hard-banner"]')).toBeNull();
-    expect(document.querySelector('[data-slot="quota-widget-upgrade-cta"]')).toBeNull();
   });
 
-  it('soft variant: renders warning banner + upgrade CTA when handler provided', () => {
-    render(
-      <QuotaWidget quota={QUOTA_SOFT} variant="soft" labels={LABELS} onUpgradeClick={vi.fn()} />
-    );
+  it('soft variant: renders the warning banner', () => {
+    render(<QuotaWidget quota={QUOTA_SOFT} variant="soft" labels={LABELS} />);
     expect(document.querySelector('[data-slot="quota-widget-soft-banner"]')).not.toBeNull();
     expect(screen.getByText('Stai per esaurire la quota mensile')).toBeTruthy();
-    expect(document.querySelector('[data-slot="quota-widget-upgrade-cta"]')).not.toBeNull();
-    expect(screen.getByText('Acquista crediti')).toBeTruthy();
   });
 
-  it('hard variant: renders blocking banner with role="alert" + upgrade CTA', () => {
-    render(
-      <QuotaWidget quota={QUOTA_HARD} variant="hard" labels={LABELS} onUpgradeClick={vi.fn()} />
-    );
+  it('hard variant: renders the quota-reached banner, which informs and does not alert', () => {
+    render(<QuotaWidget quota={QUOTA_HARD} variant="hard" labels={LABELS} />);
     const banner = document.querySelector('[data-slot="quota-widget-hard-banner"]');
     expect(banner).not.toBeNull();
-    expect(banner!.getAttribute('role')).toBe('alert');
-    expect(screen.getByText('Quota raggiunta — acquista crediti')).toBeTruthy();
-    expect(document.querySelector('[data-slot="quota-widget-upgrade-cta"]')).not.toBeNull();
+    expect(banner).not.toHaveAttribute('role', 'alert');
+    expect(
+      screen.getByText('Hai raggiunto la quota di questo mese. Per ora puoi continuare a tradurre.')
+    ).toBeTruthy();
   });
 
-  it('upgrade CTA fires onUpgradeClick when clicked', () => {
-    const onUpgradeClick = vi.fn();
-    render(
-      <QuotaWidget
-        quota={QUOTA_SOFT}
-        variant="soft"
-        labels={LABELS}
-        onUpgradeClick={onUpgradeClick}
-      />
-    );
-    fireEvent.click(document.querySelector('[data-slot="quota-widget-upgrade-cta"]')!);
-    expect(onUpgradeClick).toHaveBeenCalledOnce();
-  });
-
-  it('upgrade CTA hidden if onUpgradeClick is undefined', () => {
-    render(<QuotaWidget quota={QUOTA_SOFT} variant="soft" labels={LABELS} />);
-    expect(document.querySelector('[data-slot="quota-widget-upgrade-cta"]')).toBeNull();
-  });
+  it.each(['default', 'soft', 'hard'] as const)(
+    '%s variant: renders no upgrade action and no button at all (#5278)',
+    variant => {
+      render(<QuotaWidget quota={QUOTA_HARD} variant={variant} labels={LABELS} />);
+      expect(document.querySelector('[data-slot="quota-widget-upgrade-cta"]')).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
+    }
+  );
 
   it('zero-total quota guards against NaN width', () => {
     const ZERO_TOTAL: QuotaInfo = {

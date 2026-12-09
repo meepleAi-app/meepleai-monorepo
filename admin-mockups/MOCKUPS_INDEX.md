@@ -148,9 +148,10 @@
 
 _The `sp6-libro-game-*` family was retired by #2152 (#2025 cleanup completion).
 Canonical equivalents live under `librogame-runthrough-*` (Aaron Iter 1 cluster
-below). Only `librogame-runthrough-quota-credits.html` (checkout/quota overlay,
-`CheckoutModal.tsx` + `QuotaWidget`/`SoftWarningCredits`, issue #953) actually
-renders inside `/gamebook`. `librogame-runthrough-library-search.html` maps to
+below). `librogame-runthrough-quota-credits.html` (checkout/quota overlay, issue
+#953) used to render inside `/gamebook` through `CheckoutModal`/`SoftWarningCredits`:
+#5278 removed both, because the checkout simulated a purchase that does not exist.
+Only `QuotaWidget` remains, without an upgrade action. `librogame-runthrough-library-search.html` maps to
 `/library` instead — do NOT use it for `/gamebook`. The historic `/gamebook`
 index page-mock (`sp6-libro-game-index.jsx`) was deleted and never replaced:
 the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
@@ -177,7 +178,7 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 | `librogame-runthrough-error-states.html` | component-mock | Trasversale: chat (N1/N2) · translate (N3) · encounter — stream-timeout / OCR-fail / LLM-503 / segmentation-fail (PR #1056) |
 | `librogame-runthrough-glossary-editor.html` | component-mock | `GlossaryEditorModal.tsx` (issue #952) — designed to float over `TranslateViewer` on `/library/[gameId]/play/[campaignId]/translate`; component built but NOT mounted in any live route (only imported by its own story/tests). NOT the mockup for `.../encounter` — that route renders `EncounterCheatsheetView` + the read-only `GlossaryLookupModal`, which has no mockup coverage (gap). |
 | `librogame-runthrough-library-search.html` | component-mock | In-library game search overlay for `/library` (own header states "Route: /library"). NOT `/gamebook` — `GamebookIndexView.tsx` uses no such search / `MeepleCard`-grid pattern. |
-| `librogame-runthrough-quota-credits.html` | component-mock | Quota/credits + checkout overlay, shipped inside `/gamebook` (`GamebookIndexView.tsx` → `QuotaWidget`/`SoftWarningCredits`/`CheckoutModal.tsx`, SP6 Iter 1.B #953). File header's claimed migration to `/library/.../play` + `/account/checkout/success` (#871) was never built — no `/account` or `/checkout` route exists; treat that comment as stale. |
+| `librogame-runthrough-quota-credits.html` | component-mock | Quota/credits + checkout overlay. Shipped inside `/gamebook` by SP6 Iter 1.B (#953) and **removed by #5278**: the checkout simulated a purchase (no payments, no credits in the API) and the quota blocks nothing. `forward-refactor-obsolete`; kept as a reference for a real payment flow. Only `QuotaWidget` remains, without an upgrade action. |
 
 ## Summary
 

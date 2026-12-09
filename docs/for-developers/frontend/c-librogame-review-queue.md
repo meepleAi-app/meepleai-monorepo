@@ -21,7 +21,7 @@ La story renderizza il **componente reale**; lo stato del mockup corrisponde al 
 | `librogame-runthrough-library-search` | `gamebook/_components/GamebookIndexView.stories.tsx` | 6 | ⚠️ Il mockup HTML ritrae il hub `/library`; la story copre la FSM `/gamebook` (6 celle) come entry-point del persona flow. Vedi JSDoc story |
 | `librogame-runthrough-setup-wizard` | `CampaignSetupDrawer.stories.tsx` | 4 | 3 step + validation-err, via test-seam `initialStep`/`initialTitle` |
 | `librogame-runthrough-encounter-cheatsheet` | `EncounterCheatsheetView.stories.tsx` | 4 | Puro props-driven (`status`): idle/parsing/rendered/error |
-| `librogame-runthrough-quota-credits` | `CheckoutModal.stories.tsx` | 7 | 4 step checkout (test-seam) + step3 loading/failed + soft-warning (`SoftWarningCredits`) |
+| `librogame-runthrough-quota-credits` | — | — | Storia rimossa da #5278 insieme a `CheckoutModal` e `SoftWarningCredits`: il checkout simulava un acquisto che non esiste |
 
 ---
 

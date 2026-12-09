@@ -159,20 +159,35 @@ internal sealed class SeedBadswormPersonaCommandHandler : ICommandHandler<SeedBa
     /// <c>vector_document</c> (a mock never had one: if a row has an index, it is not one of these)
     /// and that no shared-game document points to (that foreign key does not cascade).
     /// </summary>
+    /// <remarks>
+    /// A failure here is logged and does not stop the library seed: the two are independent, and the caller
+    /// (<c>CatalogSeedLayer</c>) would only log it and skip the library too. The catalog flag
+    /// <c>has_knowledge_base</c> that a deleted Ready mock may have raised is not reset here: the drift audit
+    /// recomputes it from the source in both directions (#5280, second PR).
+    /// </remarks>
     private async Task DeleteMockPdfsAsync(CancellationToken cancellationToken)
     {
-        var deleted = await _db.PdfDocuments
-            .Where(p => p.FilePath.StartsWith(PdfDocumentEntity.DemoMockFilePathPrefix)
-                && !_db.VectorDocuments.Any(v => v.PdfDocumentId == p.Id)
-                && !_db.SharedGameDocuments.Any(d => d.PdfDocumentId == p.Id))
-            .ExecuteDeleteAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        if (deleted > 0)
+        try
         {
-            _logger.LogInformation(
-                "Badsworm persona seed: deleted {Count} mock pdf documents left by earlier runs (#5280)",
-                deleted);
+            var deleted = await _db.PdfDocuments
+                .Where(p => p.FilePath.StartsWith(PdfDocumentEntity.DemoMockFilePathPrefix)
+                    && !_db.VectorDocuments.Any(v => v.PdfDocumentId == p.Id)
+                    && !_db.SharedGameDocuments.Any(d => d.PdfDocumentId == p.Id))
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (deleted > 0)
+            {
+                _logger.LogInformation(
+                    "Badsworm persona seed: deleted {Count} mock pdf documents left by earlier runs (#5280)",
+                    deleted);
+            }
+        }
+#pragma warning disable CA1031 // Do not catch general exception types
+        catch (Exception ex) when (ex is not OperationCanceledException)
+#pragma warning restore CA1031
+        {
+            _logger.LogWarning(ex, "Badsworm persona seed: could not delete the mock pdf documents — seeding the library anyway");
         }
     }
 }

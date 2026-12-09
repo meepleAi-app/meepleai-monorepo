@@ -121,6 +121,66 @@ public sealed class SeedBadswormPersonaMockPdfsIntegrationTests(PersonaSeedHostF
             .Should().BeFalse();
     }
 
+    [Fact]
+    public async Task TheCleanup_LeavesAMockThatASharedGameDocumentPointsTo_AndStillSeedsTheLibrary()
+    {
+        // shared_game_documents → pdf_documents does not cascade: deleting such a row would fail the DELETE, and
+        // without the guard the whole seed would stop before the library.
+        var userId = await SeedBadswormAsync();
+        var gameId = await SeedGameAsync("7 Wonders");
+        var linked = await SeedPdfAsync(userId, gameId, $"{PdfDocumentEntity.DemoMockFilePathPrefix}badsworm/7-wonders/rulebook.pdf", "Ready");
+        // Deleted in the same statement as the linked one would be: if the guard went, the DELETE would fail as a
+        // whole and this one would stay too.
+        var unlinked = await SeedPdfAsync(userId, gameId, $"{PdfDocumentEntity.DemoMockFilePathPrefix}badsworm/catan/rulebook.pdf", "Embedding");
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            db.SharedGameDocuments.Add(new Api.Infrastructure.Entities.SharedGameCatalog.SharedGameDocumentEntity
+            {
+                Id = Guid.NewGuid(),
+                SharedGameId = gameId,
+                PdfDocumentId = linked,
+                DocumentType = 0,
+                Version = "1.0",
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = userId,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await RunSeedAsync();
+
+        using var check = Factory.Services.CreateScope();
+        var checkDb = check.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        (await checkDb.PdfDocuments.AnyAsync(p => p.Id == linked, Ct)).Should().BeTrue();
+        (await checkDb.PdfDocuments.AnyAsync(p => p.Id == unlinked, Ct)).Should().BeFalse();
+        (await checkDb.UserLibraryEntries.AnyAsync(e => e.UserId == userId && e.SharedGameId == gameId, Ct)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task TheCleanup_RunsEvenWithoutTheBadswormUser()
+    {
+        // Where the persona was never created, the rows of an earlier seed still go.
+        var someone = await SeedUserAsync();
+        var gameId = await SeedGameAsync("Spirit Island");
+        var mock = await SeedPdfAsync(someone, gameId, $"{PdfDocumentEntity.DemoMockFilePathPrefix}badsworm/spirit-island/rulebook.pdf", "Pending");
+
+        await RunSeedAsync();
+
+        using var check = Factory.Services.CreateScope();
+        (await check.ServiceProvider.GetRequiredService<MeepleAiDbContext>().PdfDocuments.AnyAsync(p => p.Id == mock, Ct))
+            .Should().BeFalse();
+    }
+
+    private async Task<Guid> SeedUserAsync()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var (userId, _) = await TestSessionHelper.CreateUserSessionAsync(
+            scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>(), cancellationToken: Ct);
+        return userId;
+    }
+
     private async Task RunSeedAsync()
     {
         using var scope = Factory.Services.CreateScope();

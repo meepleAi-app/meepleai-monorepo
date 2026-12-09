@@ -89,8 +89,8 @@ internal sealed class CatalogSeedLayer : ISeedLayer
             context.Logger.LogError(ex, "[Catalog] ReattemptStalePendingPdfsSeeder failed — continuing");
         }
 
-        // Badsworm dogfood persona: 10 library entries (incl. Nanolith) + mock KB
-        // documents for dashboard validation. Runs after CatalogSeeder so the
+        // Badsworm dogfood persona: 10 library entries (incl. Nanolith); since #5280 no mock KB
+        // documents, and the ones earlier runs left are deleted. Runs after CatalogSeeder so the
         // SharedGames it references are guaranteed to exist. Idempotent.
         try
         {

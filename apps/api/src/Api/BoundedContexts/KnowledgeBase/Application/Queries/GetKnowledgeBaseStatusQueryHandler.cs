@@ -1,11 +1,15 @@
 using System.Text.Json;
+using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
+using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -16,6 +20,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// to the EmbeddingStatus enum expected by the frontend RAG readiness indicator.
 /// Issue #4065: RAG readiness polling
 /// Issue #3664: Private game PDF support — when IsPrivateGame=true, filters by PrivateGameId.
+/// #5280: also how many PDFs the caller's answers can read (<c>IndexedDocumentCount</c>) and whether a question would
+/// be refused now (<c>ReadinessErrorCode</c>). The chat panel polled the most recent PDF's state every 2 s until it was
+/// Completed or Failed, so a PDF that stays in between (the demo seed's rows) kept it polling for as long as it was open.
 /// </summary>
 internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBaseStatusQuery, KnowledgeBaseStatusDto?>
 {
@@ -115,14 +122,16 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
 
             if (pdf is null)
             {
-                // No PDFs yet for this game — return Pending
+                // No PDFs yet for this game — return Pending. Nothing is in progress, so a client stops polling.
                 return new KnowledgeBaseStatusDto(
                     Status: "Pending",
                     Progress: 0,
                     TotalChunks: 0,
                     ProcessedChunks: 0,
                     ErrorMessage: null,
-                    GameName: gameName);
+                    GameName: gameName,
+                    IndexedDocumentCount: 0,
+                    ReadinessErrorCode: null);
             }
 
             // Issue #2243 (epic #2242) Block D: fetch the actual ChunkCount for the most-recent
@@ -139,13 +148,41 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
             var (status, progress, totalChunks, processedChunks, errorMessage) =
                 MapProcessingState(pdf.ProcessingState, pdf.ProcessingProgressJson, pdf.ProcessingError, indexedChunkCount);
 
+            // #5280: what the caller's answers read — the answers' viewer is the caller, no admin override (ADR-101).
+            var viewer = PdfViewer.Of(query.RequestingUserId);
+            var indexed = KbIndex.IndexedPdfIds(_dbContext);
+            var indexedDocumentCount = await _dbContext.PdfDocuments
+                .AsNoTracking()
+                .Where(p => isPrivateGame
+                    ? p.PrivateGameId == query.GameId
+                    : p.SharedGameId == query.GameId && p.PrivateGameId == null)
+                .Where(PdfVisibility.VisibleTo(viewer))
+                .CountAsync(p => indexed.Contains(p.Id), cancellationToken)
+                .ConfigureAwait(false);
+
+            // #5280: the rule that refuses or flags a question (AnswerPipeline, AskQuestionQueryHandler), on the PDFs
+            // FindPdfsOfGameAfterAccessCheckAsync gives them: the game's, by SharedGameId, or by PrivateGameId for a private
+            // game (the ids do not overlap). Only the three columns the rule reads: the panel polls this every 2 s while
+            // something is in progress, and a whole row carries the extracted text (review of #5280).
+            var documents = (await _dbContext.PdfDocuments
+                    .AsNoTracking()
+                    .Where(p => p.SharedGameId == query.GameId || p.PrivateGameId == query.GameId)
+                    .Select(p => new { p.IsPublic, p.UploadedByUserId, p.ProcessingState })
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false))
+                .Select(p => new PdfReadinessFacts(p.IsPublic, p.UploadedByUserId, ParseState(p.ProcessingState)))
+                .ToList();
+            var readiness = DocumentReadiness.OfFacts(documents, viewer);
+
             return new KnowledgeBaseStatusDto(
                 Status: status,
                 Progress: progress,
                 TotalChunks: totalChunks,
                 ProcessedChunks: processedChunks,
                 ErrorMessage: errorMessage,
-                GameName: gameName);
+                GameName: gameName,
+                IndexedDocumentCount: indexedDocumentCount,
+                ReadinessErrorCode: readiness.ErrorCode);
         }
 #pragma warning disable CA1031
         catch (Exception ex)
@@ -155,6 +192,15 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
         }
 #pragma warning restore CA1031
     }
+
+    /// <summary>
+    /// The stored state as the domain reads it (<c>PdfDocumentRepository</c>); a value it does not know counts as still
+    /// in progress, which keeps a client waiting rather than telling it the game is ready.
+    /// </summary>
+    private static PdfProcessingState ParseState(string? state) =>
+        !string.IsNullOrWhiteSpace(state) && Enum.TryParse<PdfProcessingState>(state, ignoreCase: true, out var parsed)
+            ? parsed
+            : PdfProcessingState.Pending;
 
     /// <summary>
     /// Maps the 7-state ProcessingState field to the 6-state EmbeddingStatus enum

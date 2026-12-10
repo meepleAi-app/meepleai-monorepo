@@ -1,3 +1,5 @@
+using Api.SharedKernel.Domain.Covers;
+
 namespace Api.BoundedContexts.UserLibrary.Application.DTOs;
 
 /// <summary>
@@ -22,6 +24,7 @@ namespace Api.BoundedContexts.UserLibrary.Application.DTOs;
 /// <param name="UpdatedAt">When the private game was last updated</param>
 /// <param name="BggSyncedAt">When BGG data was last synced (BGG-sourced games only)</param>
 /// <param name="CanProposeToCatalog">Whether this game can be proposed to the shared catalog</param>
+/// <param name="Tint">#5305: la tinta del gioco; per un gioco privato, senza copertina, sempre Terracotta</param>
 internal record PrivateGameDto(
     Guid Id,
     Guid OwnerId,
@@ -40,5 +43,8 @@ internal record PrivateGameDto(
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     DateTime? BggSyncedAt,
-    bool CanProposeToCatalog
+    bool CanProposeToCatalog,
+    // #5305 (tappa 1 di #5297): un gioco privato non ha una copertina sua (nessun codice la scrive), e
+    // senza copertina la tinta è Terracotta, la tinta della casa. Il client riceve solo il nome.
+    GameTint Tint = GameTint.Terracotta
 );

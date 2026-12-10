@@ -19,6 +19,12 @@ internal record AssignCoverRequest(
     double FocalY = 0.5);
 
 /// <summary>
+/// #5305: corpo di <c>PUT /admin/shared-games/{id}/tint</c>. Il nome di una delle otto tinte
+/// (<c>"Bosco"</c>…), oppure <c>null</c> per tornare alla tinta automatica, calcolata dalla copertina.
+/// </summary>
+internal record SetGameTintRequest(GameTint? Tint);
+
+/// <summary>
 /// Request body for the manual cover set (epic #3470 Slice 3a). The admin supplies an HTTPS image
 /// URL plus the attested license (must be whitelisted) and optional attribution. The acting admin
 /// comes from the session, never the body.

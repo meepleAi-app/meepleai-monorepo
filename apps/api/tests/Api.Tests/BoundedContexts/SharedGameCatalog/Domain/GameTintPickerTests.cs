@@ -97,4 +97,13 @@ public class GameTintPickerTests
         var act = () => CoverRgb.FromHex(hex);
         act.Should().Throw<ArgumentException>();
     }
+
+    [Theory]
+    [InlineData(GameTint.Viola, GameTint.Bosco, GameTint.Viola)]   // la scelta dell'admin vince
+    [InlineData(null, GameTint.Bosco, GameTint.Bosco)]             // automatica: quella calcolata
+    [InlineData(null, null, GameTint.Terracotta)]                  // mai calcolata: la tinta della casa
+    public void Effective_is_override_then_auto_then_house(GameTint? chosen, GameTint? computed, GameTint expected)
+    {
+        GameTintPicker.Effective(chosen, computed).Should().Be(expected);
+    }
 }

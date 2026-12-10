@@ -45,6 +45,18 @@ public sealed class SharedGameTintTests
         game.TintOverride.Should().BeNull();
     }
 
+    [Fact]
+    public void SetTintOverride_refuses_a_tint_outside_the_list()
+    {
+        var game = CreateSharedGame();
+        game.SetTintOverride(GameTint.Bosco);
+
+        var act = () => game.SetTintOverride((GameTint)42);
+
+        act.Should().Throw<Api.SharedKernel.Domain.Exceptions.ValidationException>();
+        game.TintOverride.Should().Be(GameTint.Bosco, "una tinta rifiutata non cambia niente");
+    }
+
     private static SharedGame CreateSharedGame() =>
         SharedGame.Create(
             title: "Test Game",

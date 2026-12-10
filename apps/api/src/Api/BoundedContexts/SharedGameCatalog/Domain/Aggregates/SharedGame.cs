@@ -1661,6 +1661,14 @@ public sealed class SharedGame : AggregateRoot<Guid>
     /// </summary>
     public void SetTintOverride(GameTint? tint)
     {
+        // L'elenco è chiuso: un intero fuori elenco arriva fin qui (il JSON accetta i numeri per gli enum),
+        // e il validator dei comandi senza risposta non gira nel pipeline (#5310). Lo ferma l'aggregato.
+        if (tint is { } chosen && !Enum.IsDefined(chosen))
+        {
+            throw new Api.SharedKernel.Domain.Exceptions.ValidationException(
+                nameof(tint), "Tint must be one of the eight game tints, or null for automatic.");
+        }
+
         _tintOverride = tint;
         _modifiedAt = DateTime.UtcNow;
     }

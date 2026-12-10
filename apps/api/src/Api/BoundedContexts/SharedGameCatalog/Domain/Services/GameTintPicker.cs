@@ -93,6 +93,13 @@ public static class GameTintPicker
         return nearest;
     }
 
+    /// <summary>
+    /// La tinta che si mostra: quella scelta da un admin, altrimenti quella calcolata dalla copertina,
+    /// altrimenti (mai calcolata) la tinta della casa.
+    /// </summary>
+    public static GameTint Effective(GameTint? tintOverride, GameTint? tintAuto) =>
+        tintOverride ?? tintAuto ?? GameTint.Terracotta;
+
     /// <summary>sRGB (D65) → CIE XYZ → CIELAB → LCh(ab).</summary>
     public static Lch ToLch(CoverRgb rgb)
     {

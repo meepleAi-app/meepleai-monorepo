@@ -1,3 +1,4 @@
+using Api.BoundedContexts.SharedGameCatalog.Domain.Services;
 using System.Diagnostics;
 using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
@@ -513,6 +514,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
             CoverSourceUrl: coverSourceUrl,
             SocialCoverUrl: socialCoverUrl,
             CoverFocalX: coverFocalX,
-            CoverFocalY: coverFocalY);
+            CoverFocalY: coverFocalY,
+            // #5305 — la tinta effettiva, dalle colonne dell'entità già caricata qui sopra.
+            Tint: GameTintPicker.Effective(sharedGameEntity?.TintOverride, sharedGameEntity?.TintAuto),
+            TintIsOverridden: sharedGameEntity?.TintOverride is not null);
     }
 }

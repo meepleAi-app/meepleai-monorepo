@@ -31,7 +31,7 @@ export function WinByGameBar({ stats }: WinByGameBarProps) {
           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-entity-toolkit/12 text-entity-toolkit">
             🏆
           </div>
-          <h2 className="font-display text-base font-black text-foreground md:text-lg">
+          <h2 className="text-base font-black text-foreground md:text-lg">
             {t('playRecords.stats.winByGame.title')}
           </h2>
         </header>
@@ -72,7 +72,7 @@ export function WinByGameBar({ stats }: WinByGameBarProps) {
         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-entity-toolkit/12 text-entity-toolkit">
           🏆
         </div>
-        <h2 className="font-display text-base font-black text-foreground md:text-lg">
+        <h2 className="text-base font-black text-foreground md:text-lg">
           {t('playRecords.stats.winByGame.title')}
         </h2>
         <div className="flex-1" />
@@ -101,7 +101,7 @@ export function WinByGameBar({ stats }: WinByGameBarProps) {
                   data-testid="game-label"
                   aria-label={`${sharedGame?.title || game.gameName} - ${winRate}% win rate (${game.won} of ${game.played} games)`}
                 >
-                  <span className="truncate font-display text-sm font-bold text-foreground">
+                  <span className="truncate text-sm font-bold text-foreground">
                     {sharedGame?.title || game.gameName}
                   </span>
                   <span

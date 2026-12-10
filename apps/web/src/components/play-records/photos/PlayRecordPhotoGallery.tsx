@@ -55,7 +55,7 @@ export function PlayRecordPhotoGallery({
         <span aria-hidden="true" className="text-3xl">
           📷
         </span>
-        <h2 className="font-display text-sm font-extrabold text-foreground">{labels.emptyTitle}</h2>
+        <h2 className="text-sm font-extrabold text-foreground">{labels.emptyTitle}</h2>
         <p className="text-xs text-muted-foreground">{labels.emptyDescription}</p>
       </section>
     );
@@ -65,7 +65,7 @@ export function PlayRecordPhotoGallery({
 
   return (
     <section data-slot="play-record-photos" className={clsx('flex flex-col gap-2', className)}>
-      <h2 className="font-display text-base font-extrabold text-foreground">
+      <h2 className="text-base font-extrabold text-foreground">
         <span aria-hidden="true" className="mr-1.5">
           📷
         </span>

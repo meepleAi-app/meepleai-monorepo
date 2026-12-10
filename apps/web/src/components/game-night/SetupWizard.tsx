@@ -136,7 +136,7 @@ export function SetupWizard({
         aria-describedby="setup-wizard-description"
       >
         <SheetHeader className="mb-4">
-          <SheetTitle className="font-quicksand">Prepara la partita</SheetTitle>
+          <SheetTitle>Prepara la partita</SheetTitle>
           <p id="setup-wizard-description" className="text-sm text-muted-foreground">
             {gameTitle}
           </p>

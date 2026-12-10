@@ -79,7 +79,7 @@ export function ToolkitSummaryPanel({
         <div className="flex flex-wrap items-center gap-2">
           <span
             data-slot="toolkit-detail-author-chip"
-            className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1 text-xs font-bold font-[Quicksand] text-foreground"
+            className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1 text-xs font-bold text-foreground"
           >
             <SafeImg
               src={authorAvatarUrl}
@@ -98,7 +98,7 @@ export function ToolkitSummaryPanel({
           {gameName && (
             <span
               data-slot="toolkit-detail-game-chip"
-              className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1 text-xs font-bold font-[Quicksand] text-foreground"
+              className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-1 text-xs font-bold text-foreground"
             >
               <span aria-hidden="true" className="text-sm">
                 🎲
@@ -110,9 +110,7 @@ export function ToolkitSummaryPanel({
           )}
         </div>
 
-        <h1 className="font-bold font-[Quicksand] text-2xl sm:text-3xl tracking-tight text-foreground">
-          {title}
-        </h1>
+        <h1 className="font-bold text-2xl sm:text-3xl tracking-tight text-foreground">{title}</h1>
 
         {description && (
           <p className="max-w-2xl text-sm text-muted-foreground leading-relaxed line-clamp-3">
@@ -129,7 +127,7 @@ export function ToolkitSummaryPanel({
             <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               {labels.installCountLabel}
             </dt>
-            <dd className="mt-1 font-bold font-[Quicksand] text-lg text-foreground tabular-nums">
+            <dd className="mt-1 font-bold text-lg text-foreground tabular-nums">
               {installCount.toLocaleString()}
             </dd>
           </div>
@@ -154,7 +152,7 @@ export function ToolkitSummaryPanel({
             <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               {labels.versionLabel}
             </dt>
-            <dd className="mt-1 font-bold font-[Quicksand] text-lg text-foreground tabular-nums">
+            <dd className="mt-1 font-bold text-lg text-foreground tabular-nums">
               {currentVersion}
             </dd>
           </div>

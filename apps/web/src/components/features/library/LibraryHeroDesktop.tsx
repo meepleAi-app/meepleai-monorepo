@@ -34,13 +34,7 @@ import { entityEmoji, type EntityType } from '@/lib/entity-color';
  * alongside `totalGames` for the 4 cross-entity stat chips.
  */
 export type LibraryHeroStatKey =
-  | 'totalGames'
-  | 'kbReady'
-  | 'wishlist'
-  | 'loaned'
-  | 'agents'
-  | 'docs'
-  | 'chats';
+  'totalGames' | 'kbReady' | 'wishlist' | 'loaned' | 'agents' | 'docs' | 'chats';
 
 export interface LibraryHeroDesktopLabels {
   readonly title: string;
@@ -163,7 +157,7 @@ export function LibraryHeroDesktop({
           </div>
           <h1
             className={clsx(
-              'm-0 mb-1 font-quicksand font-extrabold leading-[1.05] tracking-[-0.02em] text-foreground',
+              'm-0 mb-1 font-extrabold leading-[1.05] tracking-[-0.02em] text-foreground',
               compact ? 'text-[26px]' : 'text-[38px]'
             )}
           >
@@ -207,9 +201,7 @@ export function LibraryHeroDesktop({
               >
                 {stat.value}
               </span>
-              <span className="font-quicksand text-[11.5px] font-bold text-muted-foreground">
-                {stat.label}
-              </span>
+              <span className="text-[11.5px] font-bold text-muted-foreground">{stat.label}</span>
             </div>
           ))}
         </div>
@@ -224,7 +216,7 @@ export function LibraryHeroDesktop({
               type="button"
               onClick={onAddGame}
               style={PRIMARY_CTA_SHADOW}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-entity-game px-4 py-[9px] font-quicksand text-[13px] font-extrabold text-white"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border-0 bg-entity-game px-4 py-[9px] text-[13px] font-extrabold text-white"
             >
               {labels.ctaAdd}
             </button>
@@ -232,7 +224,7 @@ export function LibraryHeroDesktop({
               <button
                 type="button"
                 onClick={onImportBgg}
-                className="cursor-pointer rounded-md border border-border-strong bg-card px-[14px] py-[9px] font-quicksand text-[13px] font-bold text-foreground"
+                className="cursor-pointer rounded-md border border-border-strong bg-card px-[14px] py-[9px] text-[13px] font-bold text-foreground"
               >
                 {labels.ctaImportBgg}
               </button>

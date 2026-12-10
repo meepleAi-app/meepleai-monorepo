@@ -51,15 +51,12 @@ export function AccordionSection({
   className,
 }: AccordionSectionProps) {
   return (
-    <div
-      id={id}
-      className={cn('scroll-mt-24 border-b border-border last:border-b-0', className)}
-    >
+    <div id={id} className={cn('scroll-mt-24 border-b border-border last:border-b-0', className)}>
       {/* Accordion Header/Trigger */}
       <button
         type="button"
         onClick={onToggle}
-        onKeyDown={(e) => {
+        onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             onToggle();
@@ -76,10 +73,8 @@ export function AccordionSection({
         <div className="flex items-center gap-3">
           {icon && <div className="text-primary">{icon}</div>}
           <div>
-            <h3 className="font-quicksand text-lg font-semibold">{title}</h3>
-            {description && (
-              <p className="text-sm text-muted-foreground">{description}</p>
-            )}
+            <h3 className="text-lg font-semibold">{title}</h3>
+            {description && <p className="text-sm text-muted-foreground">{description}</p>}
           </div>
         </div>
         <ChevronDown
@@ -179,12 +174,10 @@ export function SectionGroup({
           {icon}
         </div>
         <div>
-          <h2 id={`${id}-heading`} className="font-quicksand text-xl font-semibold">
+          <h2 id={`${id}-heading`} className="text-xl font-semibold">
             {label}
           </h2>
-          {description && (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          )}
+          {description && <p className="text-sm text-muted-foreground">{description}</p>}
         </div>
       </div>
 

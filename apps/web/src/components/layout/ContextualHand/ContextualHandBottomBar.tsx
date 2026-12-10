@@ -107,7 +107,7 @@ export function ContextualHandBottomBar() {
 
             {/* Header */}
             <div className="flex items-center justify-between px-4 pb-2">
-              <h3 className="font-quicksand text-sm font-semibold text-[var(--text)]">
+              <h3 className="text-sm font-semibold text-[var(--text)]">
                 {TABS.find(t => t.type === expandedTab)?.label}
               </h3>
               <button

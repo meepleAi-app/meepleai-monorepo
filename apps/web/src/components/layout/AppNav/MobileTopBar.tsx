@@ -55,9 +55,7 @@ export function MobileTopBar({ onHamburgerClick, adminMode, className }: MobileT
         <Menu className="h-5 w-5" />
       </Button>
 
-      <div className="flex-1 truncate text-center font-[family-name:var(--font-quicksand)] text-sm font-bold">
-        {title}
-      </div>
+      <div className="flex-1 truncate text-center text-sm font-bold">{title}</div>
 
       <Link
         href="/notifications"

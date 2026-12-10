@@ -146,7 +146,7 @@ export function PlayerTrendCard({ points, labels, className }: PlayerTrendCardPr
     >
       {/* Header */}
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
         {delta != null ? <DeltaBadge delta={delta} labels={labels} /> : null}
       </div>
 

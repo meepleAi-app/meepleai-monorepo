@@ -37,9 +37,7 @@ export function TwoFactorStatusCard({
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-quicksand font-bold text-foreground">
-            {t('settings.security.statusCard.title')}
-          </h3>
+          <h3 className="font-bold text-foreground">{t('settings.security.statusCard.title')}</h3>
           <p
             data-testid="2fa-status"
             className={

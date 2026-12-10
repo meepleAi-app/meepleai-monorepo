@@ -44,9 +44,7 @@ export function HubEmptyFiltered({
       >
         🔎
       </div>
-      <h3 className="m-0 mb-1.5 font-bold font-[Quicksand] text-base text-foreground sm:text-lg">
-        {labels.title}
-      </h3>
+      <h3 className="m-0 mb-1.5 font-bold text-base text-foreground sm:text-lg">{labels.title}</h3>
       <p className="m-0 mb-4 max-w-sm text-sm text-muted-foreground leading-relaxed">
         {labels.body}
       </p>
@@ -54,7 +52,7 @@ export function HubEmptyFiltered({
         type="button"
         onClick={onReset}
         aria-label={labels.resetAriaLabel}
-        className="rounded-md bg-entity-toolkit px-4 py-2.5 font-bold font-[Quicksand] text-sm text-white shadow-lg"
+        className="rounded-md bg-entity-toolkit px-4 py-2.5 font-bold text-sm text-white shadow-lg"
       >
         {labels.reset}
       </button>

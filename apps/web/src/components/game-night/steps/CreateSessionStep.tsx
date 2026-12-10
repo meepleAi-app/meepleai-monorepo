@@ -225,7 +225,7 @@ export function CreateSessionStep({ gameId, gameTitle, onSessionCreated }: Creat
   return (
     <div className="space-y-4" data-testid="create-session-step">
       <div>
-        <h3 className="font-quicksand font-bold text-lg text-foreground">Giocatori</h3>
+        <h3 className="font-bold text-lg text-foreground">Giocatori</h3>
         <p className="text-sm text-muted-foreground mt-1">
           Aggiungi i giocatori per <strong>{gameTitle}</strong> (min 2, max 8).
         </p>

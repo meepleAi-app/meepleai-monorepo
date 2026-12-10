@@ -30,7 +30,7 @@ export function GameKbBadge({
       <span
         data-testid="game-kb-badge"
         data-indexed="true"
-        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-nunito font-medium text-emerald-700 border border-emerald-200"
+        className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200"
       >
         <Sparkles className="h-3 w-3" aria-hidden="true" />
         AI pronto
@@ -42,7 +42,7 @@ export function GameKbBadge({
     <span
       data-testid="game-kb-badge"
       data-indexed="false"
-      className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-nunito font-medium text-muted-foreground border border-border"
+      className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground border border-border"
     >
       <FileText className="h-3 w-3" aria-hidden="true" />
       Solo manuale
@@ -69,7 +69,7 @@ export function GameKbWarning({ gameId }: GameKbWarningProps): JSX.Element | nul
       className="mt-3 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 flex-none text-amber-600" aria-hidden="true" />
-      <p className="text-xs font-nunito text-amber-900">
+      <p className="text-xs text-amber-900">
         <strong>Agente AI non disponibile</strong> — il PDF di questo gioco non è ancora
         indicizzato. Puoi comunque iniziare la sessione e usare gli strumenti manuali.
       </p>

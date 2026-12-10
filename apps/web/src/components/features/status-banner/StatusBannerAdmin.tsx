@@ -133,10 +133,7 @@ export function StatusBannerAdmin() {
       aria-labelledby="status-banner-admin-title"
     >
       <div>
-        <h2
-          id="status-banner-admin-title"
-          className="font-quicksand text-lg font-semibold text-foreground"
-        >
+        <h2 id="status-banner-admin-title" className="text-lg font-semibold text-foreground">
           {t('common.statusBanner.admin.title')}
         </h2>
       </div>

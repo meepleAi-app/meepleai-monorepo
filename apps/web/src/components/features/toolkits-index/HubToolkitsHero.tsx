@@ -54,7 +54,7 @@ export function HubToolkitsHero({
       </div>
       <h1
         className={clsx(
-          'm-0 mb-1.5 font-bold font-[Quicksand] tracking-tight text-foreground leading-tight',
+          'm-0 mb-1.5 font-bold tracking-tight text-foreground leading-tight',
           compact ? 'text-2xl' : 'text-3xl sm:text-4xl'
         )}
       >
@@ -81,7 +81,7 @@ export function HubToolkitsHero({
             </dt>
             <dd
               className={clsx(
-                'm-0 flex items-baseline gap-1 font-bold font-[Quicksand] leading-none text-foreground tabular-nums',
+                'm-0 flex items-baseline gap-1 font-bold leading-none text-foreground tabular-nums',
                 compact ? 'text-lg' : 'text-xl'
               )}
             >

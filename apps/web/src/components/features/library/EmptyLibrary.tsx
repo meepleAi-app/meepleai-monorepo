@@ -177,9 +177,7 @@ export function EmptyLibrary({
         >
           📚
         </div>
-        <h2 className="mb-1.5 mt-0 font-display text-xl font-extrabold text-foreground">
-          {copy.title}
-        </h2>
+        <h2 className="mb-1.5 mt-0 text-xl font-extrabold text-foreground">{copy.title}</h2>
         <p className="mb-[18px] mt-0 max-w-[380px] text-[13.5px] leading-[1.55] text-muted-foreground">
           {copy.subtitle}
         </p>
@@ -189,7 +187,7 @@ export function EmptyLibrary({
             onClick={onAddGame}
             data-slot="library-empty-state-cta"
             style={primaryCtaStyle}
-            className="cursor-pointer rounded-md border-0 bg-entity-game px-4 py-[9px] font-display text-[13px] font-extrabold text-white"
+            className="cursor-pointer rounded-md border-0 bg-entity-game px-4 py-[9px] text-[13px] font-extrabold text-white"
           >
             {copy.cta}
           </button>
@@ -198,7 +196,7 @@ export function EmptyLibrary({
               type="button"
               onClick={onImportBgg}
               data-slot="library-empty-state-cta-import-bgg"
-              className="cursor-pointer rounded-md border border-border-strong bg-background px-3.5 py-[9px] font-display text-[13px] font-bold text-foreground"
+              className="cursor-pointer rounded-md border border-border-strong bg-background px-3.5 py-[9px] text-[13px] font-bold text-foreground"
             >
               {copy.ctaImportBgg}
             </button>
@@ -226,7 +224,7 @@ export function EmptyLibrary({
                     {sugg.emoji}
                   </div>
                   <div className="min-w-0 flex-1 text-left">
-                    <div className="truncate font-display text-[11.5px] font-extrabold text-foreground">
+                    <div className="truncate text-[11.5px] font-extrabold text-foreground">
                       {sugg.title}
                     </div>
                     <div className="font-mono text-[9px] font-bold text-muted-foreground">

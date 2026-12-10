@@ -138,7 +138,7 @@ export function HubLayout({
                   onClick={() => onFilterChange?.(chip.id)}
                   className={cn(
                     'inline-flex items-center shrink-0',
-                    'rounded-2xl px-3 py-1 text-xs font-bold font-[Quicksand]',
+                    'rounded-2xl px-3 py-1 text-xs font-bold',
                     'border transition-colors',
                     isActive
                       ? 'bg-[var(--text,#1a1a1a)] text-white border-transparent'

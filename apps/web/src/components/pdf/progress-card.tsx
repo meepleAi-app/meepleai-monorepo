@@ -126,7 +126,7 @@ function ProgressRing({
       </svg>
       {/* Center text */}
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-sm font-semibold font-quicksand">{progress}%</span>
+        <span className="text-sm font-semibold">{progress}%</span>
       </div>
     </div>
   );
@@ -190,10 +190,8 @@ export function ProgressCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div className="flex-1 min-w-0">
-              <h3 className="font-semibold font-quicksand text-base truncate">{title}</h3>
-              {subtitle && (
-                <p className="text-sm text-muted-foreground font-nunito truncate">{subtitle}</p>
-              )}
+              <h3 className="font-semibold text-base truncate">{title}</h3>
+              {subtitle && <p className="text-sm text-muted-foreground truncate">{subtitle}</p>}
             </div>
 
             {/* Status Badge */}
@@ -210,9 +208,7 @@ export function ProgressCard({
           </div>
 
           {/* Polling Indicator */}
-          {isPolling && (
-            <p className="text-xs text-muted-foreground mt-1 font-nunito">⚠️ Checking status...</p>
-          )}
+          {isPolling && <p className="text-xs text-muted-foreground mt-1">⚠️ Checking status...</p>}
         </div>
       </div>
 
@@ -224,17 +220,17 @@ export function ProgressCard({
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground font-nunito">Pages</p>
-                <p className="font-semibold font-quicksand">{metrics?.pageCount ?? 'N/A'}</p>
+                <p className="text-xs text-muted-foreground">Pages</p>
+                <p className="font-semibold">{metrics?.pageCount ?? 'N/A'}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="h-4 w-4 text-muted-foreground" />
               <div>
-                <p className="text-xs text-muted-foreground font-nunito">
+                <p className="text-xs text-muted-foreground">
                   {currentState === 'ready' ? 'Duration' : 'ETA'}
                 </p>
-                <p className="font-semibold font-quicksand text-amber-600 dark:text-amber-400">
+                <p className="font-semibold text-amber-600 dark:text-amber-400">
                   {currentState === 'ready'
                     ? metrics?.totalDuration
                       ? formatTimeSpan(metrics.totalDuration)
@@ -250,7 +246,7 @@ export function ProgressCard({
           {/* Error Message */}
           {currentState === 'failed' && status?.errorMessage && (
             <div className="mt-2 p-2 rounded bg-destructive/10 border border-destructive/30">
-              <p className="text-xs text-destructive-text font-nunito">{status.errorMessage}</p>
+              <p className="text-xs text-destructive-text">{status.errorMessage}</p>
             </div>
           )}
 

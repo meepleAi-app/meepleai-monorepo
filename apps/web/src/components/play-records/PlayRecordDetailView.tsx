@@ -55,9 +55,7 @@ function ErrorState({ message }: { message: string }): ReactElement {
       <div className="mb-2 text-3xl" aria-hidden="true">
         ⚠
       </div>
-      <h3 className="mb-1 font-display text-base font-extrabold text-foreground">
-        Partita non trovata
-      </h3>
+      <h3 className="mb-1 text-base font-extrabold text-foreground">Partita non trovata</h3>
       <p className="mb-4 text-sm text-muted-foreground">{message}</p>
       <Link
         href="/play-records"

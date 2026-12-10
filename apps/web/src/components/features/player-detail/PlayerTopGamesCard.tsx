@@ -135,7 +135,7 @@ export function PlayerTopGamesCard({
     >
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
       </div>
 
       {visible.length === 0 ? (
@@ -180,7 +180,7 @@ export function PlayerTopGamesCard({
                 </span>
                 <RankIndicator rank={rank} />
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate font-display text-[13px] font-extrabold text-foreground">
+                  <span className="truncate text-[13px] font-extrabold text-foreground">
                     {item.gameName}
                   </span>
                   <span className="font-mono text-[10px] font-semibold text-muted-foreground">
@@ -194,7 +194,7 @@ export function PlayerTopGamesCard({
                   >
                     <span
                       aria-hidden="true"
-                      className="font-display text-base font-extrabold leading-none tabular-nums text-emerald-700 dark:text-emerald-400"
+                      className="text-base font-extrabold leading-none tabular-nums text-emerald-700 dark:text-emerald-400"
                     >
                       {winRatePct}%
                     </span>

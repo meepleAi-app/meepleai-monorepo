@@ -76,9 +76,7 @@ export function ParticipantList({
   return (
     <div className="space-y-3">
       {/* Header */}
-      <h3 className="font-quicksand text-sm font-semibold text-foreground">
-        Participants ({activeCount})
-      </h3>
+      <h3 className="text-sm font-semibold text-foreground">Participants ({activeCount})</h3>
 
       {/* List */}
       <ul className="space-y-2" role="list" aria-label="Session participants">
@@ -98,7 +96,7 @@ export function ParticipantList({
               {/* Avatar */}
               <div
                 className={cn(
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold font-quicksand',
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold',
                   AVATAR_COLORS[participant.role]
                 )}
                 aria-hidden="true"
@@ -109,7 +107,7 @@ export function ParticipantList({
               {/* Name + Role */}
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-medium font-nunito text-foreground">
+                  <span className="truncate text-sm font-medium text-foreground">
                     {participant.displayName}
                   </span>
                   <Badge
@@ -134,7 +132,7 @@ export function ParticipantList({
                 <div className="flex shrink-0 items-center gap-2">
                   <label
                     htmlFor={`agent-access-${participant.id}`}
-                    className="text-xs text-muted-foreground font-nunito"
+                    className="text-xs text-muted-foreground"
                   >
                     AI
                   </label>
@@ -154,7 +152,7 @@ export function ParticipantList({
 
       {/* Empty state */}
       {participants.length === 0 && (
-        <p className="py-4 text-center text-sm text-muted-foreground font-nunito">
+        <p className="py-4 text-center text-sm text-muted-foreground">
           No participants yet. Share the invite to get started.
         </p>
       )}

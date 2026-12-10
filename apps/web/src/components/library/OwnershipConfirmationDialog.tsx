@@ -73,7 +73,7 @@ export function OwnershipConfirmationDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="bg-card/70 backdrop-blur-md">
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-quicksand text-lg">
+          <AlertDialogTitle className="text-lg">
             {hasKb ? (
               <>
                 <Sparkles className="mr-2 inline h-5 w-5 text-amber-500" />

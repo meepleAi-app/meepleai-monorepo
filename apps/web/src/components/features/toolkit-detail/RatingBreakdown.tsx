@@ -90,7 +90,7 @@ export function RatingBreakdown({
         className="grid grid-cols-[auto_1fr] items-center gap-6 rounded-lg border border-border bg-card p-4"
       >
         <div className="text-center">
-          <div className="font-bold font-[Quicksand] text-4xl leading-none text-foreground tabular-nums">
+          <div className="font-bold text-4xl leading-none text-foreground tabular-nums">
             {averageStars.toFixed(1)}
           </div>
           <div className="mt-1 flex justify-center">
@@ -146,16 +146,14 @@ export function RatingBreakdown({
                   fallback={
                     <span
                       aria-hidden="true"
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-muted font-bold font-[Quicksand] text-[11px] text-foreground"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-muted font-bold text-[11px] text-foreground"
                     >
                       {initialsOf(r.raterDisplayName)}
                     </span>
                   }
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold font-[Quicksand] text-sm text-foreground">
-                    {r.raterDisplayName}
-                  </div>
+                  <div className="font-bold text-sm text-foreground">{r.raterDisplayName}</div>
                   <div className="flex items-center gap-2 font-mono text-[10px] text-muted-foreground">
                     <Stars value={r.stars} />
                     <span>{r.createdAtLabel}</span>

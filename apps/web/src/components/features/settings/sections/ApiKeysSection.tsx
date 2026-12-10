@@ -87,7 +87,7 @@ export function ApiKeysSection(): React.JSX.Element {
     <div className="space-y-6">
       {/* Create form */}
       <section className="bg-card border border-border rounded-lg p-5 space-y-4">
-        <h3 className="font-quicksand font-bold text-foreground">Create API Key</h3>
+        <h3 className="font-bold text-foreground">Create API Key</h3>
         <div className="flex gap-2">
           <Input
             data-testid="api-key-name-input"
@@ -114,7 +114,7 @@ export function ApiKeysSection(): React.JSX.Element {
 
       {/* Key list */}
       <section className="bg-card border border-border rounded-lg p-5 space-y-3">
-        <h3 className="font-quicksand font-bold text-foreground">Your API Keys</h3>
+        <h3 className="font-bold text-foreground">Your API Keys</h3>
         {items.length === 0 ? (
           <p className="text-muted-foreground text-sm">No API keys yet.</p>
         ) : (

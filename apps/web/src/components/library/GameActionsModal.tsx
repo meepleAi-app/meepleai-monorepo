@@ -110,7 +110,7 @@ export function GameActionsModal({
                 />
               )}
               <div>
-                <DialogTitle className="font-quicksand text-2xl font-bold">{gameTitle}</DialogTitle>
+                <DialogTitle className="text-2xl font-bold">{gameTitle}</DialogTitle>
                 <p className="text-sm text-muted-foreground mt-1">Azioni Rapide</p>
               </div>
             </div>

@@ -27,19 +27,15 @@ export function ActivityFeed(): React.ReactElement {
   }
 
   if (error) {
-    return (
-      <p className="text-sm text-destructive-text font-nunito">
-        Errore nel caricamento delle attività.
-      </p>
-    );
+    return <p className="text-sm text-destructive-text">Errore nel caricamento delle attività.</p>;
   }
 
   if (items.length === 0) {
     return (
       <div className="py-12 text-center">
         <p className="text-2xl mb-2">🎲</p>
-        <p className="font-medium font-quicksand mb-1">Nessuna attività ancora</p>
-        <p className="text-sm text-muted-foreground font-nunito">
+        <p className="font-medium mb-1">Nessuna attività ancora</p>
+        <p className="text-sm text-muted-foreground">
           Le tue partite e i badge guadagnati appariranno qui.
         </p>
       </div>
@@ -57,12 +53,10 @@ export function ActivityFeed(): React.ReactElement {
             {item.iconEmoji}
           </span>
           <div className="flex-1 min-w-0">
-            <p className="font-medium text-sm font-nunito truncate">{item.title}</p>
-            {item.subtitle && (
-              <p className="text-xs text-muted-foreground font-nunito">{item.subtitle}</p>
-            )}
+            <p className="font-medium text-sm truncate">{item.title}</p>
+            {item.subtitle && <p className="text-xs text-muted-foreground">{item.subtitle}</p>}
           </div>
-          <span className="text-xs text-muted-foreground font-nunito shrink-0">
+          <span className="text-xs text-muted-foreground shrink-0">
             {formatRelativeDate(item.timestamp)}
           </span>
         </div>

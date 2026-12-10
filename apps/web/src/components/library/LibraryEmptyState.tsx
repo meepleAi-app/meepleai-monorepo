@@ -75,7 +75,7 @@ export function LibraryEmptyState({
       </div>
 
       {/* Title + subtitle */}
-      <h2 className="mb-2 bg-gradient-to-r from-foreground to-primary bg-clip-text font-quicksand text-2xl font-extrabold text-transparent sm:text-[26px]">
+      <h2 className="mb-2 bg-gradient-to-r from-foreground to-primary bg-clip-text text-2xl font-extrabold text-transparent sm:text-[26px]">
         La tua collezione ti aspetta
       </h2>
       <p className="mb-7 max-w-[420px] text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
@@ -96,7 +96,7 @@ export function LibraryEmptyState({
             )}
           >
             <span className="mb-2.5 text-[32px]">{card.icon}</span>
-            <span className="mb-1 font-quicksand text-sm font-bold">{card.title}</span>
+            <span className="mb-1 text-sm font-bold">{card.title}</span>
             <span className="text-[11px] leading-snug text-muted-foreground">
               {card.description}
             </span>

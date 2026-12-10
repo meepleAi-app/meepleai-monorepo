@@ -178,8 +178,8 @@ export function ProgressBadge({
           </div>
         </TooltipTrigger>
         <TooltipContent>
-          <div className="space-y-1 text-xs font-nunito">
-            <p className="font-semibold font-quicksand">{getStateLabel(state)}</p>
+          <div className="space-y-1 text-xs">
+            <p className="font-semibold">{getStateLabel(state)}</p>
             {state !== 'ready' && state !== 'failed' && (
               <>
                 <p className="text-muted-foreground">

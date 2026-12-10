@@ -31,9 +31,7 @@ export function SnapshotCard({ snapshot, isLatest, className }: SnapshotCardProp
       {/* Header row */}
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="font-quicksand text-sm font-bold text-[var(--text)]">
-            Turno {snapshot.turnNumber}
-          </span>
+          <span className="text-sm font-bold text-[var(--text)]">Turno {snapshot.turnNumber}</span>
           {isLatest && (
             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
               ULTIMO
@@ -78,9 +76,7 @@ export function SnapshotCard({ snapshot, isLatest, className }: SnapshotCardProp
       {/* Caption + timestamp */}
       <div className="flex items-end justify-between gap-2">
         {snapshot.caption && (
-          <p className="flex-1 font-nunito text-xs text-[var(--text-sec)] line-clamp-2">
-            {snapshot.caption}
-          </p>
+          <p className="flex-1 text-xs text-[var(--text-sec)] line-clamp-2">{snapshot.caption}</p>
         )}
         <span className="shrink-0 font-mono text-[10px] text-[var(--text-muted)]">{timeLabel}</span>
       </div>

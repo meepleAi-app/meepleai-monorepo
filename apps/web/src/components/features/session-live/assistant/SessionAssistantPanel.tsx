@@ -122,7 +122,7 @@ export function SessionAssistantPanel({
         className
       )}
     >
-      <h2 id={headingId} className="font-quicksand text-sm font-bold text-foreground">
+      <h2 id={headingId} className="text-sm font-bold text-foreground">
         {t('pages.sessionLive.assistant.title')}
       </h2>
 

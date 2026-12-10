@@ -80,9 +80,7 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/20 text-xs font-bold text-primary">
               {userInitial}
             </span>
-            <span className="max-w-[10rem] truncate font-quicksand">
-              {user.displayName || 'Utente'}
-            </span>
+            <span className="max-w-[10rem] truncate">{user.displayName || 'Utente'}</span>
           </button>
         ) : (
           <Button

@@ -49,7 +49,7 @@ export function LibraryPublicHome({ featured, stats }: LibraryPublicHomeProps) {
         <section aria-labelledby="library-public-featured-title" className="flex flex-col gap-4">
           <h2
             id="library-public-featured-title"
-            className="font-quicksand text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+            className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
           >
             Giochi in evidenza
           </h2>
@@ -85,7 +85,7 @@ export function LibraryPublicHome({ featured, stats }: LibraryPublicHomeProps) {
                 'hover:translate-y-0 hover:shadow-sm dark:hover:shadow-sm'
               )}
             >
-              <h3 className="font-quicksand text-lg font-semibold text-foreground">{item.title}</h3>
+              <h3 className="text-lg font-semibold text-foreground">{item.title}</h3>
               <p className="text-sm leading-relaxed text-muted-foreground">{item.body}</p>
             </article>
           ))}
@@ -98,7 +98,7 @@ export function LibraryPublicHome({ featured, stats }: LibraryPublicHomeProps) {
         >
           <h2
             id="library-public-cta-title"
-            className="font-quicksand text-3xl font-bold text-foreground sm:text-4xl"
+            className="text-3xl font-bold text-foreground sm:text-4xl"
           >
             Pronto a giocare con noi?
           </h2>

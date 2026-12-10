@@ -173,7 +173,7 @@ export function GameTableZoneTools({
         data-testid="toolkit-link"
       >
         <Wrench className="h-5 w-5 text-amber-400 shrink-0" />
-        <span className="font-quicksand font-semibold">Toolkit</span>
+        <span className="font-semibold">Toolkit</span>
       </Link>
 
       {/* State dropdown + Favorite toggle */}
@@ -184,7 +184,7 @@ export function GameTableZoneTools({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              className={cn('font-quicksand font-semibold text-white', stateInfo.bgColor)}
+              className={cn('font-semibold text-white', stateInfo.bgColor)}
               size="sm"
               disabled={updateGameState.isPending}
             >
@@ -208,7 +208,7 @@ export function GameTableZoneTools({
                   className={cn('cursor-pointer', state === currentState && 'bg-muted/40')}
                 >
                   <Icon className={cn('mr-2 h-4 w-4', config.color)} />
-                  <span className={cn('font-nunito', config.color)}>{config.label}</span>
+                  <span className={cn('', config.color)}>{config.label}</span>
                   {state === currentState && (
                     <Check className="ml-auto h-4 w-4 text-[hsl(25,95%,38%)]" />
                   )}
@@ -230,7 +230,7 @@ export function GameTableZoneTools({
       {/* Labels */}
       <div className={`${CARD_ROW}`} data-testid="labels-section">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-nunito text-[#8b949e] mr-1">Etichette:</span>
+          <span className="text-xs text-[#8b949e] mr-1">Etichette:</span>
 
           {isLoadingLabels ? (
             <>
@@ -255,7 +255,7 @@ export function GameTableZoneTools({
       {/* Notes preview */}
       <div className={`${CARD_ROW}`} data-testid="notes-section">
         <div className="flex items-center justify-between mb-1">
-          <span className="text-sm font-quicksand font-semibold text-[#e6edf3]">Note</span>
+          <span className="text-sm font-semibold text-[#e6edf3]">Note</span>
           <button
             onClick={() => setIsNotesOpen(true)}
             className="p-1 rounded hover:bg-[#30363d] text-[#8b949e] hover:text-[#e6edf3] transition-colors"
@@ -265,7 +265,7 @@ export function GameTableZoneTools({
             <Pencil className="h-4 w-4" />
           </button>
         </div>
-        <p className="text-sm text-[#8b949e] font-nunito" data-testid="notes-preview">
+        <p className="text-sm text-[#8b949e]" data-testid="notes-preview">
           {truncatedNotes || 'Nessuna nota'}
         </p>
       </div>

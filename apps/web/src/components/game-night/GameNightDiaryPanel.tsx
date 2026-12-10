@@ -47,7 +47,7 @@ export function GameNightDiaryPanel({ gameNightId, limit = 50 }: GameNightDiaryP
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-quicksand flex items-center gap-2">
+          <CardTitle className="text-base flex items-center gap-2">
             <BookOpen className="h-4 w-4" />
             Diario serata
           </CardTitle>
@@ -65,13 +65,13 @@ export function GameNightDiaryPanel({ gameNightId, limit = 50 }: GameNightDiaryP
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base font-quicksand flex items-center gap-2">
+          <CardTitle className="text-base flex items-center gap-2">
             <BookOpen className="h-4 w-4" />
             Diario serata
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-4 text-muted-foreground text-sm font-nunito">
+          <div className="text-center py-4 text-muted-foreground text-sm">
             Nessun evento registrato — le attivita appariranno qui
           </div>
         </CardContent>
@@ -82,7 +82,7 @@ export function GameNightDiaryPanel({ gameNightId, limit = 50 }: GameNightDiaryP
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base font-quicksand flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2">
           <BookOpen className="h-4 w-4" />
           Diario serata ({sortedEntries.length})
         </CardTitle>

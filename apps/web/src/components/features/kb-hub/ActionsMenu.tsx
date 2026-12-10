@@ -71,9 +71,7 @@ export function ActionsMenu(props: ActionsMenuProps): ReactElement {
               📄
             </span>
             <div className="min-w-0">
-              <div className="truncate font-display text-xs font-bold text-foreground">
-                {pdf.name}
-              </div>
+              <div className="truncate text-xs font-bold text-foreground">{pdf.name}</div>
               <div className="font-mono text-[10px] text-muted-foreground">{headerSubtitle}</div>
             </div>
           </div>
@@ -107,8 +105,8 @@ export function ActionsMenu(props: ActionsMenuProps): ReactElement {
                   <div
                     className={
                       isDestructive
-                        ? 'font-display text-xs font-bold text-destructive-text'
-                        : 'font-display text-xs font-bold text-foreground'
+                        ? 'text-xs font-bold text-destructive-text'
+                        : 'text-xs font-bold text-foreground'
                     }
                   >
                     {item.label}

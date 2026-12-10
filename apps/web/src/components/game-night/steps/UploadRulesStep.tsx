@@ -133,9 +133,7 @@ export function UploadRulesStep({
   return (
     <div className="space-y-4" data-testid="upload-rules-step">
       <div>
-        <h3 className="font-quicksand font-bold text-lg text-foreground">
-          Regolamento (opzionale)
-        </h3>
+        <h3 className="font-bold text-lg text-foreground">Regolamento (opzionale)</h3>
         <p className="text-sm text-muted-foreground mt-1">
           Carica il PDF del regolamento di <strong>{gameTitle}</strong> per attivare
           l&apos;assistente AI.

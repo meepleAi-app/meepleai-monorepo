@@ -65,24 +65,20 @@ export function EditProfileSheet({ currentDisplayName }: EditProfileSheetProps) 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="sm" className="gap-1 font-nunito">
+        <Button variant="ghost" size="sm" className="gap-1">
           <Pencil className="h-3.5 w-3.5" />
           Modifica
         </Button>
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle className="font-quicksand">Modifica profilo</SheetTitle>
-          <SheetDescription className="font-nunito">
-            Aggiorna il tuo nome visualizzato.
-          </SheetDescription>
+          <SheetTitle>Modifica profilo</SheetTitle>
+          <SheetDescription>Aggiorna il tuo nome visualizzato.</SheetDescription>
         </SheetHeader>
 
         <div className="py-6 space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="displayName" className="font-nunito">
-              Nome visualizzato
-            </Label>
+            <Label htmlFor="displayName">Nome visualizzato</Label>
             <Input
               id="displayName"
               value={displayName}
@@ -90,18 +86,13 @@ export function EditProfileSheet({ currentDisplayName }: EditProfileSheetProps) 
               placeholder="Il tuo nome"
               maxLength={50}
               disabled={isSaving}
-              className="font-nunito"
             />
           </div>
-          {error && <p className="text-sm text-destructive-text font-nunito">{error}</p>}
+          {error && <p className="text-sm text-destructive-text">{error}</p>}
         </div>
 
         <SheetFooter>
-          <Button
-            onClick={handleSave}
-            disabled={isSaving || !displayName.trim()}
-            className="font-nunito"
-          >
+          <Button onClick={handleSave} disabled={isSaving || !displayName.trim()}>
             {isSaving ? 'Salvataggio...' : 'Salva'}
           </Button>
         </SheetFooter>

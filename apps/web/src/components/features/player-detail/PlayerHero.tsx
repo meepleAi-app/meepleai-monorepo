@@ -119,7 +119,7 @@ export function PlayerHero({
           className={clsx(
             'flex h-24 w-24 flex-shrink-0 items-center justify-center rounded-full',
             'bg-gradient-to-br from-violet-500 to-purple-700 shadow-lg shadow-violet-500/30',
-            'font-display text-3xl font-extrabold text-white',
+            'text-3xl font-extrabold text-white',
             'sm:h-28 sm:w-28 sm:text-4xl'
           )}
         >
@@ -148,7 +148,7 @@ export function PlayerHero({
           {/* Name */}
           <h1
             className={clsx(
-              'font-display text-3xl font-extrabold leading-none tracking-tight text-foreground',
+              'text-3xl font-extrabold leading-none tracking-tight text-foreground',
               'sm:text-4xl'
             )}
           >

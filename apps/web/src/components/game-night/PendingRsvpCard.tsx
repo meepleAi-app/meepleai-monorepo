@@ -38,14 +38,14 @@ export function PendingRsvpCard({
       <span className="inline-flex items-center rounded-full bg-[hsl(var(--c-warning)/0.15)] px-2 py-0.5 text-xs font-bold text-[hsl(var(--c-warning-ink))]">
         Da confermare
       </span>
-      <h3 className="mt-2 font-quicksand font-bold text-base text-entity-event">{title}</h3>
+      <h3 className="mt-2 font-bold text-base text-entity-event">{title}</h3>
       <p className="mt-0.5 text-sm text-muted-foreground">{inviterName} ti ha invitato</p>
       <div className="mt-3 flex gap-2">
         <button
           type="button"
           onClick={onConfirm}
           disabled={disabled}
-          className="min-h-11 flex-1 rounded-md bg-entity-event font-quicksand font-bold text-sm text-white transition-colors disabled:opacity-60 motion-reduce:transition-none"
+          className="min-h-11 flex-1 rounded-md bg-entity-event font-bold text-sm text-white transition-colors disabled:opacity-60 motion-reduce:transition-none"
         >
           Conferma
         </button>
@@ -53,7 +53,7 @@ export function PendingRsvpCard({
           type="button"
           onClick={onDecline}
           disabled={disabled}
-          className="min-h-11 flex-1 rounded-md border border-border-strong font-quicksand font-bold text-sm text-muted-foreground transition-colors disabled:opacity-60 motion-reduce:transition-none"
+          className="min-h-11 flex-1 rounded-md border border-border-strong font-bold text-sm text-muted-foreground transition-colors disabled:opacity-60 motion-reduce:transition-none"
         >
           Declina
         </button>

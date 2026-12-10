@@ -170,9 +170,7 @@ export function KbStatsCard(props: KbStatsCardProps): ReactElement {
             📊
           </span>
           <div>
-            <h3 className="font-display text-[13px] font-bold text-foreground">
-              {labels.cardTitle}
-            </h3>
+            <h3 className="text-[13px] font-bold text-foreground">{labels.cardTitle}</h3>
             <p className="text-[11px] text-muted-foreground">{labels.cardSubtitle}</p>
           </div>
         </header>
@@ -192,9 +190,7 @@ export function KbStatsCard(props: KbStatsCardProps): ReactElement {
             compact ? 'text-[11px]' : 'text-xs'
           )}
         >
-          <div className="font-display font-bold text-[hsl(var(--c-warning-ink))]">
-            {labels.indexingBadge}
-          </div>
+          <div className="font-bold text-[hsl(var(--c-warning-ink))]">{labels.indexingBadge}</div>
           {labels.indexingDescription && (
             <div className="mt-1 text-muted-foreground">{labels.indexingDescription}</div>
           )}

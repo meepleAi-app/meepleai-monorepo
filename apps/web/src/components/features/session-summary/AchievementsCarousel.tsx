@@ -80,9 +80,7 @@ export function AchievementsCarousel({
           <span aria-hidden="true" className="text-3xl">
             🏅
           </span>
-          <h3 className="font-display text-sm font-extrabold text-foreground">
-            {labels.emptyTitle}
-          </h3>
+          <h3 className="text-sm font-extrabold text-foreground">{labels.emptyTitle}</h3>
           <p className="text-xs text-muted-foreground">{labels.emptyDescription}</p>
         </div>
       </section>
@@ -96,7 +94,7 @@ export function AchievementsCarousel({
       className={clsx('flex flex-col gap-2', className)}
     >
       <div className="flex items-baseline justify-between">
-        <h3 className="font-display text-base font-extrabold text-foreground">
+        <h3 className="text-base font-extrabold text-foreground">
           <span aria-hidden="true" className="mr-1.5">
             🏅
           </span>
@@ -156,7 +154,7 @@ export function AchievementsCarousel({
               <div className="min-w-0 flex-1">
                 <div
                   className={clsx(
-                    'truncate font-display text-xs font-extrabold',
+                    'truncate text-xs font-extrabold',
                     // a11y (Issue #756): darkened toolkit text for WCAG AA SC 1.4.3
                     // contrast on the entity-tinted bg (≥ 4.5:1).
                     unlocked ? entityTextHslClass('toolkit') : 'text-muted-foreground'

@@ -172,7 +172,7 @@ export function UsageWidget({ tier = 'free', variant = 'full', className }: Usag
     >
       {/* Header */}
       <div className="flex items-center justify-between">
-        <span className="font-quicksand text-sm font-semibold">Il tuo piano</span>
+        <span className="text-sm font-semibold">Il tuo piano</span>
         <TierBadge tier={tier} />
       </div>
 

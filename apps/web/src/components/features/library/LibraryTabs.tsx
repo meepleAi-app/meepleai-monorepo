@@ -214,7 +214,7 @@ export function LibraryTabs<K extends string = LibraryEntityKey>({
             onClick={() => onChange(tab.key)}
             onKeyDown={e => handleKeyDown(e, tab.key)}
             className={clsx(
-              'inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-t-md border-0 px-3.5 py-3 font-display text-[13px]',
+              'inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-t-md border-0 px-3.5 py-3 text-[13px]',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               isActive
                 ? clsx('font-extrabold', ACTIVE_CONTAINER_BG[ent])

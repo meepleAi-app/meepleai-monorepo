@@ -350,7 +350,7 @@ export function PlayRecordHeroPodium({
           {variant === 'planned' && <HeroCover game={game} />}
           <h1
             id={headlineId}
-            className="font-display text-xl font-extrabold tracking-tight text-foreground sm:text-2xl"
+            className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl"
           >
             {banner}
           </h1>

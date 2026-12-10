@@ -96,7 +96,7 @@ function FilterChip({ label, value, hasValue = false, onClick }: FilterChipProps
       type="button"
       onClick={onClick}
       className={clsx(
-        'inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-display text-[12px] font-bold',
+        'inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-bold',
         hasValue
           ? 'border border-entity-game/30 bg-entity-game/10 text-entity-game-text'
           : 'border border-border bg-card text-muted-foreground'
@@ -280,7 +280,7 @@ export function CrossEntityFilters({
               data-testid="cross-entity-filters-more"
               onClick={onMoreFilters}
               className={clsx(
-                'inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 font-display text-[12px] font-extrabold',
+                'inline-flex flex-shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-[12px] font-extrabold',
                 moreFiltersActive
                   ? 'border border-entity-agent/40 bg-entity-agent/10 text-entity-agent'
                   : 'border border-border-strong bg-card text-foreground'
@@ -325,7 +325,7 @@ export function CrossEntityFilters({
                 onClick={() => onViewChange(opt.id)}
                 data-view-mode={opt.id}
                 className={clsx(
-                  'cursor-pointer border-0 px-2.5 py-1.5 font-display text-[13px] font-bold',
+                  'cursor-pointer border-0 px-2.5 py-1.5 text-[13px] font-bold',
                   active
                     ? 'bg-entity-game/12 text-entity-game'
                     : 'bg-transparent text-muted-foreground'

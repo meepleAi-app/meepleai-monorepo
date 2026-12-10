@@ -247,3 +247,29 @@ describe('Button: colore del consumatore (#4548)', () => {
     }
   );
 });
+
+// #5305 (tappa 1 di #5297): i pulsanti grandi della fascia del gioco, nei colori della tinta.
+describe('Button: varianti della tinta del gioco (#5305)', () => {
+  it('tint: il primario nei colori della tinta, con l’ombra in basso', () => {
+    render(<Button variant="tint">Gioca adesso</Button>);
+    const btn = screen.getByRole('button', { name: 'Gioca adesso' });
+    expect(btn).toHaveClass('bg-tint-cta', 'text-tint-cta-fg');
+    expect(btn.className).toContain('var(--tint-cta-shadow)');
+  });
+
+  it('tint-secondary: bianco con il testo nella tinta, e il bordo della tinta', () => {
+    render(<Button variant="tint-secondary">Chiedi alle regole</Button>);
+    const btn = screen.getByRole('button', { name: 'Chiedi alle regole' });
+    expect(btn).toHaveClass('bg-tint-alt', 'text-tint-alt-fg', 'border-tint-alt-border');
+    expect(btn.className).toContain('var(--tint-alt-shadow)');
+  });
+
+  it('xl: il pulsante grande, alto almeno 52px', () => {
+    render(
+      <Button variant="tint" size="xl">
+        Gioca adesso
+      </Button>
+    );
+    expect(screen.getByRole('button', { name: 'Gioca adesso' })).toHaveClass('min-h-[52px]');
+  });
+});

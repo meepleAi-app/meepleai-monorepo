@@ -162,15 +162,16 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
 
             // #5280: the rule that refuses or flags a question (AnswerPipeline, AskQuestionQueryHandler), on the PDFs
             // FindPdfsOfGameAfterAccessCheckAsync gives them: the game's, by SharedGameId, or by PrivateGameId for a private
-            // game (the ids do not overlap). Only the three columns the rule reads: the panel polls this every 2 s while
+            // game (the ids do not overlap). Only the columns the rule reads: the panel polls this every 2 s while
             // something is in progress, and a whole row carries the extracted text (review of #5280).
             var documents = (await _dbContext.PdfDocuments
                     .AsNoTracking()
                     .Where(p => p.SharedGameId == query.GameId || p.PrivateGameId == query.GameId)
-                    .Select(p => new { p.IsPublic, p.UploadedByUserId, p.ProcessingState })
+                    .Select(p => new { p.IsPublic, p.UploadedByUserId, p.ProcessingState, p.IsActiveForRag })
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false))
-                .Select(p => new PdfReadinessFacts(p.IsPublic, p.UploadedByUserId, ParseState(p.ProcessingState)))
+                .Select(p => new PdfReadinessFacts(
+                    p.IsPublic, p.UploadedByUserId, ParseState(p.ProcessingState), p.IsActiveForRag))
                 .ToList();
             var readiness = DocumentReadiness.OfFacts(documents, viewer);
 

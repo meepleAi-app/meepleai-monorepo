@@ -34,7 +34,7 @@ internal sealed class DocumentApprovedForRagEventHandler : INotificationHandler<
         try
         {
             var result = await _mediator.Send(
-                new SetActiveForRagCommand(notification.PdfDocumentId, true),
+                new SetActiveForRagCommand(notification.PdfDocumentId, true, CallerRole: null),
                 cancellationToken).ConfigureAwait(false);
 
             if (result.Success)

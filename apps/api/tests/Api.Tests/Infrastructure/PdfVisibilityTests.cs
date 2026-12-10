@@ -81,6 +81,29 @@ public sealed class PdfVisibilityTests
         PdfVisibility.MayMakePrivate("user", contributorId: null).Should().BeTrue();
     }
 
+    // #5289: taking a PDF out of the search hides it from every answer. A public catalog PDF answers everyone, and an
+    // approved contribution is the catalog's: only the staff take them out.
+    [Theory]
+    [InlineData("user", true, false, false)]   // a public catalog PDF
+    [InlineData("creator", true, false, false)]
+    [InlineData("editor", true, false, true)]
+    [InlineData("admin", true, false, true)]
+    [InlineData("user", false, true, false)]   // an approved contribution
+    [InlineData("editor", false, true, true)]
+    [InlineData("user", false, false, true)]   // the user's own upload, not public
+    public void TakingAPdfOutOfTheSearch_IsTheStaffs_ForWhatAnswersEveryone(
+        string role, bool isPublic, bool contributed, bool expected)
+    {
+        PdfVisibility.MayTakeOutOfTheAnswers(role, isPublic, Game, null, contributed ? Guid.NewGuid() : null)
+            .Should().Be(expected);
+    }
+
+    [Fact]
+    public void OnAPrivateGame_TheOwnerMayTakeEvenAPublicPdfOutOfTheSearch()
+    {
+        PdfVisibility.MayTakeOutOfTheAnswers("user", isPublic: true, null, PrivateGame, contributorId: null).Should().BeTrue();
+    }
+
     [Fact]
     public void AUserSees_ThePublicPdfsAndTheirOwn_NotSomebodyElsesPrivateOne()
     {

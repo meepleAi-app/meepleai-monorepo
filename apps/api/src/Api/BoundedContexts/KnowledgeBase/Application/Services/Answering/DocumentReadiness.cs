@@ -39,7 +39,9 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     /// <param name="viewer">Who asks: the same viewer the retrieval reads for, <see cref="PdfViewer.PublicOnly"/> when nobody does.</param>
     public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer) =>
         OfFacts(
-            documents?.Select(d => new PdfReadinessFacts(d.IsPublic, d.UploadedByUserId, d.ProcessingState)).ToList(),
+            documents?
+                .Select(d => new PdfReadinessFacts(d.IsPublic, d.UploadedByUserId, d.ProcessingState, d.IsActiveForRag))
+                .ToList(),
             viewer);
 
     /// <summary>
@@ -50,9 +52,10 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     {
         ArgumentNullException.ThrowIfNull(viewer);
 
-        // #5281: a PDF the asker cannot read is not part of their answer, so it neither blocks nor flags it.
+        // #5281: a PDF the asker cannot read is not part of their answer, so it neither blocks nor flags it. #5289: nor
+        // does one taken out of the search.
         var visible = documents?
-            .Where(d => PdfVisibility.IsVisibleTo(d.IsPublic, d.UploadedByUserId, viewer))
+            .Where(d => d.IsActiveForRag && PdfVisibility.IsVisibleTo(d.IsPublic, d.UploadedByUserId, viewer))
             .ToList();
         if (visible is null or { Count: 0 })
         {
@@ -83,5 +86,8 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     };
 }
 
-/// <summary>What <see cref="DocumentReadiness"/> reads of one PDF: who may read it, and where its processing is.</summary>
-internal sealed record PdfReadinessFacts(bool IsPublic, Guid UploadedByUserId, PdfProcessingState State);
+/// <summary>
+/// What <see cref="DocumentReadiness"/> reads of one PDF: who may read it, where its processing is, and whether the search
+/// reads it at all (#5289).
+/// </summary>
+internal sealed record PdfReadinessFacts(bool IsPublic, Guid UploadedByUserId, PdfProcessingState State, bool IsActiveForRag = true);

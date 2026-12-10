@@ -48,21 +48,27 @@ internal static class PdfVisibility
         return isPublic || (viewer.UserId is { } userId && uploadedByUserId == userId);
     }
 
-    /// <summary>The ids of the PDFs <paramref name="viewer"/> may read, as a subquery EF inlines.</summary>
+    /// <summary>
+    /// The ids of the PDFs whose chunks the answers read for <paramref name="viewer"/>, as a subquery EF inlines: those
+    /// they may read, and active for RAG (#5289 — an admin or the owner can take a PDF out of the search, its vectors
+    /// stay). For the searches; the KB views and the file rule read <see cref="VisibleTo"/>, so a PDF taken out stays
+    /// visible to whoever can put it back.
+    /// </summary>
     public static IQueryable<Guid> VisiblePdfIds(MeepleAiDbContext db, PdfViewer viewer)
     {
         ArgumentNullException.ThrowIfNull(db);
-        return db.PdfDocuments.Where(VisibleTo(viewer)).Select(p => p.Id);
+        return db.PdfDocuments.Where(VisibleTo(viewer)).Where(p => p.IsActiveForRag).Select(p => p.Id);
     }
 
     /// <summary>
-    /// The same rule for the searches written in SQL, on a <c>pdf_documents</c> row aliased <paramref name="alias"/>.
-    /// It goes into the WHERE, before the LIMIT: a filter applied to the results after the LIMIT loses the public
-    /// passages that other users' private chunks pushed out. With nobody asking the parameter is NULL, the comparison
-    /// is not true, and only the public PDFs pass.
+    /// The same rule as <see cref="VisiblePdfIds"/> for the searches written in SQL, on a <c>pdf_documents</c> row aliased
+    /// <paramref name="alias"/>: visible to the viewer, and active for RAG (#5289). It goes into the WHERE, before the
+    /// LIMIT: a filter applied to the results after the LIMIT loses the public passages that other users' private chunks
+    /// pushed out. With nobody asking the parameter is NULL, the comparison is not true, and only the public PDFs pass.
     /// </summary>
     public static string SqlPredicate(string alias) =>
-        "(" + alias + ".\"IsPublic\" OR " + alias + ".\"UploadedByUserId\" = @" + SqlParameterName + ")";
+        "((" + alias + ".\"IsPublic\" OR " + alias + ".\"UploadedByUserId\" = @" + SqlParameterName + ") AND "
+        + alias + ".is_active_for_rag)";
 
     /// <summary>The value of <see cref="SqlPredicate"/>'s parameter, typed even when it is NULL.</summary>
     public static NpgsqlParameter SqlParameter(PdfViewer viewer)
@@ -180,6 +186,18 @@ internal static class PdfVisibility
     /// </summary>
     public static bool MayMakePrivate(string? callerRole, Guid? contributorId) =>
         contributorId is null || IsStaff(callerRole);
+
+    /// <summary>
+    /// #5289: whether <paramref name="callerRole"/> may take a PDF out of the answers (<c>IsActiveForRag</c> false). A
+    /// public PDF of a catalog game answers everyone, and an approved contribution is the catalog's: only an editor or
+    /// above takes them out, as only they make a catalog PDF public or an approved contribution private. The owner of any
+    /// other PDF may — whether the caller may touch the PDF at all is checked by the caller. Putting a PDF back is not
+    /// restricted here.
+    /// </summary>
+    public static bool MayTakeOutOfTheAnswers(
+        string? callerRole, bool isPublic, Guid? sharedGameId, Guid? privateGameId, Guid? contributorId) =>
+        IsStaff(callerRole)
+        || (contributorId is null && !(isPublic && IsOnCatalogGame(sharedGameId, privateGameId)));
 
     private static bool IsOnCatalogGame(Guid? sharedGameId, Guid? privateGameId) =>
         sharedGameId is not null && privateGameId is null;

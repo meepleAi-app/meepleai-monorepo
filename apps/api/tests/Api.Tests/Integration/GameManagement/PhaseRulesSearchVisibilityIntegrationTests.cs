@@ -102,6 +102,18 @@ public sealed class PhaseRulesSearchVisibilityIntegrationTests : IAsyncLifetime
         found.Should().BeEmpty("a user's private upload does not become a template everyone sees");
     }
 
+    [Fact]
+    public async Task SearchRulesChunksAsync_LeavesOutAPublicPdfTakenOutOfTheSearch()
+    {
+        // #5289: an admin took the public PDF out of the search; its chunks stay, nobody's answers read them.
+        var gameId = await AddGameAsync();
+        await AddPdfWithChunkAsync(gameId, isPublic: true, PublicText, isActiveForRag: false);
+
+        var found = await new PhaseRulesSearchService(_db!).SearchRulesChunksAsync(gameId, "phase round", topK: 10, Ct);
+
+        found.Should().BeEmpty();
+    }
+
     private async Task<Guid> AddGameAsync()
     {
         var game = new SharedGameEntity
@@ -125,7 +137,7 @@ public sealed class PhaseRulesSearchVisibilityIntegrationTests : IAsyncLifetime
         return game.Id;
     }
 
-    private async Task AddPdfWithChunkAsync(Guid gameId, bool isPublic, string text)
+    private async Task AddPdfWithChunkAsync(Guid gameId, bool isPublic, string text, bool isActiveForRag = true)
     {
         var pdfId = Guid.NewGuid();
         _db!.PdfDocuments.Add(new PdfDocumentEntity
@@ -141,6 +153,7 @@ public sealed class PhaseRulesSearchVisibilityIntegrationTests : IAsyncLifetime
             ProcessedAt = DateTime.UtcNow,
             SharedGameId = gameId,
             IsPublic = isPublic,
+            IsActiveForRag = isActiveForRag,
             Language = "en",
         });
         _db.TextChunks.Add(new TextChunkEntity

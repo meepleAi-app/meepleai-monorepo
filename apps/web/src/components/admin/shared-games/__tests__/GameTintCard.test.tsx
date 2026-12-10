@@ -112,6 +112,21 @@ describe('GameTintCard (#5305)', () => {
     expect(screen.getByText(/ora Petrolio, dalla copertina/i)).toBeInTheDocument();
   });
 
+  it('mentre salva, una rilettura della pagina non le toglie la scelta appena fatta', async () => {
+    let finish: () => void = () => undefined;
+    setTint.mockImplementationOnce(() => new Promise<void>(resolve => (finish = resolve)));
+    const props = { gameId: 'game-1', onSaved: vi.fn() };
+    const { rerender } = render(<GameTintCard {...props} tint="Bosco" tintIsOverridden={false} />);
+    fireEvent.click(screen.getByRole('radio', { name: 'Viola' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Bosco' })).toBeDisabled());
+
+    rerender(<GameTintCard {...props} tint="Notte" tintIsOverridden />);
+    expect(screen.getByRole('radio', { name: 'Viola' })).toBeChecked();
+
+    finish();
+    expect(await screen.findByText(/tinta salvata: viola/i)).toBeInTheDocument();
+  });
+
   it('il gruppo delle tinte ha un nome', () => {
     renderCard();
     expect(screen.getByRole('radiogroup', { name: 'Tinta' })).toBeInTheDocument();

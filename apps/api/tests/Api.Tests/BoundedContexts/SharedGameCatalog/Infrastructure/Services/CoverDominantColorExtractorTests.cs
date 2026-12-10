@@ -35,18 +35,21 @@ public class CoverDominantColorExtractorTests
         GameTintPicker.Pick(rgb).Should().Be(GameTint.Bosco);
     }
 
-    [Fact]
-    public async Task The_most_frequent_colour_wins()
+    [Theory]
+    // Una scatola nera con una fascia gialla su un quinto dell'altezza, e la speculare. Le due insieme
+    // escludono «il primo colore dell'istogramma»: l'ordine dell'istogramma non dipende da chi è di più.
+    [InlineData("#101010", "#f4e400", GameTint.Grafite)]
+    [InlineData("#f4e400", "#101010", GameTint.Sabbia)]
+    public async Task The_most_frequent_colour_wins(string background, string band, GameTint expected)
     {
-        // Una scatola nera con una fascia gialla su un quinto dell'altezza.
-        using var image = new MagickImage(new MagickColor("#101010"), 200, 300);
-        new Drawables().FillColor(new MagickColor("#f4e400")).Rectangle(0, 0, 199, 59).Draw(image);
+        using var image = new MagickImage(new MagickColor(background), 200, 300);
+        new Drawables().FillColor(new MagickColor(band)).Rectangle(0, 0, 199, 59).Draw(image);
         var bytes = image.ToByteArray(MagickFormat.Jpeg);
 
         var rgb = await CreateSut().ExtractAsync(bytes, CancellationToken.None);
 
         rgb.Should().NotBeNull();
-        GameTintPicker.Pick(rgb).Should().Be(GameTint.Grafite);
+        GameTintPicker.Pick(rgb).Should().Be(expected);
     }
 
     [Fact]

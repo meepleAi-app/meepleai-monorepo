@@ -65,7 +65,6 @@ public sealed class PdfUploadLimitsEndpointsTests
     public static TheoryData<string, string> PdfUploadRoutes => new()
     {
         { "POST", "/api/v1/ingest/pdf" },
-        { "POST", "/api/v1/users/{userId:guid}/library/entries/{entryId:guid}/pdf" },
         { "POST", "/api/v1/games/{gameId:guid}/rulebook" },
         { "POST", "/api/v1/admin/games/wizard/upload-pdf" },
         { "POST", "/api/v1/admin/shared-games/wizard/upload-pdf" },

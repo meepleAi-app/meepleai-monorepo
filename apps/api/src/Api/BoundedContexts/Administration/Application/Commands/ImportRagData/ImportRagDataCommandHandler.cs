@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Api.BoundedContexts.Administration.Application.DTOs;
 using Api.BoundedContexts.Administration.Application.Services;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.Constants;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
@@ -23,6 +24,7 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
     private readonly MeepleAiDbContext _db;
     private readonly IRagBackupStorageService _storage;
     private readonly IEmbeddingService _embeddingService;
+    private readonly ICatalogKbFlagProjection _kbFlag;
     private readonly ILogger<ImportRagDataCommandHandler> _logger;
 
     /// <summary>Texts per call to the embedding service when re-embedding: small, as in <c>VectorReembeddingService</c> (sequential Ollama).</summary>
@@ -34,11 +36,13 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
         MeepleAiDbContext db,
         IRagBackupStorageService storage,
         IEmbeddingService embeddingService,
+        ICatalogKbFlagProjection kbFlag,
         ILogger<ImportRagDataCommandHandler> logger)
     {
         _db = db;
         _storage = storage;
         _embeddingService = embeddingService;
+        _kbFlag = kbFlag;
         _logger = logger;
     }
 
@@ -50,6 +54,7 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
         var skipped = 0;
         var failed = 0;
         var reEmbedded = 0;
+        var importedGameIds = new HashSet<Guid>();
 
         // ── 1. Read manifest ──────────────────────────────────────────────────
         var manifestPath = $"{request.SnapshotPath}/manifest.json";
@@ -346,6 +351,7 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
                     pdfDocumentId, entry.GameSlug, chunks.Count);
 
                 imported++;
+                importedGameIds.Add(game.Id);
                 if (request.ReEmbed)
                 {
                     reEmbedded++;
@@ -368,6 +374,8 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
 #pragma warning restore CA1031
         }
 
+        await RecomputeKbFlagsAsync(importedGameIds).ConfigureAwait(false);
+
         _logger.LogInformation(
             "ImportRagData complete: total={Total} imported={Imported} skipped={Skipped} failed={Failed} reEmbedded={ReEmbedded}",
             manifest.TotalDocuments, imported, skipped, failed, reEmbedded);
@@ -380,6 +388,29 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
             ReEmbedded: reEmbedded,
             Warnings: warnings,
             Errors: errors);
+    }
+
+    /// <summary>
+    /// #5280: the import writes public, indexed PDFs straight to the database and publishes no indexing event, so the
+    /// catalog flag of the games it filled is recomputed here. Without it the flag waited for KbFlagDriftAuditJob, which
+    /// reported every restored game as a broken event chain. Best effort: the documents are saved, and the job catches
+    /// a game left behind.
+    /// </summary>
+    private async Task RecomputeKbFlagsAsync(IReadOnlyCollection<Guid> gameIds)
+    {
+        foreach (var gameId in gameIds)
+        {
+#pragma warning disable CA1031 // Best effort: the import is saved, the audit job reconciles a game left behind
+            try
+            {
+                await _kbFlag.RecomputeAsync(gameId, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "ImportRagData: could not recompute the KB flag of SharedGame {SharedGameId}", gameId);
+            }
+#pragma warning restore CA1031
+        }
     }
 
     /// <summary>

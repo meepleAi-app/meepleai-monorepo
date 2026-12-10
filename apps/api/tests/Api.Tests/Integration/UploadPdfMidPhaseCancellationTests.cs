@@ -588,9 +588,10 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
     /// una base di conoscenza vuota. Ora la riga nasce <c>processing</c> (<c>BeginIndexingAsync</c>) e
     /// <c>IndexAsync</c> la completa per ultimo.</para>
     /// <para>Asserisce l'invariante e non il meccanismo: nessun documento vettoriale <c>completed</c> senza
-    /// righe, e il gioco senza base di conoscenza. Il suo controllo è <c>UploadPdf_WhenNotCancelled_RunsEveryPhaseToReady</c>,
-    /// che asserisce l'opposto sul percorso riuscito (completo e flag alzato): senza, i due «falso» non
-    /// proverebbero niente.</para>
+    /// righe, e nessun indice annunciato. Il suo controllo è <c>UploadPdf_WhenNotCancelled_RunsEveryPhaseToReady</c>,
+    /// che asserisce l'opposto sul percorso riuscito (completo e ricalcolo del flag chiesto): senza, i due «falso» non
+    /// proverebbero niente. Da #5280 il flag resta basso comunque, perché l'upload di un utente nasce privato: a
+    /// provare qualcosa è <c>KbFlag.Recomputed</c>.</para>
     /// </summary>
     [Fact(Timeout = 120_000)]
     public async Task UploadPdf_WhenCancelledWhileSavingVectorRows_LeavesNoCompletedVectorDocument()
@@ -1146,7 +1147,7 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
         // whether the projection is asked at all, i.e. whether the pipeline announced a completed index.
         var kbFlag = new RecordingKbFlagProjection();
         services.AddScoped<ICatalogKbFlagProjection>(sp => kbFlag.Around(new CatalogKbFlagProjection(
-            sp.GetRequiredService<MeepleAiDbContext>(), sp.GetRequiredService<ISharedGameCacheInvalidator>())));
+            sp.GetRequiredService<MeepleAiDbContext>(), sp.GetRequiredService<ISharedGameCacheInvalidator>(), TimeProvider.System)));
 
         RegisterDefaultMockServices(services);
 

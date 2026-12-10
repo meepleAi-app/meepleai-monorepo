@@ -58,7 +58,7 @@ internal sealed class KbFlagDriftAuditJob : IJob
                 MeepleAiMetrics.RecordPdfIndexedNoKbFlagDrift(result.Raised);
                 _logger.LogError(
                     "KbFlagDriftAuditJob: raised HasKnowledgeBase on {Count} games with a public, indexed PDF " +
-                    "({SharedGameIds}) — SLO=0 violated. The inline VectorDocumentIndexedEvent projection did not run " +
+                    "(found: {SharedGameIds}) — SLO=0 violated. The inline VectorDocumentIndexedEvent projection did not run " +
                     "for them: investigate the publish-event chain in UploadPdfCommandHandler.FinalizeProcessingAsync, " +
                     "PdfIndexingPipeline and IndexPdfCommandHandler.",
                     result.Raised,
@@ -70,7 +70,7 @@ internal sealed class KbFlagDriftAuditJob : IJob
                 MeepleAiMetrics.RecordCatalogKbFlagLowered(result.Lowered);
                 _logger.LogInformation(
                     "KbFlagDriftAuditJob: lowered HasKnowledgeBase on {Count} games with no public, indexed PDF left " +
-                    "({SharedGameIds}).",
+                    "(found: {SharedGameIds}).",
                     result.Lowered,
                     result.LoweredGameIds);
             }

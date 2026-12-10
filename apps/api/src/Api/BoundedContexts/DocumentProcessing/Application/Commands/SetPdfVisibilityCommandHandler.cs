@@ -98,6 +98,16 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
                 $"Document {command.PdfId} was modified by another concurrent operation; please retry.");
         }
 
+        // #5280: the catalog flag has_knowledge_base counts the public, indexed PDFs of the game. A PDF made public raises
+        // it, the last one made private lowers it: recomputed now, so the catalog does not wait for KbFlagDriftAuditJob,
+        // which would also report a raise as a broken event chain. It is a write, so it goes first and does not depend on
+        // the request: a client that disconnects after the save would otherwise cancel it (review of #5280).
+        if (pdf.SharedGameId is { } catalogGameId)
+        {
+            await InvalidateSafelyAsync(catalogGameId, "catalog KB flag", ct => _kbFlag.RecomputeAsync(catalogGameId, ct), CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
         // #5281: a PDF that changes visibility changes who it answers. What is cached for its game — the answers, and the
         // toolkit suggestion — was built with the old visibility: a PDF made private would keep answering everyone from
         // the cache, a PDF made public would stay missing from what was cached without it. Best effort, as the deletion
@@ -118,15 +128,6 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         // GetRecentKbDocsQueryHandler): a PDF made public belongs in it, one made private must leave it.
         await InvalidateSafelyAsync(command.PdfId, "Discover recent documents", ct => _cache.RemoveByTagAsync("recentDocs", ct), cancellationToken)
             .ConfigureAwait(false);
-
-        // #5280: the catalog flag has_knowledge_base counts the public, indexed PDFs of the game. A PDF made public raises
-        // it, the last one made private lowers it: recomputed now, so the catalog does not wait for KbFlagDriftAuditJob,
-        // which would also report a raise as a broken event chain.
-        if (pdf.SharedGameId is { } catalogGameId)
-        {
-            await InvalidateSafelyAsync(catalogGameId, "catalog KB flag", ct => _kbFlag.RecomputeAsync(catalogGameId, ct), cancellationToken)
-                .ConfigureAwait(false);
-        }
 
         var statusMessage = command.IsPublic
             ? "PDF is now visible in the public library"

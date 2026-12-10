@@ -35,13 +35,14 @@ internal interface ICatalogKbFlagProjection
 
     /// <summary>
     /// Recomputes the games whose flag differs from the source, at most <paramref name="maxGamesPerDirection"/> raised
-    /// and as many lowered, and evicts the catalog caches of the games it looked at.
+    /// and as many lowered, and evicts the catalog caches of the games it looked at. A raise needs an index older than
+    /// <see cref="CatalogKbFlagProjection.RaiseGracePeriod"/>: a fresh one is the indexing event's to raise.
     /// </summary>
     Task<CatalogKbFlagReconciliation> ReconcileAsync(int maxGamesPerDirection, CancellationToken cancellationToken);
 }
 
 /// <summary>What a reconciliation found and changed.</summary>
-/// <param name="RaisedGameIds">The games found with the flag down and a public index.</param>
+/// <param name="RaisedGameIds">The games found with the flag down and a settled public index.</param>
 /// <param name="Raised">How many of them the UPDATE raised: fewer when another writer got there first.</param>
 /// <param name="LoweredGameIds">The games found with the flag up and no public index.</param>
 /// <param name="Lowered">How many of them the UPDATE lowered.</param>
@@ -56,13 +57,23 @@ internal sealed record CatalogKbFlagReconciliation(
 
 internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
 {
+    /// <summary>
+    /// How old an index must be before the reconciliation raises a flag for it. The indexing pipeline commits the
+    /// completed index and only then publishes the event whose handler raises the flag, with other handlers and a cache
+    /// call in between: a reconciliation running in that window would raise the flag itself and report a broken event
+    /// chain that is not broken (review of #5280).
+    /// </summary>
+    internal static readonly TimeSpan RaiseGracePeriod = TimeSpan.FromMinutes(5);
+
     private readonly MeepleAiDbContext _db;
     private readonly ISharedGameCacheInvalidator _caches;
+    private readonly TimeProvider _time;
 
-    public CatalogKbFlagProjection(MeepleAiDbContext db, ISharedGameCacheInvalidator caches)
+    public CatalogKbFlagProjection(MeepleAiDbContext db, ISharedGameCacheInvalidator caches, TimeProvider time)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _caches = caches ?? throw new ArgumentNullException(nameof(caches));
+        _time = time ?? throw new ArgumentNullException(nameof(time));
     }
 
     public async Task<bool?> RecomputeAsync(Guid sharedGameId, CancellationToken cancellationToken)
@@ -80,26 +91,29 @@ internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
             return null;
         }
 
-        var hasKnowledgeBase = await _db.SharedGames
+        // The flag is written: the eviction comes first and does not depend on the caller (same reason as
+        // SharedGameCacheInvalidator). A recompute that finds the flag already right later evicts nothing, so a read
+        // that failed here must not leave the caches with the old value (review of #5280).
+        await _caches.EvictDetailAndListAsync(sharedGameId, CancellationToken.None).ConfigureAwait(false);
+
+        return await _db.SharedGames
             .AsNoTracking()
             .Where(g => g.Id == sharedGameId)
-            .Select(g => g.HasKnowledgeBase)
-            .FirstAsync(cancellationToken)
+            .Select(g => (bool?)g.HasKnowledgeBase)
+            .FirstOrDefaultAsync(CancellationToken.None)
             .ConfigureAwait(false);
-
-        // The flag is written: the evictions must not depend on the caller (same reason as SharedGameCacheInvalidator).
-        await _caches.EvictDetailAndListAsync(sharedGameId, CancellationToken.None).ConfigureAwait(false);
-        return hasKnowledgeBase;
     }
 
     public async Task<CatalogKbFlagReconciliation> ReconcileAsync(int maxGamesPerDirection, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxGamesPerDirection);
         var pdfs = PublicIndexedCatalogPdfs();
+        // A raise is for an index older than the grace period: a fresh one is still the inline handler's to raise.
+        var settledPdfs = PublicIndexedCatalogPdfs(_time.GetUtcNow().UtcDateTime - RaiseGracePeriod);
 
         var toRaise = await _db.SharedGames
             .AsNoTracking()
-            .Where(g => !g.HasKnowledgeBase && pdfs.Any(p => p.SharedGameId == g.Id))
+            .Where(g => !g.HasKnowledgeBase && settledPdfs.Any(p => p.SharedGameId == g.Id))
             .OrderBy(g => g.Id)
             .Select(g => g.Id)
             .Take(maxGamesPerDirection)
@@ -119,21 +133,33 @@ internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
         }
 
         // One UPDATE per direction, each with the predicate inside: a game another writer fixed in between is not
-        // touched, and the counts say what this run changed.
-        var raised = toRaise.Count == 0
-            ? 0
-            : await _db.SharedGames
-                .Where(g => toRaise.Contains(g.Id) && !g.HasKnowledgeBase && pdfs.Any(p => p.SharedGameId == g.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.HasKnowledgeBase, true), cancellationToken)
-                .ConfigureAwait(false);
-        var lowered = toLower.Count == 0
-            ? 0
-            : await _db.SharedGames
-                .Where(g => toLower.Contains(g.Id) && g.HasKnowledgeBase && !pdfs.Any(p => p.SharedGameId == g.Id))
-                .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.HasKnowledgeBase, false), cancellationToken)
-                .ConfigureAwait(false);
+        // touched, and the counts say what this run changed. The ids are the games found, which the evictions cover:
+        // also when the second UPDATE fails after the first one wrote.
+        var raised = 0;
+        var lowered = 0;
+        try
+        {
+            if (toRaise.Count > 0)
+            {
+                raised = await _db.SharedGames
+                    .Where(g => toRaise.Contains(g.Id) && !g.HasKnowledgeBase && pdfs.Any(p => p.SharedGameId == g.Id))
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.HasKnowledgeBase, true), cancellationToken)
+                    .ConfigureAwait(false);
+            }
 
-        await _caches.EvictDetailsAndListAsync([.. toRaise, .. toLower], CancellationToken.None).ConfigureAwait(false);
+            if (toLower.Count > 0)
+            {
+                lowered = await _db.SharedGames
+                    .Where(g => toLower.Contains(g.Id) && g.HasKnowledgeBase && !pdfs.Any(p => p.SharedGameId == g.Id))
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.HasKnowledgeBase, false), cancellationToken)
+                    .ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            await _caches.EvictDetailsAndListAsync([.. toRaise, .. toLower], CancellationToken.None).ConfigureAwait(false);
+        }
+
         return new CatalogKbFlagReconciliation(toRaise, raised, toLower, lowered);
     }
 
@@ -141,9 +167,10 @@ internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
     /// The PDFs that give their catalog game a KB: public (<see cref="PdfVisibility"/>, the flag is everyone's), of a
     /// catalog game and not tied to a private one (#5290), with a searchable index.
     /// </summary>
-    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs()
+    /// <param name="indexedBefore">When set, only an index that was already searchable at that time counts.</param>
+    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs(DateTime? indexedBefore = null)
     {
-        var indexed = KbIndex.IndexedPdfIds(_db);
+        var indexed = indexedBefore is { } cutoff ? KbIndex.IndexedPdfIds(_db, cutoff) : KbIndex.IndexedPdfIds(_db);
         return _db.PdfDocuments
             .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
             .Where(p => p.SharedGameId != null && p.PrivateGameId == null && indexed.Contains(p.Id));

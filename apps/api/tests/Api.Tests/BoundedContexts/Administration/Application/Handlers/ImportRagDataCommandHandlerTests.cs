@@ -2,6 +2,7 @@ using System.Text;
 using Api.BoundedContexts.Administration.Application.Commands.ImportRagData;
 using Api.BoundedContexts.Administration.Application.DTOs;
 using Api.BoundedContexts.Administration.Application.Services;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.Constants;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.KnowledgeBase;
@@ -74,7 +75,7 @@ public class ImportRagDataCommandHandlerTests
             db,
             mockStorage.Object,
             Mock.Of<IEmbeddingService>(),
-            Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+            Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         var command = new ImportRagDataCommand { SnapshotPath = "test/snapshot" };
 
@@ -164,7 +165,7 @@ public class ImportRagDataCommandHandlerTests
             db,
             mockStorage.Object,
             Mock.Of<IEmbeddingService>(),
-            Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+            Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         var command = new ImportRagDataCommand { SnapshotPath = snapshotPath };
 
@@ -192,9 +193,10 @@ public class ImportRagDataCommandHandlerTests
     {
         // Arrange
         await using var db = CreateInMemoryDb(nameof(Handle_LinksEveryImportedEmbeddingToTheChunkAtTheSameIndex));
+        var gameId = Guid.NewGuid();
         db.SharedGames.Add(new SharedGameEntity
         {
-            Id = Guid.NewGuid(),
+            Id = gameId,
             Title = "testgame",
             CreatedBy = Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow,
@@ -249,13 +251,16 @@ public class ImportRagDataCommandHandlerTests
         storage.Setup(s => s.ReadFileAsync($"{entryPath}/embeddings.parquet", It.IsAny<CancellationToken>()))
             .ReturnsAsync(embeddings);
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var kbFlag = new Mock<ICatalogKbFlagProjection>();
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), kbFlag.Object, Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         // Act
         var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = snapshotPath }, CancellationToken.None);
 
         // Assert
         result.Imported.Should().Be(1, because: string.Join("; ", result.Errors.Concat(result.Warnings)));
+        // #5280: the import publishes no indexing event, so it recomputes the catalog flag of the game it filled.
+        kbFlag.Verify(k => k.RecomputeAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
         var chunkIdByIndex = await db.TextChunks.ToDictionaryAsync(tc => tc.ChunkIndex, tc => tc.Id);
         var rows = await db.PgVectorEmbeddings.ToListAsync();
 
@@ -312,7 +317,7 @@ public class ImportRagDataCommandHandlerTests
                 new(1, 1, "Each player draws.", [0.2f, 0.3f, 0.4f, 0.1f], "test-model"),
             ]));
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         // Act
         var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = snapshotPath }, CancellationToken.None);
@@ -385,7 +390,7 @@ public class ImportRagDataCommandHandlerTests
         }
         var entryPath = EntryPathOf(documentIds[0]);
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, embeddingService, Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, embeddingService, Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
         var result = await handler.Handle(
             new ImportRagDataCommand { SnapshotPath = ReEmbedSnapshot, ReEmbed = true }, cancellationToken);
 
@@ -716,7 +721,7 @@ public class ImportRagDataCommandHandlerTests
         storage.Setup(s => s.ReadFileAsync($"{entryPath}/embeddings.parquet", It.IsAny<CancellationToken>()))
             .ReturnsAsync(await RagParquetSerializer.SerializeEmbeddingsAsync([new(0, 1, "Hello", [0.1f, 0.2f, 0.3f, 0.4f], "old-model")]));
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, service.Object, Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, service.Object, Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = ReEmbedSnapshot }, CancellationToken.None);
 

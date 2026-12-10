@@ -85,7 +85,7 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         }
     }
 
-    private CatalogKbFlagProjection Projection() => new(_db!, _caches.Object);
+    private CatalogKbFlagProjection Projection() => new(_db!, _caches.Object, TimeProvider.System);
 
     // --- RecomputeAsync: when the source raises the flag ---------------------------------------------------------------
 
@@ -153,6 +153,16 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task APublicIndexedPdf_NextToAPrivateOne_RaisesTheFlag()
+    {
+        var game = await AddGameAsync(hasKb: false);
+        await AddPdfAsync(game, isPublic: false);
+        await AddPdfAsync(game, isPublic: true);
+
+        (await Projection().RecomputeAsync(game, Ct)).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task AnotherGamesPdf_DoesNotRaiseTheFlag()
     {
         var game = await AddGameAsync(hasKb: false);
@@ -178,6 +188,22 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
 
         (await FlagOfAsync(game)).Should().BeFalse();
         _caches.Verify(c => c.EvictDetailAndListAsync(game, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("processing", 3, false)]
+    [InlineData("completed", 0, false)]
+    [InlineData("completed", 3, true)]
+    public async Task AGameWhosePublicIndexIsNoLongerSearchable_IsLowered(string status, int chunks, bool onAPrivateGame)
+    {
+        // The other ways the source goes: a reindex that marks the index processing, an index with no chunk left, a PDF
+        // tied to a private game.
+        var game = await AddGameAsync(hasKb: true);
+        await AddPdfAsync(game, isPublic: true, indexStatus: status, chunks: chunks, privateGameId: onAPrivateGame ? Guid.NewGuid() : null);
+
+        (await Projection().RecomputeAsync(game, Ct)).Should().BeFalse();
+
+        (await FlagOfAsync(game)).Should().BeFalse();
     }
 
     [Fact]
@@ -241,6 +267,33 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
                 It.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(toRaise) && ids.Contains(toLower)),
                 It.IsAny<CancellationToken>()),
             Times.Once);
+    }
+
+    [Fact]
+    public async Task Reconcile_DoesNotRaiseForAFreshIndex_WhichTheIndexingEventRaises()
+    {
+        // Review of #5280: the pipeline commits the completed index, then publishes the event whose handler raises the
+        // flag. A reconciliation in between would raise it itself and report a broken event chain.
+        var fresh = await AddGameAsync(hasKb: false);
+        await AddPdfAsync(fresh, isPublic: true, freshIndex: true);
+
+        (await Projection().ReconcileAsync(maxGamesPerDirection: 100, Ct)).Should().Be(CatalogKbFlagReconciliation.None);
+
+        (await FlagOfAsync(fresh)).Should().BeFalse();
+        (await Projection().RecomputeAsync(fresh, Ct)).Should().BeTrue("the event's recompute has no grace period");
+    }
+
+    [Fact]
+    public async Task Reconcile_StillLowersAGameWhoseOnlyIndexIsFreshButPrivate()
+    {
+        // The grace period is for raises only: a lowering is never a false alarm.
+        var game = await AddGameAsync(hasKb: true);
+        await AddPdfAsync(game, isPublic: false, freshIndex: true);
+
+        var result = await Projection().ReconcileAsync(maxGamesPerDirection: 100, Ct);
+
+        result.Lowered.Should().Be(1);
+        (await FlagOfAsync(game)).Should().BeFalse();
     }
 
     [Fact]
@@ -327,7 +380,8 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         string? indexStatus = "completed",
         int chunks = 3,
         string processingState = "Ready",
-        Guid? privateGameId = null)
+        Guid? privateGameId = null,
+        bool freshIndex = false)
     {
         var pdfId = Guid.NewGuid();
         _db!.PdfDocuments.Add(new PdfDocumentEntity
@@ -355,7 +409,8 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
                 ChunkCount = chunks,
                 TotalCharacters = chunks * 100,
                 IndexingStatus = indexStatus,
-                IndexedAt = DateTime.UtcNow,
+                // An index settled an hour ago, unless the test needs one the indexing event is still raising.
+                IndexedAt = freshIndex ? DateTime.UtcNow : DateTime.UtcNow.AddHours(-1),
                 EmbeddingModel = "test-model",
                 EmbeddingDimensions = 768,
             });

@@ -19,11 +19,20 @@ internal static class KbIndex
     public const string CompletedStatus = "completed";
 
     /// <summary>The ids of the PDFs whose index is searchable, as a subquery EF inlines.</summary>
-    public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db)
+    public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db) => Searchable(db).Select(v => v.PdfDocumentId);
+
+    /// <summary>
+    /// The ids of the PDFs whose index was searchable already at <paramref name="indexedBefore"/>: an index with no
+    /// <c>IndexedAt</c> counts as old. For a reconciliation that must not race the inline writers of a fresh index.
+    /// </summary>
+    public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db, DateTime indexedBefore) =>
+        Searchable(db)
+            .Where(v => v.IndexedAt == null || v.IndexedAt <= indexedBefore)
+            .Select(v => v.PdfDocumentId);
+
+    private static IQueryable<Entities.VectorDocumentEntity> Searchable(MeepleAiDbContext db)
     {
         ArgumentNullException.ThrowIfNull(db);
-        return db.VectorDocuments
-            .Where(v => v.IndexingStatus == CompletedStatus && v.ChunkCount > 0)
-            .Select(v => v.PdfDocumentId);
+        return db.VectorDocuments.Where(v => v.IndexingStatus == CompletedStatus && v.ChunkCount > 0);
     }
 }

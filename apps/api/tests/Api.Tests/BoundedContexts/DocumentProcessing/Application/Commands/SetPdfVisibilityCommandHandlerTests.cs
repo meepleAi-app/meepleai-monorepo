@@ -161,6 +161,32 @@ public sealed class SetPdfVisibilityCommandHandlerTests
         _kbFlag.Verify(p => p.RecomputeAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    // Review of #5280: the recompute reads the saved visibility, and it is a write that a client disconnecting after the
+    // save must not cancel.
+    [Fact]
+    public async Task TheKbFlagRecompute_RunsAfterTheSave_WithATokenTheRequestCannotCancel()
+    {
+        var saved = false;
+        _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => saved = true)
+            .ReturnsAsync(1);
+        var savedBeforeTheRecompute = false;
+        var recomputeToken = new CancellationToken(canceled: true);
+        _kbFlag.Setup(p => p.RecomputeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Callback<Guid, CancellationToken>((_, ct) =>
+            {
+                savedBeforeTheRecompute = saved;
+                recomputeToken = ct;
+            })
+            .ReturnsAsync((bool?)null);
+        using var request = new CancellationTokenSource();
+
+        await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, true, "admin"), request.Token);
+
+        savedBeforeTheRecompute.Should().BeTrue();
+        recomputeToken.CanBeCanceled.Should().BeFalse();
+    }
+
     [Fact]
     public async Task AKbFlagRecomputeThatFails_DoesNotFailTheChange()
     {

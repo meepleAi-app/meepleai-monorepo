@@ -1,5 +1,4 @@
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
@@ -17,9 +16,11 @@ namespace Api.Tests.Integration.DocumentProcessing;
 /// leaves every other PDF as it was.
 /// </summary>
 /// <remarks>
-/// The rows are written with the EF model of today at the schema of the migration before: this migration changes no
-/// schema, so the two agree. A later migration that adds a required column to these tables would have to write them
-/// with SQL instead, as <c>TruncateLivePlayerNamesMigrationTests</c> does.
+/// The rows are written with the EF model of today at the schema of the migration before, except the catalog game:
+/// <c>AddGameTint</c> (#5305), a later migration, added columns to <c>shared_games</c> that the EF model writes and the
+/// schema of the migration before does not have (#5318). That row is written with SQL, as
+/// <c>TruncateLivePlayerNamesMigrationTests</c> does, with the columns that have no default. Any later migration that
+/// adds a column to the other tables here asks the same of their rows.
 /// </remarks>
 [Collection("Integration-GroupA")]
 [Trait("Category", TestCategories.Integration)]
@@ -44,11 +45,10 @@ public sealed class BackfillPdfIsPublicForStaffUploadsMigrationTests(SharedTestc
             await migrator.MigrateAsync(Previous, ct);
 
             var game = Guid.NewGuid();
-            context.SharedGames.Add(new SharedGameEntity
-            {
-                Id = game, Title = "Backfill game", YearPublished = 2024, MinPlayers = 1, MaxPlayers = 4,
-                PlayingTimeMinutes = 30, CreatedAt = DateTime.UtcNow,
-            });
+            await context.Database.ExecuteSqlInterpolatedAsync($@"
+                INSERT INTO shared_games (id, title, year_published, description, min_players, max_players,
+                    playing_time_minutes, min_age, ""GameDataStatus"", ""HasUploadedPdf"", created_by)
+                VALUES ({game}, 'Backfill game', 2024, '', 1, 4, 30, 0, 0, false, {Guid.Empty})", ct);
             var uploaders = new Dictionary<string, Guid>();
             foreach (var role in new[] { "user", "creator", "editor", "admin", "superadmin", "Admin" })
             {

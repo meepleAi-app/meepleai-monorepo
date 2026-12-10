@@ -57,6 +57,19 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
     }
 
     [Fact]
+    public async Task SetTint_without_the_tint_property_is_refused_and_keeps_the_choice()
+    {
+        // Revisione di #5305: `{}` o un nome di proprietà sbagliato non distinguevano «assente» da
+        // «null», e cancellavano la scelta dell'admin con un 204.
+        var token = await CreateAdminTokenAsync();
+        var game = await CreateGameWithTintAsync(tintAuto: GameTint.Petrolio, tintOverride: GameTint.Sabbia);
+
+        await PutTintAsync(game, token, new { colour = "Bosco" }, HttpStatusCode.BadRequest);
+
+        (await TintColumnsAsync(game)).Should().Be((GameTint.Petrolio, GameTint.Sabbia));
+    }
+
+    [Fact]
     public async Task SetTint_by_an_editor_is_allowed_like_the_covers()
     {
         var token = await CreateEditorTokenAsync();

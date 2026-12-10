@@ -624,23 +624,18 @@ internal sealed class S3BlobStorageService : IBlobStorageService
     {
         try
         {
-            var getRequest = new GetObjectRequest
+            var stream = await RetrieveRawKeyStrictAsync(rawKey, ct).ConfigureAwait(false);
+            if (stream is null)
             {
-                BucketName = _options.BucketName,
-                Key = rawKey
-            };
-
-            var response = await _s3Client.GetObjectAsync(getRequest, ct).ConfigureAwait(false);
-
-            _logger.LogInformation("Retrieved file from S3 (raw key): {Key}", rawKey);
+                _logger.LogWarning("Raw key not found in S3: {Key}", rawKey);
+            }
+            else
+            {
+                _logger.LogInformation("Retrieved file from S3 (raw key): {Key}", rawKey);
+            }
 
             // Return the response stream (caller must dispose)
-            return response.ResponseStream;
-        }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            _logger.LogWarning(ex, "Raw key not found in S3: {Key}", rawKey);
-            return null;
+            return stream;
         }
 #pragma warning disable CA1031 // Do not catch general exception types
         catch (Exception ex)
@@ -654,6 +649,30 @@ internal sealed class S3BlobStorageService : IBlobStorageService
             return null;
         }
 #pragma warning restore CA1031 // Do not catch general exception types
+    }
+
+    /// <summary>
+    /// #5305: reads an object at an exact physical key; <c>null</c> only for a missing object (404), every
+    /// other failure propagates. <see cref="RetrieveRawKeyAsync"/> is this read with every error turned
+    /// into <c>null</c>, which the cover editor relies on.
+    /// </summary>
+    public async Task<Stream?> RetrieveRawKeyStrictAsync(string rawKey, CancellationToken ct = default)
+    {
+        try
+        {
+            var getRequest = new GetObjectRequest
+            {
+                BucketName = _options.BucketName,
+                Key = rawKey
+            };
+
+            var response = await _s3Client.GetObjectAsync(getRequest, ct).ConfigureAwait(false);
+            return response.ResponseStream;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 
     private static string SanitizeFileName(string fileName)

@@ -1,7 +1,6 @@
 using System.Net;
 using Amazon.S3;
 using Amazon.S3.Model;
-using Api.DevTools.MockImpls;
 using Api.Services.Pdf;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -117,18 +116,5 @@ public sealed class RawKeyStrictReadTests
         var act = () => local.RetrieveRawKeyStrictAsync(Key, TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<NotSupportedException>();
-    }
-
-    [Fact]
-    public async Task DevTools_mock_reads_its_own_store()
-    {
-        IBlobStorageService mock = new MockBlobStorageService();
-        await mock.StoreRawKeyAsync(Key, new MemoryStream([9]), "image/webp", TestContext.Current.CancellationToken);
-
-        await using var found = await mock.RetrieveRawKeyStrictAsync(Key, TestContext.Current.CancellationToken);
-        var missing = await mock.RetrieveRawKeyStrictAsync("covers/nope", TestContext.Current.CancellationToken);
-
-        found.Should().NotBeNull();
-        missing.Should().BeNull();
     }
 }

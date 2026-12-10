@@ -39,6 +39,28 @@ public sealed class DocumentReadinessTests
     private static PdfDocument PrivateOf(Guid uploader, PdfDocumentBuilder builder) =>
         builder.WithUploadedBy(uploader).Build();
 
+    // #5289: a PDF taken out of the search is not part of anyone's answer, so it neither blocks nor flags it.
+    [Fact]
+    public void APdfTakenOutOfTheSearch_StillInProgress_DoesNotBlock()
+    {
+        var takenOut = InProgress();
+        takenOut.SetActiveForRag(false);
+
+        var readiness = DocumentReadiness.Of([Ready(), takenOut], Asker);
+
+        readiness.ErrorCode.Should().BeNull();
+        readiness.Total.Should().Be(1);
+    }
+
+    [Fact]
+    public void AReadyPdfTakenOutOfTheSearch_DoesNotAnswer_SoTheFailedOneLeftIsAllThereIs()
+    {
+        var takenOut = Ready();
+        takenOut.SetActiveForRag(false);
+
+        DocumentReadiness.Of([Failed(), takenOut], Asker).ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
+    }
+
     [Fact]
     public void AReadyPdf_AndAFailedOne_CanBeAnswered()
     {

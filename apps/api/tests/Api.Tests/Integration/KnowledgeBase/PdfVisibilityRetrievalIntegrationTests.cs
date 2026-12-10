@@ -203,7 +203,61 @@ public sealed class PdfVisibilityRetrievalIntegrationTests : IAsyncLifetime
         found.Select(m => m.PdfDocumentId).Distinct().Should().BeEquivalentTo([_publicPdf, _privatePdf]);
     }
 
+    // --- #5289: a PDF taken out of the search -----------------------------------------------------
+    // SetActiveForRagCommand promised «excluded from search» and no search read the flag. Taken out, a PDF answers
+    // nobody — its uploader included, on every arm; put back, it answers again.
+
+    [Fact]
+    public async Task APdfTakenOutOfTheSearch_AnswersNobody_OnEveryArm()
+    {
+        await SetActiveForRagAsync(_publicPdf, false);
+        await SetActiveForRagAsync(_privatePdf, false);
+        var store = _serviceProvider!.GetRequiredService<IVectorStoreAdapter>();
+        var fullText = new TextChunkSearchService(_dbContext!, NullLogger<TextChunkSearchService>.Instance);
+
+        foreach (var viewer in new[] { PdfViewer.User(_owner), PdfViewer.User(_stranger), PdfViewer.PublicOnly })
+        {
+            (await VectorPdfsAsync(viewer)).Should().BeEmpty(viewer.ToString());
+            (await store.SearchAsync(_gameId, QueryVector(), 10, 0.1, viewer, cancellationToken: Ct)).Should().BeEmpty();
+            (await store.SearchByMultipleGameIdsAsync([_gameId], QueryVector(), 10, 0.1, viewer, cancellationToken: Ct))
+                .Should().BeEmpty();
+            (await KeywordPdfsAsync(viewer)).Should().BeEmpty(viewer.ToString());
+            (await fullText.FullTextSearchAsync(_gameId, "conservation projects score", 10, viewer, Ct)).Should().BeEmpty();
+        }
+    }
+
+    [Fact]
+    public async Task APdfTakenOut_LeavesTheOthersAnswering_AndPutBackItAnswersAgain()
+    {
+        await SetActiveForRagAsync(_privatePdf, false);
+
+        (await VectorPdfsAsync(PdfViewer.User(_owner))).Should().BeEquivalentTo([_publicPdf]);
+        (await KeywordPdfsAsync(PdfViewer.User(_owner))).Should().BeEquivalentTo([_publicPdf]);
+
+        await SetActiveForRagAsync(_privatePdf, true);
+
+        (await VectorPdfsAsync(PdfViewer.User(_owner))).Should().BeEquivalentTo([_publicPdf, _privatePdf]);
+        (await KeywordPdfsAsync(PdfViewer.User(_owner))).Should().BeEquivalentTo([_publicPdf, _privatePdf]);
+    }
+
+    [Fact]
+    public async Task APdfTakenOut_IsNotBeforeTheLimit_SoItDoesNotPushAnActiveOneOut()
+    {
+        // The private passage ranks first; taken out, it must not take the only slot.
+        await SetActiveForRagAsync(_privatePdf, false);
+
+        (await VectorPdfsAsync(PdfViewer.User(_owner), topK: 1)).Should().BeEquivalentTo([_publicPdf]);
+        (await KeywordPdfsAsync(PdfViewer.User(_owner), limit: 1)).Should().BeEquivalentTo([_publicPdf]);
+    }
+
     // --- Support ----------------------------------------------------------------------------------
+
+    private async Task SetActiveForRagAsync(Guid pdfId, bool isActive)
+    {
+        await _dbContext!.PdfDocuments
+            .Where(p => p.Id == pdfId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActiveForRag, isActive), Ct);
+    }
 
     private async Task<List<Guid>> VectorPdfsAsync(PdfViewer viewer, int topK = 10)
     {

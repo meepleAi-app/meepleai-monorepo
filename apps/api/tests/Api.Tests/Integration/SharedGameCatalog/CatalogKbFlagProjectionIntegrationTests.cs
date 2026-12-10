@@ -163,6 +163,27 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task APublicIndexedPdfTakenOutOfTheSearch_DoesNotRaiseTheFlag()
+    {
+        // #5289: the search does not read it, so the game does not answer from it.
+        var game = await AddGameAsync(hasKb: false);
+        await AddPdfAsync(game, isPublic: true, isActiveForRag: false);
+
+        (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
+
+        (await FlagOfAsync(game)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TakingTheLastPublicIndexOutOfTheSearch_LowersTheFlag()
+    {
+        var game = await AddGameAsync(hasKb: true);
+        await AddPdfAsync(game, isPublic: true, isActiveForRag: false);
+
+        (await Projection().RecomputeAsync(game, Ct)).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task AnotherGamesPdf_DoesNotRaiseTheFlag()
     {
         var game = await AddGameAsync(hasKb: false);
@@ -381,7 +402,8 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         int chunks = 3,
         string processingState = "Ready",
         Guid? privateGameId = null,
-        bool freshIndex = false)
+        bool freshIndex = false,
+        bool isActiveForRag = true)
     {
         var pdfId = Guid.NewGuid();
         _db!.PdfDocuments.Add(new PdfDocumentEntity
@@ -397,6 +419,7 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
             SharedGameId = game,
             PrivateGameId = privateGameId,
             IsPublic = isPublic,
+            IsActiveForRag = isActiveForRag,
             Language = "en",
         });
         if (indexStatus is not null)

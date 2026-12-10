@@ -439,7 +439,7 @@ internal static class PdfRetrievalEndpoints
             return Results.Forbid();
         }
 
-        var result = await mediator.Send(new SetActiveForRagCommand(pdfId, request.IsActive), ct).ConfigureAwait(false);
+        var result = await mediator.Send(new SetActiveForRagCommand(pdfId, request.IsActive, session.Principal!.Subject.Role), ct).ConfigureAwait(false);
 
         if (!result.Success)
         {

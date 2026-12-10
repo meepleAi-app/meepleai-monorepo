@@ -34,7 +34,8 @@ internal sealed class DocumentApprovedForRagEventHandler : INotificationHandler<
         try
         {
             var result = await _mediator.Send(
-                new SetActiveForRagCommand(notification.PdfDocumentId, true),
+                // #5289: the approval comes from the staff (an admin endpoint), so the change is theirs.
+                new SetActiveForRagCommand(notification.PdfDocumentId, true, CallerRole: "admin"),
                 cancellationToken).ConfigureAwait(false);
 
             if (result.Success)

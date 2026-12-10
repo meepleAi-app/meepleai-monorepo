@@ -93,7 +93,9 @@ internal sealed class SearchDocumentChunksByVectorQueryHandler
                 queryVector,
                 topK,
                 query.MinScore,
-                // #5281: an admin explores ONE document: read it as its uploader does, so it is never filtered out.
+                // #5281: an admin explores ONE document: read it as its uploader does, so its visibility never filters it
+                // out. #5289: a PDF taken out of the search (IsActiveForRag false) is, here as in every search: the text
+                // search and the chunk list of the same view still show it, and putting it back makes it searchable.
                 PdfViewer.User(vectorDoc.UploadedBy),
                 pdfDocumentIds: new[] { query.PdfDocumentId },
                 cancellationToken: cancellationToken)

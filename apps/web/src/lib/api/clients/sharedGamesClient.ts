@@ -7,6 +7,8 @@
 
 import { z } from 'zod';
 
+import type { GameTint } from '@/lib/games/game-tint';
+
 import { createApiError, isNotFoundError } from '../core/errors';
 import { type HttpClient, downloadFile, getApiBase } from '../core/httpClient';
 import { kbCardDtoSchema, type KbCardDto } from '../schemas/agent-definitions.schemas';
@@ -381,6 +383,14 @@ export function createSharedGamesClient({ httpClient }: CreateSharedGamesClientP
      */
     async update(id: string, request: UpdateSharedGameRequest): Promise<void> {
       await httpClient.put(`/api/v1/admin/shared-games/${id}`, request);
+    },
+
+    /**
+     * #5305: sceglie la tinta del gioco, oppure torna ad automatica con `null` (ADMIN/EDITOR).
+     * Una tinta scelta resta anche quando la copertina cambia.
+     */
+    async setTint(id: string, tint: GameTint | null): Promise<void> {
+      await httpClient.put(`/api/v1/admin/shared-games/${id}/tint`, { tint });
     },
 
     /**

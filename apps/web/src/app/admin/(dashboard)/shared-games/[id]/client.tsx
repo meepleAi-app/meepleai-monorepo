@@ -30,6 +30,7 @@ import { useRouter } from 'next/navigation';
 
 import { EditGameDrawer } from '@/components/admin/shared-games/EditGameDrawer';
 import { GameProcessingQueue } from '@/components/admin/shared-games/GameProcessingQueue';
+import { GameTintCard } from '@/components/admin/shared-games/GameTintCard';
 import { PdfIndexingStatus } from '@/components/admin/shared-games/PdfIndexingStatus';
 import { PdfUploadSection } from '@/components/admin/shared-games/PdfUploadSection';
 import { CoverPagePicker } from '@/components/shared-games/CoverPagePicker';
@@ -428,6 +429,16 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* #5305 — la tinta del gioco: automatica dalla copertina, o scelta a mano. */}
+              <GameTintCard
+                gameId={gameId}
+                tint={game.tint}
+                tintIsOverridden={game.tintIsOverridden}
+                onSaved={() =>
+                  queryClient.invalidateQueries({ queryKey: ['admin', 'shared-games', gameId] })
+                }
+              />
 
               <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
                 <CardHeader>

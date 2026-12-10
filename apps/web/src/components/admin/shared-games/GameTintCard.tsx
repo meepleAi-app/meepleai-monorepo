@@ -76,11 +76,23 @@ export function GameTintCard({
         >
           <label className="flex items-center gap-3 rounded-md p-2 hover:bg-muted">
             <RadioGroupItem value={AUTOMATIC} aria-label="Automatica" />
-            <GameTintScope
-              tint={tintIsOverridden ? undefined : tint}
-              aria-hidden="true"
-              className="h-6 w-6 shrink-0 rounded-sm border border-border-strong bg-tint"
-            />
+            {tintIsOverridden ? (
+              // Con una tinta scelta a mano il dettaglio porta solo quella: la tinta calcolata non si
+              // conosce, e la tinta della casa al suo posto direbbe il falso.
+              <span
+                data-testid="game-tint-automatic-swatch"
+                aria-hidden="true"
+                className="h-6 w-6 shrink-0 rounded-sm border border-dashed border-border-strong bg-muted"
+              />
+            ) : (
+              <GameTintScope
+                tint={tint}
+                as="span"
+                data-testid="game-tint-automatic-swatch"
+                aria-hidden="true"
+                className="h-6 w-6 shrink-0 rounded-sm border border-border-strong bg-tint"
+              />
+            )}
             <span className="text-sm">
               Automatica
               <span className="block text-xs text-muted-foreground">

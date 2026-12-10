@@ -39,6 +39,21 @@ describe('GameTintCard (#5305)', () => {
     expect(screen.getByRole('radio', { name: /automatica/i })).not.toBeChecked();
   });
 
+  it('il campione di «Automatica» mostra la tinta calcolata', () => {
+    renderCard({ tint: 'Petrolio', tintIsOverridden: false });
+    expect(screen.getByTestId('game-tint-automatic-swatch')).toHaveAttribute(
+      'data-tint',
+      'Petrolio'
+    );
+  });
+
+  it('con una tinta scelta a mano, il campione di «Automatica» non finge un colore', () => {
+    // Il dettaglio porta solo la tinta effettiva: quella calcolata non si conosce, e la tinta della
+    // casa al suo posto direbbe il falso.
+    renderCard({ tint: 'Notte', tintIsOverridden: true });
+    expect(screen.getByTestId('game-tint-automatic-swatch')).not.toHaveAttribute('data-tint');
+  });
+
   it('offre le otto tinte più «Automatica»', () => {
     renderCard();
     expect(screen.getAllByRole('radio')).toHaveLength(9);

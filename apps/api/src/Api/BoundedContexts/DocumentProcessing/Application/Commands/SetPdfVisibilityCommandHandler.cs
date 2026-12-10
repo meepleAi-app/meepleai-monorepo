@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.GameToolkit.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.Infrastructure.Persistence;
 using Api.Services;
 using Api.Middleware.Exceptions;
@@ -22,6 +23,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
     private readonly ISemanticResponseCache _semanticCache;
     private readonly IAiToolkitSuggestionCacheRepository _toolkitSuggestions;
     private readonly IHybridCacheService _cache;
+    private readonly ICatalogKbFlagProjection _kbFlag;
     private readonly ILogger<SetPdfVisibilityCommandHandler> _logger;
 
     public SetPdfVisibilityCommandHandler(
@@ -31,6 +33,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         ISemanticResponseCache semanticCache,
         IAiToolkitSuggestionCacheRepository toolkitSuggestions,
         IHybridCacheService cache,
+        ICatalogKbFlagProjection kbFlag,
         ILogger<SetPdfVisibilityCommandHandler> logger)
     {
         _pdfRepository = pdfRepository ?? throw new ArgumentNullException(nameof(pdfRepository));
@@ -39,6 +42,7 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         _semanticCache = semanticCache ?? throw new ArgumentNullException(nameof(semanticCache));
         _toolkitSuggestions = toolkitSuggestions ?? throw new ArgumentNullException(nameof(toolkitSuggestions));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _kbFlag = kbFlag ?? throw new ArgumentNullException(nameof(kbFlag));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -92,6 +96,16 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
                 command.PdfId, nameof(SetPdfVisibilityCommandHandler));
             throw new ConflictException(
                 $"Document {command.PdfId} was modified by another concurrent operation; please retry.");
+        }
+
+        // #5280: the catalog flag has_knowledge_base counts the public, indexed PDFs of the game. A PDF made public raises
+        // it, the last one made private lowers it: recomputed now, so the catalog does not wait for KbFlagDriftAuditJob,
+        // which would also report a raise as a broken event chain. It is a write, so it goes first and does not depend on
+        // the request: a client that disconnects after the save would otherwise cancel it (review of #5280).
+        if (pdf.SharedGameId is { } catalogGameId)
+        {
+            await InvalidateSafelyAsync(catalogGameId, "catalog KB flag", ct => _kbFlag.RecomputeAsync(catalogGameId, ct), CancellationToken.None)
+                .ConfigureAwait(false);
         }
 
         // #5281: a PDF that changes visibility changes who it answers. What is cached for its game — the answers, and the

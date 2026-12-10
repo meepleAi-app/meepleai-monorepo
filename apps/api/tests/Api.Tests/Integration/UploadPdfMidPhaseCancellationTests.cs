@@ -11,6 +11,7 @@ using Api.BoundedContexts.DocumentProcessing.Infrastructure.Configuration;
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.External;
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Services;
@@ -587,9 +588,10 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
     /// una base di conoscenza vuota. Ora la riga nasce <c>processing</c> (<c>BeginIndexingAsync</c>) e
     /// <c>IndexAsync</c> la completa per ultimo.</para>
     /// <para>Asserisce l'invariante e non il meccanismo: nessun documento vettoriale <c>completed</c> senza
-    /// righe, e il gioco senza base di conoscenza. Il suo controllo è <c>UploadPdf_WhenNotCancelled_RunsEveryPhaseToReady</c>,
-    /// che asserisce l'opposto sul percorso riuscito (completo e flag alzato): senza, i due «falso» non
-    /// proverebbero niente.</para>
+    /// righe, e nessun indice annunciato. Il suo controllo è <c>UploadPdf_WhenNotCancelled_RunsEveryPhaseToReady</c>,
+    /// che asserisce l'opposto sul percorso riuscito (completo e ricalcolo del flag chiesto): senza, i due «falso» non
+    /// proverebbero niente. Da #5280 il flag resta basso comunque, perché l'upload di un utente nasce privato: a
+    /// provare qualcosa è <c>KbFlag.Recomputed</c>.</para>
     /// </summary>
     [Fact(Timeout = 120_000)]
     public async Task UploadPdf_WhenCancelledWhileSavingVectorRows_LeavesNoCompletedVectorDocument()
@@ -608,6 +610,7 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
         var completedWithoutRows = string.Equals(outcome.VectorDocumentStatus, "completed", StringComparison.Ordinal)
             && outcome.Embeddings == 0;
         completedWithoutRows.Should().BeFalse($"no vector document may claim an index that has no vector rows ({outcome.Describe(harness)})");
+        harness.KbFlag.Recomputed.Should().BeEmpty("no index was completed, so none may be announced");
         outcome.HasKnowledgeBase.Should().BeFalse("the game must not claim a knowledge base that was never written");
     }
 
@@ -635,6 +638,7 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
         var completedWithoutRows = string.Equals(outcome.VectorDocumentStatus, "completed", StringComparison.Ordinal)
             && outcome.Embeddings == 0;
         completedWithoutRows.Should().BeFalse($"no vector document may claim an index that has no vector rows ({outcome.Describe(harness)})");
+        harness.KbFlag.Recomputed.Should().BeEmpty("no index was completed, so none may be announced");
         outcome.HasKnowledgeBase.Should().BeFalse("the game must not claim a knowledge base that was never written");
     }
 
@@ -874,7 +878,9 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
         outcome.TextChunks.Should().BeGreaterThan(0);
         outcome.VectorDocuments.Should().Be(1);
         outcome.VectorDocumentStatus.Should().Be("completed", "a finished index is announced as completed");
-        outcome.HasKnowledgeBase.Should().BeTrue("the flag handler has to run in this harness, or the 'false' of the interrupted-upload tests would prove nothing");
+        harness.KbFlag.Recomputed.Should().ContainSingle(
+            "the flag handler has to run in this harness, or the interrupted-upload tests, where it must not, would prove nothing");
+        outcome.HasKnowledgeBase.Should().BeFalse("#5280: a user's upload is born private, and the flag counts the public PDFs");
         outcome.Embeddings.Should().Be(outcome.TextChunks, "one vector row per chunk");
         harness.Quota.Verify(q => q.ConfirmQuotaAsync(It.IsAny<Guid>(), pdfId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
         harness.Quota.Verify(q => q.ReleaseQuotaAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -1136,9 +1142,16 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
             services.AddSingleton(cache.Object);
         }
 
+        // #5280: the KB flag is recomputed from the public, indexed PDFs of the game, and the upload here is a user's,
+        // born private: the flag stays false whether or not the index was announced. What these tests observe is
+        // whether the projection is asked at all, i.e. whether the pipeline announced a completed index.
+        var kbFlag = new RecordingKbFlagProjection();
+        services.AddScoped<ICatalogKbFlagProjection>(sp => kbFlag.Around(new CatalogKbFlagProjection(
+            sp.GetRequiredService<MeepleAiDbContext>(), sp.GetRequiredService<ISharedGameCacheInvalidator>(), TimeProvider.System)));
+
         RegisterDefaultMockServices(services);
 
-        return new ProcessingHarness(services.BuildServiceProvider(), background, quota, logs);
+        return new ProcessingHarness(services.BuildServiceProvider(), background, quota, logs, kbFlag);
     }
 
     /// <summary>
@@ -1393,18 +1406,45 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
             $"logged errors=[{string.Join(" || ", harness.Logs.Entries.Take(3).Select(l => l.Length > 1500 ? l[..1500] : l))}]";
     }
 
+    /// <summary>
+    /// #5280: registra i giochi di cui il gestore di <c>VectorDocumentIndexedEvent</c> chiede il ricalcolo, e passa la
+    /// chiamata alla proiezione vera.
+    /// </summary>
+    private sealed class RecordingKbFlagProjection
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<Guid> _recomputed = new();
+
+        public IReadOnlyList<Guid> Recomputed => [.. _recomputed];
+
+        public ICatalogKbFlagProjection Around(ICatalogKbFlagProjection inner) => new Recording(this, inner);
+
+        private sealed class Recording(RecordingKbFlagProjection owner, ICatalogKbFlagProjection inner) : ICatalogKbFlagProjection
+        {
+            public Task<bool?> RecomputeAsync(Guid sharedGameId, CancellationToken cancellationToken)
+            {
+                owner._recomputed.Enqueue(sharedGameId);
+                return inner.RecomputeAsync(sharedGameId, cancellationToken);
+            }
+
+            public Task<CatalogKbFlagReconciliation> ReconcileAsync(int maxGamesPerDirection, CancellationToken cancellationToken) =>
+                inner.ReconcileAsync(maxGamesPerDirection, cancellationToken);
+        }
+    }
+
     private sealed class ProcessingHarness : IAsyncDisposable
     {
         public ProcessingHarness(
             ServiceProvider provider,
             CancellableBackgroundTaskService background,
             Mock<IPdfUploadQuotaService> quota,
-            ErrorLogCapture logs)
+            ErrorLogCapture logs,
+            RecordingKbFlagProjection kbFlag)
         {
             Provider = provider;
             Background = background;
             Quota = quota;
             Logs = logs;
+            KbFlag = kbFlag;
             RequestScope = provider.CreateScope();
         }
 
@@ -1416,6 +1456,9 @@ public sealed class UploadPdfMidPhaseCancellationTests : IAsyncLifetime
 
         /// <summary>I log di errore, per dire nel fallimento che cosa è andato storto.</summary>
         public ErrorLogCapture Logs { get; }
+
+        /// <summary>#5280: i giochi di cui è stato chiesto il ricalcolo del flag KB, cioè gli indici annunciati.</summary>
+        public RecordingKbFlagProjection KbFlag { get; }
 
         /// <summary>Lo scope «della richiesta» del gestore: vive quanto il test, come la lambda in background.</summary>
         public IServiceScope RequestScope { get; }

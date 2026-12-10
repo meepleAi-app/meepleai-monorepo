@@ -36,12 +36,13 @@ namespace Api.Tests.BoundedContexts.SharedGameCatalog.Application.EventHandlers;
 /// Prima risaliva. Il caso che pesava: <c>VectorDocumentIndexedForKbFlagHandler</c> gira in linea nella
 /// pubblicazione di un PDF appena indicizzato, e un'eccezione dell'evizione portava a <c>Failed</c> un PDF la
 /// cui indicizzazione era riuscita; la cache restava vecchia lo stesso (il flag è già salvato, un secondo
-/// evento uscirebbe subito).
+/// evento uscirebbe subito). Da #5280 quel gestore, e il job di riconciliazione, non scrivono più i tag a mano:
+/// passano da <c>CatalogKbFlagProjection</c>, che toglie dalla cache con <c>SharedGameCacheInvalidator</c>, la cui
+/// politica è in <c>SharedGameCacheInvalidatorTests</c>.
 /// </para>
 /// <para>
 /// La retry policy dei doppi si arrende (<see cref="GivingUpRetryPolicy"/>) e registra i nomi di operazione e i
-/// token: dice quali passi sono stati provati e da chi dipendono. Per il job di riconciliazione del flag KB,
-/// che sta in un altro contesto, vedi <c>KbFlagDriftAuditJobTests</c>.
+/// token: dice quali passi sono stati provati e da chi dipendono.
 /// </para>
 /// <para>
 /// Gli handler di toolkit e di definizione d'agente sono qui per il motivo opposto: rilanciano ancora, di
@@ -54,35 +55,6 @@ namespace Api.Tests.BoundedContexts.SharedGameCatalog.Application.EventHandlers;
 public sealed class TagWritersCacheEvictionPolicyTests
 {
     private const string CacheEvictionFailed = "Cache eviction failed";
-
-    // ─── VectorDocumentIndexedForKbFlagHandler ──────────────────────────────────
-
-    [Fact]
-    public async Task KbFlagHandler_WhenEveryEvictionGivesUp_DoesNotThrow_TheFlagStaysSaved_AndEveryStepIsTried()
-    {
-        var sharedGameId = Guid.NewGuid();
-        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
-        db.SharedGames.Add(NewGameEntity(sharedGameId));
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var policy = GivingUpRetryPolicy.Always();
-        var logger = new RecordingLogger<VectorDocumentIndexedForKbFlagHandler>();
-        var handler = new VectorDocumentIndexedForKbFlagHandler(
-            db, Mock.Of<IHybridCacheService>(), policy, logger);
-        using var caller = new CancellationTokenSource();
-
-        var act = () => handler.Handle(
-            new VectorDocumentIndexedEvent(Guid.NewGuid(), Guid.NewGuid(), chunkCount: 10, sharedGameId: sharedGameId),
-            caller.Token);
-
-        await act.Should().NotThrowAsync("the flag is already saved: a cache that cannot be cleared must not fail the PDF");
-        (await db.SharedGames.AsNoTracking().SingleAsync(g => g.Id == sharedGameId, TestContext.Current.CancellationToken))
-            .HasKnowledgeBase.Should().BeTrue();
-        policy.Operations.Should().Equal("shared-games.list", "shared-games.detail", "shared-games.rails");
-        logger.ErrorsContaining(CacheEvictionFailed).Should().Be(3);
-        policy.Tokens.Should().OnlyContain(
-            t => !t.CanBeCanceled,
-            "the flag is saved: the evictions must not depend on the caller's token (a client that disconnects)");
-    }
 
     // ─── PdfCoverGeneratedEventHandler ──────────────────────────────────────────
 

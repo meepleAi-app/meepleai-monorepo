@@ -3,6 +3,7 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.GameToolkit.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -31,6 +32,7 @@ public sealed class SetPdfVisibilityCommandHandlerTests
     private readonly Mock<ISemanticResponseCache> _semanticCache = new();
     private readonly Mock<IAiToolkitSuggestionCacheRepository> _toolkitSuggestions = new();
     private readonly Mock<IHybridCacheService> _cache = new();
+    private readonly Mock<ICatalogKbFlagProjection> _kbFlag = new();
     private readonly PdfDocument _catalogPdf = new PdfDocumentBuilder().WithGameId(Guid.NewGuid()).Build();
 
     public SetPdfVisibilityCommandHandlerTests()
@@ -40,7 +42,7 @@ public sealed class SetPdfVisibilityCommandHandlerTests
 
     private SetPdfVisibilityCommandHandler Handler() =>
         new(_pdfs.Object, _unitOfWork.Object, _answerCache.Object, _semanticCache.Object, _toolkitSuggestions.Object,
-            _cache.Object, NullLogger<SetPdfVisibilityCommandHandler>.Instance);
+            _cache.Object, _kbFlag.Object, NullLogger<SetPdfVisibilityCommandHandler>.Instance);
 
     [Fact]
     public async Task AUser_MayNotMakeACatalogPdfPublic()
@@ -137,6 +139,64 @@ public sealed class SetPdfVisibilityCommandHandlerTests
         _semanticCache.VerifyNoOtherCalls();
         _toolkitSuggestions.VerifyNoOtherCalls();
         _cache.VerifyNoOtherCalls();
+        _kbFlag.VerifyNoOtherCalls();
+    }
+
+    // #5280: the catalog flag counts the public, indexed PDFs of the game. A PDF made public raises it, the last one made
+    // private lowers it: recomputed at once, so the catalog does not wait for the audit job, which would also report a
+    // raise as a broken event chain.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AVisibilityChange_RecomputesTheCatalogKbFlagOfItsGame(bool makePublic)
+    {
+        var gameId = _catalogPdf.SharedGameId!.Value;
+        if (!makePublic)
+        {
+            _catalogPdf.MakePublic();
+        }
+
+        await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, makePublic, "admin"), CancellationToken.None);
+
+        _kbFlag.Verify(p => p.RecomputeAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // Review of #5280: the recompute reads the saved visibility, and it is a write that a client disconnecting after the
+    // save must not cancel.
+    [Fact]
+    public async Task TheKbFlagRecompute_RunsAfterTheSave_WithATokenTheRequestCannotCancel()
+    {
+        var saved = false;
+        _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => saved = true)
+            .ReturnsAsync(1);
+        var savedBeforeTheRecompute = false;
+        var recomputeToken = new CancellationToken(canceled: true);
+        _kbFlag.Setup(p => p.RecomputeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Callback<Guid, CancellationToken>((_, ct) =>
+            {
+                savedBeforeTheRecompute = saved;
+                recomputeToken = ct;
+            })
+            .ReturnsAsync((bool?)null);
+        using var request = new CancellationTokenSource();
+
+        await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, true, "admin"), request.Token);
+
+        savedBeforeTheRecompute.Should().BeTrue();
+        recomputeToken.CanBeCanceled.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AKbFlagRecomputeThatFails_DoesNotFailTheChange()
+    {
+        _kbFlag.Setup(p => p.RecomputeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("db timeout"));
+
+        var result = await Handler().Handle(new SetPdfVisibilityCommand(_catalogPdf.Id, true, "admin"), CancellationToken.None);
+
+        result.Success.Should().BeTrue("the change is saved; the flag is caught up by the audit job");
+        _catalogPdf.IsPublic.Should().BeTrue();
     }
 
     // #5281: the KB views of a PDF are cached per viewer for an hour with the access check inside: a PDF made private

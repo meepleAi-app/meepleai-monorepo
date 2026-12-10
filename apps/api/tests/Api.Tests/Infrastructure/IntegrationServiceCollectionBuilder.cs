@@ -164,6 +164,13 @@ internal static class IntegrationServiceCollectionBuilder
         // pubblicazione si interrompe e il dispatch inghiotte l'eccezione. Nessun handler parte e
         // nessun test se ne accorge, salvo chi asserisce l'invocazione.
         services.AddHybridCache();
+        // #5280: VectorDocumentIndexedForKbFlagHandler recomputes has_knowledge_base through the projection, which evicts
+        // the catalog caches through the invalidator. A container that publishes VectorDocumentIndexedEvent registers
+        // ICacheInvalidationRetryPolicy itself, as it did when the handler asked for it directly.
+        services.AddScoped<Api.BoundedContexts.SharedGameCatalog.Application.Services.ISharedGameCacheInvalidator,
+            Api.BoundedContexts.SharedGameCatalog.Application.Services.SharedGameCacheInvalidator>();
+        services.AddScoped<Api.BoundedContexts.SharedGameCatalog.Application.Services.ICatalogKbFlagProjection,
+            Api.BoundedContexts.SharedGameCatalog.Application.Services.CatalogKbFlagProjection>();
         services.AddScoped(_ =>
             Mock.Of<Api.Services.IEmbeddingService>());
         services.AddScoped(_ =>

@@ -217,37 +217,26 @@ public sealed class CatalogRailsCacheEvictionTests : IDisposable
     }
 
     /// <summary>
-    /// Il trending porta anche il badge «AI pronta» (<c>HasKnowledgeBase</c>) nella voce in cache. Chi lo cambia
-    /// con <c>VectorDocumentIndexedForKbFlagHandler</c> non passa dall'invalidatore: scrive i tag a mano, e prima
-    /// non toglieva le rail. Il badge restava com'era fino alla scadenza della voce.
+    /// Il trending porta anche il badge «AI pronta» (<c>HasKnowledgeBase</c>) nella voce in cache. Prima di #4659 chi
+    /// cambiava il flag scriveva i tag a mano e non toglieva le rail: il badge restava com'era fino alla scadenza della
+    /// voce. Da #5280 il flag lo scrive solo <c>CatalogKbFlagProjection</c>, che a ogni cambio chiama
+    /// <see cref="SharedGameCacheInvalidator.EvictDetailAndListAsync"/> (verificato su Postgres in
+    /// <c>CatalogKbFlagProjectionIntegrationTests</c>): qui si prova che quella chiamata aggiorna il badge.
     /// </summary>
     [Fact]
-    public async Task Trending_KbBadge_Refreshes_WhenTheKbFlagHandlerFlipsTheFlag()
+    public async Task Trending_KbBadge_Refreshes_WhenTheKbFlagChangeIsEvicted()
     {
         var game = await SeedGameAsync("Gets a rulebook", withPlay: true);
         (await TrendingKbBadgesAsync()).Should().Equal(false);
 
-        // Control: a change the cache has not been told about is NOT seen. Flip the flag in the database and
-        // put it back, so the handler below still finds it false and flips it itself.
+        // Control: a change the cache has not been told about is NOT seen.
         game.HasKnowledgeBase = true;
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         (await TrendingKbBadgesAsync()).Should().Equal(
             new[] { false }, "the cached rail entry is what the 12h entry holds");
-        game.HasKnowledgeBase = false;
-        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var handler = new VectorDocumentIndexedForKbFlagHandler(
-            _db,
-            _wrapper,
-            new CacheInvalidationRetryPolicy(NullLogger<CacheInvalidationRetryPolicy>.Instance),
-            NullLogger<VectorDocumentIndexedForKbFlagHandler>.Instance);
+        await _invalidator.EvictDetailAndListAsync(game.Id, TestContext.Current.CancellationToken);
 
-        await handler.Handle(
-            new VectorDocumentIndexedEvent(Guid.NewGuid(), Guid.NewGuid(), chunkCount: 10, sharedGameId: game.Id),
-            TestContext.Current.CancellationToken);
-
-        (await _db.SharedGames.AsNoTracking().SingleAsync(g => g.Id == game.Id, TestContext.Current.CancellationToken))
-            .HasKnowledgeBase.Should().BeTrue("the handler did flip the flag");
         (await TrendingKbBadgesAsync()).Should().Equal(
             new[] { true }, "the flag changed, so the cached rail entry that carries it has to go");
     }

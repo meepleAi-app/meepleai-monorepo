@@ -193,7 +193,7 @@ export default function AccessRequestsPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Richieste di Accesso
           </h1>
           <p className="text-sm text-muted-foreground mt-1">

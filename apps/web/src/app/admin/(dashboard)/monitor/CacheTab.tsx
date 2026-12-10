@@ -28,7 +28,7 @@ function MetricCard({
   return (
     <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
       <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="mt-1 font-quicksand text-2xl font-bold tracking-tight text-foreground">
+      <p className="mt-1 text-2xl font-bold tracking-tight text-foreground">
         {value}
         {unit && <span className="ml-1 text-sm font-normal text-muted-foreground">{unit}</span>}
       </p>
@@ -90,7 +90,7 @@ export function CacheTab() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             Cache & System Metrics
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

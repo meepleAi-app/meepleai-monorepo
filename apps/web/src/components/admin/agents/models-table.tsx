@@ -61,9 +61,7 @@ export function ModelsTable() {
   return (
     <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md rounded-xl border border-amber-200/50 dark:border-zinc-700/50 overflow-hidden">
       <div className="p-6 border-b border-border dark:border-zinc-700">
-        <h2 className="font-quicksand text-xl font-bold text-foreground dark:text-zinc-100">
-          AI Models
-        </h2>
+        <h2 className="text-xl font-bold text-foreground dark:text-zinc-100">AI Models</h2>
       </div>
 
       {toggleMutation.isError && (

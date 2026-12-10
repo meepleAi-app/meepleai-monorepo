@@ -187,7 +187,7 @@ export function NewGameClient() {
             <Plus className="h-5 w-5 text-amber-700 dark:text-amber-400" />
           </div>
           <div>
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight">Add New Game</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Add New Game</h1>
             <p className="text-sm text-muted-foreground">
               Create a new entry in the shared game catalog
             </p>
@@ -225,7 +225,7 @@ export function NewGameClient() {
       {/* Form card */}
       <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
         <CardHeader>
-          <CardTitle className="font-quicksand">Game Details</CardTitle>
+          <CardTitle>Game Details</CardTitle>
           <CardDescription>
             The game will be created in Draft status. You can upload PDF documents and publish it
             after creation.

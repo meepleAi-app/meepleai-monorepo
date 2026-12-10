@@ -92,7 +92,7 @@ export function ProcessingMetrics() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <h2 className="font-quicksand text-xl font-bold text-foreground flex items-center gap-2">
+        <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
           <ActivityIcon className="h-5 w-5 text-entity-kb" />
           Metriche Elaborazione
         </h2>
@@ -235,7 +235,7 @@ function StepMetricCard({
     >
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <h3 className="font-quicksand font-semibold text-foreground">{stepName}</h3>
+          <h3 className="font-semibold text-foreground">{stepName}</h3>
           {isBottleneck && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[10px] font-bold bg-amber-500/14 text-amber-600">
               <AlertTriangleIcon className="h-3 w-3" />

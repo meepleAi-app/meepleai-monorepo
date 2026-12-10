@@ -43,7 +43,7 @@ export default function ContainerDashboardPage() {
         >
           Monitor &middot; Containers
         </nav>
-        <h1 className="font-quicksand text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
           Infrastructure &amp; Containers
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -56,10 +56,7 @@ export default function ContainerDashboardPage() {
       <ContainerDashboard liveEvents={events} sseConnected={isStreaming} />
 
       <section aria-labelledby="live-events-heading" className="space-y-2">
-        <h2
-          id="live-events-heading"
-          className="font-quicksand text-sm font-semibold text-foreground"
-        >
+        <h2 id="live-events-heading" className="text-sm font-semibold text-foreground">
           Eventi live
         </h2>
         <LiveEventLog events={events} isStreaming={isStreaming} isLoading={isLoading} />

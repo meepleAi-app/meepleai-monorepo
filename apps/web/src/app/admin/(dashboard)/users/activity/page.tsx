@@ -56,9 +56,7 @@ export default function UserActivityPage() {
       {/* Page Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-            Audit Log
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Audit Log</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {totalCount > 0
               ? `${totalCount.toLocaleString('it-IT')} registrazioni trovate`

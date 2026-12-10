@@ -174,23 +174,19 @@ function StatusSummary({ containers }: { containers: ContainerInfo[] }) {
         <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           Total
         </p>
-        <p className="font-quicksand text-lg font-bold text-foreground">{total}</p>
+        <p className="text-lg font-bold text-foreground">{total}</p>
       </div>
       <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 backdrop-blur-md">
         <p className="font-mono text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
           Running
         </p>
-        <p className="font-quicksand text-lg font-bold text-emerald-700 dark:text-emerald-300">
-          {running}
-        </p>
+        <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{running}</p>
       </div>
       <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 backdrop-blur-md">
         <p className="font-mono text-[10px] uppercase tracking-wider text-rose-700 dark:text-rose-300">
           Stopped
         </p>
-        <p className="font-quicksand text-lg font-bold text-rose-700 dark:text-rose-300">
-          {stopped}
-        </p>
+        <p className="text-lg font-bold text-rose-700 dark:text-rose-300">{stopped}</p>
       </div>
     </div>
   );

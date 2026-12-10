@@ -276,9 +276,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
         </Button>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight truncate">
-              {game.title}
-            </h1>
+            <h1 className="text-2xl font-bold tracking-tight truncate">{game.title}</h1>
             <StatusBadge status={game.status} />
           </div>
           <div className="flex items-center gap-4 mt-1 text-sm text-muted-foreground">
@@ -341,7 +339,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
               {/* Description */}
               <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
                 <CardHeader>
-                  <CardTitle className="font-quicksand">Description</CardTitle>
+                  <CardTitle>Description</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-muted-foreground whitespace-pre-wrap">
@@ -353,7 +351,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
               {/* Game Info */}
               <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
                 <CardHeader>
-                  <CardTitle className="font-quicksand">Game Information</CardTitle>
+                  <CardTitle>Game Information</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
@@ -433,7 +431,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
 
               <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
                 <CardHeader>
-                  <CardTitle className="text-sm font-quicksand">Metadata</CardTitle>
+                  <CardTitle className="text-sm">Metadata</CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm space-y-2">
                   <div className="flex justify-between">
@@ -457,7 +455,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
           {/* KB Cards status */}
           <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
             <CardHeader>
-              <CardTitle className="font-quicksand text-base flex items-center gap-2">
+              <CardTitle className="text-base flex items-center gap-2">
                 Knowledge Base Status
                 {kbTotalCount > 0 && (
                   <Badge variant={kbCompletedCount === kbTotalCount ? 'default' : 'secondary'}>
@@ -525,7 +523,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
           {/* Upload */}
           <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
             <CardHeader>
-              <CardTitle className="font-quicksand">Upload Document</CardTitle>
+              <CardTitle>Upload Document</CardTitle>
               <CardDescription>
                 Upload PDF rulebooks and reference materials. They will be indexed for RAG search.
               </CardDescription>
@@ -541,7 +539,7 @@ export function GameDetailClient({ params }: GameDetailClientProps) {
           {/* Document list */}
           <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
             <CardHeader>
-              <CardTitle className="font-quicksand">Documents</CardTitle>
+              <CardTitle>Documents</CardTitle>
               <CardDescription>
                 {documents?.length
                   ? `${documents.length} document${documents.length === 1 ? '' : 's'} linked to this game`

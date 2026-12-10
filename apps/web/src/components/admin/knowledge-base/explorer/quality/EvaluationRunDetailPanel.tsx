@@ -58,7 +58,7 @@ export function EvaluationRunDetailPanel({
   return (
     <article className="space-y-3 p-4" data-testid="eval-detail-panel">
       <header className="flex flex-wrap items-center gap-2">
-        <h3 className="font-quicksand text-sm font-bold">Run {run.evaluationId.slice(0, 8)}</h3>
+        <h3 className="text-sm font-bold">Run {run.evaluationId.slice(0, 8)}</h3>
         <EvaluationStatusChip status={run.status} />
         {run.metrics ? <QualityBandChip band={run.metrics.qualityBand} /> : null}
       </header>
@@ -102,7 +102,7 @@ function Stat({ label, value }: StatProps): JSX.Element {
       <dt className="font-mono text-[9px] uppercase tracking-wider text-muted-foreground">
         {label}
       </dt>
-      <dd className="font-quicksand text-[13px] font-bold">{value}</dd>
+      <dd className="text-[13px] font-bold">{value}</dd>
     </div>
   );
 }

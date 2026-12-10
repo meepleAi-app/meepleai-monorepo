@@ -53,7 +53,7 @@ function KpiCard({ label, value, trend, entityBorderClass, testId, ariaLabel }: 
       <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">{value}</p>
+      <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">{value}</p>
       <p className="mt-1 font-mono text-[11px]">{trend}</p>
     </article>
   );

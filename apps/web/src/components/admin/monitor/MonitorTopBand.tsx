@@ -8,9 +8,7 @@ export function MonitorTopBand() {
       className="sticky top-0 z-40 -mx-6 flex items-center gap-4 border-b border-border/60 bg-background/80 px-6 py-3 backdrop-blur-md"
     >
       <div>
-        <h1 className="font-quicksand text-xl font-extrabold tracking-tight text-foreground">
-          Monitor
-        </h1>
+        <h1 className="text-xl font-extrabold tracking-tight text-foreground">Monitor</h1>
         <MonitorCrumbs />
       </div>
       <div className="flex-1" />

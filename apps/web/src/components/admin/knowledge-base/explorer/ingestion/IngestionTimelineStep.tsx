@@ -68,9 +68,7 @@ export function IngestionTimelineStep({ step, index: _index, isLast }: Ingestion
         {chip.icon}
       </span>
       <span className="min-w-0">
-        <span className="block font-quicksand text-[12.5px] font-bold truncate">
-          {STEP_LABELS[step.stepName]}
-        </span>
+        <span className="block text-[12.5px] font-bold truncate">{STEP_LABELS[step.stepName]}</span>
         <span className="block font-mono text-[10px] font-medium text-muted-foreground truncate">
           {STEP_SUBS[step.stepName]}
         </span>

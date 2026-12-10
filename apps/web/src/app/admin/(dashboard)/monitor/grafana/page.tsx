@@ -11,7 +11,7 @@ export default function GrafanaPage() {
   return (
     <div className="space-y-5" data-testid="grafana-page">
       <div>
-        <h1 className="font-quicksand text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
           Grafana Dashboards
         </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">

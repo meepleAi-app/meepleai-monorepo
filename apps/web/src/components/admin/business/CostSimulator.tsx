@@ -130,7 +130,7 @@ export function CostSimulator({ className }: CostSimulatorProps) {
       data-testid="cost-simulator"
     >
       <header className="border-b border-border/60 bg-muted/30 px-4 py-2.5">
-        <h3 className="font-quicksand text-sm font-bold text-foreground">What-if calculator</h3>
+        <h3 className="text-sm font-bold text-foreground">What-if calculator</h3>
         <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           stima costo agent · debounced 500ms
         </p>
@@ -238,7 +238,7 @@ export function CostSimulator({ className }: CostSimulatorProps) {
               Stima mensile
             </p>
             <p
-              className="mt-1 font-quicksand text-[44px] font-bold leading-none tabular-nums text-entity-agent"
+              className="mt-1 text-[44px] font-bold leading-none tabular-nums text-entity-agent"
               data-testid="cost-simulator-projection"
             >
               <span className="text-2xl text-muted-foreground">$</span>

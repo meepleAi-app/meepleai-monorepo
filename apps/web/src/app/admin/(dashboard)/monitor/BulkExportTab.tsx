@@ -163,9 +163,7 @@ export function BulkExportTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          Bulk Export
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Bulk Export</h2>
         <p className="mt-1 text-sm text-muted-foreground">Export platform data in CSV format.</p>
       </div>
 
@@ -184,9 +182,7 @@ export function BulkExportTab() {
                   <Icon className="h-5 w-5 text-amber-700 dark:text-amber-400" />
                 </div>
                 <div>
-                  <p className="font-quicksand text-sm font-semibold text-foreground">
-                    {card.title}
-                  </p>
+                  <p className="text-sm font-semibold text-foreground">{card.title}</p>
                   <p className="text-xs text-muted-foreground">{card.description}</p>
                 </div>
               </div>

@@ -150,14 +150,14 @@ function ProviderRow({
           className="flex items-center gap-3 outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
         >
           <div
-            className={`grid h-9 w-9 place-items-center rounded-lg font-quicksand text-base font-bold ${TONE_MARK_CLASS[display.tone]}`}
+            className={`grid h-9 w-9 place-items-center rounded-lg text-base font-bold ${TONE_MARK_CLASS[display.tone]}`}
             aria-hidden="true"
             data-testid={`provider-mark-${name}`}
           >
             {display.mark}
           </div>
           <div className="min-w-0">
-            <div className="font-quicksand text-sm font-bold text-foreground flex items-center gap-1.5">
+            <div className="text-sm font-bold text-foreground flex items-center gap-1.5">
               {display.name}
               {display.primary && (
                 <span
@@ -237,10 +237,7 @@ export function ProviderTable() {
       data-testid="providers-table"
     >
       <header className="flex items-center gap-2 p-4 border-b border-border/60 dark:border-zinc-700/60">
-        <h3
-          id="providers-table-heading"
-          className="font-quicksand text-base font-bold text-foreground"
-        >
+        <h3 id="providers-table-heading" className="text-base font-bold text-foreground">
           Provider
         </h3>
         <span className="ml-auto font-mono text-[10.5px] text-muted-foreground">

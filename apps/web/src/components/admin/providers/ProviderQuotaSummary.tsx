@@ -48,12 +48,12 @@ function QuotaCard({ quota }: { quota: ProviderQuota }) {
       aria-label={`Credito ${quota.providerName}: ${label}`}
     >
       <div className="flex items-center justify-between">
-        <div className="font-quicksand text-sm font-bold text-foreground">{quota.providerName}</div>
+        <div className="text-sm font-bold text-foreground">{quota.providerName}</div>
         <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           {label}
         </span>
       </div>
-      <div className="mt-2 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+      <div className="mt-2 text-2xl font-bold text-foreground tabular-nums">
         {showNumbers ? formatUsd(quota.remainingUsd) : '—'}
       </div>
       <div className="mt-1 font-mono text-[10px] text-muted-foreground">
@@ -116,7 +116,7 @@ export function ProviderQuotaSummary() {
         <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           Totale rimanente
         </div>
-        <div className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+        <div className="mt-1 text-2xl font-bold text-foreground tabular-nums">
           {hasNumbers ? formatUsd(total) : '—'}
         </div>
         <div className="mt-1 font-mono text-[10px] text-muted-foreground">

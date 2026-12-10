@@ -221,7 +221,7 @@ export default function AdminUsersPage() {
                 onClick={() => handleRoleChange(role)}
                 aria-pressed={active}
                 data-testid={`role-chip-${role}`}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold font-quicksand border transition-colors ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
                   active
                     ? 'bg-muted text-foreground border-border'
                     : 'bg-transparent text-muted-foreground border-border/60 hover:bg-muted/60 hover:text-foreground'

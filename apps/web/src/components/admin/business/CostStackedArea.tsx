@@ -92,9 +92,7 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
 
   return (
     <div className="rounded-md border border-border bg-card/95 px-3 py-2 font-mono text-[11px] shadow-lg backdrop-blur-sm">
-      <p className="font-quicksand text-[12px] font-bold text-foreground">
-        {label ? formatDateShort(label) : ''}
-      </p>
+      <p className="text-[12px] font-bold text-foreground">{label ? formatDateShort(label) : ''}</p>
       <p className="mt-1 text-muted-foreground">
         Totale <span className="font-bold text-foreground">{formatCurrency(total)}</span>
       </p>
@@ -146,7 +144,7 @@ export function CostStackedArea({ range, className }: CostStackedAreaProps) {
         className={cn('overflow-hidden rounded-xl border border-border bg-card/60 p-4', className)}
         data-testid="cost-stacked-area-error"
       >
-        <h3 className="font-quicksand text-sm font-bold text-foreground">Costi per provider</h3>
+        <h3 className="text-sm font-bold text-foreground">Costi per provider</h3>
         <p className="mt-2 font-mono text-[11px] text-rose-600 dark:text-rose-400">
           Errore caricamento dati: {error instanceof Error ? error.message : 'unknown'}
         </p>
@@ -160,9 +158,7 @@ export function CostStackedArea({ range, className }: CostStackedAreaProps) {
         className={cn('overflow-hidden rounded-xl border border-border bg-card/60 p-4', className)}
         data-testid="cost-stacked-area-empty"
       >
-        <h3 className="font-quicksand text-sm font-bold text-foreground">
-          Costi per provider · {range}
-        </h3>
+        <h3 className="text-sm font-bold text-foreground">Costi per provider · {range}</h3>
         <p className="mt-2 font-mono text-[11px] text-muted-foreground">
           Nessuna spesa registrata per il periodo selezionato.
         </p>
@@ -180,9 +176,7 @@ export function CostStackedArea({ range, className }: CostStackedAreaProps) {
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <h3 className="font-quicksand text-sm font-bold text-foreground">
-            Costi per provider · {range}
-          </h3>
+          <h3 className="text-sm font-bold text-foreground">Costi per provider · {range}</h3>
           <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             stacked area · $/giorno
           </span>

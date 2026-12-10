@@ -92,14 +92,12 @@ export function PipelineStepCard({ step, details }: PipelineStepCardProps) {
             aria-label={`Dettagli step ${STEP_LABEL[step.step] ?? step.step}`}
           >
             <div className="flex items-center gap-3">
-              <span className="font-quicksand text-sm font-semibold">
-                {STEP_LABEL[step.step] ?? step.step}
-              </span>
+              <span className="text-sm font-semibold">{STEP_LABEL[step.step] ?? step.step}</span>
               <Badge variant={STATUS_BADGE_VARIANT[step.status]}>{STATUS_LABEL[step.status]}</Badge>
             </div>
             <div className="flex items-center gap-2">
               {duration && (
-                <span className="flex items-center gap-1 font-nunito text-xs text-muted-foreground">
+                <span className="flex items-center gap-1 text-xs text-muted-foreground">
                   <Clock className="h-3 w-3" />
                   {duration}
                 </span>
@@ -126,13 +124,13 @@ export function PipelineStepCard({ step, details }: PipelineStepCardProps) {
                 className="flex items-start gap-2 rounded-md bg-red-50 p-2 text-sm text-red-700"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                <span className="font-nunito">{step.error}</span>
+                <span>{step.error}</span>
               </div>
             )}
 
             {/* Extraction details */}
             {details?.pageCount !== undefined && (
-              <div className="font-nunito text-sm">
+              <div className="text-sm">
                 <span className="text-muted-foreground">Pagine estratte: </span>
                 <span className="font-semibold" data-testid="page-count">
                   {details.pageCount}
@@ -143,7 +141,7 @@ export function PipelineStepCard({ step, details }: PipelineStepCardProps) {
             {/* Chunk samples */}
             {details?.chunkSamples && details.chunkSamples.length > 0 && (
               <div className="space-y-2">
-                <span className="font-nunito text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Anteprima chunk ({Math.min(details.chunkSamples.length, 3)} di{' '}
                   {details.chunkSamples.length}):
                 </span>
@@ -161,7 +159,7 @@ export function PipelineStepCard({ step, details }: PipelineStepCardProps) {
 
             {/* Vector count */}
             {details?.vectorCount !== undefined && (
-              <div className="font-nunito text-sm">
+              <div className="text-sm">
                 <span className="text-muted-foreground">Vettori generati: </span>
                 <span className="font-semibold" data-testid="vector-count">
                   {details.vectorCount.toLocaleString()}
@@ -172,10 +170,10 @@ export function PipelineStepCard({ step, details }: PipelineStepCardProps) {
             {/* Parameters */}
             {details?.parameters && Object.keys(details.parameters).length > 0 && (
               <div className="space-y-1">
-                <span className="font-nunito text-xs text-muted-foreground">Parametri:</span>
+                <span className="text-xs text-muted-foreground">Parametri:</span>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1">
                   {Object.entries(details.parameters).map(([key, value]) => (
-                    <div key={key} className="font-nunito text-xs">
+                    <div key={key} className="text-xs">
                       <span className="text-muted-foreground">{key}: </span>
                       <span className="font-medium">{String(value)}</span>
                     </div>

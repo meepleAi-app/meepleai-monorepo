@@ -13,7 +13,7 @@ export default function CompositionsPage() {
       <div className="space-y-4">
         <Link
           href="/admin/ui-library"
-          className="inline-flex items-center gap-1.5 font-nunito text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           aria-label="Back to UI Library"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -25,8 +25,8 @@ export default function CompositionsPage() {
             <Layers className="h-5 w-5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-quicksand text-2xl font-bold text-foreground">Compositions</h1>
-            <p className="font-nunito text-sm text-muted-foreground">
+            <h1 className="text-2xl font-bold text-foreground">Compositions</h1>
+            <p className="text-sm text-muted-foreground">
               Grouped scenes showing components working together in realistic layouts.
             </p>
           </div>
@@ -43,7 +43,7 @@ export default function CompositionsPage() {
           >
             {/* Title + area badge */}
             <div className="flex items-start justify-between gap-2">
-              <h2 className="font-quicksand text-base font-semibold leading-tight text-foreground transition-colors group-hover:text-amber-900 dark:group-hover:text-amber-300">
+              <h2 className="text-base font-semibold leading-tight text-foreground transition-colors group-hover:text-amber-900 dark:group-hover:text-amber-300">
                 {composition.name}
               </h2>
               <Badge
@@ -55,12 +55,10 @@ export default function CompositionsPage() {
             </div>
 
             {/* Description */}
-            <p className="font-nunito text-sm text-muted-foreground line-clamp-2">
-              {composition.description}
-            </p>
+            <p className="text-sm text-muted-foreground line-clamp-2">{composition.description}</p>
 
             {/* Component count */}
-            <p className="font-nunito text-xs text-muted-foreground/70">
+            <p className="text-xs text-muted-foreground/70">
               {composition.componentIds.length} component
               {composition.componentIds.length !== 1 ? 's' : ''}
             </p>

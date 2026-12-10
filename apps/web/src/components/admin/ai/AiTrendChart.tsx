@@ -58,9 +58,7 @@ export function AiTrendChart({ data, range, rangeOptions, onRangeChange }: AiTre
     <section className="rounded-xl border border-border/60 bg-card/70 backdrop-blur-md p-4 space-y-3">
       <header className="flex items-center gap-2 flex-wrap">
         <div>
-          <h3 className="font-quicksand text-sm font-semibold text-foreground">
-            Latency &amp; volume trend
-          </h3>
+          <h3 className="text-sm font-semibold text-foreground">Latency &amp; volume trend</h3>
           <p className="font-mono text-[10px] text-muted-foreground mt-0.5">
             {hasPercentileSeries
               ? 'p50/p95 latency (sx) · requestCount (dx) · errorRate (dashed)'

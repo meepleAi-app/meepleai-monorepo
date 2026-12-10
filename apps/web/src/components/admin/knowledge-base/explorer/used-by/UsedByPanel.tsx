@@ -52,7 +52,7 @@ export function UsedByPanel({ docId }: UsedByPanelProps) {
       className="border border-border/60 dark:border-zinc-700/60 rounded-lg bg-card/80 dark:bg-zinc-900/80 overflow-hidden"
     >
       <header className="p-4 border-b border-border/60 dark:border-zinc-700/60">
-        <h3 className="font-quicksand font-bold text-sm">
+        <h3 className="font-bold text-sm">
           Agent che consumano questo documento ({agents.length})
         </h3>
       </header>

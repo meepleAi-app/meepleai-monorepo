@@ -5,7 +5,7 @@
  * Individual KPI card for admin dashboard metrics display.
  * Features:
  * - Icon with colored background
- * - Large value display (font-quicksand)
+ * - Large value display (Nunito, the app's only font since #5305)
  * - Optional trend indicator with percentage
  * - Optional badge (warning/success/error variants)
  * - Optional subtitle
@@ -133,13 +133,16 @@ export function KPICard({
         </div>
 
         {/* Title */}
-        <p className="text-sm font-medium text-muted-foreground" data-testid={testId ? `${testId}-title` : undefined}>
+        <p
+          className="text-sm font-medium text-muted-foreground"
+          data-testid={testId ? `${testId}-title` : undefined}
+        >
           {title}
         </p>
 
         {/* Value */}
         <p
-          className="mt-1 font-quicksand text-3xl font-bold text-foreground dark:text-white"
+          className="mt-1 text-3xl font-bold text-foreground dark:text-white"
           data-testid={testId ? `${testId}-value` : undefined}
         >
           {value}
@@ -164,20 +167,12 @@ export function KPICard({
               {isPositiveTrend ? '+' : ''}
               {trend}%
             </span>
-            {trendLabel && (
-              <span className="text-muted-foreground">
-                {trendLabel}
-              </span>
-            )}
+            {trendLabel && <span className="text-muted-foreground">{trendLabel}</span>}
           </div>
         )}
 
         {/* Subtitle */}
-        {subtitle && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {subtitle}
-          </p>
-        )}
+        {subtitle && <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
     </div>
   );

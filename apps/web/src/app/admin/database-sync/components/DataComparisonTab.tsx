@@ -50,9 +50,7 @@ export function DataComparisonTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          Data Comparison
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Data Comparison</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Compare row data between local and staging databases.
         </p>
@@ -141,9 +139,7 @@ export function DataComparisonTab() {
           {diff && (
             <div className="space-y-4 p-4">
               <div className="flex items-center justify-between">
-                <h3 className="font-quicksand text-base font-semibold text-foreground">
-                  {diff.tableName}
-                </h3>
+                <h3 className="text-base font-semibold text-foreground">{diff.tableName}</h3>
                 <Button
                   size="sm"
                   variant="outline"

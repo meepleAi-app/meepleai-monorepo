@@ -83,9 +83,7 @@ export function KbExplorer() {
   if (error) {
     return (
       <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-6">
-        <h3 className="font-quicksand font-bold text-rose-700 dark:text-rose-300 mb-1">
-          Errore di caricamento
-        </h3>
+        <h3 className="font-bold text-rose-700 dark:text-rose-300 mb-1">Errore di caricamento</h3>
         <p className="text-sm text-muted-foreground">
           Impossibile recuperare lo stato KB dei giochi. {error.message}
         </p>

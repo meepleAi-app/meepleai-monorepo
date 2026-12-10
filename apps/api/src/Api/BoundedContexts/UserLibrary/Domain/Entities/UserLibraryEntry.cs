@@ -47,6 +47,8 @@ internal sealed class UserLibraryEntry : AggregateRoot<Guid>
     /// <summary>
     /// The ID of the associated private PDF document.
     /// Null means no private PDF is associated (uses SharedGame's default or custom metadata).
+    /// #5290: no domain method sets it any more (the library-entry PDF upload is gone); the value
+    /// only comes from the column, restored by the repository on load, and the readers stay.
     /// </summary>
     public Guid? PrivatePdfId { get; private set; }
 
@@ -253,25 +255,6 @@ internal sealed class UserLibraryEntry : AggregateRoot<Guid>
     {
         CustomPdfMetadata = null;
         PrivatePdfId = null;
-    }
-
-    /// <summary>
-    /// Associates a private PDF document with this library entry.
-    /// Raises a PrivatePdfAssociatedEvent domain event.
-    /// </summary>
-    /// <param name="pdfDocumentId">The ID of the PDF document to associate</param>
-    public void AssociatePrivatePdf(Guid pdfDocumentId)
-    {
-        if (pdfDocumentId == Guid.Empty)
-            throw new ArgumentException("PDF document ID cannot be empty", nameof(pdfDocumentId));
-
-        PrivatePdfId = pdfDocumentId;
-
-        AddDomainEvent(new PrivatePdfAssociatedEvent(
-            libraryEntryId: Id,
-            userId: UserId,
-            gameId: GameId,
-            pdfDocumentId: pdfDocumentId));
     }
 
     /// <summary>

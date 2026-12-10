@@ -11,7 +11,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Routing;
 
 /// <summary>
-/// PDF upload endpoints: standard upload, private upload, chunked upload, and BGG extraction.
+/// PDF upload endpoints: standard upload, chunked upload, and BGG extraction.
 /// </summary>
 internal static class PdfUploadEndpoints
 {
@@ -19,7 +19,6 @@ internal static class PdfUploadEndpoints
     {
         MapStandardUploadEndpoint(group);
         MapUploadLimitsEndpoint(group); // #4449: the limits the upload zones read
-        MapPrivatePdfUploadEndpoint(group); // Issue #3479: Private PDF Upload
         MapChunkedUploadEndpoints(group);
         MapBggExtractionEndpoint(group); // ISSUE-2513: BGG games extraction from PDF
         MapPdfPageImageEndpoint(group); // Import wizard: cover image picker
@@ -45,21 +44,6 @@ internal static class PdfUploadEndpoints
              .WithDescription("The effective PDF size limit (the smaller of the technical limit and the user's plan) and the number of concurrent chunked uploads.")
              .Produces<UploadLimitsDto>(StatusCodes.Status200OK)
              .Produces(StatusCodes.Status401Unauthorized);
-    }
-
-    /// <summary>
-    /// Issue #3479: Private PDF upload endpoint for UserLibraryEntry.
-    /// POST /users/{userId}/library/entries/{entryId}/pdf
-    /// </summary>
-    private static void MapPrivatePdfUploadEndpoint(RouteGroupBuilder group)
-    {
-        group.MapPost("/users/{userId:guid}/library/entries/{entryId:guid}/pdf", HandlePrivatePdfUpload)
-             .DisableAntiforgery()
-             .WithPdfUploadBodyLimit(group)
-             .RequireSession()
-             .WithName("UploadPrivatePdf")
-             .WithSummary("Upload a private PDF for a library entry")
-             .WithDescription("Uploads a private PDF file and associates it with a user's library entry. The PDF will be processed and indexed in a private namespace.");
     }
 
     private static void MapChunkedUploadEndpoints(RouteGroupBuilder group)
@@ -423,90 +407,6 @@ internal static class PdfUploadEndpoints
             progressPercentage = result.ProgressPercentage,
             isComplete = result.IsComplete
         });
-    }
-
-    /// <summary>
-    /// Issue #3479: Handle private PDF upload for UserLibraryEntry.
-    /// </summary>
-    private static async Task<IResult> HandlePrivatePdfUpload(
-        Guid userId,
-        Guid entryId,
-        HttpContext context,
-        IMediator mediator,
-        ILogger<Program> logger,
-        CancellationToken ct)
-    {
-        // Check feature flag
-        if (!await mediator.Send(new IsFeatureEnabledQuery("Features.PdfUpload"), ct).ConfigureAwait(false))
-        {
-            return Results.Json(
-                new { error = "feature_disabled", message = "PDF uploads are currently disabled" },
-                statusCode: 403);
-        }
-
-        // Validate session
-        var (authenticated, session, error) = context.TryGetActiveSession();
-        if (!authenticated) return error!;
-
-        // Verify user matches session
-        if (session!.Principal!.Subject.Id != userId)
-        {
-            logger.LogWarning(
-                "User {SessionUserId} attempted to upload PDF as user {RequestedUserId}",
-                session.Principal!.Subject.Id, userId);
-            return Results.StatusCode(StatusCodes.Status403Forbidden);
-        }
-
-        // Read file from form
-        var form = await context.Request.ReadFormAsync(ct).ConfigureAwait(false);
-        var file = form.Files.GetFile("file");
-
-        if (file == null || file.Length == 0)
-        {
-            return Results.BadRequest(new
-            {
-                error = "validation_failed",
-                message = "No file provided. Please select a PDF file to upload."
-            });
-        }
-
-        // Create and send command
-        var command = new UploadPrivatePdfCommand(userId, entryId, file);
-
-        try
-        {
-            var result = await mediator.Send(command, ct).ConfigureAwait(false);
-
-            logger.LogInformation(
-                "Private PDF {PdfId} uploaded for library entry {EntryId} by user {UserId}",
-                result.PdfId, entryId, userId);
-
-            return Results.Created(
-                $"/api/v1/pdfs/{result.PdfId}",
-                new
-                {
-                    pdfId = result.PdfId,
-                    fileName = result.FileName,
-                    fileSize = result.FileSize,
-                    status = result.Status,
-                    sseStreamUrl = result.SseStreamUrl
-                });
-        }
-        catch (Api.Middleware.Exceptions.NotFoundException ex)
-        {
-            logger.LogWarning(ex, "Library entry not found for private PDF upload: {Message}", ex.Message);
-            return Results.NotFound(new { error = ex.Message });
-        }
-        catch (Api.Middleware.Exceptions.ForbiddenException ex)
-        {
-            logger.LogWarning(ex, "Forbidden access for private PDF upload: {Message}", ex.Message);
-            return Results.StatusCode(StatusCodes.Status403Forbidden);
-        }
-        catch (Api.SharedKernel.Domain.Exceptions.ValidationException ex)
-        {
-            logger.LogWarning(ex, "Validation failed for private PDF upload: {Message}", ex.Message);
-            return Results.BadRequest(new { error = "validation_failed", message = ex.Message });
-        }
     }
 
     // Helpers

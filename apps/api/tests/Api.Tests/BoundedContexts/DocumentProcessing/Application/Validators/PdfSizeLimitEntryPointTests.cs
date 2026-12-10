@@ -39,7 +39,6 @@ public sealed class PdfSizeLimitEntryPointTests
     public static TheoryData<string> EntryPoints => new()
     {
         "chunked-init",
-        "private-upload",
         "wizard-extraction",
         "add-rag",
         "custom-game-pdf",
@@ -74,8 +73,6 @@ public sealed class PdfSizeLimitEntryPointTests
     {
         "chunked-init" => new InitChunkedUploadCommandValidator(PdfOptions).Validate(
             new InitChunkedUploadCommand(Guid.NewGuid(), Guid.NewGuid(), "rules.pdf", size)),
-        "private-upload" => new UploadPrivatePdfCommandValidator(PdfOptions).Validate(
-            new UploadPrivatePdfCommand(Guid.NewGuid(), Guid.NewGuid(), PdfFile(size))),
         "wizard-extraction" => new UploadPdfForGameExtractionCommandValidator(PdfOptions).Validate(
             new UploadPdfForGameExtractionCommand(PdfFile(size), Guid.NewGuid())),
         "add-rag" => new AddRagToSharedGameCommandValidator(PdfOptions).Validate(

@@ -110,9 +110,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Api\Api.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <Compile Remove="Integration\DocumentProcessing\PrivatePdfUploadIntegrationTests.cs" />
-  </ItemGroup>
   <!--
     MeepleDev: DevTools tests reference Api.DevTools.* types, which Api.csproj
     excludes from Release builds via <Compile Remove>. Mirror that exclusion

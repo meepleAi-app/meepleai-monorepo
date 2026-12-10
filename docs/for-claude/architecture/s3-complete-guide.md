@@ -58,15 +58,14 @@ public static IBlobStorageService Create(IServiceProvider sp)
 }
 ```
 
-### Handlers Using Storage (7)
+### Handlers Using Storage
 
 1. `UploadPdfCommandHandler` - PDF uploads
-2. `UploadPrivatePdfCommandHandler` - Private PDFs
-3. `CompleteChunkedUploadCommandHandler` - Chunked uploads
-4. `DeletePdfCommandHandler` - PDF deletion
-5. `DownloadPdfQueryHandler` - PDF downloads
-6. `ExtractPdfTextCommandHandler` - Text extraction
-7. `UploadGameImageCommandHandler` - Game images
+2. `CompleteChunkedUploadCommandHandler` - Chunked uploads
+3. `DeletePdfCommandHandler` - PDF deletion
+4. `DownloadPdfQueryHandler` - PDF downloads
+5. `ExtractPdfTextCommandHandler` - Text extraction
+6. `UploadGameImageCommandHandler` - Game images
 
 **Zero code changes needed** - all use `IBlobStorageService` interface.
 

@@ -8,7 +8,7 @@
  */
 'use client';
 
-import { useState, type JSX } from 'react';
+import { useId, useState, type JSX } from 'react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-display/card';
 import { GameTintScope } from '@/components/ui/game-tint';
@@ -34,10 +34,20 @@ export function GameTintCard({
   tintIsOverridden,
   onSaved,
 }: GameTintCardProps): JSX.Element {
-  const [choice, setChoice] = useState<string>(tintIsOverridden ? tint : AUTOMATIC);
+  const titleId = useId();
+  const fromProps = tintIsOverridden ? tint : AUTOMATIC;
+  const [choice, setChoice] = useState<string>(fromProps);
+  const [lastFromProps, setLastFromProps] = useState<string>(fromProps);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+
+  // La pagina rilegge il gioco (dopo un salvataggio, o perché un altro admin l'ha cambiato): la card
+  // segue i props nuovi, ma non mentre un salvataggio è in corso.
+  if (fromProps !== lastFromProps && !saving) {
+    setLastFromProps(fromProps);
+    setChoice(fromProps);
+  }
 
   async function choose(next: string): Promise<void> {
     if (next === choice || saving) return;
@@ -61,7 +71,9 @@ export function GameTintCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base font-extrabold">Tinta</CardTitle>
+        <CardTitle id={titleId} className="text-base font-extrabold">
+          Tinta
+        </CardTitle>
         <p className="text-sm text-muted-foreground">
           Colore della fascia del gioco. Automatica: calcolata dalla copertina.
         </p>
@@ -72,10 +84,11 @@ export function GameTintCard({
           value={choice}
           onValueChange={value => void choose(value)}
           disabled={saving}
+          aria-labelledby={titleId}
           className="gap-1"
         >
           <label className="flex items-center gap-3 rounded-md p-2 hover:bg-muted">
-            <RadioGroupItem value={AUTOMATIC} aria-label="Automatica" />
+            <RadioGroupItem value={AUTOMATIC} aria-label="Automatica" disabled={saving} />
             {tintIsOverridden ? (
               // Con una tinta scelta a mano il dettaglio porta solo quella: la tinta calcolata non si
               // conosce, e la tinta della casa al suo posto direbbe il falso.
@@ -106,7 +119,7 @@ export function GameTintCard({
                 key={name}
                 className="flex items-center gap-3 rounded-md p-2 text-sm hover:bg-muted"
               >
-                <RadioGroupItem value={name} aria-label={name} />
+                <RadioGroupItem value={name} aria-label={name} disabled={saving} />
                 <GameTintScope
                   tint={name}
                   aria-hidden="true"

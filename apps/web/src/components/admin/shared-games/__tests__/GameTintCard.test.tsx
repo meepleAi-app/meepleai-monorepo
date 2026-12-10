@@ -84,4 +84,36 @@ describe('GameTintCard (#5305)', () => {
     expect(screen.getByRole('radio', { name: 'Notte' })).toBeChecked();
     expect(onSaved).not.toHaveBeenCalled();
   });
+
+  it('mentre salva, le scelte sono disabilitate; dopo tornano attive', async () => {
+    let finish: () => void = () => undefined;
+    setTint.mockImplementationOnce(() => new Promise<void>(resolve => (finish = resolve)));
+    renderCard();
+    fireEvent.click(screen.getByRole('radio', { name: 'Viola' }));
+
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Bosco' })).toBeDisabled());
+    expect(screen.getByRole('radio', { name: /automatica/i })).toBeDisabled();
+
+    finish();
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Bosco' })).toBeEnabled());
+  });
+
+  it('segue la tinta nuova quando la pagina rilegge il gioco', () => {
+    // Un altro admin l'ha cambiata: il refetch porta props nuovi alla card già montata.
+    const props = { gameId: 'game-1', onSaved: vi.fn() };
+    const { rerender } = render(<GameTintCard {...props} tint="Bosco" tintIsOverridden={false} />);
+    expect(screen.getByRole('radio', { name: /automatica/i })).toBeChecked();
+
+    rerender(<GameTintCard {...props} tint="Notte" tintIsOverridden />);
+    expect(screen.getByRole('radio', { name: 'Notte' })).toBeChecked();
+
+    rerender(<GameTintCard {...props} tint="Petrolio" tintIsOverridden={false} />);
+    expect(screen.getByRole('radio', { name: /automatica/i })).toBeChecked();
+    expect(screen.getByText(/ora Petrolio, dalla copertina/i)).toBeInTheDocument();
+  });
+
+  it('il gruppo delle tinte ha un nome', () => {
+    renderCard();
+    expect(screen.getByRole('radiogroup', { name: 'Tinta' })).toBeInTheDocument();
+  });
 });

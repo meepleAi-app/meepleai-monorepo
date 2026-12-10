@@ -85,24 +85,28 @@ internal sealed class GetKbReadinessQueryHandler : IQueryHandler<GetKbReadinessQ
             return new KbReadinessDto(false, "None", 0, 0, Array.Empty<string>());
         }
 
-        // Step 3: bucket PDFs by state.
+        // Step 3 (#5288): which of them the search can read — a searchable index (KbIndex: a completed vector_document with
+        // at least one chunk, of a PDF active for RAG), whatever the PDF's state. Before, "ready" was a Ready PDF with a
+        // completed index: a queued reindex (the PDF back to Pending, its index still there) made a session refuse to
+        // start with 422 kb_not_ready while the answers worked, and an index with no chunk, or a PDF taken out of the
+        // search, made it start with nothing to read.
+        var pdfIds = pdfs.Select(p => p.Id).ToList();
+        var indexed = KbIndex.IndexedPdfIds(_db);
+        var searchablePdfIds = await indexed
+            .Where(id => pdfIds.Contains(id))
+            .Distinct()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var hasReadyVector = searchablePdfIds.Count > 0;
+
+        // A PDF whose processing failed but whose index is still searchable (a failed reindex) is answered from: it is
+        // not counted as failed.
+        var failedCount = pdfs.Count(p =>
+            string.Equals(p.ProcessingState, StateFailed, StringComparison.Ordinal) && !searchablePdfIds.Contains(p.Id));
         var readyPdfIds = pdfs
             .Where(p => string.Equals(p.ProcessingState, StateReady, StringComparison.Ordinal))
             .Select(p => p.Id)
             .ToList();
-
-        var failedCount = pdfs.Count(p =>
-            string.Equals(p.ProcessingState, StateFailed, StringComparison.Ordinal));
-
-        // Step 4: check for a completed vector index on any Ready PDF.
-        // VectorDocumentEntity is UNIQUE on PdfDocumentId (1 row per PDF), so .Any() is correct.
-        var hasReadyVector = readyPdfIds.Count > 0
-            && await _db.VectorDocuments
-                .AsNoTracking()
-                .AnyAsync(
-                    v => readyPdfIds.Contains(v.PdfDocumentId) && v.IndexingStatus == "completed",
-                    cancellationToken)
-                .ConfigureAwait(false);
 
         // Step 5: classify state + warnings.
         var warnings = new List<string>();
@@ -124,7 +128,7 @@ internal sealed class GetKbReadinessQueryHandler : IQueryHandler<GetKbReadinessQ
         }
         else if (readyPdfIds.Count > 0)
         {
-            // All Ready PDFs present but no completed vector index yet.
+            // Ready PDFs present but none with a searchable index yet (an index still processing, or with no chunk).
             state = "VectorPending";
         }
         else
@@ -142,6 +146,7 @@ internal sealed class GetKbReadinessQueryHandler : IQueryHandler<GetKbReadinessQ
             state = mostAdvanced ?? distinctStates.FirstOrDefault() ?? "None";
         }
 
+        // #5288: IsReady is the gate; ReadyPdfCount, State and the warnings stay descriptive of the processing.
         return new KbReadinessDto(hasReadyVector, state, readyPdfIds.Count, failedCount, warnings);
     }
 }

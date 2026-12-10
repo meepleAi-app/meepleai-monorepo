@@ -806,6 +806,6 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
             ? await _pdfDocumentRepository.GetByIdsAsync(documentIds, ct).ConfigureAwait(false)
             : await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
 
-        return DocumentReadiness.Of(documents, viewer);
+        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
     }
 }

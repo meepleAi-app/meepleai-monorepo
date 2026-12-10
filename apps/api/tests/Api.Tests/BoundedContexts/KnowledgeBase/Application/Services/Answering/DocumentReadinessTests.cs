@@ -39,6 +39,28 @@ public sealed class DocumentReadinessTests
     private static PdfDocument PrivateOf(Guid uploader, PdfDocumentBuilder builder) =>
         builder.WithUploadedBy(uploader).Build();
 
+    // #5288: a PDF with a searchable index is answered from it, whatever its state. A queued reindex puts it back to
+    // Pending with its completed index still there, and blocked every question until the job finished.
+    [Fact]
+    public void APdfWithASearchableIndex_BackInTheQueue_DoesNotBlock()
+    {
+        var reindexed = Pending();
+
+        DocumentReadiness.Of([Ready(), reindexed], Asker, new HashSet<Guid> { reindexed.Id }).ErrorCode.Should().BeNull();
+        DocumentReadiness.Of([Ready(), reindexed], Asker).ErrorCode
+            .Should().Be(DocumentReadiness.ProcessingErrorCode, "without the index it is still to be processed");
+    }
+
+    [Fact]
+    public void AFailedPdfWithASearchableIndex_DoesNotMakeTheGameLookFailed()
+    {
+        // A failed reindex leaves the old index: the answers read it.
+        var failedReindex = Failed();
+
+        DocumentReadiness.Of([failedReindex], Asker, new HashSet<Guid> { failedReindex.Id }).ErrorCode.Should().BeNull();
+        DocumentReadiness.Of([failedReindex], Asker).ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
+    }
+
     // #5289: a PDF taken out of the search is not part of anyone's answer, so it neither blocks nor flags it.
     [Fact]
     public void APdfTakenOutOfTheSearch_StillInProgress_DoesNotBlock()

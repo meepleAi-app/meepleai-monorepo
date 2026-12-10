@@ -167,11 +167,15 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
             var documents = (await _dbContext.PdfDocuments
                     .AsNoTracking()
                     .Where(p => p.SharedGameId == query.GameId || p.PrivateGameId == query.GameId)
-                    .Select(p => new { p.IsPublic, p.UploadedByUserId, p.ProcessingState, p.IsActiveForRag })
+                    .Select(p => new
+                    {
+                        p.IsPublic, p.UploadedByUserId, p.ProcessingState, p.IsActiveForRag,
+                        HasSearchableIndex = indexed.Contains(p.Id),
+                    })
                     .ToListAsync(cancellationToken)
                     .ConfigureAwait(false))
                 .Select(p => new PdfReadinessFacts(
-                    p.IsPublic, p.UploadedByUserId, ParseState(p.ProcessingState), p.IsActiveForRag))
+                    p.IsPublic, p.UploadedByUserId, ParseState(p.ProcessingState), p.IsActiveForRag, p.HasSearchableIndex))
                 .ToList();
             var readiness = DocumentReadiness.OfFacts(documents, viewer);
 

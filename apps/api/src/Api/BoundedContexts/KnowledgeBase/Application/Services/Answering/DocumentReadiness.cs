@@ -37,10 +37,17 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     /// <summary>The readiness of the PDFs of a game that <paramref name="viewer"/> may read.</summary>
     /// <param name="documents">The PDFs of the game, or those the question names.</param>
     /// <param name="viewer">Who asks: the same viewer the retrieval reads for, <see cref="PdfViewer.PublicOnly"/> when nobody does.</param>
-    public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer) =>
+    /// <param name="searchablyIndexed">
+    /// #5288: the ids of those PDFs that have a searchable index. Such a PDF is answered from whatever its state: a queued
+    /// reindex puts it back to <c>Pending</c> while its completed index stays, and a failed reindex leaves it there.
+    /// </param>
+    public static DocumentReadiness Of(
+        IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer, IReadOnlySet<Guid>? searchablyIndexed = null) =>
         OfFacts(
             documents?
-                .Select(d => new PdfReadinessFacts(d.IsPublic, d.UploadedByUserId, d.ProcessingState, d.IsActiveForRag))
+                .Select(d => new PdfReadinessFacts(
+                    d.IsPublic, d.UploadedByUserId, d.ProcessingState, d.IsActiveForRag,
+                    HasSearchableIndex: searchablyIndexed?.Contains(d.Id) == true))
                 .ToList(),
             viewer);
 
@@ -62,9 +69,10 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
             return new DocumentReadiness(0, 0, 0);
         }
 
-        var failed = visible.Count(d => d.State == PdfProcessingState.Failed);
+        // #5288: a PDF with a searchable index is answered from it, whatever its state: neither still to process nor failed.
+        var failed = visible.Count(d => d.State == PdfProcessingState.Failed && !d.HasSearchableIndex);
         var inProgress = visible.Count(d =>
-            d.State != PdfProcessingState.Ready && d.State != PdfProcessingState.Failed);
+            d.State != PdfProcessingState.Ready && d.State != PdfProcessingState.Failed && !d.HasSearchableIndex);
         return new DocumentReadiness(visible.Count, inProgress, failed);
     }
 
@@ -87,7 +95,8 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
 }
 
 /// <summary>
-/// What <see cref="DocumentReadiness"/> reads of one PDF: who may read it, where its processing is, and whether the search
-/// reads it at all (#5289).
+/// What <see cref="DocumentReadiness"/> reads of one PDF: who may read it, where its processing is, whether the search
+/// reads it at all (#5289), and whether it has a searchable index already (#5288).
 /// </summary>
-internal sealed record PdfReadinessFacts(bool IsPublic, Guid UploadedByUserId, PdfProcessingState State, bool IsActiveForRag = true);
+internal sealed record PdfReadinessFacts(
+    bool IsPublic, Guid UploadedByUserId, PdfProcessingState State, bool IsActiveForRag = true, bool HasSearchableIndex = false);

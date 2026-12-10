@@ -77,6 +77,8 @@ public sealed class PrivateGameRagFlowIntegrationTests : IDisposable
         var handler = new GetKnowledgeBaseStatusQueryHandler(
             _dbContext,
             new Api.BoundedContexts.KnowledgeBase.Infrastructure.Services.RagAccessService(_dbContext),
+            new Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence.PdfDocumentRepository(
+                _dbContext, Moq.Mock.Of<Api.SharedKernel.Application.Services.IDomainEventCollector>()),
             NullLogger<GetKnowledgeBaseStatusQueryHandler>.Instance);
 
         // Act

@@ -1,11 +1,15 @@
 using System.Text.Json;
+using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
+using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -16,6 +20,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// to the EmbeddingStatus enum expected by the frontend RAG readiness indicator.
 /// Issue #4065: RAG readiness polling
 /// Issue #3664: Private game PDF support — when IsPrivateGame=true, filters by PrivateGameId.
+/// #5280: also how many PDFs the caller's answers can read (<c>IndexedDocumentCount</c>) and whether a question would
+/// be refused now (<c>ReadinessErrorCode</c>). The chat panel polled the most recent PDF's state every 2 s until it was
+/// Completed or Failed, so a PDF that stays in between (the demo seed's rows) kept it polling for as long as it was open.
 /// </summary>
 internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBaseStatusQuery, KnowledgeBaseStatusDto?>
 {
@@ -23,15 +30,18 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
 
     private readonly MeepleAiDbContext _dbContext;
     private readonly IRagAccessService _ragAccessService;
+    private readonly IPdfDocumentRepository _pdfDocuments;
     private readonly ILogger<GetKnowledgeBaseStatusQueryHandler> _logger;
 
     public GetKnowledgeBaseStatusQueryHandler(
         MeepleAiDbContext dbContext,
         IRagAccessService ragAccessService,
+        IPdfDocumentRepository pdfDocuments,
         ILogger<GetKnowledgeBaseStatusQueryHandler> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _ragAccessService = ragAccessService ?? throw new ArgumentNullException(nameof(ragAccessService));
+        _pdfDocuments = pdfDocuments ?? throw new ArgumentNullException(nameof(pdfDocuments));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -115,14 +125,16 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
 
             if (pdf is null)
             {
-                // No PDFs yet for this game — return Pending
+                // No PDFs yet for this game — return Pending. Nothing is in progress, so a client stops polling.
                 return new KnowledgeBaseStatusDto(
                     Status: "Pending",
                     Progress: 0,
                     TotalChunks: 0,
                     ProcessedChunks: 0,
                     ErrorMessage: null,
-                    GameName: gameName);
+                    GameName: gameName,
+                    IndexedDocumentCount: 0,
+                    ReadinessErrorCode: null);
             }
 
             // Issue #2243 (epic #2242) Block D: fetch the actual ChunkCount for the most-recent
@@ -139,13 +151,33 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
             var (status, progress, totalChunks, processedChunks, errorMessage) =
                 MapProcessingState(pdf.ProcessingState, pdf.ProcessingProgressJson, pdf.ProcessingError, indexedChunkCount);
 
+            // #5280: what the caller's answers read — the answers' viewer is the caller, no admin override (ADR-101).
+            var viewer = PdfViewer.Of(query.RequestingUserId);
+            var indexed = KbIndex.IndexedPdfIds(_dbContext);
+            var indexedDocumentCount = await _dbContext.PdfDocuments
+                .AsNoTracking()
+                .Where(p => isPrivateGame
+                    ? p.PrivateGameId == query.GameId
+                    : p.SharedGameId == query.GameId && p.PrivateGameId == null)
+                .Where(PdfVisibility.VisibleTo(viewer))
+                .CountAsync(p => indexed.Contains(p.Id), cancellationToken)
+                .ConfigureAwait(false);
+
+            // #5280: the rule that refuses or flags a question (AnswerPipeline, AskQuestionQueryHandler), on the same PDFs.
+            var documents = await _pdfDocuments
+                .FindPdfsOfGameAfterAccessCheckAsync(query.GameId, cancellationToken)
+                .ConfigureAwait(false);
+            var readiness = DocumentReadiness.Of(documents, viewer);
+
             return new KnowledgeBaseStatusDto(
                 Status: status,
                 Progress: progress,
                 TotalChunks: totalChunks,
                 ProcessedChunks: processedChunks,
                 ErrorMessage: errorMessage,
-                GameName: gameName);
+                GameName: gameName,
+                IndexedDocumentCount: indexedDocumentCount,
+                ReadinessErrorCode: readiness.ErrorCode);
         }
 #pragma warning disable CA1031
         catch (Exception ex)

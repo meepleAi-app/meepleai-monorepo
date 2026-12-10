@@ -1,3 +1,4 @@
+using Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
@@ -7,8 +8,10 @@ using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Tests.TestHelpers;
 using Api.Tests.Constants;
+using Api.SharedKernel.Application.Services;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -32,6 +35,7 @@ public sealed class GetKnowledgeBaseStatusPrivateGameTests : IDisposable
         _handler = new GetKnowledgeBaseStatusQueryHandler(
             _dbContext,
             new RagAccessService(_dbContext),
+            new PdfDocumentRepository(_dbContext, Mock.Of<IDomainEventCollector>()),
             NullLogger<GetKnowledgeBaseStatusQueryHandler>.Instance);
     }
 

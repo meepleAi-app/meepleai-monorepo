@@ -3,7 +3,8 @@
  *
  * React Query-based hook for polling Knowledge Base embedding status.
  * Polls GET /api/v1/knowledge-base/{gameId}/status every 2 seconds,
- * auto-stops on Completed or Failed status.
+ * auto-stops on Completed or Failed status, or (#5280) when the server says nothing the game's answers wait for is
+ * in progress (`readinessErrorCode` is not `DOCUMENT_PROCESSING`).
  *
  * @example
  * ```tsx
@@ -79,6 +80,22 @@ export interface UseEmbeddingStatusReturn {
 
 function isTerminalStatus(status: EmbeddingStatus): boolean {
   return status === 'Completed' || status === 'Failed';
+}
+
+/** The readiness code of a PDF still in progress for the caller's answers (`DocumentReadiness` on the server). */
+const DOCUMENT_PROCESSING = 'DOCUMENT_PROCESSING';
+
+/**
+ * #5280: nothing more to wait for. Status is the most recent PDF's, and a PDF that stays in between — the demo seed's
+ * rows, another user's private upload — kept the chat panel polling every 2 s for as long as it was open. The server
+ * now says whether anything the caller's answers read is still processing; a server before #5280 does not send the
+ * code, and then only the terminal states stop the polling, as before.
+ */
+function isSettled(data: KnowledgeBaseStatus): boolean {
+  return (
+    isTerminalStatus(data.status) ||
+    (data.readinessErrorCode !== undefined && data.readinessErrorCode !== DOCUMENT_PROCESSING)
+  );
 }
 
 const STAGE_LABELS: Record<EmbeddingStatus, string> = {
@@ -164,8 +181,8 @@ export function useEmbeddingStatus(
   const fetchStatus = useCallback(async () => {
     if (!gameId || !isMountedRef.current) return;
 
-    // Skip if already in terminal state
-    if (dataRef.current && isTerminalStatus(dataRef.current.status)) return;
+    // Skip if there is nothing more to wait for
+    if (dataRef.current && isSettled(dataRef.current)) return;
 
     const isCurrent = () => isMountedRef.current && gameIdRef.current === gameId;
 
@@ -197,8 +214,8 @@ export function useEmbeddingStatus(
           onErrorRef.current?.(result.errorMessage ?? 'Embedding failed');
         }
 
-        // Stop polling on terminal state
-        if (isTerminalStatus(result.status) && intervalRef.current) {
+        // Stop polling when there is nothing more to wait for
+        if (isSettled(result) && intervalRef.current) {
           clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
@@ -253,7 +270,7 @@ export function useEmbeddingStatus(
 
     intervalRef.current = setInterval(() => {
       if (!isMountedRef.current) return;
-      if (dataRef.current && isTerminalStatus(dataRef.current.status)) {
+      if (dataRef.current && isSettled(dataRef.current)) {
         if (intervalRef.current) {
           clearInterval(intervalRef.current);
           intervalRef.current = null;
@@ -277,7 +294,7 @@ export function useEmbeddingStatus(
   return {
     data,
     isLoading: isLoading && !data,
-    isPolling: enabled && !!gameId && !isTerminalStatus(currentStatus) && !error,
+    isPolling: enabled && !!gameId && !(data && isSettled(data)) && !error,
     isReady: currentStatus === 'Completed',
     isFailed: currentStatus === 'Failed',
     stageLabel: getStageLabel(currentStatus, data),

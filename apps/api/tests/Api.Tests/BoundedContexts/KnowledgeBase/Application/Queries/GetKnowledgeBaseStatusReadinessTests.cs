@@ -1,15 +1,12 @@
-using Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
-using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -38,7 +35,6 @@ public sealed class GetKnowledgeBaseStatusReadinessTests : IDisposable
         _handler = new GetKnowledgeBaseStatusQueryHandler(
             _db,
             new RagAccessService(_db),
-            new PdfDocumentRepository(_db, Mock.Of<IDomainEventCollector>()),
             NullLogger<GetKnowledgeBaseStatusQueryHandler>.Instance);
         _db.SharedGames.Add(new SharedGameEntity
         {
@@ -119,13 +115,38 @@ public sealed class GetKnowledgeBaseStatusReadinessTests : IDisposable
         status.IndexedDocumentCount.Should().Be(0);
     }
 
-    private async Task AddPdfAsync(Guid uploader, bool isPublic, string state, (string Status, int Chunks)? index, int minutesAgo)
+    [Fact]
+    public async Task APrivateGame_ReadsItsOwnPdfs()
+    {
+        // The owner's private game: its PDFs sit under PrivateGameId, and they are the owner's.
+        var privateGame = Guid.NewGuid();
+        _db.PrivateGames.Add(new Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity
+        {
+            Id = privateGame,
+            Title = "House rules",
+            OwnerId = _me,
+            Source = Api.BoundedContexts.UserLibrary.Domain.Enums.PrivateGameSource.Manual,
+        });
+        await _db.SaveChangesAsync();
+        await AddPdfAsync(_me, isPublic: false, "Ready", index: ("completed", 4), minutesAgo: 60, privateGameId: privateGame);
+        await AddPdfAsync(_me, isPublic: false, "Extracting", index: null, minutesAgo: 1, privateGameId: privateGame);
+
+        var status = await _handler.Handle(
+            new GetKnowledgeBaseStatusQuery(privateGame, _me, "User", IsPrivateGame: true), CancellationToken.None);
+
+        status!.IndexedDocumentCount.Should().Be(1);
+        status.ReadinessErrorCode.Should().Be("DOCUMENT_PROCESSING");
+    }
+
+    private async Task AddPdfAsync(
+        Guid uploader, bool isPublic, string state, (string Status, int Chunks)? index, int minutesAgo, Guid? privateGameId = null)
     {
         var pdfId = Guid.NewGuid();
         _db.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = pdfId,
-            SharedGameId = _game,
+            SharedGameId = privateGameId is null ? _game : null,
+            PrivateGameId = privateGameId,
             FileName = $"rules-{pdfId:N}.pdf",
             FilePath = $"/uploads/{pdfId:N}.pdf",
             FileSizeBytes = 1024,
@@ -142,7 +163,7 @@ public sealed class GetKnowledgeBaseStatusReadinessTests : IDisposable
             {
                 Id = Guid.NewGuid(),
                 PdfDocumentId = pdfId,
-                SharedGameId = _game,
+                SharedGameId = privateGameId is null ? _game : null,
                 ChunkCount = vector.Chunks,
                 IndexingStatus = vector.Status,
                 IndexedAt = DateTime.UtcNow,

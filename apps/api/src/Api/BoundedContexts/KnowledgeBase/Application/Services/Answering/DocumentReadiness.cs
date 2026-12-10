@@ -37,7 +37,16 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     /// <summary>The readiness of the PDFs of a game that <paramref name="viewer"/> may read.</summary>
     /// <param name="documents">The PDFs of the game, or those the question names.</param>
     /// <param name="viewer">Who asks: the same viewer the retrieval reads for, <see cref="PdfViewer.PublicOnly"/> when nobody does.</param>
-    public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer)
+    public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer) =>
+        OfFacts(
+            documents?.Select(d => new PdfReadinessFacts(d.IsPublic, d.UploadedByUserId, d.ProcessingState)).ToList(),
+            viewer);
+
+    /// <summary>
+    /// The same rule on the three facts it reads of each PDF: for a caller that polls it and must not load whole PDF
+    /// rows, extracted text included, every time (#5280, the KB status of the chat panel).
+    /// </summary>
+    public static DocumentReadiness OfFacts(IReadOnlyCollection<PdfReadinessFacts>? documents, PdfViewer viewer)
     {
         ArgumentNullException.ThrowIfNull(viewer);
 
@@ -50,9 +59,9 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
             return new DocumentReadiness(0, 0, 0);
         }
 
-        var failed = visible.Count(d => d.ProcessingState == PdfProcessingState.Failed);
+        var failed = visible.Count(d => d.State == PdfProcessingState.Failed);
         var inProgress = visible.Count(d =>
-            d.ProcessingState != PdfProcessingState.Ready && d.ProcessingState != PdfProcessingState.Failed);
+            d.State != PdfProcessingState.Ready && d.State != PdfProcessingState.Failed);
         return new DocumentReadiness(visible.Count, inProgress, failed);
     }
 
@@ -73,3 +82,6 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
         _ => null,
     };
 }
+
+/// <summary>What <see cref="DocumentReadiness"/> reads of one PDF: who may read it, and where its processing is.</summary>
+internal sealed record PdfReadinessFacts(bool IsPublic, Guid UploadedByUserId, PdfProcessingState State);

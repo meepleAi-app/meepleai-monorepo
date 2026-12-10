@@ -72,4 +72,35 @@ describe('kbPanelStatus (#5248)', () => {
   ] as const)('the label of %s is «%s»', (status, label) => {
     expect(kbStatusLabel(status)).toBe(label);
   });
+  describe('with the readiness of the answers (#5280)', () => {
+    function withReadiness(
+      status: KnowledgeBaseStatus['status'],
+      readinessErrorCode: string | null,
+      indexedDocumentCount: number
+    ) {
+      return {
+        data: { ...data(status, 0), readinessErrorCode, indexedDocumentCount },
+        error: null,
+        isNotFound: false,
+      };
+    }
+
+    it.each([
+      [
+        'another user’s upload mid-way, a readable index',
+        withReadiness('Embedding', null, 1),
+        'ready',
+      ],
+      ['my upload in progress', withReadiness('Completed', 'DOCUMENT_PROCESSING', 1), 'indexing'],
+      ['every PDF I read failed', withReadiness('Embedding', 'DOCUMENTS_FAILED', 0), 'failed'],
+      ['nothing in progress, no readable index', withReadiness('Pending', null, 0), 'no-index'],
+      [
+        'a code this client does not know',
+        withReadiness('Embedding', 'SOMETHING_NEW', 1),
+        'indexing',
+      ],
+    ] as const)('%s → %s', (_case, live, expected) => {
+      expect(kbPanelStatus(live)).toBe(expected);
+    });
+  });
 });

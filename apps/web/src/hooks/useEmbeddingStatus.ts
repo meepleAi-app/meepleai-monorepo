@@ -154,6 +154,11 @@ export function useEmbeddingStatus(
   const hasNotifiedReadyRef = useRef(false);
   const hasNotifiedErrorRef = useRef(false);
   const dataRef = useRef<KnowledgeBaseStatus | null>(null);
+  // #5280: `refetch` reads again even once there was nothing more to wait for, and a status in progress restarts the
+  // polling. Before, it was a no-op after a terminal state; with the polling now stopping when nothing is in progress,
+  // a PDF uploaded elsewhere would have gone unseen.
+  const forceNextFetchRef = useRef(false);
+  const [pollGeneration, setPollGeneration] = useState(0);
   // #5248: the game the hook reads now. A read of the game before, answering after the change, is dropped: it used
   // to write its status on the new game, and a «ready» on a game with no KB was the symptom of the issue.
   const gameIdRef = useRef(gameId);
@@ -181,8 +186,9 @@ export function useEmbeddingStatus(
   const fetchStatus = useCallback(async () => {
     if (!gameId || !isMountedRef.current) return;
 
-    // Skip if there is nothing more to wait for
-    if (dataRef.current && isSettled(dataRef.current)) return;
+    // Skip if there is nothing more to wait for, unless `refetch` asked
+    if (dataRef.current && isSettled(dataRef.current) && !forceNextFetchRef.current) return;
+    forceNextFetchRef.current = false;
 
     const isCurrent = () => isMountedRef.current && gameIdRef.current === gameId;
 
@@ -252,8 +258,10 @@ export function useEmbeddingStatus(
     hasNotifiedReadyRef.current = false;
     hasNotifiedErrorRef.current = false;
     setError(null);
-    void fetchStatus();
-  }, [fetchStatus]);
+    // The polling effect runs again: it reads now, and keeps polling while the answer is still in progress.
+    forceNextFetchRef.current = true;
+    setPollGeneration(generation => generation + 1);
+  }, []);
 
   // Polling effect
   useEffect(() => {
@@ -287,7 +295,7 @@ export function useEmbeddingStatus(
         intervalRef.current = null;
       }
     };
-  }, [enabled, gameId, pollingInterval, fetchStatus]);
+  }, [enabled, gameId, pollingInterval, fetchStatus, pollGeneration]);
 
   const currentStatus = data?.status ?? 'Pending';
 

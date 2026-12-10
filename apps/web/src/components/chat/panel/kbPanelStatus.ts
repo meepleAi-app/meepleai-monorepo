@@ -17,6 +17,8 @@ export interface LiveKbStatus {
  */
 export function kbPanelStatus(live: LiveKbStatus, documentCount?: number): ChatKbStatus {
   if (live.data) {
+    const fromReadiness = fromAnswersReadiness(live.data);
+    if (fromReadiness) return fromReadiness;
     switch (live.data.status) {
       case 'Completed':
         return live.data.totalChunks > 0 ? 'ready' : 'no-index';
@@ -31,6 +33,21 @@ export function kbPanelStatus(live: LiveKbStatus, documentCount?: number): ChatK
   }
   if (live.error || live.isNotFound) return 'unknown';
   return 'loading';
+}
+
+/**
+ * #5280: what the game's answers can read now, when the server says it (`readinessErrorCode` and
+ * `indexedDocumentCount`, the rules the answers use). `status` is the most recent PDF's: another user's private upload,
+ * mid-way, made the panel read «indexing» for a game that answered, and with the polling now stopping it would stay so.
+ * A server before #5280, or a code this client does not know, falls back to `status`.
+ */
+function fromAnswersReadiness(data: KnowledgeBaseStatus): ChatKbStatus | null {
+  const { readinessErrorCode: code, indexedDocumentCount: indexed } = data;
+  if (code === undefined || indexed === undefined) return null;
+  if (code === 'DOCUMENT_PROCESSING') return 'indexing';
+  if (code === 'DOCUMENTS_FAILED') return 'failed';
+  if (code !== null) return null;
+  return indexed > 0 ? 'ready' : 'no-index';
 }
 
 const LABELS: Record<ChatKbStatus, string> = {

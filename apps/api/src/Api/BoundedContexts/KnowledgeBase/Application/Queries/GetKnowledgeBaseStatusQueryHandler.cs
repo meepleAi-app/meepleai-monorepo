@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
@@ -30,18 +30,15 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
 
     private readonly MeepleAiDbContext _dbContext;
     private readonly IRagAccessService _ragAccessService;
-    private readonly IPdfDocumentRepository _pdfDocuments;
     private readonly ILogger<GetKnowledgeBaseStatusQueryHandler> _logger;
 
     public GetKnowledgeBaseStatusQueryHandler(
         MeepleAiDbContext dbContext,
         IRagAccessService ragAccessService,
-        IPdfDocumentRepository pdfDocuments,
         ILogger<GetKnowledgeBaseStatusQueryHandler> logger)
     {
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _ragAccessService = ragAccessService ?? throw new ArgumentNullException(nameof(ragAccessService));
-        _pdfDocuments = pdfDocuments ?? throw new ArgumentNullException(nameof(pdfDocuments));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -163,11 +160,19 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
                 .CountAsync(p => indexed.Contains(p.Id), cancellationToken)
                 .ConfigureAwait(false);
 
-            // #5280: the rule that refuses or flags a question (AnswerPipeline, AskQuestionQueryHandler), on the same PDFs.
-            var documents = await _pdfDocuments
-                .FindPdfsOfGameAfterAccessCheckAsync(query.GameId, cancellationToken)
-                .ConfigureAwait(false);
-            var readiness = DocumentReadiness.Of(documents, viewer);
+            // #5280: the rule that refuses or flags a question (AnswerPipeline, AskQuestionQueryHandler), on the PDFs
+            // FindPdfsOfGameAfterAccessCheckAsync gives them: the game's, by SharedGameId, or by PrivateGameId for a private
+            // game (the ids do not overlap). Only the three columns the rule reads: the panel polls this every 2 s while
+            // something is in progress, and a whole row carries the extracted text (review of #5280).
+            var documents = (await _dbContext.PdfDocuments
+                    .AsNoTracking()
+                    .Where(p => p.SharedGameId == query.GameId || p.PrivateGameId == query.GameId)
+                    .Select(p => new { p.IsPublic, p.UploadedByUserId, p.ProcessingState })
+                    .ToListAsync(cancellationToken)
+                    .ConfigureAwait(false))
+                .Select(p => new PdfReadinessFacts(p.IsPublic, p.UploadedByUserId, ParseState(p.ProcessingState)))
+                .ToList();
+            var readiness = DocumentReadiness.OfFacts(documents, viewer);
 
             return new KnowledgeBaseStatusDto(
                 Status: status,
@@ -187,6 +192,15 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
         }
 #pragma warning restore CA1031
     }
+
+    /// <summary>
+    /// The stored state as the domain reads it (<c>PdfDocumentRepository</c>); a value it does not know counts as still
+    /// in progress, which keeps a client waiting rather than telling it the game is ready.
+    /// </summary>
+    private static PdfProcessingState ParseState(string? state) =>
+        !string.IsNullOrWhiteSpace(state) && Enum.TryParse<PdfProcessingState>(state, ignoreCase: true, out var parsed)
+            ? parsed
+            : PdfProcessingState.Pending;
 
     /// <summary>
     /// Maps the 7-state ProcessingState field to the 6-state EmbeddingStatus enum

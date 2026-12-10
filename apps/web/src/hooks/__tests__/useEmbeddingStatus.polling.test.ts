@@ -8,7 +8,7 @@
  * sugli stati terminali, come prima.
  */
 
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { useEmbeddingStatus } from '../useEmbeddingStatus';
@@ -108,5 +108,32 @@ describe('useEmbeddingStatus — il polling si ferma quando non c’è niente da
     expect(status).toHaveBeenCalledTimes(calls);
     expect(onReady).toHaveBeenCalledTimes(1);
     expect(result.current.isPolling).toBe(false);
+  });
+  it('refetch reads again after the polling stopped, and polls while the answer is in progress', async () => {
+    // A game with no PDF: nothing to wait for, the polling stops. Then a PDF is uploaded elsewhere.
+    const status = await getEmbeddingStatus();
+    status.mockResolvedValueOnce({
+      status: 'Pending',
+      progress: 0,
+      totalChunks: 0,
+      processedChunks: 0,
+      indexedDocumentCount: 0,
+      readinessErrorCode: null,
+    });
+    status.mockResolvedValue({ ...EMBEDDING, readinessErrorCode: 'DOCUMENT_PROCESSING' });
+
+    const { result } = renderHook(() =>
+      useEmbeddingStatus('wingspan', { pollingInterval: POLL_MS })
+    );
+
+    await waitFor(() => expect(result.current.data?.status).toBe('Pending'));
+    await severalPolls();
+    expect(status).toHaveBeenCalledTimes(1);
+
+    act(() => result.current.refetch());
+
+    await waitFor(() => expect(status.mock.calls.length).toBeGreaterThan(2));
+    expect(result.current.data?.status).toBe('Embedding');
+    expect(result.current.isPolling).toBe(true);
   });
 });

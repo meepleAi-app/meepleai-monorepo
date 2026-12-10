@@ -124,38 +124,39 @@ internal sealed class ApproveGameProposalCommandHandler : ICommandHandler<Approv
     }
 
     /// <summary>
-    /// Copies any attached documents to the target shared game, approves the share request
-    /// (domain validates state and raises events), persists all changes, and builds the
-    /// response. Shared tail reused by every ApprovalAction branch, including UpdateCover.
+    /// Approves the share request (domain validates state and raises events), copies any attached documents to the
+    /// target shared game, persists all changes, and builds the response. Shared tail reused by every ApprovalAction
+    /// branch, including UpdateCover.
     /// </summary>
+    /// <remarks>
+    /// #5287: the same order and checks as approve-share-request and bulk-approve (#5131), through
+    /// <see cref="ShareRequestApprovalDocuments.CopyAttachedAsync"/>. The copy used to come first, so an approval the
+    /// domain refused had already written the copied files to storage; and a document the copy skipped went
+    /// unnoticed, the log counting the attachments rather than the copies.
+    /// </remarks>
     private async Task<ApproveShareRequestResponse> FinalizeApprovalAsync(
         ShareRequest shareRequest,
         ApproveGameProposalCommand command,
         Guid targetSharedGameId,
         CancellationToken cancellationToken)
     {
-        // Copy documents to shared game (if any attached)
-        var documentIds = shareRequest.AttachedDocuments.Select(d => d.DocumentId).ToList();
-        IReadOnlyList<Guid> copied = [];
-        if (documentIds.Count > 0)
-        {
-            copied = await _documentService.CopyDocumentsToSharedGame(
-                documentIds,
-                targetSharedGameId,
-                shareRequest.UserId,
-                command.AdminId,
-                cancellationToken).ConfigureAwait(false);
-
-            _logger.LogInformation(
-                "Copied {Count} documents from ShareRequest {ShareRequestId} to SharedGame {SharedGameId}",
-                documentIds.Count, shareRequest.Id, targetSharedGameId);
-        }
-
-        // Approve the share request (domain validates state and raises events)
+        // Approve the share request (domain validates state and raises events): first, so a refused approval copies
+        // nothing.
         shareRequest.Approve(
             command.AdminId,
             targetSharedGameId,
             command.AdminNotes);
+
+        // Copy the attached documents to the shared game, all of them or none (a missing copy is a 409).
+        var copied = await ShareRequestApprovalDocuments.CopyAttachedAsync(
+                _documentService, shareRequest, targetSharedGameId, command.AdminId, cancellationToken)
+            .ConfigureAwait(false);
+        if (copied.Count > 0)
+        {
+            _logger.LogInformation(
+                "Copied {Count} documents from ShareRequest {ShareRequestId} to SharedGame {SharedGameId}",
+                copied.Count, shareRequest.Id, targetSharedGameId);
+        }
 
         // Update repository
         _shareRequestRepository.Update(shareRequest);

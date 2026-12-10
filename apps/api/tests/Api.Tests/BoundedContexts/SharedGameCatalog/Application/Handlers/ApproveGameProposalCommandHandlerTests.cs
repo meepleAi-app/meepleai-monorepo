@@ -5,6 +5,7 @@ using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
+using Api.BoundedContexts.SharedGameCatalog.Domain.Exceptions;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Domain.ValueObjects;
 using Api.BoundedContexts.UserLibrary.Domain.Entities;
@@ -535,6 +536,64 @@ public class ApproveGameProposalCommandHandlerTests
             TestUserId,
             TestAdminId,
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // #5287: the copy came before ShareRequest.Approve, so an approval the domain refused had already written the
+    // copied files to storage. Approve first, as approve-share-request and bulk-approve do (#5131).
+    [Fact]
+    public async Task Handle_AnApprovalTheDomainRefuses_CopiesNothing()
+    {
+        var shareRequest = ShareRequest.CreateGameProposal(TestUserId, TestPrivateGameId, "Proposing new game");
+        shareRequest.AttachDocument(Guid.NewGuid(), "rules.pdf", "application/pdf", 1024);
+        // Not taken into review: Approve refuses the transition.
+        SetUpTheProposal(shareRequest);
+
+        var act = () => _handler.Handle(
+            new ApproveGameProposalCommand(shareRequest.Id, TestAdminId, ProposalApprovalAction.ApproveAsNew, null, null),
+            TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<InvalidShareRequestStateException>();
+        _documentServiceMock.Verify(
+            d => d.CopyDocumentsToSharedGame(
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // #5287: CopyDocumentsToSharedGame logs and skips a document it cannot copy. The proposal closed without it, and
+    // the log counted the attachments, so nobody saw it: a missing copy is a conflict, and nothing is saved.
+    [Fact]
+    public async Task Handle_ADocumentThatCouldNotBeCopied_IsAConflict_AndNothingIsSaved()
+    {
+        var shareRequest = ShareRequest.CreateGameProposal(TestUserId, TestPrivateGameId, "Proposing new game");
+        shareRequest.AttachDocument(Guid.NewGuid(), "rules.pdf", "application/pdf", 1024);
+        shareRequest.AttachDocument(Guid.NewGuid(), "faq.pdf", "application/pdf", 512);
+        shareRequest.StartReview(TestAdminId);
+        SetUpTheProposal(shareRequest);
+        _documentServiceMock
+            .Setup(d => d.CopyDocumentsToSharedGame(
+                It.IsAny<List<Guid>>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Guid.NewGuid()]);
+
+        var act = () => _handler.Handle(
+            new ApproveGameProposalCommand(shareRequest.Id, TestAdminId, ProposalApprovalAction.ApproveAsNew, null, null),
+            TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ConflictException>();
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private void SetUpTheProposal(ShareRequest shareRequest)
+    {
+        _shareRequestRepoMock
+            .Setup(r => r.GetByIdForUpdateAsync(shareRequest.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(shareRequest);
+        _privateGameRepoMock
+            .Setup(r => r.GetByIdAsync(TestPrivateGameId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreatePrivateGame());
+        _sharedGameRepoMock
+            .Setup(r => r.AddAsync(It.IsAny<SharedGame>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
     }
 
     private static ShareRequest CreateShareRequestInReview()

@@ -61,7 +61,8 @@ describe('gate: un solo carattere, Nunito (#5305)', () => {
   });
 
   it('non usa classi di carattere che Tailwind non genera', () => {
-    expect(offending(code, /(?<=[\s"'`{])font-(?:nunito|display)(?=[\s"'`}])/)).toEqual([]);
+    // Anche con un prefisso di variante (`md:`, `prose-headings:`): il prefisso non la fa esistere.
+    expect(offending(code, /(?<=[\s"'`{:])font-(?:nunito|display)(?=[\s"'`}])/)).toEqual([]);
   });
 
   it('non tiene i file di Quicksand', () => {

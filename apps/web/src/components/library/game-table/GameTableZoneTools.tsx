@@ -208,7 +208,7 @@ export function GameTableZoneTools({
                   className={cn('cursor-pointer', state === currentState && 'bg-muted/40')}
                 >
                   <Icon className={cn('mr-2 h-4 w-4', config.color)} />
-                  <span className={cn('', config.color)}>{config.label}</span>
+                  <span className={config.color}>{config.label}</span>
                   {state === currentState && (
                     <Check className="ml-auto h-4 w-4 text-[hsl(25,95%,38%)]" />
                   )}

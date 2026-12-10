@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Api.BoundedContexts.UserLibrary.Application.DTOs;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserLibrary;
+using Api.SharedKernel.Domain.Covers;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -41,6 +44,15 @@ public sealed class PrivateGameEndpointsHostFixture(SharedTestcontainersFixture 
 [Trait("BoundedContext", "UserLibrary")]
 public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<PrivateGameEndpointsHostFixture>
 {
+    /// <summary>
+    /// #5318: l'API scrive gli enum come stringhe (<c>JsonStringEnumConverter</c> in <c>Program.cs</c>), e
+    /// <c>PrivateGameDto.Tint</c> è un enum: la risposta si legge come la legge il client vero.
+    /// </summary>
+    private static readonly JsonSerializerOptions ApiJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+
     private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
 
@@ -151,7 +163,7 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
 
         if (response.StatusCode == HttpStatusCode.Created)
         {
-            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>();
+            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
             result.Should().NotBeNull();
             result!.Title.Should().Be("My Custom Board Game");
             result.Source.Should().Be("Manual");
@@ -205,7 +217,7 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
 
         if (response.StatusCode == HttpStatusCode.Created)
         {
-            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>();
+            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
             result.Should().NotBeNull();
             result!.Source.Should().Be("BoardGameGeek");
             result.BggId.Should().Be(174430);
@@ -286,10 +298,12 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
 
         if (response.StatusCode == HttpStatusCode.OK)
         {
-            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>();
+            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
             result.Should().NotBeNull();
             result!.Id.Should().Be(game.Id);
             result.Title.Should().Be("Test Game for Get");
+            // #5305: un gioco privato non ha copertina, quindi la tinta è quella della casa, scritta come nome.
+            result.Tint.Should().Be(GameTint.Terracotta);
         }
     }
 
@@ -367,7 +381,7 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
 
         if (response.StatusCode == HttpStatusCode.OK)
         {
-            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>();
+            var result = await response.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
             result.Should().NotBeNull();
             result!.Title.Should().Be("Updated Title");
             result.MinPlayers.Should().Be(3);
@@ -669,7 +683,7 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
         }
 
         createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
-        var created = await createResponse.Content.ReadFromJsonAsync<PrivateGameDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
         created.Should().NotBeNull();
         var gameId = created!.Id;
 
@@ -681,7 +695,7 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
 
         var getResponse = await _client.SendAsync(getHttpRequest);
         getResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var retrieved = await getResponse.Content.ReadFromJsonAsync<PrivateGameDto>();
+        var retrieved = await getResponse.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
         retrieved.Should().NotBeNull();
         retrieved!.Title.Should().Be("Lifecycle Test Game");
 
@@ -702,7 +716,7 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
 
         var updateResponse = await _client.SendAsync(updateHttpRequest);
         updateResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var updated = await updateResponse.Content.ReadFromJsonAsync<PrivateGameDto>();
+        var updated = await updateResponse.Content.ReadFromJsonAsync<PrivateGameDto>(ApiJson);
         updated.Should().NotBeNull();
         updated!.Title.Should().Be("Updated Lifecycle Game");
         updated.UpdatedAt.Should().NotBeNull();

@@ -42,7 +42,8 @@ function formatDuration(minutes: number): string {
 // ─── Active hero ─────────────────────────────────────────────────────────────
 
 function ActiveSessionHero({ session }: { session: GameSessionDto }) {
-  const { data: game } = useGame(session.gameId);
+  // #5315: gameId is null for a session on a private game, which the catalog does not know.
+  const { data: game } = useGame(session.gameId ?? '', session.gameId != null);
 
   const gameTitle = game?.title ?? 'Sessione in corso';
   const duration = formatDuration(session.durationMinutes);

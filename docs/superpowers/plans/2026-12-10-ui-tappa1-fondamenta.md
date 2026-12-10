@@ -93,11 +93,11 @@
 ### Task 2.4: `GameTintSweepJob`
 
 **Files:**
-- Modify: `.../Application/Services/CoverUrlResolver.cs` — estrarre `EffectiveCoverKey` (precedenza sulle chiavi: Hero assegnata → PDF → BGG ri-ospitata → Wikidata), usata dal resolver e dal job
-- Create: `.../Application/Jobs/GameTintSweepJob.cs` (`[DisallowConcurrentExecution]`, lotti, `ExecuteUpdate`, invalidazione `shared-game:{id}`), registrato in `SharedGameCatalogServiceExtensions.cs` accanto al job Wikidata
+- Modify: `.../Application/Services/CoverUrlResolver.cs` — `CardCoverCandidateKeys`: le chiavi candidate della copertina **della card** (non della Hero), in ordine: ritaglio della card assegnato, base della sorgente fissata, poi PDF → BGG ri-ospitata → Wikidata, senza doppioni. Il job legge la prima che esiste.
+- Create: `.../Application/Services/GameTintSweep.cs` (la firma = le candidate in fila, hash se supera 1024 caratteri; `ExecuteUpdate` di `tint_auto` e `tint_source_key`; invalidazione di dettaglio e lista) e `.../Application/Jobs/GameTintSweepJob.cs` (`[DisallowConcurrentExecution]`, lotti), registrati in `SharedGameCatalogServiceExtensions.cs` accanto al job Wikidata
 - Test: integrazione su MinIO (in local storage `RetrieveRawKeyAsync` dà null)
 
-- [ ] Test: gioco con copertina verde → `tint_auto = Bosco`, `tint_source_key` = chiave; secondo giro senza cambi → nessuna lettura dallo storage; copertina cambiata → ricalcolo; copertina illeggibile → `tint_source_key` scritta e `tint_auto` null, nessun nuovo tentativo; storage che lancia → nessuna scrittura; override presente → la tinta effettiva resta l'override.
+- [ ] Test: gioco con copertina verde → `tint_auto = Bosco`, `tint_source_key` = firma; secondo giro senza cambi → nessuna lettura dallo storage; copertina cambiata → ricalcolo; copertina illeggibile o assente → `tint_source_key` scritta e `tint_auto = Terracotta`, nessun nuovo tentativo; storage che lancia → nessuna scrittura, si ritenta al giro dopo; override presente → la tinta effettiva resta l'override.
 - [ ] Rosso; implementazione; verde; commit `feat(catalog): job che calcola la tinta dei giochi (#5305)`.
 
 ### Task 2.5: endpoint admin e DTO

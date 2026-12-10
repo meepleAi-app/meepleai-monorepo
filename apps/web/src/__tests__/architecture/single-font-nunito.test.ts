@@ -31,7 +31,10 @@ function sourceFiles(pattern: string): Array<{ file: string; text: string }> {
     }));
 }
 
-function offending(files: Array<{ file: string; text: string }>, pattern: RegExp): string[] {
+/** Una riga da segnalare: una regex, oppure un controllo qualunque sulla riga. */
+type LineMatcher = { test(line: string): boolean };
+
+function offending(files: Array<{ file: string; text: string }>, pattern: LineMatcher): string[] {
   const hits: string[] = [];
   for (const { file, text } of files) {
     text.split('\n').forEach((line, index) => {
@@ -57,7 +60,11 @@ describe('gate: un solo carattere, Nunito (#5305)', () => {
   });
 
   it('non carica niente da Google Fonts', () => {
-    expect(offending(all, /fonts\.googleapis\.com|fonts\.gstatic\.com/)).toEqual([]);
+    // Una ricerca di stringhe, non una regex su un host: qui non si valida un URL, si cerca nel sorgente.
+    const googleFontHosts = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+    expect(
+      offending(all, { test: line => googleFontHosts.some(host => line.includes(host)) })
+    ).toEqual([]);
   });
 
   it('non usa classi di carattere che Tailwind non genera', () => {

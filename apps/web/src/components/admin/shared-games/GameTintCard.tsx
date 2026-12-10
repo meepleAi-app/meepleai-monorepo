@@ -136,7 +136,7 @@ export function GameTintCard({
           </p>
         ) : null}
         {failed ? (
-          <p role="alert" className="text-xs font-bold text-destructive">
+          <p role="alert" className="text-xs font-bold text-destructive-text">
             Tinta non salvata: riprova.
           </p>
         ) : null}

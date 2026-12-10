@@ -1,0 +1,38 @@
+{
+  "_comment": "Tappa 1 di #5297 (#5305): fascia del gioco nelle otto tinte, pulsanti grandi, card admin «Tinta». Approvato dall'utente il 2026-12-10.",
+  "mockup": {
+    "source": "admin-mockups/design_files/primitive-game-band.html",
+    "states": [
+      "default",
+      "empty"
+    ]
+  },
+  "acceptance": {
+    "visual_diff_max_px": 5,
+    "color_delta_e_max": 3,
+    "tokens_used": "canonical_only",
+    "legacy_token_names_forbidden": true,
+    "states_covered": [
+      "default",
+      "empty"
+    ],
+    "a11y_axe": "AA",
+    "a11y_violations_max": 0,
+    "responsive_breakpoints": [
+      375,
+      768,
+      1024,
+      1440
+    ],
+    "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-10, #5305)",
+    "designer_approved_on": "2026-12-10",
+    "story_path": "",
+    "fixtures_path": "",
+    "design_intent": "current",
+    "viewports": [
+      "mobile",
+      "desktop"
+    ],
+    "obsolete_tracking_issue": ""
+  }
+}

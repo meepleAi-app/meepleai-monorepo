@@ -1,0 +1,197 @@
+# UI tappa 2 — pagina del gioco e foglio «Chi gioca?» · Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** dalla libreria, un tocco apre la pagina del gioco e un altro avvia una partita con il foglio «Chi gioca?», per i giochi del catalogo e per quelli privati; i sei percorsi di avvio di oggi spariscono.
+
+**Architecture:** una sola PR (decisione dell'utente del 2026-12-10), verso `main-dev`, un commit per task. Ordine: (0) mockup ADR-077 con approvazione; (A) backend: partite sui giochi privati con quota e storico, avvio atomico via HTTP, due query nuove (riepilogo del gioco, compagni recenti); (B) dati del frontend; (C) pagina del gioco unica per catalogo e privato, con `GameBand`; (D) il foglio «Chi gioca?», la cancellazione dei percorsi vecchi, il test end-to-end.
+
+**Tech Stack:** .NET 10, EF Core + Postgres, MediatR; Next.js 16, React 19, React Query, zod, Tailwind 4; Vitest, Playwright.
+
+**Spec:** `docs/for-developers/specs/2026-12-09-ui-si-parte-dal-gioco-design.md` (§ «Pagina del gioco», § «Gioca adesso: il foglio "Chi gioca?"», § «Le tappe»), issue #5315. Ricognizione: workflow `tappa2-understand` del 2026-12-10 (sei lettori più un critico che ha verificato le affermazioni portanti nel codice).
+
+## Global Constraints
+
+- Le partite sui giochi privati **contano come le altre**: quota del piano gratuito (Free 3 / Normal 10 / Premium illimitate, `SessionQuotaService`) e storico partite (`"GameSessions"`). Decisione dell'utente del 2026-12-10.
+- Un id di gioco privato **non va mai** in `game_id`: quella colonna e le sue FK puntano a `shared_games` in quattro tabelle, e `EnsureCompanionCommand` userebbe un id che non esiste. Il gioco privato ha la sua colonna `private_game_id`, in xor con `game_id`, come in `GameToolkit` (#4972).
+- L'avvio dal foglio è **atomico**: o la partita è creata, con i giocatori e avviata, o non resta niente (nessuna `DELETE` delle sessioni live esiste per rimediare).
+- La prontezza delle regole per un utente si legge da `GET /api/v1/knowledge-base/{id}/status` interpretato come `kbPanelStatus` (#5280, ADR-101). Non da `SharedGameDetail.hasKnowledgeBase` (#5288) né da `useEmbeddingStatus.isReady`.
+- La pagina live (`/sessions/[id]/live`), il librogame (Nanolith, `LibroGameDetailView`) e la creazione delle serate restano fuori perimetro (spec, «Non obiettivi»; serate = tappa 5).
+- Una sola pagina per ogni viewport: niente doppio montaggio mobile/desktop nascosto con il CSS.
+- `GameBand` per la fascia; `MeepleCard` per le entità; solo token semantici; `SafeImg` per le immagini con `src` variabile; niente alberi `v2/`; le composizioni in `components/features/<feature>/`.
+- Endpoint solo via `IMediator.Send`; `NotFoundException`/`ConflictException`/`AccessDeniedException` per i codici HTTP (#2568).
+- Commit `tipo(scope): descrizione` ≤ 72 caratteri; mai `--no-verify`; mutanti dopo un commit verificato; test che nominano `Api.DevTools` solo in `tests/Api.Tests/DevTools/` (Release).
+
+## Decisioni del builder
+
+1. **Colonne.** `live_game_sessions.private_game_id uuid NULL` (FK → `private_games`, `ON DELETE SET NULL`, check `game_id IS NULL OR private_game_id IS NULL`, indice parziale `(private_game_id, status)`). `"GameSessions"."GameId"` diventa nullable e si aggiunge `"PrivateGameId" uuid NULL` (FK → `private_games`, `SET NULL`, check xor). Una migrazione sola, `AddPrivateGameToSessions`.
+2. **Companion.** Una partita su un gioco privato non ha il companion di tracciamento (ADR-083), come le partite a nome libero di oggi: la pagina live funziona senza (`stream-not-linked`, posto senza partecipante). L'assistente in partita resta legato a `GameId` (`LiveSessionAssistantDirectory`): per i giochi privati non ha il contesto del gioco. La pagina live è fuori perimetro: issue a parte.
+3. **Avvio atomico via HTTP.** `POST /api/v1/live-sessions` accetta `privateGameId`, `initialPlayers` e `startImmediately`; quando `startImmediately` è vero il gestore gira in `ExecuteInTransactionAsync` (come `StartGameNightSessionCommandHandler`), così un errore di quota o di avvio annulla anche la creazione. Il titolo di un gioco privato si legge sul server con `GetPrivateGameQuery` (404 se non è del chiamante).
+4. **Quota e storico per i privati.** `StartLiveSessionCommandHandler` crea il `GameSession` correlato e controlla la quota quando la partita ha `GameId` **o** `PrivateGameId`; il completamento lo chiude allo stesso modo.
+5. **«Ultima partita» e «Riprendi».** Una query nuova legge `live_game_sessions` per gioco (catalogo o privato), dove l'utente è il creatore **o** un giocatore collegato: la partita in corso (`Created`/`InProgress`/`Paused`) e l'ultima completata (data, durata, nomi dei giocatori, vincitore se c'è). Le statistiche della libreria e le `PlayRecords` restano come sono.
+6. **Compagni recenti.** Una query nuova sulle partite live degli ultimi 90 giorni in cui l'utente era creatore o giocatore collegato: gli altri giocatori, quelli con account raggruppati per `UserId`, gli ospiti per nome normalizzato (minuscolo, spazi compressi), in ordine dall'ultima partita, al massimo 8. Globali, non per gioco.
+7. **Il foglio.** L'host è l'utente, fisso. Un tocco su un compagno lo aggiunge (con `userId` se ha un account); un ospite si aggiunge per nome. L'ordine di turno è l'ordine di aggiunta; le fasi e il riordino non ci sono (la spec elenca giocatori, ospiti e punteggio). Massimo 10 giocatori (la tavolozza dei colori del dominio). Il punteggio è una voce chiusa «Punteggio: Punti ›»: il default è il `ScoringTemplate` del toolkit del gioco (`/game-toolkits/by-game/{id}` per il catalogo, il primo pubblicato; `/by-private-game/{id}` per i privati), altrimenti «Punti» (`pts`); aperta mostra le dimensioni come elenco modificabile (nome e unità). Il foglio manda sempre le dimensioni, così client e server non hanno due default.
+8. **«Programma per un altro giorno».** Porta a `/game-nights/new?gameId=<id>`; il wizard delle serate legge il parametro e preseleziona il gioco se è fra quelli che offre. Il resto delle serate è della tappa 5.
+9. **Stato delle regole.** `GameBand` passa da `rulesReady: boolean` a `rules: 'ready' | 'processing' | 'missing' | 'locked'`: `locked` è il 404 di `knowledge-base/{id}/status` (possesso non dichiarato, RAG regola 3). «Chiedi alle regole»: `ready` → la chat; `processing` → un avviso «Le regole sono in preparazione»; `missing` → il caricamento del PDF; `locked` → la dichiarazione di possesso (`OwnershipConfirmationDialog`).
+10. **La chat fino alla tappa 3.** «Chiedi alle regole» apre `/library/[gameId]/agent`, che oggi reindirizza a `?tab=aiChat` e diventa la pagina della chat di oggi (`GameChatTab`) a tutta pagina. `/library/[gameId]?tab=aiChat` reindirizza lì: i link salvati nelle notifiche restano validi (`NotificationRoutes.cs:26`, `notification-routes.ts:19`).
+11. **Pagine e reindirizzamenti.** `/library/[gameId]`: un gioco del catalogo non in libreria → `/games/[id]`; un id di gioco privato → `/library/private/[id]`. `/games/[id]`: se il gioco è in libreria (`libraryEntryId`) → `/library/[gameId]` (sostituzione nel router del client); al posto della scheda chat, per chi non ce l'ha, «Aggiungi alla libreria». `/sessions/new`: con `gameId` → `/library/[gameId]?play=1` (apre il foglio), senza → `/library`.
+12. **Sezioni sotto la fascia.** Catalogo: «Partita in corso» (se c'è, con «Riprendi»), «Ultima partita», «Le tue domande» (le ultime 3 conversazioni: la prima domanda e la data), «Regole e documenti» (i PDF, con il link a `/library/[gameId]/kb`), «Regole della casa» (portate da `/games/[id]`: `GameDetailHouseRulesList` e `useGameMemory`), «Strumenti» (la vista toolkit della partita in corso), «Informazioni» (descrizione, giocatori, durata, età, anno; la modifica della copertina). Privato: le stesse, senza «Regole della casa»; «Regole e documenti» tiene il caricamento in linea di oggi; «Strumenti» porta alla configurazione del toolkit privato. Si tolgono: le schede (`GameTabsPanel`, `tabs/*`), la barra delle connessioni con i suoi pip (i pip pieni non fanno niente: nessuno disegna `deckStack`), il drawer mobile, le schede segnaposto (Toolkit e House Rules «in arrivo»), dal privato la checklist di attivazione (bloccava l'avvio senza PDF) e l'elenco delle partite in pausa (non poteva mai mostrare niente). Le FAQ, l'accordion delle regole e la classifica di `/games/[id]` restano sulla pagina del catalogo, raggiungibile da «Vedi nel catalogo» (`/games/[id]?vista=catalogo`, che salta il reindirizzamento).
+13. **Pagina live del toolkit.** `/library/[gameId]/toolkit/[sessionId]` resta; la pagina di avvio `/library/[gameId]/toolkit` (il settimo percorso) si cancella. «Strumenti» porta alla vista toolkit della partita in corso del gioco, se c'è.
+14. **Test end-to-end.** Uno spec Playwright `e2e/flows/library-to-live-game.spec.ts` a viewport `mobile-chrome` (390×844), con l'autenticazione finta e il backend simulato da `context.route` (come `game-night-journey`): libreria → pagina del gioco → «Gioca adesso» → «Inizia la partita» → `/sessions/{id}/live`. Su una PR verso `main-dev` Playwright non gira (solo i gate statici): lo spec si fa girare in locale e i suoi testid devono soddisfare `lint:orphan-testids` e `lint:blind-tests`. In più, la prova in locale contro lo stack del ramo (API e web) per il percorso vero, giochi privati compresi.
+
+## Review Focus
+
+- **Doppio tocco su «Inizia la partita»**: due partite create. Il pulsante si disabilita alla prima pressione e il foglio non invia una seconda richiesta finché la prima non risponde. → D1, test «un secondo tocco non invia una seconda richiesta».
+- **Quota esaurita**: l'avvio atomico risponde con l'errore di quota e non resta nessuna partita; il foglio mostra il messaggio della quota, non un errore generico. → A2 (integrazione: nessuna riga dopo il rifiuto) e D1 (messaggio).
+- **Il gioco privato di un altro utente**: 404, niente scritto, e lo stesso per la query di riepilogo. → A2, A4.
+- **Nomi degli ospiti**: vuoti, solo spazi, uguali a un altro giocatore, oltre 50 caratteri; più di 10 giocatori. Il foglio li rifiuta prima dell'invio; il server li ripulisce comunque (dedup dei nomi in `SeedInitialPlayers`). → D1, A2.
+- **Link vecchi**: `/library/[id]?tab=aiChat`, `/library/[id]/agent`, `/sessions/new?gameId=`, `/games/[id]` di un gioco posseduto continuano a portare in un posto sensato. → C3, C5, D3.
+
+---
+
+### Task 0: Mockup della pagina del gioco e del foglio (ADR-077)
+
+**Files:**
+- Create: `admin-mockups/design_files/page-game-and-who-plays.html` e `admin-mockups/design_files/page-game-and-who-plays.fidelity.json`
+- Modify: `admin-mockups/MOCKUPS_INDEX.md` (riga nuova). Nessun mockup descrive la pagina in libreria di oggi né i percorsi di avvio; `sp4-game-detail-tab-chat.html` (la scheda chat di `/games/[id]`) si marca `forward-refactor-obsolete` nel task C5, quando diventa «Aggiungi alla libreria»
+
+- [ ] Il mockup usa `tokens.css` della tappa 1 (tinte, Nunito, tema scuro). Mostra: pagina del gioco del catalogo su telefono e su desktop (più colonne), in chiaro e in scuro; la pagina di un gioco privato (Terracotta, senza copertina); i quattro stati delle regole sulla fascia; il foglio «Chi gioca?» su telefono (dal basso) e su desktop (finestra), con i compagni recenti, un ospite aggiunto, il punteggio chiuso e aperto, l'errore di quota.
+- [ ] File di fedeltà con gli stati: `default`, `rules-missing`, `rules-locked`, `private`, `sheet`, `sheet-scoring-open`, `sheet-quota-error`.
+- [ ] Schermate nel browser a 390×844 e 1280×860, chiaro e scuro; **approvazione dell'utente prima di qualunque codice**. Commit `docs(mockups): pagina del gioco e foglio «Chi gioca?» (#5315)`.
+
+### Task A1: Colonne per i giochi privati sulle sessioni
+
+**Files:**
+- Modify: `apps/api/src/Api/BoundedContexts/GameManagement/Domain/Entities/LiveGameSession.cs` (`PrivateGameId`, `Create(..., Guid? privateGameId = null)` in coda ai parametri, xor con `gameId`; ricostituzione)
+- Modify: `.../Domain/Entities/GameSession.cs` (`Guid? GameId`, `Guid? PrivateGameId`; costruttore `GameSession(Guid id, Guid? gameId, IEnumerable<SessionPlayer> players, Guid? createdByUserId = null, Guid? privateGameId = null)`, esattamente uno dei due)
+- Modify: entità, mapper e configurazioni EF delle due tabelle (`LiveGameSessionEntityConfiguration.cs`, `GameSessionEntityConfiguration.cs`)
+- Create: migrazione `AddPrivateGameToSessions`
+- Test: `tests/.../GameManagement/Domain/LiveGameSessionPrivateGameTests.cs`, `GameSessionPrivateGameTests.cs`; integrazione `Integration/GameManagement/PrivateGameSessionPersistenceTests.cs`
+
+**Interfaces:** Produces `LiveGameSession.PrivateGameId : Guid?`, `GameSession.PrivateGameId : Guid?`, `GameSession.GameId : Guid?`.
+
+- [ ] Test di dominio: `Create` con `gameId` e `privateGameId` insieme → `ValidationException`; con solo `privateGameId` → `PrivateGameId` impostato, `GameId` null. `GameSession` con entrambi o con nessuno dei due → `ArgumentException`; con solo `privateGameId` → valido.
+- [ ] Integrazione (Postgres): una partita live e un `GameSession` con `PrivateGameId` si salvano e si rileggono; un `PrivateGameId` che non esiste → `DbUpdateException` (FK); la check xor rifiuta una riga con entrambi (SQL diretto).
+- [ ] Rosso; implementazione; SQL della migrazione letto (nessun `DROP`; `GameId` reso nullable senza perdere la FK verso `shared_games`); `dotnet ef migrations has-pending-model-changes` pulito; verde; commit `feat(sessions): colonne per le partite sui giochi privati (#5315)`.
+
+### Task A2: Avvio atomico e giochi privati in `POST /live-sessions`
+
+**Files:**
+- Modify: `.../Commands/LiveSessions/CreateLiveSessionCommand.cs` (`Guid? PrivateGameId = null` in coda) e il suo validatore (xor `GameId`/`PrivateGameId`; `InitialPlayers` ≤ 10, nomi 1–50 caratteri)
+- Modify: `.../Commands/LiveSessions/CreateLiveSessionCommandHandler.cs` (con `PrivateGameId`: `GetPrivateGameQuery(PrivateGameId, UserId)` via `IMediator`, titolo dal gioco privato, niente companion; con `StartImmediately` dalla rotta HTTP: tutto in `ExecuteInTransactionAsync`)
+- Modify: `apps/api/src/Api/Routing/LiveSessionEndpoints.cs` (`CreateSessionRequest` + `Guid? PrivateGameId`, `List<InitialPlayerRequest>? InitialPlayers` con `InitialPlayerRequest(string DisplayName, Guid? UserId)`, `bool StartImmediately`)
+- Test: integrazione `Integration/GameManagement/CreateLiveSessionAtomicStartTests.cs`; unit del validatore
+
+**Interfaces:** Consumes A1. Produces il contratto HTTP: `POST /api/v1/live-sessions` `{ gameName, gameId?, privateGameId?, initialPlayers?: [{displayName, userId?}], startImmediately?, scoringDimensions?, dimensionUnits?, visibility?, agentMode? }` → `201` con l'id.
+
+- [ ] Integrazione: (1) gioco privato del chiamante, due giocatori, `startImmediately` → `201`, partita `InProgress` con `PrivateGameId`, il chiamante host, il secondo giocatore seduto, un `GameSession` correlato con `PrivateGameId`; (2) gioco privato di un altro utente → `404`, nessuna riga in `live_game_sessions`; (3) quota esaurita (tre `GameSessions` attivi per un utente Free) con `startImmediately` → errore di quota e **nessuna** partita in più; (4) gioco del catalogo con `initialPlayers` e `startImmediately` → partita avviata con il roster, companion creato come oggi; (5) `gameId` e `privateGameId` insieme → `400`.
+- [ ] Unit del validatore: 11 giocatori → errore; nome vuoto o di 51 caratteri → errore.
+- [ ] Rosso; implementazione; verde; commit `feat(sessions): avvio atomico e giochi privati via HTTP (#5315)`.
+
+### Task A3: Quota e storico anche per i privati
+
+**Files:**
+- Modify: `.../Commands/LiveSessions/LifecycleCommandHandlers.cs` (start: `GameSession` correlato e quota quando `GameId` o `PrivateGameId`; completamento: chiude il `GameSession` correlato in entrambi i casi)
+- Test: `Integration/GameManagement/CorrelatedGameSessionOnStartTests.cs` (casi nuovi)
+
+- [ ] Integrazione: avvio di una partita privata → un `GameSession` attivo con `PrivateGameId`, conteggiato da `SessionQuotaService`; il completamento lo chiude e libera la quota; una partita a nome libero (senza gioco) resta senza `GameSession`, come oggi.
+- [ ] Rosso; implementazione; verde; commit `feat(sessions): quota e storico anche per i giochi privati (#5315)`.
+
+### Task A4: Riepilogo del gioco e compagni recenti
+
+**Files:**
+- Create: `.../Queries/LiveSessions/GetGamePlaySummaryQuery.cs` + gestore; DTO `GamePlaySummaryDto(ActiveSessionDto? Active, CompletedSessionDto? LastCompleted)` con `ActiveSessionDto(Guid Id, string Status, DateTime? StartedAt)` e `CompletedSessionDto(Guid Id, DateTime CompletedAt, int? DurationMinutes, IReadOnlyList<string> PlayerNames, string? WinnerName)`
+- Create: `.../Queries/LiveSessions/GetRecentCompanionsQuery.cs` + gestore; DTO `RecentCompanionDto(Guid? UserId, string DisplayName, DateTime LastPlayedAt)`
+- Modify: `LiveSessionEndpoints.cs`: `GET /api/v1/live-sessions/game-summary?gameId=|privateGameId=` e `GET /api/v1/live-sessions/recent-companions`
+- Test: integrazione `Integration/GameManagement/GamePlaySummaryQueryTests.cs`, `RecentCompanionsQueryTests.cs`
+
+- [ ] Riepilogo: conta le partite dove l'utente è creatore o giocatore collegato; ignora quelle degli altri; per un gioco privato di un altro utente → `404`; senza `gameId` né `privateGameId`, o con entrambi → `400`; la partita in corso più recente in `Active`, l'ultima completata in `LastCompleted` con i nomi in ordine di posto.
+- [ ] Compagni: esclude l'utente stesso; raggruppa per `UserId` (nome dell'ultima partita) e gli ospiti per nome normalizzato (`"Marco "` e `"marco"` sono uno); ordine per ultima partita; al massimo 8; niente oltre 90 giorni; niente dalle partite in cui l'utente non c'era.
+- [ ] Rosso; implementazione; verde; commit `feat(sessions): riepilogo del gioco e compagni recenti (#5315)`.
+
+### Task B1: Client, schemi e hook
+
+**Files:**
+- Modify: `apps/web/src/lib/api/clients/liveSessionsClient.ts` (`createSession` accetta `privateGameId`, `initialPlayers`, `startImmediately`; nuovi `getGamePlaySummary(params)`, `getRecentCompanions()`), `lib/api/schemas/live-sessions.schemas.ts` (schemi zod dei due DTO nuovi)
+- Create: `apps/web/src/hooks/queries/useGamePlaySummary.ts`, `useRecentCompanions.ts`, `useGameRulesStatus.ts` (da `knowledge-base/{id}/status` a `'ready'|'processing'|'missing'|'locked'`, con la regola di `kbPanelStatus`), `useGameQuestions.ts` (da `getThreadsByGame`: le ultime 3, `{ threadId, question, lastMessageAt }`, la prima domanda dell'utente di ogni thread)
+- Modify: `hooks/queries/useLibrary.ts` (`LibraryGameDetail.tint` da `SharedGameDetail.tint`; `useAddGameToLibrary` invalida anche `['library','detail',id]`)
+- Test: un file per hook e per client; `useLibrary` (tinta mappata, invalidazione)
+
+- [ ] `useGameRulesStatus`: `indexedDocumentCount > 0` e `readinessErrorCode` null → `ready`; documenti in lavorazione → `processing`; nessun documento → `missing`; risposta `404` → `locked`.
+- [ ] `useGameQuestions`: thread senza messaggi dell'utente esclusi; ordine per `lastMessageAt`; al massimo 3.
+- [ ] Rosso; implementazione; verde; commit `feat(web): dati della pagina del gioco (#5315)`.
+
+### Task C1: `GameBand` con lo stato delle regole
+
+**Files:** Modify `components/features/game-page/GameBand.tsx` e i suoi test e la storia: `rules: GameRulesStatus` al posto di `rulesReady`; testi della pastiglia «Regole pronte», «Regole in preparazione», «Regole da caricare», «Regole: dichiara di avere il gioco».
+
+- [ ] Test per ognuno dei quattro stati (testo, pallino); rosso; implementazione; verde; commit `feat(web): la fascia dice lo stato delle regole (#5315)`.
+
+### Task C2: La pagina del gioco
+
+**Files:**
+- Create: `components/features/game-page/GamePage.tsx` (impaginazione: fascia, poi una colonna su telefono, due da `lg`), `GamePageSections/*.tsx` (`ActiveGameSection`, `LastPlayedSection`, `QuestionsSection`, `RulesDocumentsSection`, `HouseRulesSection`, `ToolsSection`, `InfoSection`), `game-page-model.ts` (`GamePageModel`: `kind: 'catalog'|'private'`, `id`, `title`, `tint`, `coverUrl`, `meta`, `description`, `specs`, e i link che cambiano col tipo)
+- Test: un test per sezione (con dati e vuota) e uno per `GamePage` (i due pulsanti, le azioni di «Chiedi alle regole» nei quattro stati)
+
+- [ ] «Chiedi alle regole»: `ready` porta a `/library/[id]/agent` (catalogo) o apre la chat del gioco privato di oggi (`ChatSlideOverPanel`, fino alla tappa 3); `processing` mostra l'avviso; `missing` porta al caricamento (`/library/[id]/kb`, o la sezione documenti del privato); `locked` apre `OwnershipConfirmationDialog`.
+- [ ] Rosso; implementazione; verde; commit `feat(web): la pagina del gioco con la fascia (#5315)`.
+
+### Task C3: `/library/[gameId]` e la chat a tutta pagina
+
+**Files:**
+- Modify: `app/(authenticated)/library/[gameId]/page.tsx` (monta `GamePage`; reindirizza i non posseduti a `/games/[id]` e i privati a `/library/private/[id]`; `?tab=aiChat` → `/agent`; `?play=1` apre il foglio), `library/[gameId]/agent/page.tsx` (la chat di oggi, `GameChatTab`, a tutta pagina), `library/[gameId]/toolbox/page.tsx` (→ `/library/[gameId]`)
+- Delete: `game-detail-mobile.tsx`; `components/game-detail/GameDetailDesktop.tsx`, `GameTabsPanel.tsx`, `tabs/*`, `mobile/FocusedGameCard.tsx`, `mobile/GameDetailsDrawer.tsx`, `GameHero.tsx`, `entity-create-href.ts` e quello che resta senza consumatori (verificato con `git grep`), con i loro test
+- Modify: `e2e/library/game-detail.spec.ts` (riscritto sulla pagina nuova)
+
+- [ ] Test della pagina: un gioco posseduto monta `GamePage`; un gioco solo del catalogo → `router.replace('/games/<id>')`; un privato → `/library/private/<id>`; `?tab=aiChat` → `/library/<id>/agent`; `?play=1` apre il foglio; il librogame resta su `LibroGameDetailView`.
+- [ ] Rosso; implementazione e cancellazioni; `git grep` dei nomi cancellati → 0 fuori dai test cancellati; verde; commit `feat(web): /library/[gameId] diventa la pagina del gioco (#5315)`.
+
+### Task C4: La pagina del gioco privato
+
+**Files:**
+- Modify: `app/(authenticated)/library/private/[id]/page.tsx` (monta `GamePage` con il modello privato)
+- Delete: `components/library/private-game-detail/PrivateGameHub.tsx`, `ActivationChecklist.tsx`, `PlayerSetupDialog.tsx` e i loro test; il caricamento in linea passa in `RulesDocumentsSection` (variante privata)
+
+- [ ] Test: la pagina privata ha la fascia Terracotta, «Gioca adesso» abilitato anche senza PDF, il caricamento del PDF nella sezione documenti.
+- [ ] Rosso; implementazione e cancellazioni; verde; commit `feat(web): il gioco privato ha la stessa pagina (#5315)`.
+
+### Task C5: `/games/[id]`
+
+**Files:** Modify `components/.../GameDetailView.tsx` (posseduto → `router.replace('/library/<id>')` salvo `?vista=catalogo`; la scheda chat diventa «Aggiungi alla libreria» per chi non ha il gioco) e i suoi test; gli spec e2e che caricano un gioco posseduto su `/games/{id}` (`cross-asse-journey-3`, `a11y/game-detail`) aggiornati.
+
+- [ ] Test: posseduto → reindirizzamento; `?vista=catalogo` → resta; non posseduto → «Aggiungi alla libreria» al posto della chat; dopo l'aggiunta, la pagina del gioco legge il dettaglio nuovo (invalidazione di B1).
+- [ ] Rosso; implementazione; verde; commit `feat(web): /games/[id] rimanda alla pagina del gioco (#5315)`.
+
+### Task D1: Il foglio «Chi gioca?»
+
+**Files:**
+- Create: `components/features/play/WhoPlaysSheet.tsx` (su telefono dal basso, da `lg` una finestra; stesso contenuto), `WhoPlaysScoring.tsx`, `who-plays.ts` (logica pura: elenco dei giocatori, dedup dei nomi, limite 10, payload della richiesta), e i test
+
+**Interfaces:** `WhoPlaysSheet({ open, onOpenChange, game: { kind, id, title }, })`; all'avvio `liveSessions.createSession({ gameName, gameId | privateGameId, initialPlayers, startImmediately: true, scoringDimensions, dimensionUnits })` e poi `router.push('/sessions/<id>/live')`.
+
+- [ ] Test: l'host c'è ed è fisso; un tocco su un compagno lo aggiunge con il suo `userId`, un secondo lo toglie; un ospite per nome; nomi vuoti, duplicati (senza distinzione di maiuscole) o oltre 50 caratteri rifiutati; l'undicesimo giocatore non si aggiunge; il punteggio chiuso mostra il default del toolkit, o «Punti»; «Inizia la partita» manda una sola richiesta anche con due tocchi; errore di quota → il messaggio della quota; altro errore → messaggio e nessuna navigazione; «Programma per un altro giorno» → `/game-nights/new?gameId=<id>`.
+- [ ] Rosso; implementazione; verde; commit `feat(web): il foglio «Chi gioca?» (#5315)`.
+
+### Task D2: Via i percorsi di avvio vecchi
+
+**Files:**
+- Delete: `components/session/SessionCreationWizard.tsx`, `app/(authenticated)/sessions/new/session-wizard-mobile.tsx` (e i componenti `session-wizard-*` senza altri consumatori), `GameNightWizard` con `CreateSessionStep`/`UploadRulesStep`/`SearchGameStep`/`GameKbBadge` se restano senza consumatori (`components/game-night/PlayerSetup.tsx` resta: lo usa `CampaignSetupDrawer`), `components/session/StartSessionSheet.tsx`, `app/(authenticated)/library/[gameId]/toolkit/page.tsx`, e i loro test e storie
+- Modify: `app/(authenticated)/sessions/new/page.tsx` (diventa il reindirizzamento della decisione 11), `__tests__/architecture/session-link-producers.test.ts` (i produttori cambiano), gli spec e2e `game-night-journey.spec.ts` (via il test L115-220), `game-toolkit-flow.spec.ts` (via l'avvio), le baseline dei ratchet se elencano file cancellati, `docs/for-developers/frontend/site-map.md` e gli altri documenti che nominano i componenti tolti
+- Modify: `app/(authenticated)/game-nights/new` (legge `?gameId` e preseleziona il gioco)
+
+- [ ] `git grep -nE "SessionCreationWizard|SessionWizardMobile|GameNightWizard|StartSessionSheet|PlayerSetupDialog" -- apps/web/src apps/web/e2e` → 0, dichiarato nella PR.
+- [ ] Test: `/sessions/new?gameId=X` → `/library/X?play=1`; `/sessions/new` → `/library`; il wizard delle serate con `?gameId` preseleziona il gioco.
+- [ ] `pnpm lint:orphan-testids`, `lint:blind-tests`, `lint:orphan-specs` verdi; verde; commit `refactor(web): un solo modo di avviare una partita (#5315)`.
+
+### Task D3: Test end-to-end dalla libreria alla partita
+
+**Files:** Create `apps/web/e2e/flows/library-to-live-game.spec.ts` (decisione 14); delete `e2e/flows/library-to-game-happy-path.spec.ts` (scaffold tutto saltato) se il nuovo lo copre.
+
+- [ ] Lo spec a viewport 390×844: copertina in libreria → pagina del gioco → «Gioca adesso» → aggiunge un compagno e un ospite → «Inizia la partita» → `/sessions/<id>/live`; controlla che la richiesta di creazione abbia `startImmediately: true` e i due giocatori. Gira in locale (`pnpm exec playwright test e2e/flows/library-to-live-game.spec.ts --project=mobile-chrome`); commit `test(e2e): dalla libreria alla partita (#5315)`.
+
+### Verifica finale
+
+- [ ] Suite: backend `Category!=Integration…` in Release (filtro di Backend Fast) più le integrazioni toccate; frontend `vitest` intero, `typecheck`, `lint`, i gate (`lint:tokens`, `lint:fidelity`, `lint:orphan-*`, `lint:blind-tests`, `lint:storybook-states`).
+- [ ] Mutanti sui test nuovi (backend e frontend), dopo un commit verificato.
+- [ ] Prova in locale con API e web del ramo: libreria → gioco del catalogo → «Chi gioca?» con un compagno e un ospite → live; lo stesso con un gioco privato (anche senza PDF); quota esaurita; i quattro stati delle regole; `/games/[id]` di un gioco posseduto; `?tab=aiChat`. A 390×844 e 1280×860, chiaro e scuro, con le schermate nella PR. Axe in locale sulle pagine nuove (`pnpm test:a11y:e2e` non gira su `main-dev`).
+- [ ] Revisione indipendente del diff; correzioni; PR verso `main-dev` con l'elenco dei pezzi tolti e i `git grep` a zero.

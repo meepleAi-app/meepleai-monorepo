@@ -30,13 +30,8 @@ internal sealed class WebpVariantGenerator : IWebpVariantGenerator
     /// </summary>
     private const int WebpQuality = 85;
 
-    /// <summary>
-    /// #3495 M1 — hard caps on the SOURCE image, checked at header-inspection time
-    /// (before any full-raster allocation) to defeat decompression bombs. A source over
-    /// either the per-dimension cap or the total-pixel cap is rejected before decode.
-    /// </summary>
-    private const int MaxSourceDimension = 20_000;
-    private const long MaxSourcePixels = 64_000_000L; // 64 megapixels
+    // #3495 M1 — the hard caps on the SOURCE image (per-dimension and total pixels) live in
+    // CoverImageGuard (#5305), shared with CoverDominantColorExtractor.
 
     private readonly ILogger<WebpVariantGenerator> _logger;
 
@@ -97,7 +92,7 @@ internal sealed class WebpVariantGenerator : IWebpVariantGenerator
         // #3495 M1 — raster-only allowlist: reject non-raster / delegate-backed coders
         // (SVG, MSL, HTTPS, EPHEMERAL, …) by magic bytes BEFORE the source reaches Magick's
         // decoder, closing the XXE / SSRF / RCE surface those coders expose.
-        var format = DetectRasterFormat(originalImage);
+        var format = CoverImageGuard.DetectRasterFormat(originalImage);
         if (format is null)
         {
             _logger.LogWarning(
@@ -116,9 +111,7 @@ internal sealed class WebpVariantGenerator : IWebpVariantGenerator
         try
         {
             var info = new MagickImageInfo(originalImage, readSettings);
-            if (info.Width > MaxSourceDimension ||
-                info.Height > MaxSourceDimension ||
-                (long)info.Width * info.Height > MaxSourcePixels)
+            if (!CoverImageGuard.IsWithinSourceLimits(info.Width, info.Height))
             {
                 _logger.LogWarning(
                     "Rejected oversized source image ({Width}x{Height}).",
@@ -216,59 +209,6 @@ internal sealed class WebpVariantGenerator : IWebpVariantGenerator
         var ideal = (int)Math.Round(focal * filledDim, MidpointRounding.AwayFromZero) - (int)(targetDim / 2);
         var max = (int)filledDim - (int)targetDim;
         return Math.Clamp(ideal, 0, Math.Max(0, max));
-    }
-
-    /// <summary>
-    /// #3495 M1 — magic-byte sniff restricting decode to a raster allowlist. Returns the
-    /// detected <see cref="MagickFormat"/> for PNG/JPEG/GIF/BMP/TIFF/WebP, or <c>null</c> for
-    /// anything else (SVG and every delegate-backed coder), which the caller rejects.
-    /// </summary>
-    private static MagickFormat? DetectRasterFormat(byte[] bytes)
-    {
-        if (bytes.Length < 12)
-        {
-            return null;
-        }
-
-        // PNG: 89 50 4E 47
-        if (bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
-        {
-            return MagickFormat.Png;
-        }
-
-        // JPEG: FF D8 FF
-        if (bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-        {
-            return MagickFormat.Jpeg;
-        }
-
-        // GIF: "GIF8"
-        if (bytes[0] == 0x47 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x38)
-        {
-            return MagickFormat.Gif;
-        }
-
-        // BMP: "BM"
-        if (bytes[0] == 0x42 && bytes[1] == 0x4D)
-        {
-            return MagickFormat.Bmp;
-        }
-
-        // TIFF: "II*\0" (little-endian) or "MM\0*" (big-endian)
-        if ((bytes[0] == 0x49 && bytes[1] == 0x49 && bytes[2] == 0x2A && bytes[3] == 0x00) ||
-            (bytes[0] == 0x4D && bytes[1] == 0x4D && bytes[2] == 0x00 && bytes[3] == 0x2A))
-        {
-            return MagickFormat.Tiff;
-        }
-
-        // WebP: "RIFF"????"WEBP"
-        if (bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46 &&
-            bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50)
-        {
-            return MagickFormat.WebP;
-        }
-
-        return null;
     }
 
     private static void EnsureFocalInRange(double value, string paramName)

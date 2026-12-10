@@ -8,8 +8,8 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 /// Issue #4749: CQRS commands for live sessions.
 /// </summary>
 /// <remarks>
-/// #4752 (the game night → live game bridge): <c>ExistingTrackingSessionId</c>, <c>InitialPlayers</c> and
-/// <c>StartImmediately</c> are for internal callers only — the HTTP request never carries them. A game
+/// #4752 (the game night → live game bridge): <c>ExistingTrackingSessionId</c> is for internal callers only —
+/// the HTTP request never carries it. A game
 /// night has already created the <c>SessionTracking.Session</c> that its link points at, so the live
 /// session adopts THAT one as its companion (no second companion), and the night's roster seeds the
 /// players in the same commit. The creation stays one funnel (ADR-083): the same handler, the same
@@ -26,6 +26,14 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 /// the user record (as the tracking-session quota check of the night start does). A caller over its
 /// quota gets <c>QuotaExceededException</c>, and the caller's transaction takes the creation with it. With
 /// no players there is nothing to start (the domain refuses), so the game stays <c>Created</c>.</para>
+///
+/// <para>#5315 (il foglio «Chi gioca?»): anche <c>POST /live-sessions</c> manda <c>InitialPlayers</c> e
+/// <c>StartImmediately</c>, così la partita nasce con i giocatori e avviata in una richiesta sola. Lì non
+/// c'è una transazione del chiamante: il gestore apre la sua, e un rifiuto della quota o dell'avvio si porta
+/// via anche la creazione (non esiste una <c>DELETE</c> delle partite live per rimediare).
+/// <c>PrivateGameId</c> lega la partita a un gioco privato del chiamante, in alternativa a <c>GameId</c>: il
+/// titolo si legge sul server, e la partita non ha il companion di tracciamento (ADR-083), che vuole un
+/// gioco del catalogo.</para>
 /// </remarks>
 internal record CreateLiveSessionCommand(
     Guid UserId,
@@ -38,7 +46,8 @@ internal record CreateLiveSessionCommand(
     AgentSessionMode AgentMode = AgentSessionMode.None,
     Guid? ExistingTrackingSessionId = null,
     IReadOnlyList<LiveSessionInitialPlayer>? InitialPlayers = null,
-    bool StartImmediately = false
+    bool StartImmediately = false,
+    Guid? PrivateGameId = null
 ) : ICommand<Guid>;
 
 /// <summary>

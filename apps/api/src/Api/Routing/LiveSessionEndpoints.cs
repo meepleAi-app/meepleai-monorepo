@@ -39,11 +39,13 @@ internal static class LiveSessionEndpoints
         group.MapPost("/live-sessions", HandleCreateSession)
             .RequireAuthenticatedUser()
             .Produces<Guid>(201)
-            .Produces(400)
+            .Produces(400)  // QuotaExceededException with startImmediately (DomainException → 400 via middleware)
             .Produces(401)
+            .Produces(404)  // #5315: a private game that is not the caller's (or does not exist)
+            .Produces(422)  // FluentValidation: gameId with privateGameId, more than 10 players, a bad name
             .WithTags("LiveSessions")
             .WithSummary("Create a live game session")
-            .WithDescription("Creates a new live game session with optional game link and scoring config.");
+            .WithDescription("Creates a new live game session with optional game link (catalog gameId or the caller's privateGameId) and scoring config. #5315: with initialPlayers and startImmediately the game is created, seated and started in one transaction — a refused start (quota) leaves nothing behind.");
 
         group.MapPost("/live-sessions/{sessionId}/start", HandleStartSession)
             .RequireAuthenticatedUser()
@@ -427,6 +429,8 @@ internal static class LiveSessionEndpoints
     {
         var userId = httpContext.User.GetUserId();
 
+        // #5315: il foglio «Chi gioca?» crea, fa sedere e avvia in una richiesta sola (il gestore lo fa in una
+        // transazione). Un elemento nullo del roster diventa un nome vuoto, che il validatore rifiuta con un 422.
         var command = new CreateLiveSessionCommand(
             userId,
             request.GameName,
@@ -435,7 +439,12 @@ internal static class LiveSessionEndpoints
             request.GroupId,
             request.ScoringDimensions,
             request.DimensionUnits,
-            request.AgentMode);
+            request.AgentMode,
+            InitialPlayers: request.InitialPlayers?
+                .Select(p => new LiveSessionInitialPlayer(p?.UserId, p?.DisplayName ?? string.Empty))
+                .ToList(),
+            StartImmediately: request.StartImmediately,
+            PrivateGameId: request.PrivateGameId);
 
         var sessionId = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
         return Results.Created($"/api/v1/live-sessions/{sessionId}", sessionId);
@@ -1054,7 +1063,13 @@ internal static class LiveSessionEndpoints
         Guid? GroupId = null,
         List<string>? ScoringDimensions = null,
         Dictionary<string, string>? DimensionUnits = null,
-        AgentSessionMode AgentMode = AgentSessionMode.None);
+        AgentSessionMode AgentMode = AgentSessionMode.None,
+        Guid? PrivateGameId = null,
+        List<InitialPlayerRequest>? InitialPlayers = null,
+        bool StartImmediately = false);
+
+    /// <summary>#5315: un giocatore del foglio «Chi gioca?»; senza <c>UserId</c> è un ospite senza account.</summary>
+    private sealed record InitialPlayerRequest(string DisplayName, Guid? UserId = null);
 
     private sealed record AddPlayerRequest(
         string DisplayName,

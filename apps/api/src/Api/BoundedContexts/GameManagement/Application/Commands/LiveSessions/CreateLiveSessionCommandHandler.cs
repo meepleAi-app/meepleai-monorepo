@@ -6,6 +6,7 @@ using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
+using Api.BoundedContexts.UserLibrary.Application.Queries.PrivateGames;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.ValueObjects;
@@ -51,6 +52,24 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        // #5315: creazione e avvio in una richiesta sola (il foglio «Chi gioca?»). L'avvio rilegge la partita dal
+        // database, quindi la creazione si salva prima di lui: senza una transazione, un avvio rifiutato (la quota)
+        // lascerebbe la partita Created e il suo companion, e il client non ha una DELETE per toglierli. Le serate
+        // (chi adotta una sessione di tracciamento) chiamano già dentro la loro ExecuteInTransactionAsync, che non
+        // si annida: lì la transazione resta la loro. Su un errore transitorio il delegato rigira da capo, con un id
+        // nuovo, e la UoW riporta il tracker a com'era prima del primo tentativo (#5145).
+        if (command.StartImmediately && command.ExistingTrackingSessionId is null)
+        {
+            return await _unitOfWork
+                .ExecuteInTransactionAsync(ct => CreateAsync(command, ct), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return await CreateAsync(command, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<Guid> CreateAsync(CreateLiveSessionCommand command, CancellationToken cancellationToken)
+    {
         SessionScoringConfig scoringConfig;
         if (command.ScoringDimensions != null && command.ScoringDimensions.Count > 0)
         {
@@ -85,17 +104,23 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             trackingSessionId = existingTrackingSessionId;
         }
 
+        // #5315: il titolo di un gioco privato si legge sul server, non dalla richiesta.
+        var gameName = command.PrivateGameId is { } privateGameId
+            ? await ReadPrivateGameTitleAsync(privateGameId, command.UserId, cancellationToken).ConfigureAwait(false)
+            : command.GameName;
+
         var session = LiveGameSession.Create(
             Guid.NewGuid(),
             command.UserId,
-            command.GameName,
+            gameName,
             _timeProvider,
             command.GameId,
             command.Visibility,
             command.GroupId,
             scoringConfig,
             command.AgentMode,
-            trackingSessionId: trackingSessionId);
+            trackingSessionId: trackingSessionId,
+            privateGameId: command.PrivateGameId);
 
         SeedInitialPlayers(session, command.InitialPlayers, trackingSessionId);
 
@@ -106,6 +131,8 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             // companion and the LiveGameSession atomically in one EF transaction — a companion
             // failure rolls back the LiveGameSession, so no orphan is ever persisted.
             // #4780: after the seats, so that the companion names its owner as the table does.
+            // #5315: a game on a private game has no GameId, hence no companion: its game_id is a key to
+            // shared_games, and a private game is not there.
             var creatorsSeat = session.Players.FirstOrDefault(p => p.UserId == command.UserId);
             trackingSessionId = await _companionSessionService
                 .CreateCompanionAsync(command.UserId, gameId, creatorsSeat?.DisplayName, cancellationToken)
@@ -139,6 +166,26 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
         }
 
         return session.Id;
+    }
+
+    /// <summary>
+    /// #5315: il gioco privato deve essere del chiamante. <c>GetPrivateGameQuery</c> risponde 403 per il gioco di
+    /// un altro utente; qui diventa un 404, come per un gioco che non esiste, così la risposta non dice che
+    /// quell'id esiste. Nessuna scrittura è ancora avvenuta.
+    /// </summary>
+    private async Task<string> ReadPrivateGameTitleAsync(
+        Guid privateGameId, Guid userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var privateGame = await _mediator.Send(new GetPrivateGameQuery(privateGameId, userId), cancellationToken)
+                .ConfigureAwait(false);
+            return privateGame.Title;
+        }
+        catch (ForbiddenException)
+        {
+            throw new NotFoundException("PrivateGame", privateGameId.ToString());
+        }
     }
 
     private async Task<(UserTier Tier, Role Role)> ResolveStarterAsync(Guid userId, CancellationToken cancellationToken)

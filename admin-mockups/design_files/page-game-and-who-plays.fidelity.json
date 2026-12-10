@@ -1,5 +1,5 @@
 {
-  "_comment": "Tappa 2 di #5297 (#5315): pagina del gioco (catalogo e privato) con la fascia della tappa 1, e il foglio unico «Chi gioca?».",
+  "_comment": "Tappa 2 di #5297 (#5315): pagina del gioco (catalogo e privato) con la fascia della tappa 1, e il foglio unico «Chi gioca?». Approvato dall'utente il 2026-12-10.",
   "mockup": {
     "source": "admin-mockups/design_files/page-game-and-who-plays.html",
     "states": [
@@ -34,8 +34,8 @@
       1024,
       1440
     ],
-    "designer_approved_by": "",
-    "designer_approved_on": "",
+    "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-10, #5315)",
+    "designer_approved_on": "2026-12-10",
     "story_path": "",
     "fixtures_path": "",
     "design_intent": "current",

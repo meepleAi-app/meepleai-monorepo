@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.SharedKernel.Domain.Covers;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -402,6 +403,11 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
             BggRawData = "Catan BGG metadata",
             TestRunId = "run-4557",
             IsDeleted = isDeleted,
+            // #5305: la tinta calcolata dal job e la sua chiave non sono dell'aggregato; la scelta
+            // dell'admin sì, e un comando che non la cambia deve lasciarla com'è.
+            TintAuto = GameTint.Petrolio,
+            TintSourceKey = "covers/test/hero.webp",
+            TintOverride = GameTint.Viola,
         };
 
         db.SharedGames.Add(game);

@@ -43,6 +43,9 @@ public sealed class SharedGame : AggregateRoot<Guid>
     // RAG Access
     private bool _isRagPublic;
 
+    // #5305 — la tinta scelta da un admin (null = automatica, dalla copertina)
+    private GameTint? _tintOverride;
+
     // Status & Metadata
     private GameStatus _status;
     private GameDataStatus _gameDataStatus = GameDataStatus.Complete;
@@ -271,6 +274,12 @@ public sealed class SharedGame : AggregateRoot<Guid>
     public bool IsRagPublic => _isRagPublic;
 
     /// <summary>
+    /// #5305: la tinta scelta da un admin. <c>null</c> vuol dire automatica: vale quella calcolata dalla
+    /// copertina, e senza quella Terracotta.
+    /// </summary>
+    public GameTint? TintOverride => _tintOverride;
+
+    /// <summary>
     /// Gets the ID of the user who created this game entry.
     /// </summary>
     public Guid CreatedBy => _createdBy;
@@ -446,7 +455,8 @@ public sealed class SharedGame : AggregateRoot<Guid>
         DateTime? manualCoverAttestedAt = null,
         string? bggCoverR2Key = null,
         uint xminVersion = 0,
-        bool isRagPublic = false) : base(id)
+        bool isRagPublic = false,
+        GameTint? tintOverride = null) : base(id)
     {
         XminVersion = xminVersion;
         _id = id;
@@ -487,6 +497,7 @@ public sealed class SharedGame : AggregateRoot<Guid>
         _bggId = bggId;
         _agentDefinitionId = agentDefinitionId;
         _isRagPublic = isRagPublic;
+        _tintOverride = tintOverride;
     }
 
     /// <summary>
@@ -1641,6 +1652,16 @@ public sealed class SharedGame : AggregateRoot<Guid>
     public void SetRagPublicAccess(bool isPublic)
     {
         _isRagPublic = isPublic;
+        _modifiedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>
+    /// #5305: sceglie a mano la tinta del gioco, oppure torna ad automatica con <c>null</c>. Una tinta
+    /// scelta resta anche quando la copertina cambia.
+    /// </summary>
+    public void SetTintOverride(GameTint? tint)
+    {
+        _tintOverride = tint;
         _modifiedAt = DateTime.UtcNow;
     }
 

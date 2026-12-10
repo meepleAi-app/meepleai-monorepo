@@ -13841,6 +13841,19 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("thumbnail_url");
 
+                    b.Property<short?>("TintAuto")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tint_auto");
+
+                    b.Property<short?>("TintOverride")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tint_override");
+
+                    b.Property<string>("TintSourceKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("tint_source_key");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -13918,6 +13931,10 @@ namespace Api.Infrastructure.Migrations
                             t.HasCheckConstraint("chk_shared_games_playing_time", "playing_time_minutes >= 0");
 
                             t.HasCheckConstraint("chk_shared_games_rating", "average_rating IS NULL OR (average_rating >= 1.0 AND average_rating <= 10.0)");
+
+                            t.HasCheckConstraint("chk_shared_games_tint_auto", "tint_auto IS NULL OR (tint_auto >= 0 AND tint_auto <= 7)");
+
+                            t.HasCheckConstraint("chk_shared_games_tint_override", "tint_override IS NULL OR (tint_override >= 0 AND tint_override <= 7)");
 
                             t.HasCheckConstraint("chk_shared_games_year_published", "year_published = 0 OR (year_published > 1900 AND year_published <= 2100)");
                         });

@@ -428,7 +428,7 @@ function RsvpSurface({
           data-slot="public-join-event-create-account-cta"
           className="border-t border-border bg-muted px-4 py-4 md:px-6 md:py-5"
         >
-          <h2 className="font-display text-sm font-extrabold text-foreground">
+          <h2 className="text-sm font-extrabold text-foreground">
             {t('pages.gameNightJoin.cta.createAccount.title')}
           </h2>
           <p className="mt-1 text-xs text-muted-foreground">
@@ -436,7 +436,7 @@ function RsvpSurface({
           </p>
           <Link
             href="/register"
-            className="mt-3 inline-flex items-center justify-center rounded-md border-0 bg-primary px-3 py-2 font-display text-xs font-bold text-primary-foreground no-underline hover:bg-primary/90"
+            className="mt-3 inline-flex items-center justify-center rounded-md border-0 bg-primary px-3 py-2 text-xs font-bold text-primary-foreground no-underline hover:bg-primary/90"
           >
             {t('pages.gameNightJoin.cta.createAccount.button')}
           </Link>

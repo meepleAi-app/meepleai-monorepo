@@ -159,7 +159,7 @@ function FaqPageBody(): JSX.Element {
             role="alert"
             className="flex flex-col items-start gap-3 rounded-lg border border-[hsl(var(--c-danger)/0.25)] bg-[hsl(var(--c-danger)/0.1)] p-5"
           >
-            <h2 className="m-0 font-display text-lg font-bold text-[hsl(var(--c-danger))]">
+            <h2 className="m-0 text-lg font-bold text-[hsl(var(--c-danger))]">
               {t('pages.faq.errorState.title')}
             </h2>
             <p className="m-0 text-sm text-[var(--text-sec)]">
@@ -219,7 +219,7 @@ function FaqPageBody(): JSX.Element {
             role="status"
             className="mb-6 flex flex-col items-start gap-3 rounded-md border border-[hsl(var(--c-info)/0.25)] bg-[hsl(var(--c-info)/0.1)] px-3.5 py-4"
           >
-            <h2 className="m-0 font-display text-base font-bold text-foreground">
+            <h2 className="m-0 text-base font-bold text-foreground">
               {t('pages.faq.emptyState.title')}
             </h2>
             <p className="m-0 text-sm text-[var(--text-sec)]">
@@ -235,7 +235,7 @@ function FaqPageBody(): JSX.Element {
         {showPopularGrid && (
           <section className="mb-6">
             <header className="mb-3 flex items-baseline gap-2">
-              <h2 className="m-0 font-display text-sm font-bold uppercase tracking-[0.08em] text-foreground">
+              <h2 className="m-0 text-sm font-bold uppercase tracking-[0.08em] text-foreground">
                 {t('pages.faq.popularSection.title')}
               </h2>
               <span className="font-mono text-[11px] font-semibold text-muted-foreground">
@@ -344,9 +344,7 @@ function FaqPageBody(): JSX.Element {
             >
               💬
             </div>
-            <h3 className="m-0 font-display text-lg font-bold text-foreground">
-              {t('pages.faq.footer.title')}
-            </h3>
+            <h3 className="m-0 text-lg font-bold text-foreground">{t('pages.faq.footer.title')}</h3>
             <p className="m-0 mb-1 max-w-[420px] text-[13.5px] leading-[1.6] text-[var(--text-sec)]">
               {t('pages.faq.footer.subtitle')}
             </p>

@@ -101,7 +101,7 @@ export function EmptySection({
           href={ctaHref}
           onClick={onCtaClick}
           className={clsx(
-            'inline-flex items-center rounded-md px-3 py-1.5 font-quicksand text-[11px] font-extrabold text-[#fff]',
+            'inline-flex items-center rounded-md px-3 py-1.5 text-[11px] font-extrabold text-[#fff]',
             tint.ctaBg
           )}
         >

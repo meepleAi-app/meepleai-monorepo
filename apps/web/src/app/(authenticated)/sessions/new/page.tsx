@@ -81,7 +81,7 @@ function DesktopWizardSection({ prefill }: { readonly prefill: GamePrefill }) {
           className="rounded-xl border-2 border-amber-500/30 bg-amber-500/5 p-6"
           data-testid="game-night-entry"
         >
-          <h2 className="font-quicksand font-bold text-xl mb-2">Serata di Gioco</h2>
+          <h2 className="font-bold text-xl mb-2">Serata di Gioco</h2>
           <p className="text-sm text-muted-foreground mb-4">
             Trova un gioco, carica il regolamento e inizia subito — l&apos;agente AI ti assiste.
           </p>
@@ -97,7 +97,7 @@ function DesktopWizardSection({ prefill }: { readonly prefill: GamePrefill }) {
       ) : (
         <div className="rounded-xl border border-border p-6">
           <div className="flex items-center justify-between mb-4">
-            <h2 className="font-quicksand font-bold text-xl">Serata di Gioco</h2>
+            <h2 className="font-bold text-xl">Serata di Gioco</h2>
             <Button
               variant="ghost"
               size="sm"

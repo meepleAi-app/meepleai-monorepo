@@ -87,7 +87,7 @@ function KpiCard({ icon, label, value, unit, tint }: KpiCardProps): JSX.Element 
         <div className="mb-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
           {label}
         </div>
-        <div className="font-quicksand text-lg font-extrabold leading-none text-foreground tabular-nums sm:text-[22px]">
+        <div className="text-lg font-extrabold leading-none text-foreground tabular-nums sm:text-[22px]">
           {value}
           {unit && (
             <span className="ml-0.5 text-[11px] font-semibold text-muted-foreground">{unit}</span>
@@ -132,7 +132,7 @@ export function DashboardHero({
       </div>
 
       <h1
-        className="mb-1 font-quicksand text-[24px] font-extrabold tracking-[-0.02em] text-foreground sm:text-[34px]"
+        className="mb-1 text-[24px] font-extrabold tracking-[-0.02em] text-foreground sm:text-[34px]"
         style={{ lineHeight: 1.05 }}
       >
         {greeting}, {userName} <span aria-hidden="true">👋</span>

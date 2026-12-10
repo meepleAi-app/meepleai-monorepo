@@ -56,7 +56,7 @@ export function OverviewTab() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             Panoramica Analitiche
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -93,7 +93,7 @@ export function OverviewTab() {
                 {stat.icon}
                 <div>
                   <p className="text-xs text-muted-foreground">{stat.label}</p>
-                  <p className="font-quicksand text-lg font-bold">{stat.value}</p>
+                  <p className="text-lg font-bold">{stat.value}</p>
                 </div>
               </CardContent>
             </Card>

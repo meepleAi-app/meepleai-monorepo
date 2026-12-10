@@ -393,9 +393,7 @@ export default function MechanicAnalysesPage() {
           and the file header above; admins navigating this page just need to
           know what it does, not which ticket spawned it. */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Mechanic Extraction
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Mechanic Extraction</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Run the AI extraction pipeline over a rulebook PDF and review the resulting mechanics.
         </p>
@@ -423,7 +421,7 @@ export default function MechanicAnalysesPage() {
           as a fallback for direct deep-linking when the UUID is already known. */}
       <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/60 dark:border-zinc-700/60">
         <CardContent className="pt-6 space-y-2">
-          <h2 className="text-lg font-medium font-quicksand">Load existing analysis</h2>
+          <h2 className="text-lg font-medium">Load existing analysis</h2>
           <p className="text-xs text-muted-foreground">
             Paste an analysis id (UUID) to review its status, claims and lifecycle.
           </p>
@@ -457,7 +455,7 @@ export default function MechanicAnalysesPage() {
       {/* Generation form */}
       <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/60 dark:border-zinc-700/60">
         <CardContent className="pt-6 space-y-4">
-          <h2 className="text-lg font-medium font-quicksand">Start a new analysis</h2>
+          <h2 className="text-lg font-medium">Start a new analysis</h2>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
@@ -637,7 +635,7 @@ export default function MechanicAnalysesPage() {
           <CardContent className="pt-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-medium font-quicksand">Analysis status</h2>
+                <h2 className="text-lg font-medium">Analysis status</h2>
                 <p className="text-xs text-muted-foreground">ID: {analysisId}</p>
               </div>
               {status && (

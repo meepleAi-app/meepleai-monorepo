@@ -222,7 +222,7 @@ export function SeedQueueList() {
       className="overflow-hidden rounded-xl border border-border bg-card"
     >
       <header className="flex flex-wrap items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
-        <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">📋 Queue</h3>
+        <h3 className="text-[13px] font-extrabold text-foreground">📋 Queue</h3>
         <span className="font-mono text-[11px] text-muted-foreground">
           {data ? `${data.total} total` : '…'}
         </span>

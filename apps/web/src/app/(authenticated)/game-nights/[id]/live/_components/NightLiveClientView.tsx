@@ -320,7 +320,7 @@ export function NightLiveClientView({ nightId }: NightLiveClientViewProps) {
               )
             }
             disabled={startNextGame.isPending}
-            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 font-display text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {startNextGame.isPending ? 'Avvio…' : `▶ Avvia: ${nextGame.gameTitle}`}
           </button>
@@ -336,7 +336,7 @@ export function NightLiveClientView({ nightId }: NightLiveClientViewProps) {
               setWinnerPickerOpen(true);
             }}
             disabled={completeGame.isPending}
-            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 font-display text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-entity-session/40 bg-entity-session px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-session/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             🏁 Completa partita
           </button>
@@ -357,7 +357,7 @@ export function NightLiveClientView({ nightId }: NightLiveClientViewProps) {
             type="button"
             onClick={() => finalizeNight.mutate(nightId)}
             disabled={finalizeNight.isPending}
-            className="flex items-center gap-2 rounded-full border border-entity-event/40 bg-entity-event px-5 py-2.5 font-display text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-event/90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex items-center gap-2 rounded-full border border-entity-event/40 bg-entity-event px-5 py-2.5 text-sm font-extrabold text-white shadow-lg transition hover:bg-entity-event/90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             🏁 Concludi serata
           </button>
@@ -459,7 +459,7 @@ function NightLiveNotice({
     <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 bg-background p-6 text-center">
       <h1
         className={[
-          'font-display text-xl font-extrabold',
+          'text-xl font-extrabold',
           tone === 'error' ? 'text-[hsl(var(--c-danger))]' : 'text-foreground',
         ].join(' ')}
       >
@@ -471,7 +471,7 @@ function NightLiveNotice({
           <button
             type="button"
             onClick={primaryAction.onClick}
-            className="rounded-md border border-entity-session/30 bg-entity-session/10 px-4 py-2 font-display text-[13px] font-extrabold text-entity-session hover:bg-entity-session/15"
+            className="rounded-md border border-entity-session/30 bg-entity-session/10 px-4 py-2 text-[13px] font-extrabold text-entity-session hover:bg-entity-session/15"
           >
             {primaryAction.label}
           </button>
@@ -479,7 +479,7 @@ function NightLiveNotice({
         <button
           type="button"
           onClick={onBack}
-          className="rounded-md border border-border bg-card px-4 py-2 font-display text-[13px] font-extrabold text-foreground hover:bg-muted"
+          className="rounded-md border border-border bg-card px-4 py-2 text-[13px] font-extrabold text-foreground hover:bg-muted"
         >
           ← Torna alla serata
         </button>

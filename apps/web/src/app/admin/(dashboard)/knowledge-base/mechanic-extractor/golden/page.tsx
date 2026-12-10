@@ -33,9 +33,7 @@ export default function GoldenSetGamePickerPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Golden Set Curation
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Golden Set Curation</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Pick a shared game to manage its curated golden claims used by the AI Comprehension
           Validation pipeline.

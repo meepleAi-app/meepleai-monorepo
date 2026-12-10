@@ -115,7 +115,7 @@ export function SessionsTimeline({
                   <span style={{ filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.3))' }}>🎯</span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 font-quicksand text-xs font-extrabold text-foreground">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-foreground">
                     <span className="line-clamp-1">{s.title}</span>
                     {isLive && (
                       <span

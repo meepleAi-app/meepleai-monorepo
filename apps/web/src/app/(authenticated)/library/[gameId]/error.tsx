@@ -43,14 +43,12 @@ export default function LibraryGameDetailError({ error, reset }: ErrorProps) {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Link
             href="/library"
-            className="group flex items-center gap-2 font-quicksand text-sm font-semibold text-[#6B665C] transition-colors hover:text-[hsl(25,95%,38%)]"
+            className="group flex items-center gap-2 text-sm font-semibold text-[#6B665C] transition-colors hover:text-[hsl(25,95%,38%)]"
           >
             <ArrowLeft className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
             <span>Torna alla Collezione</span>
           </Link>
-          <span className="font-quicksand text-lg font-bold tracking-tight text-[hsl(25,95%,38%)]">
-            MeepleAI
-          </span>
+          <span className="text-lg font-bold tracking-tight text-[hsl(25,95%,38%)]">MeepleAI</span>
         </div>
       </header>
 
@@ -66,12 +64,10 @@ export default function LibraryGameDetailError({ error, reset }: ErrorProps) {
           </div>
 
           {/* Title */}
-          <h1 className="mb-2 font-quicksand text-2xl font-bold text-[#2D2A26]">
-            Ops! Qualcosa è andato storto
-          </h1>
+          <h1 className="mb-2 text-2xl font-bold text-[#2D2A26]">Ops! Qualcosa è andato storto</h1>
 
           {/* Description */}
-          <p className="mb-6 font-nunito text-[#6B665C]">
+          <p className="mb-6 text-[#6B665C]">
             Si è verificato un errore nel caricamento della pagina del gioco. Prova a ricaricare o
             torna alla libreria.
           </p>
@@ -79,7 +75,7 @@ export default function LibraryGameDetailError({ error, reset }: ErrorProps) {
           {/* Error details (development only) */}
           {process.env.NODE_ENV === 'development' && (
             <div className="mb-6 rounded-xl bg-[rgba(45,42,38,0.04)] p-4 text-left">
-              <p className="mb-1 font-quicksand text-xs font-semibold uppercase tracking-wider text-[#9C958A]">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[#9C958A]">
                 Dettagli errore
               </p>
               <p className="font-mono text-sm text-[#6B665C]">{error.message}</p>
@@ -93,7 +89,7 @@ export default function LibraryGameDetailError({ error, reset }: ErrorProps) {
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Button
               onClick={reset}
-              className="bg-[hsl(25,95%,38%)] font-quicksand font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+              className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
             >
               <RefreshCcw className="mr-2 h-4 w-4" />
               Riprova
@@ -101,7 +97,7 @@ export default function LibraryGameDetailError({ error, reset }: ErrorProps) {
             <Button
               asChild
               variant="outline"
-              className="border-[rgba(45,42,38,0.12)] font-quicksand font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
+              className="border-[rgba(45,42,38,0.12)] font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
             >
               <Link href="/library">
                 <ArrowLeft className="mr-2 h-4 w-4" />

@@ -68,7 +68,7 @@ export function GameNightForm({
   return (
     <Card className="max-w-2xl mx-auto">
       <CardHeader>
-        <CardTitle className="font-quicksand">{submitLabel}</CardTitle>
+        <CardTitle>{submitLabel}</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">

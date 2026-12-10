@@ -56,9 +56,7 @@ export default function ReferenceQuestionsPage(): JSX.Element {
   return (
     <div className="space-y-6 text-foreground">
       <div>
-        <h2 className="font-quicksand text-xl font-semibold text-foreground">
-          Domande di riferimento
-        </h2>
+        <h2 className="text-xl font-semibold text-foreground">Domande di riferimento</h2>
         <p className="text-sm text-muted-foreground mt-1">
           Le domande con cui si valuta l&apos;agente, con la risposta attesa. Il set lo scrive
           l&apos;utente e lo carica il seed: qui si leggono soltanto.
@@ -84,7 +82,7 @@ export default function ReferenceQuestionsPage(): JSX.Element {
             <Select value={gate} onValueChange={setGate}>
               <SelectTrigger
                 aria-label="Gate"
-                className="h-7 w-40 text-[11px] font-quicksand font-bold bg-card border-border/60"
+                className="h-7 w-40 text-[11px] font-bold bg-card border-border/60"
               >
                 <SelectValue placeholder="Tutte" />
               </SelectTrigger>
@@ -131,7 +129,7 @@ function GameFilter({
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         aria-label="Gioco"
-        className="h-7 w-56 text-[11px] font-quicksand font-bold bg-card border-border/60"
+        className="h-7 w-56 text-[11px] font-bold bg-card border-border/60"
       >
         <SelectValue placeholder="Tutti i giochi" />
       </SelectTrigger>
@@ -162,9 +160,7 @@ function ReferenceQuestionCard({ item }: { item: AdminReferenceQuestion }): JSX.
         >
           {item.code}
         </span>
-        <span className="font-quicksand text-[12px] font-bold text-foreground">
-          {gameLabel(item)}
-        </span>
+        <span className="text-[12px] font-bold text-foreground">{gameLabel(item)}</span>
         <span className="font-mono text-[10px] text-muted-foreground">
           {item.category} · {item.difficulty} · {item.questionType}
         </span>

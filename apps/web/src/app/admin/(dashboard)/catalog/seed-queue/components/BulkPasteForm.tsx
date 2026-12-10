@@ -44,7 +44,7 @@ export function BulkPasteForm() {
       aria-label="Bulk paste BGG IDs"
       className="rounded-xl border border-border bg-card p-4"
     >
-      <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">⊕ Add to queue</h3>
+      <h3 className="text-[13px] font-extrabold text-foreground">⊕ Add to queue</h3>
       <p className="mt-1 text-xs text-muted-foreground">
         Paste up to {MAX_BATCH} BGG IDs (one per line, comma- or space-separated).
       </p>

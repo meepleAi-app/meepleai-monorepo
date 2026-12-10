@@ -158,9 +158,7 @@ export default function AdminTemplateReviewPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Template Review Queue
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Template Review Queue</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Review and approve toolkit templates submitted by users
         </p>

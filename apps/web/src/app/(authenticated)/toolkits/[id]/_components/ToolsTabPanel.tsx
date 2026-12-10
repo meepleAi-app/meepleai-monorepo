@@ -41,9 +41,7 @@ export function ToolsTabPanel({ toolsCount, labels, hidden }: ToolsTabPanelProps
         <span className="text-4xl" aria-hidden="true">
           🔧
         </span>
-        <h2 className="font-bold font-[Quicksand] text-base text-foreground">
-          {labels.emptyTitle}
-        </h2>
+        <h2 className="font-bold text-base text-foreground">{labels.emptyTitle}</h2>
         <p className="max-w-sm text-sm text-muted-foreground">{labels.emptyBody}</p>
       </div>
     );
@@ -59,7 +57,7 @@ export function ToolsTabPanel({ toolsCount, labels, hidden }: ToolsTabPanelProps
       className="flex flex-col gap-4"
     >
       <header>
-        <h2 className="font-bold font-[Quicksand] text-lg text-foreground">{labels.heading}</h2>
+        <h2 className="font-bold text-lg text-foreground">{labels.heading}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{labels.description}</p>
       </header>
       <div
@@ -74,9 +72,7 @@ export function ToolsTabPanel({ toolsCount, labels, hidden }: ToolsTabPanelProps
             🛠️
           </div>
           <div className="min-w-0 flex-1">
-            <div className="font-bold font-[Quicksand] text-2xl text-foreground tabular-nums">
-              {toolsCount}
-            </div>
+            <div className="font-bold text-2xl text-foreground tabular-nums">{toolsCount}</div>
             <div className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
               {labels.countTemplate.replace('{count}', String(toolsCount))}
             </div>

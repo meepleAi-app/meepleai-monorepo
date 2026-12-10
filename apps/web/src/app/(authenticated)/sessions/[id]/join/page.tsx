@@ -84,7 +84,7 @@ export default function JoinSessionPage({ params }: JoinPageProps) {
         <Card className="w-full max-w-sm bg-card/70 backdrop-blur-md">
           <CardContent className="px-6 py-8 text-center">
             <AlertCircle className="mx-auto mb-3 h-10 w-10 text-red-500" />
-            <p className="text-sm text-muted-foreground font-nunito">
+            <p className="text-sm text-muted-foreground">
               Invalid invite link. Please ask the host for a new invitation.
             </p>
           </CardContent>
@@ -104,13 +104,13 @@ export default function JoinSessionPage({ params }: JoinPageProps) {
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-amber-100">
             <Users className="h-6 w-6 text-amber-900" />
           </div>
-          <CardTitle className="font-quicksand text-xl">Join Session</CardTitle>
+          <CardTitle className="text-xl">Join Session</CardTitle>
         </CardHeader>
 
         <CardContent className="px-6 pb-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="display-name" className="font-nunito text-sm">
+              <Label htmlFor="display-name" className="text-sm">
                 Your Display Name
               </Label>
               <Input
@@ -123,7 +123,6 @@ export default function JoinSessionPage({ params }: JoinPageProps) {
                 required
                 autoFocus
                 disabled={isJoining}
-                className="font-nunito"
                 data-testid="display-name-input"
               />
             </div>
@@ -136,13 +135,13 @@ export default function JoinSessionPage({ params }: JoinPageProps) {
                 data-testid="join-error"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" />
-                <span className="font-nunito">{error}</span>
+                <span>{error}</span>
               </div>
             )}
 
             <Button
               type="submit"
-              className="w-full gap-2 bg-amber-700 hover:bg-amber-800 text-white font-nunito"
+              className="w-full gap-2 bg-amber-700 hover:bg-amber-800 text-white"
               disabled={!displayName.trim() || isJoining}
               data-testid="join-session-button"
             >

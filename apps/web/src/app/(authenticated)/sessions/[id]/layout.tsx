@@ -88,7 +88,7 @@ export default function SessionDetailLayout({ children, params }: SessionLayoutP
             <span aria-hidden="true">←</span>
             <span>Sessioni</span>
           </Link>
-          <h1 className="mt-0.5 truncate font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-0.5 truncate text-2xl font-bold tracking-tight text-foreground">
             {sessionName}
           </h1>
         </div>

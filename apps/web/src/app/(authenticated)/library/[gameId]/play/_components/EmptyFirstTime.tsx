@@ -74,7 +74,7 @@ export function EmptyFirstTime({
         type="button"
         onClick={onCreateCampaign}
         data-testid="gamebook-resume-empty-cta"
-        className="rounded-lg bg-[hsl(var(--c-session))] px-5 py-3.5 font-quicksand text-base font-bold text-white shadow-[0_6px_20px_hsl(var(--c-session)/0.35)] transition-transform duration-[180ms] ease-out hover:-translate-y-px hover:shadow-[0_8px_24px_hsl(var(--c-session)/0.45)] motion-reduce:transition-none disabled:opacity-50"
+        className="rounded-lg bg-[hsl(var(--c-session))] px-5 py-3.5 text-base font-bold text-white shadow-[0_6px_20px_hsl(var(--c-session)/0.35)] transition-transform duration-[180ms] ease-out hover:-translate-y-px hover:shadow-[0_8px_24px_hsl(var(--c-session)/0.45)] motion-reduce:transition-none disabled:opacity-50"
       >
         📖 Inizia campagna
       </button>

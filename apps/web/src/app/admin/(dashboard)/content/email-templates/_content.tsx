@@ -265,9 +265,7 @@ export function EmailTemplatesContent() {
       {/* ─── Left Panel: Template List ─── */}
       <div className="flex w-80 shrink-0 flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h1 className="font-quicksand text-lg font-bold tracking-tight text-foreground">
-            Template Email
-          </h1>
+          <h1 className="text-lg font-bold tracking-tight text-foreground">Template Email</h1>
           <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
             <Plus className="mr-1 h-4 w-4" />
             Nuovo
@@ -358,7 +356,7 @@ export function EmailTemplatesContent() {
             {/* Header */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <h2 className="font-quicksand text-xl font-bold">{selected.name}</h2>
+                <h2 className="text-xl font-bold">{selected.name}</h2>
                 <Badge variant="outline">
                   {localeFlag(selected.locale)} {selected.locale.toUpperCase()}
                 </Badge>

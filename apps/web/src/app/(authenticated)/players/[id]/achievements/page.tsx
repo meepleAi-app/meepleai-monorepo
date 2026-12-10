@@ -57,7 +57,7 @@ export default function PlayerAchievementsPage() {
   return (
     <DetailPageContainer className="min-h-screen bg-background py-8 px-4">
       {/* Back Button */}
-      <Button asChild variant="ghost" className="mb-6 font-nunito">
+      <Button asChild variant="ghost" className="mb-6">
         <Link href={`/players/${playerId}`}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to {playerName}
         </Link>
@@ -67,8 +67,8 @@ export default function PlayerAchievementsPage() {
       <div className="flex items-center gap-3 mb-8">
         <Trophy className="h-6 w-6 text-primary" />
         <div>
-          <h1 className="text-3xl font-bold font-quicksand">Achievements</h1>
-          <p className="text-muted-foreground font-nunito text-sm">
+          <h1 className="text-3xl font-bold">Achievements</h1>
+          <p className="text-muted-foreground text-sm">
             Badges and milestones earned by {playerName}
           </p>
         </div>
@@ -91,7 +91,7 @@ export default function PlayerAchievementsPage() {
       {/* Error */}
       {error && !loading && (
         <Alert variant="destructive">
-          <AlertDescription className="font-nunito">{error}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
@@ -103,8 +103,8 @@ export default function PlayerAchievementsPage() {
               <CardContent className="py-12 flex flex-col items-center gap-4 text-center">
                 <Lock className="h-12 w-12 text-muted-foreground/40" />
                 <div>
-                  <p className="font-semibold font-quicksand">No badges yet</p>
-                  <p className="text-sm text-muted-foreground font-nunito mt-1">
+                  <p className="font-semibold">No badges yet</p>
+                  <p className="text-sm text-muted-foreground mt-1">
                     Keep playing to earn your first badge!
                   </p>
                 </div>
@@ -129,8 +129,8 @@ export default function PlayerAchievementsPage() {
                       }
                     />
                     <div className="flex-1 min-w-0">
-                      <h3 className="font-bold font-quicksand truncate">{badge.name}</h3>
-                      <p className="text-sm text-muted-foreground font-nunito line-clamp-2">
+                      <h3 className="font-bold truncate">{badge.name}</h3>
+                      <p className="text-sm text-muted-foreground line-clamp-2">
                         {badge.description}
                       </p>
                     </div>
@@ -140,7 +140,7 @@ export default function PlayerAchievementsPage() {
                     <Badge variant="outline" className={cn('text-xs', TIER_COLORS[badge.tier])}>
                       {badge.tier}
                     </Badge>
-                    <p className="text-xs text-muted-foreground font-nunito">
+                    <p className="text-xs text-muted-foreground">
                       {new Intl.DateTimeFormat('en-US', {
                         month: 'short',
                         day: 'numeric',

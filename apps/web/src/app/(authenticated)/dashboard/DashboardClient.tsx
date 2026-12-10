@@ -335,12 +335,12 @@ export function DashboardClient(): ReactElement {
             className="flex flex-col gap-4"
           >
             <header className="flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-[18px] font-extrabold text-foreground">
+              <h2 className="text-[18px] font-extrabold text-foreground">
                 Giochi con agente pronto
               </h2>
               <Link
                 href="/library?hasKb=true"
-                className="font-display text-[12px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+                className="text-[12px] font-bold text-muted-foreground transition-colors hover:text-foreground"
               >
                 Vedi tutti →
               </Link>

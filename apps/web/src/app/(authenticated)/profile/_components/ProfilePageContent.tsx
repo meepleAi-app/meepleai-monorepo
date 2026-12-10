@@ -69,7 +69,7 @@ function TabBar({ active, onChange }: { active: Tab; onChange: (t: Tab) => void 
             role="tab"
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-nunito font-medium border-b-2 transition-colors ${
+            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
               isActive
                 ? 'border-primary text-primary'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -106,8 +106,8 @@ function QuickActionLink({
         <Icon className="h-4 w-4 text-primary" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="font-medium text-sm font-nunito">{label}</p>
-        <p className="text-xs text-muted-foreground font-nunito">{description}</p>
+        <p className="font-medium text-sm">{label}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
       </div>
       <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 group-hover:translate-x-0.5 transition-transform" />
     </Link>
@@ -131,8 +131,8 @@ function StatTile({
     <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/30">
       <Icon className={`h-4 w-4 shrink-0 ${color}`} />
       <div>
-        <p className="text-xs text-muted-foreground font-nunito">{label}</p>
-        <p className="text-lg font-bold font-quicksand">{value}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="text-lg font-bold">{value}</p>
       </div>
     </div>
   );
@@ -158,7 +158,7 @@ function OverviewTab() {
       {/* Library Stats */}
       <Card className="border-l-4 border-l-[hsl(262,83%,58%)] shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="font-quicksand text-lg">Library Stats</CardTitle>
+          <CardTitle className="text-lg">Library Stats</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading && (
@@ -170,7 +170,7 @@ function OverviewTab() {
           )}
           {error && (
             <Alert>
-              <AlertDescription className="font-nunito text-sm">
+              <AlertDescription className="text-sm">
                 {error instanceof Error ? error.message : 'Errore nel caricamento stats.'}
               </AlertDescription>
             </Alert>
@@ -221,8 +221,8 @@ function OverviewTab() {
       {/* Ultime partite */}
       <Card className="border-l-4 border-l-green-400 shadow-sm">
         <CardHeader className="pb-2 flex flex-row items-center justify-between">
-          <CardTitle className="font-quicksand text-lg">Ultime partite</CardTitle>
-          <Button asChild variant="ghost" size="sm" className="font-nunito gap-1">
+          <CardTitle className="text-lg">Ultime partite</CardTitle>
+          <Button asChild variant="ghost" size="sm" className="gap-1">
             <Link href="/play-records">
               Tutte <ChevronRight className="h-3 w-3" />
             </Link>
@@ -237,7 +237,7 @@ function OverviewTab() {
             </div>
           )}
           {!sessionsLoading && sessions.length === 0 && (
-            <p className="text-sm text-muted-foreground font-nunito">
+            <p className="text-sm text-muted-foreground">
               Nessuna partita ancora.{' '}
               <Link href="/sessions" className="underline">
                 Inizia una sessione
@@ -250,8 +250,8 @@ function OverviewTab() {
                 key={s.id}
                 className="flex items-center justify-between py-2 border-b border-border/30 last:border-0"
               >
-                <span className="font-nunito text-sm font-medium">{s.gameName}</span>
-                <span className="text-xs text-muted-foreground font-nunito">
+                <span className="text-sm font-medium">{s.gameName}</span>
+                <span className="text-xs text-muted-foreground">
                   {new Date(s.sessionDate).toLocaleDateString('it-IT', {
                     day: '2-digit',
                     month: 'short',
@@ -265,7 +265,7 @@ function OverviewTab() {
       {/* Quick Actions */}
       <Card className="border-l-4 border-l-amber-400 shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="font-quicksand text-lg">Quick Actions</CardTitle>
+          <CardTitle className="text-lg">Quick Actions</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
@@ -304,7 +304,7 @@ function AchievementsTab() {
       {/* Issue #2202: removed self-referencing "Tutti →" link to
           /profile/achievements (user is already on the achievements view —
           the link was a loop). Tab content surfaces the full grid directly. */}
-      <p className="text-sm text-muted-foreground font-nunito">Badge guadagnati e progressi</p>
+      <p className="text-sm text-muted-foreground">Badge guadagnati e progressi</p>
       <AchievementsGrid />
     </div>
   );
@@ -315,7 +315,7 @@ function AchievementsTab() {
 function ActivityTab(): React.ReactElement {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground font-nunito">
+      <p className="text-sm text-muted-foreground">
         Le tue ultime partite, achievement e aggiornamenti
       </p>
       <ActivityFeed />
@@ -406,12 +406,10 @@ export function ProfilePageContent(): React.JSX.Element {
             size={64}
           />
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl font-bold font-quicksand truncate">{displayName}</h1>
-            {user?.email && (
-              <p className="text-sm text-muted-foreground font-nunito truncate">{user.email}</p>
-            )}
+            <h1 className="text-2xl font-bold truncate">{displayName}</h1>
+            {user?.email && <p className="text-sm text-muted-foreground truncate">{user.email}</p>}
             {user?.role && (
-              <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-nunito font-medium">
+              <span className="inline-block mt-1 text-xs px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">
                 {user.role}
               </span>
             )}

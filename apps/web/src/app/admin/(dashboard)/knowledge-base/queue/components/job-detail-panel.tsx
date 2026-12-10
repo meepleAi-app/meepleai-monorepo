@@ -157,9 +157,7 @@ export function JobDetailPanel({ job, isLoading }: JobDetailPanelProps) {
       {/* Header */}
       <div>
         <div className="flex items-start justify-between gap-3">
-          <h2 className="font-quicksand text-lg font-bold text-foreground truncate">
-            {job.pdfFileName}
-          </h2>
+          <h2 className="text-lg font-bold text-foreground truncate">{job.pdfFileName}</h2>
           <Badge variant="outline" className={getStatusBadgeClass(job.status)}>
             {job.status}
           </Badge>

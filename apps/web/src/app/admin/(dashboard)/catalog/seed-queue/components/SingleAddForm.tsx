@@ -61,7 +61,7 @@ export function SingleAddForm() {
 
   return (
     <section aria-label="Single seed add" className="rounded-xl border border-border bg-card p-4">
-      <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">+ Single add</h3>
+      <h3 className="text-[13px] font-extrabold text-foreground">+ Single add</h3>
       <div className="mt-3 flex gap-2 font-mono text-[10px] uppercase">
         {(['bgg', 'wikidata', 'search'] as const).map(m => (
           <button

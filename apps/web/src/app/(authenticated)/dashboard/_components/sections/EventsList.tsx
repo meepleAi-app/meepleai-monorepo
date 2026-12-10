@@ -104,12 +104,12 @@ export function EventsList({ events, labels, onViewAllClick, onEmptyCtaClick }: 
                   <span className="font-mono text-[9px] font-extrabold uppercase leading-none">
                     {badge.month}
                   </span>
-                  <span className="font-quicksand text-[20px] font-extrabold leading-none tabular-nums">
+                  <span className="text-[20px] font-extrabold leading-none tabular-nums">
                     {badge.day}
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="mb-0.5 line-clamp-1 font-quicksand text-[13px] font-extrabold text-foreground">
+                  <div className="mb-0.5 line-clamp-1 text-[13px] font-extrabold text-foreground">
                     {e.title}
                   </div>
                   <div className="mb-1 line-clamp-1 font-mono text-[10px] font-semibold text-muted-foreground">

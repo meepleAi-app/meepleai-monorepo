@@ -12,7 +12,7 @@
 export function InviteFriendComingSoonStep() {
   return (
     <div className="flex flex-col items-center gap-4 py-8" data-testid="invite-friend-coming-soon">
-      <h2 className="font-quicksand text-2xl font-semibold text-foreground">Invita un amico</h2>
+      <h2 className="text-2xl font-semibold text-foreground">Invita un amico</h2>
       <p className="text-center text-muted-foreground">
         La funzionalita di invito amici sara disponibile in una release futura.
       </p>

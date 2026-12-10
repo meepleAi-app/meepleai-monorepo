@@ -360,9 +360,7 @@ export default function PlaygroundPage() {
   return (
     <div className="space-y-6 p-4 lg:p-6">
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          RAG Playground
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">RAG Playground</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Debug chat con gli agenti RAG — streaming, pipeline debug e override parametri
         </p>

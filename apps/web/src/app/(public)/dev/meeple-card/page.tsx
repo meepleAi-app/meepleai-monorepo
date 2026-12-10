@@ -1588,9 +1588,7 @@ function BehaviorCard({
           {icon}
         </span>
       </div>
-      <h4 className="font-[var(--font-quicksand)] text-[0.88rem] font-bold text-[var(--mc-text-primary)]">
-        {title}
-      </h4>
+      <h4 className="text-[0.88rem] font-bold text-[var(--mc-text-primary)]">{title}</h4>
       <p className="mt-1 text-[0.7rem] leading-relaxed text-[var(--mc-text-secondary)]">
         {description}
       </p>
@@ -1726,7 +1724,7 @@ function FeatureMatrixSection() {
             {rows.map(([key, value], i) => (
               <tr key={key}>
                 <td
-                  className={`w-[160px] px-4 py-2.5 align-top font-[var(--font-quicksand)] text-[0.78rem] font-bold text-[var(--mc-text-secondary)] ${
+                  className={`w-[160px] px-4 py-2.5 align-top text-[0.78rem] font-bold text-[var(--mc-text-secondary)] ${
                     i < rows.length - 1 ? 'border-b border-[var(--mc-border)]' : ''
                   }`}
                 >

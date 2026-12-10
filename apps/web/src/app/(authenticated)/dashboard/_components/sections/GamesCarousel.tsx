@@ -98,7 +98,7 @@ export function GamesCarousel({
                   />
                 </div>
                 <div className="px-2 pb-2 pt-0.5">
-                  <div className="line-clamp-1 font-quicksand text-xs font-extrabold text-foreground">
+                  <div className="line-clamp-1 text-xs font-extrabold text-foreground">
                     {g.title}
                   </div>
                   <div className="font-mono text-[9px] font-semibold text-muted-foreground">

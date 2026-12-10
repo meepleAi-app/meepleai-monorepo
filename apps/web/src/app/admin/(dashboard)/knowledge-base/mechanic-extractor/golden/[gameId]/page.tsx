@@ -74,7 +74,7 @@ export default function GoldenForGamePage({ params }: GoldenForGamePageProps) {
             Back to game picker
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {gameQuery.isLoading ? 'Loading…' : gameTitle}
             </h1>
             {goldenQuery.isSuccess && <GoldenVersionHashBadge hash={versionHash} />}

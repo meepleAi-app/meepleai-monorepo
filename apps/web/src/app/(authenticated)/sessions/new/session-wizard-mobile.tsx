@@ -433,7 +433,7 @@ export function SessionWizardMobile({
         {step === 1 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-lg font-bold font-quicksand">Scegli un gioco</h2>
+              <h2 className="text-lg font-bold">Scegli un gioco</h2>
               <p className="text-sm text-muted-foreground">
                 Seleziona un gioco dalla tua libreria, o scrivi il nome
               </p>
@@ -479,7 +479,7 @@ export function SessionWizardMobile({
         {step === 2 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-lg font-bold font-quicksand">Aggiungi giocatori</h2>
+              <h2 className="text-lg font-bold">Aggiungi giocatori</h2>
               <p className="text-sm text-muted-foreground">
                 Chi gioca stasera? Assegna nomi e colori.
               </p>
@@ -626,7 +626,7 @@ export function SessionWizardMobile({
         {step === 3 && (
           <div className="space-y-4">
             <div>
-              <h2 className="text-lg font-bold font-quicksand">Ordine turni</h2>
+              <h2 className="text-lg font-bold">Ordine turni</h2>
               <p className="text-sm text-muted-foreground">
                 Chi gioca per primo? Usa le frecce per riordinare.
               </p>
@@ -734,7 +734,7 @@ export function SessionWizardMobile({
             )}
 
             <div>
-              <h2 className="text-lg font-bold font-quicksand">Configura le fasi</h2>
+              <h2 className="text-lg font-bold">Configura le fasi</h2>
               <p className="text-sm text-muted-foreground">
                 {phaseTemplates.length > 0
                   ? 'Fasi pre-caricate dalle impostazioni del gioco. Puoi modificarle o saltare.'
@@ -808,7 +808,7 @@ export function SessionWizardMobile({
         {step === 5 && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-lg font-bold font-quicksand">Tutto pronto!</h2>
+              <h2 className="text-lg font-bold">Tutto pronto!</h2>
               <p className="text-sm text-muted-foreground">Controlla e inizia la partita.</p>
             </div>
 

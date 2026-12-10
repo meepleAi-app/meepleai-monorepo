@@ -41,7 +41,7 @@ export default function PlayerGamesPage() {
   return (
     <DetailPageContainer className="min-h-screen bg-background py-8 px-4">
       {/* Back Button */}
-      <Button asChild variant="ghost" className="mb-6 font-nunito">
+      <Button asChild variant="ghost" className="mb-6">
         <Link href={`/players/${playerId}`}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to {playerName}
         </Link>
@@ -51,8 +51,8 @@ export default function PlayerGamesPage() {
       <div className="flex items-center gap-3 mb-8">
         <Gamepad2 className="h-6 w-6 text-primary" />
         <div>
-          <h1 className="text-3xl font-bold font-quicksand">Games Played</h1>
-          <p className="text-muted-foreground font-nunito text-sm">
+          <h1 className="text-3xl font-bold">Games Played</h1>
+          <p className="text-muted-foreground text-sm">
             All games {playerName} has participated in
           </p>
         </div>
@@ -69,9 +69,7 @@ export default function PlayerGamesPage() {
 
       {error && (
         <Alert variant="destructive">
-          <AlertDescription className="font-nunito">
-            Failed to load game statistics.
-          </AlertDescription>
+          <AlertDescription>Failed to load game statistics.</AlertDescription>
         </Alert>
       )}
 
@@ -79,20 +77,20 @@ export default function PlayerGamesPage() {
         <>
           {games.length === 0 ? (
             <Card>
-              <CardContent className="py-12 text-center text-muted-foreground font-nunito">
+              <CardContent className="py-12 text-center text-muted-foreground">
                 No games recorded yet.
               </CardContent>
             </Card>
           ) : (
             <Card className="border-l-4 border-l-[hsl(262,83%,58%)] shadow-lg">
               <CardHeader>
-                <CardTitle className="font-quicksand text-xl flex items-center gap-2">
+                <CardTitle className="text-xl flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-primary" />
                   {games.length} Game{games.length !== 1 ? 's' : ''}
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <ul className="space-y-3 font-nunito" role="list">
+                <ul className="space-y-3" role="list">
                   {games.map((game, index) => (
                     <li
                       key={game.name}

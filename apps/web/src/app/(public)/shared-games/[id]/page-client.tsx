@@ -405,7 +405,7 @@ export function SharedGameDetailPageClient({
           hidden={activeTab !== 'overview'}
           className="flex flex-col gap-3"
         >
-          <h2 className="m-0 font-display text-lg font-semibold text-foreground">
+          <h2 className="m-0 text-lg font-semibold text-foreground">
             {t('pages.sharedGameDetail.overview.descriptionHeading')}
           </h2>
           {game.description && game.description.length > 0 ? (
@@ -426,7 +426,7 @@ export function SharedGameDetailPageClient({
           hidden={activeTab !== 'toolkits'}
           className="flex flex-col gap-3"
         >
-          <h2 className="m-0 font-display text-lg font-semibold text-foreground">
+          <h2 className="m-0 text-lg font-semibold text-foreground">
             {t('pages.sharedGameDetail.toolkits.sectionTitle')}
           </h2>
           {toolkits.length > 0 ? (
@@ -461,7 +461,7 @@ export function SharedGameDetailPageClient({
           hidden={activeTab !== 'agents'}
           className="flex flex-col gap-3"
         >
-          <h2 className="m-0 font-display text-lg font-semibold text-foreground">
+          <h2 className="m-0 text-lg font-semibold text-foreground">
             {t('pages.sharedGameDetail.agents.sectionTitle')}
           </h2>
           {agents.length > 0 ? (
@@ -496,7 +496,7 @@ export function SharedGameDetailPageClient({
           hidden={activeTab !== 'knowledge'}
           className="flex flex-col gap-3"
         >
-          <h2 className="m-0 font-display text-lg font-semibold text-foreground">
+          <h2 className="m-0 text-lg font-semibold text-foreground">
             {t('pages.sharedGameDetail.knowledge.sectionTitle')}
           </h2>
           {kbs.length > 0 ? (
@@ -532,7 +532,7 @@ export function SharedGameDetailPageClient({
           hidden={activeTab !== 'community'}
           className="flex flex-col gap-5"
         >
-          <h2 className="m-0 font-display text-lg font-semibold text-foreground">
+          <h2 className="m-0 text-lg font-semibold text-foreground">
             {t('pages.sharedGameDetail.community.sectionTitle')}
           </h2>
           <ContributorsStrip

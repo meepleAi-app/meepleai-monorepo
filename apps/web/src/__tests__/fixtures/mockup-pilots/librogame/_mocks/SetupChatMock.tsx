@@ -80,9 +80,7 @@ function SessionHeader({
         }}
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-quicksand text-sm font-bold text-foreground">
-          {sessionName}
-        </div>
+        <div className="truncate text-sm font-bold text-foreground">{sessionName}</div>
         <div className="font-mono text-[10px] text-muted-foreground">
           🎲 {gameTitle} · Setup pre-sessione
         </div>
@@ -104,7 +102,7 @@ function TabStrip(): ReactElement {
           type="button"
           role="tab"
           aria-selected={i === 0}
-          className="relative shrink-0 px-4 py-3 font-quicksand text-sm font-semibold"
+          className="relative shrink-0 px-4 py-3 text-sm font-semibold"
           style={{
             color: i === 0 ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))',
             borderBottom: i === 0 ? '2px solid hsl(var(--c-chat))' : '2px solid transparent',
@@ -147,7 +145,7 @@ function AgentBubble({ children }: { children: ReactNode }): ReactElement {
         >
           🤖
         </span>
-        <span className="font-quicksand text-xs font-bold" style={{ color: 'hsl(var(--c-agent))' }}>
+        <span className="text-xs font-bold" style={{ color: 'hsl(var(--c-agent))' }}>
           Game Tutor
         </span>
       </div>
@@ -236,7 +234,7 @@ function ActionPill({ children }: { children: ReactNode }): ReactElement {
   return (
     <button
       type="button"
-      className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-left font-quicksand text-sm font-semibold text-foreground hover:border-[hsl(var(--c-chat)/0.4)] hover:bg-muted"
+      className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground hover:border-[hsl(var(--c-chat)/0.4)] hover:bg-muted"
     >
       {children}
     </button>
@@ -272,7 +270,7 @@ function SuggestedRow({ prompts }: { prompts: string[] }): ReactElement {
         <button
           key={p}
           type="button"
-          className="rounded-full border px-3 py-1.5 font-quicksand text-xs font-semibold"
+          className="rounded-full border px-3 py-1.5 text-xs font-semibold"
           style={{
             background: 'hsl(var(--c-chat) / 0.08)',
             color: 'hsl(var(--c-chat))',

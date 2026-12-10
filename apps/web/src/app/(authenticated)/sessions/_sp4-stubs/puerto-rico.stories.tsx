@@ -30,9 +30,7 @@ type Story = StoryObj;
 export const Live: Story = {
   render: () => (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center text-muted-foreground">
-      <h2 className="font-quicksand text-3xl font-bold text-foreground">
-        sp4-session-puerto-rico-live (Stub)
-      </h2>
+      <h2 className="text-3xl font-bold text-foreground">sp4-session-puerto-rico-live (Stub)</h2>
       <p>Per-game Puerto Rico flavor components deferred Phase C-3 follow-up.</p>
       <p className="text-xs">
         Mockup: admin-mockups/design_files/sp4-session-puerto-rico-live.html
@@ -44,9 +42,7 @@ export const Live: Story = {
 export const Summary: Story = {
   render: () => (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center text-muted-foreground">
-      <h2 className="font-quicksand text-3xl font-bold text-foreground">
-        sp4-session-puerto-rico-summary (Stub)
-      </h2>
+      <h2 className="text-3xl font-bold text-foreground">sp4-session-puerto-rico-summary (Stub)</h2>
       <p>Per-game Puerto Rico summary components deferred Phase C-3 follow-up.</p>
       <p className="text-xs">
         Mockup: admin-mockups/design_files/sp4-session-puerto-rico-summary.html

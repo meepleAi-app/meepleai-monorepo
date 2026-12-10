@@ -46,15 +46,8 @@ Our Tailwind setup extends the default configuration with MeepleAI-specific toke
 
 ### Font Families
 
-```js
-// tailwind.config.js
-fontFamily: {
-  quicksand: ['var(--font-quicksand)', 'sans-serif'], // Headings
-  nunito: ['var(--font-nunito)', 'sans-serif'],       // Body text
-  heading: ['var(--font-heading)', 'sans-serif'],
-  body: ['var(--font-body)', 'sans-serif'],
-}
-```
+One typeface, **Nunito**, for headings and body text (#5305), self-hosted in `src/styles/fonts.css`:
+it is the default, so components need no font class. JetBrains Mono stays for code (`font-mono`).
 
 ### Animations
 

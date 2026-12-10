@@ -67,4 +67,27 @@ describe('gate: un solo carattere, Nunito (#5305)', () => {
   it('non tiene i file di Quicksand', () => {
     expect(existsSync(join(WEB, 'public/fonts/quicksand'))).toBe(false);
   });
+
+  it('non nomina i caratteri tolti nemmeno in storie, documentazione, fixture e file pubblici', () => {
+    // Le storie e le pagine MDX sono la documentazione del design system: un carattere tolto che resta
+    // lì racconta un'interfaccia che non c'è più. `public/` è servita così com'è dall'app.
+    const self = relative(SRC, __filename).replace(/\\/g, '/');
+    const everywhere = [
+      ...globSync('**/*.{ts,tsx,css,mdx}', { cwd: SRC, absolute: true }).map(file => ({
+        file: relative(SRC, file).replace(/\\/g, '/'),
+        text: readFileSync(file, 'utf8'),
+      })),
+      ...globSync('public/**/*.{html,css,js}', { cwd: WEB, absolute: true }).map(file => ({
+        file: relative(WEB, file).replace(/\\/g, '/'),
+        text: readFileSync(file, 'utf8'),
+      })),
+    ].filter(({ file }) => file !== self);
+
+    expect(everywhere.some(f => f.file.endsWith('.stories.tsx'))).toBe(true);
+    expect(everywhere.some(f => f.file.endsWith('.mdx'))).toBe(true);
+    expect(everywhere.some(f => f.file.startsWith('public/'))).toBe(true);
+    expect(
+      offending(everywhere, /quicksand|chakra[ +_]?petch|['"]Inter['"]|family=Inter|font-inter/i)
+    ).toEqual([]);
+  });
 });

@@ -80,6 +80,7 @@ internal static class SharedGameCatalogServiceExtensions
         services.AddScoped<ISharedGameTranslationRepository, SharedGameTranslationRepository>(); // Issue #2339: Shared game non-EN translations
         services.AddScoped<IGameTitleResolver, GameTitleResolver>(); // Issue #2339: Batch translation enricher for list queries
         services.AddScoped<ISharedGameCacheInvalidator, SharedGameCacheInvalidator>(); // #4603: unico punto di evizione di dettaglio e lista
+        services.AddScoped<IGameTintSweep, GameTintSweep>(); // #5305: tinta del gioco dalla copertina della card
         services.AddScoped<ICatalogKbFlagProjection, CatalogKbFlagProjection>(); // #5280: has_knowledge_base ricalcolato dalla fonte
 
         // Register domain services
@@ -157,6 +158,19 @@ internal static class SharedGameCatalogServiceExtensions
                     .WithIntervalInMinutes(5)
                     .RepeatForever())
                 .WithDescription("Runs every 5 minutes to auto-release expired review locks"));
+
+            // #5305: la tinta dei giochi del catalogo, calcolata dalla copertina della card.
+            q.AddJob<GameTintSweepJob>(opts => opts
+                .WithIdentity("game-tint-sweep-job", "shared-game-catalog")
+                .StoreDurably(true));
+
+            q.AddTrigger(opts => opts
+                .ForJob("game-tint-sweep-job", "shared-game-catalog")
+                .WithIdentity("game-tint-sweep-trigger", "shared-game-catalog")
+                .WithSimpleSchedule(x => x
+                    .WithIntervalInMinutes(GameTintSweepJob.IntervalMinutes)
+                    .RepeatForever())
+                .WithDescription("Computes the tint of catalog games from their card cover (#5305)"));
 
             // Register top contributor badge job (Issue #2807)
             q.AddJob<TopContributorBadgeJob>(opts => opts
@@ -249,6 +263,7 @@ internal static class SharedGameCatalogServiceExtensions
         // for R2-hosted cover thumbnails. Singleton — the generator is stateless
         // and Magick.NET's encoder/decoder pipeline is thread-safe.
         services.AddSingleton<IWebpVariantGenerator, WebpVariantGenerator>();
+        services.AddSingleton<ICoverDominantColorExtractor, CoverDominantColorExtractor>(); // #5305: tinta del gioco
 
         // Issue #1823 Phase B (ADR DEC-3h): R2 cover upload pipeline. Singleton
         // because the underlying AmazonS3Client is thread-safe and reuses

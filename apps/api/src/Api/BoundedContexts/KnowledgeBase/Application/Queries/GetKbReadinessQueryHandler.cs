@@ -13,10 +13,12 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 /// <list type="number">
 ///   <item>Resolve the legacy <c>GameEntity.Id</c> — accept either <c>GameEntity.Id</c> or <c>SharedGameEntity.Id</c>.
 ///         (The seeder uses the same Guid for both; in production they may differ.)</item>
-///   <item>Load the <c>PdfDocumentEntity</c> rows for that game that the viewer may read (#5281: public or theirs).</item>
-///   <item>Count PDFs whose string <c>ProcessingState</c> is <c>"Ready"</c> / <c>"Failed"</c>.</item>
-///   <item>Probe <c>VectorDocumentEntity</c> for any completed index on one of the Ready PDFs
-///         (1 row per PDF, UNIQUE on <c>PdfDocumentId</c>).</item>
+///   <item>Load the <c>PdfDocumentEntity</c> rows for that game that the viewer may read (#5281: public or theirs) and
+///         that are active for RAG (#5289).</item>
+///   <item>Find which of them have a searchable index (<c>KbIndex</c>, #5288): that is <c>IsReady</c>, whatever the
+///         PDF's state.</item>
+///   <item>Count PDFs whose string <c>ProcessingState</c> is <c>"Ready"</c> / <c>"Failed"</c> (a failed one with a
+///         searchable index left is not failed).</item>
 ///   <item>Classify the aggregate state and emit warnings for partially-failed sets.</item>
 /// </list>
 /// </summary>
@@ -73,6 +75,8 @@ internal sealed class GetKbReadinessQueryHandler : IQueryHandler<GetKbReadinessQ
         var pdfs = await _db.PdfDocuments
             .AsNoTracking()
             .Where(PdfVisibility.VisibleTo(request.Viewer))
+            // #5289: a PDF taken out of the search is not part of the KB, not even in the descriptive state.
+            .Where(p => p.IsActiveForRag)
             .Where(p =>
                 (legacyGameId != null && p.PrivateGameId == legacyGameId) ||
                 (sharedGameId != null && p.SharedGameId == sharedGameId))

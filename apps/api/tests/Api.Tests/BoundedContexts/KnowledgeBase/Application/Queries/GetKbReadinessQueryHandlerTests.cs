@@ -193,6 +193,25 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
         var result = await new GetKbReadinessQueryHandler(_dbContext!).Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
 
         result.IsReady.Should().BeFalse();
+        result.State.Should().Be("None", "a PDF taken out of the search is not part of the KB, not even as «VectorPending»");
+    }
+
+    [Fact]
+    public async Task TheRepository_FindsTheSearchablyIndexedPdfs_OnPostgres()
+    {
+        // #5288: what the answer paths ask before refusing a question (GameDocuments.ReadinessOfAsync).
+        var indexedGame = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        var emptyIndexGame = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 0);
+        var pdfIds = await _dbContext!.PdfDocuments
+            .Where(p => p.SharedGameId == indexedGame || p.SharedGameId == emptyIndexGame)
+            .Select(p => new { p.Id, p.SharedGameId })
+            .ToListAsync(TestCancellationToken);
+        var repository = new Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence.PdfDocumentRepository(
+            _dbContext!, Moq.Mock.Of<Api.SharedKernel.Application.Services.IDomainEventCollector>());
+
+        var found = await repository.FindIdsWithSearchableIndexAsync(pdfIds.Select(p => p.Id), TestCancellationToken);
+
+        found.Should().BeEquivalentTo(pdfIds.Where(p => p.SharedGameId == indexedGame).Select(p => p.Id));
     }
 
     private async Task SetPdfStateAsync(Guid gameId, string state)

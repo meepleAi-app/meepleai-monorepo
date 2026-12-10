@@ -10,8 +10,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant;
 /// <summary>
 /// <see cref="IAssistantRulesReadiness"/> sopra la definizione di «regolamento pronto» che il resto del prodotto
 /// già usa: <see cref="GetKbReadinessQuery"/>, la
-/// stessa del controllo alla creazione di una sessione (almeno un PDF <c>Ready</c> con un indice
-/// <c>completed</c>). Un avviso del pannello e un 422 dell'avvio non devono contraddirsi.
+/// stessa del controllo alla creazione di una sessione (#5288: almeno un PDF con un indice cercabile, qualunque sia il
+/// suo stato). Un avviso del pannello e un 422 dell'avvio non devono contraddirsi.
 /// </summary>
 /// <remarks>
 /// Quella definizione è calcolata per i giochi del catalogo. Per un gioco privato non si dice niente (<c>null</c>):

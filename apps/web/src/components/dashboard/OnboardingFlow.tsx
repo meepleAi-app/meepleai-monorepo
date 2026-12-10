@@ -76,7 +76,7 @@ export function OnboardingFlow() {
       </button>
 
       <div className="text-center space-y-1">
-        <h2 className="text-xl font-bold font-quicksand">Benvenuto su MeepleAI!</h2>
+        <h2 className="text-xl font-bold">Benvenuto su MeepleAI!</h2>
         <p className="text-sm text-muted-foreground">
           Inizia a costruire la tua esperienza di gioco
         </p>

@@ -20,9 +20,7 @@ export function ChatPanelHeader({ subtitle, onClose }: ChatPanelHeaderProps) {
         💬
       </div>
       <div className="min-w-0 flex-1">
-        <h2 className="font-quicksand text-[1.08rem] font-extrabold leading-tight">
-          Chat con l&apos;agente
-        </h2>
+        <h2 className="text-[1.08rem] font-extrabold leading-tight">Chat con l&apos;agente</h2>
         <p className="mt-0.5 text-[0.74rem] text-[var(--text-muted)]">{subtitle}</p>
       </div>
       <button

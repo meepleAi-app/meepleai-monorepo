@@ -52,7 +52,7 @@ export function RecentSection({ onOpenDetail, onSeeAll }: RecentSectionProps) {
           <button
             type="button"
             onClick={onSeeAll}
-            className="min-h-11 rounded-md border border-dashed border-border-strong font-quicksand font-bold text-sm text-muted-foreground transition-colors motion-reduce:transition-none"
+            className="min-h-11 rounded-md border border-dashed border-border-strong font-bold text-sm text-muted-foreground transition-colors motion-reduce:transition-none"
           >
             Vedi tutte le completate →
           </button>

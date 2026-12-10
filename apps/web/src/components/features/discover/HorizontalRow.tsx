@@ -187,7 +187,7 @@ export function HorizontalRow({
             />
             <div className="flex flex-col gap-1 p-3">
               <div className="flex items-center gap-2">
-                <div className="line-clamp-1 flex-1 font-bold font-[Quicksand] text-sm text-foreground">
+                <div className="line-clamp-1 flex-1 font-bold text-sm text-foreground">
                   {item.name ?? item.title ?? 'Senza titolo'}
                 </div>
                 {/* Issue #2290: KB badge mirrors HubGameCard.tsx style. */}
@@ -227,7 +227,7 @@ export function HorizontalRow({
               🤖
             </div>
             <div className="min-w-0 flex-1">
-              <div className="line-clamp-1 font-bold font-[Quicksand] text-sm text-foreground">
+              <div className="line-clamp-1 font-bold text-sm text-foreground">
                 {item.name ?? 'Senza nome'}
               </div>
               <div className="line-clamp-1 font-mono text-[10px] text-muted-foreground">
@@ -258,7 +258,7 @@ export function HorizontalRow({
               🧰
             </div>
             <div className="flex flex-1 flex-col gap-0.5 p-2">
-              <div className="line-clamp-1 font-bold font-[Quicksand] text-xs text-foreground">
+              <div className="line-clamp-1 font-bold text-xs text-foreground">
                 {item.name ?? 'Senza nome'}
               </div>
               <div className="line-clamp-1 font-mono text-[9px] text-muted-foreground">
@@ -287,7 +287,7 @@ export function HorizontalRow({
             {item.avatarUrl ? '👤' : '📄'}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="line-clamp-1 font-bold font-[Quicksand] text-sm text-foreground">
+            <div className="line-clamp-1 font-bold text-sm text-foreground">
               {item.displayName ?? item.title ?? item.name ?? 'Senza titolo'}
             </div>
             <div className="line-clamp-1 font-mono text-[10px] text-muted-foreground">
@@ -318,7 +318,7 @@ export function HorizontalRow({
     >
       <header className="flex items-baseline justify-between gap-3">
         <div className="flex flex-col">
-          <h2 className="font-bold font-[Quicksand] text-lg text-foreground">
+          <h2 className="font-bold text-lg text-foreground">
             {title}
             {isDisabled && (
               <span
@@ -334,7 +334,7 @@ export function HorizontalRow({
         {viewAllLabel && !isDisabled && hasItems && (
           <button
             type="button"
-            className="text-xs font-bold font-[Quicksand] text-muted-foreground hover:text-foreground"
+            className="text-xs font-bold text-muted-foreground hover:text-foreground"
           >
             {viewAllLabel} →
           </button>
@@ -352,7 +352,7 @@ export function HorizontalRow({
             <button
               type="button"
               onClick={onRetry}
-              className="font-bold font-[Quicksand] text-xs underline-offset-2 hover:underline"
+              className="font-bold text-xs underline-offset-2 hover:underline"
             >
               {retryLabel}
             </button>

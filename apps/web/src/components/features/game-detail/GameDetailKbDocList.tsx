@@ -82,9 +82,7 @@ export function GameDetailKbDocList(props: GameDetailKbDocListProps): ReactEleme
     >
       <header className="flex items-baseline justify-between gap-2">
         <div>
-          <h3 className="font-display text-[15px] font-extrabold text-foreground">
-            {labels.title}
-          </h3>
+          <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{labels.subtitle}</p>
         </div>
         {onUpload ? (
@@ -92,7 +90,7 @@ export function GameDetailKbDocList(props: GameDetailKbDocListProps): ReactEleme
             type="button"
             onClick={onUpload}
             data-slot="game-detail-kb-upload"
-            className="rounded-md border-none bg-sky-700 px-3 py-1 font-display text-[11px] font-extrabold text-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-md border-none bg-sky-700 px-3 py-1 text-[11px] font-extrabold text-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {labels.uploadCta}
           </button>
@@ -107,9 +105,7 @@ export function GameDetailKbDocList(props: GameDetailKbDocListProps): ReactEleme
           <span aria-hidden="true" className="text-3xl">
             📄
           </span>
-          <h4 className="font-display text-[14px] font-extrabold text-foreground">
-            {labels.empty}
-          </h4>
+          <h4 className="text-[14px] font-extrabold text-foreground">{labels.empty}</h4>
           <p className="max-w-sm text-[12px] text-muted-foreground">{labels.emptySubtitle}</p>
         </div>
       ) : (
@@ -150,7 +146,7 @@ export function GameDetailKbDocList(props: GameDetailKbDocListProps): ReactEleme
                   href={doc.href}
                   aria-label={labels.openAriaLabel.replace('{name}', doc.title)}
                   data-slot="game-detail-kb-open"
-                  className="rounded-md border border-border px-2 py-1 font-display text-[11px] font-extrabold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="rounded-md border border-border px-2 py-1 text-[11px] font-extrabold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {labels.openCta}
                 </Link>

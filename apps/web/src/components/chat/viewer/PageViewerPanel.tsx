@@ -112,7 +112,7 @@ export function PageViewerPanel({ pdfId, pageNumber, isOpen, onClose }: PageView
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/30">
         <h3
-          className="text-sm font-quicksand font-bold text-foreground truncate flex-1 mr-2"
+          className="text-sm font-bold text-foreground truncate flex-1 mr-2"
           title={documentTitle}
         >
           {documentTitle}
@@ -149,10 +149,7 @@ export function PageViewerPanel({ pdfId, pageNumber, isOpen, onClose }: PageView
           <ChevronLeft className="h-4 w-4" />
         </button>
 
-        <span
-          className="text-xs font-nunito text-muted-foreground"
-          data-testid="page-viewer-nav-label"
-        >
+        <span className="text-xs text-muted-foreground" data-testid="page-viewer-nav-label">
           p.{currentPage}
           {totalPages > 0 ? ` / ${totalPages}` : ''}
         </span>
@@ -195,7 +192,7 @@ export function PageViewerPanel({ pdfId, pageNumber, isOpen, onClose }: PageView
         {pageText !== null && !loading && !error && (
           <p
             data-testid="page-viewer-text"
-            className="whitespace-pre-wrap text-[0.82rem] leading-relaxed text-[var(--text-sec)] font-nunito"
+            className="whitespace-pre-wrap text-[0.82rem] leading-relaxed text-[var(--text-sec)]"
           >
             {pageText}
           </p>

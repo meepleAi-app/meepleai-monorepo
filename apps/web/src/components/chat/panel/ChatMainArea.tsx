@@ -60,7 +60,7 @@ export function ChatMainArea({
             >
               🤖
             </div>
-            <h3 className="mb-2 font-quicksand text-xl font-extrabold text-[var(--text)]">
+            <h3 className="mb-2 text-xl font-extrabold text-[var(--text)]">
               Ciao! Sono il tuo assistente AI
             </h3>
             <p className="mb-6 text-sm text-[var(--text-muted)]">
@@ -75,7 +75,7 @@ export function ChatMainArea({
                     key={q}
                     type="button"
                     onClick={() => onSend(q)}
-                    className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2 font-nunito text-[0.76rem] font-bold text-[var(--text-sec)] transition-all hover:-translate-y-px hover:bg-card hover:shadow-[var(--shadow-warm-sm)]"
+                    className="rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3.5 py-2 text-[0.76rem] font-bold text-[var(--text-sec)] transition-all hover:-translate-y-px hover:bg-card hover:shadow-[var(--shadow-warm-sm)]"
                   >
                     {q}
                   </button>
@@ -108,7 +108,7 @@ export function ChatMainArea({
         <div
           role="alert"
           data-testid="chat-stream-error"
-          className="mx-6 mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 font-nunito text-sm text-red-700"
+          className="mx-6 mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700"
         >
           {error}
         </div>

@@ -146,9 +146,7 @@ export function EmbeddedChatView({ threadId, gameId, gameName }: EmbeddedChatVie
         {/* Empty state */}
         {messages.length === 0 && !streamState.isStreaming && (
           <div className="flex items-center justify-center h-full">
-            <p className="text-sm text-muted-foreground font-nunito">
-              Chiedi qualsiasi cosa sul gioco!
-            </p>
+            <p className="text-sm text-muted-foreground">Chiedi qualsiasi cosa sul gioco!</p>
           </div>
         )}
 
@@ -164,7 +162,7 @@ export function EmbeddedChatView({ threadId, gameId, gameName }: EmbeddedChatVie
             )}
             data-testid={`message-${msg.role}`}
           >
-            <p className="text-sm whitespace-pre-wrap font-nunito">{msg.content}</p>
+            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
             {msg.interrupted && (
               <p
                 className="mt-1 text-[10px] italic text-foreground"
@@ -179,7 +177,7 @@ export function EmbeddedChatView({ threadId, gameId, gameName }: EmbeddedChatVie
         {/* Streaming status */}
         {streamState.statusMessage && (
           <div
-            className="flex items-center gap-2 text-xs text-muted-foreground font-nunito"
+            className="flex items-center gap-2 text-xs text-muted-foreground"
             data-testid="stream-status"
           >
             <div className="h-3 w-3 border-2 border-amber-500/30 border-t-amber-500 rounded-full animate-spin" />
@@ -193,7 +191,7 @@ export function EmbeddedChatView({ threadId, gameId, gameName }: EmbeddedChatVie
             className="max-w-[90%] mr-auto rounded-2xl px-3 py-2 bg-card/70 dark:bg-card/70 backdrop-blur-md border border-border/50"
             data-testid="message-streaming"
           >
-            <p className="text-sm whitespace-pre-wrap font-nunito">{streamState.currentAnswer}</p>
+            <p className="text-sm whitespace-pre-wrap">{streamState.currentAnswer}</p>
             <div className="mt-1 flex items-center gap-1">
               <div className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
               <span className="text-[10px] text-muted-foreground">In scrittura...</span>
@@ -215,7 +213,7 @@ export function EmbeddedChatView({ threadId, gameId, gameName }: EmbeddedChatVie
             disabled={streamState.isStreaming}
             className={cn(
               'flex-1 rounded-xl border border-input px-3 py-2',
-              'bg-card/70 dark:bg-card/70 backdrop-blur-md text-sm font-nunito',
+              'bg-card/70 dark:bg-card/70 backdrop-blur-md text-sm',
               'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40',
               'disabled:opacity-50 disabled:cursor-not-allowed'
             )}

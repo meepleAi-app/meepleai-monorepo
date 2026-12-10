@@ -79,7 +79,7 @@ function GameGrid({
           placeholder="Cerca gioco..."
           value={search}
           onChange={e => onSearchChange(e.target.value)}
-          className="w-full pl-9 pr-3 py-2 rounded-lg border border-input bg-card/70 dark:bg-card/70 backdrop-blur-md text-sm font-nunito placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+          className="w-full pl-9 pr-3 py-2 rounded-lg border border-input bg-card/70 dark:bg-card/70 backdrop-blur-md text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40"
           data-testid="game-search-input"
         />
       </div>
@@ -254,7 +254,7 @@ export function GameSelector({
     >
       <div className="flex items-center gap-2 mb-4">
         <Gamepad2 className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-        <h2 className="text-lg font-semibold font-quicksand text-foreground">Seleziona un gioco</h2>
+        <h2 className="text-lg font-semibold text-foreground">Seleziona un gioco</h2>
       </div>
 
       {error && (
@@ -277,7 +277,7 @@ export function GameSelector({
           aria-selected={activeTab === 'private'}
           onClick={() => setActiveTab('private')}
           className={cn(
-            'flex-1 py-1.5 px-3 rounded-md text-sm font-nunito font-medium transition-all duration-200',
+            'flex-1 py-1.5 px-3 rounded-md text-sm font-medium transition-all duration-200',
             activeTab === 'private'
               ? 'bg-card shadow-sm text-foreground'
               : 'text-muted-foreground hover:text-foreground'
@@ -291,7 +291,7 @@ export function GameSelector({
           aria-selected={activeTab === 'shared'}
           onClick={() => setActiveTab('shared')}
           className={cn(
-            'flex-1 py-1.5 px-3 rounded-md text-sm font-nunito font-medium transition-all duration-200',
+            'flex-1 py-1.5 px-3 rounded-md text-sm font-medium transition-all duration-200',
             activeTab === 'shared'
               ? 'bg-card shadow-sm text-foreground'
               : 'text-muted-foreground hover:text-foreground'

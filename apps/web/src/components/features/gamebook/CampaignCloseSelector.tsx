@@ -61,9 +61,7 @@ export function CampaignCloseSelector({
       className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
     >
       <div>
-        <h2 className="font-quicksand text-lg font-bold text-foreground">
-          {t('gamebook.campaignClose.heading')}
-        </h2>
+        <h2 className="text-lg font-bold text-foreground">{t('gamebook.campaignClose.heading')}</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">
           {t('gamebook.campaignClose.prompt', { campaign: campaignName })}
         </p>
@@ -154,7 +152,7 @@ function CloseChoice({
         toneClass
       }
     >
-      <span className="font-quicksand font-semibold text-foreground">{label}</span>
+      <span className="font-semibold text-foreground">{label}</span>
       <span className="mt-0.5 text-xs text-muted-foreground">{hint}</span>
     </button>
   );

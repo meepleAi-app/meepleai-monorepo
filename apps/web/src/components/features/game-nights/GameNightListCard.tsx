@@ -84,7 +84,7 @@ export function GameNightListCard({
         <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-entity-event md:text-[9px]">
           {labels.monthAbbrev}
         </span>
-        <span className="font-display text-[22px] font-extrabold leading-none tabular-nums text-entity-event md:text-3xl">
+        <span className="text-[22px] font-extrabold leading-none tabular-nums text-entity-event md:text-3xl">
           {vm.day}
         </span>
         <span className="font-mono text-[10px] font-bold text-muted-foreground md:mt-0.5">
@@ -101,7 +101,7 @@ export function GameNightListCard({
         <div className="flex flex-wrap items-start gap-2">
           <h3
             className={clsx(
-              'min-w-0 flex-1 font-display text-sm font-extrabold leading-snug text-foreground md:text-base',
+              'min-w-0 flex-1 text-sm font-extrabold leading-snug text-foreground md:text-base',
               isCancelled && 'line-through'
             )}
           >
@@ -130,13 +130,13 @@ export function GameNightListCard({
               <span aria-hidden="true" className="opacity-40">
                 ·
               </span>
-              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-entity-game/22 bg-entity-game/12 px-2 py-0.5 font-display text-[10px] font-extrabold text-entity-game-text">
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-entity-game/22 bg-entity-game/12 px-2 py-0.5 text-[10px] font-extrabold text-entity-game-text">
                 {gameTitle}
               </span>
             </>
           )}
           {vm.role === 'organizer' && (
-            <span className="rounded-full border border-entity-player/22 bg-entity-player/12 px-1.5 py-0.5 font-display text-[10px] font-extrabold text-entity-player">
+            <span className="rounded-full border border-entity-player/22 bg-entity-player/12 px-1.5 py-0.5 text-[10px] font-extrabold text-entity-player">
               {labels.organizingBadge}
             </span>
           )}
@@ -191,7 +191,7 @@ function CardCta({ vm, labels, onAction, rsvpDisabled }: CardCtaProps): React.JS
       <button
         type="button"
         onClick={() => onAction('viewSummary')}
-        className="rounded-md border border-border-strong px-3 py-1.5 font-display text-xs font-extrabold text-foreground"
+        className="rounded-md border border-border-strong px-3 py-1.5 text-xs font-extrabold text-foreground"
       >
         {labels.viewSummary}
       </button>
@@ -202,7 +202,7 @@ function CardCta({ vm, labels, onAction, rsvpDisabled }: CardCtaProps): React.JS
       <button
         type="button"
         onClick={() => onAction('reschedule')}
-        className="rounded-md border border-border px-3 py-1.5 font-display text-xs font-extrabold text-muted-foreground"
+        className="rounded-md border border-border px-3 py-1.5 text-xs font-extrabold text-muted-foreground"
       >
         {labels.reschedule}
       </button>
@@ -214,7 +214,7 @@ function CardCta({ vm, labels, onAction, rsvpDisabled }: CardCtaProps): React.JS
       <button
         type="button"
         onClick={() => onAction('edit')}
-        className="rounded-md bg-entity-event px-3 py-1.5 font-display text-xs font-extrabold text-white"
+        className="rounded-md bg-entity-event px-3 py-1.5 text-xs font-extrabold text-white"
       >
         {labels.edit}
       </button>
@@ -239,7 +239,7 @@ function CardCta({ vm, labels, onAction, rsvpDisabled }: CardCtaProps): React.JS
             data-selected={isSelected ? 'true' : 'false'}
             aria-pressed={isSelected}
             className={clsx(
-              'rounded-md border px-3 py-1.5 font-display text-xs font-extrabold',
+              'rounded-md border px-3 py-1.5 text-xs font-extrabold',
               'disabled:cursor-not-allowed disabled:opacity-50',
               isSelected ? selectedClass : 'border-border text-muted-foreground'
             )}

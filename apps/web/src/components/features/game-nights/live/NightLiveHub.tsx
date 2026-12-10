@@ -241,7 +241,7 @@ function NightLiveTopBar({
             type="button"
             aria-label="Indietro"
             onClick={onBack}
-            className="shrink-0 rounded-md border border-border bg-card font-display text-base font-extrabold text-muted-foreground cursor-pointer h-[34px] w-[34px]"
+            className="shrink-0 rounded-md border border-border bg-card text-base font-extrabold text-muted-foreground cursor-pointer h-[34px] w-[34px]"
           >
             ←
           </button>
@@ -279,7 +279,7 @@ function NightLiveTopBar({
           </div>
           <div
             className={[
-              'flex items-center gap-1.5 truncate font-display font-extrabold text-foreground',
+              'flex items-center gap-1.5 truncate font-extrabold text-foreground',
               compact ? 'text-[13px]' : 'text-[14.5px]',
             ].join(' ')}
           >
@@ -296,7 +296,7 @@ function NightLiveTopBar({
               <span className="block font-mono text-[9px] font-extrabold uppercase tracking-wider text-muted-foreground">
                 Game
               </span>
-              <span className="font-display text-base font-extrabold leading-none tabular-nums text-entity-event">
+              <span className="text-base font-extrabold leading-none tabular-nums text-entity-event">
                 {current}
                 <span className="text-muted-foreground">/{total}</span>
               </span>
@@ -397,7 +397,7 @@ function ToolbarButton({ icon, label, tone, onClick }: ToolbarButtonProps): JSX.
       onClick={onClick}
       className={[
         'inline-flex items-center gap-1.5 rounded-md border cursor-pointer',
-        'font-display text-[12.5px] font-extrabold',
+        'text-[12.5px] font-extrabold',
         label ? 'px-3 py-1.5' : 'px-2 py-1.5',
         cls,
       ].join(' ')}
@@ -469,19 +469,14 @@ function CurrentGameCard({
               : { background: 'var(--bg-muted)' }
           }
         >
-          <span
-            className="font-display text-3xl font-extrabold drop-shadow-lg"
-            style={{ color: '#fff' }}
-          >
+          <span className="text-3xl font-extrabold drop-shadow-lg" style={{ color: '#fff' }}>
             {game.emoji ?? '🎲'}
           </span>
         </div>
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0 flex-1">
             {/* #4752: the game is known by its name; no session id is shown (they are internal UUIDs). */}
-            <h2 className="truncate font-display text-lg font-extrabold text-foreground">
-              {game.title}
-            </h2>
+            <h2 className="truncate text-lg font-extrabold text-foreground">{game.title}</h2>
           </div>
           {/* The game is played on its live page: the action exists only when the sitting has a live game
               (one that predates the bridge has none, and there is nowhere to jump to), and only for a viewer
@@ -490,7 +485,7 @@ function CurrentGameCard({
             <button
               type="button"
               onClick={() => onJumpToSession(liveSessionId)}
-              className="shrink-0 rounded-md border border-entity-session/30 bg-entity-session/10 px-3 py-1.5 font-display text-[12.5px] font-extrabold text-entity-session cursor-pointer"
+              className="shrink-0 rounded-md border border-entity-session/30 bg-entity-session/10 px-3 py-1.5 text-[12.5px] font-extrabold text-entity-session cursor-pointer"
             >
               Apri sessione live →
             </button>
@@ -591,7 +586,7 @@ function MobileBody({
               className={[
                 'flex flex-1 flex-col items-center gap-px py-2.5 px-1',
                 'border-t-2 bg-transparent cursor-pointer',
-                'font-display text-[11px] font-extrabold',
+                'text-[11px] font-extrabold',
                 toneClass,
               ].join(' ')}
             >

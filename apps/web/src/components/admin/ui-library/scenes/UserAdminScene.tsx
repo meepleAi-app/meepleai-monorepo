@@ -9,9 +9,9 @@ import { RoleCard } from '@/components/admin/users/role-card';
 function PlaceholderCard({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border/50 bg-muted/20 p-5">
-      <p className="font-quicksand text-sm font-semibold text-foreground">{title}</p>
-      <p className="font-nunito text-xs text-muted-foreground">{description}</p>
-      <span className="inline-flex w-fit items-center rounded-full border border-border/50 px-2.5 py-0.5 font-nunito text-[10px] text-muted-foreground">
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-xs text-muted-foreground">{description}</p>
+      <span className="inline-flex w-fit items-center rounded-full border border-border/50 px-2.5 py-0.5 text-[10px] text-muted-foreground">
         requires provider context
       </span>
     </div>
@@ -23,7 +23,7 @@ export default function UserAdminScene() {
     <div className="space-y-8">
       {/* Role cards */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Role Cards</h3>
+        <h3 className="text-base font-semibold text-foreground">Role Cards</h3>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <RoleCard
             role="Admin"
@@ -58,17 +58,13 @@ export default function UserAdminScene() {
 
       {/* Permissions matrix */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Permissions Matrix
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Permissions Matrix</h3>
         <PermissionsMatrix />
       </div>
 
       {/* Placeholder for context-dependent components */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Additional Components
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Additional Components</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <PlaceholderCard
             title="ActivityTable"

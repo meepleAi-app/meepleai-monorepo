@@ -184,7 +184,7 @@ function DialogHeader({ mobile, nightCode, onClose }: DialogHeaderProps): JSX.El
         )}
         <h2
           id={DIALOG_TITLE_ID}
-          className="m-0 font-display text-[14.5px] font-extrabold tracking-tight text-foreground"
+          className="m-0 text-[14.5px] font-extrabold tracking-tight text-foreground"
         >
           Pronti per il prossimo gioco?
         </h2>
@@ -226,7 +226,7 @@ function DialogFooter({
       <button
         type="button"
         onClick={onSkipClick}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--c-warning)/0.4)] bg-transparent px-3 py-2 font-display text-[12.5px] font-extrabold text-[hsl(var(--c-warning))] cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--c-warning)/0.4)] bg-transparent px-3 py-2 text-[12.5px] font-extrabold text-[hsl(var(--c-warning))] cursor-pointer"
       >
         <span aria-hidden="true">⏭</span>
         Salta gioco
@@ -234,7 +234,7 @@ function DialogFooter({
       <button
         type="button"
         onClick={onEndClick}
-        className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--c-danger)/0.4)] bg-transparent px-3 py-2 font-display text-[12.5px] font-extrabold text-[hsl(var(--c-danger))] cursor-pointer"
+        className="inline-flex items-center gap-1.5 rounded-md border border-[hsl(var(--c-danger)/0.4)] bg-transparent px-3 py-2 text-[12.5px] font-extrabold text-[hsl(var(--c-danger))] cursor-pointer"
       >
         <span aria-hidden="true">🛑</span>
         Termina serata qui
@@ -243,7 +243,7 @@ function DialogFooter({
       <button
         type="button"
         onClick={onPlayNext}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border-0 px-4 py-2.5 font-display text-[13.5px] font-extrabold cursor-pointer"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border-0 px-4 py-2.5 text-[13.5px] font-extrabold cursor-pointer"
         style={{
           background: 'linear-gradient(135deg, hsl(var(--c-session)), hsl(var(--c-chat)))',
           color: '#fff',
@@ -294,7 +294,7 @@ function RecapPanel({ game, mobile }: RecapPanelProps): JSX.Element {
           {game.emoji ?? '🎲'}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-base font-extrabold leading-tight text-foreground">
+          <div className="truncate text-base font-extrabold leading-tight text-foreground">
             {game.title}
           </div>
           {(game.publisher ?? game.endedAt) ? (
@@ -317,14 +317,14 @@ function RecapPanel({ game, mobile }: RecapPanelProps): JSX.Element {
           <span className="block font-mono text-[9px] font-extrabold uppercase tracking-wider text-entity-event">
             Winner · {game.duration}
           </span>
-          <div className="mt-px font-display text-[14px] font-extrabold text-foreground">
+          <div className="mt-px text-[14px] font-extrabold text-foreground">
             {game.winner.name}{' '}
             <span className="tabular-nums text-entity-event">{game.winner.score}pt</span>
           </div>
         </div>
         <span
           aria-label={`Winner avatar ${game.winner.initials}`}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 font-display text-[11px] font-extrabold"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 text-[11px] font-extrabold"
           style={{
             background: `hsl(${game.winner.color}, 60%, 55%)`,
             color: '#fff',
@@ -357,7 +357,7 @@ function RecapPanel({ game, mobile }: RecapPanelProps): JSX.Element {
                 >
                   <span
                     aria-label={`Rank ${i + 1}`}
-                    className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full font-display text-[10px] font-extrabold"
+                    className="inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold"
                     style={
                       isWinner
                         ? { background: 'hsl(var(--c-event))', color: '#fff' }
@@ -368,7 +368,7 @@ function RecapPanel({ game, mobile }: RecapPanelProps): JSX.Element {
                   </span>
                   <span
                     aria-label={`Player ${player.initials}`}
-                    className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full font-display text-[9px] font-extrabold"
+                    className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold"
                     style={{
                       background: `hsl(${player.color}, 60%, 55%)`,
                       color: '#fff',
@@ -377,9 +377,7 @@ function RecapPanel({ game, mobile }: RecapPanelProps): JSX.Element {
                     {player.initials}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <div className="font-display text-xs font-extrabold text-foreground">
-                      {player.name}
-                    </div>
+                    <div className="text-xs font-extrabold text-foreground">{player.name}</div>
                     {player.delta ? (
                       <div className="truncate font-mono text-[9px] font-bold text-muted-foreground">
                         {player.delta}
@@ -451,7 +449,7 @@ function PreviewPanel({
           {game.emoji ?? '🎲'}
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-base font-extrabold leading-tight text-foreground">
+          <div className="truncate text-base font-extrabold leading-tight text-foreground">
             {game.title}
           </div>
           {(game.publisher ?? game.weight !== undefined) ? (
@@ -537,7 +535,7 @@ function ConfirmSubmodal({
         <div>
           <h3
             id="transition-confirm-title"
-            className="m-0 font-display text-base font-extrabold tracking-tight text-foreground"
+            className="m-0 text-base font-extrabold tracking-tight text-foreground"
           >
             {title}
           </h3>
@@ -547,7 +545,7 @@ function ConfirmSubmodal({
           <button
             type="button"
             onClick={onConfirm}
-            className="flex-[2] inline-flex items-center justify-center gap-1.5 rounded-md border-0 px-2.5 py-2.5 font-display text-[13px] font-extrabold cursor-pointer"
+            className="flex-[2] inline-flex items-center justify-center gap-1.5 rounded-md border-0 px-2.5 py-2.5 text-[13px] font-extrabold cursor-pointer"
             style={{ background: toneClass.fg, color: '#fff', boxShadow: toneClass.shadow }}
           >
             <span aria-hidden="true">{primaryIcon}</span>
@@ -556,7 +554,7 @@ function ConfirmSubmodal({
           <button
             type="button"
             onClick={onCancel}
-            className="flex-1 rounded-md border border-border-strong bg-transparent px-2.5 py-2.5 font-display text-[13px] font-bold text-muted-foreground cursor-pointer"
+            className="flex-1 rounded-md border border-border-strong bg-transparent px-2.5 py-2.5 text-[13px] font-bold text-muted-foreground cursor-pointer"
           >
             Annulla
           </button>

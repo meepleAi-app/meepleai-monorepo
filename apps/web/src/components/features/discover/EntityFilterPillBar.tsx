@@ -81,7 +81,7 @@ export function EntityFilterPillBar({
             aria-pressed={isActive}
             onClick={() => onChange(filter)}
             className={cn(
-              'inline-flex shrink-0 items-center rounded-2xl border px-3 py-1 text-xs font-bold font-[Quicksand] transition-colors',
+              'inline-flex shrink-0 items-center rounded-2xl border px-3 py-1 text-xs font-bold transition-colors',
               isActive
                 ? 'border-transparent bg-foreground text-background'
                 : 'border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground'

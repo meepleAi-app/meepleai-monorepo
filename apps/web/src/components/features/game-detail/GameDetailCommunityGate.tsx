@@ -46,7 +46,7 @@ export function GameDetailCommunityGate(props: GameDetailCommunityGateProps): Re
       >
         {icon}
       </span>
-      <h3 className="mb-1.5 font-display text-base font-extrabold text-foreground">{title}</h3>
+      <h3 className="mb-1.5 text-base font-extrabold text-foreground">{title}</h3>
       <p className="mb-4 max-w-[360px] text-[12.5px] leading-relaxed text-muted-foreground">
         {description}
       </p>
@@ -54,7 +54,7 @@ export function GameDetailCommunityGate(props: GameDetailCommunityGateProps): Re
         type="button"
         onClick={onAdd}
         data-slot="game-detail-community-gate-cta"
-        className="rounded-md border-none bg-entity-game px-[18px] py-2.5 font-display text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-md border-none bg-entity-game px-[18px] py-2.5 text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {ctaLabel}
       </button>

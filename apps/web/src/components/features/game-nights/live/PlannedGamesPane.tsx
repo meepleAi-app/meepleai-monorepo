@@ -105,7 +105,7 @@ export function PlannedGamesPane({
           disabled={!canAdd}
           title={canAdd ? undefined : addGameDisabledLabel}
           className={[
-            'w-full rounded-md border border-dashed font-display text-[11.5px] font-bold py-2',
+            'w-full rounded-md border border-dashed text-[11.5px] font-bold py-2',
             canAdd
               ? 'cursor-pointer border-border-strong text-foreground hover:bg-muted'
               : 'cursor-not-allowed border-border-strong text-muted-foreground opacity-70',
@@ -154,7 +154,7 @@ function PlannedGameRow({ game }: { readonly game: PlannedGame }): JSX.Element {
         <div className="min-w-0 flex-1">
           <div
             className={[
-              'truncate font-display text-[12.5px] font-extrabold text-foreground',
+              'truncate text-[12.5px] font-extrabold text-foreground',
               game.muted ? 'line-through' : '',
             ]
               .filter(Boolean)
@@ -174,7 +174,7 @@ function PlannedGameRow({ game }: { readonly game: PlannedGame }): JSX.Element {
         </div>
         <span
           aria-label={`Status: ${game.status}`}
-          className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full font-display text-[11px] font-extrabold"
+          className="relative inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold"
           style={{ background: accent, color: '#fff' }}
         >
           {isCompleted ? '✓' : null}
@@ -242,7 +242,7 @@ function PlannedGameRow({ game }: { readonly game: PlannedGame }): JSX.Element {
         <div className="mt-1.5 flex items-center gap-1.5 rounded-sm border border-entity-event/30 bg-entity-event/10 px-2 py-1.5">
           <span
             aria-label={`Winner ${game.winner.initials}`}
-            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-display text-[9px] font-extrabold"
+            className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-extrabold"
             style={{
               background: `hsl(${game.winner.color}, 60%, 55%)`,
               color: '#fff',
@@ -251,7 +251,7 @@ function PlannedGameRow({ game }: { readonly game: PlannedGame }): JSX.Element {
             {game.winner.initials}
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-[11px] font-extrabold text-entity-event">
+            <div className="truncate text-[11px] font-extrabold text-entity-event">
               🏆 {game.winner.name} ha vinto
             </div>
             {game.score ? (

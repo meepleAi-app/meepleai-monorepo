@@ -118,7 +118,7 @@ export function PublicRsvpForm({
       {respondedMode ? (
         <div data-slot="public-rsvp-form-responded" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <h2 className="font-display text-base font-extrabold text-foreground">
+            <h2 className="text-base font-extrabold text-foreground">
               {labels.alreadyRespondedHeading}
             </h2>
             <p className="text-sm text-muted-foreground">{labels.alreadyRespondedBody}</p>
@@ -149,14 +149,12 @@ export function PublicRsvpForm({
           onSubmit={event => event.preventDefault()}
           noValidate
         >
-          <h2 className="font-display text-base font-extrabold text-foreground">
-            {labels.sectionTitle}
-          </h2>
+          <h2 className="text-base font-extrabold text-foreground">{labels.sectionTitle}</h2>
 
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor={inputId}
-              className="font-display text-xs font-extrabold uppercase tracking-wide text-muted-foreground"
+              className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground"
             >
               {labels.displayNameLabel}
             </label>

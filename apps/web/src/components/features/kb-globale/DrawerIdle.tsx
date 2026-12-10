@@ -24,7 +24,7 @@ export function DrawerIdle({
       <div>
         <div className="p-5 rounded-md bg-entity-kb/5 border border-entity-kb/20 text-center mb-4">
           <div className="text-3xl mb-2">👋</div>
-          <div className="font-display font-bold text-sm mb-1">{labels.welcomeTitle}</div>
+          <div className="font-bold text-sm mb-1">{labels.welcomeTitle}</div>
           <div className="text-xs text-muted-foreground leading-relaxed">{labels.welcomeBody}</div>
         </div>
         <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">

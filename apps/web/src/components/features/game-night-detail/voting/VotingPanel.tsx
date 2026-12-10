@@ -61,7 +61,7 @@ export function VotingPanel({
   return (
     <section aria-labelledby="voting-heading" className="space-y-3" data-testid="voting-panel">
       <div className="flex items-center justify-between">
-        <h2 id="voting-heading" className="font-display text-base font-extrabold text-foreground">
+        <h2 id="voting-heading" className="text-base font-extrabold text-foreground">
           {t('gameNightDetail.voting.title')}
         </h2>
         {tallyQuery.data?.isVotingClosed && (

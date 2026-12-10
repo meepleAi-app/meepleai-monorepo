@@ -66,7 +66,7 @@ export function GameDetailChatTab(props: GameDetailChatTabProps): ReactElement {
   const rows = messages.slice(0, maxItems);
 
   const ctaClass =
-    'rounded-md border border-border bg-transparent px-2.5 py-1 font-display text-[12px] font-extrabold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+    'rounded-md border border-border bg-transparent px-2.5 py-1 text-[12px] font-extrabold text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   return (
     <section
@@ -74,7 +74,7 @@ export function GameDetailChatTab(props: GameDetailChatTabProps): ReactElement {
       className={clsx('rounded-2xl border border-border bg-card p-[18px] shadow-sm', className)}
     >
       <div className="mb-3.5 flex items-center justify-between gap-3">
-        <h3 className="font-display text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
         {disabled ? (
           <button
             type="button"

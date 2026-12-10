@@ -142,8 +142,8 @@ export function ChatMessageList({
       {messages.length === 0 ? (
         <div className="flex items-center justify-center h-full">
           <div className="text-center text-muted-foreground">
-            <p className="text-lg font-quicksand mb-2">Inizia la conversazione</p>
-            <p className="text-sm font-nunito">Scrivi un messaggio per cominciare.</p>
+            <p className="text-lg mb-2">Inizia la conversazione</p>
+            <p className="text-sm">Scrivi un messaggio per cominciare.</p>
           </div>
         </div>
       ) : (
@@ -258,7 +258,7 @@ export function ChatMessageList({
       {/* Streaming status message */}
       {streamState.statusMessage && (
         <div
-          className="flex items-center gap-2 text-xs text-muted-foreground font-nunito"
+          className="flex items-center gap-2 text-xs text-muted-foreground"
           data-testid="stream-status"
           role="status"
           aria-live="polite"
@@ -326,7 +326,7 @@ export function ChatMessageList({
           aria-live="polite"
           aria-label="Risposta dell'assistente in scrittura"
         >
-          <p className="text-sm whitespace-pre-wrap font-nunito">{streamState.currentAnswer}</p>
+          <p className="text-sm whitespace-pre-wrap">{streamState.currentAnswer}</p>
           <div className="mt-1 flex items-center gap-1">
             <div className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
             <span className="text-[10px] text-muted-foreground" aria-hidden="true">

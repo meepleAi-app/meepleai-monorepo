@@ -143,7 +143,7 @@ export function GameNightRsvpRow({
       <div className="min-w-0 flex-1">
         <div
           className={clsx(
-            'flex items-center gap-1.5 font-display text-[13px] font-extrabold text-foreground',
+            'flex items-center gap-1.5 text-[13px] font-extrabold text-foreground',
             visual.lineThrough && 'line-through'
           )}
         >

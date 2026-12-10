@@ -76,7 +76,7 @@ export function DrawerError({
             {icons[error.kind]}
           </span>
           <div>
-            <div className="font-display font-bold text-sm text-foreground">{cfg.title}</div>
+            <div className="font-bold text-sm text-foreground">{cfg.title}</div>
             <div className="text-xs text-foreground">{cfg.body}</div>
           </div>
         </div>

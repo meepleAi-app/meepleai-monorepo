@@ -78,14 +78,12 @@ function SessionRow({ session }: { session: ChatSessionSummaryDto }) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-quicksand font-semibold text-foreground truncate">
+          <span className="text-sm font-semibold text-foreground truncate">
             {truncate(title, 30)}
           </span>
-          {time && (
-            <span className="text-[11px] text-muted-foreground font-nunito shrink-0">{time}</span>
-          )}
+          {time && <span className="text-[11px] text-muted-foreground shrink-0">{time}</span>}
         </div>
-        <p className="text-xs text-muted-foreground font-nunito truncate mt-0.5">{preview}</p>
+        <p className="text-xs text-muted-foreground truncate mt-0.5">{preview}</p>
       </div>
     </Link>
   );
@@ -97,8 +95,8 @@ function ChatEmptyState() {
   return (
     <div className="flex flex-col items-center justify-center py-16 px-6 text-center">
       <MessageCircle className="h-12 w-12 text-muted-foreground/30 mb-4" />
-      <h3 className="text-base font-quicksand font-semibold text-foreground mb-1">Nessuna chat</h3>
-      <p className="text-sm text-muted-foreground font-nunito">
+      <h3 className="text-base font-semibold text-foreground mb-1">Nessuna chat</h3>
+      <p className="text-sm text-muted-foreground">
         Inizia una nuova conversazione con un agente AI!
       </p>
     </div>
@@ -146,7 +144,7 @@ export function ChatListMobile() {
         {/* Error */}
         {error && (
           <div className="px-4 py-8 text-center">
-            <p className="text-sm text-red-500 font-nunito">Errore nel caricamento delle chat.</p>
+            <p className="text-sm text-red-500">Errore nel caricamento delle chat.</p>
           </div>
         )}
 
@@ -160,7 +158,7 @@ export function ChatListMobile() {
             <div key={group.key}>
               {/* Group header */}
               <div className="sticky top-0 z-10 px-4 py-2 bg-muted/50 backdrop-blur-sm border-b border-border/20">
-                <span className="text-xs font-quicksand font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   {group.label}
                 </span>
               </div>

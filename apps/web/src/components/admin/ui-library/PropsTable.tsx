@@ -61,18 +61,14 @@ export function PropsTable({ mockProps, mockVariants }: PropsTableProps) {
   const hasVariants = mockVariants && mockVariants.length > 0;
 
   if (!hasProps && !hasVariants) {
-    return (
-      <p className="font-nunito text-sm text-muted-foreground italic">No mock props defined.</p>
-    );
+    return <p className="text-sm text-muted-foreground italic">No mock props defined.</p>;
   }
 
   return (
     <div className="space-y-6">
       {hasProps && (
         <div>
-          <h4 className="mb-2 font-quicksand text-sm font-semibold text-foreground">
-            Default Props
-          </h4>
+          <h4 className="mb-2 text-sm font-semibold text-foreground">Default Props</h4>
           <Table>
             <TableHeader>
               <TableRow>
@@ -90,11 +86,11 @@ export function PropsTable({ mockProps, mockVariants }: PropsTableProps) {
 
       {hasVariants && (
         <div>
-          <h4 className="mb-2 font-quicksand text-sm font-semibold text-foreground">Variants</h4>
+          <h4 className="mb-2 text-sm font-semibold text-foreground">Variants</h4>
           <div className="space-y-4">
             {mockVariants.map(variant => (
               <div key={variant.name}>
-                <p className="mb-1 font-nunito text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                <p className="mb-1 text-xs font-medium text-muted-foreground uppercase tracking-wide">
                   {variant.name}
                 </p>
                 <Table>

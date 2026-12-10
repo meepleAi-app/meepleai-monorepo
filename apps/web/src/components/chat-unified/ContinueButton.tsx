@@ -15,7 +15,7 @@ export function ContinueButton({ onContinue, isLoading }: ContinueButtonProps) {
       onClick={onContinue}
       disabled={isLoading}
       className={cn(
-        'mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-nunito font-medium transition-all',
+        'mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all',
         isLoading
           ? 'bg-muted text-muted-foreground cursor-not-allowed'
           : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 hover:border-amber-500/50 cursor-pointer'

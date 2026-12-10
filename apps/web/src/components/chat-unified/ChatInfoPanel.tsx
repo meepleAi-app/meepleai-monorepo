@@ -67,9 +67,7 @@ export function ChatInfoPanel({
     >
       {agent && (
         <div className="mb-4" data-slot="chat-info-panel-agent">
-          <h4 className="text-sm font-semibold font-quicksand mb-1">
-            {t('chat.infoPanel.agentSectionHeading')}
-          </h4>
+          <h4 className="text-sm font-semibold mb-1">{t('chat.infoPanel.agentSectionHeading')}</h4>
           <p className="text-xs text-foreground">{agent.name}</p>
           {agent.typology && (
             <p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
@@ -80,13 +78,13 @@ export function ChatInfoPanel({
       )}
       {game && (
         <div className="mb-4" data-slot="chat-info-panel-game">
-          <h4 className="text-sm font-semibold font-quicksand mb-1">{game.title}</h4>
+          <h4 className="text-sm font-semibold mb-1">{game.title}</h4>
           <p className="text-xs text-muted-foreground">{t('chat.infoPanel.linkedGameLabel')}</p>
         </div>
       )}
       {citations.length > 0 && (
         <div className="mb-4" data-slot="chat-info-panel-citations">
-          <h4 className="text-sm font-semibold font-quicksand mb-2">
+          <h4 className="text-sm font-semibold mb-2">
             {t('chat.infoPanel.citationsHeading', { count: citations.length })}
           </h4>
           <div className="flex flex-wrap gap-1">
@@ -98,7 +96,7 @@ export function ChatInfoPanel({
       )}
       {suggestedQuestions.length > 0 && (
         <div data-slot="chat-info-panel-suggestions">
-          <h4 className="text-sm font-semibold font-quicksand mb-2">
+          <h4 className="text-sm font-semibold mb-2">
             {t('chat.infoPanel.suggestedQuestionsHeading')}
           </h4>
           <div className="space-y-1">

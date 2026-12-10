@@ -34,7 +34,7 @@ export function WelcomeHero({ firstName }: WelcomeHeroProps) {
 
       {/* Avatar iniziale */}
       <div
-        className="w-12 h-12 rounded-full flex items-center justify-center font-quicksand font-extrabold text-xl text-white shrink-0"
+        className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-xl text-white shrink-0"
         style={{
           background: 'linear-gradient(135deg, hsl(var(--c-player)), hsl(var(--c-game)))',
         }}
@@ -44,17 +44,17 @@ export function WelcomeHero({ firstName }: WelcomeHeroProps) {
 
       {/* Testo e azioni */}
       <div className="flex-1 min-w-0 relative z-10">
-        <p className="font-quicksand font-extrabold text-lg text-foreground">
+        <p className="font-extrabold text-lg text-foreground">
           Benvenuto in MeepleAI, {firstName}! 👋
         </p>
-        <p className="font-nunito text-sm text-muted-foreground mt-0.5 mb-3">
+        <p className="text-sm text-muted-foreground mt-0.5 mb-3">
           Il tuo assistente AI per giochi da tavolo. Inizia aggiungendo i giochi che possiedi.
         </p>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => router.push('/library?action=add')}
-            className="font-nunito font-bold text-xs text-white px-4 py-2 rounded-full hover:opacity-90 transition-opacity"
+            className="font-bold text-xs text-white px-4 py-2 rounded-full hover:opacity-90 transition-opacity"
             style={{ background: 'hsl(var(--c-game))' }}
           >
             ➕ Aggiungi un gioco
@@ -62,14 +62,14 @@ export function WelcomeHero({ firstName }: WelcomeHeroProps) {
           <button
             type="button"
             onClick={() => router.push('/library')}
-            className="font-nunito font-bold text-xs text-muted-foreground px-4 py-2 rounded-full border border-border hover:bg-muted/30 transition-colors"
+            className="font-bold text-xs text-muted-foreground px-4 py-2 rounded-full border border-border hover:bg-muted/30 transition-colors"
           >
             🔍 Sfoglia catalogo
           </button>
           <button
             type="button"
             onClick={() => router.push('/chat/new')}
-            className="font-nunito font-bold text-xs text-muted-foreground px-4 py-2 rounded-full border border-border hover:bg-muted/30 transition-colors"
+            className="font-bold text-xs text-muted-foreground px-4 py-2 rounded-full border border-border hover:bg-muted/30 transition-colors"
           >
             🤖 Prova l&apos;AI Chat
           </button>

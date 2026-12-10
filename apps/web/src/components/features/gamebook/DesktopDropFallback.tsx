@@ -190,7 +190,7 @@ export function DesktopDropFallback({
       {/* Title */}
       <h3
         data-slot="desktop-drop-fallback-title"
-        className="font-display text-xl font-bold text-foreground leading-tight"
+        className="text-xl font-bold text-foreground leading-tight"
       >
         {labels.title}
       </h3>

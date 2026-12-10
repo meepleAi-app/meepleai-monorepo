@@ -60,7 +60,7 @@ export function GameNightCancelledBanner({
         <span
           aria-hidden="true"
           className={clsx(
-            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-destructive font-display text-lg font-extrabold',
+            'flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-destructive text-lg font-extrabold',
             // eslint-disable-next-line local/no-hardcoded-color-utility -- white icon on destructive bg circle; mockup .e-bg pattern.
             'text-white'
           )}
@@ -68,7 +68,7 @@ export function GameNightCancelledBanner({
           ✕
         </span>
         <div className="min-w-0 flex-1">
-          <div className="font-display text-sm font-extrabold text-foreground">{labels.title}</div>
+          <div className="text-sm font-extrabold text-foreground">{labels.title}</div>
           <div className="mt-0.5 font-mono text-[10px] font-bold text-muted-foreground">
             {labels.meta}
           </div>

@@ -21,10 +21,10 @@ import type { ChatSessionSummaryDto } from '@/lib/api/schemas/chat-sessions.sche
 function SectionHeader() {
   return (
     <div className="flex items-center justify-between mb-3">
-      <h3 className="font-quicksand text-sm font-bold text-foreground">💬 Chat recenti</h3>
+      <h3 className="text-sm font-bold text-foreground">💬 Chat recenti</h3>
       <Link
         href="/chat"
-        className="flex items-center gap-1 text-xs font-semibold font-nunito text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
       >
         Vedi tutte
         <ArrowRight className="h-3 w-3" />
@@ -63,10 +63,10 @@ function ChatListCard({ chat }: { chat: ChatSessionSummaryDto }) {
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <p className="font-quicksand font-bold text-sm text-foreground truncate group-hover:text-[hsl(25,70%,40%)] transition-colors">
+        <p className="font-bold text-sm text-foreground truncate group-hover:text-[hsl(25,70%,40%)] transition-colors">
           {title}
         </p>
-        <p className="text-xs text-muted-foreground font-nunito mt-0.5 truncate">
+        <p className="text-xs text-muted-foreground mt-0.5 truncate">
           {[
             chat.gameTitle,
             chat.messageCount > 0 ? `${chat.messageCount} messaggi` : null,
@@ -102,7 +102,7 @@ function EmptyChats() {
   return (
     <div className="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
       <MessageSquare className="h-7 w-7 opacity-30" />
-      <p className="text-sm font-nunito">Nessuna chat recente</p>
+      <p className="text-sm">Nessuna chat recente</p>
       <Link
         href="/chat/new"
         className="text-xs font-semibold text-[hsl(25,80%,45%)] hover:underline"

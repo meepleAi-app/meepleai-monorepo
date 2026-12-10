@@ -25,7 +25,7 @@ export function VotingTiedResolver({
       data-testid="voting-tied-resolver"
       className="rounded-lg border border-border-strong bg-muted/40 p-4"
     >
-      <h4 className="font-display text-sm font-extrabold text-foreground">
+      <h4 className="text-sm font-extrabold text-foreground">
         {t('gameNightDetail.voting.tie.title')}
       </h4>
       <p className="mt-1 text-sm text-muted-foreground">{t('gameNightDetail.voting.tie.body')}</p>

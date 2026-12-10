@@ -40,7 +40,7 @@ export function DashboardStatCard({
                     focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[hsl(var(--e))]
                     disabled:cursor-not-allowed disabled:opacity-60`}
       >
-        <div className="font-quicksand text-[32px] font-extrabold leading-none tracking-tight tabular-nums text-[hsl(var(--e))]">
+        <div className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums text-[hsl(var(--e))]">
           —
         </div>
         <div className="mt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
@@ -69,12 +69,9 @@ export function DashboardStatCard({
                    hover:opacity-100"
       />
       {isLoading ? (
-        <div
-          data-testid="stat-card-skeleton"
-          className="h-8 w-12 animate-pulse rounded bg-muted"
-        />
+        <div data-testid="stat-card-skeleton" className="h-8 w-12 animate-pulse rounded bg-muted" />
       ) : (
-        <div className="font-quicksand text-[32px] font-extrabold leading-none tracking-tight tabular-nums text-[hsl(var(--e))]">
+        <div className="text-[32px] font-extrabold leading-none tracking-tight tabular-nums text-[hsl(var(--e))]">
           {value}
         </div>
       )}

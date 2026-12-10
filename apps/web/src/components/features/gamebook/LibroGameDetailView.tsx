@@ -109,9 +109,7 @@ export function LibroGameDetailView({
               {gameDetail.bggId != null && ` · BGG #${gameDetail.bggId}`}
             </span>
             <div>
-              <h1 className="font-quicksand text-[32px] font-bold leading-[1.05]">
-                {gameDetail.gameTitle}
-              </h1>
+              <h1 className="text-[32px] font-bold leading-[1.05]">{gameDetail.gameTitle}</h1>
               {gameDetail.gamePublisher && (
                 <span className="mt-0.5 block font-mono text-sm opacity-85">
                   {gameDetail.gamePublisher}
@@ -288,8 +286,8 @@ function TabButton({
       onClick={onClick}
       className={
         active
-          ? 'relative shrink-0 bg-transparent px-4 py-3 font-quicksand text-[15px] font-semibold text-[#2b1f12] after:absolute after:inset-x-3 after:-bottom-px after:h-[2px] after:rounded-full after:bg-[hsl(var(--c-game))]'
-          : 'shrink-0 bg-transparent px-4 py-3 font-quicksand text-[15px] font-semibold text-[#5a4a38] hover:text-[#2b1f12]'
+          ? 'relative shrink-0 bg-transparent px-4 py-3 text-[15px] font-semibold text-[#2b1f12] after:absolute after:inset-x-3 after:-bottom-px after:h-[2px] after:rounded-full after:bg-[hsl(var(--c-game))]'
+          : 'shrink-0 bg-transparent px-4 py-3 text-[15px] font-semibold text-[#5a4a38] hover:text-[#2b1f12]'
       }
     >
       {children}
@@ -309,7 +307,7 @@ function InfoPanel({
   return (
     <div className="grid gap-4">
       <div>
-        <h2 className="mb-2 font-quicksand text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
+        <h2 className="mb-2 text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
           Descrizione
         </h2>
         <p className="text-[15px] leading-relaxed text-[#5a4a38]">
@@ -321,15 +319,13 @@ function InfoPanel({
       {/* Libri — 1..N GameBook aggregate (SI-6 #2637); replaces the retired
           hardcoded "Press Start + Rules" 2-PDF model. */}
       <div>
-        <h2 className="mb-2 font-quicksand text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
-          Libri
-        </h2>
+        <h2 className="mb-2 text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">Libri</h2>
         <GameBookList books={books ?? []} isLoading={booksLoading} />
       </div>
 
       {/* KB status row */}
       <div>
-        <h2 className="mb-2 font-quicksand text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
+        <h2 className="mb-2 text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
           Knowledge base
         </h2>
         <div className="flex items-center gap-3 rounded-[10px] border border-[hsl(var(--c-kb)/0.2)] bg-[hsl(var(--c-kb)/0.08)] p-3">
@@ -340,7 +336,7 @@ function InfoPanel({
             📄
           </span>
           <div>
-            <div className="font-quicksand font-semibold text-[hsl(var(--c-kb))]">
+            <div className="font-semibold text-[hsl(var(--c-kb))]">
               {deriveKbBadgeTitle(detail)}
             </div>
             <div className="mt-0.5 text-[11px] text-[#5a4a38]">{deriveKbBadgeSubtitle(detail)}</div>
@@ -363,7 +359,7 @@ function ChatTabPanel({ onOpen }: { onOpen: () => void }): ReactElement {
       <button
         type="button"
         onClick={onOpen}
-        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 font-quicksand text-sm font-semibold text-white hover:opacity-90"
+        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
       >
         <span aria-hidden="true">💬</span> Apri chat con l&rsquo;agente
       </button>
@@ -387,7 +383,7 @@ function ToolLinkPanel({
       <p className="mb-3 text-[15px] text-[#5a4a38]">{description}</p>
       <Link
         href={href}
-        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-game))] px-4 py-2 font-quicksand text-sm font-semibold text-white hover:opacity-90"
+        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-game))] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
       >
         Apri {label}
       </Link>

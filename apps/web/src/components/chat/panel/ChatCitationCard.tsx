@@ -30,10 +30,7 @@ export function ChatCitationCard({ citation }: ChatCitationCardProps) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="mb-1.5 flex flex-wrap items-center gap-2">
-          <span
-            className="font-quicksand text-[0.78rem] font-extrabold"
-            style={{ color: 'hsl(210 40% 32%)' }}
-          >
+          <span className="text-[0.78rem] font-extrabold" style={{ color: 'hsl(210 40% 32%)' }}>
             {citation.documentName}
           </span>
           {citation.pages.map(page => (
@@ -57,7 +54,7 @@ export function ChatCitationCard({ citation }: ChatCitationCardProps) {
             href={citation.openUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-1.5 inline-flex items-center gap-1 font-nunito text-[0.72rem] font-extrabold"
+            className="mt-1.5 inline-flex items-center gap-1 text-[0.72rem] font-extrabold"
             style={{ color: 'hsl(210 40% 40%)' }}
           >
             Apri regolamento →

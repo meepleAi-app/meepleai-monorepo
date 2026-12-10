@@ -34,7 +34,7 @@ export default function RagPipelineScene() {
     <div className="space-y-6">
       {/* Strategy badges */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Strategy Badges</h3>
+        <h3 className="text-base font-semibold text-foreground">Strategy Badges</h3>
         <div className="flex flex-wrap gap-2">
           {['POC', 'SingleModel', 'MultiModelConsensus', 'HybridRAG', 'RetrievalOnly'].map(s => (
             <StrategyBadge key={s} strategy={s} />
@@ -44,9 +44,7 @@ export default function RagPipelineScene() {
 
       {/* Confidence badges */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Confidence Badges
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Confidence Badges</h3>
         <div className="flex flex-wrap gap-3">
           <ConfidenceBadge confidence={92} />
           <ConfidenceBadge confidence={65} />
@@ -57,7 +55,7 @@ export default function RagPipelineScene() {
 
       {/* Pipeline diagram */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Pipeline Diagram</h3>
+        <h3 className="text-base font-semibold text-foreground">Pipeline Diagram</h3>
         <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
           <PipelineDiagram
             steps={PIPELINE_STEPS}
@@ -69,7 +67,7 @@ export default function RagPipelineScene() {
 
       {/* Timeline steps */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Timeline Steps</h3>
+        <h3 className="text-base font-semibold text-foreground">Timeline Steps</h3>
         <div className="space-y-1">
           <TimelineStep
             name="Embedding"
@@ -100,7 +98,7 @@ export default function RagPipelineScene() {
 
       {/* Waterfall chart */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Waterfall Chart</h3>
+        <h3 className="text-base font-semibold text-foreground">Waterfall Chart</h3>
         <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
           <WaterfallChart calls={WATERFALL_CALLS} />
         </div>

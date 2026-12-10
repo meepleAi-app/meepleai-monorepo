@@ -50,9 +50,7 @@ export function HubToolkitCard({ toolkit, labels, onClick, onInstall }: HubToolk
         )}
       </div>
       <div className="flex flex-col gap-1 p-3">
-        <h3 className="line-clamp-1 font-bold font-[Quicksand] text-sm text-foreground">
-          {toolkit.name}
-        </h3>
+        <h3 className="line-clamp-1 font-bold text-sm text-foreground">{toolkit.name}</h3>
         <div className="line-clamp-1 font-mono text-[10px] text-muted-foreground">
           {toolkit.authorName} ·{' '}
           {labels.installsTemplate.replace('{count}', String(toolkit.installCount))}
@@ -66,7 +64,7 @@ export function HubToolkitCard({ toolkit, labels, onClick, onInstall }: HubToolk
           event.stopPropagation();
           onInstall?.(toolkit.id);
         }}
-        className="absolute bottom-3 left-3 right-3 translate-y-2 rounded-lg bg-foreground py-1.5 font-bold font-[Quicksand] text-xs text-background opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100"
+        className="absolute bottom-3 left-3 right-3 translate-y-2 rounded-lg bg-foreground py-1.5 font-bold text-xs text-background opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100"
       >
         + {labels.installLabel}
       </button>

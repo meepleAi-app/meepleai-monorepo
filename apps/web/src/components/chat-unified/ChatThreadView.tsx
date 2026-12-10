@@ -801,7 +801,7 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
       <div className="flex h-dvh items-center justify-center" data-testid="chat-loading">
         <div className="text-center">
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-amber-500 mx-auto mb-3" />
-          <p className="text-muted-foreground font-nunito text-sm">Caricamento chat...</p>
+          <p className="text-muted-foreground text-sm">Caricamento chat...</p>
         </div>
       </div>
     );
@@ -982,7 +982,7 @@ export function ChatThreadView({ threadId }: ChatThreadViewProps) {
             >
               {streamState.debugSteps.length === 0 ? (
                 <div className="flex items-center justify-center h-32">
-                  <p className="text-sm text-muted-foreground font-nunito">
+                  <p className="text-sm text-muted-foreground">
                     Invia un messaggio per visualizzare il debug del pipeline RAG.
                   </p>
                 </div>

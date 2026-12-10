@@ -86,7 +86,9 @@ interface RoleHeaderProps {
 
 function RoleHeader({ role, count, colorClass }: RoleHeaderProps) {
   return (
-    <th className={`text-center py-4 px-6 text-sm font-bold ${colorClass} uppercase tracking-wider`}>
+    <th
+      className={`text-center py-4 px-6 text-sm font-bold ${colorClass} uppercase tracking-wider`}
+    >
       <div className="flex flex-col items-center gap-1">
         <span>{role}</span>
         <span className="text-xs font-normal text-muted-foreground dark:text-muted-foreground normal-case">
@@ -101,7 +103,7 @@ export function PermissionsMatrix() {
   return (
     <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md rounded-xl border border-border/50 dark:border-zinc-700/50 shadow-sm overflow-hidden">
       <div className="p-6 border-b border-border dark:border-zinc-700">
-        <h2 className="font-quicksand text-2xl font-bold text-foreground dark:text-zinc-100">
+        <h2 className="text-2xl font-bold text-foreground dark:text-zinc-100">
           Permissions Matrix
         </h2>
         <p className="text-muted-foreground dark:text-muted-foreground mt-1">
@@ -118,12 +120,20 @@ export function PermissionsMatrix() {
               </th>
               <RoleHeader role="Admin" count="5" colorClass="text-amber-700 dark:text-amber-400" />
               <RoleHeader role="Editor" count="23" colorClass="text-blue-700 dark:text-blue-400" />
-              <RoleHeader role="User" count="1,247" colorClass="text-green-700 dark:text-green-400" />
-              <RoleHeader role="Anonymous" count="Public" colorClass="text-foreground dark:text-muted-foreground" />
+              <RoleHeader
+                role="User"
+                count="1,247"
+                colorClass="text-green-700 dark:text-green-400"
+              />
+              <RoleHeader
+                role="Anonymous"
+                count="Public"
+                colorClass="text-foreground dark:text-muted-foreground"
+              />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200 dark:divide-zinc-700">
-            {PERMISSIONS.map((permission) => (
+            {PERMISSIONS.map(permission => (
               <tr
                 key={permission.name}
                 className="hover:bg-muted/50 dark:hover:bg-zinc-900/50 transition-colors"

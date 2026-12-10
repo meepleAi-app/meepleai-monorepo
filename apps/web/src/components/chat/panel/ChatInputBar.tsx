@@ -93,7 +93,7 @@ export function ChatInputBar({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           rows={1}
-          className="min-h-6 flex-1 resize-none border-none bg-transparent py-2 font-nunito text-[0.9rem] leading-relaxed text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
+          className="min-h-6 flex-1 resize-none border-none bg-transparent py-2 text-[0.9rem] leading-relaxed text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
           data-testid="gamebook-chat-input"
         />
         <div className="flex items-center gap-1">

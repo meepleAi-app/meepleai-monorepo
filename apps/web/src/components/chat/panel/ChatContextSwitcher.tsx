@@ -73,7 +73,7 @@ export function ChatContextSwitcher({
         role="option"
         aria-selected={game.id === gameContext?.id}
         onClick={() => handleSelectGame(game.id)}
-        className="w-full px-4 py-2.5 text-left font-nunito text-[0.82rem] font-semibold text-[var(--text-sec)] transition-colors hover:bg-[var(--bg-card)] hover:text-[var(--text)] aria-selected:text-[hsl(25,95%,38%)]"
+        className="w-full px-4 py-2.5 text-left text-[0.82rem] font-semibold text-[var(--text-sec)] transition-colors hover:bg-[var(--bg-card)] hover:text-[var(--text)] aria-selected:text-[hsl(25,95%,38%)]"
       >
         {game.name}
       </button>
@@ -106,7 +106,7 @@ export function ChatContextSwitcher({
             🎲
           </span>
           <div className="text-left">
-            <div className="font-quicksand text-[0.82rem] font-extrabold leading-none text-[var(--text)]">
+            <div className="text-[0.82rem] font-extrabold leading-none text-[var(--text)]">
               {gameContext.name}
             </div>
             <div className="mt-1 text-[0.66rem] font-semibold text-[var(--text-muted)]">
@@ -122,7 +122,7 @@ export function ChatContextSwitcher({
         <button
           type="button"
           onClick={handlePillClick}
-          className="rounded-full border border-dashed border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 font-nunito text-[0.78rem] font-semibold text-[var(--text-muted)] hover:bg-background hover:shadow-[var(--shadow-warm-sm)]"
+          className="rounded-full border border-dashed border-[var(--border)] bg-[var(--bg-card)] px-4 py-2 text-[0.78rem] font-semibold text-[var(--text-muted)] hover:bg-background hover:shadow-[var(--shadow-warm-sm)]"
         >
           Seleziona gioco
         </button>
@@ -140,7 +140,7 @@ export function ChatContextSwitcher({
               placeholder="Cerca nella tua libreria…"
               autoComplete="off"
               autoFocus
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 font-nunito text-[0.8rem] text-[var(--text)]"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-[0.8rem] text-[var(--text)]"
             />
           </div>
           {availableGames.length > 0 ? (
@@ -148,7 +148,7 @@ export function ChatContextSwitcher({
               {availableGames.map(renderOption)}
             </div>
           ) : (
-            <p className="px-4 py-2 font-nunito text-[0.78rem] text-[var(--text-muted)]">
+            <p className="px-4 py-2 text-[0.78rem] text-[var(--text-muted)]">
               {search.trim()
                 ? `Nessun gioco della tua libreria corrisponde a «${search.trim()}».`
                 : 'La tua libreria è vuota.'}
@@ -162,7 +162,7 @@ export function ChatContextSwitcher({
               setOpen(false);
               onCatalogNavigate?.();
             }}
-            className="block px-4 py-2 font-nunito text-[0.78rem] font-semibold text-[hsl(25,95%,38%)] hover:underline"
+            className="block px-4 py-2 text-[0.78rem] font-semibold text-[hsl(25,95%,38%)] hover:underline"
           >
             Aggiungi dal catalogo
           </Link>

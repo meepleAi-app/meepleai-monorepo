@@ -120,12 +120,12 @@ export function DayDetailDrawer({
             <span className="font-mono text-[9px] font-extrabold uppercase tracking-wider text-entity-event">
               {labels.monthAbbrev}
             </span>
-            <span className="font-display text-xl font-extrabold leading-none tabular-nums text-entity-event">
+            <span className="text-xl font-extrabold leading-none tabular-nums text-entity-event">
               {day}
             </span>
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id={headingId} className="font-display text-base font-extrabold text-foreground">
+            <h2 id={headingId} className="text-base font-extrabold text-foreground">
               {labels.title}
             </h2>
             <p className="font-mono text-xs font-bold text-muted-foreground">{labels.subtitle}</p>
@@ -158,7 +158,7 @@ export function DayDetailDrawer({
             <button
               type="button"
               onClick={onAddOnDay}
-              className="rounded-lg border-2 border-dashed border-border-strong px-3 py-3 font-display text-xs font-extrabold text-muted-foreground"
+              className="rounded-lg border-2 border-dashed border-border-strong px-3 py-3 text-xs font-extrabold text-muted-foreground"
             >
               {labels.addOnDay}
             </button>

@@ -42,7 +42,7 @@ export function QuickStartSuggestions({
     >
       <div className="flex items-center gap-2 mb-4">
         <Sparkles className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-        <h2 className="text-lg font-semibold font-quicksand text-foreground">Quick Start</h2>
+        <h2 className="text-lg font-semibold text-foreground">Quick Start</h2>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -52,7 +52,7 @@ export function QuickStartSuggestions({
             onClick={() => onSelect(s.message, s.promptType)}
             disabled={disabled}
             className={cn(
-              'px-4 py-2 rounded-full text-sm font-nunito transition-all duration-200',
+              'px-4 py-2 rounded-full text-sm transition-all duration-200',
               'border border-border/50',
               disabled
                 ? 'bg-muted text-muted-foreground/50 cursor-not-allowed'

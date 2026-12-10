@@ -77,7 +77,7 @@ export function PerGameRecapRow({
       {/* Info column */}
       <div className="flex min-w-0 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="m-0 font-display text-base font-extrabold tracking-tight text-foreground">
+          <h3 className="m-0 text-base font-extrabold tracking-tight text-foreground">
             {game.title}
           </h3>
           {isCoop ? (
@@ -95,7 +95,7 @@ export function PerGameRecapRow({
         <div className="flex flex-wrap items-center gap-2">
           {isCoop ? (
             <>
-              <span className="inline-flex items-center gap-1.5 rounded-pill border border-entity-toolkit/30 bg-entity-toolkit/15 px-2 py-0.5 font-display text-[11px] font-extrabold text-entity-toolkit">
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-entity-toolkit/30 bg-entity-toolkit/15 px-2 py-0.5 text-[11px] font-extrabold text-entity-toolkit">
                 <span aria-hidden="true">🏆</span>
                 Team coop ha vinto
               </span>
@@ -109,7 +109,7 @@ export function PerGameRecapRow({
             <>
               <span
                 aria-label={`Winner ${game.winner.initials}`}
-                className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 font-display text-[9px] font-extrabold"
+                className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2 text-[9px] font-extrabold"
                 style={{
                   background: `hsl(${game.winner.color}, 60%, 55%)`,
                   color: '#fff',
@@ -118,7 +118,7 @@ export function PerGameRecapRow({
               >
                 {game.winner.initials}
               </span>
-              <span className="font-display text-[12.5px] font-extrabold text-foreground">
+              <span className="text-[12.5px] font-extrabold text-foreground">
                 🏆 {game.winner.name}
               </span>
               <span className="font-mono text-[11px] font-extrabold tabular-nums text-entity-event">
@@ -156,7 +156,7 @@ export function PerGameRecapRow({
             type="button"
             onClick={() => onJumpToSession(sessionId)}
             className={[
-              'shrink-0 rounded-md border border-entity-session/30 bg-entity-session/10 font-display font-extrabold text-entity-session cursor-pointer',
+              'shrink-0 rounded-md border border-entity-session/30 bg-entity-session/10 font-extrabold text-entity-session cursor-pointer',
               mobile ? 'w-full px-3 py-2 text-[12px]' : 'px-3 py-2 text-[12.5px]',
             ].join(' ')}
           >

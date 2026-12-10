@@ -112,7 +112,9 @@ internal class SetPdfVisibilityCommandHandler : ICommandHandler<SetPdfVisibility
         // toolkit suggestion — was built with the old visibility: a PDF made private would keep answering everyone from
         // the cache, a PDF made public would stay missing from what was cached without it. Best effort, as the deletion
         // paths do: the change is saved.
-        if ((pdf.SharedGameId ?? pdf.PrivateGameId) is { } gameId)
+        // Both ids when a PDF has both (#5290-style rows): its answers are cached under the game it is indexed by,
+        // PrivateGameId ?? SharedGameId, and the catalog game's answers may have read it too (review of #5289).
+        foreach (var gameId in new[] { pdf.SharedGameId, pdf.PrivateGameId }.OfType<Guid>().Distinct())
         {
             await InvalidateAnswersSafelyAsync(gameId, cancellationToken).ConfigureAwait(false);
         }

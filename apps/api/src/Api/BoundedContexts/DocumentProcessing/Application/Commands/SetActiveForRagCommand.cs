@@ -9,7 +9,7 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Commands;
 /// <param name="PdfId">The PDF to change.</param>
 /// <param name="IsActive">Whether the searches read it.</param>
 /// <param name="CallerRole">The caller's role, from the session: a public catalog PDF, or an approved contribution, is
-/// taken out of the search only by an editor or above (#5289).</param>
+/// taken out of the search, or put back, only by an editor or above (#5289).</param>
 internal record SetActiveForRagCommand(Guid PdfId, bool IsActive, string? CallerRole) : ICommand<SetActiveForRagResult>;
 
 /// <summary>

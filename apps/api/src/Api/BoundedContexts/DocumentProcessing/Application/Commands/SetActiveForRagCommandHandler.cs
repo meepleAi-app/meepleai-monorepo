@@ -20,9 +20,9 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Commands;
 /// #5289: until then no search read the flag, so this command changed nothing anyone could see. The searches now leave
 /// out a PDF that is not active (<see cref="PdfVisibility.SqlPredicate"/>, <see cref="PdfVisibility.VisiblePdfIds"/>),
 /// and so does every «has a KB» that counts indexes (<see cref="KbIndex"/>). Making it work made it a power: a contributor
-/// is the uploader of their approved contribution, and could take a catalog PDF out of everyone's answers. Only an
-/// editor or above takes a public catalog PDF, or an approved contribution, out
-/// (<see cref="PdfVisibility.MayTakeOutOfTheAnswers"/>).
+/// is the uploader of their approved contribution, and could take a catalog PDF out of everyone's answers, or put back
+/// one the staff took out. Only an editor or above changes a public catalog PDF, or an approved contribution, either way
+/// (<see cref="PdfVisibility.MayChangeWhetherItAnswers"/>).
 /// </remarks>
 internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCommand, SetActiveForRagResult>
 {
@@ -64,12 +64,11 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
             return new SetActiveForRagResult(false, "PDF not found", null);
         }
 
-        if (!command.IsActive
-            && !PdfVisibility.MayTakeOutOfTheAnswers(
+        if (!PdfVisibility.MayChangeWhetherItAnswers(
                 command.CallerRole, pdf.IsPublic, pdf.SharedGameId, pdf.PrivateGameId, pdf.ContributorId))
         {
             throw new AccessDeniedException(
-                "Only an editor or an admin can take a public catalog PDF, or an approved contribution, out of the search");
+                "Only an editor or an admin can take a public catalog PDF, or an approved contribution, out of the search or put it back");
         }
 
         if (pdf.IsActiveForRag == command.IsActive)
@@ -107,7 +106,9 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
                 .ConfigureAwait(false);
         }
 
-        if ((pdf.SharedGameId ?? pdf.PrivateGameId) is { } gameId)
+        // Both ids when a PDF has both: its answers are cached under the game it is indexed by, PrivateGameId ??
+        // SharedGameId, and the catalog game's answers may have read it too.
+        foreach (var gameId in new[] { pdf.SharedGameId, pdf.PrivateGameId }.OfType<Guid>().Distinct())
         {
             await SafelyAsync(gameId, "answers", ct => _answerCache.InvalidateGameAsync(gameId.ToString(), ct), cancellationToken)
                 .ConfigureAwait(false);

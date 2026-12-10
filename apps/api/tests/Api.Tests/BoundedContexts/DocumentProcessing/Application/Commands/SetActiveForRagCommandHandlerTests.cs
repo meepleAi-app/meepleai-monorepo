@@ -19,8 +19,8 @@ namespace Api.Tests.BoundedContexts.DocumentProcessing.Application.Commands;
 /// <summary>
 /// #5289: <c>SetActiveForRagCommand</c> promised that a deactivated PDF leaves the search, and no search read the flag.
 /// Now that every search does, taking a PDF out hides it from every answer: a public catalog PDF, or an approved
-/// contribution, only the staff take out — a contributor is the uploader of their contribution, and the endpoint lets
-/// the uploader in. The change refreshes the catalog flag and what is cached for the game.
+/// contribution, only the staff take out or put back — a contributor is the uploader of their contribution, and the
+/// endpoint lets the uploader in. The change refreshes the catalog flag and what is cached for the game.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "DocumentProcessing")]
@@ -115,15 +115,61 @@ public sealed class SetActiveForRagCommandHandlerTests
     }
 
     [Fact]
-    public async Task PuttingAPdfBack_IsNotRestricted()
+    public async Task TheContributor_MayNotPutBackWhatTheStaffTookOut()
     {
+        // Review of #5289: the guard held one way only, and a contributor undid a takedown.
         var copy = ApprovedContribution();
         copy.SetActiveForRag(false);
 
-        var result = await Handler().Handle(new SetActiveForRagCommand(copy.Id, true, "user"), CancellationToken.None);
+        var act = () => Handler().Handle(new SetActiveForRagCommand(copy.Id, true, "user"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        copy.IsActiveForRag.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task TheContributor_MayNotChangeAContributionTheStaffMadePrivate()
+    {
+        // Not public any more, still the catalog's: the contributor id alone keeps it the staff's.
+        var copy = ApprovedContribution();
+        copy.MakePrivate();
+
+        var act = () => Handler().Handle(new SetActiveForRagCommand(copy.Id, false, "user"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+    }
+
+    [Fact]
+    public async Task TheOwner_MayPutTheirOwnUploadBack()
+    {
+        var pdf = MyOwnUpload();
+        pdf.SetActiveForRag(false);
+
+        var result = await Handler().Handle(new SetActiveForRagCommand(pdf.Id, true, "user"), CancellationToken.None);
 
         result.Success.Should().BeTrue();
-        copy.IsActiveForRag.Should().BeTrue();
+        pdf.IsActiveForRag.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task APdfWithBothGameIds_RefreshesTheAnswersOfBoth()
+    {
+        // Review of #5289: a #5290-style row names the catalog game and a private one. Its vectors are under the private
+        // game, and the catalog game's answers may have read it: both caches go.
+        var catalogGame = Guid.NewGuid();
+        var privateGame = Guid.NewGuid();
+        var pdf = Known(PdfDocument.Reconstitute(
+            Guid.NewGuid(), catalogGame, new Api.BoundedContexts.DocumentProcessing.Domain.ValueObjects.FileName("rules.pdf"),
+            "pdfs/rules.pdf", new Api.BoundedContexts.DocumentProcessing.Domain.ValueObjects.FileSize(1024), Guid.NewGuid(),
+            DateTime.UtcNow, processedAt: null, pageCount: null, processingError: null,
+            Api.BoundedContexts.DocumentProcessing.Domain.ValueObjects.LanguageCode.English,
+            sharedGameId: catalogGame, privateGameId: privateGame));
+
+        await Handler().Handle(new SetActiveForRagCommand(pdf.Id, false, "user"), CancellationToken.None);
+
+        _answerCache.Verify(c => c.InvalidateGameAsync(catalogGame.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        _answerCache.Verify(c => c.InvalidateGameAsync(privateGame.ToString(), It.IsAny<CancellationToken>()), Times.Once);
+        _semanticCache.Verify(c => c.InvalidateGameAsync(privateGame, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

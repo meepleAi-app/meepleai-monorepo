@@ -188,13 +188,13 @@ internal static class PdfVisibility
         contributorId is null || IsStaff(callerRole);
 
     /// <summary>
-    /// #5289: whether <paramref name="callerRole"/> may take a PDF out of the answers (<c>IsActiveForRag</c> false). A
-    /// public PDF of a catalog game answers everyone, and an approved contribution is the catalog's: only an editor or
-    /// above takes them out, as only they make a catalog PDF public or an approved contribution private. The owner of any
-    /// other PDF may — whether the caller may touch the PDF at all is checked by the caller. Putting a PDF back is not
-    /// restricted here.
+    /// #5289: whether <paramref name="callerRole"/> may take a PDF out of the answers, or put it back
+    /// (<c>IsActiveForRag</c>). A public PDF of a catalog game answers everyone, and an approved contribution is the
+    /// catalog's: only an editor or above changes them, both ways — a contributor who could put back what the staff took
+    /// out would undo a takedown (review of #5289). The owner of any other PDF may — whether the caller may touch the PDF
+    /// at all is checked by the caller.
     /// </summary>
-    public static bool MayTakeOutOfTheAnswers(
+    public static bool MayChangeWhetherItAnswers(
         string? callerRole, bool isPublic, Guid? sharedGameId, Guid? privateGameId, Guid? contributorId) =>
         IsStaff(callerRole)
         || (contributorId is null && !(isPublic && IsOnCatalogGame(sharedGameId, privateGameId)));

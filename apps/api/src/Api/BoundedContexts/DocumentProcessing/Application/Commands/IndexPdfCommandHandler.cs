@@ -158,7 +158,9 @@ internal class IndexPdfCommandHandler : ICommandHandler<IndexPdfCommand, Indexin
             // Mark processing complete
             pdf.ProcessingState = nameof(PdfProcessingState.Ready);
             pdf.ProcessedAt = _timeProvider.GetUtcNow().UtcDateTime;
-            pdf.IsActiveForRag = true; // Auto-enable after successful indexing so vectors are searchable
+            // #5289: indexing no longer forces IsActiveForRag on. Every PDF is born active, and a reindex used to put back
+            // in the answers a PDF an admin or its owner had taken out (the review of #5289) — past the guard of
+            // SetActiveForRagCommandHandler.
             // Issue #3269 (SP3): stamp the current indexer version so `IndexerVersion == null`
             // means only true pre-versioning legacy (bulk re-index selector correctness).
             // Null-coalescing preserves an explicit version already stamped by a reindex reset.

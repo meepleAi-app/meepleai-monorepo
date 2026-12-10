@@ -289,6 +289,122 @@
   color-scheme: dark;
 }
 
+/* ─── TINTE DEL GIOCO (#5305, tappa 1 di #5297) ───
+ * Otto tinte fisse; il server sceglie quella del gioco e il client riceve solo il nome, che
+ * <GameTintScope> mette in `data-tint`. Valori della spec 2026-12-09 (§ «Le otto tinte»), unica
+ * fonte: li rileggono `game-tints-contrast.test.ts` e il test C# `GameTintCssMirrorTests`.
+ * Fuori dai blocchi dei temi: la fascia del gioco resta nella sua tinta anche in tema scuro.
+ *   --tint-bg / --tint-fg            fondo e testo della fascia
+ *   --tint-cta-*                     pulsante primario («Gioca adesso») e la sua ombra in basso
+ *   --tint-alt-*                     pulsante secondario («Chiedi alle regole»): bordo dove il fondo
+ *                                    non si distingue dalla fascia (Sabbia)
+ *   --tint-ring / --tint-chip-bg     bordo della copertina, fondo del chip di stato
+ */
+[data-tint="Bosco"] {
+  --tint-bg: #2f5a3f;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #2f5a3f;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Notte"] {
+  --tint-bg: #1f3a5f;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #1f3a5f;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Petrolio"] {
+  --tint-bg: #0f5e63;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #0f5e63;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Bordeaux"] {
+  --tint-bg: #6b1f2f;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #6b1f2f;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Viola"] {
+  --tint-bg: #4b2a6b;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #4b2a6b;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Terracotta"] {
+  --tint-bg: #9a3f1c;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #9a3f1c;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Grafite"] {
+  --tint-bg: #33363b;
+  --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f;
+  --tint-cta-fg: #2b2b2b;
+  --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #33363b;
+  --tint-alt-border: transparent;
+  --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6);
+  --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Sabbia"] {
+  --tint-bg: #ecdfc6;
+  --tint-fg: #2b211b;
+  --tint-cta-bg: #2b211b;
+  --tint-cta-fg: #ffffff;
+  --tint-cta-shadow: #0f0b08;
+  --tint-alt-bg: #ffffff;
+  --tint-alt-fg: #2b211b;
+  --tint-alt-border: #2b211b;
+  --tint-alt-shadow: rgba(43, 33, 27, 0.25);
+  --tint-ring: rgba(43, 33, 27, 0.25);
+  --tint-chip-bg: rgba(43, 33, 27, 0.08);
+}
+
 /* ─── Entity utility classes (mockup) ─── */
 .e-game    { --e: var(--c-game); }
 .e-player  { --e: var(--c-player); }

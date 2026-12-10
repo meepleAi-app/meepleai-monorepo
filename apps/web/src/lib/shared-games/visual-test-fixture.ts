@@ -131,6 +131,9 @@ const FIXTURE_DETAIL: SharedGameDetail = {
   coverLicense: null,
   coverAttribution: null,
   coverSourceUrl: null,
+  // #5305: la tinta del gioco, solo il nome.
+  tint: 'Bosco',
+  tintIsOverridden: false,
 };
 
 const FIXTURE_CONTRIBUTORS: readonly TopContributor[] = [

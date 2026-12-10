@@ -119,7 +119,7 @@ function TopTablesTable({ tables }: { tables: TableSize[] }) {
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           )}
           <Table2 className="h-4 w-4 text-blue-600" />
-          <span className="font-quicksand font-semibold text-sm">Top Tables</span>
+          <span className="font-semibold text-sm">Top Tables</span>
           <span className="text-xs text-muted-foreground">({tables.length})</span>
         </div>
       </button>
@@ -247,7 +247,7 @@ export function DbStatsPanel() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Database className="h-5 w-5 text-blue-600" />
-          <h3 className="font-quicksand font-semibold text-base">Database Overview</h3>
+          <h3 className="font-semibold text-base">Database Overview</h3>
         </div>
         <div className="flex items-center gap-2">
           {vacuumConfirm ? (

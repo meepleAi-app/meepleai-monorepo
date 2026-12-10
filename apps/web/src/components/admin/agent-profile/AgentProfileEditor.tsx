@@ -176,9 +176,7 @@ export function AgentProfileEditor() {
   return (
     <div className="space-y-6 text-foreground">
       <div>
-        <h1 className="font-quicksand text-xl font-semibold tracking-tight text-foreground">
-          Agent profile
-        </h1>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">Agent profile</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           The system agent that answers users. Edit a draft, compare it with the published version,
           publish it. Every answer records the version it used.

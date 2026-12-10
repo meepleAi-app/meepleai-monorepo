@@ -83,7 +83,7 @@ export function SerataResumeButton({
         onClick={handleClick}
         disabled={resume.isPending}
         data-testid="serata-resume-button"
-        className="inline-flex items-center justify-center gap-2 self-start rounded-md bg-entity-event px-4 py-2 font-display text-sm font-semibold text-white shadow-sm transition hover:bg-entity-event/90 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex items-center justify-center gap-2 self-start rounded-md bg-entity-event px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-entity-event/90 disabled:cursor-not-allowed disabled:opacity-60"
       >
         {resume.isPending ? 'Avvio…' : '▶ Riprendi la serata'}
       </button>

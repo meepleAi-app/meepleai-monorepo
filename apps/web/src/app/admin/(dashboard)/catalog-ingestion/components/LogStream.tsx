@@ -23,7 +23,7 @@ export function LogStream({ runId, onClose }: LogStreamProps) {
     >
       <header className="flex items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
         <div>
-          <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">Run logs</h3>
+          <h3 className="text-[13px] font-extrabold text-foreground">Run logs</h3>
           <p className="font-mono text-[10px] text-muted-foreground">{runId}</p>
         </div>
         <Button

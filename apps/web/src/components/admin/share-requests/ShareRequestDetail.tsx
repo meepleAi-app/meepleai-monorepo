@@ -55,7 +55,7 @@ function GameCard({ title, game }: { title: string; game: GameDetailsDto }): JSX
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="font-quicksand text-base">{title}</CardTitle>
+        <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex items-start gap-4">
@@ -106,7 +106,7 @@ function CoverComparison({ change }: { change: CoverChangeDto }): JSX.Element {
   return (
     <Card data-testid="cover-comparison">
       <CardHeader>
-        <CardTitle className="font-quicksand text-base">Copertina</CardTitle>
+        <CardTitle className="text-base">Copertina</CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-4 text-sm">
         <figure className="space-y-2">
@@ -179,9 +179,7 @@ export function ShareRequestDetail({ id }: { id: string }): JSX.Element {
     <div className="space-y-6 text-foreground">
       {back}
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight">
-          {request.sourceGame.title}
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight">{request.sourceGame.title}</h1>
         <ShareRequestStatusBadge status={request.status} />
       </div>
       <p className="text-sm text-muted-foreground">
@@ -196,7 +194,7 @@ export function ShareRequestDetail({ id }: { id: string }): JSX.Element {
           {target && (
             <Card>
               <CardHeader>
-                <CardTitle className="font-quicksand text-base">Gioco nel catalogo</CardTitle>
+                <CardTitle className="text-base">Gioco nel catalogo</CardTitle>
               </CardHeader>
               <CardContent className="text-sm">
                 <Link
@@ -216,7 +214,7 @@ export function ShareRequestDetail({ id }: { id: string }): JSX.Element {
 
           <Card>
             <CardHeader>
-              <CardTitle className="font-quicksand text-base">Note del contributore</CardTitle>
+              <CardTitle className="text-base">Note del contributore</CardTitle>
             </CardHeader>
             <CardContent className="whitespace-pre-line text-sm">
               {request.userNotes?.trim() || (
@@ -227,7 +225,7 @@ export function ShareRequestDetail({ id }: { id: string }): JSX.Element {
 
           <Card>
             <CardHeader>
-              <CardTitle className="font-quicksand text-base">Documenti</CardTitle>
+              <CardTitle className="text-base">Documenti</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
               {request.attachedDocuments.length === 0 ? (
@@ -252,7 +250,7 @@ export function ShareRequestDetail({ id }: { id: string }): JSX.Element {
 
           <Card>
             <CardHeader>
-              <CardTitle className="font-quicksand text-base">Contributore</CardTitle>
+              <CardTitle className="text-base">Contributore</CardTitle>
             </CardHeader>
             <CardContent className="space-y-1 text-sm">
               <p className="font-medium">{request.contributor.userName}</p>

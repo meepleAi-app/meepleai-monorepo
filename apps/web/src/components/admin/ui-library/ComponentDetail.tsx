@@ -62,9 +62,7 @@ function InteractivePreview({ storyId }: InteractivePreviewProps) {
   if (!story) {
     return (
       <div className="rounded-xl border border-dashed border-border/50 p-8 text-center">
-        <p className="font-nunito text-sm text-muted-foreground">
-          Story not found for this component.
-        </p>
+        <p className="text-sm text-muted-foreground">Story not found for this component.</p>
       </div>
     );
   }
@@ -130,7 +128,7 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
         {/* Back link */}
         <Link
           href="/admin/ui-library"
-          className="inline-flex items-center gap-1.5 font-nunito text-sm text-muted-foreground transition-colors hover:text-foreground"
+          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           aria-label="Back to UI Library"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -140,8 +138,8 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
         {/* Title row */}
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="font-quicksand text-2xl font-bold text-foreground">{entry.name}</h1>
-            <p className="font-nunito text-base text-muted-foreground">{entry.description}</p>
+            <h1 className="text-2xl font-bold text-foreground">{entry.name}</h1>
+            <p className="text-base text-muted-foreground">{entry.description}</p>
           </div>
 
           {/* Tier indicator */}
@@ -151,7 +149,7 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
               aria-label="Interactive"
             >
               <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="font-nunito text-xs font-semibold">Interactive</span>
+              <span className="text-xs font-semibold">Interactive</span>
             </div>
           ) : (
             <div
@@ -159,27 +157,23 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
               aria-label="Static"
             >
               <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="font-nunito text-xs font-semibold">Static</span>
+              <span className="text-xs font-semibold">Static</span>
             </div>
           )}
         </div>
 
         {/* Meta badges */}
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline" className="font-nunito text-xs">
+          <Badge variant="outline" className="text-xs">
             {entry.category}
           </Badge>
           {entry.areas.map(area => (
-            <Badge key={area} variant="secondary" className="font-nunito text-xs capitalize">
+            <Badge key={area} variant="secondary" className="text-xs capitalize">
               {area}
             </Badge>
           ))}
           {entry.tags?.map(tag => (
-            <Badge
-              key={tag}
-              variant="outline"
-              className="font-nunito text-xs text-muted-foreground"
-            >
+            <Badge key={tag} variant="outline" className="text-xs text-muted-foreground">
               {tag}
             </Badge>
           ))}
@@ -188,7 +182,7 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
 
       {/* Import path */}
       <div className="rounded-lg border border-border/60 bg-muted/30 px-4 py-3">
-        <p className="font-quicksand text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
           Import Path
         </p>
         <code className="font-mono text-sm text-foreground" data-testid="import-path">
@@ -198,7 +192,7 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
 
       {/* Preview section */}
       <div className="space-y-3">
-        <h2 className="font-quicksand text-lg font-semibold text-foreground">Preview</h2>
+        <h2 className="text-lg font-semibold text-foreground">Preview</h2>
         {hasStory ? (
           <Suspense fallback={<Skeleton className="h-80 w-full rounded-xl" />}>
             <InteractivePreview storyId={entry.id} />
@@ -213,15 +207,13 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
       {/* Compositions links */}
       {entry.compositions && entry.compositions.length > 0 && (
         <div className="space-y-3">
-          <h2 className="font-quicksand text-lg font-semibold text-foreground">
-            Used in Compositions
-          </h2>
+          <h2 className="text-lg font-semibold text-foreground">Used in Compositions</h2>
           <div className="flex flex-wrap gap-2">
             {entry.compositions.map(comp => (
               <Link
                 key={comp}
                 href={`/admin/ui-library/compositions#${comp}`}
-                className="inline-flex items-center rounded-lg border border-border/60 bg-background px-3 py-1.5 font-nunito text-sm text-muted-foreground transition-colors hover:border-amber-200 hover:bg-amber-50 hover:text-amber-900 dark:hover:bg-amber-950/20 dark:hover:text-amber-300"
+                className="inline-flex items-center rounded-lg border border-border/60 bg-background px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:border-amber-200 hover:bg-amber-50 hover:text-amber-900 dark:hover:bg-amber-950/20 dark:hover:text-amber-300"
               >
                 {comp}
               </Link>
@@ -232,7 +224,7 @@ export function ComponentDetail({ entry }: ComponentDetailProps) {
 
       {/* Props table */}
       <div className="space-y-3">
-        <h2 className="font-quicksand text-lg font-semibold text-foreground">Props</h2>
+        <h2 className="text-lg font-semibold text-foreground">Props</h2>
         <PropsTable mockProps={entry.mockProps} mockVariants={entry.mockVariants} />
       </div>
     </div>

@@ -42,15 +42,13 @@ export function ErrorBanner({ labels, onRetry }: ErrorBannerProps): JSX.Element 
       >
         ⚠
       </div>
-      <h3 className="mb-1 font-quicksand text-base font-extrabold text-foreground">
-        {labels.title}
-      </h3>
+      <h3 className="mb-1 text-base font-extrabold text-foreground">{labels.title}</h3>
       <p className="mb-4 max-w-[360px] text-[12.5px] text-muted-foreground">{labels.message}</p>
       {onRetry && (
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-[10px] px-4 py-2 font-quicksand text-xs font-extrabold text-[#fff]"
+          className="rounded-[10px] px-4 py-2 text-xs font-extrabold text-[#fff]"
           style={{ background: 'hsl(var(--c-danger))' }}
         >
           ↻ {labels.retry}

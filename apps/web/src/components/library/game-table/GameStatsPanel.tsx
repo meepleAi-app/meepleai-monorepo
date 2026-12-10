@@ -58,8 +58,8 @@ interface StatCardProps {
 function StatCard({ label, value, testId }: StatCardProps): React.ReactNode {
   return (
     <div className={STAT_CARD} data-testid={testId}>
-      <p className="text-xs text-[#8b949e] uppercase tracking-wider font-nunito mb-1">{label}</p>
-      <p className="text-2xl font-bold text-[#e6edf3] font-quicksand">{value}</p>
+      <p className="text-xs text-[#8b949e] uppercase tracking-wider mb-1">{label}</p>
+      <p className="text-2xl font-bold text-[#e6edf3]">{value}</p>
     </div>
   );
 }
@@ -116,7 +116,7 @@ function EmptyState(): React.ReactNode {
       data-testid="empty-state"
     >
       <BarChart2 className="h-10 w-10 text-[#30363d] mb-3" aria-hidden="true" />
-      <p className="text-sm text-[#8b949e] font-nunito">Nessuna partita registrata</p>
+      <p className="text-sm text-[#8b949e]">Nessuna partita registrata</p>
     </div>
   );
 }
@@ -155,9 +155,7 @@ export function GameStatsPanel({ gameId }: GameStatsPanelProps): React.ReactNode
       {/* Session history list */}
       {sessions.length > 0 && (
         <div className="space-y-2" data-testid="session-history">
-          <h3 className="text-xs text-[#8b949e] uppercase tracking-wider font-nunito">
-            Sessioni recenti
-          </h3>
+          <h3 className="text-xs text-[#8b949e] uppercase tracking-wider">Sessioni recenti</h3>
           {sessions.map(session => (
             <div
               key={session.id}
@@ -165,9 +163,7 @@ export function GameStatsPanel({ gameId }: GameStatsPanelProps): React.ReactNode
               data-testid={`session-row-${session.id}`}
             >
               <div className="flex flex-col gap-0.5">
-                <span className="text-sm text-[#e6edf3] font-nunito">
-                  {formatPlayedAt(session.playedAt)}
-                </span>
+                <span className="text-sm text-[#e6edf3]">{formatPlayedAt(session.playedAt)}</span>
                 {session.players && (
                   <span className="text-xs text-[#8b949e]">{session.players} giocatori</span>
                 )}

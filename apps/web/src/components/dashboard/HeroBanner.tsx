@@ -55,14 +55,12 @@ export function HeroBanner({
           {badge.text}
         </span>
       )}
-      <h2 className="font-quicksand font-bold text-base sm:text-lg text-foreground pr-20">
-        {title}
-      </h2>
+      <h2 className="font-bold text-base sm:text-lg text-foreground pr-20">{title}</h2>
       <p className="text-xs sm:text-sm text-muted-foreground mt-1">{subtitle}</p>
       {cta && (
         <Link
           href={cta.href}
-          className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold font-quicksand hover:bg-primary/90 transition-colors"
+          className="inline-flex items-center gap-1.5 mt-3 px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-bold hover:bg-primary/90 transition-colors"
         >
           {cta.icon}
           {cta.label}

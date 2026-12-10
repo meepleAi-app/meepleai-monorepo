@@ -31,7 +31,7 @@ function GateCard({
       <div className={`border-b border-border/40 px-4 py-3 ${color}`}>
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4" />
-          <span className="font-quicksand text-sm font-semibold">{title}</span>
+          <span className="text-sm font-semibold">{title}</span>
           <Badge
             variant="outline"
             className={`ml-auto text-[10px] ${granted ? 'border-green-400 text-green-700 dark:text-green-400' : 'border-red-400 text-red-700 dark:text-red-400'}`}
@@ -41,21 +41,19 @@ function GateCard({
         </div>
       </div>
       <div className="space-y-2 p-4">
-        <p className="font-nunito text-xs text-muted-foreground">{description}</p>
+        <p className="text-xs text-muted-foreground">{description}</p>
         <div className="rounded bg-muted/40 px-3 py-2">
           <code className="font-mono text-xs text-foreground">{component}</code>
         </div>
         {!granted && (
           <div className="rounded border border-amber-200 bg-amber-50/50 px-3 py-2 dark:bg-amber-950/20">
-            <p className="font-nunito text-xs text-amber-800 dark:text-amber-300">
-              Fallback: {fallback}
-            </p>
+            <p className="text-xs text-amber-800 dark:text-amber-300">Fallback: {fallback}</p>
           </div>
         )}
         <div
           className={`rounded border p-3 ${granted ? 'border-green-200 bg-green-50/50 dark:bg-green-950/20' : 'border-muted bg-muted/20'}`}
         >
-          <p className="font-nunito text-xs font-medium">
+          <p className="text-xs font-medium">
             {granted ? '✓ Children rendered' : '— Children hidden, fallback shown'}
           </p>
         </div>
@@ -68,8 +66,8 @@ export default function GateSystemScene() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Gate Components</h3>
-        <p className="mt-1 font-nunito text-sm text-muted-foreground">
+        <h3 className="text-base font-semibold text-foreground">Gate Components</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
           Conditional rendering gates. Each gate checks a specific access criterion and renders
           children or a fallback accordingly.
         </p>
@@ -77,7 +75,7 @@ export default function GateSystemScene() {
 
       {/* TierBadge — fully renderable */}
       <div className="space-y-3">
-        <h4 className="font-quicksand text-sm font-semibold text-foreground">TierBadge</h4>
+        <h4 className="text-sm font-semibold text-foreground">TierBadge</h4>
         <div className="flex flex-wrap gap-2">
           <TierBadge tier="free" />
           <TierBadge tier="normal" />

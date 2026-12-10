@@ -54,7 +54,7 @@ export function DiscoverHero({
             <span>🔍</span>Hub · {pathLabel}
           </span>
           <h1
-            className="font-bold font-[Quicksand] text-2xl sm:text-3xl tracking-tight text-foreground"
+            className="font-bold text-2xl sm:text-3xl tracking-tight text-foreground"
             style={{ lineHeight: 1.1 }}
           >
             {title}

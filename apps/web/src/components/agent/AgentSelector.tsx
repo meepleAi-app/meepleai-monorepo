@@ -95,11 +95,11 @@ export function AgentSelector({ value, onChange, className, disabled }: AgentSel
 
   return (
     <div className={cn('flex items-center gap-3', className)}>
-      <span id={labelId} className="text-sm text-muted-foreground font-nunito">
+      <span id={labelId} className="text-sm text-muted-foreground">
         Tipo di risposta:
       </span>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger aria-labelledby={labelId} className="w-[280px] font-nunito">
+        <SelectTrigger aria-labelledby={labelId} className="w-[280px]">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -129,7 +129,7 @@ export function AgentSelector({ value, onChange, className, disabled }: AgentSel
 
       {/* Current intent badge */}
       {value !== 'auto' && (
-        <Badge variant="outline" className="gap-1 font-nunito">
+        <Badge variant="outline" className="gap-1">
           <Sparkles className="h-3 w-3" />
           {AGENTS[value].name}
         </Badge>

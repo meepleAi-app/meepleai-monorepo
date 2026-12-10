@@ -98,7 +98,7 @@ export function KpiGrid({
             </div>
             <div
               data-slot={k.slot}
-              className="mt-0.5 font-display text-lg font-extrabold tabular-nums leading-tight text-foreground sm:text-xl"
+              className="mt-0.5 text-lg font-extrabold tabular-nums leading-tight text-foreground sm:text-xl"
             >
               {k.value}
             </div>

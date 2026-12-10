@@ -131,11 +131,8 @@ export function ScoringBreakdownTable({
                     className={clsx(
                       'px-3 py-2.5 text-right tabular-nums',
                       isWinner
-                        ? clsx(
-                            'font-display text-base font-extrabold',
-                            entityTextHslClass('toolkit')
-                          )
-                        : 'font-display text-base font-extrabold text-foreground'
+                        ? clsx('text-base font-extrabold', entityTextHslClass('toolkit'))
+                        : 'text-base font-extrabold text-foreground'
                     )}
                   >
                     {p.totalScore}

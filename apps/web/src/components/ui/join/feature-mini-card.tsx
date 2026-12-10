@@ -50,9 +50,7 @@ export function FeatureMiniCard({
       >
         {emoji}
       </div>
-      <div className="font-display text-[13px] font-bold leading-tight text-foreground">
-        {title}
-      </div>
+      <div className="text-[13px] font-bold leading-tight text-foreground">{title}</div>
       <div className="text-[11px] leading-[1.5] text-[var(--text-sec)]">{description}</div>
       <div
         style={{

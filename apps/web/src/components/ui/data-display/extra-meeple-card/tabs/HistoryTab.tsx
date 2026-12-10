@@ -8,13 +8,7 @@
 
 import React from 'react';
 
-import {
-  Camera,
-  ChevronRight,
-  Clock,
-  History,
-  Zap,
-} from 'lucide-react';
+import { Camera, ChevronRight, Clock, History, Zap } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
@@ -45,16 +39,12 @@ function SnapshotCard({ snapshot }: { snapshot: SnapshotInfo }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="text-xs font-bold text-foreground font-nunito">
-            #{snapshot.snapshotNumber}
-          </span>
+          <span className="text-xs font-bold text-foreground">#{snapshot.snapshotNumber}</span>
           {snapshot.turnNumber != null && (
             <span className="text-[10px] text-muted-foreground">Turn {snapshot.turnNumber}</span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground font-nunito line-clamp-1">
-          {snapshot.description}
-        </p>
+        <p className="text-xs text-muted-foreground line-clamp-1">{snapshot.description}</p>
       </div>
       <span className="text-[10px] text-muted-foreground tabular-nums flex-shrink-0">
         {formattedTime}
@@ -87,9 +77,7 @@ function TimelineItem({ event }: { event: SessionTimelineEvent }) {
         <div className={cn('h-2 w-2 rounded-full flex-shrink-0', style.dot)} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className={cn('text-xs font-medium font-nunito', style.text)}>
-          {event.label}
-        </p>
+        <p className={cn('text-xs font-medium', style.text)}>{event.label}</p>
       </div>
       <span className="text-[10px] text-muted-foreground tabular-nums flex-shrink-0">
         {formattedTime}
@@ -111,7 +99,7 @@ export function HistoryTab({ data }: HistoryTabProps) {
     return (
       <div className="flex h-48 flex-col items-center justify-center gap-2 text-muted-foreground">
         <History className="h-8 w-8 opacity-30" />
-        <span className="font-nunito text-sm">No history yet</span>
+        <span className="text-sm">No history yet</span>
       </div>
     );
   }
@@ -123,12 +111,12 @@ export function HistoryTab({ data }: HistoryTabProps) {
         <div>
           <div className="mb-2 flex items-center gap-1.5">
             <Camera className="h-3.5 w-3.5 text-indigo-500" />
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground font-nunito">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Snapshots ({data.snapshots.length})
             </h3>
           </div>
           <div className="space-y-1.5">
-            {data.snapshots.map((snapshot) => (
+            {data.snapshots.map(snapshot => (
               <SnapshotCard key={snapshot.id} snapshot={snapshot} />
             ))}
           </div>
@@ -140,12 +128,12 @@ export function HistoryTab({ data }: HistoryTabProps) {
         <div className={data.snapshots.length > 0 ? 'border-t border-border pt-3' : ''}>
           <div className="mb-2 flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-indigo-500" />
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground font-nunito">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Timeline ({data.timeline.length})
             </h3>
           </div>
           <div className="divide-y divide-slate-50">
-            {data.timeline.map((event) => (
+            {data.timeline.map(event => (
               <TimelineItem key={event.id} event={event} />
             ))}
           </div>
@@ -154,7 +142,7 @@ export function HistoryTab({ data }: HistoryTabProps) {
 
       {/* Summary */}
       {data.totalTurns != null && (
-        <div className="rounded-lg bg-indigo-50/40 px-3 py-2 text-xs text-indigo-600 font-nunito">
+        <div className="rounded-lg bg-indigo-50/40 px-3 py-2 text-xs text-indigo-600">
           Total turns: {data.totalTurns}
         </div>
       )}

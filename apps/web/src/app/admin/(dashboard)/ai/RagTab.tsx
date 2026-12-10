@@ -8,9 +8,7 @@ export function RagTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          RAG Pipeline
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">RAG Pipeline</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Retrieval-Augmented Generation pipeline configuration and monitoring.
         </p>

@@ -11,7 +11,7 @@
  * - Hover: translateY(-3px), shadow 0 8px 20px rgba(139, 90, 60, 0.12)
  * - Border hover: #d2691e (MeepleAI orange)
  * - Icon background: #fef3e2
- * - Value font: 'Quicksand' bold
+ * - Value font: Nunito bold
  * - Trend colors: positive #16a34a, negative #dc2626, neutral #999
  *
  * @example
@@ -160,7 +160,7 @@ export const StatCard = React.memo(function StatCard({
               {label}
             </div>
             <div
-              className="font-['Quicksand',sans-serif] text-5xl font-bold text-[#2d2d2d] leading-none mb-3"
+              className="text-5xl font-bold text-[#2d2d2d] leading-none mb-3"
               data-testid="stat-card-value"
             >
               {value}

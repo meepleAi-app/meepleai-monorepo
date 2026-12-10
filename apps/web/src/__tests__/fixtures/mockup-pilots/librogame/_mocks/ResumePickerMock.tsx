@@ -95,7 +95,7 @@ export function ResumePickerStaleMock({
           ⚠️ Inattiva da {daysSinceLastSession} giorni
         </span>
 
-        <h2 id="stale-heading" className="mb-2 font-quicksand text-xl font-bold text-foreground">
+        <h2 id="stale-heading" className="mb-2 text-xl font-bold text-foreground">
           {campaignName}
         </h2>
 
@@ -124,21 +124,21 @@ export function ResumePickerStaleMock({
           <button
             type="button"
             onClick={onResume}
-            className="w-full rounded-md bg-[hsl(var(--c-session))] py-3 font-quicksand font-bold text-white"
+            className="w-full rounded-md bg-[hsl(var(--c-session))] py-3 font-bold text-white"
           >
             ▶ Riprendi comunque
           </button>
           <button
             type="button"
             onClick={onArchiveAndNew}
-            className="w-full rounded-md border border-border bg-card py-3 font-quicksand font-semibold text-foreground"
+            className="w-full rounded-md border border-border bg-card py-3 font-semibold text-foreground"
           >
             📦 Archivia + Nuova campagna
           </button>
           <button
             type="button"
             onClick={onNewOnly}
-            className="w-full rounded-md border border-border bg-card py-3 font-quicksand font-semibold text-foreground"
+            className="w-full rounded-md border border-border bg-card py-3 font-semibold text-foreground"
           >
             ✨ Solo nuova (mantieni archivio)
           </button>
@@ -220,10 +220,7 @@ export function ResumePickerTutorialMock({
             </span>
           </div>
 
-          <h2
-            id="tutorial-hero-heading"
-            className="mb-2 font-quicksand text-xl font-bold text-foreground"
-          >
+          <h2 id="tutorial-hero-heading" className="mb-2 text-xl font-bold text-foreground">
             {campaignName}
           </h2>
 
@@ -239,9 +236,7 @@ export function ResumePickerTutorialMock({
               {lastLocation}
             </span>
             <div>
-              <div className="font-quicksand font-semibold text-foreground">
-                Ultimo paragrafo letto
-              </div>
+              <div className="font-semibold text-foreground">Ultimo paragrafo letto</div>
               <div className="mt-0.5 text-xs text-muted-foreground">{chapterLabel}</div>
             </div>
           </div>
@@ -268,7 +263,7 @@ export function ResumePickerTutorialMock({
               type="button"
               onClick={onResume}
               aria-describedby="tutorial-hero-heading"
-              className="flex-[2] rounded-md bg-[hsl(var(--c-session))] py-3 font-quicksand font-bold text-white"
+              className="flex-[2] rounded-md bg-[hsl(var(--c-session))] py-3 font-bold text-white"
             >
               ▶ Riprendi
             </button>
@@ -276,7 +271,7 @@ export function ResumePickerTutorialMock({
               type="button"
               onClick={onTutorial}
               aria-label="Apri tutorial Quick Start"
-              className="flex-1 rounded-md border border-[hsl(var(--c-kb)/0.4)] bg-card py-3 font-quicksand font-semibold text-[hsl(var(--c-kb))]"
+              className="flex-1 rounded-md border border-[hsl(var(--c-kb)/0.4)] bg-card py-3 font-semibold text-[hsl(var(--c-kb))]"
             >
               📚 Tutorial
             </button>
@@ -284,7 +279,7 @@ export function ResumePickerTutorialMock({
               type="button"
               onClick={onOptions}
               aria-label="Altre opzioni"
-              className="flex-1 rounded-md border border-border bg-card py-3 font-quicksand font-semibold text-foreground"
+              className="flex-1 rounded-md border border-border bg-card py-3 font-semibold text-foreground"
             >
               ⋯ Opzioni
             </button>
@@ -305,7 +300,7 @@ export function ResumePickerTutorialMock({
           <button
             type="button"
             onClick={onNewCampaign}
-            className="rounded px-2 py-1 font-quicksand text-sm font-semibold text-[hsl(var(--c-game))]"
+            className="rounded px-2 py-1 text-sm font-semibold text-[hsl(var(--c-game))]"
           >
             Nuova campagna
           </button>

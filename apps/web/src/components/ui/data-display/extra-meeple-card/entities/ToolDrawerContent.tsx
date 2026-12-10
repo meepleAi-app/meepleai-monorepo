@@ -132,7 +132,7 @@ export function ToolDrawerContent({ entityId }: ToolDrawerContentProps) {
             <div className="space-y-3">
               {/* Tool type badge */}
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-100 px-2.5 py-1 font-nunito text-xs font-bold text-cyan-700">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-100 px-2.5 py-1 text-xs font-bold text-cyan-700">
                   <typeConfig.Icon className="h-3.5 w-3.5" />
                   {typeConfig.label}
                 </span>
@@ -141,19 +141,15 @@ export function ToolDrawerContent({ entityId }: ToolDrawerContentProps) {
               {/* Toolkit link row */}
               {data.toolkitName && (
                 <div className="rounded-lg bg-cyan-50/50 border border-cyan-200/40 p-3">
-                  <p className="font-nunito text-[10px] text-cyan-600 uppercase tracking-wider">
-                    Toolkit
-                  </p>
-                  <p className="font-quicksand text-sm font-bold text-cyan-800">
-                    {data.toolkitName}
-                  </p>
+                  <p className="text-[10px] text-cyan-600 uppercase tracking-wider">Toolkit</p>
+                  <p className="text-sm font-bold text-cyan-800">{data.toolkitName}</p>
                 </div>
               )}
 
               {/* Config entries */}
               {Object.entries(data.config).length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider">
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
                     Configurazione
                   </p>
                   {Object.entries(data.config).map(([key, value]) => (
@@ -161,10 +157,8 @@ export function ToolDrawerContent({ entityId }: ToolDrawerContentProps) {
                       key={key}
                       className="flex items-center justify-between rounded-lg bg-card/50 border border-border/40 px-3 py-2"
                     >
-                      <span className="font-nunito text-xs text-muted-foreground">{key}</span>
-                      <span className="font-quicksand text-xs font-semibold text-foreground">
-                        {String(value)}
-                      </span>
+                      <span className="text-xs text-muted-foreground">{key}</span>
+                      <span className="text-xs font-semibold text-foreground">{String(value)}</span>
                     </div>
                   ))}
                 </div>
@@ -178,12 +172,12 @@ export function ToolDrawerContent({ entityId }: ToolDrawerContentProps) {
               <typeConfig.Icon className="h-8 w-8 text-cyan-500" aria-hidden="true" />
               {data.previewDescription ? (
                 <div className="w-full rounded-lg bg-cyan-50/50 border border-cyan-200/40 p-4">
-                  <p className="font-nunito text-sm text-foreground leading-relaxed text-center">
+                  <p className="text-sm text-foreground leading-relaxed text-center">
                     {data.previewDescription}
                   </p>
                 </div>
               ) : (
-                <p className="font-nunito text-xs text-muted-foreground text-center">
+                <p className="text-xs text-muted-foreground text-center">
                   Anteprima non disponibile
                 </p>
               )}

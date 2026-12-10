@@ -170,7 +170,7 @@ export function ProssimiSection({
         <Link
           href={NEW_HREF}
           data-testid="prossimi-cta-new"
-          className="ml-1 inline-flex items-center rounded-md bg-[hsl(var(--c-event))] px-2.5 py-1 font-quicksand text-[11px] font-extrabold text-[#fff]"
+          className="ml-1 inline-flex items-center rounded-md bg-[hsl(var(--c-event))] px-2.5 py-1 text-[11px] font-extrabold text-[#fff]"
         >
           + Nuova
         </Link>
@@ -223,7 +223,7 @@ export function ProssimiSection({
                     )}
                   </div>
                 </header>
-                <h3 className="line-clamp-2 font-quicksand text-[13px] font-extrabold text-foreground">
+                <h3 className="line-clamp-2 text-[13px] font-extrabold text-foreground">
                   {gn.title}
                 </h3>
                 <p className="font-mono text-[10px] font-semibold text-muted-foreground">
@@ -240,7 +240,7 @@ export function ProssimiSection({
                     type="button"
                     onClick={() => onRsvp(gn.id, 'Accepted')}
                     disabled={rsvpDisabled}
-                    className="rounded-md bg-entity-toolkit px-2.5 py-1 font-quicksand text-[11px] font-extrabold text-[#fff] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md bg-entity-toolkit px-2.5 py-1 text-[11px] font-extrabold text-[#fff] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Conferma
                   </button>
@@ -248,7 +248,7 @@ export function ProssimiSection({
                     type="button"
                     onClick={() => onRsvp(gn.id, 'Maybe')}
                     disabled={rsvpDisabled}
-                    className="rounded-md border border-border px-2.5 py-1 font-quicksand text-[11px] font-bold text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-border px-2.5 py-1 text-[11px] font-bold text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Forse
                   </button>
@@ -256,7 +256,7 @@ export function ProssimiSection({
                     type="button"
                     onClick={() => onRsvp(gn.id, 'Declined')}
                     disabled={rsvpDisabled}
-                    className="rounded-md border border-border px-2.5 py-1 font-quicksand text-[11px] font-bold text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                    className="rounded-md border border-border px-2.5 py-1 text-[11px] font-bold text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Declina
                   </button>

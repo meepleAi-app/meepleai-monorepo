@@ -58,7 +58,7 @@ export function ChatSidebar({
       <button
         type="button"
         onClick={onNewChat}
-        className="mb-2.5 flex items-center justify-center gap-2 rounded-[10px] px-3.5 py-2.5 font-nunito text-[0.8rem] font-extrabold text-white transition-all hover:-translate-y-px"
+        className="mb-2.5 flex items-center justify-center gap-2 rounded-[10px] px-3.5 py-2.5 text-[0.8rem] font-extrabold text-white transition-all hover:-translate-y-px"
         style={{
           background: 'linear-gradient(135deg, hsl(220 80% 58%), hsl(220 80% 42%))',
           boxShadow: '0 2px 8px hsla(220, 80%, 55%, 0.3)',
@@ -93,7 +93,7 @@ export function ChatSidebar({
             {chat.emoji}
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate font-quicksand text-[0.76rem] font-bold leading-tight text-[var(--text)]">
+            <div className="truncate text-[0.76rem] font-bold leading-tight text-[var(--text)]">
               {chat.title}
             </div>
             <div className="mt-0.5 text-[0.66rem] text-[var(--text-muted)]">{chat.timestamp}</div>
@@ -125,7 +125,7 @@ export function ChatSidebar({
               fallback={<span className="text-[11px]">🎲</span>}
             />
           </div>
-          <span className="min-w-0 flex-1 truncate font-nunito text-[0.74rem] font-bold text-[var(--text)]">
+          <span className="min-w-0 flex-1 truncate text-[0.74rem] font-bold text-[var(--text)]">
             {game.name}
           </span>
           <span
@@ -141,7 +141,7 @@ export function ChatSidebar({
         </button>
       ))}
       {kbGamesTruncated && (
-        <p className="px-2.5 pt-1 font-nunito text-[0.66rem] text-[var(--text-muted)]">
+        <p className="px-2.5 pt-1 text-[0.66rem] text-[var(--text-muted)]">
           La libreria ha altri giochi: cerca nella tendina in alto.
         </p>
       )}

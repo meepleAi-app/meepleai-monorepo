@@ -46,14 +46,12 @@ function PlayerRow({ player }: PlayerRowProps) {
     <div className="flex items-center gap-3 rounded-xl bg-card/70 backdrop-blur-md border border-border shadow-sm px-4 py-3">
       <OnlineDot isOnline={player.isOnline} />
 
-      <span className="flex-1 font-nunito text-sm font-medium text-foreground truncate">
-        {player.name}
-      </span>
+      <span className="flex-1 text-sm font-medium text-foreground truncate">{player.name}</span>
 
       {player.isHost && (
         <Badge
           variant="outline"
-          className="bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-300 gap-1 text-xs font-nunito"
+          className="bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-300 gap-1 text-xs"
         >
           <Crown className="h-3 w-3" />
           Host
@@ -61,7 +59,7 @@ function PlayerRow({ player }: PlayerRowProps) {
       )}
 
       {!player.isHost && (
-        <span className="text-xs text-muted-foreground font-nunito">
+        <span className="text-xs text-muted-foreground">
           {player.isOnline ? 'Online' : 'Offline'}
         </span>
       )}
@@ -88,15 +86,15 @@ export function PlayerList({ sessionId: _sessionId, inviteCode, shareLink }: Pla
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-quicksand font-bold text-foreground">Giocatori</h2>
-          <p className="text-xs text-muted-foreground font-nunito mt-0.5">
+          <h2 className="text-xl font-bold text-foreground">Giocatori</h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
             {onlineCount}/{players.length} online
           </p>
         </div>
         <Button
           size="sm"
           variant="outline"
-          className="gap-2 font-nunito"
+          className="gap-2"
           onClick={() => setShowInvite(true)}
           data-testid="invite-button"
         >
@@ -107,7 +105,7 @@ export function PlayerList({ sessionId: _sessionId, inviteCode, shareLink }: Pla
 
       {/* Player list */}
       {players.length === 0 ? (
-        <p className="text-sm text-muted-foreground font-nunito text-center py-8">
+        <p className="text-sm text-muted-foreground text-center py-8">
           Nessun giocatore registrato.
         </p>
       ) : (

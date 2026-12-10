@@ -331,7 +331,7 @@ export function AgentModelsTabContent() {
       {/* Models Table */}
       <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-sm rounded-2xl border border-border/60 dark:border-zinc-700/40">
         <div className="px-6 py-4 border-b border-border/60 dark:border-zinc-700/40">
-          <h2 className="font-quicksand text-lg font-semibold text-foreground">Tracked Models</h2>
+          <h2 className="text-lg font-semibold text-foreground">Tracked Models</h2>
         </div>
         {healthLoading ? (
           <div className="h-[200px] animate-pulse bg-muted/50 dark:bg-zinc-700/30 rounded-b-2xl" />
@@ -348,7 +348,7 @@ export function AgentModelsTabContent() {
       {/* Change History */}
       <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-sm rounded-2xl border border-border/60 dark:border-zinc-700/40">
         <div className="px-6 py-4 border-b border-border/60 dark:border-zinc-700/40">
-          <h2 className="font-quicksand text-lg font-semibold text-foreground">Change History</h2>
+          <h2 className="text-lg font-semibold text-foreground">Change History</h2>
           <p className="text-xs text-muted-foreground mt-0.5">
             Audit trail of model swaps, deprecations, and automatic fallbacks
           </p>

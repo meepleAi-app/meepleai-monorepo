@@ -85,13 +85,13 @@ export function QueryDrillPanel({
       </header>
 
       <Section label="Query">
-        <p className="font-quicksand text-sm text-foreground whitespace-pre-wrap break-words">
+        <p className="text-sm text-foreground whitespace-pre-wrap break-words">
           {query.query ?? '—'}
         </p>
       </Section>
 
       <Section label="Response">
-        <p className="font-quicksand text-sm text-foreground/85 whitespace-pre-wrap break-words">
+        <p className="text-sm text-foreground/85 whitespace-pre-wrap break-words">
           {query.responseSnippet ?? '—'}
         </p>
       </Section>

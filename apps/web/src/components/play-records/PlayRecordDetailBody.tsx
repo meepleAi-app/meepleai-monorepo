@@ -350,7 +350,7 @@ export function PlayRecordDetailBody({
         {/* Notes section */}
         {record.notes && (
           <section role="region" aria-label="Note">
-            <h2 className="mb-2 flex items-center gap-1.5 font-display text-sm font-extrabold text-foreground">
+            <h2 className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
               <span aria-hidden="true">📝</span>
               Note
             </h2>
@@ -376,7 +376,7 @@ export function PlayRecordDetailBody({
             aria-label="Registra rivincita"
           >
             <div className="min-w-0 flex-1">
-              <h3 className="font-display text-base font-extrabold text-foreground">
+              <h3 className="text-base font-extrabold text-foreground">
                 🎲 Pronti per la rivincita?
               </h3>
               <p className="text-xs text-muted-foreground">Stessi giocatori e gioco.</p>

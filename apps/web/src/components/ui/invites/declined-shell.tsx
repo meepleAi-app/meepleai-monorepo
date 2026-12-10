@@ -60,12 +60,12 @@ export function DeclinedShell({
       >
         🌙
       </div>
-      <h2 className="m-0 mb-1.5 font-display text-[18px] font-bold text-foreground">{headline}</h2>
+      <h2 className="m-0 mb-1.5 text-[18px] font-bold text-foreground">{headline}</h2>
       <p className="m-0 mb-4 text-[12px] leading-relaxed text-muted-foreground">{subText}</p>
       <div className="flex w-full flex-col gap-2">
         <a
           href={returnHomeHref}
-          className="inline-flex items-center justify-center rounded-md border bg-[var(--bg-muted)] px-3.5 py-2.5 font-display text-[13px] font-bold text-foreground no-underline"
+          className="inline-flex items-center justify-center rounded-md border bg-[var(--bg-muted)] px-3.5 py-2.5 text-[13px] font-bold text-foreground no-underline"
         >
           {returnHomeLabel}
         </a>

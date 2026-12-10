@@ -48,7 +48,7 @@ export default function SystemHealthPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-quicksand font-bold text-foreground">System Health</h1>
+        <h1 className="text-2xl font-bold text-foreground">System Health</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Monitor infrastructure services and API metrics
         </p>
@@ -89,7 +89,7 @@ export default function SystemHealthPage() {
 
       {/* Service Grid */}
       <div>
-        <h2 className="text-lg font-quicksand font-semibold mb-4">Services</h2>
+        <h2 className="text-lg font-semibold mb-4">Services</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {loading ? (
             <div className="col-span-full text-center py-8 text-muted-foreground">Loading...</div>
@@ -104,7 +104,7 @@ export default function SystemHealthPage() {
                 className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md rounded-xl border border-border/60 dark:border-zinc-700/60 p-6 hover:shadow-lg transition-shadow"
               >
                 <div className="flex items-start justify-between mb-4">
-                  <h3 className="font-quicksand font-bold text-lg">{service.serviceName}</h3>
+                  <h3 className="font-bold text-lg">{service.serviceName}</h3>
                   <div
                     className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold ${
                       service.state === 'Healthy'
@@ -148,24 +148,22 @@ export default function SystemHealthPage() {
       {/* API Metrics */}
       {metrics && (
         <div>
-          <h2 className="text-lg font-quicksand font-semibold mb-4">API Metrics (24h)</h2>
+          <h2 className="text-lg font-semibold mb-4">API Metrics (24h)</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md rounded-xl border border-border/60 dark:border-zinc-700/60 p-6">
               <p className="text-sm text-muted-foreground">Requests</p>
-              <p className="text-2xl font-quicksand font-bold mt-1">
+              <p className="text-2xl font-bold mt-1">
                 {metrics.apiRequestsLast24h.toLocaleString()}
               </p>
             </div>
             <div className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md rounded-xl border border-border/60 dark:border-zinc-700/60 p-6">
               <p className="text-sm text-muted-foreground">Avg Latency</p>
-              <p className="text-2xl font-quicksand font-bold mt-1">
-                {Math.round(metrics.avgLatencyMs)}ms
-              </p>
+              <p className="text-2xl font-bold mt-1">{Math.round(metrics.avgLatencyMs)}ms</p>
             </div>
             <div className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md rounded-xl border border-border/60 dark:border-zinc-700/60 p-6">
               <p className="text-sm text-muted-foreground">Error Rate</p>
               <p
-                className={`text-2xl font-quicksand font-bold mt-1 ${
+                className={`text-2xl font-bold mt-1 ${
                   metrics.errorRate > 0.05
                     ? 'text-red-600 dark:text-red-400'
                     : metrics.errorRate > 0.01
@@ -178,9 +176,7 @@ export default function SystemHealthPage() {
             </div>
             <div className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md rounded-xl border border-border/60 dark:border-zinc-700/60 p-6">
               <p className="text-sm text-muted-foreground">LLM Cost</p>
-              <p className="text-2xl font-quicksand font-bold mt-1">
-                ${metrics.llmCostLast24h.toFixed(2)}
-              </p>
+              <p className="text-2xl font-bold mt-1">${metrics.llmCostLast24h.toFixed(2)}</p>
             </div>
           </div>
         </div>

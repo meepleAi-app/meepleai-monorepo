@@ -66,7 +66,7 @@ export function GroupMemoryPanel({ groupId }: GroupMemoryPanelProps) {
         data-testid="group-memory-panel"
       >
         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        <span className="text-sm text-muted-foreground font-nunito">Loading group...</span>
+        <span className="text-sm text-muted-foreground">Loading group...</span>
       </div>
     );
   }
@@ -77,7 +77,7 @@ export function GroupMemoryPanel({ groupId }: GroupMemoryPanelProps) {
         className="rounded-xl border border-red-200 bg-red-50/70 backdrop-blur-md shadow-sm p-4"
         data-testid="group-memory-panel"
       >
-        <p className="text-sm text-red-600 font-nunito">{error ?? 'Group not found'}</p>
+        <p className="text-sm text-red-600">{error ?? 'Group not found'}</p>
       </div>
     );
   }
@@ -90,14 +90,12 @@ export function GroupMemoryPanel({ groupId }: GroupMemoryPanelProps) {
       {/* Group name */}
       <div className="flex items-center gap-2">
         <Users className="h-4 w-4 text-amber-600" />
-        <h3 className="font-quicksand font-semibold text-sm text-foreground">{group.name}</h3>
+        <h3 className="font-semibold text-sm text-foreground">{group.name}</h3>
       </div>
 
       {/* Members */}
       <div className="space-y-1">
-        <span className="text-xs text-muted-foreground font-nunito uppercase tracking-wide">
-          Members
-        </span>
+        <span className="text-xs text-muted-foreground uppercase tracking-wide">Members</span>
         <div className="flex flex-wrap gap-1.5">
           {group.members.map((member, index) => (
             <Badge
@@ -105,8 +103,8 @@ export function GroupMemoryPanel({ groupId }: GroupMemoryPanelProps) {
               variant="outline"
               className={
                 member.guestName
-                  ? 'bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-300 text-xs font-nunito'
-                  : 'bg-muted border-border text-foreground text-xs font-nunito'
+                  ? 'bg-purple-50 border-purple-200 text-purple-700 dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-300 text-xs'
+                  : 'bg-muted border-border text-foreground text-xs'
               }
             >
               {member.guestName ?? member.userId?.slice(0, 8) ?? 'Unknown'}
@@ -119,10 +117,8 @@ export function GroupMemoryPanel({ groupId }: GroupMemoryPanelProps) {
       {/* Preferences */}
       {group.preferences && (
         <div className="space-y-1">
-          <span className="text-xs text-muted-foreground font-nunito uppercase tracking-wide">
-            Preferences
-          </span>
-          <div className="text-sm text-foreground font-nunito space-y-0.5">
+          <span className="text-xs text-muted-foreground uppercase tracking-wide">Preferences</span>
+          <div className="text-sm text-foreground space-y-0.5">
             {group.preferences.preferredComplexity && (
               <p>
                 <Gamepad2 className="inline h-3 w-3 mr-1 text-muted-foreground" />
@@ -145,12 +141,10 @@ export function GroupMemoryPanel({ groupId }: GroupMemoryPanelProps) {
       {/* Stats */}
       {group.stats && (
         <div className="space-y-1">
-          <span className="text-xs text-muted-foreground font-nunito uppercase tracking-wide">
-            Stats
-          </span>
-          <div className="flex gap-4 text-sm font-nunito">
+          <span className="text-xs text-muted-foreground uppercase tracking-wide">Stats</span>
+          <div className="flex gap-4 text-sm">
             <span className="text-foreground">
-              <strong className="font-quicksand">{group.stats.totalSessions}</strong> sessions
+              <strong>{group.stats.totalSessions}</strong> sessions
             </span>
             {group.stats.lastPlayedAt && (
               <span className="text-muted-foreground">

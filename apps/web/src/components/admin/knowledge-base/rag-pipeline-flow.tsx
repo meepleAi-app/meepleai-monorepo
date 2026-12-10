@@ -107,9 +107,7 @@ export function RAGPipelineFlow() {
       <section className="rounded-[10px] border border-border/60 bg-card overflow-hidden">
         {/* Panel header */}
         <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
-          <h2 className="font-quicksand text-[13px] font-extrabold text-foreground flex-1">
-            RAG Pipeline Flow
-          </h2>
+          <h2 className="text-[13px] font-extrabold text-foreground flex-1">RAG Pipeline Flow</h2>
           <Button
             variant="outline"
             size="sm"
@@ -137,9 +135,7 @@ export function RAGPipelineFlow() {
                       className={`bg-muted rounded-[10px] p-4 border-2 ${statusBorderColor(stage.status)} min-w-[110px] transition-all hover:shadow-md hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isExpanded ? 'ring-2 ring-ring/50' : ''}`}
                     >
                       <div className="text-center">
-                        <div className="font-quicksand font-bold text-foreground text-sm mb-2">
-                          {stage.name}
-                        </div>
+                        <div className="font-bold text-foreground text-sm mb-2">{stage.name}</div>
                         <div
                           className={`w-3 h-3 rounded-full mx-auto ${statusDotColor(stage.status)} animate-pulse`}
                         />
@@ -175,7 +171,7 @@ export function RAGPipelineFlow() {
               return (
                 <div className="bg-background rounded-[10px] border border-border/60 border-l-4 border-l-entity-kb p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="font-quicksand font-bold text-foreground flex items-center gap-2">
+                    <h3 className="font-bold text-foreground flex items-center gap-2">
                       <span
                         className={`w-2.5 h-2.5 rounded-full ${statusDotColor(stage.status)}`}
                       />
@@ -281,9 +277,7 @@ export function RAGPipelineFlow() {
       <section className="rounded-[10px] border border-border/60 bg-card overflow-hidden">
         {/* Panel header */}
         <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
-          <h2 className="font-quicksand text-[13px] font-extrabold text-foreground">
-            Recent Activity
-          </h2>
+          <h2 className="text-[13px] font-extrabold text-foreground">Recent Activity</h2>
         </div>
 
         {/* Panel body */}
@@ -343,7 +337,7 @@ function StatCard({
         <Icon className={`h-4 w-4 ${iconColor}`} />
         {label}
       </div>
-      <div className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+      <div className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
         {value}
       </div>
     </div>

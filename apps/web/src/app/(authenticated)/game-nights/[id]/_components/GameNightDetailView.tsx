@@ -300,7 +300,7 @@ export function GameNightDetailView({ id }: { id: string }): React.JSX.Element {
   if (isError || !event) {
     return (
       <div className="text-center py-12">
-        <h2 className="font-display text-lg font-extrabold text-foreground">
+        <h2 className="text-lg font-extrabold text-foreground">
           {t('gameNightDetail.errors.notFound.title')}
         </h2>
         <p className="mt-2 text-muted-foreground">{t('gameNightDetail.errors.notFound.body')}</p>
@@ -590,7 +590,7 @@ export function GameNightDetailView({ id }: { id: string }): React.JSX.Element {
           })}
           className="space-y-2"
         >
-          <h2 className="font-display text-base font-extrabold text-foreground">
+          <h2 className="text-base font-extrabold text-foreground">
             {t('gameNightDetail.participants.sectionTitle', { count: participantCount })}
           </h2>
           <ul className="space-y-2">

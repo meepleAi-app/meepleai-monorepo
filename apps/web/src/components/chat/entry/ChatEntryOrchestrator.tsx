@@ -133,11 +133,11 @@ export function ChatEntryOrchestrator({ className }: ChatEntryOrchestratorProps)
         <div className="text-center mb-8 sm:mb-12">
           <div className="inline-flex items-center gap-3 mb-4">
             <MessageSquarePlus className="h-8 w-8 text-amber-500" />
-            <h1 className="text-2xl sm:text-3xl font-bold font-quicksand text-foreground">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
               Inizia una nuova conversazione
             </h1>
           </div>
-          <p className="text-muted-foreground font-nunito max-w-lg mx-auto">
+          <p className="text-muted-foreground max-w-lg mx-auto">
             {/* In direct game mode GameSelector is hidden, so the game's title is never loaded here. */}
             {isDirectGameMode
               ? 'Le risposte si basano sul regolamento del gioco scelto.'
@@ -182,7 +182,7 @@ export function ChatEntryOrchestrator({ className }: ChatEntryOrchestratorProps)
               onClick={() => void handleStartChat()}
               disabled={!canStart || isCreating}
               className={cn(
-                'inline-flex items-center gap-2 px-8 py-3 rounded-xl text-base font-semibold font-quicksand transition-all duration-200',
+                'inline-flex items-center gap-2 px-8 py-3 rounded-xl text-base font-semibold transition-all duration-200',
                 canStart && !isCreating
                   ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 cursor-pointer'
                   : 'bg-muted text-muted-foreground cursor-not-allowed'
@@ -202,10 +202,7 @@ export function ChatEntryOrchestrator({ className }: ChatEntryOrchestratorProps)
               )}
             </button>
             {!hasGame && (
-              <p
-                className="mt-3 text-sm text-muted-foreground font-nunito"
-                data-testid="start-needs-game"
-              >
+              <p className="mt-3 text-sm text-muted-foreground" data-testid="start-needs-game">
                 Scegli un gioco per iniziare la conversazione.
               </p>
             )}

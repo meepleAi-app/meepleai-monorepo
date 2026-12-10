@@ -8,9 +8,7 @@ export function AiLabTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          AI Lab
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">AI Lab</h2>
         <p className="text-sm text-muted-foreground mt-0.5">
           Test AI agents, run playground sessions, and experiment with prompts.
         </p>

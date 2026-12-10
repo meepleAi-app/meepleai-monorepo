@@ -63,7 +63,7 @@ export function FeaturedCard(props: MeepleCardProps) {
           {(() => {
             const HeadingTag = `h${headingLevel ?? 3}` as 'h2' | 'h3' | 'h4';
             return (
-              <HeadingTag className="font-[var(--font-quicksand)] text-[1.1rem] font-bold leading-tight text-[var(--mc-text-primary)]">
+              <HeadingTag className="text-[1.1rem] font-bold leading-tight text-[var(--mc-text-primary)]">
                 {title}
               </HeadingTag>
             );

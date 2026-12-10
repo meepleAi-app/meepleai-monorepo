@@ -283,9 +283,7 @@ export function GameNightsContent(): React.JSX.Element {
         data-testid="game-nights-error"
         className="flex flex-col items-center gap-3 px-4 py-12 text-center"
       >
-        <h2 className="font-display text-lg font-extrabold text-foreground">
-          {t(`${K}.states.error.title`)}
-        </h2>
+        <h2 className="text-lg font-extrabold text-foreground">{t(`${K}.states.error.title`)}</h2>
         <p className="font-mono text-sm text-muted-foreground">{t(`${K}.states.error.body`)}</p>
         <button
           type="button"
@@ -293,7 +291,7 @@ export function GameNightsContent(): React.JSX.Element {
             void upcoming.refetch();
             void mine.refetch();
           }}
-          className="rounded-md bg-entity-event px-4 py-2 font-display text-sm font-extrabold text-white"
+          className="rounded-md bg-entity-event px-4 py-2 text-sm font-extrabold text-white"
         >
           {t(`${K}.states.error.retry`)}
         </button>
@@ -438,7 +436,7 @@ function ListView({
         data-testid="game-nights-list-empty"
         className="flex flex-col items-center gap-2 px-4 py-12 text-center"
       >
-        <h2 className="font-display text-base font-extrabold text-foreground">{emptyTitle}</h2>
+        <h2 className="text-base font-extrabold text-foreground">{emptyTitle}</h2>
         <p className="font-mono text-sm text-muted-foreground">{emptyBody}</p>
       </div>
     );
@@ -454,7 +452,7 @@ function ListView({
         return (
           <div key={`${group.year}-${group.month}`} className="flex flex-col gap-2.5">
             <header className="sticky top-0 z-[5] flex items-baseline justify-between bg-background py-2">
-              <h2 className="font-display text-sm font-extrabold uppercase tracking-wider text-foreground">
+              <h2 className="text-sm font-extrabold uppercase tracking-wider text-foreground">
                 {heading}
               </h2>
               <span className="font-mono text-xs font-bold text-muted-foreground">
@@ -494,12 +492,12 @@ function EmptyState({ title, body, cta, onCta }: EmptyStateProps): React.JSX.Ele
       data-testid="game-nights-empty"
       className="flex flex-col items-center gap-3 px-4 py-12 text-center"
     >
-      <h2 className="font-display text-lg font-extrabold text-foreground">{title}</h2>
+      <h2 className="text-lg font-extrabold text-foreground">{title}</h2>
       <p className="max-w-md font-mono text-sm text-muted-foreground">{body}</p>
       <button
         type="button"
         onClick={onCta}
-        className="rounded-md bg-gradient-to-br from-entity-event to-entity-session px-4 py-2.5 font-display text-sm font-extrabold text-white shadow-md shadow-entity-event/30"
+        className="rounded-md bg-gradient-to-br from-entity-event to-entity-session px-4 py-2.5 text-sm font-extrabold text-white shadow-md shadow-entity-event/30"
       >
         {cta}
       </button>

@@ -38,9 +38,7 @@ export function SettingsPageContent({ activeSection }: Props): JSX.Element {
 
   return (
     <HubPageContainer className="py-8">
-      <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground mb-6">
-        Impostazioni
-      </h1>
+      <h1 className="text-2xl font-bold tracking-tight text-foreground mb-6">Impostazioni</h1>
       <SettingsTab
         activeSection={activeSection}
         onChangeSection={id => router.push(`/settings/${id}`)}

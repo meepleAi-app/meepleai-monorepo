@@ -49,7 +49,7 @@ export function FilterPillBar({
             onClick={() => onChange(key)}
             className={clsx(
               'cursor-pointer whitespace-nowrap rounded-full border px-3 py-1.5',
-              'font-display text-[11px] font-extrabold',
+              'text-[11px] font-extrabold',
               active
                 ? 'border-entity-event/40 bg-entity-event/15 text-entity-event'
                 : 'border-border bg-card text-muted-foreground'

@@ -121,9 +121,7 @@ export default function OverviewPage() {
           data-testid="overview-topbar"
         >
           <div>
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-              Overview sistema
-            </h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Overview sistema</h1>
             <p className="text-xs text-muted-foreground mt-1 font-mono">Admin · Overview</p>
           </div>
         </div>
@@ -147,9 +145,7 @@ export default function OverviewPage() {
         data-testid="overview-topbar"
       >
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-            Overview sistema
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Overview sistema</h1>
           <p className="text-xs text-muted-foreground mt-1 font-mono">
             Admin · Overview
             {data?.stats ? ` · ultimo refresh ${new Date().toLocaleTimeString('it-IT')}` : ''}
@@ -206,7 +202,7 @@ export default function OverviewPage() {
         </div>
 
         <aside className="flex flex-col gap-4" data-testid="overview-sidebar">
-          <h2 className="font-quicksand text-sm font-semibold uppercase tracking-wider text-muted-foreground px-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground px-3">
             Azioni rapide
           </h2>
           <QuickActionsGrid variant="sidebar" />

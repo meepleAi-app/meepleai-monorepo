@@ -19,12 +19,7 @@ import { X, Code2, BookOpen, Beaker, GraduationCap, ExternalLink, FileCode } fro
 
 import { Badge } from '@/components/ui/data-display/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/navigation/tabs';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/overlays/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/overlays/dialog';
 import { Button } from '@/components/ui/primitives/button';
 
 // =============================================================================
@@ -57,32 +52,32 @@ const BLOCK_TYPE_INFO = {
     name: 'Input Query',
     description: 'Punto di ingresso per le query utente nel sistema RAG',
     color: 'hsl(221, 83%, 53%)',
-    category: 'Flow Control'
+    category: 'Flow Control',
   },
   agent: {
     name: 'Agent Selector',
-    description: 'Seleziona l\'agente specializzato basato sul tipo di query',
+    description: "Seleziona l'agente specializzato basato sul tipo di query",
     color: 'hsl(262, 83%, 62%)',
-    category: 'Orchestration'
+    category: 'Orchestration',
   },
   model: {
     name: 'LLM Model',
     description: 'Modello di linguaggio utilizzato per la generazione',
     color: 'hsl(25, 85%, 45%)',
-    category: 'Generation'
+    category: 'Generation',
   },
   layer: {
     name: 'RAG Layer',
     description: 'Layer di processing del pipeline TOMAC-RAG',
     color: 'hsl(142, 76%, 36%)',
-    category: 'Processing'
+    category: 'Processing',
   },
   output: {
     name: 'Output Response',
-    description: 'Risposta finale restituita all\'utente',
+    description: "Risposta finale restituita all'utente",
     color: 'hsl(25, 95%, 53%)',
-    category: 'Flow Control'
-  }
+    category: 'Flow Control',
+  },
 };
 
 // =============================================================================
@@ -105,7 +100,7 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
             <div
               className="w-16 h-16 rounded-xl flex items-center justify-center text-3xl"
               style={{
-                background: `linear-gradient(135deg, ${blockTypeInfo.color}15, ${blockTypeInfo.color}05)`
+                background: `linear-gradient(135deg, ${blockTypeInfo.color}15, ${blockTypeInfo.color}05)`,
               }}
             >
               {block.icon}
@@ -113,9 +108,7 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
 
             {/* Title */}
             <div className="flex-1">
-              <DialogTitle className="text-2xl font-quicksand font-bold mb-1">
-                {block.title}
-              </DialogTitle>
+              <DialogTitle className="text-2xl font-bold mb-1">{block.title}</DialogTitle>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" style={{ borderColor: blockTypeInfo.color }}>
                   {blockTypeInfo.name}
@@ -164,19 +157,14 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                 <span className="text-2xl">{block.icon}</span>
                 Cosa fa questo blocco
               </h3>
-              <p className="text-muted-foreground leading-relaxed">
-                {block.explanation}
-              </p>
+              <p className="text-muted-foreground leading-relaxed">{block.explanation}</p>
             </section>
 
             <section>
               <h4 className="font-semibold mb-3">Parametri Configurati</h4>
               <div className="grid grid-cols-2 gap-3">
                 {Object.entries(block.params).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="p-3 rounded-lg bg-muted/50 border border-border"
-                  >
+                  <div key={key} className="p-3 rounded-lg bg-muted/50 border border-border">
                     <div className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
                       {key}
                     </div>
@@ -191,8 +179,8 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                 <h4 className="font-semibold mb-3">📊 Impact Metrics</h4>
                 <div className="bg-gradient-to-br from-primary/5 to-purple-500/5 rounded-lg p-4 border border-primary/20">
                   <p className="text-sm text-muted-foreground">
-                    Questo layer contribuisce ai tempi di risposta e ai costi complessivi della strategia.
-                    Rimuoverlo può ridurre latency ma impattare l'accuracy.
+                    Questo layer contribuisce ai tempi di risposta e ai costi complessivi della
+                    strategia. Rimuoverlo può ridurre latency ma impattare l'accuracy.
                   </p>
                 </div>
               </section>
@@ -241,25 +229,37 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                   <div className="flex justify-between p-2 rounded bg-muted/30">
                     <span className="text-muted-foreground">Context Window:</span>
                     <span className="font-semibold">
-                      {block.title.includes('Llama') ? '4K tokens' :
-                       block.title.includes('DeepSeek') ? '16K tokens' :
-                       block.title.includes('Sonnet') ? '200K tokens' : 'Variable'}
+                      {block.title.includes('Llama')
+                        ? '4K tokens'
+                        : block.title.includes('DeepSeek')
+                          ? '16K tokens'
+                          : block.title.includes('Sonnet')
+                            ? '200K tokens'
+                            : 'Variable'}
                     </span>
                   </div>
                   <div className="flex justify-between p-2 rounded bg-muted/30">
                     <span className="text-muted-foreground">Speed:</span>
                     <span className="font-semibold">
-                      {block.title.includes('Llama') ? '~50 tokens/sec' :
-                       block.title.includes('DeepSeek') ? '~80 tokens/sec' :
-                       block.title.includes('Sonnet') ? '~100 tokens/sec' : 'Variable'}
+                      {block.title.includes('Llama')
+                        ? '~50 tokens/sec'
+                        : block.title.includes('DeepSeek')
+                          ? '~80 tokens/sec'
+                          : block.title.includes('Sonnet')
+                            ? '~100 tokens/sec'
+                            : 'Variable'}
                     </span>
                   </div>
                   <div className="flex justify-between p-2 rounded bg-muted/30">
                     <span className="text-muted-foreground">Fallback:</span>
                     <span className="font-semibold">
-                      {block.title.includes('Llama') ? 'Gemini 2.0 Flash' :
-                       block.title.includes('DeepSeek') ? 'Claude Haiku 4.5' :
-                       block.title.includes('Sonnet') ? 'Haiku 4.5, GPT-4o-mini' : 'None'}
+                      {block.title.includes('Llama')
+                        ? 'Gemini 2.0 Flash'
+                        : block.title.includes('DeepSeek')
+                          ? 'Claude Haiku 4.5'
+                          : block.title.includes('Sonnet')
+                            ? 'Haiku 4.5, GPT-4o-mini'
+                            : 'None'}
                     </span>
                   </div>
                 </div>
@@ -275,7 +275,9 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
               {block.type === 'layer' && block.title.includes('Retrieval') && (
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">Prima del Retrieval:</h4>
+                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">
+                      Prima del Retrieval:
+                    </h4>
                     <div className="bg-muted/30 p-3 rounded-lg border border-border">
                       <p className="text-sm font-mono">Query: "Posso muovere in diagonale?"</p>
                       <p className="text-sm font-mono text-muted-foreground mt-1">
@@ -285,19 +287,27 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                   </div>
 
                   <div>
-                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">Dopo il Retrieval:</h4>
+                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">
+                      Dopo il Retrieval:
+                    </h4>
                     <div className="bg-muted/30 p-3 rounded-lg border border-border">
                       <div className="space-y-2 text-sm font-mono">
                         <div className="flex items-start gap-2">
-                          <Badge variant="outline" className="text-xs">0.89</Badge>
+                          <Badge variant="outline" className="text-xs">
+                            0.89
+                          </Badge>
                           <span>Chunk 1: "Movimento pezzi - sezione 3.2, pag. 12"</span>
                         </div>
                         <div className="flex items-start gap-2">
-                          <Badge variant="outline" className="text-xs">0.82</Badge>
+                          <Badge variant="outline" className="text-xs">
+                            0.82
+                          </Badge>
                           <span>Chunk 2: "Regole movimento diagonale - pag. 13"</span>
                         </div>
                         <div className="flex items-start gap-2">
-                          <Badge variant="outline" className="text-xs">0.75</Badge>
+                          <Badge variant="outline" className="text-xs">
+                            0.75
+                          </Badge>
                           <span>Chunk 3: "Eccezioni movimento - pag. 45"</span>
                         </div>
                       </div>
@@ -306,8 +316,8 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
 
                   <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
                     <p className="text-sm text-foreground">
-                      <strong>Impact:</strong> Recuperati 3 chunk rilevanti in ~120ms con ~900 tokens.
-                      Questi chunk forniscono il contesto per la generation.
+                      <strong>Impact:</strong> Recuperati 3 chunk rilevanti in ~120ms con ~900
+                      tokens. Questi chunk forniscono il contesto per la generation.
                     </p>
                   </div>
                 </div>
@@ -316,7 +326,9 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
               {block.type === 'model' && (
                 <div className="space-y-4">
                   <div>
-                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">Input al Modello:</h4>
+                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">
+                      Input al Modello:
+                    </h4>
                     <div className="bg-muted/30 p-3 rounded-lg border border-border font-mono text-xs">
                       <div className="text-muted-foreground mb-2">System Prompt:</div>
                       <p className="mb-3">"You are a rules expert for board games..."</p>
@@ -328,9 +340,14 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                   </div>
 
                   <div>
-                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">Output del Modello:</h4>
+                    <h4 className="text-sm font-semibold mb-2 text-muted-foreground">
+                      Output del Modello:
+                    </h4>
                     <div className="bg-muted/30 p-3 rounded-lg border border-border text-sm">
-                      <p>"Sì, secondo la sezione 3.2 pagina 12, il movimento in diagonale è consentito..."</p>
+                      <p>
+                        "Sì, secondo la sezione 3.2 pagina 12, il movimento in diagonale è
+                        consentito..."
+                      </p>
                       <div className="mt-2 text-xs text-muted-foreground">
                         Tokens generati: ~200 | Latency: ~800ms
                       </div>
@@ -371,9 +388,9 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                           Yan et al. (2024) - ICLR 2025
                         </p>
                         <p className="text-xs mt-2">
-                          Introduces retrieval evaluator for assessing document quality,
-                          triggering correction actions (web search, query rewriting).
-                          Achieves +5-15% accuracy improvement.
+                          Introduces retrieval evaluator for assessing document quality, triggering
+                          correction actions (web search, query rewriting). Achieves +5-15% accuracy
+                          improvement.
                         </p>
                       </div>
                       <ExternalLink className="h-4 w-4 text-muted-foreground flex-shrink-0" />
@@ -409,8 +426,9 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                           LangChain Documentation (2024-2025)
                         </p>
                         <p className="text-xs mt-2">
-                          Framework for building stateful multi-agent applications with graph-based orchestration.
-                          Supports supervisor-worker, sequential, and parallel patterns.
+                          Framework for building stateful multi-agent applications with graph-based
+                          orchestration. Supports supervisor-worker, sequential, and parallel
+                          patterns.
                         </p>
                       </div>
                       <ExternalLink className="h-4 w-4 text-muted-foreground flex-shrink-0" />
@@ -438,9 +456,9 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
                       Morphik AI, Databricks, LinkedIn (2024-2025)
                     </p>
                     <p className="text-xs">
-                      Combines dense retrieval (semantic) with sparse retrieval (keyword matching) using
-                      Reciprocal Rank Fusion (RRF) or weighted fusion. Achieves +35-48% improvement in
-                      retrieval precision vs pure vector search.
+                      Combines dense retrieval (semantic) with sparse retrieval (keyword matching)
+                      using Reciprocal Rank Fusion (RRF) or weighted fusion. Achieves +35-48%
+                      improvement in retrieval precision vs pure vector search.
                     </p>
                   </div>
 
@@ -456,17 +474,19 @@ export function BlockExplanationModal({ block, isOpen, onClose }: BlockExplanati
               )}
 
               {/* Generic fallback */}
-              {!block.title.includes('CRAG') && !block.title.includes('Multi-Agent') && !block.title.includes('Hybrid') && (
-                <div className="p-4 rounded-lg bg-muted/30 border border-border text-center">
-                  <p className="text-sm text-muted-foreground">
-                    Academic research per questo blocco disponibile nella documentazione completa.
-                  </p>
-                  <Button variant="link" size="sm" className="mt-2">
-                    <ExternalLink className="h-3 w-3 mr-2" />
-                    View Full Research Report
-                  </Button>
-                </div>
-              )}
+              {!block.title.includes('CRAG') &&
+                !block.title.includes('Multi-Agent') &&
+                !block.title.includes('Hybrid') && (
+                  <div className="p-4 rounded-lg bg-muted/30 border border-border text-center">
+                    <p className="text-sm text-muted-foreground">
+                      Academic research per questo blocco disponibile nella documentazione completa.
+                    </p>
+                    <Button variant="link" size="sm" className="mt-2">
+                      <ExternalLink className="h-3 w-3 mr-2" />
+                      View Full Research Report
+                    </Button>
+                  </div>
+                )}
             </section>
           </TabsContent>
         </Tabs>

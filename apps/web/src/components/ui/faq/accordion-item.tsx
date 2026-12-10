@@ -69,7 +69,7 @@ export function AccordionItem({
           <span>{categoryIcon}</span>
           <span>{categoryLabel}</span>
         </span>
-        <span className="flex-1 font-display text-[15px] font-semibold leading-[1.45] text-foreground">
+        <span className="flex-1 text-[15px] font-semibold leading-[1.45] text-foreground">
           {question}
         </span>
         <span

@@ -60,7 +60,7 @@ export function ShowcaseSidebar({ stories }: ShowcaseSidebarProps) {
           className="flex items-center gap-2 text-sm font-semibold text-foreground hover:text-primary transition-colors"
         >
           <Gamepad2 className="h-4 w-4 text-amber-500" />
-          <span className="font-quicksand">MeepleAI Showcase</span>
+          <span>MeepleAI Showcase</span>
         </Link>
         <p className="mt-0.5 text-[10px] text-muted-foreground">v0.1-dev</p>
       </div>

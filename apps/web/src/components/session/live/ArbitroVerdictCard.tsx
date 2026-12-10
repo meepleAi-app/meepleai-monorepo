@@ -23,11 +23,11 @@ export function ArbitroVerdictCard({ verdict }: ArbitroVerdictCardProps) {
         <span className="text-2xl" aria-hidden="true">
           ⚖️
         </span>
-        <h3 className="font-quicksand font-bold text-amber-900 text-base">Verdetto</h3>
+        <h3 className="font-bold text-amber-900 text-base">Verdetto</h3>
       </div>
 
       {/* Verdict text */}
-      <p className="text-sm text-amber-900 font-nunito leading-relaxed">{verdict.verdict}</p>
+      <p className="text-sm text-amber-900 leading-relaxed">{verdict.verdict}</p>
 
       {/* Rule references */}
       {verdict.ruleReferences.length > 0 && (
@@ -35,13 +35,13 @@ export function ArbitroVerdictCard({ verdict }: ArbitroVerdictCardProps) {
           <span className="text-sm" aria-hidden="true">
             📖
           </span>
-          <p className="text-xs text-amber-700 font-nunito">{verdict.ruleReferences.join(' | ')}</p>
+          <p className="text-xs text-amber-700">{verdict.ruleReferences.join(' | ')}</p>
         </div>
       )}
 
       {/* Optional note */}
       {verdict.note && (
-        <p className="text-xs text-muted-foreground font-nunito italic border-t border-amber-200 pt-2">
+        <p className="text-xs text-muted-foreground italic border-t border-amber-200 pt-2">
           {verdict.note}
         </p>
       )}

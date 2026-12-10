@@ -120,10 +120,8 @@ export function EventDrawerContent({ entityId }: EventDrawerContentProps) {
               {/* Date row */}
               {data.startDate && (
                 <div className="rounded-lg bg-rose-50/50 border border-rose-200/40 p-3">
-                  <p className="font-nunito text-[10px] text-rose-500 uppercase tracking-wider">
-                    Data
-                  </p>
-                  <p className="font-quicksand text-sm font-bold text-rose-700">
+                  <p className="text-[10px] text-rose-500 uppercase tracking-wider">Data</p>
+                  <p className="text-sm font-bold text-rose-700">
                     {new Date(data.startDate).toLocaleDateString('it-IT', {
                       day: '2-digit',
                       month: 'long',
@@ -146,7 +144,7 @@ export function EventDrawerContent({ entityId }: EventDrawerContentProps) {
               {/* Location row */}
               <div className="flex items-center gap-2 rounded-lg bg-card/50 border border-border/40 p-3">
                 <MapPin className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
-                <span className="font-nunito text-sm text-foreground">{locationDisplay}</span>
+                <span className="text-sm text-foreground">{locationDisplay}</span>
               </div>
 
               {/* Attendees stat */}
@@ -155,12 +153,10 @@ export function EventDrawerContent({ entityId }: EventDrawerContentProps) {
               {/* Description */}
               {data.description && (
                 <div className="rounded-lg bg-card/50 border border-border/40 p-3">
-                  <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider mb-1">
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">
                     Descrizione
                   </p>
-                  <p className="font-nunito text-sm text-foreground leading-relaxed">
-                    {data.description}
-                  </p>
+                  <p className="text-sm text-foreground leading-relaxed">{data.description}</p>
                 </div>
               )}
             </div>
@@ -170,7 +166,7 @@ export function EventDrawerContent({ entityId }: EventDrawerContentProps) {
           <TabsContent value="programma" className="mt-0">
             <div className="space-y-2">
               {data.schedule.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
+                <p className="text-xs text-muted-foreground text-center py-8">
                   Nessuna attività programmata
                 </p>
               ) : (
@@ -181,16 +177,12 @@ export function EventDrawerContent({ entityId }: EventDrawerContentProps) {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="font-nunito text-xs font-medium text-foreground truncate">
-                          {item.title}
-                        </p>
+                        <p className="text-xs font-medium text-foreground truncate">{item.title}</p>
                         {item.gameName && (
-                          <p className="font-nunito text-[10px] text-rose-500 mt-0.5">
-                            {item.gameName}
-                          </p>
+                          <p className="text-[10px] text-rose-500 mt-0.5">{item.gameName}</p>
                         )}
                       </div>
-                      <p className="font-nunito text-[10px] text-muted-foreground shrink-0">
+                      <p className="text-[10px] text-muted-foreground shrink-0">
                         {new Date(item.scheduledAt).toLocaleTimeString('it-IT', {
                           hour: '2-digit',
                           minute: '2-digit',

@@ -39,7 +39,7 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
       <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground">
         {label}
       </dt>
-      <dd className="font-quicksand text-[15px] font-bold">{value}</dd>
+      <dd className="text-[15px] font-bold">{value}</dd>
       {hint && <dd className="font-mono text-[9px] text-muted-foreground mt-0.5">{hint}</dd>}
     </div>
   );
@@ -61,7 +61,7 @@ export function IngestionHero({
           📄
         </span>
         <div className="flex-1 min-w-0">
-          <h3 className="font-quicksand font-bold text-base truncate">{log.pdfFileName}</h3>
+          <h3 className="font-bold text-base truncate">{log.pdfFileName}</h3>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
             <span>job {log.id.slice(0, 8)}</span>
             <span aria-hidden="true">·</span>

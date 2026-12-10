@@ -152,7 +152,7 @@ export function SuggestedSection({ state, games }: SuggestedSectionProps): JSX.E
                 />
               </div>
               <div className="flex flex-col gap-1 px-3 pb-3 pt-1">
-                <h3 className="line-clamp-2 font-quicksand text-[13px] font-extrabold text-foreground">
+                <h3 className="line-clamp-2 text-[13px] font-extrabold text-foreground">
                   {g.title}
                 </h3>
                 <p className="font-mono text-[10px] font-semibold text-muted-foreground">

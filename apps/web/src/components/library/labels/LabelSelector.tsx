@@ -55,34 +55,28 @@ export function LabelSelector({
   const createLabelMutation = useCreateCustomLabel();
 
   // Current label IDs for quick lookup
-  const currentLabelIds = useMemo(
-    () => new Set(currentLabels.map((l) => l.id)),
-    [currentLabels]
-  );
+  const currentLabelIds = useMemo(() => new Set(currentLabels.map(l => l.id)), [currentLabels]);
 
   // Filter labels based on search term
   const filteredLabels = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
     if (!term) return allLabels;
-    return allLabels.filter((label) => label.name.toLowerCase().includes(term));
+    return allLabels.filter(label => label.name.toLowerCase().includes(term));
   }, [allLabels, searchTerm]);
 
   // Separate predefined and custom labels
   const predefinedLabels = useMemo(
-    () => filteredLabels.filter((l) => l.isPredefined),
+    () => filteredLabels.filter(l => l.isPredefined),
     [filteredLabels]
   );
-  const customLabels = useMemo(
-    () => filteredLabels.filter((l) => !l.isPredefined),
-    [filteredLabels]
-  );
+  const customLabels = useMemo(() => filteredLabels.filter(l => !l.isPredefined), [filteredLabels]);
 
   // Check if we can create a new label with current search term
   const canCreateNew = useMemo(() => {
     const term = searchTerm.trim();
     if (!term || term.length < 2) return false;
     // Check if label with this name already exists
-    return !allLabels.some((l) => l.name.toLowerCase() === term.toLowerCase());
+    return !allLabels.some(l => l.name.toLowerCase() === term.toLowerCase());
   }, [searchTerm, allLabels]);
 
   const handleSelectLabel = async (label: LabelDto) => {
@@ -139,7 +133,7 @@ export function LabelSelector({
           size="sm"
           disabled={disabled || isAdding}
           className={cn(
-            'gap-1.5 border-dashed border-[rgba(45,42,38,0.2)] font-nunito text-sm font-medium text-[#6B665C] hover:border-[rgba(45,42,38,0.4)] hover:text-[#2D2A26]',
+            'gap-1.5 border-dashed border-[rgba(45,42,38,0.2)] text-sm font-medium text-[#6B665C] hover:border-[rgba(45,42,38,0.4)] hover:text-[#2D2A26]',
             className
           )}
         >
@@ -158,7 +152,7 @@ export function LabelSelector({
           <Input
             placeholder="Cerca etichetta..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={e => setSearchTerm(e.target.value)}
             className="h-8 pl-8 text-sm"
             autoFocus
           />
@@ -173,10 +167,10 @@ export function LabelSelector({
             {/* Predefined Labels */}
             {predefinedLabels.length > 0 && (
               <>
-                <div className="mb-1 px-2 py-1 font-nunito text-xs font-semibold text-muted-foreground">
+                <div className="mb-1 px-2 py-1 text-xs font-semibold text-muted-foreground">
                   Etichette predefinite
                 </div>
-                {predefinedLabels.map((label) => (
+                {predefinedLabels.map(label => (
                   <LabelMenuItem
                     key={label.id}
                     label={label}
@@ -192,10 +186,10 @@ export function LabelSelector({
             {customLabels.length > 0 && (
               <>
                 {predefinedLabels.length > 0 && <DropdownMenuSeparator className="my-2" />}
-                <div className="mb-1 px-2 py-1 font-nunito text-xs font-semibold text-muted-foreground">
+                <div className="mb-1 px-2 py-1 text-xs font-semibold text-muted-foreground">
                   Le tue etichette
                 </div>
-                {customLabels.map((label) => (
+                {customLabels.map(label => (
                   <LabelMenuItem
                     key={label.id}
                     label={label}
@@ -228,9 +222,7 @@ export function LabelSelector({
             {filteredLabels.length === 0 && !canCreateNew && (
               <div className="flex flex-col items-center justify-center py-4 text-center">
                 <Tag className="mb-2 h-8 w-8 text-muted-foreground/50" />
-                <p className="font-nunito text-sm text-muted-foreground">
-                  Nessuna etichetta trovata
-                </p>
+                <p className="text-sm text-muted-foreground">Nessuna etichetta trovata</p>
               </div>
             )}
           </>
@@ -252,16 +244,10 @@ function LabelMenuItem({ label, isSelected, onSelect, disabled }: LabelMenuItemP
     <DropdownMenuItem
       onClick={() => !isSelected && onSelect(label)}
       disabled={disabled || isSelected}
-      className={cn(
-        'cursor-pointer gap-2',
-        isSelected && 'bg-muted/50 opacity-60'
-      )}
+      className={cn('cursor-pointer gap-2', isSelected && 'bg-muted/50 opacity-60')}
     >
-      <span
-        className="h-3 w-3 rounded-full"
-        style={{ backgroundColor: label.color }}
-      />
-      <span className="flex-1 font-nunito">{label.name}</span>
+      <span className="h-3 w-3 rounded-full" style={{ backgroundColor: label.color }} />
+      <span className="flex-1">{label.name}</span>
       {isSelected && <Check className="h-4 w-4 text-[hsl(25,95%,38%)]" />}
     </DropdownMenuItem>
   );

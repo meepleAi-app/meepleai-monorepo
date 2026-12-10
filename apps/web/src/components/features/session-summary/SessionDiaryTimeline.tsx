@@ -128,7 +128,7 @@ export function SessionDiaryTimeline({
       className={clsx('flex flex-col gap-2.5', className)}
     >
       <div className="flex items-baseline justify-between">
-        <h3 className="font-display text-base font-extrabold text-foreground">
+        <h3 className="text-base font-extrabold text-foreground">
           <span aria-hidden="true" className="mr-1.5">
             📜
           </span>
@@ -155,7 +155,7 @@ export function SessionDiaryTimeline({
               data-filter={filter}
               data-active={active || undefined}
               className={clsx(
-                'rounded-full border px-3 py-1 font-display text-[11px] font-bold transition-colors',
+                'rounded-full border px-3 py-1 text-[11px] font-bold transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 active
                   ? 'border-entity-session/40 bg-entity-session/14 text-entity-session'

@@ -88,7 +88,7 @@ export function ChatHighlights({
         <span aria-hidden="true" className="text-3xl">
           💬
         </span>
-        <h3 className="font-display text-sm font-extrabold text-foreground">{labels.emptyTitle}</h3>
+        <h3 className="text-sm font-extrabold text-foreground">{labels.emptyTitle}</h3>
         <p className="text-xs text-muted-foreground">{labels.emptyDescription}</p>
       </section>
     );
@@ -100,7 +100,7 @@ export function ChatHighlights({
       data-empty={undefined}
       className={clsx('flex flex-col gap-2', className)}
     >
-      <h3 className="font-display text-base font-extrabold text-foreground">
+      <h3 className="text-base font-extrabold text-foreground">
         <span aria-hidden="true" className="mr-1.5">
           💬
         </span>

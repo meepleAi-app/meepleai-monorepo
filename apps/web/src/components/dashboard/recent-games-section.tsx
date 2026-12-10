@@ -21,10 +21,10 @@ import type { UserGameDto } from '@/lib/api/dashboard-client';
 function SectionHeader({ onViewAll }: { onViewAll?: () => void }) {
   return (
     <div className="flex items-center justify-between mb-3">
-      <h3 className="font-quicksand text-sm font-bold text-foreground">🎲 Giochi recenti</h3>
+      <h3 className="text-sm font-bold text-foreground">🎲 Giochi recenti</h3>
       <Link
         href="/library"
-        className="flex items-center gap-1 text-xs font-semibold font-nunito text-muted-foreground hover:text-foreground transition-colors"
+        className="flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors"
         onClick={onViewAll}
       >
         Vedi tutti
@@ -70,10 +70,10 @@ function GameListCard({ game }: { game: UserGameDto }) {
 
       {/* Info */}
       <div className="flex-1 min-w-0">
-        <p className="font-quicksand font-bold text-sm text-foreground truncate group-hover:text-[hsl(var(--c-game-text))] transition-colors">
+        <p className="font-bold text-sm text-foreground truncate group-hover:text-[hsl(var(--c-game-text))] transition-colors">
           {game.title}
         </p>
-        <p className="text-xs text-muted-foreground font-nunito mt-0.5 truncate">
+        <p className="text-xs text-muted-foreground mt-0.5 truncate">
           {[game.playCount > 0 ? `${game.playCount} partite` : null, lastPlayedLabel, playersLabel]
             .filter(Boolean)
             .join(' · ')}
@@ -117,7 +117,7 @@ function EmptyGames() {
   return (
     <div className="flex flex-col items-center gap-2 py-8 text-center text-muted-foreground">
       <Gamepad2 className="h-8 w-8 opacity-30" />
-      <p className="text-sm font-nunito">Nessun gioco in libreria</p>
+      <p className="text-sm">Nessun gioco in libreria</p>
       <Link
         href="/library?action=add"
         className="text-xs font-semibold text-[hsl(var(--c-game-text))] hover:underline"

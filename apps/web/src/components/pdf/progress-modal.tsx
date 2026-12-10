@@ -204,7 +204,7 @@ export function ProgressModal({
           aria-describedby="progress-description"
         >
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 font-quicksand text-2xl">
+            <DialogTitle className="flex items-center gap-2 text-2xl">
               {hasError ? (
                 <>
                   <AlertCircle className="h-6 w-6 text-destructive-text" />
@@ -222,7 +222,7 @@ export function ProgressModal({
                 </>
               )}
             </DialogTitle>
-            <DialogDescription id="progress-description" className="font-nunito">
+            <DialogDescription id="progress-description">
               {hasError
                 ? 'An error occurred during processing. Please try again.'
                 : isTerminalState
@@ -233,7 +233,7 @@ export function ProgressModal({
 
           {/* Progress Bar */}
           <div className="space-y-2" aria-live="polite" aria-atomic="true">
-            <div className="flex justify-between text-sm font-nunito">
+            <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">
                 {isPolling && '⚠️ '}
                 {isConnected ? 'Live updates' : 'Checking status...'}
@@ -283,7 +283,7 @@ export function ProgressModal({
                       <span className="text-xs font-medium">{stepOrder + 1}</span>
                     )}
                   </div>
-                  <p className="text-xs text-center max-w-[80px] font-nunito text-muted-foreground">
+                  <p className="text-xs text-center max-w-[80px] text-muted-foreground">
                     {step.replace(/([A-Z])/g, ' $1').trim()}
                   </p>
                 </div>
@@ -295,22 +295,22 @@ export function ProgressModal({
           {!hasError && (
             <div className="grid grid-cols-3 gap-4 rounded-lg bg-card/70 dark:bg-card/5 backdrop-blur-md p-4 border border-border/50">
               <div className="space-y-1">
-                <p className="text-xs text-muted-foreground font-nunito">Pages Processed</p>
-                <p className="text-lg font-semibold font-quicksand text-amber-600 dark:text-amber-400">
+                <p className="text-xs text-muted-foreground">Pages Processed</p>
+                <p className="text-lg font-semibold text-amber-600 dark:text-amber-400">
                   {metrics?.pageCount ?? 'N/A'}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-xs text-muted-foreground font-nunito">Duration</p>
-                <p className="text-lg font-semibold font-quicksand">
+                <p className="text-xs text-muted-foreground">Duration</p>
+                <p className="text-lg font-semibold">
                   {metrics?.totalDuration
                     ? formatTimeSpan(metrics.totalDuration)
                     : 'Calculating...'}
                 </p>
               </div>
               <div className="space-y-1">
-                <p className="text-xs text-muted-foreground font-nunito">ETA</p>
-                <p className="text-lg font-semibold font-quicksand text-amber-600 dark:text-amber-400">
+                <p className="text-xs text-muted-foreground">ETA</p>
+                <p className="text-lg font-semibold text-amber-600 dark:text-amber-400">
                   {isTerminalState
                     ? 'Complete'
                     : metrics?.estimatedTimeRemaining
@@ -324,7 +324,7 @@ export function ProgressModal({
           {/* Error Message */}
           {hasError && (
             <div className="rounded-lg bg-destructive/10 p-4 border border-destructive/30">
-              <p className="text-sm text-destructive-text font-nunito">
+              <p className="text-sm text-destructive-text">
                 {status?.errorMessage ||
                   error?.message ||
                   metricsError?.message ||

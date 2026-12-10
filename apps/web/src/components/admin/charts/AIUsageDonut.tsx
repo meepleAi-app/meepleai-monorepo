@@ -63,9 +63,7 @@ export function AIUsageDonut({ data, isLoading }: AIUsageDonutProps) {
   return (
     // Issue #2850: MeepleAI warm card styling
     <div className="rounded-2xl border border-border/50 dark:border-border/30 bg-card/90 backdrop-blur-[12px] dark:bg-card dark:backdrop-blur-none p-6 shadow-sm dark:shadow-md">
-      <h3 className="mb-4 font-['Quicksand',sans-serif] text-lg font-bold text-foreground">
-        AI Usage by Category
-      </h3>
+      <h3 className="mb-4 text-lg font-bold text-foreground">AI Usage by Category</h3>
 
       <Suspense fallback={<ChartSkeleton />}>
         <div className="relative">
@@ -118,9 +116,7 @@ export function AIUsageDonut({ data, isLoading }: AIUsageDonutProps) {
           {/* Center text - Issue #2850: MeepleAI styling */}
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center">
             <p className="text-sm text-muted-foreground">Total Calls</p>
-            <p className="font-['Quicksand',sans-serif] text-xl font-bold text-foreground">
-              {totalCalls.toLocaleString()}
-            </p>
+            <p className="text-xl font-bold text-foreground">{totalCalls.toLocaleString()}</p>
             <p className="text-xs text-muted-foreground/70">Estimated</p>
           </div>
         </div>

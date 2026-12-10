@@ -127,7 +127,7 @@ export default function UsagePage() {
       {/* ── Header ── */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold font-quicksand">Utilizzo &amp; Costi</h1>
+          <h1 className="text-2xl font-semibold">Utilizzo &amp; Costi</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Stato account OpenRouter in tempo reale, utilizzo del rate limit e spesa giornaliera.
           </p>
@@ -185,13 +185,13 @@ export default function UsagePage() {
 
           {/* ── Overview KPIs ── */}
           <section id="overview" aria-label="Overview KPIs">
-            <h2 className="text-lg font-medium font-quicksand mb-4">Panoramica</h2>
+            <h2 className="text-lg font-medium mb-4">Panoramica</h2>
             <KpiCards status={status} isLoading={statusLoading} />
           </section>
 
           {/* ── Charts ── */}
           <section id="costs" aria-label="Grafici">
-            <h2 className="text-lg font-medium font-quicksand mb-4">Grafici</h2>
+            <h2 className="text-lg font-medium mb-4">Grafici</h2>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <RequestTimelineChart
                 data={timeline}
@@ -210,7 +210,7 @@ export default function UsagePage() {
 
           {/* ── Rate Limits ── */}
           <section id="rate-limits" aria-label="Limiti di Velocità">
-            <h2 className="text-lg font-medium font-quicksand mb-4">Limiti di Velocità</h2>
+            <h2 className="text-lg font-medium mb-4">Limiti di Velocità</h2>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <RateLimitGauge status={status} isLoading={statusLoading} />
               <FreeQuotaIndicator data={freeQuota} isLoading={freeQuotaLoading} />
@@ -219,7 +219,7 @@ export default function UsagePage() {
 
           {/* ── Recent Requests ── */}
           <section id="free-quota" aria-label="Richieste Recenti">
-            <h2 className="text-lg font-medium font-quicksand mb-4">Richieste Recenti</h2>
+            <h2 className="text-lg font-medium mb-4">Richieste Recenti</h2>
             <RecentRequestsTable
               data={recentRequests}
               filters={requestFilters}

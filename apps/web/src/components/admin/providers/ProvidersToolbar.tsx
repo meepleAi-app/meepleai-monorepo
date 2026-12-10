@@ -35,7 +35,7 @@ export function ProvidersToolbar() {
   return (
     <header className="flex items-start justify-between gap-3" data-testid="providers-toolbar">
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           LLM Providers &amp; Circuit Breakers
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">

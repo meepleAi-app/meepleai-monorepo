@@ -81,7 +81,7 @@ export function PlayersAvatarList({
             >
               <div
                 aria-hidden="true"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-card font-quicksand text-sm font-extrabold text-[#fff] sm:h-[52px] sm:w-[52px] sm:text-base"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-card text-sm font-extrabold text-[#fff] sm:h-[52px] sm:w-[52px] sm:text-base"
                 style={{
                   background: avatarGradient(p.colorIndex),
                   boxShadow: '0 2px 8px hsl(var(--c-player) / 0.25)',
@@ -89,7 +89,7 @@ export function PlayersAvatarList({
               >
                 {p.initials}
               </div>
-              <div className="max-w-[50px] truncate font-quicksand text-[10px] font-bold text-foreground sm:max-w-[60px]">
+              <div className="max-w-[50px] truncate text-[10px] font-bold text-foreground sm:max-w-[60px]">
                 {p.name.split(' ')[0]}
               </div>
             </Link>

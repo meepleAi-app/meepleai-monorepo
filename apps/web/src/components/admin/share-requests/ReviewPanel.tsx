@@ -119,7 +119,7 @@ export function ReviewPanel({ request }: { request: ShareRequestDetailsDto }): J
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="font-quicksand text-base">Revisione</CardTitle>
+          <CardTitle className="text-base">Revisione</CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           Richiesta chiusa il {formatDateTime(request.resolvedAt)}.
@@ -132,7 +132,7 @@ export function ReviewPanel({ request }: { request: ShareRequestDetailsDto }): J
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="font-quicksand text-base">Revisione</CardTitle>
+          <CardTitle className="text-base">Revisione</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p className="text-muted-foreground" data-testid="review-expired">
@@ -160,7 +160,7 @@ export function ReviewPanel({ request }: { request: ShareRequestDetailsDto }): J
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="font-quicksand text-base">Revisione</CardTitle>
+          <CardTitle className="text-base">Revisione</CardTitle>
         </CardHeader>
         <CardContent className="text-sm text-muted-foreground">
           In revisione da {lockStatus.lockedByAdminName ?? 'un altro admin'} fino a{' '}
@@ -174,7 +174,7 @@ export function ReviewPanel({ request }: { request: ShareRequestDetailsDto }): J
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="font-quicksand text-base">Revisione</CardTitle>
+          <CardTitle className="text-base">Revisione</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
           <p className="text-muted-foreground">
@@ -196,7 +196,7 @@ export function ReviewPanel({ request }: { request: ShareRequestDetailsDto }): J
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-        <CardTitle className="font-quicksand text-base">Revisione</CardTitle>
+        <CardTitle className="text-base">Revisione</CardTitle>
         <Button
           variant="ghost"
           size="sm"

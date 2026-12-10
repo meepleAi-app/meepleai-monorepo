@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
+using Api.SharedKernel.Domain.Covers;
 
 namespace Api.BoundedContexts.SharedGameCatalog.Application;
 
@@ -265,7 +266,12 @@ public sealed record SharedGameDetailDto(
     // Il FE lo traduce in object-position; assente dalle voci di cache pre-#3611, che si
     // deserializzano al centro e mantengono il comportamento precedente fino alla scadenza.
     double CoverFocalX = 0.5,
-    double CoverFocalY = 0.5);
+    double CoverFocalY = 0.5,
+    // #5305 (tappa 1 di #5297) — la tinta del gioco: scelta da un admin, altrimenti calcolata dalla
+    // copertina della card, altrimenti Terracotta. Il client riceve solo il nome e non calcola niente.
+    // Le voci di cache precedenti si deserializzano su Terracotta fino alla scadenza.
+    GameTint Tint = GameTint.Terracotta,
+    bool TintIsOverridden = false);
 
 /// <summary>
 /// Data transfer object for approval queue items.

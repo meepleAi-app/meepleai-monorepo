@@ -18,7 +18,7 @@ export function ComponentCard({ entry }: ComponentCardProps) {
     >
       {/* Header row */}
       <div className="mb-2 flex items-start justify-between gap-2">
-        <h3 className="font-quicksand text-sm font-semibold text-foreground leading-tight group-hover:text-amber-900 dark:group-hover:text-amber-300 transition-colors">
+        <h3 className="text-sm font-semibold text-foreground leading-tight group-hover:text-amber-900 dark:group-hover:text-amber-300 transition-colors">
           {entry.name}
         </h3>
         <span
@@ -34,9 +34,7 @@ export function ComponentCard({ entry }: ComponentCardProps) {
       </div>
 
       {/* Description */}
-      <p className="mb-3 font-nunito text-xs text-muted-foreground line-clamp-2 flex-1">
-        {entry.description}
-      </p>
+      <p className="mb-3 text-xs text-muted-foreground line-clamp-2 flex-1">{entry.description}</p>
 
       {/* Footer badges */}
       <div className="flex flex-wrap gap-1.5">

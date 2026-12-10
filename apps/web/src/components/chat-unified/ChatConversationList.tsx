@@ -53,24 +53,22 @@ function ConversationItem({
       <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            'text-sm font-quicksand font-medium truncate',
+            'text-sm font-medium truncate',
             isActive ? 'text-amber-900 dark:text-amber-100' : 'text-foreground'
           )}
         >
           {truncate(title, 32)}
         </span>
-        {time && (
-          <span className="text-[11px] text-muted-foreground font-nunito shrink-0">{time}</span>
-        )}
+        {time && <span className="text-[11px] text-muted-foreground shrink-0">{time}</span>}
       </div>
       {subtitle && (
-        <span className="text-xs text-muted-foreground font-nunito truncate flex items-center gap-1">
+        <span className="text-xs text-muted-foreground truncate flex items-center gap-1">
           <Bot className="h-3 w-3 shrink-0" />
           {truncate(subtitle, 28)}
         </span>
       )}
       {session.lastMessagePreview && (
-        <span className="text-xs text-muted-foreground/70 font-nunito truncate mt-0.5">
+        <span className="text-xs text-muted-foreground/70 truncate mt-0.5">
           {truncate(session.lastMessagePreview, 50)}
         </span>
       )}
@@ -96,7 +94,7 @@ export function ChatConversationList() {
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border/40">
-        <h2 className="text-sm font-quicksand font-bold text-foreground">Chat</h2>
+        <h2 className="text-sm font-bold text-foreground">Chat</h2>
         <Button variant="ghost" size="icon" className="h-7 w-7" asChild>
           <Link href="/chat/new" aria-label="Nuova chat">
             <Plus className="h-4 w-4" />
@@ -119,7 +117,7 @@ export function ChatConversationList() {
         )}
 
         {!isLoading && sessions.length === 0 && (
-          <div className="text-center py-8 text-muted-foreground font-nunito">
+          <div className="text-center py-8 text-muted-foreground">
             <MessageCircle className="h-8 w-8 mx-auto mb-2 opacity-30" />
             <p className="text-xs">Nessuna chat</p>
           </div>

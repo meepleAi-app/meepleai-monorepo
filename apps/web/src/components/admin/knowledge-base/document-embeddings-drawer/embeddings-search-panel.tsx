@@ -43,7 +43,7 @@ export function EmbeddingsSearchPanel({ docId }: EmbeddingsSearchPanelProps): JS
 
   return (
     <section className="mt-6">
-      <h3 className="mb-3 font-display text-sm font-extrabold">🔬 Ricerca semantica</h3>
+      <h3 className="mb-3 text-sm font-extrabold">🔬 Ricerca semantica</h3>
 
       <form onSubmit={onSubmit} className="grid grid-cols-[1fr_120px_auto] gap-2">
         <input

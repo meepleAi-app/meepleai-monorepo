@@ -173,9 +173,7 @@ export function GameTableDrawer({ content, onClose }: GameTableDrawerProps) {
       <div className="flex items-center justify-between px-4 py-3 border-b border-[#30363d] bg-[#161b22] flex-shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-sm">{DRAWER_ICONS[content.type]}</span>
-          <h2 className="text-base font-semibold text-[#e6edf3] font-quicksand">
-            {DRAWER_TITLES[content.type]}
-          </h2>
+          <h2 className="text-base font-semibold text-[#e6edf3]">{DRAWER_TITLES[content.type]}</h2>
         </div>
         <Button
           variant="ghost"

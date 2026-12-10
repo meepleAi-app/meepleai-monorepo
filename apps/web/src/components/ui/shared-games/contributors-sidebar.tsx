@@ -74,7 +74,7 @@ export function ContributorsSidebar({
         className
       )}
     >
-      <h2 className="m-0 flex items-center gap-2 font-display text-[14px] font-bold text-foreground">
+      <h2 className="m-0 flex items-center gap-2 text-[14px] font-bold text-foreground">
         <EntityPip entity="player" />
         {labels.title}
       </h2>
@@ -109,7 +109,7 @@ export function ContributorsSidebar({
                   {initials(c.displayName)}
                 </span>
                 <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate font-display text-[13px] font-bold text-foreground">
+                  <span className="truncate text-[13px] font-bold text-foreground">
                     {c.displayName}
                   </span>
                   <span className="font-mono text-[10px] text-muted-foreground">

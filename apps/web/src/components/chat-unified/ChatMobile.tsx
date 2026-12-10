@@ -75,7 +75,7 @@ export interface ChatMobileProps {
 
 function CitationChip({ citation }: { citation: CitationItem }) {
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-nunito">
+    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px]">
       {citation.title}
     </span>
   );
@@ -101,7 +101,7 @@ function MessageBubble({
     >
       <div
         className={cn(
-          'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm font-nunito',
+          'max-w-[85%] rounded-2xl px-4 py-2.5 text-sm',
           isUser
             ? 'bg-[var(--bg-card)] text-[var(--text)] rounded-br-md'
             : message.isError
@@ -151,7 +151,7 @@ function StreamingBubble({ content }: { content: string }) {
     <div className="flex justify-start">
       <div
         className={cn(
-          'max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5 text-sm font-nunito',
+          'max-w-[85%] rounded-2xl rounded-bl-md px-4 py-2.5 text-sm',
           'bg-[var(--glass-bg)] backdrop-blur-sm border border-[var(--glass-border)] text-[var(--text)]'
         )}
       >
@@ -174,7 +174,7 @@ function StreamingLoadingDots({ message }: { message: string }) {
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-bounce [animation-delay:0.15s]" />
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-bounce [animation-delay:0.3s]" />
           </div>
-          <span className="text-xs text-[var(--text-sec)] font-nunito">{message}</span>
+          <span className="text-xs text-[var(--text-sec)]">{message}</span>
         </div>
       </div>
     </div>
@@ -728,10 +728,10 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
         <MobileHeader title="Errore" onBack={() => router.push('/chat')} />
         <div className="flex-1 flex items-center justify-center px-6">
           <div className="text-center">
-            <p className="text-red-500 font-nunito mb-3">{loadError}</p>
+            <p className="text-red-500 mb-3">{loadError}</p>
             <button
               onClick={() => router.push('/chat')}
-              className="text-amber-600 hover:text-amber-700 underline text-sm font-nunito"
+              className="text-amber-600 hover:text-amber-700 underline text-sm"
             >
               Torna alla lista chat
             </button>
@@ -763,7 +763,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3">
         {messages.length === 0 && !streamState.isStreaming && (
-          <div className="text-center py-12 text-[var(--text-sec)] font-nunito">
+          <div className="text-center py-12 text-[var(--text-sec)]">
             <p className="text-sm">Inizia la conversazione inviando un messaggio.</p>
           </div>
         )}
@@ -788,7 +788,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
 
         {/* Stream error */}
         {streamState.error && (
-          <div className="mx-2 p-2 bg-red-500/10 text-red-400 rounded-lg text-xs font-nunito border border-red-500/20">
+          <div className="mx-2 p-2 bg-red-500/10 text-red-400 rounded-lg text-xs border border-red-500/20">
             {streamState.error}
           </div>
         )}
@@ -801,7 +801,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
           role="alert"
           className={
             continuationError
-              ? 'mx-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs font-nunito text-destructive-text'
+              ? 'mx-2 rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive-text'
               : undefined
           }
         >
@@ -831,7 +831,7 @@ export function ChatMobile({ threadId }: ChatMobileProps) {
             rows={1}
             className={cn(
               'flex-1 resize-none rounded-xl border border-[var(--glass-border)] px-4 py-2.5',
-              'bg-[var(--glass-bg)] text-sm font-nunito',
+              'bg-[var(--glass-bg)] text-sm',
               'placeholder:text-[var(--text-sec)] focus:outline-none focus:ring-2 focus:ring-amber-500/40',
               'max-h-24'
             )}

@@ -85,7 +85,7 @@ export function SnapshotUploadDialog({
       <div className="mx-4 w-full max-w-md rounded-2xl border border-[var(--border)] bg-card p-5 shadow-xl">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="font-quicksand text-lg font-bold text-[var(--text)]">Nuovo Snapshot</h3>
+          <h3 className="text-lg font-bold text-[var(--text)]">Nuovo Snapshot</h3>
           <button
             type="button"
             onClick={handleClose}
@@ -106,9 +106,7 @@ export function SnapshotUploadDialog({
           )}
         >
           <ImagePlus className="h-8 w-8 text-muted-foreground" />
-          <span className="font-nunito text-sm text-[var(--text-muted)]">
-            Tocca per selezionare immagini
-          </span>
+          <span className="text-sm text-[var(--text-muted)]">Tocca per selezionare immagini</span>
         </button>
 
         <input
@@ -148,7 +146,7 @@ export function SnapshotUploadDialog({
 
         {/* Turn number */}
         <div className="mb-3">
-          <label className="mb-1 block font-nunito text-xs font-semibold text-[var(--text-muted)]">
+          <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
             Numero turno
           </label>
           <input
@@ -156,13 +154,13 @@ export function SnapshotUploadDialog({
             min={1}
             value={turnNumber}
             onChange={e => setTurnNumber(Math.max(1, parseInt(e.target.value) || 1))}
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-nunito text-sm text-[var(--text)] outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-200"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-200"
           />
         </div>
 
         {/* Caption */}
         <div className="mb-4">
-          <label className="mb-1 block font-nunito text-xs font-semibold text-[var(--text-muted)]">
+          <label className="mb-1 block text-xs font-semibold text-[var(--text-muted)]">
             Descrizione (opzionale)
           </label>
           <input
@@ -170,7 +168,7 @@ export function SnapshotUploadDialog({
             value={caption}
             onChange={e => setCaption(e.target.value)}
             placeholder="Es. Fine del round 3, Alice in vantaggio"
-            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 font-nunito text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-amber-400 focus:ring-1 focus:ring-amber-200"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-amber-400 focus:ring-1 focus:ring-amber-200"
           />
         </div>
 
@@ -179,7 +177,7 @@ export function SnapshotUploadDialog({
           <button
             type="button"
             onClick={handleClose}
-            className="flex-1 rounded-xl border border-[var(--border)] bg-card py-2.5 font-nunito text-sm font-medium text-[var(--text)] transition-colors hover:bg-muted"
+            className="flex-1 rounded-xl border border-[var(--border)] bg-card py-2.5 text-sm font-medium text-[var(--text)] transition-colors hover:bg-muted"
           >
             Annulla
           </button>
@@ -187,7 +185,7 @@ export function SnapshotUploadDialog({
             type="button"
             onClick={handleSubmit}
             disabled={previews.length === 0 || isUploading}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 font-nunito text-sm font-semibold text-white transition-colors hover:bg-amber-600 disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-amber-500 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-amber-600 disabled:opacity-50"
           >
             <Upload className="h-4 w-4" />
             {isUploading ? 'Caricamento...' : 'Carica'}

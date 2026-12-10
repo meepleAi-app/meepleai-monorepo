@@ -16,7 +16,7 @@ interface SidebarSection<T extends string> {
 function SidebarGroup<T extends string>({ label, items, active, onSelect }: SidebarSection<T>) {
   return (
     <div>
-      <p className="mb-1.5 px-2 font-quicksand text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="mb-1.5 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
       <ul className="space-y-0.5">
@@ -28,7 +28,7 @@ function SidebarGroup<T extends string>({ label, items, active, onSelect }: Side
                 type="button"
                 onClick={() => onSelect(isActive ? undefined : value)}
                 className={cn(
-                  'flex w-full items-center justify-between rounded-md px-2 py-1.5 font-nunito text-sm transition-colors',
+                  'flex w-full items-center justify-between rounded-md px-2 py-1.5 text-sm transition-colors',
                   isActive
                     ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300 font-medium'
                     : 'text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -80,7 +80,7 @@ export function LibrarySidebar({ categories, areas, filters, onChange }: Library
       />
 
       <div>
-        <p className="mb-1.5 px-2 font-quicksand text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="mb-1.5 px-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Tier
         </p>
         <ul className="space-y-0.5">
@@ -92,7 +92,7 @@ export function LibrarySidebar({ categories, areas, filters, onChange }: Library
                   type="button"
                   onClick={() => onChange({ ...filters, tier: isActive ? undefined : tier })}
                   className={cn(
-                    'flex w-full items-center rounded-md px-2 py-1.5 font-nunito text-sm capitalize transition-colors',
+                    'flex w-full items-center rounded-md px-2 py-1.5 text-sm capitalize transition-colors',
                     isActive
                       ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/40 dark:text-amber-300 font-medium'
                       : 'text-muted-foreground hover:bg-muted hover:text-foreground'

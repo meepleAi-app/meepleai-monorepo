@@ -139,7 +139,7 @@ export function GamePreferenceSelect({
       <label
         id={labelId}
         htmlFor={`${reactId}-button`}
-        className="mb-1.5 block font-display text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--text-sec)]"
+        className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--text-sec)]"
       >
         {labels.fieldLabel}
       </label>

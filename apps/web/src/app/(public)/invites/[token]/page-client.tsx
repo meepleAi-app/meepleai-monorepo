@@ -314,7 +314,7 @@ export function InvitesTokenPageClient({
           <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
             MeepleAI
           </span>
-          <h2 className="font-display text-[28px] font-extrabold leading-tight tracking-[-0.01em] text-foreground">
+          <h2 className="text-[28px] font-extrabold leading-tight tracking-[-0.01em] text-foreground">
             {t('pages.invites.metadata.title')}
           </h2>
           <p className="text-[13px] leading-relaxed text-[var(--text-sec)]">
@@ -467,7 +467,7 @@ function PendingSurface({
             <span className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
               {t('pages.invites.session.primaryGameLabel')}
             </span>
-            <span className="flex-1 text-right font-display text-[13px] font-bold text-foreground">
+            <span className="flex-1 text-right text-[13px] font-bold text-foreground">
               {invitation.primaryGameName}
             </span>
           </div>
@@ -509,7 +509,7 @@ function PendingSurface({
             onClick={onAccept}
             disabled={isSubmitting}
             data-slot="invites-token-accept-cta"
-            className="inline-flex w-full items-center justify-center rounded-md border-0 bg-[hsl(var(--c-toolkit))] px-4 py-3 font-display text-[14px] font-bold text-[hsl(var(--c-toolkit-foreground,0_0%_100%))] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center rounded-md border-0 bg-[hsl(var(--c-toolkit))] px-4 py-3 text-[14px] font-bold text-[hsl(var(--c-toolkit-foreground,0_0%_100%))] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting && submittingAction === 'Accepted'
               ? t('pages.invites.form.submittingAccept')
@@ -522,7 +522,7 @@ function PendingSurface({
             onClick={onDecline}
             disabled={isSubmitting}
             data-slot="invites-token-decline-cta"
-            className="inline-flex w-full items-center justify-center rounded-md border bg-[var(--bg-muted)] px-4 py-2.5 font-display text-[13px] font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center rounded-md border bg-[var(--bg-muted)] px-4 py-2.5 text-[13px] font-semibold text-foreground disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting && submittingAction === 'Declined'
               ? t('pages.invites.form.submittingDecline')
@@ -612,7 +612,7 @@ function TokenExpiredShell({ t, hostName, nightCancelled }: TokenExpiredShellPro
       >
         ⌛
       </div>
-      <h2 className="m-0 mb-1.5 font-display text-[18px] font-bold text-foreground">
+      <h2 className="m-0 mb-1.5 text-[18px] font-bold text-foreground">
         {nightCancelled
           ? t('pages.invites.states.nightCancelled.heading')
           : t('pages.invites.states.tokenExpired.heading')}
@@ -628,7 +628,7 @@ function TokenExpiredShell({ t, hostName, nightCancelled }: TokenExpiredShellPro
       </p>
       <Link
         href="/"
-        className="inline-flex items-center justify-center rounded-md border bg-[var(--bg-muted)] px-3.5 py-2.5 font-display text-[13px] font-bold text-foreground no-underline"
+        className="inline-flex items-center justify-center rounded-md border bg-[var(--bg-muted)] px-3.5 py-2.5 text-[13px] font-bold text-foreground no-underline"
       >
         {t('pages.invites.states.tokenInvalid.ctaHome')}
       </Link>
@@ -645,7 +645,7 @@ function TokenInvalidShell({ t }: { readonly t: T }): JSX.Element {
       >
         🔍
       </div>
-      <h2 className="m-0 mb-1.5 font-display text-[18px] font-bold text-foreground">
+      <h2 className="m-0 mb-1.5 text-[18px] font-bold text-foreground">
         {t('pages.invites.states.tokenInvalid.heading')}
       </h2>
       <p className="m-0 mb-4 text-[12px] leading-relaxed text-muted-foreground">
@@ -653,7 +653,7 @@ function TokenInvalidShell({ t }: { readonly t: T }): JSX.Element {
       </p>
       <Link
         href="/"
-        className="inline-flex items-center justify-center rounded-md border bg-[var(--bg-muted)] px-3.5 py-2.5 font-display text-[13px] font-bold text-foreground no-underline"
+        className="inline-flex items-center justify-center rounded-md border bg-[var(--bg-muted)] px-3.5 py-2.5 text-[13px] font-bold text-foreground no-underline"
       >
         {t('pages.invites.states.tokenInvalid.ctaHome')}
       </Link>

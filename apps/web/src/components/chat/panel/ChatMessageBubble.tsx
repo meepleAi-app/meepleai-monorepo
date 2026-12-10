@@ -56,7 +56,6 @@ export function ChatMessageBubble({
           background: isUser
             ? 'linear-gradient(135deg, hsl(262 83% 68%), hsl(262 83% 48%))'
             : 'linear-gradient(135deg, hsl(38 92% 60%), hsl(25 95% 48%))',
-          fontFamily: isUser ? 'var(--font-quicksand)' : 'inherit',
           fontWeight: isUser ? 800 : undefined,
           fontSize: isUser ? '12px' : undefined,
         }}
@@ -65,12 +64,12 @@ export function ChatMessageBubble({
       </div>
       <div className={cn('flex min-w-0 flex-1 flex-col gap-2', isUser && 'items-end')}>
         <div className="flex items-center gap-2 text-[0.66rem] font-semibold text-[var(--text-muted)]">
-          <span className="font-quicksand font-extrabold text-[var(--text-sec)]">{authorName}</span>
+          <span className="font-extrabold text-[var(--text-sec)]">{authorName}</span>
           <span>· {timestamp}</span>
         </div>
         <div
           className={cn(
-            'rounded-2xl px-4 py-3.5 font-nunito text-[0.88rem] leading-relaxed',
+            'rounded-2xl px-4 py-3.5 text-[0.88rem] leading-relaxed',
             isUser
               ? 'rounded-tr-md'
               : 'rounded-tl-md border border-[var(--border)] bg-[var(--bg-card)] text-[var(--text)] shadow-[var(--shadow-warm-sm)]'

@@ -62,10 +62,10 @@ export default function NavigationSystemScene() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
+        <h3 className="text-base font-semibold text-foreground">
           ActionGrid — Admin Quick Actions
         </h3>
-        <p className="mt-1 font-nunito text-sm text-muted-foreground">
+        <p className="mt-1 text-sm text-muted-foreground">
           Quick-action cards that surface the six admin sections. ActionGrid is powered by the
           navigation context and renders dynamically based on the registered actions.
         </p>
@@ -86,10 +86,8 @@ export default function NavigationSystemScene() {
                 <Icon className="h-4 w-4" />
               </div>
               <div>
-                <p className="font-quicksand text-sm font-semibold text-foreground">
-                  {action.label}
-                </p>
-                <p className="mt-0.5 font-nunito text-xs text-muted-foreground line-clamp-2">
+                <p className="text-sm font-semibold text-foreground">{action.label}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
                   {action.description}
                 </p>
               </div>

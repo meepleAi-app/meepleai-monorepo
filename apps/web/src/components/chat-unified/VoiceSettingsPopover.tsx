@@ -110,7 +110,7 @@ export function VoiceSettingsPopover({
         data-testid="voice-settings-popover"
       >
         <div className="space-y-4">
-          <h4 className="text-sm font-medium font-quicksand">Voice Settings</h4>
+          <h4 className="text-sm font-medium">Voice Settings</h4>
 
           {/* Auto-read answers */}
           <SettingsRow label="Auto-read answers" htmlFor="voice-tts-toggle">

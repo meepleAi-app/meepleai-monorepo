@@ -37,8 +37,8 @@ function StatCard({
         <div className="flex items-center gap-3">
           <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
           <div>
-            <p className="text-sm text-muted-foreground font-nunito">{label}</p>
-            <p className="text-2xl font-bold font-quicksand">{value}</p>
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="text-2xl font-bold">{value}</p>
           </div>
         </div>
       </CardContent>
@@ -62,7 +62,7 @@ export default function PlayerStatsPage() {
   return (
     <DetailPageContainer className="min-h-screen bg-background py-8 px-4">
       {/* Back Button */}
-      <Button asChild variant="ghost" className="mb-6 font-nunito">
+      <Button asChild variant="ghost" className="mb-6">
         <Link href={`/players/${playerId}`}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to {playerName}
         </Link>
@@ -72,10 +72,8 @@ export default function PlayerStatsPage() {
       <div className="flex items-center gap-3 mb-8">
         <BarChart2 className="h-6 w-6 text-primary" />
         <div>
-          <h1 className="text-3xl font-bold font-quicksand">Statistics</h1>
-          <p className="text-muted-foreground font-nunito text-sm">
-            Performance stats for {playerName}
-          </p>
+          <h1 className="text-3xl font-bold">Statistics</h1>
+          <p className="text-muted-foreground text-sm">Performance stats for {playerName}</p>
         </div>
       </div>
 
@@ -94,7 +92,7 @@ export default function PlayerStatsPage() {
       {/* Error */}
       {error && (
         <Alert variant="destructive">
-          <AlertDescription className="font-nunito">Failed to load statistics.</AlertDescription>
+          <AlertDescription>Failed to load statistics.</AlertDescription>
         </Alert>
       )}
 
@@ -133,11 +131,11 @@ export default function PlayerStatsPage() {
           <div className="grid md:grid-cols-2 gap-6">
             <Card className="border-l-4 border-l-[hsl(262,83%,58%)] shadow-lg">
               <CardHeader>
-                <CardTitle className="font-quicksand text-xl">Sessions by Game</CardTitle>
+                <CardTitle className="text-xl">Sessions by Game</CardTitle>
               </CardHeader>
               <CardContent>
                 {Object.keys(stats.gamePlayCounts).length > 0 ? (
-                  <ul className="space-y-2 font-nunito">
+                  <ul className="space-y-2">
                     {Object.entries(stats.gamePlayCounts)
                       .sort(([, a], [, b]) => b - a)
                       .map(([game, count]) => (
@@ -151,9 +149,7 @@ export default function PlayerStatsPage() {
                   </ul>
                 ) : (
                   <Alert>
-                    <AlertDescription className="font-nunito">
-                      No sessions recorded.
-                    </AlertDescription>
+                    <AlertDescription>No sessions recorded.</AlertDescription>
                   </Alert>
                 )}
               </CardContent>
@@ -161,11 +157,11 @@ export default function PlayerStatsPage() {
 
             <Card className="border-l-4 border-l-[hsl(240,60%,55%)] shadow-lg">
               <CardHeader>
-                <CardTitle className="font-quicksand text-xl">Average Scores</CardTitle>
+                <CardTitle className="text-xl">Average Scores</CardTitle>
               </CardHeader>
               <CardContent>
                 {Object.keys(stats.averageScoresByGame).length > 0 ? (
-                  <ul className="space-y-2 font-nunito">
+                  <ul className="space-y-2">
                     {Object.entries(stats.averageScoresByGame)
                       .sort(([, a], [, b]) => b - a)
                       .map(([game, avg]) => (
@@ -179,9 +175,7 @@ export default function PlayerStatsPage() {
                   </ul>
                 ) : (
                   <Alert>
-                    <AlertDescription className="font-nunito">
-                      No score data recorded.
-                    </AlertDescription>
+                    <AlertDescription>No score data recorded.</AlertDescription>
                   </Alert>
                 )}
               </CardContent>
@@ -193,7 +187,7 @@ export default function PlayerStatsPage() {
       {/* No data state */}
       {!isLoading && !error && !stats && (
         <Card>
-          <CardContent className="py-12 text-center text-muted-foreground font-nunito">
+          <CardContent className="py-12 text-center text-muted-foreground">
             No statistics available for {playerName}.
           </CardContent>
         </Card>

@@ -122,9 +122,7 @@ function ChoiceCard({
         {glyph}
       </span>
       <span className="flex-1 min-w-0">
-        <span className="block font-quicksand font-extrabold text-lg leading-tight text-foreground">
-          {title}
-        </span>
+        <span className="block font-extrabold text-lg leading-tight text-foreground">{title}</span>
         <span className="block mt-1.5 text-base leading-snug text-muted-foreground">
           {description}
         </span>

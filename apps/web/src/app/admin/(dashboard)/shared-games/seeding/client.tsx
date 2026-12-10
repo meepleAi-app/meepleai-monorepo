@@ -375,7 +375,7 @@ export function SeedingPageClient() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground flex items-center gap-2">
           <SproutIcon className="h-6 w-6 text-emerald-500" />
           Seeding &amp; Enrichment
         </h1>
@@ -409,9 +409,7 @@ export function SeedingPageClient() {
       {/* Card */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0 pb-4">
-          <CardTitle className="font-quicksand text-lg font-semibold">
-            Games ({filteredGames.length})
-          </CardTitle>
+          <CardTitle className="text-lg font-semibold">Games ({filteredGames.length})</CardTitle>
 
           <div className="flex items-center gap-2 flex-wrap">
             {/* Search */}

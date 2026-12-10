@@ -98,9 +98,7 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
         </span>
         <div className="flex-1">
           <div className="flex items-center gap-2">
-            <span className="font-display text-sm font-extrabold text-foreground">
-              {labels.title}
-            </span>
+            <span className="text-sm font-extrabold text-foreground">{labels.title}</span>
             {locked && (
               <span
                 data-slot="kb-hub-raptor-badge"
@@ -148,7 +146,7 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
               type="button"
               disabled
               data-slot="kb-hub-raptor-locked-cta"
-              className="w-full cursor-not-allowed rounded-md border border-border bg-muted px-4 py-2.5 font-display text-sm font-bold text-muted-foreground opacity-50"
+              className="w-full cursor-not-allowed rounded-md border border-border bg-muted px-4 py-2.5 text-sm font-bold text-muted-foreground opacity-50"
             >
               {labels.lockedCta}
             </button>
@@ -185,7 +183,7 @@ export function RaptorPanel(props: RaptorPanelProps): ReactElement {
               type="button"
               onClick={onRebuild}
               data-slot="kb-hub-raptor-rebuild-cta"
-              className="w-full rounded-md bg-[hsl(var(--c-warning-ink))] px-4 py-2.5 font-display text-sm font-bold text-white shadow-md transition-colors hover:bg-[hsl(var(--c-warning-ink)/0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-warning))] focus-visible:ring-offset-2"
+              className="w-full rounded-md bg-[hsl(var(--c-warning-ink))] px-4 py-2.5 text-sm font-bold text-white shadow-md transition-colors hover:bg-[hsl(var(--c-warning-ink)/0.9)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-warning))] focus-visible:ring-offset-2"
             >
               {labels.rebuildCta}
             </button>

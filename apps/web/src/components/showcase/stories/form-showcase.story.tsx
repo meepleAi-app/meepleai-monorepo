@@ -30,7 +30,7 @@ export const formShowcaseStory: ShowcaseStory<FormShowcaseProps> = {
 
     return (
       <div className="w-full max-w-md p-6 space-y-5">
-        <h3 className="text-lg font-semibold font-quicksand">{formTitle}</h3>
+        <h3 className="text-lg font-semibold">{formTitle}</h3>
 
         <div className="space-y-1.5">
           <label htmlFor="game-name" className="text-sm font-medium">

@@ -13,6 +13,9 @@ import itMessages from '../src/locales/it.json';
 
 import type { Preview } from '@storybook/react';
 
+// #5305: come app/layout.tsx — i caratteri self-hosted e i token canonici (tinte del gioco comprese).
+import '../src/styles/fonts.css';
+import '../src/styles/design-tokens-canonical.css';
 import '../src/styles/globals.css'; // Import Tailwind CSS
 
 // DS-17 Phase 2.5: flatten nested message catalogue for react-intl.

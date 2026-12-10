@@ -64,7 +64,7 @@ export function SearchGameStep({ onGameFound }: SearchGameStepProps): JSX.Elemen
   return (
     <div className="space-y-4" data-testid="search-game-step">
       <div>
-        <h3 className="font-quicksand font-bold text-lg text-foreground">Trova il gioco</h3>
+        <h3 className="font-bold text-lg text-foreground">Trova il gioco</h3>
         <p className="text-sm text-muted-foreground mt-1">
           Cerca nel catalogo MeepleAI o nella tua libreria.
         </p>

@@ -91,7 +91,7 @@ function HeroCover({
         >
           {badge}
         </span>
-        <h2 className="m-0 font-quicksand text-3xl font-bold leading-tight">{title}</h2>
+        <h2 className="m-0 text-3xl font-bold leading-tight">{title}</h2>
         <span className="mt-0.5 font-mono text-sm opacity-85">{meta}</span>
       </div>
       <div className="grid grid-cols-4 gap-2 p-4">
@@ -161,7 +161,7 @@ function StepRow({
       </span>
       <div className="min-w-0 flex-1">
         <div className="mb-0.5 flex items-center justify-between gap-2">
-          <span className="font-quicksand text-sm font-bold text-foreground">{name}</span>
+          <span className="text-sm font-bold text-foreground">{name}</span>
           <span className={badgeCls}>{badge}</span>
         </div>
         <div className="font-mono text-xs text-foreground/60">{detail}</div>
@@ -191,7 +191,7 @@ function UploadRow({
         {icon}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate font-quicksand text-sm font-semibold text-foreground">{name}</div>
+        <div className="truncate text-sm font-semibold text-foreground">{name}</div>
         <div className="mt-0.5 font-mono text-xs text-muted-foreground">{meta}</div>
         <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
           <div
@@ -327,7 +327,7 @@ export function GameOnboardingMock({
               type="button"
               onClick={onStartSession}
               autoFocus
-              className="flex items-center justify-between gap-3 rounded-xl border-0 px-5 py-4 font-quicksand font-bold text-white"
+              className="flex items-center justify-between gap-3 rounded-xl border-0 px-5 py-4 font-bold text-white"
               style={{
                 background: 'hsl(var(--c-session))',
                 boxShadow: '0 4px 16px hsl(var(--c-session) / 0.3)',
@@ -364,7 +364,7 @@ export function GameOnboardingMock({
         <div className="mt-4 flex flex-col gap-3">
           {/* Header */}
           <div className="flex items-center justify-between gap-3 px-1 py-1">
-            <h3 className="m-0 font-quicksand font-bold text-foreground">{headLabel}</h3>
+            <h3 className="m-0 font-bold text-foreground">{headLabel}</h3>
             <span className="font-mono text-xs text-muted-foreground">
               <strong style={{ color: 'hsl(var(--c-game))' }}>{completedCount}</strong>
               {' / 3'}
@@ -410,7 +410,7 @@ export function GameOnboardingMock({
                 <button
                   type="button"
                   onClick={onUploadPdf}
-                  className="mt-3 self-start rounded-md px-3 py-2 font-quicksand text-sm font-bold text-white"
+                  className="mt-3 self-start rounded-md px-3 py-2 text-sm font-bold text-white"
                   style={{ background: 'hsl(var(--c-game))' }}
                 >
                   Carica PDF →

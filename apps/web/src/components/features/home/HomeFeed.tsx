@@ -52,7 +52,7 @@ export function HomeFeed() {
     <div className="p-3 pb-20 sm:p-6 sm:pb-6 space-y-8">
       {/* Sessioni Attive */}
       <section>
-        <h2 className="font-quicksand font-bold text-lg mb-4">Sessioni Attive</h2>
+        <h2 className="font-bold text-lg mb-4">Sessioni Attive</h2>
         {sessionsLoading ? (
           <SkeletonCardGrid count={2} />
         ) : sessions.length === 0 ? (
@@ -96,7 +96,7 @@ export function HomeFeed() {
 
       {/* I Tuoi Giochi Recenti */}
       <section>
-        <h2 className="font-quicksand font-bold text-lg mb-4">I Tuoi Giochi Recenti</h2>
+        <h2 className="font-bold text-lg mb-4">I Tuoi Giochi Recenti</h2>
         {gamesLoading ? (
           <SkeletonCardGrid count={3} />
         ) : games.length === 0 ? (
@@ -126,7 +126,7 @@ export function HomeFeed() {
 
       {/* Serate di Gioco */}
       <section>
-        <h2 className="font-quicksand font-bold text-lg mb-4">Serate di Gioco</h2>
+        <h2 className="font-bold text-lg mb-4">Serate di Gioco</h2>
         {nightsLoading ? (
           <SkeletonCardGrid count={2} />
         ) : nights.length === 0 ? (
@@ -181,7 +181,7 @@ export function HomeFeed() {
 
       {/* Chat Recenti */}
       <section>
-        <h2 className="font-quicksand font-bold text-lg mb-4">Chat Recenti</h2>
+        <h2 className="font-bold text-lg mb-4">Chat Recenti</h2>
         {chatsLoading ? (
           <SkeletonCardGrid count={2} />
         ) : chats.length === 0 ? (

@@ -48,7 +48,7 @@ export function CitationBlock({ snippets }: CitationBlockProps) {
               <button
                 onClick={() => setExpanded(isExpanded ? null : index)}
                 className={cn(
-                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-nunito font-medium transition-all',
+                  'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all',
                   'border border-amber-500/30 hover:border-amber-500/60',
                   isExpanded
                     ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
@@ -80,9 +80,7 @@ export function CitationBlock({ snippets }: CitationBlockProps) {
                 className="mt-1.5 p-3 rounded-lg bg-amber-500/5 border border-amber-500/20 text-sm max-w-md"
                 data-testid={`citation-expanded-${index}`}
               >
-                <p className="text-muted-foreground font-nunito whitespace-pre-wrap">
-                  {snippet.text}
-                </p>
+                <p className="text-muted-foreground whitespace-pre-wrap">{snippet.text}</p>
               </div>
             )}
           </div>

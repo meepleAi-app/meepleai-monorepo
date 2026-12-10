@@ -26,7 +26,7 @@ function MetricValue({
   return (
     <div className="flex items-baseline justify-between py-1">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="font-quicksand text-sm font-semibold text-foreground">
+      <span className="text-sm font-semibold text-foreground">
         {value}
         {unit && <span className="ml-0.5 text-xs font-normal text-muted-foreground">{unit}</span>}
       </span>
@@ -38,7 +38,7 @@ function AccessibilitySection({ data }: { data: AccessibilityMetrics | null }) {
   if (!data) {
     return (
       <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
-        <h3 className="font-quicksand text-sm font-semibold text-foreground">Accessibility</h3>
+        <h3 className="text-sm font-semibold text-foreground">Accessibility</h3>
         <p className="mt-2 text-sm text-muted-foreground">No data available.</p>
       </div>
     );
@@ -46,7 +46,7 @@ function AccessibilitySection({ data }: { data: AccessibilityMetrics | null }) {
 
   return (
     <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
-      <h3 className="font-quicksand text-sm font-semibold text-foreground">Accessibility</h3>
+      <h3 className="text-sm font-semibold text-foreground">Accessibility</h3>
       <div className="mt-3 space-y-1">
         <MetricValue label="Lighthouse Score" value={data.lighthouseScore} />
         <MetricValue label="Axe Violations" value={data.axeViolations} />
@@ -62,7 +62,7 @@ function PerformanceSection({ data }: { data: PerformanceMetrics | null }) {
   if (!data) {
     return (
       <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
-        <h3 className="font-quicksand text-sm font-semibold text-foreground">Performance</h3>
+        <h3 className="text-sm font-semibold text-foreground">Performance</h3>
         <p className="mt-2 text-sm text-muted-foreground">No data available.</p>
       </div>
     );
@@ -70,7 +70,7 @@ function PerformanceSection({ data }: { data: PerformanceMetrics | null }) {
 
   return (
     <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
-      <h3 className="font-quicksand text-sm font-semibold text-foreground">Performance</h3>
+      <h3 className="text-sm font-semibold text-foreground">Performance</h3>
       <div className="mt-3 space-y-1">
         <MetricValue label="Lighthouse Score" value={data.lighthouseScore} />
         <MetricValue label="LCP" value={data.coreWebVitals.lcp.toFixed(2)} unit="s" />
@@ -90,7 +90,7 @@ function E2ESection({ data }: { data: E2EMetrics | null }) {
   if (!data) {
     return (
       <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
-        <h3 className="font-quicksand text-sm font-semibold text-foreground">E2E</h3>
+        <h3 className="text-sm font-semibold text-foreground">E2E</h3>
         <p className="mt-2 text-sm text-muted-foreground">No data available.</p>
       </div>
     );
@@ -98,7 +98,7 @@ function E2ESection({ data }: { data: E2EMetrics | null }) {
 
   return (
     <div className={cn('rounded-xl border border-border/60 p-5', 'bg-card/70 backdrop-blur-md')}>
-      <h3 className="font-quicksand text-sm font-semibold text-foreground">E2E</h3>
+      <h3 className="text-sm font-semibold text-foreground">E2E</h3>
       <div className="mt-3 space-y-1">
         <MetricValue label="Coverage" value={`${data.coverage}%`} />
         <MetricValue label="Pass Rate" value={`${data.passRate}%`} />
@@ -149,9 +149,7 @@ export function TestingTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          Testing Metrics
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Testing Metrics</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Accessibility, performance, and E2E test results.
         </p>

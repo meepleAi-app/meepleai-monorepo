@@ -25,7 +25,8 @@
   --brand-fg: hsl(var(--c-game));
 
   /* ─── Typography ─── */
-  --f-display: 'Quicksand', system-ui, sans-serif;
+  /* #5305 (tappa 1): un solo carattere, Nunito, anche per i titoli. */
+  --f-display: 'Nunito', system-ui, sans-serif;
   --f-body:    'Nunito', system-ui, sans-serif;
   --f-mono:    'JetBrains Mono', ui-monospace, monospace;
 
@@ -122,7 +123,8 @@
 }
 
 /* ─── DARK THEME ─── */
-:root[data-theme="dark"] {
+/* #5305: anche su un contenitore, per affiancare chiaro e scuro in un mockup. */
+:root[data-theme="dark"], [data-theme="dark"] {
   --bg:        #14100a;
   --bg-card:   #1e1710;
   --bg-muted:  #241c13;
@@ -158,6 +160,59 @@
   --c-tool:    195 75% 62%;
 
   color-scheme: dark;
+}
+
+/* ─── TINTE DEL GIOCO (#5305, tappa 1 di #5297) ───
+   Otto tinte fisse. La fascia del gioco resta nella sua tinta anche in tema scuro:
+   questi blocchi stanno fuori dai temi. Contrasti (WCAG) dalla spec 2026-12-09:
+   testo ≥ 6,8, pulsante primario 9,8 (Sabbia 15,7). */
+[data-tint="Bosco"] {
+  --tint-bg: #2f5a3f; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #2f5a3f; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Notte"] {
+  --tint-bg: #1f3a5f; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #1f3a5f; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Petrolio"] {
+  --tint-bg: #0f5e63; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #0f5e63; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Bordeaux"] {
+  --tint-bg: #6b1f2f; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #6b1f2f; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Viola"] {
+  --tint-bg: #4b2a6b; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #4b2a6b; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Terracotta"] {
+  --tint-bg: #9a3f1c; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #9a3f1c; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Grafite"] {
+  --tint-bg: #33363b; --tint-fg: #ffffff;
+  --tint-cta-bg: #ffd23f; --tint-cta-fg: #2b2b2b; --tint-cta-shadow: #d1a514;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #33363b; --tint-alt-border: transparent; --tint-alt-shadow: rgba(0, 0, 0, 0.28);
+  --tint-ring: rgba(255, 255, 255, 0.6); --tint-chip-bg: rgba(255, 255, 255, 0.16);
+}
+[data-tint="Sabbia"] {
+  --tint-bg: #ecdfc6; --tint-fg: #2b211b;
+  --tint-cta-bg: #2b211b; --tint-cta-fg: #ffffff; --tint-cta-shadow: #0f0b08;
+  --tint-alt-bg: #ffffff; --tint-alt-fg: #2b211b; --tint-alt-border: #2b211b; --tint-alt-shadow: rgba(43, 33, 27, 0.25);
+  --tint-ring: rgba(43, 33, 27, 0.25); --tint-chip-bg: rgba(43, 33, 27, 0.08);
 }
 
 /* ─── Reset / Base ─── */

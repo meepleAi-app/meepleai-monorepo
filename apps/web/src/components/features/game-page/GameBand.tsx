@@ -1,0 +1,104 @@
+/**
+ * #5305 (tappa 1 di #5297): la fascia in alto della pagina del gioco, nella tinta del gioco, con i due
+ * pulsanti grandi. Mockup approvato: `admin-mockups/design_files/primitive-game-band.html`.
+ *
+ * Su telefono è centrata (copertina, titolo, dati, stato delle regole, poi i pulsanti uno sotto
+ * l'altro); da `lg` in su è in orizzontale, con i pulsanti a destra. La tinta viene dal server: il
+ * componente la mette in `data-tint` e usa solo le utility della tinta. La copertina passa da `SafeImg`
+ * (nessuna immagine BGG nel browser, ADR-059 §5); senza copertina, un segnaposto.
+ *
+ * La pagina del gioco che la monta è della tappa 2.
+ */
+import type { JSX } from 'react';
+
+import { SafeImg } from '@/components/ui/data-display/safe-img';
+import { GameTintScope } from '@/components/ui/game-tint';
+import { Button } from '@/components/ui/primitives/button';
+import type { GameTint } from '@/lib/games/game-tint';
+import { cn } from '@/lib/utils';
+
+export interface GameBandProps {
+  readonly tint: GameTint | null | undefined;
+  readonly title: string;
+  /** Giocatori, durata… già composti, per esempio «1–5 giocatori · 40–70 min». */
+  readonly meta?: string;
+  /** La copertina dal nostro storage; `null` o assente: il segnaposto. */
+  readonly coverUrl?: string | null;
+  /** Le regole sono pronte per le domande (KB indicizzata). */
+  readonly rulesReady: boolean;
+  readonly onPlay: () => void;
+  readonly onAsk: () => void;
+  readonly className?: string;
+}
+
+export function GameBand({
+  tint,
+  title,
+  meta,
+  coverUrl,
+  rulesReady,
+  onPlay,
+  onAsk,
+  className,
+}: GameBandProps): JSX.Element {
+  const placeholder = (
+    <span
+      data-testid="game-band-cover-placeholder"
+      aria-hidden="true"
+      className="flex h-full w-full items-center justify-center bg-tint-chip text-4xl"
+    >
+      🎲
+    </span>
+  );
+
+  return (
+    <GameTintScope
+      tint={tint}
+      as="header"
+      aria-label={title}
+      className={cn(
+        'bg-tint text-tint-fg',
+        'flex flex-col items-center gap-2 px-4 pb-5 pt-4 text-center',
+        'lg:grid lg:grid-cols-[168px_1fr_300px] lg:items-center lg:gap-6 lg:px-8 lg:py-6 lg:text-left',
+        className
+      )}
+    >
+      <div className="h-28 w-28 shrink-0 overflow-hidden rounded-[18px] border-[3px] border-[var(--tint-ring)] shadow-[0_8px_18px_rgba(0,0,0,0.28)] lg:h-[168px] lg:w-[168px]">
+        {coverUrl ? (
+          <SafeImg
+            src={coverUrl}
+            alt={title}
+            className="h-full w-full object-cover"
+            fallback={placeholder}
+          />
+        ) : (
+          placeholder
+        )}
+      </div>
+
+      <div className="flex min-w-0 flex-col items-center gap-1 lg:items-start">
+        <h1 className="text-[22px] font-extrabold leading-tight lg:text-[34px]">{title}</h1>
+        {meta ? <p className="text-sm">{meta}</p> : null}
+        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-tint-chip px-2.5 py-0.5 text-xs font-bold">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'h-2 w-2 rounded-full',
+              rulesReady ? 'bg-[hsl(var(--c-success))]' : 'border-[1.5px] border-current'
+            )}
+          />
+          {rulesReady ? 'Regole pronte' : 'Regole da caricare'}
+        </span>
+      </div>
+
+      <div className="mt-2 flex w-full flex-col gap-3 lg:mt-0">
+        <Button variant="tint" size="xl" className="w-full" onClick={onPlay}>
+          <span aria-hidden="true">▶</span> Gioca adesso
+        </Button>
+        <Button variant="tint-secondary" size="xl" className="w-full" onClick={onAsk}>
+          <span aria-hidden="true">💬</span> Chiedi alle regole
+        </Button>
+      </div>
+    </GameTintScope>
+  );
+}

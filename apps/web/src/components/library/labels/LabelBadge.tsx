@@ -43,7 +43,7 @@ export function LabelBadge({ label, onRemove, disabled = false, className }: Lab
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-nunito text-xs font-medium transition-all',
+        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-all',
         label.isPredefined
           ? 'bg-opacity-20' // Predefined: more subtle
           : 'bg-opacity-10', // Custom: even more subtle
@@ -60,7 +60,7 @@ export function LabelBadge({ label, onRemove, disabled = false, className }: Lab
       {onRemove && !disabled && (
         <button
           type="button"
-          onClick={(e) => {
+          onClick={e => {
             e.stopPropagation();
             onRemove(label.id);
           }}

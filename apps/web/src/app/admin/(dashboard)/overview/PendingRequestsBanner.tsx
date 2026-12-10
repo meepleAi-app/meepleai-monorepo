@@ -89,7 +89,7 @@ export function PendingRequestsBanner({ requests, totalCount }: PendingRequestsB
       {/* Header */}
       <div className="flex items-center gap-2 mb-3">
         <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-        <span className="font-quicksand font-semibold text-amber-900 dark:text-amber-200 text-sm">
+        <span className="font-semibold text-amber-900 dark:text-amber-200 text-sm">
           {totalCount} richieste di accesso in attesa
         </span>
       </div>
@@ -100,7 +100,7 @@ export function PendingRequestsBanner({ requests, totalCount }: PendingRequestsB
           const isProcessing = processing.has(request.id);
           return (
             <li key={request.id} className="flex items-center justify-between gap-3">
-              <span className="font-nunito text-sm text-amber-800 dark:text-amber-300 truncate">
+              <span className="text-sm text-amber-800 dark:text-amber-300 truncate">
                 {request.email}
               </span>
               <div className="flex items-center gap-2 shrink-0">
@@ -144,7 +144,7 @@ export function PendingRequestsBanner({ requests, totalCount }: PendingRequestsB
         <div className="mt-3 pt-2 border-t border-amber-200 dark:border-amber-800/30">
           <Link
             href="/admin/users/access-requests"
-            className="font-quicksand text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+            className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
           >
             Vedi tutte →
           </Link>

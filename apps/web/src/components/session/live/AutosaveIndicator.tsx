@@ -56,7 +56,7 @@ export function AutosaveIndicator({ state = 'idle', className }: AutosaveIndicat
       data-testid="autosave-indicator"
       aria-label={config.label}
       aria-live="polite"
-      className={cn('flex items-center gap-1.5 text-xs font-nunito', className)}
+      className={cn('flex items-center gap-1.5 text-xs', className)}
     >
       <Icon className={cn('h-3.5 w-3.5', config.className)} />
       <span className={config.className}>{config.label}</span>

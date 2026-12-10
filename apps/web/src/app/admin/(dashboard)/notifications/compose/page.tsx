@@ -78,9 +78,7 @@ export default function ComposeNotificationPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Compose Notification
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Compose Notification</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Send a manual notification to users via selected channels.
         </p>
@@ -155,9 +153,7 @@ export default function ComposeNotificationPage() {
         {/* Preview - 2 columns */}
         <div className="lg:col-span-2">
           <div className="sticky top-4">
-            <h3 className="font-quicksand text-sm font-semibold text-muted-foreground mb-3">
-              PREVIEW
-            </h3>
+            <h3 className="text-sm font-semibold text-muted-foreground mb-3">PREVIEW</h3>
             <NotificationPreview title={title} message={message} channels={channels} />
           </div>
         </div>

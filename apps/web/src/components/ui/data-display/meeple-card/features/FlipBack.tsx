@@ -83,9 +83,7 @@ export function FlipBack({
             'repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(255,255,255,0.05) 10px, rgba(255,255,255,0.05) 20px)',
         }}
       >
-        <h3 className="font-[var(--font-quicksand)] text-[0.95rem] font-bold text-white drop-shadow-sm">
-          {title}
-        </h3>
+        <h3 className="text-[0.95rem] font-bold text-white drop-shadow-sm">{title}</h3>
         {subtitle && <p className="text-[0.7rem] text-white/85">{subtitle}</p>}
         <span
           aria-hidden
@@ -206,7 +204,10 @@ function FlipBackSectionView({ entity, section }: FlipBackSectionViewProps) {
                   )}
                 </div>
                 {item.meta && (
-                  <span className="flex-shrink-0 text-[0.65rem] font-semibold" style={{ color: accent }}>
+                  <span
+                    className="flex-shrink-0 text-[0.65rem] font-semibold"
+                    style={{ color: accent }}
+                  >
                     {item.meta}
                   </span>
                 )}

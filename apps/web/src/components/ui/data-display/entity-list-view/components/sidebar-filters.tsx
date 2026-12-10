@@ -146,10 +146,7 @@ function EntityTypeCheckbox({
         </div>
       </div>
       <span
-        className={cn(
-          'text-sm font-nunito',
-          checked ? 'text-foreground font-medium' : 'text-muted-foreground'
-        )}
+        className={cn('text-sm', checked ? 'text-foreground font-medium' : 'text-muted-foreground')}
       >
         {label}
       </span>
@@ -184,7 +181,7 @@ function SidebarContent<T>({
       {/* Search */}
       {searchable && (
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block font-quicksand">
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
             Search
           </label>
           <div className="relative">
@@ -220,7 +217,7 @@ function SidebarContent<T>({
       {/* Entity Type Filter */}
       {entityTypes.length > 0 && onEntityTypeChange && (
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block font-quicksand">
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
             Entity Type
           </label>
           <div className="space-y-0.5">
@@ -245,7 +242,7 @@ function SidebarContent<T>({
       {/* Sort */}
       {sortOptions.length > 0 && onSortChange && (
         <div>
-          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block font-quicksand">
+          <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">
             Sort By
           </label>
           <div className="relative">
@@ -265,7 +262,7 @@ function SidebarContent<T>({
               aria-haspopup="listbox"
               aria-expanded={sortOpen}
             >
-              <span className="font-nunito">{currentSortOption?.label || 'Select...'}</span>
+              <span>{currentSortOption?.label || 'Select...'}</span>
               <ChevronDown
                 className={cn(
                   'w-4 h-4 text-muted-foreground transition-transform',
@@ -284,7 +281,7 @@ function SidebarContent<T>({
                       setSortOpen(false);
                     }}
                     className={cn(
-                      'w-full text-left px-3 py-1.5 text-sm font-nunito',
+                      'w-full text-left px-3 py-1.5 text-sm',
                       'transition-colors duration-100',
                       option.value === currentSort
                         ? 'bg-primary/10 text-primary font-medium'
@@ -349,7 +346,7 @@ export function SidebarFilters<T>(props: SidebarFiltersProps<T>) {
         >
           <div className="flex items-center gap-2 mb-5">
             <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
-            <h3 className="text-sm font-semibold font-quicksand text-foreground">Filters</h3>
+            <h3 className="text-sm font-semibold text-foreground">Filters</h3>
           </div>
           <SidebarContent {...props} />
         </div>
@@ -371,7 +368,7 @@ export function SidebarFilters<T>(props: SidebarFiltersProps<T>) {
           </SheetTrigger>
           <SheetContent className="w-[320px] sm:w-[360px]">
             <SheetHeader>
-              <SheetTitle className="font-quicksand">Filters</SheetTitle>
+              <SheetTitle>Filters</SheetTitle>
             </SheetHeader>
             <div className="mt-6">
               <SidebarContent {...props} />

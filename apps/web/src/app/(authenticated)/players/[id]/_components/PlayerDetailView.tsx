@@ -261,13 +261,13 @@ function ErrorShell({
       <span aria-hidden="true" className="text-4xl">
         ⚠️
       </span>
-      <h2 className="font-display text-[20px] font-extrabold text-foreground">{title}</h2>
+      <h2 className="text-[20px] font-extrabold text-foreground">{title}</h2>
       <p className="max-w-sm text-[14px] text-muted-foreground">{subtitle}</p>
       <button
         type="button"
         onClick={onRetry}
         data-slot="player-detail-error-retry"
-        className="rounded-md border border-border bg-transparent px-4 py-2 font-display text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-md border border-border bg-transparent px-4 py-2 text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
       </button>
@@ -296,12 +296,12 @@ function NotFoundShell({
       <span aria-hidden="true" className="text-5xl">
         👤
       </span>
-      <h2 className="font-display text-[20px] font-extrabold text-foreground">{title}</h2>
+      <h2 className="text-[20px] font-extrabold text-foreground">{title}</h2>
       <p className="max-w-sm text-[14px] text-muted-foreground">{subtitle}</p>
       <Link
         href="/players"
         data-slot="player-detail-not-found-cta"
-        className="inline-flex items-center gap-1.5 rounded-md border-none bg-violet-700 px-4 py-2.5 font-display text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex items-center gap-1.5 rounded-md border-none bg-violet-700 px-4 py-2.5 text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
       </Link>

@@ -89,11 +89,11 @@ function ActiveSessionHero({ session }: { session: GameSessionDto }) {
 
       {/* Content */}
       <div className="relative z-10 flex-1 min-w-0">
-        <p className="text-[11px] font-bold font-quicksand uppercase tracking-widest text-white/80">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-white/80">
           Sessione attiva
         </p>
-        <h2 className="font-quicksand text-lg font-bold text-white truncate mt-0.5">{gameTitle}</h2>
-        {meta && <p className="text-xs text-white/70 font-nunito mt-0.5">{meta}</p>}
+        <h2 className="text-lg font-bold text-white truncate mt-0.5">{gameTitle}</h2>
+        {meta && <p className="text-xs text-white/70 mt-0.5">{meta}</p>}
       </div>
 
       {/* CTA — #4156 (D4): the session pages live under the LiveGameSession id; without one, no CTA */}
@@ -101,7 +101,7 @@ function ActiveSessionHero({ session }: { session: GameSessionDto }) {
         <Link href={`/sessions/${session.liveSessionId}`} className="relative z-10 shrink-0">
           <Button
             size="sm"
-            className="font-quicksand font-bold bg-white text-[hsl(25,85%,35%)] hover:bg-white/90 shadow-md hover:shadow-lg hover:-translate-y-px transition-all duration-200"
+            className="font-bold bg-white text-[hsl(25,85%,35%)] hover:bg-white/90 shadow-md hover:shadow-lg hover:-translate-y-px transition-all duration-200"
           >
             Riprendi →
           </Button>
@@ -131,14 +131,12 @@ function EmptySessionHero({ lastSession }: { lastSession?: SessionSummaryDto }) 
 
       {/* Content */}
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-bold font-quicksand uppercase tracking-widest text-muted-foreground">
+        <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">
           Nessuna sessione in corso
         </p>
-        <h2 className="font-quicksand text-base font-bold text-foreground mt-0.5">
-          Pronto a giocare?
-        </h2>
+        <h2 className="text-base font-bold text-foreground mt-0.5">Pronto a giocare?</h2>
         {lastGameName && lastDate && (
-          <p className="text-xs text-muted-foreground font-nunito mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Ultima sessione: {lastGameName}, {lastDate}
           </p>
         )}
@@ -148,7 +146,7 @@ function EmptySessionHero({ lastSession }: { lastSession?: SessionSummaryDto }) 
       <div className="flex gap-2 shrink-0 flex-wrap justify-end">
         <Button
           size="sm"
-          className="font-quicksand font-bold gap-1.5 bg-[hsl(25,90%,45%)] hover:bg-[hsl(25,90%,40%)] text-white shadow-sm"
+          className="font-bold gap-1.5 bg-[hsl(25,90%,45%)] hover:bg-[hsl(25,90%,40%)] text-white shadow-sm"
           asChild
         >
           <Link href="/sessions/new">
@@ -160,7 +158,7 @@ function EmptySessionHero({ lastSession }: { lastSession?: SessionSummaryDto }) 
           <Button
             variant="outline"
             size="sm"
-            className="font-quicksand font-bold gap-1.5 border-[hsl(25,40%,75%)] text-[hsl(25,70%,35%)] hover:bg-[hsl(25,95%,95%)]"
+            className="font-bold gap-1.5 border-[hsl(25,40%,75%)] text-[hsl(25,70%,35%)] hover:bg-[hsl(25,95%,95%)]"
             asChild
           >
             <Link href="/sessions">

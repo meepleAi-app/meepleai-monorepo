@@ -72,7 +72,7 @@ export function GameDetailKpiCards(props: GameDetailKpiCardsProps): ReactElement
               {card.label}
             </span>
           </div>
-          <div className="font-display text-[28px] font-extrabold leading-none tabular-nums text-foreground">
+          <div className="text-[28px] font-extrabold leading-none tabular-nums text-foreground">
             {card.value}
             {card.unit ? (
               <span className="ml-1 text-[13px] font-semibold text-muted-foreground">

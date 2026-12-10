@@ -58,7 +58,7 @@ export function SaveSessionModal({ sessionId, gameName, isOpen, onClose }: SaveS
     <Dialog open={isOpen} onOpenChange={open => !open && !isSaving && onClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-quicksand text-xl font-bold flex items-center gap-2">
+          <DialogTitle className="text-xl font-bold flex items-center gap-2">
             <Save className="h-5 w-5 text-amber-500" />
             Salva &amp; Esci
           </DialogTitle>
@@ -66,16 +66,16 @@ export function SaveSessionModal({ sessionId, gameName, isOpen, onClose }: SaveS
 
         <div className="space-y-4 py-2">
           {/* Confirmation message */}
-          <p className="text-sm font-nunito text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Vuoi salvare lo stato della partita{' '}
             <span className="font-semibold text-foreground">{gameName}</span>?
           </p>
-          <p className="text-xs font-nunito text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Potrai riprendere da dove hai lasciato in qualsiasi momento.
           </p>
 
           {/* Optional photo prompt */}
-          <div className="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800 font-nunito">
+          <div className="flex items-center gap-2 rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
             <Camera className="h-4 w-4 shrink-0 text-amber-600" />
             <span>
               Consiglio: scatta una foto del tabellone prima di uscire per ricordare la situazione.
@@ -84,17 +84,14 @@ export function SaveSessionModal({ sessionId, gameName, isOpen, onClose }: SaveS
 
           {/* Error */}
           {error && (
-            <p className="text-xs text-red-600 font-nunito" role="alert">
+            <p className="text-xs text-red-600" role="alert">
               {error}
             </p>
           )}
 
           {/* Success flash */}
           {savedOk && (
-            <p
-              className="text-sm text-green-700 font-nunito text-center font-semibold"
-              role="status"
-            >
+            <p className="text-sm text-green-700 text-center font-semibold" role="status">
               Partita salvata! Ritorno alla libreria...
             </p>
           )}
@@ -104,7 +101,7 @@ export function SaveSessionModal({ sessionId, gameName, isOpen, onClose }: SaveS
         <div className="flex gap-2 pt-2">
           <Button
             variant="outline"
-            className="flex-1 font-nunito"
+            className="flex-1"
             onClick={onClose}
             disabled={isSaving || savedOk}
             data-testid="cancel-save"
@@ -112,7 +109,7 @@ export function SaveSessionModal({ sessionId, gameName, isOpen, onClose }: SaveS
             Annulla
           </Button>
           <Button
-            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-nunito font-semibold"
+            className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-semibold"
             onClick={handleSave}
             disabled={isSaving || savedOk}
             data-testid="confirm-save"

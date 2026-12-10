@@ -22,7 +22,7 @@ export function SessionModeDashboard({ session }: SessionModeDashboardProps) {
 
       <div className="flex items-center justify-between px-1">
         <SessionTimer startMinutes={session.durationMinutes} />
-        <p className="font-nunito text-xs text-muted-foreground">{session.playerCount} giocatori</p>
+        <p className="text-xs text-muted-foreground">{session.playerCount} giocatori</p>
       </div>
 
       <SessionQuickActions gameId={session.gameId} sessionId={session.id} />
@@ -43,7 +43,7 @@ function SessionTimer({ startMinutes }: { startMinutes: number }) {
   const display = h > 0 ? `${h}h ${m}m` : `${m}m`;
 
   return (
-    <p data-testid="session-timer" className="font-quicksand text-sm font-bold text-foreground">
+    <p data-testid="session-timer" className="text-sm font-bold text-foreground">
       {display}
     </p>
   );

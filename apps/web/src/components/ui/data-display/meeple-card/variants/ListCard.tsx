@@ -55,7 +55,7 @@ export function ListCard(props: MeepleCardProps) {
           {(() => {
             const HeadingTag = `h${headingLevel ?? 3}` as 'h2' | 'h3' | 'h4';
             return (
-              <HeadingTag className="truncate font-[var(--font-quicksand)] text-[0.88rem] font-bold text-[var(--mc-text-primary)]">
+              <HeadingTag className="truncate text-[0.88rem] font-bold text-[var(--mc-text-primary)]">
                 {title}
               </HeadingTag>
             );

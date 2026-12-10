@@ -17,13 +17,7 @@ import type { ReactNode } from 'react';
 import clsx from 'clsx';
 import Link from 'next/link';
 
-export type DashboardSectionEntity =
-  | 'game'
-  | 'player'
-  | 'agent'
-  | 'session'
-  | 'event'
-  | 'toolkit';
+export type DashboardSectionEntity = 'game' | 'player' | 'agent' | 'session' | 'event' | 'toolkit';
 
 const ENTITY_TINT: Record<
   DashboardSectionEntity,
@@ -124,7 +118,7 @@ export function DashboardSection({
         >
           {icon}
         </span>
-        <h2 className="font-quicksand text-sm font-extrabold leading-tight text-foreground sm:text-[17px]">
+        <h2 className="text-sm font-extrabold leading-tight text-foreground sm:text-[17px]">
           {title}
         </h2>
         {count !== undefined && count > 0 && (
@@ -139,7 +133,7 @@ export function DashboardSection({
             href={viewAllHref}
             onClick={() => onViewAllClick?.(sectionId, viewAllHref)}
             className={clsx(
-              'inline-flex items-center gap-1 rounded-md px-2 py-1 font-quicksand text-[11px] font-bold sm:text-xs',
+              'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold sm:text-xs',
               tint.link
             )}
           >

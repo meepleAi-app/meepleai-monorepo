@@ -85,9 +85,7 @@ export function AdminGameWizard() {
           </Button>
         </Link>
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-            Add Game
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Add Game</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Importa un gioco, carica il regolamento e avvia il processamento
           </p>

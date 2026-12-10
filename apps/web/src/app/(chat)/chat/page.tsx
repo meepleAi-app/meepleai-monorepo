@@ -50,10 +50,8 @@ function AgentGroupSection({
           <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
         )}
         <Bot className="h-4 w-4 text-amber-600 shrink-0" />
-        <span className="font-quicksand font-semibold text-sm text-foreground">{group.label}</span>
-        <span className="text-xs text-muted-foreground font-nunito ml-1">
-          ({group.sessions.length})
-        </span>
+        <span className="font-semibold text-sm text-foreground">{group.label}</span>
+        <span className="text-xs text-muted-foreground ml-1">({group.sessions.length})</span>
       </button>
 
       {/* Sessions grid */}
@@ -166,16 +164,14 @@ export default function ChatListPage() {
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h1 className="text-3xl font-quicksand font-bold text-foreground">Le tue Chat</h1>
-              <p className="text-muted-foreground font-nunito mt-1">
-                Tutte le conversazioni con gli agenti AI
-              </p>
+              <h1 className="text-3xl font-bold text-foreground">Le tue Chat</h1>
+              <p className="text-muted-foreground mt-1">Tutte le conversazioni con gli agenti AI</p>
             </div>
           </div>
 
           {/* Empty state */}
           {!isLoading && groups.length === 0 && (
-            <div className="text-center py-16 text-muted-foreground font-nunito">
+            <div className="text-center py-16 text-muted-foreground">
               <MessageCircle className="h-12 w-12 mx-auto mb-4 opacity-30" />
               <p>Nessuna chat trovata. Inizia una nuova conversazione!</p>
             </div>

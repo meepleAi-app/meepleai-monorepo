@@ -49,7 +49,9 @@ export function SessionContributorsStrip({
     return null;
   }
 
-  const visibleCount = compact ? Math.min(contributors.length, 5) : Math.min(contributors.length, max);
+  const visibleCount = compact
+    ? Math.min(contributors.length, 5)
+    : Math.min(contributors.length, max);
   const visible = contributors.slice(0, visibleCount);
   const overflow = contributors.length - visible.length;
 
@@ -62,7 +64,7 @@ export function SessionContributorsStrip({
         <div className="font-[var(--font-jetbrains)] text-[9px] font-bold uppercase tracking-[0.08em] text-muted-foreground mb-0.5">
           Top contributors
         </div>
-        <div className="font-[var(--font-quicksand)] text-[13px] font-bold text-foreground">
+        <div className="text-[13px] font-bold text-foreground">
           {contributors.length} player{contributors.length === 1 ? '' : 's'}
         </div>
       </div>
@@ -75,7 +77,7 @@ export function SessionContributorsStrip({
               title={`${contributor.displayName} · ${contributor.sessionCount} session${contributor.sessionCount === 1 ? '' : 's'}`}
               aria-label={`${contributor.displayName}, ${contributor.sessionCount} sessions`}
               data-testid="session-contributor-avatar"
-              className="relative inline-flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full border-2 border-background font-[var(--font-quicksand)] text-[11px] font-extrabold text-white"
+              className="relative inline-flex h-[34px] w-[34px] flex-shrink-0 items-center justify-center rounded-full border-2 border-background text-[11px] font-extrabold text-white"
               style={{
                 background: `hsl(${hue} 60% 55%)`,
                 marginLeft: idx === 0 ? 0 : -8,

@@ -116,7 +116,7 @@ function AlertActivityRow({ event }: { event: DomainEventDto }) {
           >
             {badgeLabel}
           </span>
-          <span className="font-quicksand text-sm font-bold text-foreground">
+          <span className="text-sm font-bold text-foreground">
             {payload.ruleName ?? 'Regola sconosciuta'}
           </span>
           {payload.channels && payload.channels.length > 0 && (
@@ -177,7 +177,7 @@ export function AlertActivityFeed({ className }: AlertActivityFeedProps) {
             )}
             strokeWidth={2.5}
           />
-          <h3 className="font-quicksand text-sm font-bold text-foreground">Activity feed</h3>
+          <h3 className="text-sm font-bold text-foreground">Activity feed</h3>
           <span
             aria-live="polite"
             className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground"

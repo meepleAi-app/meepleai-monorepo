@@ -38,7 +38,7 @@ function SourceBadge({ source }: { source: HouseRule['source'] }) {
     return (
       <Badge
         variant="outline"
-        className="bg-red-50 border-red-200 text-red-700 dark:bg-red-900/30 dark:border-red-800 dark:text-red-300 gap-1 text-xs font-nunito"
+        className="bg-red-50 border-red-200 text-red-700 dark:bg-red-900/30 dark:border-red-800 dark:text-red-300 gap-1 text-xs"
       >
         <Gavel className="h-3 w-3" />
         Dispute
@@ -49,7 +49,7 @@ function SourceBadge({ source }: { source: HouseRule['source'] }) {
   return (
     <Badge
       variant="outline"
-      className="bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-300 gap-1 text-xs font-nunito"
+      className="bg-amber-50 border-amber-200 text-amber-700 dark:bg-amber-900/30 dark:border-amber-800 dark:text-amber-300 gap-1 text-xs"
     >
       <User className="h-3 w-3" />
       Added
@@ -84,13 +84,13 @@ export function HouseRulesDisplay({ gameId, rules, onAddRule }: HouseRulesDispla
       {/* Header */}
       <div className="flex items-center gap-2">
         <BookOpen className="h-4 w-4 text-amber-600" />
-        <h3 className="font-quicksand font-semibold text-sm text-foreground">House Rules</h3>
-        <span className="text-xs text-muted-foreground font-nunito">({rules.length})</span>
+        <h3 className="font-semibold text-sm text-foreground">House Rules</h3>
+        <span className="text-xs text-muted-foreground">({rules.length})</span>
       </div>
 
       {/* Rules list */}
       {rules.length === 0 ? (
-        <p className="text-sm text-muted-foreground font-nunito italic">No house rules yet</p>
+        <p className="text-sm text-muted-foreground italic">No house rules yet</p>
       ) : (
         <ul className="space-y-2" role="list">
           {rules.map((rule, index) => (
@@ -98,7 +98,7 @@ export function HouseRulesDisplay({ gameId, rules, onAddRule }: HouseRulesDispla
               key={`${rule.description}-${index}`}
               className="flex items-start gap-2 rounded-lg bg-card/50 px-3 py-2"
             >
-              <span className="flex-1 text-sm text-foreground font-nunito">{rule.description}</span>
+              <span className="flex-1 text-sm text-foreground">{rule.description}</span>
               <SourceBadge source={rule.source} />
             </li>
           ))}
@@ -113,7 +113,7 @@ export function HouseRulesDisplay({ gameId, rules, onAddRule }: HouseRulesDispla
             onChange={e => setNewRule(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Add a house rule..."
-            className="flex-1 text-sm font-nunito"
+            className="flex-1 text-sm"
             aria-label="New house rule"
           />
           <Button

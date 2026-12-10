@@ -65,7 +65,7 @@ describe('sw.js — quali richieste di asset statici intercetta (#4987)', () => 
   it.each([
     'http://localhost:9000/meepleai-uploads/bgg-covers/256382/cover.jpg?X-Amz-Signature=abc',
     'https://covers.example.r2.dev/bgg-covers/1/cover.png',
-    'https://fonts.gstatic.com/s/quicksand/v31/font.woff2',
+    'https://cdn.example.com/fonts/some-font.woff2',
   ])('lascia al browser un asset di un’altra origine: %s', url => {
     expect(intercepts(url)).toBe(false);
   });
@@ -73,7 +73,7 @@ describe('sw.js — quali richieste di asset statici intercetta (#4987)', () => 
   it.each([
     `${SW_ORIGIN}/_next/static/chunks/app.js`,
     `${SW_ORIGIN}/icons/icon-192.png`,
-    `${SW_ORIGIN}/fonts/inter.woff2`,
+    `${SW_ORIGIN}/fonts/nunito/nunito-v32-latin.woff2`,
   ])('tiene CacheFirst per un asset della stessa origine: %s', url => {
     expect(intercepts(url, 'cors')).toBe(true);
   });

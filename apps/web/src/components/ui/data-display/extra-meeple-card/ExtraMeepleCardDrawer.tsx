@@ -194,10 +194,7 @@ export const ExtraMeepleCardDrawer = React.memo(function ExtraMeepleCardDrawer({
             </button>
           )}
           <Icon className="h-4.5 w-4.5 text-white" aria-hidden="true" />
-          <h2
-            className="font-quicksand text-base font-bold text-white"
-            data-testid={DRAWER_TEST_IDS.ENTITY_LABEL}
-          >
+          <h2 className="text-base font-bold text-white" data-testid={DRAWER_TEST_IDS.ENTITY_LABEL}>
             {config.label}
           </h2>
 

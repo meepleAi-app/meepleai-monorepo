@@ -95,7 +95,7 @@ export default function PlayerSessionsPage() {
   return (
     <DetailPageContainer className="min-h-screen bg-background py-8 px-4">
       {/* Back Button */}
-      <Button asChild variant="ghost" className="mb-6 font-nunito">
+      <Button asChild variant="ghost" className="mb-6">
         <Link href={`/players/${playerId}`}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to {playerName}
         </Link>
@@ -105,10 +105,8 @@ export default function PlayerSessionsPage() {
       <div className="flex items-center gap-3 mb-8">
         <Calendar className="h-6 w-6 text-primary" />
         <div>
-          <h1 className="text-3xl font-bold font-quicksand">Sessions</h1>
-          <p className="text-muted-foreground font-nunito text-sm">
-            Game sessions involving {playerName}
-          </p>
+          <h1 className="text-3xl font-bold">Sessions</h1>
+          <p className="text-muted-foreground text-sm">Game sessions involving {playerName}</p>
         </div>
         {!loading && sessions.length > 0 && (
           <Badge variant="secondary" className="ml-auto">
@@ -130,7 +128,7 @@ export default function PlayerSessionsPage() {
       {error && !loading && (
         <Card>
           <CardContent className="py-8 text-center">
-            <p className="text-destructive-text font-nunito">{error}</p>
+            <p className="text-destructive-text">{error}</p>
           </CardContent>
         </Card>
       )}
@@ -140,7 +138,7 @@ export default function PlayerSessionsPage() {
         <>
           {sessions.length === 0 ? (
             <Card>
-              <CardContent className="py-12 text-center text-muted-foreground font-nunito">
+              <CardContent className="py-12 text-center text-muted-foreground">
                 No sessions found for {playerName}.
               </CardContent>
             </Card>
@@ -162,7 +160,7 @@ export default function PlayerSessionsPage() {
                     >
                       <CardHeader className="pb-2">
                         <div className="flex items-start justify-between gap-3">
-                          <CardTitle className="font-quicksand text-base flex items-center gap-2">
+                          <CardTitle className="text-base flex items-center gap-2">
                             Session
                             {isWinner && <Trophy className="h-4 w-4 text-amber-500" />}
                           </CardTitle>
@@ -173,7 +171,7 @@ export default function PlayerSessionsPage() {
                             {session.status}
                           </Badge>
                         </div>
-                        <CardDescription className="font-nunito flex items-center gap-4 flex-wrap">
+                        <CardDescription className="flex items-center gap-4 flex-wrap">
                           <span className="flex items-center gap-1">
                             <Calendar className="h-3 w-3" />
                             {formatDate(session.startedAt)}
@@ -188,7 +186,7 @@ export default function PlayerSessionsPage() {
                         </CardDescription>
                       </CardHeader>
                       {(session.winnerName ?? playerEntry?.color) && (
-                        <CardContent className="pt-0 font-nunito text-sm text-muted-foreground">
+                        <CardContent className="pt-0 text-sm text-muted-foreground">
                           {session.winnerName && (
                             <span>
                               Winner:{' '}

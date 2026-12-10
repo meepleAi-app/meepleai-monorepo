@@ -23,7 +23,7 @@ export function SectionBlock({ icon, title, children, count, countTestId }: Sect
         <span className="text-sm" aria-hidden="true">
           {icon}
         </span>
-        <h2 className="font-quicksand text-sm font-bold text-foreground">{title}</h2>
+        <h2 className="text-sm font-bold text-foreground">{title}</h2>
         {count !== undefined && (
           <span
             className="text-xs font-medium text-muted-foreground tabular-nums"

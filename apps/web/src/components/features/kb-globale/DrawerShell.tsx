@@ -90,7 +90,7 @@ export function DrawerShell({
           🤖
         </span>
         <div className="flex-1 min-w-0">
-          <div className="font-display font-bold text-sm truncate">{labels.title}</div>
+          <div className="font-bold text-sm truncate">{labels.title}</div>
           <div className="font-mono text-[10px] text-muted-foreground">{labels.subtitle}</div>
         </div>
         <button

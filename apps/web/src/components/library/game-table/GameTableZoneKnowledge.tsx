@@ -99,7 +99,7 @@ export function GameTableZoneKnowledge({ gameId }: GameTableZoneKnowledgeProps):
 
           {kbStatus.suggestedQuestions.length > 0 && (
             <div className="mt-1">
-              <p className="text-xs text-[#8b949e] font-nunito mb-2">Domande frequenti:</p>
+              <p className="text-xs text-[#8b949e] mb-2">Domande frequenti:</p>
               <div className="flex flex-wrap gap-2" data-testid="suggested-questions">
                 {kbStatus.suggestedQuestions.map((q, i) => (
                   <button
@@ -120,8 +120,8 @@ export function GameTableZoneKnowledge({ gameId }: GameTableZoneKnowledgeProps):
       <div className={CARD_ROW} data-testid="kb-docs-section">
         <div className="flex items-center gap-2 mb-2">
           <FileText className="h-4 w-4 text-amber-400" />
-          <span className="text-sm font-quicksand font-semibold text-[#e6edf3]">Documenti KB</span>
-          <span className="ml-auto text-xs text-[#8b949e] font-nunito" data-testid="doc-count">
+          <span className="text-sm font-semibold text-[#e6edf3]">Documenti KB</span>
+          <span className="ml-auto text-xs text-[#8b949e]" data-testid="doc-count">
             {docsLoading ? '...' : docs.length}
           </span>
         </div>
@@ -137,7 +137,7 @@ export function GameTableZoneKnowledge({ gameId }: GameTableZoneKnowledgeProps):
             ))}
           </div>
         ) : docs.length === 0 ? (
-          <p className="text-xs text-[#8b949e] font-nunito">Nessun documento caricato</p>
+          <p className="text-xs text-[#8b949e]">Nessun documento caricato</p>
         ) : (
           <ul className="space-y-1.5">
             {docs.map(doc => (
@@ -146,7 +146,7 @@ export function GameTableZoneKnowledge({ gameId }: GameTableZoneKnowledgeProps):
                 className="flex items-center justify-between text-sm"
                 data-testid="kb-doc-item"
               >
-                <span className="text-[#e6edf3] font-nunito truncate mr-2">{doc.fileName}</span>
+                <span className="text-[#e6edf3] truncate mr-2">{doc.fileName}</span>
                 <KbStatusBadge status={doc.status} size="sm" />
               </li>
             ))}
@@ -176,17 +176,14 @@ export function GameTableZoneKnowledge({ gameId }: GameTableZoneKnowledgeProps):
       <div className={CARD_ROW} data-testid="chat-preview-section">
         <div className="flex items-center gap-2 mb-2">
           <MessageSquare className="h-4 w-4 text-amber-400" />
-          <span className="text-sm font-quicksand font-semibold text-[#e6edf3]">Chat</span>
+          <span className="text-sm font-semibold text-[#e6edf3]">Chat</span>
         </div>
 
         {threadsLoading ? (
           <div className="h-6 bg-[#30363d] rounded animate-pulse" data-testid="chat-skeleton" />
         ) : lastThread ? (
           <div className="space-y-2">
-            <p
-              className="text-xs text-[#8b949e] font-nunito truncate"
-              data-testid="last-thread-preview"
-            >
+            <p className="text-xs text-[#8b949e] truncate" data-testid="last-thread-preview">
               {lastThread.firstMessagePreview || 'Conversazione recente'}
             </p>
             <Button
@@ -202,7 +199,7 @@ export function GameTableZoneKnowledge({ gameId }: GameTableZoneKnowledgeProps):
           </div>
         ) : (
           <div className="space-y-2">
-            <p className="text-xs text-[#8b949e] font-nunito">Nessuna conversazione</p>
+            <p className="text-xs text-[#8b949e]">Nessuna conversazione</p>
             <Button
               size="sm"
               variant="ghost"

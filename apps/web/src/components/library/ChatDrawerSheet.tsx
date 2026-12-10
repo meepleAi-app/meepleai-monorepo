@@ -49,12 +49,12 @@ export function ChatDrawerSheet({ open, onOpenChange, gameId, gameTitle }: ChatD
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className={cn('sm:max-w-lg', 'bg-card/80 backdrop-blur-xl')}>
         <SheetHeader className="pb-4 border-b border-border/30">
-          <SheetTitle className="font-quicksand text-lg">
+          <SheetTitle className="text-lg">
             <span className="text-[hsl(262,83%,58%)]">Chat</span>{' '}
             <span className="text-card-foreground">{gameTitle}</span>
           </SheetTitle>
           <div className="flex items-center gap-3 mt-1">
-            <span className="text-xs text-muted-foreground font-nunito">
+            <span className="text-xs text-muted-foreground">
               {threads.length} {threads.length === 1 ? 'conversazione' : 'conversazioni'}
             </span>
             <div className="flex-1" />
@@ -62,7 +62,7 @@ export function ChatDrawerSheet({ open, onOpenChange, gameId, gameTitle }: ChatD
               variant="outline"
               size="sm"
               onClick={handleNewChat}
-              className="h-7 gap-1.5 text-xs font-nunito"
+              className="h-7 gap-1.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5" />
               Nuova Chat
@@ -75,7 +75,7 @@ export function ChatDrawerSheet({ open, onOpenChange, gameId, gameTitle }: ChatD
           {loading && threads.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 gap-2">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <p className="text-sm text-muted-foreground font-nunito">Caricamento...</p>
+              <p className="text-sm text-muted-foreground">Caricamento...</p>
             </div>
           )}
 
@@ -93,10 +93,8 @@ export function ChatDrawerSheet({ open, onOpenChange, gameId, gameTitle }: ChatD
                 <MessageCircle className="h-8 w-8 text-muted-foreground" />
               </div>
               <div>
-                <p className="font-quicksand font-semibold text-card-foreground">
-                  Nessuna conversazione
-                </p>
-                <p className="text-sm text-muted-foreground font-nunito mt-1">
+                <p className="font-semibold text-card-foreground">Nessuna conversazione</p>
+                <p className="text-sm text-muted-foreground mt-1">
                   Inizia una chat con l&apos;agente AI di questo gioco
                 </p>
               </div>
@@ -126,7 +124,7 @@ export function ChatDrawerSheet({ open, onOpenChange, gameId, gameTitle }: ChatD
                 <MessageCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-violet-500" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-card-foreground truncate font-nunito">
+                    <p className="text-sm font-medium text-card-foreground truncate">
                       {thread.title || 'Chat senza titolo'}
                     </p>
                     <span className="text-[10px] text-muted-foreground flex-shrink-0">
@@ -137,7 +135,7 @@ export function ChatDrawerSheet({ open, onOpenChange, gameId, gameTitle }: ChatD
                     </span>
                   </div>
                   {lastMessage && (
-                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2 font-nunito">
+                    <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                       {lastMessage.content}
                     </p>
                   )}

@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MeepleAI — Fascia del gioco e pulsanti grandi (tappa 1, #5305)</title>
+<!--
+  Mockup: primitive-game-band
+  Scope:  tappa 1 di #5297 («si parte dal gioco»), issue #5305. I componenti base della pagina del gioco:
+          la fascia nella tinta del gioco, i due pulsanti grandi, e la card admin per cambiare la tinta.
+          La pagina del gioco intera è della tappa 2: qui le card sotto la fascia sono solo contesto.
+  Spec:   docs/for-developers/specs/2026-12-09-ui-si-parte-dal-gioco-design.md § «Stile», stile 3 approvato
+          in docs/for-developers/specs/2026-12-09-ui-si-parte-dal-gioco/stile.html.
+  Stati:  state-01-default — copertina presente, tinta calcolata (otto tinte, chiaro e scuro, telefono e desktop)
+          state-02-empty   — nessuna copertina: tinta della casa, Terracotta, con il segnaposto
+  Regole: la fascia resta nella sua tinta anche in tema scuro; il resto della pagina usa i token del tema.
+          Testo della fascia senza opacità. Le tinte sono variabili di tokens.css ([data-tint="…"]).
+          Le copertine qui sono sfumature di prova: nell'app arrivano dal nostro storage.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="tokens.css"/>
+
+<style>
+  body { background: var(--bg); color: var(--text); font-family: var(--f-body); margin: 0; }
+
+  .stage-top { position: sticky; top: 0; z-index: var(--z-sticky); background: var(--glass-bg); border-bottom: 1px solid var(--border); padding: var(--s-4) var(--s-6); display: flex; align-items: center; gap: var(--s-4); }
+  .stage-top h1 { font-size: var(--fs-lg); font-weight: 800; }
+  .stage-top .spacer { flex: 1; }
+  .stage-top .ref { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-muted); }
+
+  .stage { padding: var(--s-7) var(--s-6); max-width: 1440px; margin: 0 auto; }
+  .state-section { margin-bottom: var(--s-10); }
+  .state-section .label { display: inline-block; padding: var(--s-1) var(--s-3); background: hsl(var(--c-game) / 0.12); color: hsl(var(--c-game)); border-radius: var(--r-pill); font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--s-2); }
+  .state-section h2 { font-size: var(--fs-2xl); font-weight: 800; margin: 0 0 var(--s-2); }
+  .state-section .desc { color: var(--text-sec); margin: 0 0 var(--s-6); font-size: var(--fs-md); max-width: 760px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s-7); align-items: flex-start; }
+  .caption { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: var(--s-2); }
+
+  /* ─── Cornice del telefono (390 × 844 ridotto) ─── */
+  .phone { width: 300px; border: 7px solid #1d1a17; border-radius: 30px; overflow: hidden; background: var(--bg); color: var(--text); box-shadow: var(--shadow-md); }
+  .phone .page { min-height: 520px; background: var(--bg); padding-bottom: var(--s-4); }
+
+  /* ─── LA FASCIA (soggetto del mockup) ─── */
+  .band { background: var(--tint-bg); color: var(--tint-fg); padding: var(--s-3) var(--s-4) var(--s-5); }
+  .band .bar { display: flex; justify-content: space-between; font-weight: 700; font-size: var(--fs-sm); }
+  .band .cover { width: 112px; height: 112px; margin: var(--s-3) auto 0; border-radius: var(--r-xl); border: 3px solid var(--tint-ring); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28); background: var(--cover); display: flex; align-items: center; justify-content: center; font-size: 34px; }
+  .band .title { text-align: center; font-weight: 800; font-size: 22px; margin-top: var(--s-2); line-height: 1.15; }
+  .band .meta { text-align: center; font-size: var(--fs-sm); margin-top: var(--s-1); }
+  .band .status { display: inline-flex; align-items: center; gap: 6px; margin-top: var(--s-2); padding: 3px var(--s-2); border-radius: var(--r-pill); background: var(--tint-chip-bg); font-size: var(--fs-xs); font-weight: 700; }
+  .band .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #4caf6a; }
+  .band .status .dot.off { background: transparent; border: 1.5px solid var(--tint-fg); }
+  .band .center { text-align: center; }
+
+  /* ─── I PULSANTI GRANDI ─── */
+  .big { display: flex; align-items: center; justify-content: center; gap: var(--s-2); width: 100%; min-height: 52px; border-radius: var(--r-xl); font-family: var(--f-body); font-weight: 800; font-size: 16px; margin-top: var(--s-3); border: 2px solid transparent; }
+  .big.primary { background: var(--tint-cta-bg); color: var(--tint-cta-fg); box-shadow: 0 4px 0 var(--tint-cta-shadow); }
+  .big.secondary { background: var(--tint-alt-bg); color: var(--tint-alt-fg); border-color: var(--tint-alt-border); box-shadow: 0 4px 0 var(--tint-alt-shadow); }
+  .big:focus-visible, .big.focus { outline: 3px solid var(--tint-fg); outline-offset: 3px; }
+
+  /* ─── Contesto sotto la fascia (tappa 2) ─── */
+  .ctx { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-3); margin: var(--s-3) var(--s-4) 0; font-size: var(--fs-sm); }
+  .ctx b { display: block; margin-bottom: 2px; }
+  .ctx span { color: var(--text-sec); }
+
+  /* ─── Le otto tinte, compatte ─── */
+  .grid8 { display: grid; grid-template-columns: repeat(4, 240px); gap: var(--s-4); }
+  .mini { border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--border); }
+  .mini .band { padding: var(--s-3); }
+  .mini .band .cover { width: 64px; height: 64px; border-radius: var(--r-lg); margin-top: var(--s-2); font-size: 22px; }
+  .mini .band .title { font-size: 17px; }
+  .mini .big { min-height: 42px; font-size: 14px; margin-top: var(--s-2); }
+  .mini .name { font-family: var(--f-mono); font-size: var(--fs-xs); padding: var(--s-2) var(--s-3); background: var(--bg-card); color: var(--text-sec); }
+  .dark-page { background: var(--bg); color: var(--text); padding: var(--s-5); border-radius: var(--r-xl); }
+
+  /* ─── Desktop ─── */
+  .desk { width: 1180px; border: 1px solid var(--border-strong); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-md); background: var(--bg); }
+  .desk .band { display: grid; grid-template-columns: 168px 1fr 300px; gap: var(--s-6); align-items: center; padding: var(--s-6) var(--s-7); }
+  .desk .band .cover { width: 168px; height: 168px; margin: 0; }
+  .desk .band .title, .desk .band .meta { text-align: left; }
+  .desk .band .title { font-size: 34px; }
+  .desk .band .big { margin-top: 0; margin-bottom: var(--s-3); }
+  .desk .cols { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--s-4); padding: var(--s-5) var(--s-7) var(--s-6); }
+  .desk .ctx { margin: 0; }
+
+  /* ─── Card admin «Tinta» ─── */
+  .admin-card { width: 380px; color: var(--text); background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--shadow-sm); }
+  .admin-card h3 { font-size: var(--fs-lg); font-weight: 800; }
+  .admin-card .help { color: var(--text-sec); font-size: var(--fs-sm); margin: var(--s-1) 0 var(--s-4); }
+  .opt { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2); border-radius: var(--r-md); border: 1px solid transparent; font-size: var(--fs-base); }
+  .opt.on { border-color: hsl(var(--c-game) / 0.5); background: hsl(var(--c-game) / 0.06); }
+  .opt .radio { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--border-strong); flex: none; }
+  .opt.on .radio { border: 5px solid hsl(var(--c-game)); }
+  .opt .sw { width: 26px; height: 26px; border-radius: var(--r-sm); background: var(--tint-bg); border: 1px solid var(--border-strong); flex: none; }
+  .opt .sub { color: var(--text-muted); font-size: var(--fs-xs); }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--s-3); margin-top: var(--s-2); }
+  .saved { margin-top: var(--s-3); font-size: var(--fs-xs); color: var(--text-sec); font-weight: 700; }
+  .saved .ok { color: hsl(var(--c-success)); }
+
+  /* Copertine di prova (sfumature, nessuna immagine reale) */
+  .cv-verde  { --cover: linear-gradient(135deg, #8fb07e, #3f5d48); }
+  .cv-blu    { --cover: linear-gradient(135deg, #9cc9e8, #2f4a72); }
+  .cv-acqua  { --cover: linear-gradient(135deg, #5fb3b0, #0f5e63); }
+  .cv-rosso  { --cover: linear-gradient(135deg, #ff6f9f, #6b1f2f); }
+  .cv-viola  { --cover: linear-gradient(135deg, #a98bd0, #4b2a6b); }
+  .cv-arancio { --cover: linear-gradient(135deg, #e08a4a, #9a3f1c); }
+  .cv-nero   { --cover: linear-gradient(135deg, #6a6a6a, #2a2a2a); }
+  .cv-giallo { --cover: linear-gradient(135deg, #f4e400, #d9b400); }
+  .cv-vuota  { --cover: rgba(0, 0, 0, 0.18); }
+</style>
+</head>
+<body>
+
+<div class="stage-top">
+  <h1>Fascia del gioco e pulsanti grandi</h1>
+  <span class="ref">tappa 1 · #5305 · epic #5297</span>
+  <span class="spacer"></span>
+  <span class="ref">otto tinte · Nunito · chiaro e scuro</span>
+</div>
+
+<div class="stage">
+
+  <!-- ═════════ state-01-default ═════════ -->
+  <section class="state-section" id="state-01-default">
+    <span class="label">state-01 · default</span>
+    <h2>La fascia sul telefono</h2>
+    <p class="desc">In alto la fascia nella tinta del gioco: copertina, titolo, giocatori e durata, stato delle regole. Sotto, i due pulsanti grandi. In tema scuro la fascia resta nella sua tinta; cambia il resto della pagina.</p>
+    <div class="row">
+      <div>
+        <div class="caption">390 px · tema chiaro · Bosco</div>
+        <div class="phone"><div class="page">
+          <div class="band" data-tint="Bosco">
+            <div class="bar"><span>‹ Giochi</span><span>⋯</span></div>
+            <div class="cover cv-verde"></div>
+            <div class="title">Wingspan</div>
+            <div class="meta">1–5 giocatori · 40–70 min</div>
+            <div class="center"><span class="status"><span class="dot"></span>Regole pronte</span></div>
+            <button class="big primary">▶ Gioca adesso</button>
+            <button class="big secondary">💬 Chiedi alle regole</button>
+          </div>
+          <div class="ctx"><b>Ultima partita</b><span>sabato · 3 giocatori · ha vinto Luca</span></div>
+          <div class="ctx"><b>Le tue domande</b><span>«Le uova si possono spostare?»</span></div>
+        </div></div>
+      </div>
+      <div data-theme="dark">
+        <div class="caption">390 px · tema scuro · Bosco</div>
+        <div class="phone"><div class="page">
+          <div class="band" data-tint="Bosco">
+            <div class="bar"><span>‹ Giochi</span><span>⋯</span></div>
+            <div class="cover cv-verde"></div>
+            <div class="title">Wingspan</div>
+            <div class="meta">1–5 giocatori · 40–70 min</div>
+            <div class="center"><span class="status"><span class="dot"></span>Regole pronte</span></div>
+            <button class="big primary">▶ Gioca adesso</button>
+            <button class="big secondary">💬 Chiedi alle regole</button>
+          </div>
+          <div class="ctx"><b>Ultima partita</b><span>sabato · 3 giocatori · ha vinto Luca</span></div>
+          <div class="ctx"><b>Le tue domande</b><span>«Le uova si possono spostare?»</span></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">390 px · tema chiaro · Sabbia (l'unica chiara)</div>
+        <div class="phone"><div class="page">
+          <div class="band" data-tint="Sabbia">
+            <div class="bar"><span>‹ Giochi</span><span>⋯</span></div>
+            <div class="cover cv-giallo"></div>
+            <div class="title">Splendor</div>
+            <div class="meta">2–4 giocatori · 30 min</div>
+            <div class="center"><span class="status"><span class="dot off"></span>Regole da caricare</span></div>
+            <button class="big primary">▶ Gioca adesso</button>
+            <button class="big secondary focus">💬 Chiedi alle regole</button>
+          </div>
+          <div class="ctx"><b>Ultima partita</b><span>nessuna ancora</span></div>
+        </div></div>
+        <div class="caption" style="margin-top: var(--s-2)">secondario con bordo · contorno del focus</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="state-section">
+    <span class="label">state-01 · default</span>
+    <h2>Le otto tinte</h2>
+    <p class="desc">Un elenco chiuso. Il server sceglie la tinta dalla copertina salvata; un admin la può cambiare. Ogni coppia testo/fondo e pulsante/fondo supera AA (≥ 4,5).</p>
+    <div class="grid8">
+      <div class="mini"><div class="band" data-tint="Bosco"><div class="cover cv-verde"></div><div class="title">Wingspan</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Bosco · #2f5a3f</div></div>
+      <div class="mini"><div class="band" data-tint="Notte"><div class="cover cv-blu"></div><div class="title">Azul</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Notte · #1f3a5f</div></div>
+      <div class="mini"><div class="band" data-tint="Petrolio"><div class="cover cv-acqua"></div><div class="title">Cascadia</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Petrolio · #0f5e63</div></div>
+      <div class="mini"><div class="band" data-tint="Bordeaux"><div class="cover cv-rosso"></div><div class="title">Root</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Bordeaux · #6b1f2f</div></div>
+      <div class="mini"><div class="band" data-tint="Viola"><div class="cover cv-viola"></div><div class="title">Dixit</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Viola · #4b2a6b</div></div>
+      <div class="mini"><div class="band" data-tint="Terracotta"><div class="cover cv-arancio"></div><div class="title">Catan</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Terracotta · #9a3f1c · della casa</div></div>
+      <div class="mini"><div class="band" data-tint="Grafite"><div class="cover cv-nero"></div><div class="title">Codenames</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Grafite · #33363b</div></div>
+      <div class="mini"><div class="band" data-tint="Sabbia"><div class="cover cv-giallo"></div><div class="title">Splendor</div><button class="big primary">▶ Gioca adesso</button><button class="big secondary">💬 Chiedi alle regole</button></div><div class="name">Sabbia · #ecdfc6 · l'unica chiara</div></div>
+    </div>
+    <div class="dark-page" data-theme="dark" style="margin-top: var(--s-6)">
+      <div class="caption">le stesse otto in tema scuro: la fascia non cambia</div>
+      <div class="grid8">
+        <div class="mini"><div class="band" data-tint="Bosco"><div class="cover cv-verde"></div><div class="title">Wingspan</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Bosco</div></div>
+        <div class="mini"><div class="band" data-tint="Notte"><div class="cover cv-blu"></div><div class="title">Azul</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Notte</div></div>
+        <div class="mini"><div class="band" data-tint="Petrolio"><div class="cover cv-acqua"></div><div class="title">Cascadia</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Petrolio</div></div>
+        <div class="mini"><div class="band" data-tint="Bordeaux"><div class="cover cv-rosso"></div><div class="title">Root</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Bordeaux</div></div>
+        <div class="mini"><div class="band" data-tint="Viola"><div class="cover cv-viola"></div><div class="title">Dixit</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Viola</div></div>
+        <div class="mini"><div class="band" data-tint="Terracotta"><div class="cover cv-arancio"></div><div class="title">Catan</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Terracotta</div></div>
+        <div class="mini"><div class="band" data-tint="Grafite"><div class="cover cv-nero"></div><div class="title">Codenames</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Grafite</div></div>
+        <div class="mini"><div class="band" data-tint="Sabbia"><div class="cover cv-giallo"></div><div class="title">Splendor</div><button class="big primary">▶ Gioca adesso</button></div><div class="name">Sabbia</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="state-section">
+    <span class="label">state-01 · default</span>
+    <h2>Su desktop</h2>
+    <p class="desc">La stessa fascia, impaginata in orizzontale: copertina, titolo e dati, pulsanti a destra. Le sezioni sotto sono della tappa 2.</p>
+    <div class="desk">
+      <div class="band" data-tint="Notte">
+        <div class="cover cv-blu"></div>
+        <div>
+          <div class="bar" style="justify-content:flex-start"><span>‹ Giochi</span></div>
+          <div class="title">Azul</div>
+          <div class="meta">2–4 giocatori · 30–45 min · da 8 anni</div>
+          <span class="status"><span class="dot"></span>Regole pronte</span>
+        </div>
+        <div>
+          <button class="big primary">▶ Gioca adesso</button>
+          <button class="big secondary">💬 Chiedi alle regole</button>
+        </div>
+      </div>
+      <div class="cols">
+        <div class="ctx"><b>Ultima partita</b><span>martedì · 2 giocatori · ha vinto Sara</span></div>
+        <div class="ctx"><b>Le tue domande</b><span>«Quando finisce il round?»</span></div>
+        <div class="ctx"><b>Documenti e strumenti</b><span>Regolamento · Toolkit</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════ state-02-empty ═════════ -->
+  <section class="state-section" id="state-02-empty">
+    <span class="label">state-02 · empty</span>
+    <h2>Senza copertina</h2>
+    <p class="desc">Un gioco senza copertina (oggi tutti i giochi privati) prende la tinta della casa, Terracotta, con il segnaposto al posto della copertina.</p>
+    <div class="row">
+      <div>
+        <div class="caption">390 px · tema chiaro · Terracotta</div>
+        <div class="phone"><div class="page">
+          <div class="band" data-tint="Terracotta">
+            <div class="bar"><span>‹ Giochi</span><span>⋯</span></div>
+            <div class="cover cv-vuota" aria-hidden="true">🎲</div>
+            <div class="title">Il gioco di Marco</div>
+            <div class="meta">gioco privato · 2–6 giocatori</div>
+            <div class="center"><span class="status"><span class="dot off"></span>Regole da caricare</span></div>
+            <button class="big primary">▶ Gioca adesso</button>
+            <button class="big secondary">💬 Chiedi alle regole</button>
+          </div>
+        </div></div>
+      </div>
+      <div data-theme="dark">
+        <div class="caption">390 px · tema scuro · Terracotta</div>
+        <div class="phone"><div class="page">
+          <div class="band" data-tint="Terracotta">
+            <div class="bar"><span>‹ Giochi</span><span>⋯</span></div>
+            <div class="cover cv-vuota" aria-hidden="true">🎲</div>
+            <div class="title">Il gioco di Marco</div>
+            <div class="meta">gioco privato · 2–6 giocatori</div>
+            <div class="center"><span class="status"><span class="dot off"></span>Regole da caricare</span></div>
+            <button class="big primary">▶ Gioca adesso</button>
+            <button class="big secondary">💬 Chiedi alle regole</button>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="state-section">
+    <span class="label">admin</span>
+    <h2>Admin · scheda del gioco · card «Tinta»</h2>
+    <p class="desc">Nella colonna destra della pagina admin del gioco. «Automatica» segue la copertina; una tinta scelta qui resta anche se la copertina cambia, finché non si torna ad «Automatica». La scelta si salva subito.</p>
+    <div class="row">
+      <div class="admin-card">
+        <h3>Tinta</h3>
+        <p class="help">Colore della fascia del gioco. Automatica: calcolata dalla copertina.</p>
+        <div class="opt"><span class="radio"></span><span class="sw" data-tint="Bosco"></span><span>Automatica<div class="sub">ora Bosco, dalla copertina</div></span></div>
+        <div class="swatches">
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Bosco"></span>Bosco</div>
+          <div class="opt on"><span class="radio"></span><span class="sw" data-tint="Notte"></span>Notte</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Petrolio"></span>Petrolio</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Bordeaux"></span>Bordeaux</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Viola"></span>Viola</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Terracotta"></span>Terracotta</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Grafite"></span>Grafite</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Sabbia"></span>Sabbia</div>
+        </div>
+        <div class="saved"><span class="ok" aria-hidden="true">✓</span> Tinta salvata: Notte (scelta a mano)</div>
+      </div>
+      <div class="admin-card" data-theme="dark">
+        <h3>Tinta</h3>
+        <p class="help">Colore della fascia del gioco. Automatica: calcolata dalla copertina.</p>
+        <div class="opt on"><span class="radio"></span><span class="sw" data-tint="Bosco"></span><span>Automatica<div class="sub">ora Bosco, dalla copertina</div></span></div>
+        <div class="swatches">
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Bosco"></span>Bosco</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Notte"></span>Notte</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Petrolio"></span>Petrolio</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Bordeaux"></span>Bordeaux</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Viola"></span>Viola</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Terracotta"></span>Terracotta</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Grafite"></span>Grafite</div>
+          <div class="opt"><span class="radio"></span><span class="sw" data-tint="Sabbia"></span>Sabbia</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

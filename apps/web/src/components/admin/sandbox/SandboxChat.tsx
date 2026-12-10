@@ -198,7 +198,7 @@ export function SandboxChat({ selectedMessageId, onSelectMessage }: SandboxChatP
         {messages.length === 0 && !streamState.currentAnswer && (
           <div className="flex flex-col items-center justify-center h-full gap-3 text-muted-foreground">
             <MessageSquare className="h-10 w-10 opacity-30" />
-            <p className="font-nunito text-sm" data-testid="welcome-message">
+            <p className="text-sm" data-testid="welcome-message">
               Invia un messaggio per testare il RAG agent
             </p>
           </div>
@@ -211,7 +211,7 @@ export function SandboxChat({ selectedMessageId, onSelectMessage }: SandboxChatP
           >
             <div
               data-testid={`message-${msg.role}`}
-              className={`max-w-[85%] rounded-lg px-3 py-2 font-nunito text-sm cursor-pointer transition-all ${
+              className={`max-w-[85%] rounded-lg px-3 py-2 text-sm cursor-pointer transition-all ${
                 msg.role === 'user'
                   ? 'bg-blue-50 border border-blue-200 text-blue-900'
                   : `bg-card border text-foreground ${
@@ -248,7 +248,7 @@ export function SandboxChat({ selectedMessageId, onSelectMessage }: SandboxChatP
         {/* Streaming response in-progress */}
         {streamState.isStreaming && streamState.currentAnswer && (
           <div className="flex justify-start">
-            <div className="max-w-[85%] rounded-lg px-3 py-2 bg-card border border-border font-nunito text-sm">
+            <div className="max-w-[85%] rounded-lg px-3 py-2 bg-card border border-border text-sm">
               <p className="whitespace-pre-wrap">{streamState.currentAnswer}</p>
               <div className="mt-1 text-xs text-muted-foreground animate-pulse">
                 {streamState.statusMessage || 'Generazione in corso...'}
@@ -283,7 +283,7 @@ export function SandboxChat({ selectedMessageId, onSelectMessage }: SandboxChatP
                   <textarea
                     ref={textareaRef}
                     data-testid="chat-input"
-                    className="w-full resize-none rounded-lg border bg-card px-3 py-2 font-nunito text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-400/50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="w-full resize-none rounded-lg border bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-400/50 disabled:cursor-not-allowed disabled:opacity-50"
                     placeholder={isDisabled ? 'Pipeline non pronta' : 'Scrivi un messaggio...'}
                     value={input}
                     onChange={e => setInput(e.target.value)}

@@ -111,7 +111,7 @@ function SelectGameStep({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">Scegli il gioco</h2>
+        <h2 className="text-lg font-semibold">Scegli il gioco</h2>
         <p className="text-sm text-muted-foreground">
           Cerca nella tua libreria o inserisci un nome
         </p>
@@ -158,7 +158,7 @@ function ConfigureScoringStep({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">Configura Punteggi</h2>
+        <h2 className="text-lg font-semibold">Configura Punteggi</h2>
         <p className="text-sm text-muted-foreground">
           Definisci le dimensioni di punteggio per la sessione
         </p>
@@ -281,7 +281,7 @@ function AddPlayersStep({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">Aggiungi Giocatori</h2>
+        <h2 className="text-lg font-semibold">Aggiungi Giocatori</h2>
         <p className="text-sm text-muted-foreground">Aggiungi i partecipanti alla sessione</p>
       </div>
 
@@ -390,7 +390,7 @@ function ReviewStep({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">Riepilogo</h2>
+        <h2 className="text-lg font-semibold">Riepilogo</h2>
         <p className="text-sm text-muted-foreground">
           Controlla i dettagli della sessione prima di crearla
         </p>

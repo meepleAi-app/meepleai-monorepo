@@ -115,7 +115,7 @@ export function EmergencyTab() {
   return (
     <div className="space-y-6" data-testid="emergency-tab">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold">Emergency Controls</h2>
+        <h2 className="text-lg font-semibold">Emergency Controls</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           LLM emergency overrides for production incidents.
         </p>
@@ -181,7 +181,7 @@ export function EmergencyTab() {
           <div className="rounded-xl border bg-card/70 backdrop-blur-md p-4">
             <div className="flex items-center gap-2 mb-4">
               <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <h3 className="font-quicksand font-semibold text-sm">Activate Emergency Override</h3>
+              <h3 className="font-semibold text-sm">Activate Emergency Override</h3>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

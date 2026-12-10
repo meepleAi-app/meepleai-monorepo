@@ -35,7 +35,6 @@ import 'prismjs/themes/prism-tomorrow.css';
 // latin subsets, the ones next/font preloaded; the other subsets load only when a page uses their characters.
 // JetBrains Mono backs the `--f-mono` token (design-tokens-canonical.css, DS-step 2a).
 const PRELOADED_FONTS = [
-  '/fonts/quicksand/quicksand-v37-latin.woff2',
   '/fonts/nunito/nunito-v32-latin.woff2',
   '/fonts/jetbrains-mono/jetbrains-mono-v24-latin.woff2',
 ] as const;

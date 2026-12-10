@@ -169,7 +169,7 @@ export default function GamePhasesAdminPage({ params }: PhasesPageProps) {
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-purple-400" />
-            <h1 className="text-xl font-bold font-quicksand">Configurazione fasi</h1>
+            <h1 className="text-xl font-bold">Configurazione fasi</h1>
           </div>
           <p className="text-sm text-muted-foreground">
             Definisci le fasi del turno per questo gioco. Vengono pre-caricate nel wizard di

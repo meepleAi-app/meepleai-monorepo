@@ -120,7 +120,7 @@ export function ChatThreadHeader({
                 value={editValue}
                 onChange={e => setEditValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                className="flex-1 px-2 py-1 text-lg font-semibold font-quicksand bg-transparent border-b-2 border-amber-500 focus:outline-none"
+                className="flex-1 px-2 py-1 text-lg font-semibold bg-transparent border-b-2 border-amber-500 focus:outline-none"
                 autoFocus
                 data-testid="title-edit-input"
               />
@@ -146,7 +146,7 @@ export function ChatThreadHeader({
               disabled={!editableTitle}
               data-testid="title-display"
             >
-              <h1 className="text-lg font-semibold font-quicksand truncate">{title}</h1>
+              <h1 className="text-lg font-semibold truncate">{title}</h1>
               {editableTitle && (
                 <Pencil className="h-3.5 w-3.5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0" />
               )}
@@ -155,7 +155,7 @@ export function ChatThreadHeader({
         </div>
 
         {/* Metadata line */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground font-nunito mt-0.5">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
           {gameName && <span>{gameName}</span>}
           {gameName && agentName && <span>•</span>}
           {agentName && (

@@ -116,12 +116,8 @@ export function QuickActionsGrid({ variant = 'grid' }: QuickActionsGridProps = {
             >
               <span className="shrink-0">{action.icon}</span>
               <span className="flex flex-col min-w-0">
-                <span className="font-quicksand text-sm font-semibold truncate">
-                  {action.label}
-                </span>
-                <span className="font-nunito text-xs text-muted-foreground truncate">
-                  {action.description}
-                </span>
+                <span className="text-sm font-semibold truncate">{action.label}</span>
+                <span className="text-xs text-muted-foreground truncate">{action.description}</span>
               </span>
             </button>
           ))}
@@ -144,8 +140,8 @@ export function QuickActionsGrid({ variant = 'grid' }: QuickActionsGridProps = {
             <div className="h-10 w-10 rounded-lg bg-amber-100/80 dark:bg-amber-900/30 flex items-center justify-center mb-3">
               {action.icon}
             </div>
-            <p className="font-quicksand text-sm font-semibold">{action.label}</p>
-            <p className="font-nunito text-xs text-muted-foreground mt-0.5">{action.description}</p>
+            <p className="text-sm font-semibold">{action.label}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{action.description}</p>
           </button>
         ))}
       </div>

@@ -151,7 +151,7 @@ function DrawerHeader({
         ⚙
       </span>
       <div className="flex flex-1 flex-col gap-px">
-        <span className="font-display text-sm font-extrabold text-foreground">
+        <span className="text-sm font-extrabold text-foreground">
           {t('pages.library.filters.title')}
         </span>
         <span
@@ -196,7 +196,7 @@ function DrawerFooterBar({
         type="button"
         onClick={onReset}
         data-slot="advanced-filters-reset"
-        className="inline-flex items-center justify-center rounded-md border border-border-strong bg-transparent px-3.5 py-2 font-display text-[12.5px] font-bold text-muted-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="inline-flex items-center justify-center rounded-md border border-border-strong bg-transparent px-3.5 py-2 text-[12.5px] font-bold text-muted-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         {t('pages.library.filters.reset')}
       </button>
@@ -204,7 +204,7 @@ function DrawerFooterBar({
         type="button"
         onClick={onApply}
         data-slot="advanced-filters-apply"
-        className="inline-flex flex-1 items-center justify-center rounded-md border-0 bg-entity-agent px-3.5 py-2 font-display text-[12.5px] font-extrabold text-white shadow-[0_3px_10px_hsl(var(--c-agent)/0.35)] hover:bg-entity-agent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="inline-flex flex-1 items-center justify-center rounded-md border-0 bg-entity-agent px-3.5 py-2 text-[12.5px] font-extrabold text-white shadow-[0_3px_10px_hsl(var(--c-agent)/0.35)] hover:bg-entity-agent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         {activeCount > 0
           ? t('pages.library.filters.applyWithCount', { count: activeCount })
@@ -253,9 +253,7 @@ function DrawerSectionRenderer({
         <span aria-hidden="true" className="text-[13px] text-muted-foreground">
           {section.icon}
         </span>
-        <span className="flex-1 font-display text-[13.5px] font-extrabold">
-          {t(section.i18nLabel)}
-        </span>
+        <span className="flex-1 text-[13.5px] font-extrabold">{t(section.i18nLabel)}</span>
         {fillCount > 0 ? (
           <span
             data-slot={`advanced-filters-section-count-${section.key}`}
@@ -384,7 +382,7 @@ function ChipsMultiOption({
       aria-pressed={active}
       data-slot={`advanced-filters-chip-${option.value}`}
       className={clsx(
-        'inline-flex flex-shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 font-display text-[11.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+        'inline-flex flex-shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[11.5px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
         active
           ? `${entityBgActiveClass(color)} ${entityBorderActiveClass(color)} ${entityTextClass(color)}`
           : 'border-border bg-card text-muted-foreground hover:bg-muted/30'
@@ -504,7 +502,7 @@ function PeriodQuickBody({
             onClick={() => select(option.value)}
             data-slot={`advanced-filters-period-option-${option.value}`}
             className={clsx(
-              'flex items-center gap-2 rounded-md border-0 px-2.5 py-1.5 text-left font-display text-[12.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+              'flex items-center gap-2 rounded-md border-0 px-2.5 py-1.5 text-left text-[12.5px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
               active
                 ? 'bg-entity-event/[0.12] font-extrabold text-entity-event'
                 : 'bg-transparent font-semibold text-muted-foreground hover:bg-muted/30'

@@ -156,7 +156,7 @@ export function RecentActivityRail({
             🕐
           </span>
         ) : (
-          <h3 className="m-0 flex items-center gap-1.5 font-display text-[13px] font-extrabold text-foreground">
+          <h3 className="m-0 flex items-center gap-1.5 text-[13px] font-extrabold text-foreground">
             <span aria-hidden="true">🕐</span>
             {t('pages.library.activityRail.title')}
           </h3>

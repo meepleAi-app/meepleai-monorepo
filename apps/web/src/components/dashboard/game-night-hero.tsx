@@ -44,17 +44,15 @@ export function GameNightHero({ gameNight }: GameNightHeroProps) {
         <CalendarDays className="h-8 w-8 text-white/80" />
       </span>
       <div className="relative z-10 flex-1 min-w-0">
-        <p className="text-[11px] font-bold font-quicksand uppercase tracking-widest text-white/80">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-white/80">
           Game Night tra {timeUntil}
         </p>
-        <h2 className="font-quicksand text-lg font-bold text-white truncate mt-0.5">
-          {gameNight.title}
-        </h2>
+        <h2 className="text-lg font-bold text-white truncate mt-0.5">{gameNight.title}</h2>
       </div>
       <Link href={`/game-nights/${gameNight.id}`} className="relative z-10 shrink-0">
         <Button
           size="sm"
-          className="font-quicksand font-bold bg-white text-[hsl(262,50%,35%)] hover:bg-white/90 shadow-md"
+          className="font-bold bg-white text-[hsl(262,50%,35%)] hover:bg-white/90 shadow-md"
         >
           Vedi dettagli
         </Button>

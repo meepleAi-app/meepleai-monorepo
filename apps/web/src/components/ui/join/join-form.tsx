@@ -266,7 +266,7 @@ export function JoinForm({
         className={clsx(
           'inline-flex w-full items-center justify-center gap-2',
           'px-3.5 py-2.5 rounded-md',
-          'font-display text-[14px] font-bold',
+          'text-[14px] font-bold',
           'border-0 bg-[hsl(var(--c-game))] text-white',
           'transition-all duration-150 ease-out',
           'hover:brightness-110',
@@ -282,7 +282,7 @@ export function JoinForm({
 
       <div className="mt-3 text-center font-mono text-[11px] tracking-[0.02em] text-muted-foreground">
         {labels.alreadyHaveInvite}{' '}
-        <a href={loginHref} className="font-display font-bold text-[hsl(var(--c-game))]">
+        <a href={loginHref} className="font-bold text-[hsl(var(--c-game))]">
           {labels.loginLink}
         </a>
       </div>
@@ -329,7 +329,7 @@ function Field({
     <div className="mb-3">
       <label
         htmlFor={id}
-        className="mb-1.5 block font-display text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--text-sec)]"
+        className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.06em] text-[var(--text-sec)]"
       >
         {label}
         {optionalLabel && (

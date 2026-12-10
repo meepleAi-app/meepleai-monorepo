@@ -44,7 +44,7 @@ function SourceBadge({ source }: { source: string }) {
   const style = SOURCE_BADGE_STYLES[source] ?? SOURCE_BADGE_STYLES.System;
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-nunito font-medium leading-none ${style}`}
+      className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium leading-none ${style}`}
       data-testid="source-badge"
     >
       {source}
@@ -86,11 +86,8 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): React.Rea
       {/* Header */}
       <div className="flex items-center gap-2 mb-2">
         <ScrollText className="h-4 w-4 text-amber-400" />
-        <span className="text-sm font-quicksand font-semibold text-[#e6edf3]">Regole di Casa</span>
-        <span
-          className="ml-auto text-xs text-[#8b949e] font-nunito"
-          data-testid="house-rules-count"
-        >
+        <span className="text-sm font-semibold text-[#e6edf3]">Regole di Casa</span>
+        <span className="ml-auto text-xs text-[#8b949e]" data-testid="house-rules-count">
           {isLoading ? '...' : houseRules.length}
         </span>
       </div>
@@ -103,7 +100,7 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): React.Rea
           ))}
         </div>
       ) : houseRules.length === 0 ? (
-        <p className="text-xs text-[#8b949e] font-nunito" data-testid="house-rules-empty">
+        <p className="text-xs text-[#8b949e]" data-testid="house-rules-empty">
           Nessuna regola di casa. Aggiungine una!
         </p>
       ) : (
@@ -114,9 +111,7 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): React.Rea
               className="flex items-start justify-between gap-2 text-sm"
               data-testid="house-rule-item"
             >
-              <span className="text-[#e6edf3] font-nunito text-xs leading-relaxed">
-                {rule.description}
-              </span>
+              <span className="text-[#e6edf3] text-xs leading-relaxed">{rule.description}</span>
               <SourceBadge source={rule.source} />
             </li>
           ))}
@@ -132,7 +127,7 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): React.Rea
           onKeyDown={handleKeyDown}
           placeholder="Nuova regola di casa..."
           disabled={addRule.isPending}
-          className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-md px-2 py-1 text-xs text-[#e6edf3] font-nunito placeholder:text-[#484f58] focus:outline-none focus:border-amber-500/50 disabled:opacity-50"
+          className="flex-1 bg-[#0d1117] border border-[#30363d] rounded-md px-2 py-1 text-xs text-[#e6edf3] placeholder:text-[#484f58] focus:outline-none focus:border-amber-500/50 disabled:opacity-50"
           data-testid="house-rule-input"
         />
         <Button

@@ -116,6 +116,20 @@ internal class SharedGameEntityConfiguration : IEntityTypeConfiguration<SharedGa
             .IsRequired()
             .HasDefaultValue(false);
 
+        // #5305 — la tinta del gioco: calcolata dal job (tint_auto, tint_source_key) o scelta da un
+        // admin (tint_override). Enum GameTint come smallint, come i contesti delle copertine.
+        builder.Property(e => e.TintAuto)
+            .HasColumnName("tint_auto")
+            .HasConversion<short?>();
+
+        builder.Property(e => e.TintSourceKey)
+            .HasColumnName("tint_source_key")
+            .HasMaxLength(1024);
+
+        builder.Property(e => e.TintOverride)
+            .HasColumnName("tint_override")
+            .HasConversion<short?>();
+
         // S2 (library-to-game epic) — denormalized KB flag for catalog filter
         builder.Property(e => e.HasKnowledgeBase)
             .HasColumnName("has_knowledge_base")
@@ -255,6 +269,11 @@ internal class SharedGameEntityConfiguration : IEntityTypeConfiguration<SharedGa
                 "(min_players = 0 AND max_players = 0) OR (min_players > 0 AND max_players >= min_players)");
             t.HasCheckConstraint("chk_shared_games_playing_time",
                 "playing_time_minutes >= 0");
+            // #5305 — GameTint: otto valori, da 0 (Terracotta) a 7 (Sabbia).
+            t.HasCheckConstraint("chk_shared_games_tint_auto",
+                "tint_auto IS NULL OR (tint_auto >= 0 AND tint_auto <= 7)");
+            t.HasCheckConstraint("chk_shared_games_tint_override",
+                "tint_override IS NULL OR (tint_override >= 0 AND tint_override <= 7)");
             t.HasCheckConstraint("chk_shared_games_min_age",
                 "min_age >= 0");
             t.HasCheckConstraint("chk_shared_games_complexity",

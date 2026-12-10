@@ -89,9 +89,7 @@ export function LogViewer() {
   return (
     <div className="space-y-4" data-testid="log-viewer">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          Container Logs
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Container Logs</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Real-time log viewer for running Docker containers.
         </p>

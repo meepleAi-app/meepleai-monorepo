@@ -66,7 +66,7 @@ export function SearchFilter({
           placeholder="Search components..."
           value={filters.search ?? ''}
           onChange={handleSearch}
-          className="pl-9 font-nunito"
+          className="pl-9"
           aria-label="Search components"
         />
       </div>
@@ -76,7 +76,7 @@ export function SearchFilter({
         value={filters.category ?? ALL_VALUE}
         onChange={handleCategory}
         aria-label="Filter by category"
-        className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm font-nunito shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
       >
         <option value={ALL_VALUE}>All Categories</option>
         {categories.map(({ category, count }) => (
@@ -91,7 +91,7 @@ export function SearchFilter({
         value={filters.area ?? ALL_VALUE}
         onChange={handleArea}
         aria-label="Filter by area"
-        className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm font-nunito shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
       >
         <option value={ALL_VALUE}>All Areas</option>
         {areas.map(({ area, count }) => (
@@ -106,7 +106,7 @@ export function SearchFilter({
         value={filters.tier ?? ALL_VALUE}
         onChange={handleTier}
         aria-label="Filter by tier"
-        className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm font-nunito shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
       >
         <option value={ALL_VALUE}>All Tiers</option>
         <option value="interactive">Interactive</option>

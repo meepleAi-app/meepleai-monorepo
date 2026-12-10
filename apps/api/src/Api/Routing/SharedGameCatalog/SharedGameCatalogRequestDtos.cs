@@ -4,6 +4,7 @@ using Api.BoundedContexts.SharedGameCatalog.Application.DTOs;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
 using Api.BoundedContexts.SharedGameCatalog.Domain.ValueObjects;
+using System.Text.Json.Serialization;
 using Api.SharedKernel.Domain.Covers;
 
 namespace Api.Routing;
@@ -17,6 +18,14 @@ internal record AssignCoverRequest(
     CoverAssignmentSource Source,
     double FocalX = 0.5,
     double FocalY = 0.5);
+
+/// <summary>
+/// #5305: corpo di <c>PUT /admin/shared-games/{id}/tint</c>. Il nome di una delle otto tinte
+/// (<c>"Bosco"</c>…), oppure <c>null</c> per tornare alla tinta automatica, calcolata dalla copertina.
+/// La proprietà deve esserci: un corpo senza <c>tint</c> (un <c>{}</c>, un nome sbagliato) è un 400, non un
+/// ritorno ad automatica.
+/// </summary>
+internal record SetGameTintRequest([property: JsonRequired] GameTint? Tint);
 
 /// <summary>
 /// Request body for the manual cover set (epic #3470 Slice 3a). The admin supplies an HTTPS image

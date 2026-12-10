@@ -138,8 +138,8 @@ export function ProgressToast({
           {isComplete && <Check className="h-5 w-5 text-green-500 shrink-0" />}
           {isFailed && <AlertCircle className="h-5 w-5 text-destructive-text shrink-0" />}
           <div className="flex-1 min-w-0">
-            <h4 className="font-semibold font-quicksand text-sm truncate">{title}</h4>
-            <p className="text-xs text-muted-foreground font-nunito">
+            <h4 className="font-semibold text-sm truncate">{title}</h4>
+            <p className="text-xs text-muted-foreground">
               {isComplete
                 ? 'Processing complete'
                 : isFailed
@@ -173,7 +173,7 @@ export function ProgressToast({
       {/* Error Message */}
       {isFailed && status?.errorMessage && (
         <div className="mb-3 p-2 rounded bg-destructive/10 border border-destructive/30">
-          <p className="text-xs text-destructive-text font-nunito">{status.errorMessage}</p>
+          <p className="text-xs text-destructive-text">{status.errorMessage}</p>
         </div>
       )}
 

@@ -73,7 +73,7 @@ export function SessionLobby({
             {sessionName}
           </div>
         )}
-        <h2 className="font-quicksand text-xl font-bold text-foreground">Session Lobby</h2>
+        <h2 className="text-xl font-bold text-foreground">Session Lobby</h2>
         <ConnectionStatusBadge
           status={connectionStatus}
           reconnectCount={reconnectCount}
@@ -131,7 +131,9 @@ export function SessionLobby({
         </div>
 
         {participants.length === 0 && (
-          <p className="text-center text-sm text-muted-foreground">Waiting for players to join...</p>
+          <p className="text-center text-sm text-muted-foreground">
+            Waiting for players to join...
+          </p>
         )}
       </div>
     </div>

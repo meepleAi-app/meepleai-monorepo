@@ -137,7 +137,7 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                       'inline-flex items-center gap-1 rounded-full px-2.5 py-1',
                       colors.accentBg,
                       colors.accent,
-                      'font-nunito text-[10px] font-semibold'
+                      'text-[10px] font-semibold'
                     )}
                   >
                     <Bot className="h-3 w-3" aria-hidden="true" />
@@ -157,10 +157,10 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                 >
                   <Gamepad2 className={cn('h-4 w-4 shrink-0', colors.accent)} aria-hidden="true" />
                   <div className="flex-1 min-w-0">
-                    <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
                       Gioco di contesto
                     </p>
-                    <p className={cn('font-quicksand text-sm font-bold truncate', colors.accent)}>
+                    <p className={cn('text-sm font-bold truncate', colors.accent)}>
                       {data.gameName}
                     </p>
                   </div>
@@ -192,7 +192,7 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                 className={cn(
                   'flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-3 w-full',
                   'bg-violet-600 border-violet-700 text-white',
-                  'font-nunito text-xs font-medium',
+                  'text-xs font-medium',
                   'transition-colors duration-150 hover:bg-violet-700',
                   'focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-1'
                 )}
@@ -209,9 +209,7 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
             {data.messages.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <MessageSquare className="h-8 w-8 text-slate-300" aria-hidden="true" />
-                <p className="font-nunito text-xs text-muted-foreground">
-                  Nessun messaggio in questo thread
-                </p>
+                <p className="text-xs text-muted-foreground">Nessun messaggio in questo thread</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -225,7 +223,7 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                     className={cn(
                       'flex items-center justify-center gap-1.5 rounded-lg border py-2 px-3 w-full',
                       'bg-card border-border text-violet-700',
-                      'font-nunito text-xs font-medium',
+                      'text-xs font-medium',
                       'transition-colors duration-150 hover:bg-violet-50',
                       'focus:outline-none focus:ring-2 focus:ring-violet-400 focus:ring-offset-1'
                     )}
@@ -256,10 +254,10 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                     }
                   />
                   <div className="min-w-0">
-                    <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
                       Gioco
                     </p>
-                    <p className="font-quicksand text-sm font-semibold text-foreground truncate">
+                    <p className="text-sm font-semibold text-foreground truncate">
                       {data.gameName}
                     </p>
                   </div>
@@ -273,14 +271,14 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                     <Bot className="h-5 w-5 text-blue-600" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
                       Agente
                     </p>
-                    <p className="font-quicksand text-sm font-semibold text-foreground truncate">
+                    <p className="text-sm font-semibold text-foreground truncate">
                       {data.agentName}
                     </p>
                     {data.agentModel && (
-                      <p className="font-nunito text-[10px] text-muted-foreground truncate">
+                      <p className="text-[10px] text-muted-foreground truncate">
                         {data.agentModel}
                       </p>
                     )}
@@ -291,29 +289,29 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
               {/* Session parameters */}
               {(data.temperature != null || data.maxTokens != null || data.systemPrompt) && (
                 <div className="rounded-lg bg-card/60 border border-border/40 p-3 space-y-2">
-                  <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider">
+                  <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
                     Parametri sessione
                   </p>
                   {data.temperature != null && (
                     <div className="flex items-center justify-between">
-                      <span className="font-nunito text-xs text-muted-foreground">Temperatura</span>
-                      <span className="font-quicksand text-xs font-semibold text-foreground">
+                      <span className="text-xs text-muted-foreground">Temperatura</span>
+                      <span className="text-xs font-semibold text-foreground">
                         {data.temperature}
                       </span>
                     </div>
                   )}
                   {data.maxTokens != null && (
                     <div className="flex items-center justify-between">
-                      <span className="font-nunito text-xs text-muted-foreground">Max token</span>
-                      <span className="font-quicksand text-xs font-semibold text-foreground">
+                      <span className="text-xs text-muted-foreground">Max token</span>
+                      <span className="text-xs font-semibold text-foreground">
                         {data.maxTokens}
                       </span>
                     </div>
                   )}
                   {data.systemPrompt && (
                     <div className="space-y-1">
-                      <p className="font-nunito text-[10px] text-muted-foreground">System prompt</p>
-                      <p className="font-nunito text-xs text-muted-foreground leading-relaxed">
+                      <p className="text-[10px] text-muted-foreground">System prompt</p>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         {data.systemPrompt.length > 150
                           ? `${data.systemPrompt.slice(0, 150)}…`
                           : data.systemPrompt}
@@ -331,9 +329,7 @@ export const ChatExtraMeepleCard = React.memo(function ChatExtraMeepleCard({
                 !data.systemPrompt && (
                   <div className="flex flex-col items-center gap-2 py-8 text-center">
                     <Settings className="h-8 w-8 text-slate-300" aria-hidden="true" />
-                    <p className="font-nunito text-xs text-muted-foreground">
-                      Nessun contesto disponibile
-                    </p>
+                    <p className="text-xs text-muted-foreground">Nessun contesto disponibile</p>
                   </div>
                 )}
             </div>
@@ -388,8 +384,8 @@ function ChatBubble({ message }: { message: ChatDetailMessage }) {
             : 'bg-card/80 border border-border/40'
         )}
       >
-        <p className="font-nunito text-xs text-foreground leading-relaxed">{text}</p>
-        <p className="font-nunito text-[10px] text-muted-foreground mt-1">{relTime}</p>
+        <p className="text-xs text-foreground leading-relaxed">{text}</p>
+        <p className="text-[10px] text-muted-foreground mt-1">{relTime}</p>
       </div>
     </div>
   );

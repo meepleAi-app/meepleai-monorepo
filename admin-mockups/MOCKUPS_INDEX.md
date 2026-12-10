@@ -172,6 +172,7 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 | File | Type | Mapped routes |
 |------|------|---------------|
 | `librogame-game-night-storyboard.html` | dev-fixture | Meta-storyboard: embeds the `librogame-runthrough-*` mockups via `<iframe>` as a pre-implementation validation timeline (was `nanolith-game-night-storyboard.html` pre-rename #871, sync inline 2026-06-08 #2025). Not a page render-surface — route `/game-nights/[id]` is covered by `game-night-detail-rsvp.stories.tsx`. Scoped out of `lint:storybook-states` per #2970 (Option B). |
+| `primitive-game-band.html` | component-mock | Fascia del gioco nelle otto tinte, pulsanti grandi «Gioca adesso» / «Chiedi alle regole» e card admin «Tinta» (tappa 1 di #5297, #5305). La fascia si monta sulla pagina del gioco nella tappa 2. |
 | `primitive-nav-bottom-mobile.html` | component-mock | Mobile bottom-nav primitive (global, was `nanolith-nav-bottom-mobile.html` pre-#2152) |
 | `primitive-nav-chat-panel.html` | component-mock | Chat slide-over panel (used globally via `useChatPanel`, was `nanolith-nav-chat-panel.html` pre-#2152) |
 | `primitive-nav-topbar.html` | component-mock | Top-bar primitive (global, was `nanolith-nav-topbar.html` pre-#2152) |

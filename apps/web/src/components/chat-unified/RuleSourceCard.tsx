@@ -176,7 +176,7 @@ export function RuleSourceCard({
             type="button"
             className={cn(
               'flex w-full items-center gap-2 px-3 py-2.5 text-left',
-              'font-quicksand text-sm font-semibold',
+              'text-sm font-semibold',
               'text-orange-900 dark:text-orange-100',
               'hover:bg-orange-100/50 dark:hover:bg-orange-900/30',
               'focus:outline-none focus:ring-2 focus:ring-orange-400/60 focus:ring-inset',
@@ -233,7 +233,7 @@ export function RuleSourceCard({
               role="blockquote"
               className={cn(
                 'border-l-2 pl-3 py-1',
-                'text-sm font-nunito',
+                'text-sm',
                 'text-foreground',
                 isFull ? 'border-l-[hsl(174,60%,40%)] italic' : 'border-l-amber-500'
               )}

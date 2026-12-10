@@ -73,7 +73,7 @@ export function EmailVerificationBanner() {
     >
       <Mail aria-hidden="true" className="h-4 w-4 shrink-0 text-[hsl(var(--c-warning-ink))]" />
       <div className="min-w-0 flex-1">
-        <p className="font-display text-[13px] font-bold text-foreground">
+        <p className="text-[13px] font-bold text-foreground">
           {t('auth.emailVerification.banner.title')}
         </p>
         <p className="truncate text-xs text-muted-foreground">

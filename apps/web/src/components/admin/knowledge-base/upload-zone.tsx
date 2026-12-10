@@ -407,7 +407,7 @@ export function UploadZone({ initialGameId }: { initialGameId?: string } = {}) {
           <div className="w-16 h-16 bg-amber-100 dark:bg-amber-900/30 rounded-full flex items-center justify-center mb-4">
             <UploadCloudIcon className="w-8 h-8 text-amber-700 dark:text-amber-400" />
           </div>
-          <h3 className="font-quicksand text-lg font-bold text-foreground dark:text-zinc-100 mb-2">
+          <h3 className="text-lg font-bold text-foreground dark:text-zinc-100 mb-2">
             {selectedGame
               ? 'Trascina i PDF qui o clicca per sfogliare'
               : 'Seleziona un gioco sopra per iniziare il caricamento'}
@@ -431,7 +431,7 @@ export function UploadZone({ initialGameId }: { initialGameId?: string } = {}) {
       {uploads.length > 0 && (
         <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md rounded-xl p-4 border border-border/50 dark:border-zinc-700/50 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-quicksand font-bold text-sm text-foreground dark:text-zinc-100">
+            <h3 className="font-bold text-sm text-foreground dark:text-zinc-100">
               Caricamenti ({uploads.filter(u => u.status === 'completed').length}/{uploads.length})
             </h3>
             {uploads.every(u => u.status === 'completed' || u.status === 'error') && (

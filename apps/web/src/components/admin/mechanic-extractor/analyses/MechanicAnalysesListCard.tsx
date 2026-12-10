@@ -105,7 +105,7 @@ export function MechanicAnalysesListCard({
       <CardContent className="pt-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-medium font-quicksand">Recent analyses</h2>
+            <h2 className="text-lg font-medium">Recent analyses</h2>
             <p className="text-xs text-muted-foreground">
               Click a row to load its status, claims and lifecycle controls below.
               {totalCount > 0 && (

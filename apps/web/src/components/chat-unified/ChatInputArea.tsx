@@ -76,7 +76,7 @@ export function ChatInputArea({
           rows={1}
           className={cn(
             'flex-1 resize-none rounded-xl border border-input px-4 py-3',
-            'bg-card/70 dark:bg-card/70 backdrop-blur-md text-sm font-nunito',
+            'bg-card/70 dark:bg-card/70 backdrop-blur-md text-sm',
             'placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/40',
             'max-h-32'
           )}
@@ -128,7 +128,7 @@ export function ChatInputArea({
           )}
         </button>
       </div>
-      <p className="text-[10px] text-muted-foreground/60 text-center mt-1 max-w-3xl mx-auto font-nunito">
+      <p className="text-[10px] text-muted-foreground/60 text-center mt-1 max-w-3xl mx-auto">
         <kbd className="px-1 py-0.5 rounded border border-border/30 text-[9px]">Enter</kbd> invia
         {' · '}
         <kbd className="px-1 py-0.5 rounded border border-border/30 text-[9px]">

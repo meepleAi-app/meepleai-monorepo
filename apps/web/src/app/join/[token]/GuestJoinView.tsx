@@ -246,9 +246,7 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
       <main className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
-          <p className="font-nunito" data-testid="loading-text">
-            Caricamento sessione...
-          </p>
+          <p data-testid="loading-text">Caricamento sessione...</p>
         </div>
       </main>
     );
@@ -263,8 +261,8 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
           <div className="h-16 w-16 mx-auto rounded-2xl bg-red-100 flex items-center justify-center">
             <Users className="h-8 w-8 text-red-500" />
           </div>
-          <h1 className="text-xl font-quicksand font-bold text-foreground">Sessione non trovata</h1>
-          <p className="text-sm font-nunito text-muted-foreground">
+          <h1 className="text-xl font-bold text-foreground">Sessione non trovata</h1>
+          <p className="text-sm text-muted-foreground">
             {errorMessage ?? 'Il link potrebbe essere scaduto o non valido.'}
           </p>
           <Button onClick={() => loadSession()} variant="outline" className="w-full">
@@ -285,10 +283,8 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
             <div className="h-16 w-16 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center">
               <Users className="h-8 w-8 text-amber-600" />
             </div>
-            <h1 className="text-2xl font-quicksand font-bold text-foreground">
-              Unisciti alla partita
-            </h1>
-            <p className="text-sm font-nunito text-muted-foreground">
+            <h1 className="text-2xl font-bold text-foreground">Unisciti alla partita</h1>
+            <p className="text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{sessionInfo.gameName}</span> ospitata
               da <span className="font-semibold text-foreground">{sessionInfo.hostName}</span>
             </p>
@@ -299,10 +295,7 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
 
           <form onSubmit={handleJoin} className="space-y-3">
             <div className="space-y-1.5">
-              <label
-                htmlFor="guest-name"
-                className="text-sm font-nunito font-medium text-foreground"
-              >
+              <label htmlFor="guest-name" className="text-sm font-medium text-foreground">
                 Il tuo nome
               </label>
               <Input
@@ -322,7 +315,7 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
                 aria-describedby={nameError ? 'name-error' : undefined}
               />
               {nameError && (
-                <p id="name-error" className="text-xs text-red-600 font-nunito" role="alert">
+                <p id="name-error" className="text-xs text-red-600" role="alert">
                   {nameError}
                 </p>
               )}
@@ -330,7 +323,7 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
 
             <Button
               type="submit"
-              className="w-full bg-amber-700 hover:bg-amber-800 text-white font-quicksand font-semibold"
+              className="w-full bg-amber-700 hover:bg-amber-800 text-white font-semibold"
               disabled={isJoining || !inputName.trim()}
             >
               {isJoining ? (
@@ -355,10 +348,8 @@ export function GuestJoinView({ token }: GuestJoinViewProps) {
       <main className="min-h-screen bg-gradient-to-br from-amber-50 to-orange-50 p-4">
         <div className="max-w-sm mx-auto space-y-4">
           <div className="text-center pt-4 pb-2">
-            <h1 className="text-xl font-quicksand font-bold text-foreground">
-              {sessionInfo.gameName}
-            </h1>
-            <p className="text-sm font-nunito text-muted-foreground">
+            <h1 className="text-xl font-bold text-foreground">{sessionInfo.gameName}</h1>
+            <p className="text-sm text-muted-foreground">
               Giochi come <span className="font-semibold text-amber-700">{guestName}</span>
             </p>
           </div>

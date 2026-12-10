@@ -22,9 +22,7 @@ export default function RolesPermissionsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Ruoli e Permessi
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Ruoli e Permessi</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Gestisci ruoli utente e controllo accessi sulla piattaforma
         </p>

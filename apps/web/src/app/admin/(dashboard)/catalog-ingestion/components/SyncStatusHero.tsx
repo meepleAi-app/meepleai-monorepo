@@ -44,9 +44,7 @@ export function SyncStatusHero({ onOpenCsvModal, onOpenManualModal }: SyncStatus
       >
         <AlertCircle className="h-5 w-5 shrink-0 text-entity-event" aria-hidden />
         <div className="flex-1">
-          <h3 className="font-quicksand text-sm font-bold text-foreground">
-            Impossibile caricare lo stato sync
-          </h3>
+          <h3 className="text-sm font-bold text-foreground">Impossibile caricare lo stato sync</h3>
           <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
             {error instanceof Error ? error.message : 'Errore di rete'}
           </p>
@@ -100,7 +98,7 @@ export function SyncStatusHero({ onOpenCsvModal, onOpenManualModal }: SyncStatus
         {/* Left: status + stats */}
         <div>
           <div className="flex items-center gap-2.5">
-            <h2 className="font-quicksand text-[22px] font-extrabold leading-none text-foreground">
+            <h2 className="text-[22px] font-extrabold leading-none text-foreground">
               🔄 BGG Catalog Sync
             </h2>
             <span

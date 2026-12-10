@@ -94,13 +94,13 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
       className={clsx('rounded-2xl border border-border bg-card p-[18px] shadow-sm', className)}
     >
       <div className="mb-3.5 flex items-center justify-between gap-3">
-        <h3 className="font-display text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
         {!addOpen && (
           <button
             type="button"
             onClick={() => setAddOpen(true)}
             data-slot="game-detail-house-rules-add-cta"
-            className="rounded-md border border-border bg-transparent px-2.5 py-1 font-display text-[12px] font-extrabold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-md border border-border bg-transparent px-2.5 py-1 text-[12px] font-extrabold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {labels.addCta}
           </button>
@@ -129,7 +129,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                 setAddOpen(false);
                 setAddValue('');
               }}
-              className="rounded-md border border-border bg-transparent px-2.5 py-1 font-display text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted"
+              className="rounded-md border border-border bg-transparent px-2.5 py-1 text-[12px] font-bold text-muted-foreground transition-colors hover:bg-muted"
             >
               {labels.cancel}
             </button>
@@ -138,7 +138,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
               onClick={handleSubmitAdd}
               disabled={!canSubmitAdd}
               data-slot="game-detail-house-rules-add-submit"
-              className="rounded-md border-none bg-primary px-3 py-1 font-display text-[12px] font-extrabold text-primary-foreground shadow-sm transition-shadow hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md border-none bg-primary px-3 py-1 text-[12px] font-extrabold text-primary-foreground shadow-sm transition-shadow hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {labels.addSubmit}
             </button>
@@ -182,7 +182,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                       <button
                         type="button"
                         onClick={handleCancelEdit}
-                        className="rounded-md border border-border bg-transparent px-2.5 py-1 font-display text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted"
+                        className="rounded-md border border-border bg-transparent px-2.5 py-1 text-[11px] font-bold text-muted-foreground transition-colors hover:bg-muted"
                       >
                         {labels.cancel}
                       </button>
@@ -191,7 +191,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                         onClick={handleSubmitEdit}
                         disabled={!canSubmitEdit}
                         data-slot="game-detail-house-rules-edit-submit"
-                        className="rounded-md border-none bg-primary px-2.5 py-1 font-display text-[11px] font-extrabold text-primary-foreground transition-shadow hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+                        className="rounded-md border-none bg-primary px-2.5 py-1 text-[11px] font-extrabold text-primary-foreground transition-shadow hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {labels.editSubmit}
                       </button>

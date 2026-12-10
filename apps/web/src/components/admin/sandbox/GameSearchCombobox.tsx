@@ -60,7 +60,7 @@ export function GameSearchCombobox({
           className="flex w-full items-center gap-2 rounded-lg border bg-card/50 px-3 py-2 text-sm text-muted-foreground hover:bg-card/80 transition-colors"
         >
           <Search className="h-4 w-4 shrink-0" />
-          <span className="font-nunito">Cerca un gioco...</span>
+          <span>Cerca un gioco...</span>
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
@@ -90,10 +90,8 @@ export function GameSearchCombobox({
                         <Gamepad2 className="h-4 w-4 text-amber-700" />
                       </div>
                       <div className="flex flex-col min-w-0">
-                        <span className="font-quicksand font-semibold text-sm truncate">
-                          {game.title}
-                        </span>
-                        <span className="font-nunito text-xs text-muted-foreground truncate">
+                        <span className="font-semibold text-sm truncate">{game.title}</span>
+                        <span className="text-xs text-muted-foreground truncate">
                           {game.publisher ?? 'Publisher sconosciuto'}
                           {' \u00b7 '}
                           {game.pdfCount} PDF

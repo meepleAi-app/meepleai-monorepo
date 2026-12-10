@@ -5,7 +5,7 @@
  * Replaces mock API endpoints with existing trend data from DashboardStats.
  *
  * MeepleAI Design System (Issue #2850):
- * - Section title: 'Quicksand' font, 1.75rem, bold, #2d2d2d
+ * - Section title: Nunito, 1.75rem, bold, #2d2d2d
  * - Warm color palette integration
  *
  * Data Sources:
@@ -90,9 +90,7 @@ export function ChartsSection({ className }: ChartsSectionProps) {
   return (
     <section className={`mb-12 ${className ?? ''}`}>
       {/* Issue #2850: MeepleAI section title styling */}
-      <h2 className="mb-7 font-['Quicksand',sans-serif] text-[1.75rem] font-bold text-foreground">
-        Analytics
-      </h2>
+      <h2 className="mb-7 text-[1.75rem] font-bold text-foreground">Analytics</h2>
 
       {/* Issue #2850: Gap 1.5rem (6) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">

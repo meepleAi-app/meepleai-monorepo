@@ -131,7 +131,7 @@ export function AuditTab() {
   return (
     <div className="space-y-6" data-testid="audit-tab">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold">Audit Trail</h2>
+        <h2 className="text-lg font-semibold">Audit Trail</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Administrative action log with filtering and export.
         </p>

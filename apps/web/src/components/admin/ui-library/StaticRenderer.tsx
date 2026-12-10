@@ -27,7 +27,7 @@ function VariantFrame({ label, children }: { label: string; children: React.Reac
   return (
     <div className="overflow-hidden rounded-xl border border-border/60 bg-background/60 backdrop-blur-sm">
       <div className="border-b border-border/40 bg-muted/30 px-3 py-1.5">
-        <span className="font-nunito text-xs font-medium text-muted-foreground">{label}</span>
+        <span className="text-xs font-medium text-muted-foreground">{label}</span>
       </div>
       <div className="p-4">{children}</div>
     </div>
@@ -38,7 +38,7 @@ function RendererContent({ component: Comp, mockProps, mockVariants }: StaticRen
   if (!Comp) {
     return (
       <div className="rounded-xl border border-dashed border-border/50 p-8 text-center">
-        <p className="font-nunito text-sm text-muted-foreground">Component not found.</p>
+        <p className="text-sm text-muted-foreground">Component not found.</p>
       </div>
     );
   }
@@ -48,7 +48,7 @@ function RendererContent({ component: Comp, mockProps, mockVariants }: StaticRen
   if (!mockProps && !hasVariants) {
     return (
       <div className="rounded-xl border border-dashed border-border/50 p-8 text-center">
-        <p className="font-nunito text-sm text-muted-foreground">No mock data available.</p>
+        <p className="text-sm text-muted-foreground">No mock data available.</p>
       </div>
     );
   }

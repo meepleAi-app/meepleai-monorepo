@@ -103,9 +103,7 @@ function UserHeader({
       </div>
       <div className="flex-1">
         <div className="flex items-center gap-2 flex-wrap">
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-            {user.displayName}
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{user.displayName}</h1>
           <Badge variant="default" className={getRoleBadgeClass(user.role)}>
             {displayRole(user.role)}
           </Badge>
@@ -139,7 +137,7 @@ function LibraryStatsCard({ userId }: { userId: string }) {
   return (
     <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/60 dark:border-zinc-700/40">
       <CardHeader className="pb-2">
-        <CardTitle className="font-quicksand text-base flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2">
           <Gamepad2Icon className="h-4 w-4" />
           Libreria e Attività
         </CardTitle>
@@ -201,7 +199,7 @@ function OverviewTab({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/60 dark:border-zinc-700/40">
           <CardHeader className="pb-2">
-            <CardTitle className="font-quicksand text-base">Info Account</CardTitle>
+            <CardTitle className="text-base">Info Account</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between">
@@ -223,7 +221,7 @@ function OverviewTab({
 
         <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/60 dark:border-zinc-700/40">
           <CardHeader className="pb-2">
-            <CardTitle className="font-quicksand text-base">Utilizzo</CardTitle>
+            <CardTitle className="text-base">Utilizzo</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between">
@@ -269,7 +267,7 @@ function ChangeRoleCard({
   return (
     <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/60 dark:border-zinc-700/40">
       <CardHeader className="pb-2">
-        <CardTitle className="font-quicksand text-base flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2">
           <ChevronsUpDownIcon className="h-4 w-4" />
           Change Role
         </CardTitle>
@@ -655,7 +653,7 @@ export default function UserDetailPage() {
         <TabsContent value="role" className="space-y-6">
           <ChangeRoleCard userId={userId} currentRole={user.role} />
           <div>
-            <h3 className="font-quicksand text-lg font-semibold mb-3">Role History</h3>
+            <h3 className="text-lg font-semibold mb-3">Role History</h3>
             <RoleHistoryTable userId={userId} />
           </div>
         </TabsContent>

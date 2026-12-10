@@ -102,10 +102,7 @@ export function KbChunkPreview({
       className={clsx('flex h-full flex-col bg-background', className)}
     >
       <div className="flex items-baseline justify-between gap-3 border-b border-border bg-card px-4 py-2">
-        <h2
-          className="truncate font-display text-sm font-extrabold text-foreground"
-          title={headingCrumb}
-        >
+        <h2 className="truncate text-sm font-extrabold text-foreground" title={headingCrumb}>
           {headingCrumb}
         </h2>
         <span className="font-mono text-[11px] uppercase text-muted-foreground">

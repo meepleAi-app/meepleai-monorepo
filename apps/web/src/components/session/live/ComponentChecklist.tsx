@@ -44,7 +44,7 @@ export function ComponentChecklist({ components, onToggle }: ComponentChecklistP
           />
           <span
             className={[
-              'text-sm font-nunito',
+              'text-sm',
               component.checked ? 'text-muted-foreground line-through' : 'text-foreground',
             ].join(' ')}
           >

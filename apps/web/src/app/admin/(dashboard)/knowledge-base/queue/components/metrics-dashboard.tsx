@@ -87,9 +87,7 @@ export function MetricsDashboard() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <BarChart3Icon className="h-5 w-5 text-muted-foreground" />
-          <h2 className="font-quicksand text-lg font-semibold text-foreground">
-            Processing Metrics
-          </h2>
+          <h2 className="text-lg font-semibold text-foreground">Processing Metrics</h2>
         </div>
         <div className="flex items-center gap-1 bg-muted dark:bg-zinc-700/50 rounded-lg p-0.5">
           {PERIOD_OPTIONS.map(opt => (
@@ -151,7 +149,7 @@ export function MetricsDashboard() {
       {/* Phase Timings */}
       <Card className="border-border/50 dark:border-border/30 bg-card/90 backdrop-blur-[12px] dark:bg-card dark:backdrop-blur-none">
         <CardHeader className="pb-3">
-          <CardTitle className="text-base font-quicksand">Per-Phase Timing Breakdown</CardTitle>
+          <CardTitle className="text-base">Per-Phase Timing Breakdown</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (

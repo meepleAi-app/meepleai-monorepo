@@ -7,6 +7,8 @@
 
 import { z } from 'zod';
 
+import { DEFAULT_GAME_TINT, GameTintSchema } from '@/lib/games/game-tint';
+
 import { GameIdString } from './common.schemas';
 
 // Private game source enum
@@ -33,6 +35,8 @@ export const PrivateGameDtoSchema = z.object({
   updatedAt: z.string().datetime({ offset: true }).nullable().optional(),
   bggSyncedAt: z.string().datetime({ offset: true }).nullable().optional(),
   canProposeToCatalog: z.boolean().optional(),
+  // #5305 — la tinta del gioco: per un gioco privato, senza copertina, Terracotta.
+  tint: GameTintSchema.catch(DEFAULT_GAME_TINT),
   agentDefinitionId: z.string().uuid().nullable().optional(),
 });
 

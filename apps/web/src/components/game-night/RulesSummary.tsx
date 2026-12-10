@@ -30,7 +30,7 @@ export function RulesSummary({ analysis, gameTitle }: RulesSummaryProps) {
     return (
       <div className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold font-quicksand">Riepilogo Regole</h2>
+          <h2 className="text-lg font-semibold">Riepilogo Regole</h2>
           <p className="text-sm text-muted-foreground">
             Panoramica delle regole principali del gioco
           </p>
@@ -61,7 +61,7 @@ export function RulesSummary({ analysis, gameTitle }: RulesSummaryProps) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">Riepilogo Regole</h2>
+        <h2 className="text-lg font-semibold">Riepilogo Regole</h2>
         <p className="text-sm text-muted-foreground">
           {analysis.gameTitle} — panoramica dal regolamento
         </p>

@@ -56,7 +56,7 @@ export function SetupStepGuide({ steps, onComplete }: SetupStepGuideProps) {
                 ) : (
                   <span
                     className={[
-                      'flex h-5 w-5 items-center justify-center rounded-full text-xs font-quicksand font-bold',
+                      'flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold',
                       isCurrent ? 'bg-amber-500 text-white' : 'bg-gray-200 text-gray-500',
                     ].join(' ')}
                   >
@@ -69,7 +69,7 @@ export function SetupStepGuide({ steps, onComplete }: SetupStepGuideProps) {
               <div className="flex-1 min-w-0">
                 <p
                   className={[
-                    'text-sm font-nunito',
+                    'text-sm',
                     step.completed ? 'text-gray-500 line-through' : 'text-gray-900',
                   ].join(' ')}
                 >
@@ -79,7 +79,7 @@ export function SetupStepGuide({ steps, onComplete }: SetupStepGuideProps) {
                 {isCurrent && (
                   <Button
                     size="sm"
-                    className="mt-2 bg-amber-500 hover:bg-amber-600 text-white font-nunito"
+                    className="mt-2 bg-amber-500 hover:bg-amber-600 text-white"
                     onClick={() => onComplete(index)}
                   >
                     Done, next step
@@ -93,9 +93,7 @@ export function SetupStepGuide({ steps, onComplete }: SetupStepGuideProps) {
 
       {allCompleted && (
         <div className="rounded-xl bg-amber-50 border border-amber-300 p-4 text-center">
-          <p className="text-sm font-quicksand font-semibold text-amber-700">
-            All steps completed!
-          </p>
+          <p className="text-sm font-semibold text-amber-700">All steps completed!</p>
         </div>
       )}
     </div>

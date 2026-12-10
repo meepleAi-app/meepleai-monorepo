@@ -276,7 +276,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-quicksand, var(--font-sans));
+    font-family: var(--font-nunito, var(--font-sans));
   }
 }
 
@@ -588,8 +588,20 @@
   --color-entity-tool:    hsl(var(--c-tool));
   --color-entity-tool-text: hsl(var(--c-tool-text));       /* #2955: AA text-on-tint */
 
+  /* #5305 — la tinta del gioco: utility fisse (bg-tint, text-tint-fg, bg-tint-cta…) che leggono le
+     variabili dello scope [data-tint] più vicino (design-tokens-canonical.css). `inline` perché
+     vanno risolte sull'elemento, non su :root. */
+  --color-tint: var(--tint-bg);
+  --color-tint-fg: var(--tint-fg);
+  --color-tint-cta: var(--tint-cta-bg);
+  --color-tint-cta-fg: var(--tint-cta-fg);
+  --color-tint-alt: var(--tint-alt-bg);
+  --color-tint-alt-fg: var(--tint-alt-fg);
+  --color-tint-alt-border: var(--tint-alt-border);
+  --color-tint-chip: var(--tint-chip-bg);
+
   /* Font family utilities */
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito), system-ui, sans-serif;
 
   /* Warm shadow utilities */
@@ -672,8 +684,8 @@
 
   --text-inverse: hsl(var(--primary-foreground));
 
-  --font-display: var(--font-quicksand, var(--font-sans));
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-display: var(--font-nunito, var(--font-sans));
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito, var(--font-sans));
   --font-size-xs: var(--text-xs);
   --font-size-sm: var(--text-sm);
@@ -765,8 +777,8 @@
 
   --text-inverse: hsl(var(--primary-foreground));
 
-  --font-display: var(--font-quicksand, var(--font-sans));
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-display: var(--font-nunito, var(--font-sans));
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito, var(--font-sans));
   --font-size-xs: var(--text-xs);
   --font-size-sm: var(--text-sm);

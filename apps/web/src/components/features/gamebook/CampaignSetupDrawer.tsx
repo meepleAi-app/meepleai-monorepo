@@ -559,7 +559,7 @@ function StepConfirm({
             📖
           </div>
           <div className="flex-1">
-            <h3 className="font-quicksand text-lg font-bold text-foreground">{campaignTitle}</h3>
+            <h3 className="text-lg font-bold text-foreground">{campaignTitle}</h3>
             <p className="font-mono text-xs text-muted-foreground">
               {gameTitle} · {preset.title.replace(/^.*· /, '')}
             </p>

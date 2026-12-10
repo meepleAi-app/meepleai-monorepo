@@ -54,7 +54,7 @@ export function GameDetailLeaderboard(props: GameDetailLeaderboardProps): ReactE
       data-slot="game-detail-leaderboard"
       className={clsx('rounded-2xl border border-border bg-card p-[18px] shadow-sm', className)}
     >
-      <h3 className="mb-3.5 font-display text-[15px] font-extrabold text-foreground">{title}</h3>
+      <h3 className="mb-3.5 text-[15px] font-extrabold text-foreground">{title}</h3>
 
       {rows.length === 0 ? (
         <p
@@ -91,7 +91,7 @@ export function GameDetailLeaderboard(props: GameDetailLeaderboardProps): ReactE
                   data-slot="game-detail-leaderboard-avatar"
                   aria-hidden="true"
                   className={clsx(
-                    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-display text-[11px] font-extrabold',
+                    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold',
                     hue === undefined ? 'bg-muted text-muted-foreground' : 'text-white'
                   )}
                   style={hue === undefined ? undefined : { background: `hsl(${hue}, 60%, 55%)` }}
@@ -100,7 +100,7 @@ export function GameDetailLeaderboard(props: GameDetailLeaderboardProps): ReactE
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-display text-[13px] font-extrabold text-foreground">
+                  <div className="truncate text-[13px] font-extrabold text-foreground">
                     {e.displayName}
                   </div>
                   <div className="font-mono text-[10px] font-semibold text-muted-foreground">
@@ -110,7 +110,7 @@ export function GameDetailLeaderboard(props: GameDetailLeaderboardProps): ReactE
                 </div>
 
                 <div className="flex flex-col items-end">
-                  <span className="font-display text-[16px] font-extrabold leading-none tabular-nums text-entity-player">
+                  <span className="text-[16px] font-extrabold leading-none tabular-nums text-entity-player">
                     {e.wins}
                   </span>
                   <span className="mt-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.06em] text-muted-foreground">

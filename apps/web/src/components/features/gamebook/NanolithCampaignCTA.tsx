@@ -38,7 +38,7 @@ export function NanolithCampaignCTA({
             className="
               group inline-flex w-full items-center justify-center gap-2
               rounded-[14px] bg-[hsl(var(--c-session))] px-5 py-3.5
-              font-[var(--font-quicksand)] text-[17px] font-bold text-white
+              text-[17px] font-bold text-white
               shadow-[0_6px_20px_hsl(var(--c-session)/0.35)]
               transition-transform duration-[180ms] ease-out
               hover:-translate-y-px hover:shadow-[0_8px_24px_hsl(var(--c-session)/0.45)]

@@ -71,7 +71,7 @@ export function PlayAgainCta({
       }}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <h3 className="font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">
+        <h3 className="text-base font-extrabold tracking-tight text-foreground sm:text-lg">
           <span aria-hidden="true" className="mr-1.5">
             🎲
           </span>

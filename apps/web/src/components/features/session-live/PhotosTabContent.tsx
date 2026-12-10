@@ -171,7 +171,7 @@ export function PhotosTabContent({
 
           <Button
             size="sm"
-            className="gap-2 bg-entity-session text-white hover:opacity-90 font-nunito"
+            className="gap-2 bg-entity-session text-white hover:opacity-90"
             onClick={() => fileInputRef.current?.click()}
             data-testid="capture-button"
           >

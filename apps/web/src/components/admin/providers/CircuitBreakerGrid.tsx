@@ -167,10 +167,7 @@ function CircuitCard({ breaker, cooldownSec, failureThreshold }: CircuitCardProp
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div
-            className="font-quicksand text-sm font-bold text-foreground truncate"
-            title={breaker.serviceName}
-          >
+          <div className="text-sm font-bold text-foreground truncate" title={breaker.serviceName}>
             {breaker.serviceName}
           </div>
           <div className="font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground font-bold">
@@ -243,10 +240,7 @@ export function CircuitBreakerGrid() {
       data-testid="circuit-breaker-grid"
     >
       <header className="flex items-center gap-2 mb-3">
-        <h3
-          id="circuit-breakers-heading"
-          className="font-quicksand text-base font-bold text-foreground"
-        >
+        <h3 id="circuit-breakers-heading" className="text-base font-bold text-foreground">
           Circuit breakers
         </h3>
         <span className="font-mono text-[10.5px] text-muted-foreground">

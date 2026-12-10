@@ -87,9 +87,7 @@ export function OwnershipDeclarationDialog({
     >
       <AlertDialogContent className="bg-card/70 backdrop-blur-md">
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-quicksand text-lg">
-            Possiedi {gameName}?
-          </AlertDialogTitle>
+          <AlertDialogTitle className="text-lg">Possiedi {gameName}?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-4 text-sm text-muted-foreground">
               <p>Dichiarando il possesso avrai accesso a:</p>

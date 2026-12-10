@@ -50,10 +50,8 @@ export default function SandboxDebugScene() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Sandbox & Debug Components
-        </h3>
-        <p className="mt-1 font-nunito text-sm text-muted-foreground">
+        <h3 className="text-base font-semibold text-foreground">Sandbox & Debug Components</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
           These components operate inside SandboxProviders which manages shared pipeline state.
           Rendering them in isolation requires their full provider tree.
         </p>
@@ -64,12 +62,10 @@ export default function SandboxDebugScene() {
           <div key={card.title} className="rounded-xl border border-border/60 bg-background p-5">
             <div className="mb-3 flex items-start justify-between gap-4">
               <div>
-                <h4 className="font-quicksand text-sm font-semibold text-foreground">
-                  {card.title}
-                </h4>
-                <p className="mt-1 font-nunito text-xs text-muted-foreground">{card.description}</p>
+                <h4 className="text-sm font-semibold text-foreground">{card.title}</h4>
+                <p className="mt-1 text-xs text-muted-foreground">{card.description}</p>
               </div>
-              <span className="shrink-0 rounded-full border border-border/50 px-2.5 py-0.5 font-nunito text-[10px] text-muted-foreground">
+              <span className="shrink-0 rounded-full border border-border/50 px-2.5 py-0.5 text-[10px] text-muted-foreground">
                 requires SandboxProviders
               </span>
             </div>
@@ -78,7 +74,7 @@ export default function SandboxDebugScene() {
               {card.features.map(feature => (
                 <li key={feature} className="flex items-start gap-2">
                   <span className="mt-0.5 text-amber-500">→</span>
-                  <span className="font-nunito text-xs text-muted-foreground">{feature}</span>
+                  <span className="text-xs text-muted-foreground">{feature}</span>
                 </li>
               ))}
             </ul>

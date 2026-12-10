@@ -160,6 +160,9 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         after.IsRagPublic.Should().Be(before.IsRagPublic, "nessun job la ripara: la regola RAG pubblica sparisce");
         after.BggRawData.Should().Be(before.BggRawData, "serve a ripopolare il gioco da BGG");
         after.TestRunId.Should().Be(before.TestRunId, "senza, il gioco di test non viene più raccolto dalla pulizia");
+        after.TintAuto.Should().Be(before.TintAuto, "la tinta calcolata la scrive solo il job (#5305)");
+        after.TintSourceKey.Should().Be(before.TintSourceKey, "senza la chiave il job ricalcola a ogni giro");
+        after.TintOverride.Should().Be(before.TintOverride, "la tinta scelta da un admin resta finché non la cambia");
         after.Title.Should().Be(before.Title);
         after.Description.Should().Be(before.Description);
     }

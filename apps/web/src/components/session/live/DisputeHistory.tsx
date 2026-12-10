@@ -58,7 +58,7 @@ export function DisputeHistory({ sessionId: _sessionId }: DisputeHistoryProps) {
       <Button
         variant="ghost"
         size="sm"
-        className="w-full justify-between font-nunito text-muted-foreground hover:text-foreground"
+        className="w-full justify-between text-muted-foreground hover:text-foreground"
         onClick={() => setIsOpen(prev => !prev)}
         aria-expanded={isOpen}
       >
@@ -75,7 +75,7 @@ export function DisputeHistory({ sessionId: _sessionId }: DisputeHistoryProps) {
           {disputes.map(dispute => (
             <div key={dispute.id} className="space-y-1.5">
               {/* Dispute description */}
-              <p className="text-xs text-muted-foreground font-nunito px-1">
+              <p className="text-xs text-muted-foreground px-1">
                 <span className="font-medium text-foreground">{dispute.raisedByPlayerName}</span>
                 {' — '}
                 {dispute.description}
@@ -87,7 +87,7 @@ export function DisputeHistory({ sessionId: _sessionId }: DisputeHistoryProps) {
                   {/* Confidence badge */}
                   {dispute.confidence && (
                     <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-nunito font-medium ${
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
                         confidenceBadge[dispute.confidence]?.className ??
                         'bg-muted text-muted-foreground'
                       }`}
@@ -99,7 +99,7 @@ export function DisputeHistory({ sessionId: _sessionId }: DisputeHistoryProps) {
                   {/* Outcome badge */}
                   {dispute.outcome && dispute.outcome !== 'Pending' && (
                     <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-nunito font-medium ${
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ${
                         outcomeBadge[dispute.outcome as keyof typeof outcomeBadge]?.className ??
                         'bg-muted text-muted-foreground'
                       }`}
@@ -111,7 +111,7 @@ export function DisputeHistory({ sessionId: _sessionId }: DisputeHistoryProps) {
 
                   {/* Vote counts */}
                   {(dispute.votesAccepted !== undefined || dispute.votesRejected !== undefined) && (
-                    <span className="text-xs font-nunito text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {dispute.votesAccepted ?? 0} ✓ / {dispute.votesRejected ?? 0} ✗
                     </span>
                   )}
@@ -121,7 +121,7 @@ export function DisputeHistory({ sessionId: _sessionId }: DisputeHistoryProps) {
               {/* Override rule text */}
               {dispute.overrideRule && (
                 <div className="bg-red-50 border-l-4 border-red-300 px-3 py-1.5 rounded-r-lg mx-1">
-                  <p className="text-xs font-nunito text-red-800">
+                  <p className="text-xs text-red-800">
                     <span className="font-medium">Regola sovrascritta:</span> {dispute.overrideRule}
                   </p>
                 </div>

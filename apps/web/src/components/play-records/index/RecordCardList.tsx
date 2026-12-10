@@ -95,7 +95,7 @@ export function RecordCardList({ record }: RecordCardListProps) {
         {/* Title + metadata row */}
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-display text-sm font-extrabold text-foreground sm:text-base">
+            <h3 className="text-sm font-extrabold text-foreground sm:text-base">
               {game?.title || record.gameName}
             </h3>
             <span className="font-mono text-[10px] text-muted-foreground">
@@ -116,7 +116,7 @@ export function RecordCardList({ record }: RecordCardListProps) {
           {isInProgress && (
             <button
               type="button"
-              className="flex-shrink-0 inline-flex items-center gap-1 rounded-md bg-entity-session px-2.5 py-1.5 font-display text-[11px] font-extrabold text-white transition-all hover:bg-entity-session/90"
+              className="flex-shrink-0 inline-flex items-center gap-1 rounded-md bg-entity-session px-2.5 py-1.5 text-[11px] font-extrabold text-white transition-all hover:bg-entity-session/90"
             >
               <span aria-hidden="true">▶</span>
               {t('playRecords.index.card.resume')}
@@ -125,7 +125,7 @@ export function RecordCardList({ record }: RecordCardListProps) {
           {isPlanned && (
             <button
               type="button"
-              className="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-entity-event/40 px-2.5 py-1.5 font-display text-[11px] font-bold text-entity-event transition-colors hover:bg-entity-event/5"
+              className="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-entity-event/40 px-2.5 py-1.5 text-[11px] font-bold text-entity-event transition-colors hover:bg-entity-event/5"
             >
               {t('playRecords.index.card.launch')}
             </button>

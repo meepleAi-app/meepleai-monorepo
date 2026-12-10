@@ -171,9 +171,7 @@ function TierDialog({ open, onOpenChange, tier, onSaved }: TierDialogProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle className="font-quicksand">
-            {isEdit ? `Modifica tier: ${tier.name}` : 'Nuovo tier'}
-          </DialogTitle>
+          <DialogTitle>{isEdit ? `Modifica tier: ${tier.name}` : 'Nuovo tier'}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
@@ -330,7 +328,7 @@ export default function AdminTiersPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-quicksand text-xl font-bold tracking-tight">Tier Management</h1>
+          <h1 className="text-xl font-bold tracking-tight">Tier Management</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             Gestisci i tier di abbonamento e i limiti associati.
           </p>

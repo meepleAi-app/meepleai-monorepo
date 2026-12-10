@@ -22,9 +22,7 @@ export function ProviderDetail({ name }: { name: ProviderName }) {
       </Link>
 
       <div className="flex items-center justify-between">
-        <h1 className="font-quicksand text-2xl font-semibold tracking-tight text-foreground">
-          {name}
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{name}</h1>
         <RunProbeButton name={name} />
       </div>
 

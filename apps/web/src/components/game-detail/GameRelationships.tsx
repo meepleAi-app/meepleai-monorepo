@@ -136,7 +136,7 @@ export function GameRelationships({
       {/* Section header */}
       <div className="flex items-center gap-2">
         <LinkIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-        <h3 className="font-quicksand text-sm font-bold text-foreground">Relazioni</h3>
+        <h3 className="text-sm font-bold text-foreground">Relazioni</h3>
         <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
           {links.length}
         </span>

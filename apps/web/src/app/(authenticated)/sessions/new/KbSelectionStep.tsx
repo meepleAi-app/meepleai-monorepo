@@ -55,7 +55,7 @@ export function KbSelectionStep({
   return (
     <div className="space-y-3">
       <div>
-        <h3 className="text-base font-semibold font-quicksand">Knowledge Base</h3>
+        <h3 className="text-base font-semibold">Knowledge Base</h3>
         <p className="text-xs text-muted-foreground">
           Seleziona i documenti che l&apos;assistente AI potrà usare durante la partita.
         </p>

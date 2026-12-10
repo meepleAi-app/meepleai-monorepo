@@ -359,7 +359,7 @@
     --meeple-highlight: var(--color-meeple-light-orange);
 
     /* Font family tokens for MeepleAI branding */
-    --font-heading: var(--font-quicksand);     /* Headings: Quicksand bold */
+    --font-heading: var(--font-nunito);        /* Headings: Nunito bold (#5305) */
     --font-body: var(--font-nunito);           /* Body: Nunito regular */
 
     /* MeepleCard Entity Colors - v2 (Issue #4604, #4613) */

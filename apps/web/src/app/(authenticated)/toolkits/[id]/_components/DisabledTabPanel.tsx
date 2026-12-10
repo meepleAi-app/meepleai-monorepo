@@ -47,7 +47,7 @@ export function DisabledTabPanel({
       <span className="text-5xl" aria-hidden="true">
         {icon}
       </span>
-      <h2 className="font-bold font-[Quicksand] text-lg text-foreground">{labels.title}</h2>
+      <h2 className="font-bold text-lg text-foreground">{labels.title}</h2>
       <p className="max-w-md text-sm text-muted-foreground">{labels.description}</p>
       <span className="mt-1 inline-flex items-center rounded-full bg-foreground/10 px-3 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-muted-foreground">
         {labels.phase5Badge}

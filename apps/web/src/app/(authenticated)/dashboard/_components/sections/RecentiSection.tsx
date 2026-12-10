@@ -149,7 +149,7 @@ export function RecentiSection({
                     {formatRelativeDate(gn.date)}
                   </time>
                 </header>
-                <h3 className="line-clamp-2 font-quicksand text-[13px] font-extrabold text-foreground">
+                <h3 className="line-clamp-2 text-[13px] font-extrabold text-foreground">
                   {gn.title}
                 </h3>
                 <p className="font-mono text-[10px] font-semibold text-muted-foreground">
@@ -160,9 +160,7 @@ export function RecentiSection({
                     <span className="rounded-sm bg-[hsl(var(--c-event)/0.12)] px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase text-[hsl(var(--c-event))]">
                       MVP
                     </span>
-                    <span className="font-quicksand font-bold text-foreground">
-                      {gn.mvpDisplayName}
-                    </span>
+                    <span className="font-bold text-foreground">{gn.mvpDisplayName}</span>
                   </p>
                 )}
                 {thumbnails.length > 0 && (
@@ -191,7 +189,7 @@ export function RecentiSection({
         <Link
           href={VIEW_ALL_HREF}
           data-testid="recenti-vedi-tutti"
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-quicksand text-[11px] font-bold text-[hsl(var(--c-event))] sm:text-xs"
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-[hsl(var(--c-event))] sm:text-xs"
         >
           {VIEW_ALL_LABEL}
           <span aria-hidden="true">→</span>

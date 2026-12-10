@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
  *   - Emoji giant centrato (130px / 90px compact) come fallback visuale quando
  *     l'immagine non carica + drop-shadow per leggibilità
  *   - Gradient overlay `linear-gradient(180deg, transparent 0%, rgba(0,0,0,.6) 100%)`
- *   - Title overlay bottom-anchor: badge row (entity + variant) + h1 Quicksand 4xl
+ *   - Title overlay bottom-anchor: badge row (entity + variant) + h1 4xl
  *     + meta row (designer · anno · giocatori · durata · complessità)
  *   - Variant-aware: `'own'` (in libreria) vs `'community'` (catalogo)
  *
@@ -186,11 +186,11 @@ export function GameHero({
             </span>
           </div>
 
-          {/* h1 title — Quicksand 4xl, drop shadow per legibility on any cover */}
+          {/* h1 title — 4xl, drop shadow per legibility on any cover */}
           <h1
             data-slot="game-hero-title"
             className={cn(
-              'm-0 mb-1.5 font-quicksand font-extrabold tracking-tight text-white',
+              'm-0 mb-1.5 font-extrabold tracking-tight text-white',
               '[text-shadow:0_2px_12px_rgba(0,0,0,0.3)]',
               compact ? 'text-2xl leading-tight' : 'text-[40px] leading-[1.05]'
             )}

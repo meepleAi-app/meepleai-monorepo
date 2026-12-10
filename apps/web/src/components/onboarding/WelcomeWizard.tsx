@@ -79,13 +79,9 @@ export function WelcomeWizard() {
             {step === 0 && (
               <motion.div key="step-0" {...motionProps} className="text-center space-y-4">
                 <PartyPopper className="w-12 h-12 mx-auto text-amber-500" />
-                <h2 className="font-quicksand text-2xl font-bold text-foreground">
-                  Ciao {displayName}!
-                </h2>
-                <p className="font-quicksand text-xl font-semibold text-foreground/80">
-                  Benvenuto in MeepleAI
-                </p>
-                <p className="text-muted-foreground font-nunito text-sm max-w-sm mx-auto">
+                <h2 className="text-2xl font-bold text-foreground">Ciao {displayName}!</h2>
+                <p className="text-xl font-semibold text-foreground/80">Benvenuto in MeepleAI</p>
+                <p className="text-muted-foreground text-sm max-w-sm mx-auto">
                   Il tuo assistente AI per i giochi da tavolo. Regole, strategie e organizzazione
                   delle serate — tutto in un posto.
                 </p>
@@ -94,15 +90,13 @@ export function WelcomeWizard() {
 
             {step === 1 && (
               <motion.div key="step-1" {...motionProps} className="space-y-4">
-                <h2 className="font-quicksand text-xl font-bold text-center">
-                  Cosa puoi fare con MeepleAI
-                </h2>
+                <h2 className="text-xl font-bold text-center">Cosa puoi fare con MeepleAI</h2>
                 <div className="grid grid-cols-2 gap-3">
                   {FEATURES.map(({ icon: Icon, label, description, bg }) => (
                     <div key={label} className={`${bg} rounded-xl p-3 text-center`}>
                       <Icon className="w-6 h-6 mx-auto text-foreground/70" />
-                      <p className="font-quicksand font-semibold text-sm mt-1.5">{label}</p>
-                      <p className="text-xs text-muted-foreground font-nunito">{description}</p>
+                      <p className="font-semibold text-sm mt-1.5">{label}</p>
+                      <p className="text-xs text-muted-foreground">{description}</p>
                     </div>
                   ))}
                 </div>
@@ -112,8 +106,8 @@ export function WelcomeWizard() {
             {step === 2 && (
               <motion.div key="step-2" {...motionProps} className="text-center space-y-4">
                 <Rocket className="w-12 h-12 mx-auto text-amber-500" />
-                <h2 className="font-quicksand text-xl font-bold">Tutto pronto!</h2>
-                <p className="text-muted-foreground font-nunito text-sm max-w-sm mx-auto">
+                <h2 className="text-xl font-bold">Tutto pronto!</h2>
+                <p className="text-muted-foreground text-sm max-w-sm mx-auto">
                   Abbiamo preparato alcuni suggerimenti per iniziare. Li troverai nella tua
                   dashboard.
                 </p>
@@ -122,7 +116,7 @@ export function WelcomeWizard() {
                     La tua checklist
                   </p>
                   {ONBOARDING_STEPS.map(s => (
-                    <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm font-nunito">
+                    <div key={s.id} className="flex items-center gap-2 py-1.5 text-sm">
                       <span className="w-4 h-4 rounded-full border-2 border-muted-foreground/30 shrink-0" />
                       {s.title}
                     </div>
@@ -148,7 +142,7 @@ export function WelcomeWizard() {
           <div className="mt-5 text-center">
             <button
               onClick={handleNext}
-              className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-amber-500 text-white font-quicksand font-semibold text-sm hover:bg-amber-600 transition-colors"
+              className="inline-flex items-center justify-center px-6 py-2.5 rounded-lg bg-amber-500 text-white font-semibold text-sm hover:bg-amber-600 transition-colors"
             >
               {step === 0 && 'Iniziamo →'}
               {step === 1 && 'Avanti →'}

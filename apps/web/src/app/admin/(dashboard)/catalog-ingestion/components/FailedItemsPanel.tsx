@@ -4,9 +4,7 @@ export function FailedItemsPanel() {
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
       <header className="flex items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
-        <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">
-          ✕ Failed items (last 30gg)
-        </h3>
+        <h3 className="text-[13px] font-extrabold text-foreground">✕ Failed items (last 30gg)</h3>
       </header>
       <div className="px-4 py-6 text-center">
         <p className="text-sm text-muted-foreground">

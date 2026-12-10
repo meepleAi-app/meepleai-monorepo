@@ -136,9 +136,7 @@ export function CategoriesTable() {
       {/* Header with Add Button */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-quicksand text-xl font-bold text-foreground dark:text-zinc-100">
-            Categories
-          </h2>
+          <h2 className="text-xl font-bold text-foreground dark:text-zinc-100">Categories</h2>
           <p className="text-sm text-muted-foreground dark:text-muted-foreground mt-1">
             Drag to reorder, click to edit
           </p>

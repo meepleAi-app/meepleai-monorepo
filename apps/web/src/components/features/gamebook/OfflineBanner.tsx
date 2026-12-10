@@ -115,7 +115,7 @@ export function OfflineBanner({
         <div className="flex flex-1 flex-col gap-0.5 min-w-0">
           <span
             data-slot="offline-banner-title"
-            className="font-display text-xs font-bold text-foreground leading-tight"
+            className="text-xs font-bold text-foreground leading-tight"
           >
             {labels.title}
           </span>

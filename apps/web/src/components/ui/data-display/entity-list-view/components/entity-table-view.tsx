@@ -139,7 +139,7 @@ function createDefaultColumns(entity: MeepleEntityType): ColumnDef<TableRowData,
             />
           )}
           <div>
-            <span className="font-medium font-quicksand">{row.original.title}</span>
+            <span className="font-medium">{row.original.title}</span>
             {row.original.badge && (
               <span
                 className={cn(
@@ -158,9 +158,7 @@ function createDefaultColumns(entity: MeepleEntityType): ColumnDef<TableRowData,
       accessorKey: 'subtitle',
       header: ({ column }) => <SortableHeader column={column}>Details</SortableHeader>,
       cell: ({ row }) => (
-        <span className="text-muted-foreground font-nunito text-sm">
-          {row.original.subtitle || '—'}
-        </span>
+        <span className="text-muted-foreground text-sm">{row.original.subtitle || '—'}</span>
       ),
     },
     {
@@ -173,7 +171,7 @@ function createDefaultColumns(entity: MeepleEntityType): ColumnDef<TableRowData,
         return (
           <div className="flex items-center gap-1.5">
             <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-            <span className="font-nunito text-sm font-medium">
+            <span className="text-sm font-medium">
               {rating.toFixed(1)}/{max}
             </span>
           </div>
@@ -206,7 +204,7 @@ function createColumnsFromConfig(configs: TableColumnConfig[]): ColumnDef<TableR
       : ({ row }: { row: { original: TableRowData } }) => {
           const key = config.accessorKey || config.id;
           const val = row.original[key];
-          return <span className="font-nunito text-sm">{val != null ? String(val) : '—'}</span>;
+          return <span className="text-sm">{val != null ? String(val) : '—'}</span>;
         },
     size: config.width ? undefined : undefined,
   }));
@@ -276,7 +274,7 @@ export function EntityTableView<T>({
   return (
     <div
       data-testid={testId || 'table-layout'}
-      className={cn('[&_tbody_tr]:border-l-4', borderClass, 'font-nunito')}
+      className={cn('[&_tbody_tr]:border-l-4', borderClass, '')}
     >
       <DataTable
         columns={columns}

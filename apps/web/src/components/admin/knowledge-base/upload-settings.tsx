@@ -50,7 +50,7 @@ export function UploadSettings() {
   return (
     <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md rounded-xl p-6 border border-border/50 dark:border-zinc-700/50">
       <div className="flex items-center gap-2 mb-6">
-        <h2 className="font-quicksand text-xl font-bold text-foreground dark:text-zinc-100">
+        <h2 className="text-xl font-bold text-foreground dark:text-zinc-100">
           Processing Settings
         </h2>
         <Badge variant="outline" className="text-xs">

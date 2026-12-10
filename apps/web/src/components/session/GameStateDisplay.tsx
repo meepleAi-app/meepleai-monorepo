@@ -56,27 +56,22 @@ export function GameStateDisplay({ gameStateJson, className }: GameStateDisplayP
       {/* Board description */}
       {parsed.board_description && (
         <div>
-          <h4 className="mb-1 font-quicksand text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <h4 className="mb-1 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Stato del tavolo
           </h4>
-          <p className="font-nunito text-sm leading-relaxed text-[var(--text)]">
-            {parsed.board_description}
-          </p>
+          <p className="text-sm leading-relaxed text-[var(--text)]">{parsed.board_description}</p>
         </div>
       )}
 
       {/* Notable state */}
       {parsed.notable_state && parsed.notable_state.length > 0 && (
         <div>
-          <h4 className="mb-1.5 font-quicksand text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+          <h4 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
             Elementi rilevanti
           </h4>
           <ul className="space-y-1">
             {parsed.notable_state.map((item, idx) => (
-              <li
-                key={idx}
-                className="flex items-start gap-2 font-nunito text-sm text-[var(--text)]"
-              >
+              <li key={idx} className="flex items-start gap-2 text-sm text-[var(--text)]">
                 <span className="mt-0.5 text-amber-500">&#8226;</span>
                 {item}
               </li>

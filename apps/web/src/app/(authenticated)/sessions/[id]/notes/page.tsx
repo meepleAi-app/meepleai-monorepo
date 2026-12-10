@@ -88,7 +88,7 @@ export default function SessionNotesPage() {
       <div className="mb-6">
         <div className="flex items-center gap-3">
           <FileText className="h-6 w-6 text-primary" />
-          <h1 className="text-3xl font-bold font-quicksand">Session Notes</h1>
+          <h1 className="text-3xl font-bold">Session Notes</h1>
         </div>
       </div>
 
@@ -96,12 +96,10 @@ export default function SessionNotesPage() {
         {/* Session official notes */}
         <Card className="border-l-4 border-l-[hsl(240,60%,55%)] shadow-sm">
           <CardHeader>
-            <CardTitle className="font-quicksand text-lg">Session Summary</CardTitle>
-            <CardDescription className="font-nunito">
-              Official notes recorded at session end
-            </CardDescription>
+            <CardTitle className="text-lg">Session Summary</CardTitle>
+            <CardDescription>Official notes recorded at session end</CardDescription>
           </CardHeader>
-          <CardContent className="font-nunito">
+          <CardContent>
             {session.notes ? (
               <p className="text-foreground whitespace-pre-wrap">{session.notes}</p>
             ) : (
@@ -115,10 +113,8 @@ export default function SessionNotesPage() {
         {/* Personal notes */}
         <Card className="border-l-4 border-l-[hsl(25,95%,38%)] shadow-sm">
           <CardHeader>
-            <CardTitle className="font-quicksand text-lg">My Notes</CardTitle>
-            <CardDescription className="font-nunito">
-              Personal notes visible only to you (saved locally)
-            </CardDescription>
+            <CardTitle className="text-lg">My Notes</CardTitle>
+            <CardDescription>Personal notes visible only to you (saved locally)</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             <Textarea
@@ -128,19 +124,12 @@ export default function SessionNotesPage() {
                 setSaved(false);
               }}
               placeholder="Add your personal notes for this session..."
-              className="min-h-[160px] font-nunito resize-y"
+              className="min-h-[160px] resize-y"
               aria-label="Personal session notes"
             />
             <div className="flex items-center justify-between">
-              <p className="text-xs text-muted-foreground font-nunito">
-                Stored locally in your browser
-              </p>
-              <Button
-                onClick={handleSave}
-                size="sm"
-                variant={saved ? 'secondary' : 'default'}
-                className="font-nunito"
-              >
+              <p className="text-xs text-muted-foreground">Stored locally in your browser</p>
+              <Button onClick={handleSave} size="sm" variant={saved ? 'secondary' : 'default'}>
                 <Save className="mr-2 h-4 w-4" />
                 {saved ? 'Saved!' : 'Save Notes'}
               </Button>

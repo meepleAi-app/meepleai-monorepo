@@ -121,10 +121,8 @@ export function GameNightEventDrawerContent({ entityId }: GameNightEventDrawerCo
             <div className="space-y-3">
               {/* Date + time */}
               <div className="rounded-lg border border-rose-200/40 bg-rose-50/50 p-3">
-                <p className="font-nunito text-[10px] uppercase tracking-wider text-rose-500">
-                  Data e ora
-                </p>
-                <p className="font-quicksand text-sm font-bold capitalize text-rose-700">
+                <p className="text-[10px] uppercase tracking-wider text-rose-500">Data e ora</p>
+                <p className="text-sm font-bold capitalize text-rose-700">
                   {dateDisplay} · {timeDisplay}
                 </p>
               </div>
@@ -133,7 +131,7 @@ export function GameNightEventDrawerContent({ entityId }: GameNightEventDrawerCo
               {gameNight.location && (
                 <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-card/50 p-3">
                   <MapPin className="h-4 w-4 shrink-0 text-rose-500" aria-hidden="true" />
-                  <span className="font-nunito text-sm text-foreground">{gameNight.location}</span>
+                  <span className="text-sm text-foreground">{gameNight.location}</span>
                 </div>
               )}
 
@@ -147,10 +145,8 @@ export function GameNightEventDrawerContent({ entityId }: GameNightEventDrawerCo
 
               {/* Status */}
               <div className="flex items-center gap-2 rounded-lg border border-border/40 bg-card/50 p-3">
-                <p className="font-nunito text-[10px] uppercase tracking-wider text-muted-foreground">
-                  Stato
-                </p>
-                <span className="ml-auto font-quicksand text-xs font-bold text-foreground">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Stato</p>
+                <span className="ml-auto text-xs font-bold text-foreground">
                   {gameNight.status}
                 </span>
               </div>
@@ -158,12 +154,10 @@ export function GameNightEventDrawerContent({ entityId }: GameNightEventDrawerCo
               {/* Description */}
               {gameNight.description && (
                 <div className="rounded-lg border border-border/40 bg-card/50 p-3">
-                  <p className="mb-1 font-nunito text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <p className="mb-1 text-[10px] uppercase tracking-wider text-muted-foreground">
                     Descrizione
                   </p>
-                  <p className="font-nunito text-sm leading-relaxed text-foreground">
-                    {gameNight.description}
-                  </p>
+                  <p className="text-sm leading-relaxed text-foreground">{gameNight.description}</p>
                 </div>
               )}
             </div>
@@ -173,7 +167,7 @@ export function GameNightEventDrawerContent({ entityId }: GameNightEventDrawerCo
           <TabsContent value="giocatori" className="mt-0">
             <div className="space-y-2">
               {rsvpList.length === 0 ? (
-                <p className="py-8 text-center font-nunito text-xs text-muted-foreground">
+                <p className="py-8 text-center text-xs text-muted-foreground">
                   Nessun giocatore invitato
                 </p>
               ) : (
@@ -186,7 +180,7 @@ export function GameNightEventDrawerContent({ entityId }: GameNightEventDrawerCo
                     className="flex w-full items-center justify-between gap-2 rounded-lg border border-border/40 bg-card/50 p-2.5 text-left transition-colors hover:border-border-strong hover:bg-card"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-nunito text-sm font-medium text-foreground">
+                      <p className="truncate text-sm font-medium text-foreground">
                         {rsvp.userName}
                       </p>
                     </div>
@@ -227,7 +221,7 @@ const RSVP_COLORS: Record<RsvpStatus, string> = {
 function RsvpStatusBadge({ status }: { status: RsvpStatus }) {
   return (
     <span
-      className={`shrink-0 rounded-full px-2 py-0.5 font-nunito text-[10px] font-bold ${RSVP_COLORS[status]}`}
+      className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${RSVP_COLORS[status]}`}
     >
       {RSVP_LABELS[status]}
     </span>

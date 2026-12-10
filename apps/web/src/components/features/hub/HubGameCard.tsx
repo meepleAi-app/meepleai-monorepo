@@ -68,10 +68,7 @@ export function HubGameCard({ game, onClick }: HubGameCardProps) {
         )}
       </div>
       <div className="flex flex-col gap-1 p-3">
-        <h3
-          className="line-clamp-1 font-bold font-[Quicksand] text-sm text-foreground"
-          aria-label={titleAriaLabel}
-        >
+        <h3 className="line-clamp-1 font-bold text-sm text-foreground" aria-label={titleAriaLabel}>
           {title}
         </h3>
         <div className="font-mono text-[10px] text-muted-foreground">

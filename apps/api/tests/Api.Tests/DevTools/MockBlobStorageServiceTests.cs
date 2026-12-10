@@ -135,4 +135,22 @@ public class MockBlobStorageServiceTests
         var stored = await svc.StoreAsync(input, "big.bin", BlobCategory.Pdf, "g", CancellationToken.None);
         Assert.Equal(256L, stored.FileSizeBytes);
     }
+
+    [Fact]
+    public async Task RetrieveRawKeyStrict_ReadsItsOwnStore_AndMissingIsNull()
+    {
+        // #5305: the strict raw-key read used by the game tint sweep. The in-memory store never fails, so
+        // a missing key is the only null, as the strict contract wants.
+        IBlobStorageService svc = new MockBlobStorageService();
+        using (var input = new MemoryStream([9]))
+        {
+            await svc.StoreRawKeyAsync("covers/pdf/abc/cover-preview.webp", input, "image/webp", CancellationToken.None);
+        }
+
+        await using var found = await svc.RetrieveRawKeyStrictAsync("covers/pdf/abc/cover-preview.webp", CancellationToken.None);
+        var missing = await svc.RetrieveRawKeyStrictAsync("covers/nope", CancellationToken.None);
+
+        Assert.NotNull(found);
+        Assert.Null(missing);
+    }
 }

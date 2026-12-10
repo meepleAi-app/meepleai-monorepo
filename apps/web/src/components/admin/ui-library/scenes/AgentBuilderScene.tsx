@@ -17,10 +17,10 @@ function PlaceholderCard({
 }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border/50 bg-muted/20 p-5">
-      <p className="font-quicksand text-sm font-semibold text-foreground">{title}</p>
-      <p className="font-nunito text-xs text-muted-foreground">{description}</p>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-xs text-muted-foreground">{description}</p>
       {note && (
-        <span className="inline-flex w-fit items-center rounded-full border border-border/50 px-2.5 py-0.5 font-nunito text-[10px] text-muted-foreground">
+        <span className="inline-flex w-fit items-center rounded-full border border-border/50 px-2.5 py-0.5 text-[10px] text-muted-foreground">
           {note}
         </span>
       )}
@@ -33,9 +33,7 @@ export default function AgentBuilderScene() {
     <div className="space-y-8">
       {/* AgentConfigPanel — renders standalone with react-hook-form + local defaults */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Agent Config Panel
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Agent Config Panel</h3>
         <AgentConfigPanel
           mode="Chat"
           config={{
@@ -53,7 +51,7 @@ export default function AgentBuilderScene() {
 
       {/* Components requiring API context */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
+        <h3 className="text-base font-semibold text-foreground">
           Additional Components (require context)
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">

@@ -55,7 +55,7 @@ export function TestChatPanel() {
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-amber-600" />
-          <h2 className="font-quicksand font-semibold text-lg">Test Chat</h2>
+          <h2 className="font-semibold text-lg">Test Chat</h2>
         </div>
         <div className="flex items-center gap-2">
           <AutoTestRunner onComplete={handleAutoTestComplete} disabled={!isAllReady} />

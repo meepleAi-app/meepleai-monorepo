@@ -81,7 +81,7 @@ export function RecordsHero({ isLoading = false }: RecordsHeroProps) {
           </div>
 
           {/* Title */}
-          <h1 className="font-display text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+          <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
             {t('playRecords.index.hero.title')}
           </h1>
 
@@ -125,7 +125,7 @@ export function RecordsHero({ isLoading = false }: RecordsHeroProps) {
                       {stat.value}
                       {stat.suffix}
                     </span>
-                    <span className="font-display text-xs font-bold text-muted-foreground sm:text-sm">
+                    <span className="text-xs font-bold text-muted-foreground sm:text-sm">
                       {stat.label}
                     </span>
                   </div>
@@ -137,7 +137,7 @@ export function RecordsHero({ isLoading = false }: RecordsHeroProps) {
           {/* CTA button */}
           <Link
             href="/play-records/new"
-            className="inline-flex items-center justify-center gap-2 rounded-md bg-entity-session px-4 py-2 font-display text-sm font-extrabold text-white shadow-lg shadow-entity-session/40 transition-all hover:bg-entity-session/90 sm:px-5 sm:py-2.5"
+            className="inline-flex items-center justify-center gap-2 rounded-md bg-entity-session px-4 py-2 text-sm font-extrabold text-white shadow-lg shadow-entity-session/40 transition-all hover:bg-entity-session/90 sm:px-5 sm:py-2.5"
           >
             <span aria-hidden="true">+</span>
             {t('playRecords.index.hero.cta')}

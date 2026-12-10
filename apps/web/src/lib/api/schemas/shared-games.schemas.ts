@@ -7,6 +7,8 @@
 
 import { z } from 'zod';
 
+import { DEFAULT_GAME_TINT, GameTintSchema } from '@/lib/games/game-tint';
+
 import { GameIdString } from './common.schemas';
 // Import and re-export BGG types from games.schemas for convenience
 import {
@@ -345,6 +347,10 @@ export const SharedGameDetailSchema = z.object({
   // consumed by the OG meta in `[id]/page.tsx`. Falls through to the implicit cover
   // when no Social override is pinned, so it is never worse than `coverUrl`.
   socialCoverUrl: z.string().url().nullable().optional(),
+  // #5305 (tappa 1 di #5297) — la tinta del gioco, solo il nome. Senza (cache precedente) o con un
+  // nome che il client non conosce, la tinta della casa: la lettura del gioco non fallisce per questo.
+  tint: GameTintSchema.catch(DEFAULT_GAME_TINT),
+  tintIsOverridden: z.boolean().catch(false),
   rules: GameRulesSchema.nullable(),
   status: GameStatusSchema, // Now string enum with JsonStringEnumConverter
   createdBy: z.string().uuid(),

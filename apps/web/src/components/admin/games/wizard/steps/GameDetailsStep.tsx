@@ -67,7 +67,7 @@ export function GameDetailsStep({ selectedGame, onBack, onGameCreated }: GameDet
               </div>
             )}
             <div>
-              <p className="font-quicksand font-bold text-foreground">{selectedGame.name}</p>
+              <p className="font-bold text-foreground">{selectedGame.name}</p>
               <p className="text-sm text-muted-foreground font-normal mt-1">
                 Selezionato dal catalogo
               </p>

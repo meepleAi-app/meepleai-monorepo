@@ -206,7 +206,7 @@ export function RotateKeyModal({ providerName }: RotateKeyModalProps): React.JSX
                 className="rounded-md border border-emerald-500/40 bg-emerald-500/5 p-3"
                 data-testid={`rotate-key-success-${providerName}`}
               >
-                <p className="font-quicksand text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
                   Chiave ruotata
                 </p>
                 <dl className="mt-2 space-y-1 font-mono text-[11px] text-foreground">

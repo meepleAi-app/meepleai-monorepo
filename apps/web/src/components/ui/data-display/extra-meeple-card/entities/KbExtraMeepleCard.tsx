@@ -169,9 +169,7 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
           {/* Filename chip */}
           <div className="flex items-center gap-2 rounded-lg border border-teal-200/40 bg-teal-50/60 px-3 py-2">
             <File className="h-4 w-4 shrink-0 text-teal-600" aria-hidden="true" />
-            <span className="font-nunito text-sm font-medium text-foreground truncate">
-              {data.fileName}
-            </span>
+            <span className="text-sm font-medium text-foreground truncate">{data.fileName}</span>
           </div>
 
           {/* Game chip */}
@@ -179,10 +177,8 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
             <div className="flex items-center gap-2.5 rounded-xl border border-border/40 bg-muted/80 px-3 py-2.5">
               <Gamepad2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <div className="min-w-0">
-                <p className="font-nunito text-[10px] text-muted-foreground">Gioco</p>
-                <p className="font-quicksand text-sm font-semibold text-foreground truncate">
-                  {data.gameName}
-                </p>
+                <p className="text-[10px] text-muted-foreground">Gioco</p>
+                <p className="text-sm font-semibold text-foreground truncate">{data.gameName}</p>
               </div>
             </div>
           )}
@@ -236,22 +232,20 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
             <div className="pt-1 border-t border-border/40">
               {confirmingDelete ? (
                 <div className="flex items-center gap-2" role="alert">
-                  <span className="font-nunito text-xs text-muted-foreground">
-                    Eliminare definitivamente?
-                  </span>
+                  <span className="text-xs text-muted-foreground">Eliminare definitivamente?</span>
                   <button
                     onClick={() => {
                       onDelete();
                       setConfirmingDelete(false);
                     }}
-                    className="font-nunito text-xs font-semibold text-red-600 hover:text-red-700 rounded px-2 py-1 hover:bg-red-50 transition-colors"
+                    className="text-xs font-semibold text-red-600 hover:text-red-700 rounded px-2 py-1 hover:bg-red-50 transition-colors"
                     data-testid="kb-action-delete-confirm"
                   >
                     Conferma
                   </button>
                   <button
                     onClick={() => setConfirmingDelete(false)}
-                    className="font-nunito text-xs text-muted-foreground hover:text-foreground rounded px-2 py-1 hover:bg-muted transition-colors"
+                    className="text-xs text-muted-foreground hover:text-foreground rounded px-2 py-1 hover:bg-muted transition-colors"
                     data-testid="kb-action-delete-cancel"
                   >
                     Annulla
@@ -260,7 +254,7 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
               ) : (
                 <button
                   onClick={() => setConfirmingDelete(true)}
-                  className="flex items-center gap-1.5 font-nunito text-xs text-red-500 hover:text-red-600 transition-colors py-1"
+                  className="flex items-center gap-1.5 text-xs text-red-500 hover:text-red-600 transition-colors py-1"
                   data-testid="kb-action-delete"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -276,20 +270,20 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
           {data.status !== 'indexed' ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground py-8">
               <Loader2 className="h-8 w-8 animate-spin text-teal-400" aria-hidden="true" />
-              <p className="font-nunito text-sm text-center max-w-[240px]">
+              <p className="text-sm text-center max-w-[240px]">
                 Il contenuto sarà disponibile al termine dell&apos;indicizzazione
               </p>
             </div>
           ) : !data.extractedContent ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 py-8">
               <BookOpen className="h-8 w-8 text-slate-300" aria-hidden="true" />
-              <p className="font-nunito text-sm text-muted-foreground">Nessun testo estratto</p>
+              <p className="text-sm text-muted-foreground">Nessun testo estratto</p>
             </div>
           ) : (
             <div className="relative h-full overflow-hidden">
               <div className="h-full overflow-y-auto pr-1">
                 <div
-                  className="font-nunito text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap break-words"
+                  className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap break-words"
                   data-testid="kb-extracted-content"
                 >
                   {data.extractedContent}
@@ -300,7 +294,7 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
                   <a
                     href={`/library/documents/${data.id}`}
                     className={cn(
-                      'flex items-center gap-1 font-nunito text-xs font-semibold rounded-full px-3 py-1.5',
+                      'flex items-center gap-1 text-xs font-semibold rounded-full px-3 py-1.5',
                       'bg-teal-50 border border-teal-200/60',
                       colors.accent
                     )}
@@ -345,20 +339,20 @@ export const KbExtraMeepleCard = React.memo(function KbExtraMeepleCard({
               >
                 <div className="h-full rounded-full bg-teal-500 animate-[pulse_1.5s_ease-in-out_infinite] w-2/3" />
               </div>
-              <p className="font-nunito text-xs text-muted-foreground">Elaborazione in corso…</p>
+              <p className="text-xs text-muted-foreground">Elaborazione in corso…</p>
             </div>
           )}
 
           {/* Failed state */}
           {data.status === 'failed' && (
             <div className="rounded-xl border border-red-200/60 bg-red-50/60 p-3 space-y-2">
-              <p className="font-nunito text-sm text-red-700">
+              <p className="text-sm text-red-700">
                 {data.errorMessage ?? "Si è verificato un errore durante l'indicizzazione."}
               </p>
               {onRetryIndexing && (
                 <button
                   onClick={onRetryIndexing}
-                  className="flex items-center gap-1.5 font-nunito text-xs font-semibold text-red-600 hover:text-red-700 rounded-lg border border-red-200/60 bg-card/60 px-3 py-1.5 transition-colors hover:bg-red-50"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700 rounded-lg border border-red-200/60 bg-card/60 px-3 py-1.5 transition-colors hover:bg-red-50"
                   data-testid="kb-action-retry-indexing"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -406,9 +400,9 @@ function KbTimelineStep({
         aria-hidden="true"
       />
       <div className="flex-1 min-w-0">
-        <p className={cn('font-nunito text-sm', labelClass)}>{label}</p>
+        <p className={cn('text-sm', labelClass)}>{label}</p>
         {timestamp && status === 'done' && (
-          <p className="font-nunito text-[10px] text-muted-foreground">
+          <p className="text-[10px] text-muted-foreground">
             {new Date(timestamp).toLocaleDateString('it-IT', {
               day: '2-digit',
               month: '2-digit',

@@ -202,10 +202,10 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
                 >
                   <Gamepad2 className={cn('h-4 w-4 shrink-0', colors.accent)} aria-hidden="true" />
                   <div className="flex-1 min-w-0">
-                    <p className="font-nunito text-[10px] text-muted-foreground uppercase tracking-wider">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider">
                       Gioco collegato
                     </p>
-                    <p className={cn('font-quicksand text-sm font-bold truncate', colors.accent)}>
+                    <p className={cn('text-sm font-bold truncate', colors.accent)}>
                       {data.gameName}
                     </p>
                   </div>
@@ -220,7 +220,7 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
                     className={cn(
                       'flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-3',
                       'bg-blue-600 border-blue-700 text-white',
-                      'font-nunito text-xs font-medium',
+                      'text-xs font-medium',
                       'transition-colors duration-150 hover:bg-blue-700',
                       'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1'
                     )}
@@ -235,7 +235,7 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
                     className={cn(
                       'flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-3',
                       'bg-blue-600 border-blue-700 text-white',
-                      'font-nunito text-xs font-medium',
+                      'text-xs font-medium',
                       'transition-colors duration-150 hover:bg-blue-700',
                       'focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1'
                     )}
@@ -251,7 +251,7 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
                     className={cn(
                       'flex items-center justify-center gap-1.5 rounded-lg border py-2.5 px-3',
                       'bg-card border-blue-200 text-blue-700',
-                      'font-nunito text-xs font-medium',
+                      'text-xs font-medium',
                       'transition-colors duration-150 hover:bg-blue-50',
                       'focus:outline-none focus:ring-2 focus:ring-blue-400 focus:ring-offset-1'
                     )}
@@ -275,7 +275,7 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
                 }}
               />
               {data.invocationCount === 0 && (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-4">
+                <p className="text-xs text-muted-foreground text-center py-4">
                   Nessuna conversazione ancora
                 </p>
               )}
@@ -291,7 +291,7 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
             ) : threads.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <MessageSquare className="h-8 w-8 text-slate-300" aria-hidden="true" />
-                <p className="font-nunito text-xs text-muted-foreground">Nessun thread di chat</p>
+                <p className="text-xs text-muted-foreground">Nessun thread di chat</p>
               </div>
             ) : (
               <div className="space-y-2">
@@ -311,19 +311,17 @@ export const AgentExtraMeepleCard = React.memo(function AgentExtraMeepleCard({
             ) : !data.gameId ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <FileText className="h-8 w-8 text-slate-300" aria-hidden="true" />
-                <p className="font-nunito text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Nessun gioco collegato a questo agente
                 </p>
               </div>
             ) : docs.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <FileText className="h-8 w-8 text-slate-300" aria-hidden="true" />
-                <p className="font-nunito text-xs text-muted-foreground mb-2">
-                  Nessun documento KB
-                </p>
+                <p className="text-xs text-muted-foreground mb-2">Nessun documento KB</p>
                 <a
                   href={`/library/${data.gameId}/agent`}
-                  className="font-nunito text-xs text-blue-600 underline hover:text-blue-700"
+                  className="text-xs text-blue-600 underline hover:text-blue-700"
                 >
                   Aggiungi documento
                 </a>
@@ -403,9 +401,7 @@ function AgentChatTab({
     return (
       <div className="flex flex-1 flex-col items-center justify-center text-center p-6">
         <Loader2 className="mb-3 h-8 w-8 animate-spin text-blue-500" />
-        <p className="font-nunito text-sm text-muted-foreground">
-          Verifica disponibilit&agrave; agente...
-        </p>
+        <p className="text-sm text-muted-foreground">Verifica disponibilit&agrave; agente...</p>
       </div>
     );
   }
@@ -417,8 +413,8 @@ function AgentChatTab({
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50">
           <AlertCircle className="h-8 w-8 text-red-400" />
         </div>
-        <h4 className="mb-2 font-quicksand text-lg font-semibold text-foreground">Errore</h4>
-        <p className="max-w-xs font-nunito text-sm text-red-600 mb-4">{readinessError}</p>
+        <h4 className="mb-2 text-lg font-semibold text-foreground">Errore</h4>
+        <p className="max-w-xs text-sm text-red-600 mb-4">{readinessError}</p>
       </div>
     );
   }
@@ -430,13 +426,11 @@ function AgentChatTab({
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-50">
           <AlertCircle className="h-8 w-8 text-amber-500" />
         </div>
-        <h4 className="mb-2 font-quicksand text-lg font-semibold text-foreground">
-          Agente non configurato
-        </h4>
-        <p className="max-w-xs font-nunito text-sm text-muted-foreground mb-1">
+        <h4 className="mb-2 text-lg font-semibold text-foreground">Agente non configurato</h4>
+        <p className="max-w-xs text-sm text-muted-foreground mb-1">
           {readiness.blockingReason || 'Configura la Knowledge Base per abilitare la chat'}
         </p>
-        <p className="max-w-xs font-nunito text-xs text-muted-foreground mb-4">
+        <p className="max-w-xs text-xs text-muted-foreground mb-4">
           Documenti: {readiness.documentCount} | Status RAG: {readiness.ragStatus}
         </p>
         <Button
@@ -493,10 +487,8 @@ function AgentChatTab({
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-muted">
             <MessageSquare className="h-8 w-8 text-muted-foreground" />
           </div>
-          <h4 className="mb-2 font-quicksand text-lg font-semibold text-foreground">
-            Chat con {agentName}
-          </h4>
-          <p className="max-w-xs font-nunito text-sm text-muted-foreground">
+          <h4 className="mb-2 text-lg font-semibold text-foreground">Chat con {agentName}</h4>
+          <p className="max-w-xs text-sm text-muted-foreground">
             Nessun gioco collegato a questo agente: senza un gioco la chat non ha un regolamento da
             cui rispondere.
           </p>
@@ -509,10 +501,8 @@ function AgentChatTab({
         <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50">
           <MessageSquare className="h-8 w-8 text-blue-500" />
         </div>
-        <h4 className="mb-2 font-quicksand text-lg font-semibold text-foreground">
-          Chat con {agentName}
-        </h4>
-        <p className="max-w-xs font-nunito text-sm text-muted-foreground mb-4">
+        <h4 className="mb-2 text-lg font-semibold text-foreground">Chat con {agentName}</h4>
+        <p className="max-w-xs text-sm text-muted-foreground mb-4">
           Pronto per chattare &bull; {readiness.documentCount} documenti nella KB
         </p>
         <Button
@@ -552,7 +542,7 @@ function AgentChatTab({
         </Button>
         {threadError && (
           <p
-            className="mt-2 max-w-xs font-nunito text-xs text-red-600"
+            className="mt-2 max-w-xs text-xs text-red-600"
             role="alert"
             data-testid="thread-creation-error"
           >
@@ -584,20 +574,14 @@ function ThreadItem({ thread, accentColor }: { thread: ChatThreadPreview; accent
       <MessageSquare className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="flex-1 min-w-0 space-y-0.5">
         <div className="flex items-center justify-between gap-2">
-          <p className="font-nunito text-[10px] text-muted-foreground">{date}</p>
-          <p className="font-nunito text-[10px] text-muted-foreground">{thread.messageCount} msg</p>
+          <p className="text-[10px] text-muted-foreground">{date}</p>
+          <p className="text-[10px] text-muted-foreground">{thread.messageCount} msg</p>
         </div>
-        {preview && (
-          <p className="font-nunito text-xs text-muted-foreground leading-relaxed">{preview}</p>
-        )}
+        {preview && <p className="text-xs text-muted-foreground leading-relaxed">{preview}</p>}
       </div>
       <a
         href={`/chat/${thread.id}`}
-        className={cn(
-          'shrink-0 font-nunito text-[10px] font-medium',
-          accentColor,
-          'hover:underline'
-        )}
+        className={cn('shrink-0 text-[10px] font-medium', accentColor, 'hover:underline')}
         aria-label={`Vai al thread del ${date}`}
       >
         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -617,8 +601,8 @@ function KbDocItem({ doc }: { doc: KbDocumentPreview }) {
     <div className="flex items-center gap-3 rounded-lg bg-card/50 border border-border/40 p-2.5">
       <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="flex-1 min-w-0">
-        <p className="font-nunito text-xs font-medium text-foreground truncate">{doc.fileName}</p>
-        <p className="font-nunito text-[10px] text-muted-foreground">{date}</p>
+        <p className="text-xs font-medium text-foreground truncate">{doc.fileName}</p>
+        <p className="text-[10px] text-muted-foreground">{date}</p>
       </div>
       <KbStatusBadge status={doc.status} />
     </div>

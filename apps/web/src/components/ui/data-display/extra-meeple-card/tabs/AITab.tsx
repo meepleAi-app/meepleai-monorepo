@@ -50,7 +50,7 @@ function ChatBubble({ message }: { message: AIChatMessage }) {
             : 'bg-card/80 border border-border/60 text-foreground'
         )}
       >
-        <p className="font-nunito text-xs leading-relaxed whitespace-pre-wrap">{message.content}</p>
+        <p className="text-xs leading-relaxed whitespace-pre-wrap">{message.content}</p>
 
         {/* Source citations */}
         {message.sources && message.sources.length > 0 && (
@@ -61,7 +61,7 @@ function ChatBubble({ message }: { message: AIChatMessage }) {
           </div>
         )}
 
-        <span className="mt-1 block text-[10px] text-muted-foreground font-nunito">
+        <span className="mt-1 block text-[10px] text-muted-foreground">
           {new Date(message.timestamp).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
@@ -78,12 +78,8 @@ function SourceCitation({ source }: { source: AISource }) {
     <div className="flex items-start gap-1.5 rounded bg-muted px-2 py-1">
       <Quote className="h-3 w-3 flex-shrink-0 text-amber-500 mt-0.5" />
       <div>
-        <p className="font-nunito text-[10px] font-semibold text-muted-foreground">
-          {source.title}
-        </p>
-        <p className="font-nunito text-[10px] text-muted-foreground line-clamp-1">
-          {source.snippet}
-        </p>
+        <p className="text-[10px] font-semibold text-muted-foreground">{source.title}</p>
+        <p className="text-[10px] text-muted-foreground line-clamp-1">{source.snippet}</p>
       </div>
     </div>
   );
@@ -99,7 +95,7 @@ function QuickActionButton({ action, onClick }: { action: AIQuickAction; onClick
       className={cn(
         'flex items-center gap-1.5 rounded-full border border-amber-200/60',
         'bg-amber-50/50 px-3 py-1.5',
-        'font-nunito text-xs text-amber-800',
+        'text-xs text-amber-800',
         'hover:bg-amber-100/60 transition-colors'
       )}
       data-testid={`ai-quick-action`}
@@ -137,8 +133,8 @@ export function AITab({ data, onSendMessage }: AITabProps) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
         <Bot className="h-10 w-10 mb-2 opacity-50" />
-        <p className="font-nunito text-sm">AI Assistant</p>
-        <p className="font-nunito text-xs mt-1">Connect a RAG agent to get started</p>
+        <p className="text-sm">AI Assistant</p>
+        <p className="text-xs mt-1">Connect a RAG agent to get started</p>
       </div>
     );
   }
@@ -153,12 +149,10 @@ export function AITab({ data, onSendMessage }: AITabProps) {
           <BookOpen className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
           <div className="min-w-0">
             {data.agentName && (
-              <p className="font-nunito text-xs font-semibold text-amber-800">{data.agentName}</p>
+              <p className="text-xs font-semibold text-amber-800">{data.agentName}</p>
             )}
             {data.sessionContext && (
-              <p className="font-nunito text-[10px] text-amber-600 truncate">
-                {data.sessionContext}
-              </p>
+              <p className="text-[10px] text-amber-600 truncate">{data.sessionContext}</p>
             )}
           </div>
         </div>
@@ -169,7 +163,7 @@ export function AITab({ data, onSendMessage }: AITabProps) {
         {!hasMessages && (
           <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
             <Sparkles className="h-8 w-8 mb-2 text-amber-300" />
-            <p className="font-nunito text-xs">Ask anything about this game session</p>
+            <p className="text-xs">Ask anything about this game session</p>
           </div>
         )}
 
@@ -182,7 +176,7 @@ export function AITab({ data, onSendMessage }: AITabProps) {
             <div className="flex h-7 w-7 items-center justify-center rounded-full bg-amber-100">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
             </div>
-            <span className="font-nunito text-xs">Thinking...</span>
+            <span className="text-xs">Thinking...</span>
           </div>
         )}
 
@@ -212,7 +206,7 @@ export function AITab({ data, onSendMessage }: AITabProps) {
           rows={1}
           className={cn(
             'flex-1 resize-none rounded-lg border border-input',
-            'bg-card/60 px-3 py-2 font-nunito text-xs text-foreground',
+            'bg-card/60 px-3 py-2 text-xs text-foreground',
             'placeholder:text-muted-foreground',
             'focus:outline-none focus:ring-1 focus:ring-indigo-300'
           )}

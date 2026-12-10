@@ -1,3 +1,4 @@
+using Api.SharedKernel.Domain.Covers;
 namespace Api.Infrastructure.Entities.SharedGameCatalog;
 
 /// <summary>
@@ -49,6 +50,24 @@ public class SharedGameEntity
     /// Used by the public catalog filter "Solo giochi AI-ready" (S2 of library-to-game epic).
     /// </summary>
     public bool HasKnowledgeBase { get; set; }
+
+    /// <summary>
+    /// #5305: la tinta calcolata dalla copertina da <c>GameTintSweepJob</c>. <c>null</c> = non ancora
+    /// calcolata, o copertina senza colore. Non è dell'aggregato: la scrive solo il job.
+    /// </summary>
+    public GameTint? TintAuto { get; set; }
+
+    /// <summary>
+    /// #5305: la chiave della copertina da cui il job ha calcolato <see cref="TintAuto"/>. Quando la
+    /// copertina effettiva cambia chiave, il job ricalcola. Non è dell'aggregato.
+    /// </summary>
+    public string? TintSourceKey { get; set; }
+
+    /// <summary>
+    /// #5305: la tinta scelta da un admin; vince su <see cref="TintAuto"/>. <c>null</c> = automatica.
+    /// È dell'aggregato (<c>SharedGame.SetTintOverride</c>).
+    /// </summary>
+    public GameTint? TintOverride { get; set; }
 
     /// <summary>
     /// Token di concorrenza ottimistica, sulla colonna di sistema <c>xmin</c> di PostgreSQL.

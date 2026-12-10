@@ -97,9 +97,7 @@ export default async function AdminAnalyticsPage({ searchParams }: AdminAnalytic
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-quicksand text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-          Analitiche
-        </h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Analitiche</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           Statistiche di utilizzo, analitiche AI, log di audit e report.
         </p>

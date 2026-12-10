@@ -69,10 +69,7 @@ export function ContributorsStrip({
       aria-labelledby="contributors-strip-title"
     >
       <div className="flex items-center justify-between gap-2">
-        <h3
-          id="contributors-strip-title"
-          className="m-0 font-display text-sm font-semibold text-foreground"
-        >
+        <h3 id="contributors-strip-title" className="m-0 text-sm font-semibold text-foreground">
           {labels.title}
         </h3>
         <span

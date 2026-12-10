@@ -47,7 +47,7 @@ export function SharedGamesHero({
       </span>
       <h1
         className={clsx(
-          'm-0 font-display font-bold leading-[1.15] text-foreground',
+          'm-0 font-bold leading-[1.15] text-foreground',
           compact ? 'text-[26px]' : 'text-[36px]'
         )}
       >

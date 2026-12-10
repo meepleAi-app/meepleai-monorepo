@@ -50,7 +50,7 @@ export function EntityLinkBadge({
         'border border-border',
         'shadow-sm',
         // Typography
-        'text-xs font-semibold font-nunito text-foreground',
+        'text-xs font-semibold text-foreground',
         // Interaction
         'cursor-pointer transition-all duration-200',
         'hover:scale-105 hover:shadow-md hover:bg-card/90',

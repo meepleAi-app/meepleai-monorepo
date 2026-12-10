@@ -57,9 +57,7 @@ export function InviteModal({ inviteCode, shareLink, isOpen, onClose }: InviteMo
     <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
       <DialogContent className="max-w-xs text-center sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="font-quicksand text-xl font-bold text-center">
-            Invita giocatori
-          </DialogTitle>
+          <DialogTitle className="text-xl font-bold text-center">Invita giocatori</DialogTitle>
         </DialogHeader>
 
         {/* QR Code */}
@@ -81,9 +79,7 @@ export function InviteModal({ inviteCode, shareLink, isOpen, onClose }: InviteMo
 
         {/* Session code */}
         <div className="space-y-1 mt-1">
-          <p className="text-xs text-muted-foreground font-nunito uppercase tracking-wider">
-            Codice sessione
-          </p>
+          <p className="text-xs text-muted-foreground uppercase tracking-wider">Codice sessione</p>
           <p
             className="text-3xl font-mono font-bold text-foreground tracking-widest"
             data-testid="invite-code"
@@ -93,7 +89,7 @@ export function InviteModal({ inviteCode, shareLink, isOpen, onClose }: InviteMo
         </div>
 
         {/* Share link (truncated display) */}
-        <p className="text-xs text-muted-foreground font-nunito truncate px-2" title={shareLink}>
+        <p className="text-xs text-muted-foreground truncate px-2" title={shareLink}>
           {shareLink}
         </p>
 
@@ -101,7 +97,7 @@ export function InviteModal({ inviteCode, shareLink, isOpen, onClose }: InviteMo
         <Button
           onClick={handleCopy}
           variant="outline"
-          className="w-full font-nunito gap-2 mt-2"
+          className="w-full gap-2 mt-2"
           data-testid="copy-link-button"
         >
           {copied ? (

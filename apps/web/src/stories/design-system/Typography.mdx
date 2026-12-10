@@ -5,20 +5,20 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Typography
 
-MeepleAI uses a carefully curated typography system with two primary font families: **Quicksand** for headings and **Nunito** for body text. Both are friendly, rounded sans-serifs that reflect our playful aesthetic.
+MeepleAI uses one font family, **Nunito**, for headings and body text (#5305): a friendly, rounded sans-serif that reflects our playful aesthetic. JetBrains Mono stays for code.
 
 ## Font Families
 
-### Quicksand (Headings)
+### Nunito (Headings)
 
-<div style={{ fontFamily: 'var(--font-quicksand, system-ui)', marginBottom: '2rem' }}>
-  <p style={{ fontSize: '2.25rem', fontWeight: 700 }}>The Quick Brown Fox Jumps Over The Lazy Dog</p>
+<div style={{ fontFamily: 'var(--font-nunito, system-ui)', marginBottom: '2rem' }}>
+  <p style={{ fontSize: '2.25rem', fontWeight: 800 }}>The Quick Brown Fox Jumps Over The Lazy Dog</p>
   <p style={{ fontSize: '1rem', color: 'hsl(var(--muted-foreground))' }}>ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</p>
 </div>
 
 - **Usage**: Headings, titles, display text
-- **Weights**: Medium (500), Semibold (600), Bold (700)
-- **CSS Variable**: `var(--font-quicksand)` or `var(--font-heading)`
+- **Weights**: Bold (700), Extrabold (800)
+- **CSS Variable**: `var(--font-heading)` (Nunito)
 
 ### Nunito (Body)
 
@@ -45,12 +45,12 @@ MeepleAI uses a carefully curated typography system with two primary font famili
 Our type scale uses rem units based on a 16px root.
 
 <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-  <div style={{ fontSize: '4.5rem', fontFamily: 'var(--font-quicksand, system-ui)', fontWeight: 700 }}>Text 7xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>72px / 4.5rem</span></div>
-  <div style={{ fontSize: '3.75rem', fontFamily: 'var(--font-quicksand, system-ui)', fontWeight: 700 }}>Text 6xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>60px / 3.75rem</span></div>
-  <div style={{ fontSize: '3rem', fontFamily: 'var(--font-quicksand, system-ui)', fontWeight: 700 }}>Text 5xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>48px / 3rem</span></div>
-  <div style={{ fontSize: '2.25rem', fontFamily: 'var(--font-quicksand, system-ui)', fontWeight: 700 }}>Text 4xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>36px / 2.25rem</span></div>
-  <div style={{ fontSize: '1.875rem', fontFamily: 'var(--font-quicksand, system-ui)', fontWeight: 600 }}>Text 3xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>30px / 1.875rem</span></div>
-  <div style={{ fontSize: '1.5rem', fontFamily: 'var(--font-quicksand, system-ui)', fontWeight: 600 }}>Text 2xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>24px / 1.5rem</span></div>
+  <div style={{ fontSize: '4.5rem', fontFamily: 'var(--font-nunito, system-ui)', fontWeight: 700 }}>Text 7xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>72px / 4.5rem</span></div>
+  <div style={{ fontSize: '3.75rem', fontFamily: 'var(--font-nunito, system-ui)', fontWeight: 700 }}>Text 6xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>60px / 3.75rem</span></div>
+  <div style={{ fontSize: '3rem', fontFamily: 'var(--font-nunito, system-ui)', fontWeight: 700 }}>Text 5xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>48px / 3rem</span></div>
+  <div style={{ fontSize: '2.25rem', fontFamily: 'var(--font-nunito, system-ui)', fontWeight: 700 }}>Text 4xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>36px / 2.25rem</span></div>
+  <div style={{ fontSize: '1.875rem', fontFamily: 'var(--font-nunito, system-ui)', fontWeight: 600 }}>Text 3xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>30px / 1.875rem</span></div>
+  <div style={{ fontSize: '1.5rem', fontFamily: 'var(--font-nunito, system-ui)', fontWeight: 600 }}>Text 2xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>24px / 1.5rem</span></div>
   <div style={{ fontSize: '1.25rem' }}>Text xl <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>20px / 1.25rem</span></div>
   <div style={{ fontSize: '1.125rem' }}>Text lg <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>18px / 1.125rem</span></div>
   <div style={{ fontSize: '1rem' }}>Text base <span style={{ fontSize: '0.875rem', color: 'hsl(var(--muted-foreground))' }}>16px / 1rem</span></div>
@@ -149,13 +149,13 @@ Our type scale uses rem units based on a 16px root.
 ### Example
 
 ```tsx
-<h1 className="font-quicksand text-4xl font-bold tracking-tight">
+<h1 className="text-4xl font-bold tracking-tight">
   Page Title
 </h1>
-<h2 className="font-quicksand text-2xl font-semibold">
+<h2 className="text-2xl font-semibold">
   Section Header
 </h2>
-<p className="font-nunito text-base leading-relaxed">
+<p className="text-base leading-relaxed">
   Body text with comfortable reading line height.
 </p>
 ```
@@ -165,10 +165,8 @@ Our type scale uses rem units based on a 16px root.
 ### Font Family
 
 ```tsx
-<h1 className="font-quicksand">Heading with Quicksand</h1>
-<h1 className="font-heading">Heading (alias)</h1>
-<p className="font-nunito">Body text with Nunito</p>
-<p className="font-body">Body text (alias)</p>
+<h1 className="font-heading">Heading (Nunito)</h1>
+<p className="font-body">Body text (Nunito)</p>
 ```
 
 ### Font Size
@@ -192,8 +190,8 @@ Our type scale uses rem units based on a 16px root.
 
 ## Best Practices
 
-1. **Use Quicksand for headings only** - It's optimized for display sizes
-2. **Nunito for body text** - Better readability at smaller sizes
+1. **One family** - Nunito everywhere; weight and size make the hierarchy (#5305)
+2. **No other families** - a test (`single-font-nunito.test.ts`) refuses them
 3. **Maintain hierarchy** - Clear distinction between heading levels
 4. **Line length** - Aim for 65-75 characters for body text (`max-w-prose`)
 5. **Contrast** - Ensure text meets WCAG AA contrast requirements

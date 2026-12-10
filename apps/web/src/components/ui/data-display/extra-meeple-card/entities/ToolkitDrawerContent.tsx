@@ -141,10 +141,8 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
               {/* Game link row */}
               {data.gameName && (
                 <div className="rounded-lg bg-rose-50/50 border border-rose-200/40 p-3">
-                  <p className="font-nunito text-[10px] text-rose-500 uppercase tracking-wider">
-                    Gioco
-                  </p>
-                  <p className="font-quicksand text-sm font-bold text-rose-700">{data.gameName}</p>
+                  <p className="text-[10px] text-rose-500 uppercase tracking-wider">Gioco</p>
+                  <p className="text-sm font-bold text-rose-700">{data.gameName}</p>
                 </div>
               )}
 
@@ -181,8 +179,8 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
                 <span
                   className={
                     data.isPublished
-                      ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-1 font-nunito text-xs font-bold text-green-700'
-                      : 'inline-flex items-center rounded-full bg-muted px-2.5 py-1 font-nunito text-xs font-bold text-muted-foreground'
+                      ? 'inline-flex items-center rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-700'
+                      : 'inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-bold text-muted-foreground'
                   }
                 >
                   {data.isPublished ? 'Pubblicato' : 'Bozza'}
@@ -191,9 +189,7 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
 
               {/* Description */}
               {data.description && (
-                <p className="font-nunito text-xs text-muted-foreground leading-relaxed">
-                  {data.description}
-                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{data.description}</p>
               )}
             </div>
           </TabsContent>
@@ -202,7 +198,7 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
           <TabsContent value="template" className="mt-0">
             <div className="space-y-2">
               {allTools.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
+                <p className="text-xs text-muted-foreground text-center py-8">
                   Nessuno strumento configurato
                 </p>
               ) : (
@@ -212,12 +208,10 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
                     className="flex items-center justify-between rounded-lg bg-card/50 border border-border/40 p-2.5"
                   >
                     <div className="min-w-0">
-                      <p className="font-nunito text-xs font-medium text-foreground truncate">
-                        {tool.name}
-                      </p>
-                      <p className="font-nunito text-[10px] text-muted-foreground">{tool.config}</p>
+                      <p className="text-xs font-medium text-foreground truncate">{tool.name}</p>
+                      <p className="text-[10px] text-muted-foreground">{tool.config}</p>
                     </div>
-                    <span className="ml-2 shrink-0 rounded-full bg-muted px-2 py-0.5 font-nunito text-[10px] font-medium text-muted-foreground">
+                    <span className="ml-2 shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
                       {tool.category}
                     </span>
                   </div>
@@ -230,7 +224,7 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
           <TabsContent value="storico" className="mt-0">
             <div className="space-y-2">
               {data.history.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
+                <p className="text-xs text-muted-foreground text-center py-8">
                   Nessuna versione precedente
                 </p>
               ) : (
@@ -239,16 +233,14 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
                     key={idx}
                     className="flex items-start gap-2.5 rounded-lg bg-card/50 border border-border/40 p-2.5"
                   >
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 font-quicksand text-xs font-bold text-muted-foreground">
+                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-bold text-muted-foreground">
                       v{entry.version}
                     </span>
                     <div className="flex-1 min-w-0">
                       {entry.note && (
-                        <p className="font-nunito text-xs font-medium text-foreground">
-                          {entry.note}
-                        </p>
+                        <p className="text-xs font-medium text-foreground">{entry.note}</p>
                       )}
-                      <p className="font-nunito text-[10px] text-muted-foreground">
+                      <p className="text-[10px] text-muted-foreground">
                         {new Date(entry.updatedAt).toLocaleDateString('it-IT')}
                       </p>
                     </div>

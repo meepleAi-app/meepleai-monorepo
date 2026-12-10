@@ -181,9 +181,7 @@ export const GameExtraMeepleCard = React.memo(function GameExtraMeepleCard({
                 )}
               </div>
               {data.description && (
-                <p className="font-nunito text-xs text-muted-foreground leading-relaxed">
-                  {data.description}
-                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{data.description}</p>
               )}
             </div>
           </TabsContent>
@@ -203,7 +201,7 @@ export const GameExtraMeepleCard = React.memo(function GameExtraMeepleCard({
                 icon={HelpCircle}
                 variant="game"
               />
-              <p className="font-nunito text-xs text-muted-foreground text-center py-4">
+              <p className="text-xs text-muted-foreground text-center py-4">
                 Rules and FAQs will be displayed here
               </p>
             </div>
@@ -216,10 +214,10 @@ export const GameExtraMeepleCard = React.memo(function GameExtraMeepleCard({
                 <div className="flex items-center gap-2 rounded-lg bg-orange-50/50 border border-orange-200/40 p-3">
                   <Star className="h-5 w-5 text-orange-500" />
                   <div>
-                    <p className="font-quicksand text-lg font-bold text-orange-700">
+                    <p className="text-lg font-bold text-orange-700">
                       {data.averageRating.toFixed(1)}
                     </p>
-                    <p className="font-nunito text-[10px] text-orange-500">Average Rating</p>
+                    <p className="text-[10px] text-orange-500">Average Rating</p>
                   </div>
                 </div>
               )}
@@ -240,16 +238,16 @@ export const GameExtraMeepleCard = React.memo(function GameExtraMeepleCard({
               <div className="flex flex-col items-center gap-3 py-8 text-center">
                 <FileText className="h-8 w-8 text-slate-300" aria-hidden="true" />
                 <div>
-                  <p className="font-nunito text-sm font-medium text-muted-foreground">
+                  <p className="text-sm font-medium text-muted-foreground">
                     Nessun documento caricato
                   </p>
-                  <p className="font-nunito text-xs text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Carica un PDF per creare la Knowledge Base di questo gioco
                   </p>
                 </div>
                 <a
                   href={`/library/${data.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 font-nunito text-xs font-semibold text-white hover:bg-orange-600 transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600 transition-colors"
                   data-testid="game-kb-upload-cta"
                 >
                   <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -282,10 +280,10 @@ export const GameExtraMeepleCard = React.memo(function GameExtraMeepleCard({
                             aria-hidden="true"
                           />
                           <div className="flex-1 min-w-0">
-                            <p className="font-nunito text-xs font-medium text-foreground truncate">
+                            <p className="text-xs font-medium text-foreground truncate">
                               {doc.fileName}
                             </p>
-                            <p className="font-nunito text-[10px] text-muted-foreground">
+                            <p className="text-[10px] text-muted-foreground">
                               {new Date(doc.uploadedAt).toLocaleDateString('it-IT', {
                                 day: '2-digit',
                                 month: '2-digit',

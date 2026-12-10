@@ -73,7 +73,7 @@ export function InviteHostCard({
       <span
         role="img"
         aria-label={avatarAriaLabel}
-        className="inline-flex flex-shrink-0 select-none items-center justify-center rounded-full font-display font-extrabold"
+        className="inline-flex flex-shrink-0 select-none items-center justify-center rounded-full font-extrabold"
         style={{
           width: avatarSize,
           height: avatarSize,
@@ -91,9 +91,7 @@ export function InviteHostCard({
           <span className="font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-muted-foreground">
             {hostLabel}
           </span>
-          <span className="font-display text-[13px] font-bold text-foreground">
-            {hostDisplayName}
-          </span>
+          <span className="text-[13px] font-bold text-foreground">{hostDisplayName}</span>
           <span
             role="status"
             aria-label={onlineLabel}

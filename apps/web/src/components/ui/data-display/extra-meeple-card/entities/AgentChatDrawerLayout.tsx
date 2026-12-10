@@ -274,7 +274,7 @@ export const AgentChatDrawerLayout = React.memo(function AgentChatDrawerLayout({
             }
             onClick={() => setSelectedThreadId('new')}
             className={cn(
-              'flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold font-nunito',
+              'flex w-full items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold',
               buttonDisabled
                 ? 'cursor-not-allowed bg-muted text-muted-foreground'
                 : 'bg-blue-600 text-white hover:bg-blue-700'

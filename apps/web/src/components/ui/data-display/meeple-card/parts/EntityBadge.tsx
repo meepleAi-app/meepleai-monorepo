@@ -18,7 +18,7 @@ export function EntityBadge({ entity, className = '', stacked = false }: EntityB
   return (
     <span
       data-slot="meeple-card-entity-badge"
-      className={`${positioning} inline-flex items-center gap-1 rounded-md bg-card/85 px-2 py-0.5 font-[var(--font-quicksand)] text-[9px] font-extrabold uppercase tracking-wide shadow-sm backdrop-blur-md ${className}`}
+      className={`${positioning} inline-flex items-center gap-1 rounded-md bg-card/85 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide shadow-sm backdrop-blur-md ${className}`}
       style={{ color: entityHslText(entity) }}
     >
       <span aria-hidden="true">{entityIcon[entity]}</span>

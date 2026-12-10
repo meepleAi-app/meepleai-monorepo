@@ -56,9 +56,7 @@ export function EmptyState({
       >
         {icon}
       </div>
-      <h3 className="m-0 font-display text-[17px] font-bold leading-tight text-foreground">
-        {title}
-      </h3>
+      <h3 className="m-0 text-[17px] font-bold leading-tight text-foreground">{title}</h3>
       {description ? (
         <p className="m-0 max-w-[380px] text-[13px] leading-[1.55] text-[var(--text-sec)]">
           {description}

@@ -192,7 +192,7 @@ export const GameCarousel = React.memo(function GameCarousel({
             {title && (
               <h2
                 className={cn(
-                  'font-quicksand font-bold text-2xl md:text-3xl',
+                  'font-bold text-2xl md:text-3xl',
                   'text-foreground',
                   'relative inline-block',
                   // Decorative underline

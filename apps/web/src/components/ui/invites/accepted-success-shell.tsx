@@ -72,7 +72,7 @@ export function AcceptedSuccessShell({
         >
           🎲
         </div>
-        <h2 className="m-0 mb-1.5 font-display text-[19px] font-extrabold leading-tight tracking-[-0.01em] text-foreground">
+        <h2 className="m-0 mb-1.5 text-[19px] font-extrabold leading-tight tracking-[-0.01em] text-foreground">
           {headline}
         </h2>
         <p className="m-0 mb-4 text-[12px] leading-relaxed text-muted-foreground">{subText}</p>
@@ -85,9 +85,7 @@ export function AcceptedSuccessShell({
           </div>
           <div className="mb-1 flex items-center gap-2">
             <span aria-hidden="true">🎲</span>
-            <strong className="font-display text-[14px] font-bold text-foreground">
-              {gameName}
-            </strong>
+            <strong className="text-[14px] font-bold text-foreground">{gameName}</strong>
           </div>
           <div className="font-mono text-[11px] tracking-[0.04em] text-[var(--text-sec)]">
             {summaryMeta}

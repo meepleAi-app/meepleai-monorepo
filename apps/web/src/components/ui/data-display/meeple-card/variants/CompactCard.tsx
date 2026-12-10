@@ -27,7 +27,7 @@ export function CompactCard(props: MeepleCardProps) {
         className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
         style={{ background: entityHsl(entity) }}
       />
-      <span className="truncate font-[var(--font-quicksand)] text-[0.85rem] font-semibold text-[var(--mc-text-primary)]">
+      <span className="truncate text-[0.85rem] font-semibold text-[var(--mc-text-primary)]">
         {title}
       </span>
       {badge && (

@@ -92,7 +92,7 @@ export function RelatedEntitiesSection({
     return (
       <div className="flex flex-col items-center gap-2 py-8 text-center" role="alert">
         <LinkIcon className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
-        <p className="font-nunito text-sm text-muted-foreground">{error}</p>
+        <p className="text-sm text-muted-foreground">{error}</p>
       </div>
     );
   }
@@ -113,7 +113,7 @@ export function RelatedEntitiesSection({
       <div className="flex items-center justify-between border-b border-border/40 px-4 pb-3 pt-4">
         <div className="flex items-center gap-2">
           <LinkIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          <h3 className="font-quicksand text-sm font-bold text-foreground">Connections</h3>
+          <h3 className="text-sm font-bold text-foreground">Connections</h3>
           {hasAnyLinks && (
             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
               {links.length}
@@ -181,10 +181,8 @@ function EmptyLinksState({ onAdd }: { onAdd?: () => void }) {
         <LinkIcon className="h-5 w-5 text-muted-foreground/50" aria-hidden="true" />
       </div>
       <div className="space-y-1">
-        <p className="font-quicksand text-sm font-semibold text-muted-foreground">
-          No connections yet
-        </p>
-        <p className="font-nunito text-xs text-muted-foreground/70">
+        <p className="text-sm font-semibold text-muted-foreground">No connections yet</p>
+        <p className="text-xs text-muted-foreground/70">
           Link this entity to related games, agents, or events.
         </p>
       </div>
@@ -195,7 +193,7 @@ function EmptyLinksState({ onAdd }: { onAdd?: () => void }) {
           className={cn(
             'flex items-center gap-1.5 rounded-lg',
             'bg-primary/10 px-3 py-1.5',
-            'font-nunito text-xs font-semibold text-primary',
+            'text-xs font-semibold text-primary',
             'transition-colors duration-150 hover:bg-primary/20',
             'focus:outline-none focus:ring-2 focus:ring-primary/30'
           )}

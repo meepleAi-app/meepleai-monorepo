@@ -113,12 +113,10 @@ export function PlayerDrawerContent({ entityId }: PlayerDrawerContentProps) {
               </div>
               {data.favoriteGame && (
                 <div className="rounded-lg bg-purple-50/50 border border-purple-200/40 p-3">
-                  <p className="font-nunito text-[10px] text-purple-500 uppercase tracking-wider">
+                  <p className="text-[10px] text-purple-500 uppercase tracking-wider">
                     Gioco Preferito
                   </p>
-                  <p className="font-quicksand text-sm font-bold text-purple-700">
-                    {data.favoriteGame}
-                  </p>
+                  <p className="text-sm font-bold text-purple-700">{data.favoriteGame}</p>
                 </div>
               )}
             </div>
@@ -152,7 +150,7 @@ export function PlayerDrawerContent({ entityId }: PlayerDrawerContentProps) {
           <TabsContent value="history" className="mt-0">
             <div className="space-y-2">
               {data.recentGames.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
+                <p className="text-xs text-muted-foreground text-center py-8">
                   Nessuna partita recente
                 </p>
               ) : (
@@ -162,12 +160,12 @@ export function PlayerDrawerContent({ entityId }: PlayerDrawerContentProps) {
                     className="flex items-center justify-between rounded-lg bg-card/50 border border-border/40 p-2.5"
                   >
                     <div>
-                      <p className="font-nunito text-xs font-medium text-foreground">{g.name}</p>
-                      <p className="font-nunito text-[10px] text-muted-foreground">{g.date}</p>
+                      <p className="text-xs font-medium text-foreground">{g.name}</p>
+                      <p className="text-[10px] text-muted-foreground">{g.date}</p>
                     </div>
                     <span
                       className={cn(
-                        'rounded-full px-2 py-0.5 text-[10px] font-bold font-nunito',
+                        'rounded-full px-2 py-0.5 text-[10px] font-bold',
                         g.result === 'win'
                           ? 'bg-green-100 text-green-700'
                           : g.result === 'loss'

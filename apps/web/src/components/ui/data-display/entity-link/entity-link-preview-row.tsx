@@ -60,7 +60,7 @@ export function EntityLinkPreviewRow({
           'group/links flex w-full items-center gap-2',
           'px-3 py-1.5',
           'cursor-pointer rounded-b-2xl',
-          'text-xs font-nunito text-left',
+          'text-xs text-left',
           'transition-all duration-[350ms] cubic-bezier[0.4,0,0.2,1]',
           'hover:bg-card/10',
           'focus:outline-none',

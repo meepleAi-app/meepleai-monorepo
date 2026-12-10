@@ -334,9 +334,7 @@ export function EntityListView<T = any>({
               {/* Title & Subtitle */}
               <div className="flex-1">
                 {title && (
-                  <h2 className="font-quicksand font-bold text-2xl md:text-3xl text-foreground">
-                    {title}
-                  </h2>
+                  <h2 className="font-bold text-2xl md:text-3xl text-foreground">{title}</h2>
                 )}
                 {subtitle && (
                   <p className="mt-2 text-muted-foreground text-sm md:text-base">{subtitle}</p>

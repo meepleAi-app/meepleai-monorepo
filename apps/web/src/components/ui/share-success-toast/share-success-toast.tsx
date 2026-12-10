@@ -43,9 +43,7 @@ export function ShareSuccessToast({
         {icon}
       </span>
       <div className="flex min-w-0 flex-col gap-px">
-        <span className="font-display text-[12.5px] font-extrabold text-entity-toolkit-text">
-          {title}
-        </span>
+        <span className="text-[12.5px] font-extrabold text-entity-toolkit-text">{title}</span>
         {subline ? (
           <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
             {subline}

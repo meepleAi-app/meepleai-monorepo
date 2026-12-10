@@ -121,9 +121,7 @@ export function EntityLinkCard({
       {/* Main content */}
       <div className="min-w-0 flex-1">
         {/* Entity name */}
-        <p className="truncate font-quicksand text-sm font-semibold text-foreground leading-snug">
-          {targetName}
-        </p>
+        <p className="truncate text-sm font-semibold text-foreground leading-snug">{targetName}</p>
 
         {/* Link type chip */}
         <div className="mt-1">

@@ -140,15 +140,13 @@ export function EntityHeader({
       <div className="relative flex h-full flex-col justify-end p-5">
         <div className="flex items-end justify-between">
           <div className="space-y-0.5">
-            <h2 className="font-quicksand text-xl font-bold text-white leading-tight line-clamp-2">
-              {title}
-            </h2>
-            {subtitle && <p className="font-nunito text-sm text-foreground/80">{subtitle}</p>}
+            <h2 className="text-xl font-bold text-white leading-tight line-clamp-2">{title}</h2>
+            {subtitle && <p className="text-sm text-foreground/80">{subtitle}</p>}
           </div>
           {badge && (
             <div className="flex items-center gap-1 rounded-full bg-card/20 backdrop-blur-sm px-2.5 py-1">
               {badgeIcon}
-              <span className="font-quicksand text-sm font-bold text-white">{badge}</span>
+              <span className="text-sm font-bold text-white">{badge}</span>
             </div>
           )}
         </div>
@@ -178,7 +176,7 @@ export function EntityTabTrigger({
     <TabsTrigger
       value={value}
       className={cn(
-        'flex items-center gap-1.5 px-3 py-1.5 font-nunito text-xs font-medium',
+        'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium',
         'data-[state=active]:bg-card data-[state=active]:shadow-sm',
         activeAccent,
         'transition-all duration-200'
@@ -187,7 +185,7 @@ export function EntityTabTrigger({
       <Icon className="h-3.5 w-3.5" />
       <span>{label}</span>
       {badge != null && (
-        <span className="ml-0.5 rounded-full bg-muted/80 px-1.5 py-0.5 font-nunito text-[9px] font-bold text-foreground leading-none">
+        <span className="ml-0.5 rounded-full bg-muted/80 px-1.5 py-0.5 text-[9px] font-bold text-foreground leading-none">
           {badge}
         </span>
       )}
@@ -215,9 +213,9 @@ export function StatCard({
     <div className={cn('rounded-lg border p-2.5', colors.accentBorder, `${colors.accentBg}/30`)}>
       <div className="flex items-center gap-1.5 mb-1">
         <Icon className={cn('h-3.5 w-3.5', colors.accent)} />
-        <span className="font-nunito text-[10px] text-muted-foreground">{label}</span>
+        <span className="text-[10px] text-muted-foreground">{label}</span>
       </div>
-      <p className={cn('font-quicksand text-sm font-bold', colors.accent)}>{value}</p>
+      <p className={cn('text-sm font-bold', colors.accent)}>{value}</p>
     </div>
   );
 }
@@ -239,7 +237,7 @@ export function EntityLoadingState({ className, testId }: { className?: string; 
     >
       <div className="flex flex-col items-center gap-3 text-muted-foreground">
         <Loader2 className="h-8 w-8 animate-spin" />
-        <span className="font-nunito text-sm">Loading...</span>
+        <span className="text-sm">Loading...</span>
       </div>
     </div>
   );
@@ -270,7 +268,7 @@ export function EntityErrorState({
     >
       <div className="flex flex-col items-center gap-3 text-red-400">
         <AlertCircle className="h-8 w-8" />
-        <span className="font-nunito text-sm">{error}</span>
+        <span className="text-sm">{error}</span>
       </div>
     </div>
   );

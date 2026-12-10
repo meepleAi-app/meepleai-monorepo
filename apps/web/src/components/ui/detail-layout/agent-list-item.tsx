@@ -84,9 +84,7 @@ export function AgentListItem({
 
       {/* Body */}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <h3 className="m-0 font-display text-[15px] font-semibold leading-tight text-foreground">
-          {name}
-        </h3>
+        <h3 className="m-0 text-[15px] font-semibold leading-tight text-foreground">{name}</h3>
 
         <p className="m-0 font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
           <span data-dynamic="number">{labels.invocationsLabel(invocationCount)}</span> ·{' '}

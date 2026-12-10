@@ -276,7 +276,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-quicksand, var(--font-sans));
+    font-family: var(--font-nunito, var(--font-sans));
   }
 }
 
@@ -589,7 +589,7 @@
   --color-entity-tool-text: hsl(var(--c-tool-text));       /* #2955: AA text-on-tint */
 
   /* Font family utilities */
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito), system-ui, sans-serif;
 
   /* Warm shadow utilities */
@@ -672,8 +672,8 @@
 
   --text-inverse: hsl(var(--primary-foreground));
 
-  --font-display: var(--font-quicksand, var(--font-sans));
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-display: var(--font-nunito, var(--font-sans));
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito, var(--font-sans));
   --font-size-xs: var(--text-xs);
   --font-size-sm: var(--text-sm);
@@ -765,8 +765,8 @@
 
   --text-inverse: hsl(var(--primary-foreground));
 
-  --font-display: var(--font-quicksand, var(--font-sans));
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-display: var(--font-nunito, var(--font-sans));
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito, var(--font-sans));
   --font-size-xs: var(--text-xs);
   --font-size-sm: var(--text-sm);

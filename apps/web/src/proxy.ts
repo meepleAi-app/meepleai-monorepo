@@ -348,10 +348,10 @@ function getSecurityHeaders(requestOrigin?: string) {
     'Content-Security-Policy': [
       "default-src 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval'", // Required for Next.js hydration
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", // Required for Tailwind CSS + Google Fonts
+      "style-src 'self' 'unsafe-inline'", // Required for Tailwind CSS (fonts are self-hosted, #4997/#5305)
       `img-src ${imgSrcParts.join(' ')}`, // data URIs + HTTPS, plus the #3498 E2E opt-in
-      "font-src 'self' data: https://fonts.gstatic.com", // Allow Google Fonts files
-      `connect-src ${connectSrcParts.join(' ')} https://fonts.googleapis.com https://fonts.gstatic.com`, // Allow API + Google Fonts
+      "font-src 'self' data:", // Self-hosted fonts (styles/fonts.css)
+      `connect-src ${connectSrcParts.join(' ')}`, // API
       "worker-src 'self' blob:", // Required for PDF.js web workers
       "frame-ancestors 'none'", // Prevent clickjacking
       "base-uri 'self'",

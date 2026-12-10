@@ -105,13 +105,14 @@
   --brand-fg: hsl(var(--c-game));
 
   /* ─── Typography ─── */
-  --f-display: 'Quicksand', system-ui, sans-serif;
+  /* #5305: un solo carattere, Nunito, anche per i titoli. */
+  --f-display: 'Nunito', system-ui, sans-serif;
   --f-body:    'Nunito', system-ui, sans-serif;
   /* Post DS-step 2a (2026-05-24): JetBrains Mono, self-hosted by
    * styles/fonts.css since #4997, exposes the `--font-jetbrains-mono` CSS
    * variable. Bridge it into the canonical `--f-mono` token to make the
-   * dependency explicit (mirrors `--font-quicksand` -> `--f-display` /
-   * `--font-nunito` -> `--f-body` pattern intent). Falls back to ui-monospace
+   * dependency explicit (mirrors the `--font-nunito` -> `--f-display` /
+   * `--f-body` pattern intent). Falls back to ui-monospace
    * if the variable is not set (e.g. in unit-test setups that do not load
    * fonts.css).
    */

@@ -282,6 +282,44 @@ public class GetGameSessionByIdQueryHandlerTests
             Times.Never);
     }
 
+    [Fact]
+    [Trait("Issue", "5315")]
+    public async Task Handle_PrivateGameSession_ReadsTheNameOfThePrivateGame()
+    {
+        // #5315: la sessione su un gioco privato non ha GameId; il nome viene dal gioco privato, non dal catalogo.
+        var privateGameId = Guid.NewGuid();
+        var session = new GameSession(
+            Guid.NewGuid(), gameId: null, [new SessionPlayer("Player 1", 1, "Red")], Owner, privateGameId: privateGameId);
+        _sessionRepositoryMock.Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        _gameCoreDataMock.Setup(p => p.GetCoreDataAsync(GameRef.Private(privateGameId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MakeCoreData("Il gioco di casa"));
+
+        var result = await _handler.Handle(new GetGameSessionByIdQuery(session.Id, Owner), TestContext.Current.CancellationToken);
+
+        result.Should().NotBeNull();
+        result!.GameId.Should().BeNull();
+        result.GameName.Should().Be("Il gioco di casa");
+        result.GameSlug.Should().Be("il-gioco-di-casa");
+    }
+
+    [Fact]
+    [Trait("Issue", "5315")]
+    public async Task Handle_SessionWhoseGameWasDeleted_HasNoNameAndAsksNoGame()
+    {
+        // #5315: entrambe le chiavi sono ON DELETE SET NULL. La riga di storico resta, senza gioco: si legge, senza nome.
+        var session = GameSession.Reconstitute(
+            Guid.NewGuid(), gameId: null, Owner, SessionStatus.Completed, DateTime.UtcNow.AddHours(-2), DateTime.UtcNow,
+            winnerName: null, notes: null, [new SessionPlayer("Player 1", 1, "Red")], privateGameId: null);
+        _sessionRepositoryMock.Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+
+        var result = await _handler.Handle(new GetGameSessionByIdQuery(session.Id, Owner), TestContext.Current.CancellationToken);
+
+        result.Should().NotBeNull();
+        result!.GameName.Should().BeNull();
+        _gameCoreDataMock.Verify(
+            p => p.GetCoreDataAsync(It.IsAny<GameRef>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private static GameSession CreateSession(Guid gameId) => CreateSession(gameId, Owner);
 
     private static GameSession CreateSession(Guid gameId, Guid? createdByUserId)

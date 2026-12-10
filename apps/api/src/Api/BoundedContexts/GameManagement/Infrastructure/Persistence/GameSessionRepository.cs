@@ -268,7 +268,8 @@ internal class GameSessionRepository : RepositoryBase, IGameSessionRepository
             completedAt: entity.CompletedAt,
             winnerName: entity.WinnerName,
             notes: entity.Notes,
-            players: players);
+            players: players,
+            privateGameId: entity.PrivateGameId);
     }
 
     /// <summary>
@@ -289,6 +290,7 @@ internal class GameSessionRepository : RepositoryBase, IGameSessionRepository
         {
             Id = domainEntity.Id,
             GameId = domainEntity.GameId,
+            PrivateGameId = domainEntity.PrivateGameId, // #5315
             CreatedByUserId = domainEntity.CreatedByUserId, // Issue #3070
             Status = domainEntity.Status.Value,
             StartedAt = domainEntity.StartedAt,

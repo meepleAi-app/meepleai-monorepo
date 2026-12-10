@@ -6210,6 +6210,10 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("phase_names_json");
 
+                    b.Property<Guid?>("PrivateGameId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("private_game_id");
+
                     b.Property<string>("ScoringConfigJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -6300,7 +6304,14 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_live_game_sessions_game_status")
                         .HasFilter("game_id IS NOT NULL");
 
-                    b.ToTable("live_game_sessions", (string)null);
+                    b.HasIndex("PrivateGameId", "Status")
+                        .HasDatabaseName("ix_live_game_sessions_private_game_status")
+                        .HasFilter("private_game_id IS NOT NULL");
+
+                    b.ToTable("live_game_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_live_game_sessions_single_game_source", "game_id IS NULL OR private_game_id IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.LiveRoundScoreEntity", b =>
@@ -7351,7 +7362,7 @@ namespace Api.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("GameId")
+                    b.Property<Guid?>("GameId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Notes")
@@ -7363,6 +7374,9 @@ namespace Api.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("[]");
+
+                    b.Property<Guid?>("PrivateGameId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");
@@ -7381,6 +7395,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("GameId")
                         .HasDatabaseName("IX_GameSessions_GameId");
 
+                    b.HasIndex("PrivateGameId")
+                        .HasDatabaseName("IX_GameSessions_PrivateGameId")
+                        .HasFilter("\"PrivateGameId\" IS NOT NULL");
+
                     b.HasIndex("StartedAt")
                         .HasDatabaseName("IX_GameSessions_StartedAt");
 
@@ -7390,7 +7408,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("Status", "StartedAt")
                         .HasDatabaseName("IX_GameSessions_Status_StartedAt");
 
-                    b.ToTable("GameSessions", (string)null);
+                    b.ToTable("GameSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GameSessions_SingleGameSource", "\"GameId\" IS NULL OR \"PrivateGameId\" IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameToolkit.AiToolkitSuggestionCacheEntity", b =>
@@ -17420,6 +17441,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("GameId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PrivateGameId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("Game");
@@ -17627,8 +17653,12 @@ namespace Api.Infrastructure.Migrations
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "Game")
                         .WithMany()
                         .HasForeignKey("GameId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PrivateGameId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CreatedByUser");
 

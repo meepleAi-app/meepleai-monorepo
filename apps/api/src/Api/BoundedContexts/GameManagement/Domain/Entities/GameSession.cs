@@ -12,7 +12,17 @@ namespace Api.BoundedContexts.GameManagement.Domain.Entities;
 /// </summary>
 internal sealed class GameSession : AggregateRoot<Guid>
 {
-    public Guid GameId { get; private set; }
+    /// <summary>
+    /// Il gioco del catalogo (<c>shared_games</c>). Nullo quando la sessione riguarda un gioco privato
+    /// (#5315): esattamente uno fra questo e <see cref="PrivateGameId"/>.
+    /// </summary>
+    public Guid? GameId { get; private set; }
+
+    /// <summary>
+    /// Il gioco privato (<c>private_games</c>) della sessione, #5315: le partite sui giochi privati
+    /// contano nella quota e nello storico come le altre. Esclusivo con <see cref="GameId"/>.
+    /// </summary>
+    public Guid? PrivateGameId { get; private set; }
 
     /// <summary>
     /// The user who created this session. Used for session quota enforcement.
@@ -45,17 +55,27 @@ internal sealed class GameSession : AggregateRoot<Guid>
     /// Creates a new game session in Setup status.
     /// </summary>
     /// <param name="id">Unique session identifier</param>
-    /// <param name="gameId">The game being played</param>
+    /// <param name="gameId">The catalog game being played; null when <paramref name="privateGameId"/> is set</param>
     /// <param name="players">Players participating in the session</param>
     /// <param name="createdByUserId">Optional user ID of the session creator (for quota enforcement)</param>
+    /// <param name="privateGameId">The private game being played (#5315); null when <paramref name="gameId"/> is set</param>
     public GameSession(
         Guid id,
-        Guid gameId,
+        Guid? gameId,
         IEnumerable<SessionPlayer> players,
-        Guid? createdByUserId = null) : base(id)
+        Guid? createdByUserId = null,
+        Guid? privateGameId = null) : base(id)
     {
-        if (gameId == Guid.Empty)
-            throw new ArgumentException("GameId cannot be empty", nameof(gameId));
+        // #5315: esattamente uno fra il gioco del catalogo e il gioco privato, come GameToolkit (#4972).
+        // Guid.Empty non è un gioco: vale come assente.
+        var hasGameId = gameId.HasValue && gameId.Value != Guid.Empty;
+        var hasPrivateGameId = privateGameId.HasValue && privateGameId.Value != Guid.Empty;
+
+        if (hasGameId && hasPrivateGameId)
+            throw new ArgumentException("GameId and PrivateGameId are mutually exclusive", nameof(privateGameId));
+
+        if (!hasGameId && !hasPrivateGameId)
+            throw new ArgumentException("GameId cannot be empty without a PrivateGameId", nameof(gameId));
 
         ArgumentNullException.ThrowIfNull(players);
         var playerList = players.ToList();
@@ -66,13 +86,14 @@ internal sealed class GameSession : AggregateRoot<Guid>
         if (playerList.Count > 100)
             throw new ArgumentException("Session cannot have more than 100 players", nameof(players));
 
-        GameId = gameId;
+        GameId = hasGameId ? gameId : null;
+        PrivateGameId = hasPrivateGameId ? privateGameId : null;
         CreatedByUserId = createdByUserId;
         Status = SessionStatus.Setup;
         StartedAt = DateTime.UtcNow;
         _players.AddRange(playerList);
 
-        AddDomainEvent(new GameSessionCreatedEvent(id, gameId, playerList.Count));
+        AddDomainEvent(new GameSessionCreatedEvent(id, GameId, playerList.Count));
     }
 
     /// <summary>
@@ -88,14 +109,15 @@ internal sealed class GameSession : AggregateRoot<Guid>
     /// </remarks>
     internal static GameSession Reconstitute(
         Guid id,
-        Guid gameId,
+        Guid? gameId,
         Guid? createdByUserId,
         SessionStatus status,
         DateTime startedAt,
         DateTime? completedAt,
         string? winnerName,
         string? notes,
-        IEnumerable<SessionPlayer> players)
+        IEnumerable<SessionPlayer> players,
+        Guid? privateGameId = null)
     {
         ArgumentNullException.ThrowIfNull(status);
         ArgumentNullException.ThrowIfNull(players);
@@ -104,6 +126,7 @@ internal sealed class GameSession : AggregateRoot<Guid>
         {
             Id = id,
             GameId = gameId,
+            PrivateGameId = privateGameId,
             CreatedByUserId = createdByUserId,
             Status = status,
             StartedAt = startedAt,

@@ -8,7 +8,15 @@ namespace Api.Infrastructure.Entities;
 public class GameSessionEntity
 {
     public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid GameId { get; set; }
+    /// <summary>
+    /// The catalog game (shared_games). Null for a session on a private game (#5315).
+    /// </summary>
+    public Guid? GameId { get; set; }
+
+    /// <summary>
+    /// The private game (private_games), mutually exclusive with <see cref="GameId"/> (#5315).
+    /// </summary>
+    public Guid? PrivateGameId { get; set; }
 
     /// <summary>
     /// The user who created this session. Used for session quota enforcement.
@@ -27,6 +35,6 @@ public class GameSessionEntity
     public string PlayersJson { get; set; } = "[]";
 
     // Navigation properties
-    public SharedGameEntity Game { get; set; } = null!;
+    public SharedGameEntity? Game { get; set; }
     public UserEntity? CreatedByUser { get; set; }
 }

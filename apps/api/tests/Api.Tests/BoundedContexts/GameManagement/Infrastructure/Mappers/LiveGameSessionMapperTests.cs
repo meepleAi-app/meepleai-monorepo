@@ -151,4 +151,24 @@ public class LiveGameSessionMapperTests
         var back = LiveGameSessionMapper.ToDomain(entity);
         back.CorrelatedGameSessionId.Should().BeNull();
     }
+
+    // ── PrivateGameId round-trips (#5315) ────────────────────────────────────
+
+    [Fact]
+    [Trait("Issue", "5315")]
+    public void Mapper_RoundTrips_PrivateGameId()
+    {
+        // #5315: la partita su un gioco privato non perde il gioco passando per la riga.
+        var privateGameId = Guid.NewGuid();
+        var domain = LiveGameSession.Create(
+            id: Guid.NewGuid(),
+            createdByUserId: Guid.NewGuid(),
+            gameName: "Il gioco di casa",
+            privateGameId: privateGameId);
+
+        var back = LiveGameSessionMapper.ToDomain(LiveGameSessionMapper.ToEntity(domain));
+
+        back.PrivateGameId.Should().Be(privateGameId);
+        back.GameId.Should().BeNull();
+    }
 }

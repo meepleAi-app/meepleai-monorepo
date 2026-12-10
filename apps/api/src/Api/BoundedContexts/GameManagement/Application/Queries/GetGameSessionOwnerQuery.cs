@@ -9,8 +9,10 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries;
 /// <param name="OwnerUserId">
 /// The user who created the session; <c>null</c> for a legacy session created without one.
 /// </param>
-/// <param name="GameId">The shared game the session is played on.</param>
-internal sealed record GameSessionOwnerDto(Guid? OwnerUserId, Guid GameId);
+/// <param name="GameId">
+/// The shared game the session is played on; <c>null</c> when it is played on a private game (#5315).
+/// </param>
+internal sealed record GameSessionOwnerDto(Guid? OwnerUserId, Guid? GameId);
 
 /// <summary>
 /// The owner and the game of a game session, or <c>null</c> when it does not exist (#4282).

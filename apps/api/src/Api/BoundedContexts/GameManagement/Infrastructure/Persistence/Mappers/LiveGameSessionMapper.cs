@@ -32,6 +32,7 @@ internal static class LiveGameSessionMapper
             Id = domain.Id,
             SessionCode = domain.SessionCode,
             GameId = domain.GameId,
+            PrivateGameId = domain.PrivateGameId,
             GameName = domain.GameName,
             ToolkitId = domain.ToolkitId,
             CreatedByUserId = domain.CreatedByUserId,
@@ -293,7 +294,8 @@ internal static class LiveGameSessionMapper
             disputes: disputes,
             diaryEntries: diaryEntries,
             setupChecklist: setupChecklist,
-            correlatedGameSessionId: entity.CorrelatedGameSessionId);
+            correlatedGameSessionId: entity.CorrelatedGameSessionId,
+            privateGameId: entity.PrivateGameId);
     }
 
     // ── Serialization helpers for types not directly deserializable by STJ ──

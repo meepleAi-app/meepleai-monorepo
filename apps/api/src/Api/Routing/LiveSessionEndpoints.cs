@@ -310,6 +310,26 @@ internal static class LiveSessionEndpoints
             .WithSummary("Get user's active sessions")
             .WithDescription("Retrieves all active (non-completed) sessions for the authenticated user.");
 
+        // #5315: la pagina del gioco e il foglio «Chi gioca?». Sono letture dell'utente, non di una partita: come
+        // /live-sessions/active, basta l'autenticazione, e ciascuna legge solo le partite del chiamante.
+        group.MapGet("/live-sessions/game-summary", HandleGetGamePlaySummary)
+            .RequireAuthenticatedUser()
+            .Produces<GamePlaySummaryDto>(200)
+            .Produces(401)
+            .Produces(404)  // a private game that is not the caller's (or does not exist)
+            .Produces(422)  // FluentValidation: neither gameId nor privateGameId, or both
+            .WithTags("LiveSessions")
+            .WithSummary("Get the caller's unfinished and last completed game on a game")
+            .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi») and the last completed one (date, duration, player names in seat order, winner if any) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts the sessions the caller created or sits in with their account. Issue #5315.");
+
+        group.MapGet("/live-sessions/recent-companions", HandleGetRecentCompanions)
+            .RequireAuthenticatedUser()
+            .Produces<IReadOnlyList<RecentCompanionDto>>(200)
+            .Produces(401)
+            .WithTags("LiveSessions")
+            .WithSummary("Get the people the caller played with recently")
+            .WithDescription("For the «Chi gioca?» sheet: the other players of the live sessions of the last 90 days the caller created or sat in, accounts grouped by userId and guests by normalized name, most recent first, at most 8. Issue #5315.");
+
         group.MapGet("/live-sessions/code/{code}", HandleGetSessionByCode)
             .RequireAuthenticatedUser()
             // #4912: same bucket as GET /game-sessions/code/{code} — a guessed code is a guessed code.
@@ -825,6 +845,35 @@ internal static class LiveSessionEndpoints
     {
         var userId = httpContext.User.GetUserId();
         var result = await mediator.Send(new GetUserActiveSessionsQuery(userId), cancellationToken).ConfigureAwait(false);
+        return Results.Ok(result);
+    }
+
+    /// <summary>
+    /// GET /api/v1/live-sessions/game-summary?gameId=|privateGameId= — #5315. 422 senza nessuno dei due o con
+    /// entrambi (validatore); 404 per il gioco privato di un altro utente.
+    /// </summary>
+    private static async Task<IResult> HandleGetGamePlaySummary(
+        [FromQuery] Guid? gameId,
+        [FromQuery] Guid? privateGameId,
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var userId = httpContext.User.GetUserId();
+        var result = await mediator
+            .Send(new GetGamePlaySummaryQuery(userId, gameId, privateGameId), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(result);
+    }
+
+    /// <summary>GET /api/v1/live-sessions/recent-companions — #5315.</summary>
+    private static async Task<IResult> HandleGetRecentCompanions(
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var userId = httpContext.User.GetUserId();
+        var result = await mediator.Send(new GetRecentCompanionsQuery(userId), cancellationToken).ConfigureAwait(false);
         return Results.Ok(result);
     }
 

@@ -1,0 +1,436 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Api.BoundedContexts.GameManagement.Domain.Enums;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
+using Api.Infrastructure;
+using Api.Infrastructure.Entities;
+using Api.Infrastructure.Entities.GameManagement;
+using Api.Infrastructure.Entities.UserLibrary;
+using Api.Tests.Constants;
+using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
+using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Api.Tests.Integration.GameManagement;
+
+/// <summary>
+/// La fixture di <see cref="GamePlaySummaryQueryTests"/>: host e database per classe. Ogni test semina il proprio
+/// chiamante, i propri giochi e le proprie partite, con id nuovi: il riepilogo è per utente e per gioco, quindi le
+/// righe degli altri test non lo toccano.
+/// </summary>
+public sealed class GamePlaySummaryHostFixture(SharedTestcontainersFixture shared)
+    : IntegrationHostFixture(shared, "game_play_summary");
+
+/// <summary>
+/// #5315 — <c>GET /api/v1/live-sessions/game-summary</c>: la partita in corso e l'ultima completata di un gioco
+/// (catalogo o privato) per la pagina del gioco, lette dalle partite live dove l'utente è il creatore o un
+/// giocatore seduto col suo account.
+/// </summary>
+/// <remarks>
+/// Integrazione e non unit: la query è una proiezione EF su Postgres (la partecipazione è un <c>EXISTS</c> sui
+/// giocatori, l'ordine di posto viene da <c>turn_order_json</c>), e il provider in memoria non la esercita. Le
+/// partite si seminano come righe, con date e stati esatti: passare dai comandi farebbe girare i gestori del
+/// completamento e non darebbe date controllabili.
+/// </remarks>
+[Collection("Integration-GroupC")]
+[Trait("Category", TestCategories.Integration)]
+[Trait("Dependency", "PostgreSQL")]
+[Trait("BoundedContext", "GameManagement")]
+[Trait("Issue", "5315")]
+public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHostFixture>
+{
+    private const string SummaryRoute = "/api/v1/live-sessions/game-summary";
+
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public GamePlaySummaryQueryTests(GamePlaySummaryHostFixture host)
+    {
+        _factory = host.Factory;
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact(DisplayName = "Ultima partita: quella del creatore o di un giocatore seduto, non quelle degli altri (#5315)")]
+    public async Task Summary_LastCompleted_IsTheLatestGameTheCallerCreatedOrSatIn()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var friendId = await SeedUserAsync();
+        var strangerId = await SeedUserAsync();
+        var gameId = await SeedSharedGameAsync();
+        var otherGameId = await SeedSharedGameAsync();
+
+        // Creata dal chiamante, tre giorni fa.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(3))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(3),
+            CompletedAt = DaysAgo(3).AddHours(1),
+            Seats = [new Seat(callerId, "Aaron"), new Seat(null, "Marta")],
+        });
+
+        // Creata da un amico, con il chiamante seduto col suo account: è l'ultima delle sue.
+        var started = DaysAgo(1);
+        var expectedId = await SeedLiveSessionAsync(new LiveSeed(friendId, LiveSessionStatus.Completed, started)
+        {
+            GameId = gameId,
+            StartedAt = started,
+            CompletedAt = started.AddMinutes(75),
+            Seats =
+            [
+                new Seat(friendId, "Giulia", Rank: 2, Role: PlayerRole.Host),
+                new Seat(callerId, "Aaron", Rank: 1),
+                new Seat(null, "Luca", Rank: 3),
+                new Seat(null, "Spettatore", Role: PlayerRole.Spectator),
+            ],
+        });
+
+        // Più recenti, ma il chiamante non c'era: una senza di lui, una da cui era stato tolto.
+        await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.Completed, HoursAgo(3))
+        {
+            GameId = gameId,
+            StartedAt = HoursAgo(3),
+            CompletedAt = HoursAgo(2),
+            Seats = [new Seat(strangerId, "Sara")],
+        });
+        await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.Completed, HoursAgo(2))
+        {
+            GameId = gameId,
+            StartedAt = HoursAgo(2),
+            CompletedAt = HoursAgo(1),
+            Seats = [new Seat(strangerId, "Sara"), new Seat(callerId, "Aaron", IsActive: false)],
+        });
+
+        // Più recente ancora, del chiamante, ma su un altro gioco.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, HoursAgo(1))
+        {
+            GameId = otherGameId,
+            StartedAt = HoursAgo(1),
+            CompletedAt = HoursAgo(0),
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.Active.Should().BeNull("nessuna partita di questo gioco è in corso");
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Id.Should().Be(expectedId);
+        summary.LastCompleted.CompletedAt.Should().BeCloseTo(started.AddMinutes(75), TimeSpan.FromSeconds(1));
+        summary.LastCompleted.DurationMinutes.Should().Be(75);
+        summary.LastCompleted.PlayerNames.Should().Equal(
+            ["Giulia", "Aaron", "Luca"],
+            "i nomi vengono in ordine di posto, e chi guardava non giocava");
+        summary.LastCompleted.WinnerName.Should().Be("Aaron", "il solo giocatore al primo posto");
+    }
+
+    [Fact(DisplayName = "Partita in corso: la più recente fra quelle del chiamante, non quelle degli altri (#5315)")]
+    public async Task Summary_Active_IsTheMostRecentUnfinishedGameOfTheCaller()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var friendId = await SeedUserAsync();
+        var strangerId = await SeedUserAsync();
+        var gameId = await SeedSharedGameAsync();
+
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Paused, DaysAgo(2))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(2),
+            UpdatedAt = DaysAgo(2).AddHours(1),
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        var startedAt = HoursAgo(1);
+        var expectedId = await SeedLiveSessionAsync(new LiveSeed(friendId, LiveSessionStatus.InProgress, startedAt)
+        {
+            GameId = gameId,
+            StartedAt = startedAt,
+            UpdatedAt = startedAt.AddMinutes(20),
+            Seats = [new Seat(friendId, "Giulia", Role: PlayerRole.Host), new Seat(callerId, "Aaron")],
+        });
+        // Più recente, ma non del chiamante.
+        await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.InProgress, HoursAgo(0))
+        {
+            GameId = gameId,
+            StartedAt = HoursAgo(0),
+            Seats = [new Seat(strangerId, "Sara")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.Active.Should().NotBeNull();
+        summary.Active!.Id.Should().Be(expectedId, "«Riprendi» porta alla partita del chiamante toccata per ultima");
+        summary.Active.Status.Should().Be("InProgress");
+        summary.Active.StartedAt.Should().NotBeNull();
+        summary.Active.StartedAt!.Value.Should().BeCloseTo(startedAt, TimeSpan.FromSeconds(1));
+        summary.LastCompleted.Should().BeNull("nessuna partita di questo gioco è completata");
+    }
+
+    [Theory(DisplayName = "Partita in corso: ogni stato non completato conta (#5315)")]
+    [InlineData(LiveSessionStatus.Created)]
+    [InlineData(LiveSessionStatus.Setup)]
+    [InlineData(LiveSessionStatus.InProgress)]
+    [InlineData(LiveSessionStatus.Paused)]
+    public async Task Summary_Active_CoversEveryUnfinishedStatus(LiveSessionStatus status)
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var gameId = await SeedSharedGameAsync();
+        var liveId = await SeedLiveSessionAsync(new LiveSeed(callerId, status, HoursAgo(1))
+        {
+            GameId = gameId,
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.Active.Should().NotBeNull();
+        summary.Active!.Id.Should().Be(liveId);
+        summary.Active.Status.Should().Be(status.ToString());
+    }
+
+    [Fact(DisplayName = "Gioco privato del chiamante: le sue partite, e un pari merito non ha vincitore (#5315)")]
+    public async Task Summary_PrivateGameOfTheCaller_ReadsItsGames()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var privateGameId = await SeedPrivateGameAsync(callerId);
+        var catalogGameId = await SeedSharedGameAsync();
+
+        var started = DaysAgo(1);
+        var expectedId = await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, started)
+        {
+            PrivateGameId = privateGameId,
+            StartedAt = started,
+            CompletedAt = started.AddMinutes(40),
+            Seats = [new Seat(callerId, "Aaron", Rank: 1), new Seat(null, "Marta", Rank: 1)],
+        });
+        // Più recente, ma su un gioco del catalogo.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, HoursAgo(2))
+        {
+            GameId = catalogGameId,
+            StartedAt = HoursAgo(2),
+            CompletedAt = HoursAgo(1),
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"privateGameId={privateGameId}");
+
+        summary.Active.Should().BeNull();
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Id.Should().Be(expectedId);
+        summary.LastCompleted.DurationMinutes.Should().Be(40);
+        summary.LastCompleted.PlayerNames.Should().Equal("Aaron", "Marta");
+        summary.LastCompleted.WinnerName.Should().BeNull("due giocatori al primo posto: nessun vincitore solo");
+    }
+
+    [Fact(DisplayName = "Gioco privato di un altro utente: 404, anche se il chiamante ci ha giocato (#5315)")]
+    public async Task Summary_PrivateGameOfAnotherUser_Returns404()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var ownerId = await SeedUserAsync();
+        var someoneElsesGameId = await SeedPrivateGameAsync(ownerId);
+        await SeedLiveSessionAsync(new LiveSeed(ownerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            PrivateGameId = someoneElsesGameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddHours(1),
+            Seats = [new Seat(ownerId, "Giulia", Role: PlayerRole.Host), new Seat(callerId, "Aaron")],
+        });
+
+        var response = await GetAsync(token, $"privateGameId={someoneElsesGameId}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound,
+            "il gioco privato altrui risponde come uno che non esiste: la pagina del gioco privato è del suo padrone");
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        body.GetProperty("error").GetString().Should().Be("not_found");
+    }
+
+    [Theory(DisplayName = "Senza gioco, o con un gioco del catalogo e uno privato insieme: richiesta rifiutata (#5315)")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Summary_WithoutAGame_OrWithBoth_IsRefused(bool both)
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var queryString = both
+            ? $"gameId={await SeedSharedGameAsync()}&privateGameId={await SeedPrivateGameAsync(callerId)}"
+            : string.Empty;
+
+        var response = await GetAsync(token, queryString);
+
+        // 422, non 400: in questo codice un rifiuto del validatore (FluentValidation) risponde 422
+        // (ApiExceptionHandlerMiddleware, #1449), come per POST /live-sessions (A2).
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact(DisplayName = "Gioco mai giocato: nessuna partita in corso e nessuna ultima partita (#5315)")]
+    public async Task Summary_GameNeverPlayed_IsEmpty()
+    {
+        var (_, token) = await CreateCallerAsync();
+        var gameId = await SeedSharedGameAsync();
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.Active.Should().BeNull();
+        summary.LastCompleted.Should().BeNull();
+    }
+
+    // ── Contratto HTTP (letto come lo leggerà il frontend) ─────────────────────────
+
+    private sealed record SummaryBody(ActiveBody? Active, CompletedBody? LastCompleted);
+
+    private sealed record ActiveBody(Guid Id, string Status, DateTime? StartedAt);
+
+    private sealed record CompletedBody(
+        Guid Id, DateTime CompletedAt, int? DurationMinutes, List<string> PlayerNames, string? WinnerName);
+
+    // ── Semina ────────────────────────────────────────────────────────────────
+
+    private sealed record Seat(
+        Guid? UserId, string Name, int Rank = 0, bool IsActive = true, PlayerRole Role = PlayerRole.Player);
+
+    private sealed record LiveSeed(Guid CreatedBy, LiveSessionStatus Status, DateTime CreatedAt)
+    {
+        public Guid? GameId { get; init; }
+        public Guid? PrivateGameId { get; init; }
+        public DateTime? StartedAt { get; init; }
+        public DateTime? CompletedAt { get; init; }
+        public DateTime? UpdatedAt { get; init; }
+        public IReadOnlyList<Seat> Seats { get; init; } = [];
+    }
+
+    /// <summary>
+    /// Una partita come riga, con i giocatori. L'ordine di posto è <c>turn_order_json</c> (l'ordine dei posti
+    /// passati); i giocatori si inseriscono al contrario e con lo stesso <c>joined_at</c>, come nell'avvio atomico
+    /// in cui siedono tutti nello stesso istante: né l'ordine fisico delle righe né l'ora d'ingresso danno quello
+    /// giusto.
+    /// </summary>
+    private async Task<Guid> SeedLiveSessionAsync(LiveSeed seed)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var liveId = Guid.NewGuid();
+        var players = seed.Seats.Select((seat, index) => new SessionPlayerEntity
+        {
+            Id = Guid.NewGuid(),
+            LiveGameSessionId = liveId,
+            UserId = seat.UserId,
+            DisplayName = seat.Name,
+            Color = ((PlayerColor)index).ToString(),
+            Role = seat.Role.ToString(),
+            CurrentRank = seat.Rank,
+            JoinedAt = seed.CreatedAt,
+            IsActive = seat.IsActive,
+        }).ToList();
+
+        var live = new LiveGameSessionEntity
+        {
+            Id = liveId,
+            SessionCode = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant(),
+            GameId = seed.GameId,
+            PrivateGameId = seed.PrivateGameId,
+            GameName = "Partita di prova",
+            CreatedByUserId = seed.CreatedBy,
+            Status = (int)seed.Status,
+            CreatedAt = seed.CreatedAt,
+            StartedAt = seed.StartedAt,
+            CompletedAt = seed.CompletedAt,
+            UpdatedAt = seed.UpdatedAt ?? seed.CompletedAt ?? seed.StartedAt ?? seed.CreatedAt,
+            ScoringConfigJson = """{"enabledDimensions":["points"],"dimensionUnits":{"points":"pts"}}""",
+            TurnOrderJson = JsonSerializer.Serialize(players.Select(p => p.Id)),
+        };
+        foreach (var player in Enumerable.Reverse(players))
+            live.Players.Add(player);
+
+        db.LiveGameSessions.Add(live);
+        await db.SaveChangesAsync(Ct);
+        return liveId;
+    }
+
+    private static DateTime DaysAgo(int days) => Now().AddDays(-days);
+
+    private static DateTime HoursAgo(int hours) => Now().AddHours(-hours);
+
+    /// <summary>Al secondo: Postgres tiene i microsecondi, e le date seminate si confrontano con quelle lette.</summary>
+    private static DateTime Now()
+    {
+        var now = DateTime.UtcNow;
+        return new DateTime(now.Ticks - (now.Ticks % TimeSpan.TicksPerSecond), DateTimeKind.Utc);
+    }
+
+    // ── Helper ───────────────────────────────────────────────────────────────
+
+    private async Task<SummaryBody> GetSummaryOkAsync(string token, string queryString)
+    {
+        var response = await GetAsync(token, queryString);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var summary = await response.Content.ReadFromJsonAsync<SummaryBody>(Ct);
+        summary.Should().NotBeNull();
+        return summary!;
+    }
+
+    private async Task<HttpResponseMessage> GetAsync(string token, string queryString)
+    {
+        var client = _factory.CreateClient();
+        var uri = string.IsNullOrEmpty(queryString) ? SummaryRoute : $"{SummaryRoute}?{queryString}";
+        var request = TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, uri, token);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private async Task<(Guid UserId, string Token)> CreateCallerAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        return await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+    }
+
+    private async Task<Guid> SeedUserAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var userId = Guid.NewGuid();
+        db.Users.Add(new UserEntity
+        {
+            Id = userId,
+            Email = $"game-play-summary-{userId:N}@test.local",
+            DisplayName = "Game Play Summary Test User",
+            PasswordHash = "not-a-real-hash",
+            Role = "user",
+            Tier = "free",
+            Status = "Active",
+            EmailVerified = true,
+            CreatedAt = DateTime.UtcNow,
+        });
+
+        await db.SaveChangesAsync(Ct);
+        return userId;
+    }
+
+    private async Task<Guid> SeedPrivateGameAsync(Guid ownerId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var privateGameId = Guid.NewGuid();
+        db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = privateGameId,
+            OwnerId = ownerId,
+            Title = "Il gioco di casa",
+            MinPlayers = 1,
+            MaxPlayers = 6,
+            Source = PrivateGameSource.Manual,
+        });
+
+        await db.SaveChangesAsync(Ct);
+        return privateGameId;
+    }
+
+    private async Task<Guid> SeedSharedGameAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        return await TestSessionHelper.SeedSharedGameAsync(db, $"Game Play Summary {Guid.NewGuid():N}");
+    }
+}

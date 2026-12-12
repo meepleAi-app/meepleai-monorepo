@@ -9,7 +9,12 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetUserGameKbSta
 /// and lifetime/last-7-days cost aggregates to power the KB Hub presentational components
 /// that #1481 (PR #1528) wired only partially.
 /// </summary>
-internal sealed record GetUserGameKbStatusQuery(Guid GameId)
+/// <param name="GameId">The catalog game. A private game's id reveals nothing: the route checks no ownership (#4244).</param>
+/// <param name="UserId">
+/// Who asks (#5288): the KB is the PDFs the answers read for them — the public ones and theirs (#5281, ADR-101) — as for
+/// the session gate (<c>GetKbReadinessQuery</c>), so the badge cannot say "KB available" when the session would refuse.
+/// </param>
+internal sealed record GetUserGameKbStatusQuery(Guid GameId, Guid UserId)
     : IQuery<UserGameKbStatusDto>;
 
 /// <summary>

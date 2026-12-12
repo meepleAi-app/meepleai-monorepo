@@ -189,13 +189,14 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
                 IndexedDocumentCount: indexedDocumentCount,
                 ReadinessErrorCode: readiness.ErrorCode);
         }
-#pragma warning disable CA1031
-        catch (Exception ex)
+        // #5315: a fault is not a denial. It used to return null here, which the routes answer 404 like a denial, and the
+        // game page reads that 404 as «declare that you own the game». It is logged here with the game and leaves: the
+        // global middleware answers 500. A cancelled request stays a cancellation, and is not logged as an error.
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Error retrieving knowledge base status for game {GameId}", query.GameId);
-            return null;
+            throw;
         }
-#pragma warning restore CA1031
     }
 
     /// <summary>

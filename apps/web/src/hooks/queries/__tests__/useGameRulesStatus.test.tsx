@@ -4,9 +4,9 @@
  * useGameRulesStatus — lo stato delle regole di un gioco per la pagina del gioco (#5315).
  *
  * Quattro stati, letti da `GET /knowledge-base/{id}/status` con la regola del pannello della chat (`kbPanelStatus`,
- * #5280): contano `indexedDocumentCount` e `readinessErrorCode`, non lo stato dell'ultimo PDF. Il 404 è `locked`: il
- * rifiuto dell'accesso (possesso non dichiarato), e oggi anche un guasto che il server cattura su quella lettura, che
- * risponde con lo stesso 404. Il caricamento e gli altri guasti non sono stati delle regole.
+ * #5280): contano `indexedDocumentCount` e `readinessErrorCode`, non lo stato dell'ultimo PDF. Il 404 è `locked`, e
+ * solo il rifiuto dell'accesso (possesso non dichiarato) lo dà: un guasto del server è un 500 (#5315). Il caricamento e i
+ * guasti non sono stati delle regole.
  */
 
 import { type ReactNode } from 'react';
@@ -15,7 +15,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { NotFoundError } from '@/lib/api/core/errors';
+import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 import type { KnowledgeBaseStatus } from '@/lib/api/schemas/knowledge-base.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
 
@@ -42,6 +42,14 @@ function kbStatus(overrides: Partial<KnowledgeBaseStatus>): KnowledgeBaseStatus 
 function notFound(): NotFoundError {
   return new NotFoundError({
     message: 'HTTP 404',
+    endpoint: `/api/v1/knowledge-base/${GAME_ID}/status`,
+  });
+}
+
+/** What the client throws on the 500 the global middleware answers for a fault of the handler (#5315). */
+function serverFault(): ServerError {
+  return new ServerError({
+    message: 'Internal server error',
     endpoint: `/api/v1/knowledge-base/${GAME_ID}/status`,
   });
 }
@@ -185,14 +193,15 @@ describe('useGameRulesStatus — ciò che non è uno stato delle regole (#5315)'
     expect(result.current.isError).toBe(false);
   });
 
-  it('a failure that is not a 404 is asked once more, then is an error, not «missing»', async () => {
+  it('#5315: a fault of the server (500) is asked once more, then is an error, neither «locked» nor «missing»', async () => {
     const status = await getEmbeddingStatus();
-    status.mockRejectedValue(new Error('HTTP 500'));
+    status.mockRejectedValue(serverFault());
 
     const { result } = renderRules();
 
     expect(result.current.isError).toBe(false);
     await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 3000 });
+    // Not «locked»: a passing fault must not tell someone who declared the ownership to declare it.
     expect(result.current.status).toBeUndefined();
     expect(result.current.isLoading).toBe(false);
     // The first read and one retry: a fault that passes does not show the band in error.
@@ -206,7 +215,7 @@ describe('useGameRulesStatus — ciò che non è uno stato delle regole (#5315)'
       .mockResolvedValueOnce(
         kbStatus({ status: 'Embedding', readinessErrorCode: 'DOCUMENT_PROCESSING' })
       )
-      .mockRejectedValue(new Error('HTTP 500'));
+      .mockRejectedValue(serverFault());
 
     const { result } = renderRules();
 

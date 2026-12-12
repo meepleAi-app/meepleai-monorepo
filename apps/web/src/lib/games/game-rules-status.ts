@@ -6,8 +6,8 @@
  * - `processing`: un PDF che le risposte leggeranno è ancora in lavorazione → l'avviso «Le regole sono in preparazione».
  * - `missing`: nessun PDF con un indice, o tutti falliti → il caricamento del PDF.
  * - `locked`: il server non fa leggere le regole a chi non ha dichiarato di possedere il gioco (RAG, regola 3) → la
- *   dichiarazione di possesso. Oggi lo stesso 404 arriva anche da un guasto che il server cattura su quella lettura:
- *   vedi `useGameRulesStatus`.
+ *   dichiarazione di possesso. È il 404 della lettura, e solo il rifiuto dell'accesso lo dà: un guasto del server è un
+ *   500, che non è nessuno dei quattro stati (`useGameRulesStatus`).
  *
  * Lo legge `useGameRulesStatus`, dalla risposta di `GET /api/v1/knowledge-base/{id}/status` come la interpreta il
  * pannello della chat (`kbPanelStatus`, #5280).

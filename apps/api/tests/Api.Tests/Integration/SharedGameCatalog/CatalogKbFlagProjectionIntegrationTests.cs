@@ -111,6 +111,8 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
 
         (await FlagOfAsync(game)).Should().BeFalse();
+        // #5288: the KB counts of the catalog read the same rule, and under a flag that stays down they were 0 and are 0:
+        // a user's private upload changes nothing the catalog shows, so nothing is evicted.
         _caches.VerifyNoOtherCalls();
     }
 
@@ -237,17 +239,23 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
 
         (await FlagOfAsync(game)).Should().BeTrue();
+        // The flag stays up, the caches go: the KB counts they show read the same rule and may have changed (#5288).
+        _caches.Verify(c => c.EvictDetailAndListAsync(game, It.IsAny<CancellationToken>()), Times.Once);
         _caches.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task AFlagThatAlreadyMatches_IsNotWritten_AndNothingIsEvicted()
+    [Trait("Issue", "5288")]
+    public async Task AFlagThatStaysUp_IsNotWritten_ButTheCachesAreEvicted()
     {
+        // #5288: every KbsCount of the catalog is this rule, so a change that keeps the flag up can still change the count
+        // the list and the detail show (a second public PDF, one of two made private): they go.
         var game = await AddGameAsync(hasKb: true);
         await AddPdfAsync(game, isPublic: true);
 
         (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
 
+        _caches.Verify(c => c.EvictDetailAndListAsync(game, It.IsAny<CancellationToken>()), Times.Once);
         _caches.VerifyNoOtherCalls();
     }
 

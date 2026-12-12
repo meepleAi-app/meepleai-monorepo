@@ -13,8 +13,8 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.EventHandlers;
 /// #5280: the handler set the flag to <c>true</c> for any indexed document and never back, so a user's private upload
 /// on a catalog game made it «AI ready» for everyone. It now recomputes the flag from its source, in both directions,
 /// through <see cref="ICatalogKbFlagProjection"/>, which also evicts the catalog caches that carry the flag (list,
-/// rails, detail — ADR-062) when it changed. Idempotent: an event that changes nothing writes nothing and evicts
-/// nothing.
+/// rails, detail — ADR-062) when it changed, or when it stays up: the KB counts those caches show read the same rule
+/// (#5288). Idempotent: an event that changes nothing writes nothing, and on a game with no public KB evicts nothing.
 /// </remarks>
 internal sealed class VectorDocumentIndexedForKbFlagHandler
     : INotificationHandler<VectorDocumentIndexedEvent>

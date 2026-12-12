@@ -20,15 +20,19 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Services;
 /// the events arrive does not matter: the last statement reads the last committed source.
 /// </para>
 /// <para>
-/// A change evicts the catalog caches that carry the flag — the list (<c>search-games</c>), the rails and the game's
-/// detail — through <see cref="ISharedGameCacheInvalidator"/>, best effort: the flag is already written.
+/// A recompute evicts the catalog caches that carry the flag — the list (<c>search-games</c>), the rails and the game's
+/// detail — through <see cref="ISharedGameCacheInvalidator"/>, best effort: the flag is already written. Not only when
+/// the flag flips: each <c>KbsCount</c> of the catalog reads the same rule (#5288), so a change under a flag that stays
+/// up can still change the count those caches show. Under a flag that stays down the count was 0 and is 0, and nothing
+/// is evicted: a user's private upload changes nothing the catalog shows.
 /// </para>
 /// </remarks>
 internal interface ICatalogKbFlagProjection
 {
     /// <summary>
     /// Recomputes one game's flag from the source in a single UPDATE, in both directions, and evicts the catalog caches
-    /// when it changed.
+    /// when it changed or stays up: the KB counts they show read the same rule, and can change while the flag stays up
+    /// (#5288).
     /// </summary>
     /// <returns>The new value when it changed; <c>null</c> when it did not, or the game does not exist.</returns>
     Task<bool?> RecomputeAsync(Guid sharedGameId, CancellationToken cancellationToken);
@@ -86,23 +90,34 @@ internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
                 setters => setters.SetProperty(g => g.HasKnowledgeBase, g => pdfs.Any(p => p.SharedGameId == g.Id)),
                 cancellationToken)
             .ConfigureAwait(false);
-        if (changed == 0)
+        if (changed > 0)
         {
-            return null;
+            // The flag is written: the eviction comes first and does not depend on the caller (same reason as
+            // SharedGameCacheInvalidator), so a read that fails below does not leave the caches with the old value
+            // (review of #5280).
+            await _caches.EvictDetailAndListAsync(sharedGameId, CancellationToken.None).ConfigureAwait(false);
+            return await FlagOfAsync(sharedGameId).ConfigureAwait(false);
         }
 
-        // The flag is written: the eviction comes first and does not depend on the caller (same reason as
-        // SharedGameCacheInvalidator). A recompute that finds the flag already right later evicts nothing, so a read
-        // that failed here must not leave the caches with the old value (review of #5280).
-        await _caches.EvictDetailAndListAsync(sharedGameId, CancellationToken.None).ConfigureAwait(false);
+        // #5288: every KbsCount of the catalog is this rule, so a change under a flag that stays up can still change the
+        // count the list and the detail show (a second public PDF, one of two made private or taken out of the search):
+        // they go. Under a flag that stays down (or a game that does not exist) the count was 0 and is 0: a user's
+        // private upload, indexed on a catalog game, evicts nothing.
+        if (await FlagOfAsync(sharedGameId).ConfigureAwait(false) == true)
+        {
+            await _caches.EvictDetailAndListAsync(sharedGameId, CancellationToken.None).ConfigureAwait(false);
+        }
 
-        return await _db.SharedGames
+        return null;
+    }
+
+    // The flag as written; null when the game does not exist. Not tied to the caller: the source is already written.
+    private Task<bool?> FlagOfAsync(Guid sharedGameId) =>
+        _db.SharedGames
             .AsNoTracking()
             .Where(g => g.Id == sharedGameId)
             .Select(g => (bool?)g.HasKnowledgeBase)
-            .FirstOrDefaultAsync(CancellationToken.None)
-            .ConfigureAwait(false);
-    }
+            .FirstOrDefaultAsync(CancellationToken.None);
 
     public async Task<CatalogKbFlagReconciliation> ReconcileAsync(int maxGamesPerDirection, CancellationToken cancellationToken)
     {
@@ -164,15 +179,10 @@ internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
     }
 
     /// <summary>
-    /// The PDFs that give their catalog game a KB: public (<see cref="PdfVisibility"/>, the flag is everyone's), of a
-    /// catalog game and not tied to a private one (#5290), with a searchable index.
+    /// The PDFs that give their catalog game a KB (<see cref="KbIndex.PublicCatalogPdfs"/>, the rule the catalog's
+    /// <c>KbsCount</c> also reads).
     /// </summary>
     /// <param name="indexedBefore">When set, only an index that was already searchable at that time counts.</param>
-    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs(DateTime? indexedBefore = null)
-    {
-        var indexed = indexedBefore is { } cutoff ? KbIndex.IndexedPdfIds(_db, cutoff) : KbIndex.IndexedPdfIds(_db);
-        return _db.PdfDocuments
-            .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
-            .Where(p => p.SharedGameId != null && p.PrivateGameId == null && indexed.Contains(p.Id));
-    }
+    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs(DateTime? indexedBefore = null) =>
+        KbIndex.PublicCatalogPdfs(_db, indexedBefore);
 }

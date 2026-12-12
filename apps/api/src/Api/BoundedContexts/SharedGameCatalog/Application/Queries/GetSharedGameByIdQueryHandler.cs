@@ -5,6 +5,7 @@ using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Observability;
 using Api.Services;
 using Api.Services.Pdf;
@@ -121,7 +122,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         try
         {
-            var cacheKey = $"shared-game:{query.GameId}";
+            // v2 = #5288: the details cached before it hold the old KbsCount and KB previews, another user's upload
+            // included. The tag stays as it was, so every eviction still finds the entry.
+            var cacheKey = $"shared-game:v2:{query.GameId}";
             var cacheTag = $"shared-game:{query.GameId}";
 
             // Try cache first (see DetailCacheL1Expiration / DetailCacheL2Expiration).
@@ -241,6 +244,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
         var ctxToolkits = _context.Toolkits;
         var ctxAgents = _context.AgentDefinitions;
         var ctxVectors = _context.VectorDocuments;
+        // #5288: the game's KBs are the PDFs that answer everyone, the rule of the has_knowledge_base flag
+        // (KbIndex.PublicCatalogPdfs). The detail is anonymous and one cache entry serves every viewer.
+        var publicKbPdfs = KbIndex.PublicCatalogPdfs(_context);
         var ctxUsers = _context.Users;
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
 
@@ -318,10 +324,10 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                 MeepleAiMetrics.SharedGameDetailBoundedContexts.Agent);
         }
 
-        // Top-N KB previews — VectorDocument has direct SharedGameId FK (Issue #5185
-        // history). Filter to fully-indexed only (status == "completed" AND
-        // IndexedAt.HasValue). Language sourced from PdfDocument nav prop (the only
-        // place ISO-639-1 lives — VectorDocumentEntity has no own Language column).
+        // Top-N KB previews (#5288): the indexes of the PDFs KbsCount counts, so the tab lists what it counts, up to
+        // MaxKbPreviews, and nobody's private upload. IndexedAt.HasValue keeps the DTO's non-null date: every writer that
+        // completes an index sets it, and an undated one would be counted and not listed. Language sourced from
+        // PdfDocument nav prop (the only place ISO-639-1 lives — VectorDocumentEntity has no own Language column).
         // Issue #614: per-fan-out duration histogram for cross-BC attribution.
         var kbStart = Stopwatch.GetTimestamp();
         List<PublishedKbPreviewDto> kbPreviews;
@@ -330,8 +336,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
             kbPreviews = await ctxVectors
                 .AsNoTracking()
                 .Where(vd =>
-                    vd.SharedGameId == gameId &&
-                    vd.IndexingStatus == "completed" &&
+                    publicKbPdfs.Any(p => p.Id == vd.PdfDocumentId && p.SharedGameId == gameId) &&
                     vd.IndexedAt.HasValue)
                 .OrderByDescending(vd => vd.IndexedAt)
                 .Take(MaxKbPreviews)
@@ -371,9 +376,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                         game.Id == EF.Property<Guid?>(a, "_gameId") &&
                         game.Id == g.Id &&
                         game.Status == ApprovedStatus)),
-                KbsCount = ctxVectors.Count(vd =>
-                    vd.SharedGameId == g.Id &&
-                    vd.IndexingStatus == "completed"),
+                KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
                 // ContributorsCount: same A.3a approximation (distinct Toolkit.OwnerUserId)
                 // — AgentDefinition / VectorDocument lack a CreatedBy column. Tracked
                 // limitation; full DISTINCT(UserId) over Toolkits ∪ Agents ∪ KBs needs
@@ -407,9 +410,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                             game.Id == EF.Property<Guid?>(a, "_gameId") &&
                             game.Id == g.Id &&
                             game.Status == ApprovedStatus)) +
-                    ctxVectors.Count(vd =>
-                        vd.SharedGameId == g.Id &&
-                        vd.IndexedAt >= newCutoff)
+                    publicKbPdfs.Count(p =>
+                        p.SharedGameId == g.Id &&
+                        ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff))
             })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);

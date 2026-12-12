@@ -4,6 +4,7 @@ using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.Services;
 using Api.Services.Pdf;
@@ -224,6 +225,10 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         var ctxToolkits = _context.Toolkits;
         var ctxAgents = _context.AgentDefinitions;
         var ctxVectors = _context.VectorDocuments;
+        // #5288: the KBs a catalog card counts are the PDFs that give the game a KB for everyone — the rule of the
+        // has_knowledge_base flag (KbIndex.PublicCatalogPdfs). The list is anonymous and one cached page serves every
+        // viewer: it cannot count a user's private upload, nor an index the search does not read.
+        var publicKbPdfs = KbIndex.PublicCatalogPdfs(_context);
         var topRatedThreshold = _topRatedThreshold;
         // Rolling window cutoff for NewThisWeekCount / IsNew. Computed once per
         // query so EF Core parameterizes a single timestamp constant rather than
@@ -294,9 +299,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                     ctxVectors.Count(vd =>
-                        vd.SharedGameId == g.Id &&
-                        vd.IndexedAt >= newCutoff)
+                     publicKbPdfs.Count(p =>
+                        p.SharedGameId == g.Id &&
+                        ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff))
                     ) >= IsNewMinThreshold);
             }
             else
@@ -310,9 +315,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                     ctxVectors.Count(vd =>
-                        vd.SharedGameId == g.Id &&
-                        vd.IndexedAt >= newCutoff)
+                     publicKbPdfs.Count(p =>
+                        p.SharedGameId == g.Id &&
+                        ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff))
                     ) < IsNewMinThreshold);
             }
         }
@@ -344,12 +349,12 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             AgentsCount = ctxAgents.Count(a =>
                 EF.Property<Guid?>(a, "_gameId") != null &&
                 EF.Property<Guid?>(a, "_gameId") == g.Id),
-            // KbsCount: VectorDocuments have a direct SharedGameId FK (Issue #5185 history),
-            // no join through GameEntity is required.
-            KbsCount = ctxVectors.Count(vd => vd.SharedGameId == g.Id),
+            // KbsCount (#5288): the game's PDFs that answer everyone, one per index
+            // (vector_documents.pdf_document_id is unique). Keyed on the PDF's game, as the flag.
+            KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
             // NewThisWeekCount: sum of (non-default toolkits + agents + KBs) created in the
             // last `_newWindowDays` days for any approved Game of this SharedGame
-            // (KBs use direct SharedGameId; entity timestamps: Toolkit.CreatedAt,
+            // (KBs: the PDFs of KbsCount whose index is new, #5288; entity timestamps: Toolkit.CreatedAt,
             // AgentDefinition.CreatedAt, VectorDocument.IndexedAt). Spec §6.3.
             NewThisWeekCount =
                 ctxToolkits.Count(t =>
@@ -360,9 +365,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
                     EF.Property<Guid?>(a, "_gameId") != null &&
                     a.CreatedAt >= newCutoff &&
                     EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                ctxVectors.Count(vd =>
-                    vd.SharedGameId == g.Id &&
-                    vd.IndexedAt >= newCutoff),
+                publicKbPdfs.Count(p =>
+                    p.SharedGameId == g.Id &&
+                    ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff)),
             // ContributorsCount: distinct authors who contributed to this SharedGame.
             // Spec §6.4 envisions DISTINCT(UserId) over Toolkits ∪ Agents ∪ KBs but only
             // Toolkit.OwnerUserId is exposed on the domain model right now (AgentDefinition
@@ -558,7 +563,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         //        per-game translation lists alongside the existing aggregates.
         //   v6 = #4267 title matches first under the default sort — same shape, but the
         //        pages cached for a search text hold the old order.
-        var keyComponents = $"v6|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
+        //   v7 = #5288 KbsCount and the KB term of NewThisWeekCount count the PDFs that answer
+        //        everyone — same shape, but the cached pages hold the old counts.
+        var keyComponents = $"v7|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyComponents)));
 

@@ -14,9 +14,10 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentK
 
 /// <summary>
 /// Issue #4244. <c>GET /api/v1/kb-docs/recent</c> è il binario «documenti recenti» di Discover: lo
-/// vede chiunque abbia una sessione, e il risultato sta in una cache condivisa. Elenca ogni PDF
-/// arrivato a <c>Ready</c>. Finché il PDF di un gioco privato non si poteva indicizzare non ci
-/// arrivava mai; ora ci arriva, e il suo nome non deve finire in quell'elenco.
+/// vede chiunque abbia una sessione, e il risultato sta in una cache condivisa. Elenca i PDF con un
+/// indice cercabile (#5288). Finché il PDF di un gioco privato non si poteva indicizzare non ci
+/// arrivava mai; ora ci arriva, e il suo nome non deve finire in quell'elenco. I PDF del seed sono
+/// tutti indicizzati: a escluderli dev'essere la visibilità, non la mancanza dell'indice.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -51,10 +52,16 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    /// <summary>
+    /// Il proprietario può rendere pubblico il PDF del suo gioco privato (<c>PdfVisibility.MayMakePublic</c>: fuori dal
+    /// catalogo decide lui), e il filtro di visibilità allora lo lascia passare: a tenerlo fuori dev'essere il gioco
+    /// privato (#5288, revisione).
+    /// </summary>
     [Fact]
-    public async Task TheReadyPdfOfAPrivateGame_IsNotListed()
+    public async Task TheReadyPdfOfAPrivateGame_IsNotListed_EvenWhenItsOwnerMadeItPublic()
     {
-        var privatePdf = await SeedReadyPdfAsync("il-mio-prototipo.pdf", sharedGameId: null, privateGameId: Guid.NewGuid());
+        var privatePdf = await SeedReadyPdfAsync(
+            "il-mio-prototipo.pdf", sharedGameId: null, privateGameId: Guid.NewGuid(), isPublic: true);
 
         var recent = await _sut.Handle(new GetRecentKbDocsQuery(10), TestContext.Current.CancellationToken);
 
@@ -105,6 +112,15 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
             SharedGameId = sharedGameId,
             PrivateGameId = privateGameId,
             IsPublic = isPublic,
+        });
+        _db.VectorDocuments.Add(new VectorDocumentEntity
+        {
+            Id = Guid.NewGuid(),
+            PdfDocumentId = id,
+            SharedGameId = sharedGameId,
+            ChunkCount = 3,
+            IndexingStatus = "completed",
+            IndexedAt = DateTime.UtcNow,
         });
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return id;

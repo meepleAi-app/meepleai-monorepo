@@ -162,7 +162,8 @@ public sealed class GetSharedGameByIdQueryHandlerCrossBcTests : IAsyncLifetime
             config: AgentDefinitionConfig.Default());
         _dbContext.AgentDefinitions.Add(agent);
 
-        // 6) DocumentProcessing — PdfDocument (provides Language for KB preview projection)
+        // 6) DocumentProcessing — PdfDocument (provides Language for KB preview projection).
+        //    #5288: a public PDF, as staff uploads are born — the detail counts the KBs that answer everyone.
         var pdf = new PdfDocumentEntity
         {
             Id = Guid.NewGuid(),
@@ -173,11 +174,12 @@ public sealed class GetSharedGameByIdQueryHandlerCrossBcTests : IAsyncLifetime
             UploadedAt = DateTime.UtcNow,
             Language = "en",
             SharedGameId = sharedGame.Id,
+            IsPublic = true,
         };
         _dbContext.PdfDocuments.Add(pdf);
 
-        // 7) KnowledgeBase — VectorDocument (handler filter: SharedGameId match
-        //    + IndexingStatus="completed" + IndexedAt.HasValue).
+        // 7) KnowledgeBase — VectorDocument (handler filter, #5288: a searchable index — completed, with chunks —
+        //    of a public PDF of the game, + IndexedAt.HasValue).
         var vectorDoc = new VectorDocumentEntity
         {
             Id = Guid.NewGuid(),
@@ -221,7 +223,7 @@ public sealed class GetSharedGameByIdQueryHandlerCrossBcTests : IAsyncLifetime
         // Aggregate counts (one per BC fan-out)
         firstResult.ToolkitsCount.Should().Be(2, "two non-default toolkits with distinct owners are linked via approved game");
         firstResult.AgentsCount.Should().Be(1, "one AgentDefinition has _gameId set to the approved GameEntity.Id");
-        firstResult.KbsCount.Should().Be(1, "one VectorDocument with SharedGameId match and IndexingStatus=completed");
+        firstResult.KbsCount.Should().Be(1, "one public PDF of the game with a searchable index");
         firstResult.HasKnowledgeBase.Should().BeTrue();
 
         // Spec heuristic — 7.5m ≥ default 4.0m threshold (handler compares decimal directly).

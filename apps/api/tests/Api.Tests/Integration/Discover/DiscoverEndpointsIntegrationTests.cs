@@ -5,6 +5,7 @@ using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -464,8 +465,8 @@ public sealed class DiscoverEndpointsIntegrationTests
     [Fact]
     public async Task RecentKbDocs_OnlyReturnsReadyDocs()
     {
-        // PR #732 §4.3.5 spec — exclude in-flight ingests
-        // (ProcessingState != Ready: Pending, Uploading, Extracting, Failed, etc.)
+        // PR #732 §4.3.5 spec — exclude in-flight ingests and failed ones. #5288: by their index — a PDF still
+        // extracting, or failed, has no searchable index.
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
@@ -482,12 +483,15 @@ public sealed class DiscoverEndpointsIntegrationTests
             fileName: "extracting.pdf",
             processingState: "Extracting",
             processedAt: null);
+        // A first ingest that failed while indexing leaves its vector_document, failed (#5288).
         await SeedPdfDocumentAsync(
             dbContext,
             userId,
             fileName: "failed.pdf",
             processingState: "Failed",
-            processedAt: null);
+            processedAt: null,
+            hasIndex: true,
+            indexStatus: "failed");
 
         var request = TestSessionHelper.CreateAuthenticatedRequest(
             HttpMethod.Get,
@@ -501,6 +505,75 @@ public sealed class DiscoverEndpointsIntegrationTests
         var items = body.GetProperty("items");
         items.GetArrayLength().Should().Be(1);
         items[0].GetProperty("title").GetString().Should().Be("ready");
+    }
+
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task RecentKbDocs_ListsTheSearchableIndexes_NotTheReadyState()
+    {
+        // #5288: «recently indexed» is a searchable index (KbIndex), whatever the PDF's state. A Ready PDF with no index
+        // (a seed, a share-request copy waiting for its job), an empty index or a PDF taken out of the search is nothing
+        // the answers read; a PDF back in the queue for a reindex keeps its index, and the search still reads it.
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
+
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "indexed.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddHours(-1));
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "reindexing.pdf",
+            processingState: "Pending", processedAt: DateTime.UtcNow.AddHours(-2), hasIndex: true);
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "no-index.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddHours(-3), hasIndex: false);
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "empty-index.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddHours(-4), indexChunks: 0);
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "taken-out.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddHours(-5), isActiveForRag: false);
+
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/kb-docs/recent?limit=10",
+            sessionToken);
+
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        body.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("title").GetString())
+            .Should().Equal("indexed", "reindexing");
+    }
+
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task RecentKbDocs_DatesADocumentByItsContent_NotByAFailedReindexOrAReembedding()
+    {
+        // #5288: the feed lists the indexes the answers read, dated by the content they hold. A reindex that failed stamps
+        // the PDF's ProcessedAt with the failure and keeps the old index: its date is the index's. A re-embedding
+        // (VectorReembeddingService) rewrites the index's IndexedAt and no content: a Ready PDF keeps its ProcessedAt.
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
+        var oldIndex = DateTime.UtcNow.AddDays(-30);
+
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "failed-reindex.pdf",
+            processingState: "Failed", processedAt: DateTime.UtcNow.AddMinutes(-5), hasIndex: true, indexedAt: oldIndex);
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "indexed-yesterday.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-1));
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "re-embedded.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-10), indexedAt: DateTime.UtcNow.AddMinutes(-1));
+
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Get,
+            "/api/v1/kb-docs/recent?limit=10",
+            sessionToken);
+
+        var response = await _client.SendAsync(request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var items = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
+        items.Select(i => i.GetProperty("title").GetString())
+            .Should().Equal("indexed-yesterday", "re-embedded", "failed-reindex");
+        items[2].GetProperty("lastIngestedAt").GetDateTime().ToUniversalTime()
+            .Should().BeCloseTo(oldIndex, TimeSpan.FromSeconds(1));
     }
 
     [Fact]
@@ -690,25 +763,15 @@ public sealed class DiscoverEndpointsIntegrationTests
         var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
 
         var gameId = await TestSessionHelper.SeedSharedGameAsync(dbContext, "Wingspan");
-        var pdfId = await SeedPdfDocumentAsync(
+        // VectorDocumentEntity drives the chunkCount projection.
+        await SeedPdfDocumentAsync(
             dbContext,
             userId,
             fileName: "wingspan-rules.pdf",
             processingState: "Ready",
             processedAt: DateTime.UtcNow.AddMinutes(-10),
-            sharedGameId: gameId);
-
-        // VectorDocumentEntity drives the chunkCount projection.
-        dbContext.VectorDocuments.Add(new VectorDocumentEntity
-        {
-            Id = Guid.NewGuid(),
-            PdfDocumentId = pdfId,
-            ChunkCount = 47,
-            IndexingStatus = "Completed",
-            IndexedAt = DateTime.UtcNow.AddMinutes(-5),
-            SharedGameId = gameId
-        });
-        await dbContext.SaveChangesAsync();
+            sharedGameId: gameId,
+            indexChunks: 47);
 
         var request = TestSessionHelper.CreateAuthenticatedRequest(
             HttpMethod.Get,
@@ -774,7 +837,12 @@ public sealed class DiscoverEndpointsIntegrationTests
         DateTime? processedAt,
         string documentCategory = "Rulebook",
         Guid? sharedGameId = null,
-        bool isPublic = true)
+        bool isPublic = true,
+        bool? hasIndex = null,
+        int indexChunks = 3,
+        string indexStatus = KbIndex.CompletedStatus,
+        DateTime? indexedAt = null,
+        bool isActiveForRag = true)
     {
         var id = Guid.NewGuid();
         dbContext.PdfDocuments.Add(new PdfDocumentEntity
@@ -793,8 +861,23 @@ public sealed class DiscoverEndpointsIntegrationTests
             ProcessedAt = processedAt,
             DocumentCategory = documentCategory,
             Language = "en",
-            IsActiveForRag = true
+            IsActiveForRag = isActiveForRag
         });
+        // #5288: the feed lists the PDFs with a searchable index (KbIndex), not the Ready state. A Ready PDF gets one by
+        // default, as the pipeline gives it; hasIndex says otherwise either way (a reindex in the queue keeps its index,
+        // a first ingest that failed while indexing leaves a failed one).
+        if (hasIndex ?? processingState == "Ready")
+        {
+            dbContext.VectorDocuments.Add(new VectorDocumentEntity
+            {
+                Id = Guid.NewGuid(),
+                PdfDocumentId = id,
+                SharedGameId = sharedGameId,
+                ChunkCount = indexChunks,
+                IndexingStatus = indexStatus,
+                IndexedAt = indexedAt ?? processedAt ?? DateTime.UtcNow,
+            });
+        }
         await dbContext.SaveChangesAsync();
         dbContext.ChangeTracker.Clear();
         return id;

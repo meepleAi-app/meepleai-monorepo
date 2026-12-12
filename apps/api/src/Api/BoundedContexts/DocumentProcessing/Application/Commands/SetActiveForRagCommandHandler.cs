@@ -32,6 +32,7 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
     private readonly ISemanticResponseCache _semanticCache;
     private readonly IAiToolkitSuggestionCacheRepository _toolkitSuggestions;
     private readonly ICatalogKbFlagProjection _kbFlag;
+    private readonly IHybridCacheService _cache;
     private readonly ILogger<SetActiveForRagCommandHandler> _logger;
 
     public SetActiveForRagCommandHandler(
@@ -41,6 +42,7 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
         ISemanticResponseCache semanticCache,
         IAiToolkitSuggestionCacheRepository toolkitSuggestions,
         ICatalogKbFlagProjection kbFlag,
+        IHybridCacheService cache,
         ILogger<SetActiveForRagCommandHandler> logger)
     {
         _pdfRepository = pdfRepository ?? throw new ArgumentNullException(nameof(pdfRepository));
@@ -49,6 +51,7 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
         _semanticCache = semanticCache ?? throw new ArgumentNullException(nameof(semanticCache));
         _toolkitSuggestions = toolkitSuggestions ?? throw new ArgumentNullException(nameof(toolkitSuggestions));
         _kbFlag = kbFlag ?? throw new ArgumentNullException(nameof(kbFlag));
+        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -118,6 +121,11 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
                 .ConfigureAwait(false);
         }
 
+        // #5288: the Discover feed lists the searchable indexes (KbIndex), from one cache shared by everyone (tag of
+        // GetRecentKbDocsQueryHandler): a PDF taken out of the search leaves it, one put back returns to it.
+        await SafelyAsync(command.PdfId, "Discover recent documents", ct => _cache.RemoveByTagAsync("recentDocs", ct), cancellationToken)
+            .ConfigureAwait(false);
+
         return new SetActiveForRagResult(true, StatusMessage(command.IsActive), command.PdfId);
     }
 
@@ -125,7 +133,7 @@ internal class SetActiveForRagCommandHandler : ICommandHandler<SetActiveForRagCo
         ? "Document is now active for RAG search"
         : "Document is now excluded from RAG search";
 
-    // ownerId is the game whose cache it is: it only goes to the log.
+    // ownerId is the game, or the PDF, whose cache it is: it only goes to the log.
     private async Task SafelyAsync(
         Guid ownerId, string cache, Func<CancellationToken, Task> step, CancellationToken cancellationToken)
     {

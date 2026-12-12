@@ -45,6 +45,9 @@ export const ChatThreadMessageDtoSchema = z
     feedback: z.enum(['helpful', 'not-helpful', 'incorrect']).nullable().optional(),
     // Populated by BE on assistant messages; null on user messages. R1 — Task 5-FE #2500.
     citationsJson: z.string().nullable().optional(),
+    // #5315: a deleted message stays in the thread with its text (ChatMessageDto.IsDeleted, always written by the BE).
+    // Optional for a payload or a fixture without it: absent reads as not deleted.
+    isDeleted: z.boolean().optional(),
   })
   // #4168: i consumatori leggono l'id del messaggio salvato come `backendMessageId`, che il backend
   // non manda: lo manda come `id`. Senza questa riga l'id si perdeva nel parsing, ogni consumatore

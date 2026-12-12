@@ -105,6 +105,18 @@ describe('useGamePlaySummary (#5315)', () => {
     expect(summary).toHaveBeenCalledTimes(1);
   });
 
+  it('a failure that is not a 404 is asked once more before it is an error', async () => {
+    const summary = await getGamePlaySummary();
+    summary.mockRejectedValue(new Error('HTTP 500'));
+
+    const { result } = renderSummary(CATALOG);
+
+    expect(result.current.isError).toBe(false);
+    await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 3000 });
+    // The first read and one retry, 1 s later: a fault that passes does not hide «Partita in corso».
+    expect(summary).toHaveBeenCalledTimes(2);
+  });
+
   it('reads again when the page is opened again: a game finished meanwhile is no longer «in corso»', async () => {
     const summary = await getGamePlaySummary();
     summary.mockResolvedValueOnce(SUMMARY).mockResolvedValue({ active: null, lastCompleted: null });

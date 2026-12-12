@@ -52,6 +52,8 @@ const T1 = '11111111-1111-4111-8111-111111111111';
 const T2 = '22222222-1111-4111-8111-111111111111';
 const T3 = '33333333-1111-4111-8111-111111111111';
 const T4 = '44444444-1111-4111-8111-111111111111';
+const T5 = '55555555-1111-4111-8111-111111111111';
+const T6 = '66666666-1111-4111-8111-111111111111';
 
 async function getThreadsByGame(): Promise<Mock> {
   const { api } = await import('@/lib/api');
@@ -144,14 +146,23 @@ describe('useGameQuestions (#5315)', () => {
   });
 
   it('leaves out a thread with no question of the user, and takes the next one in its place', async () => {
+    // The two threads without a question are among the three most recent: cutting to three before leaving them out
+    // would show one question, not three.
     (await getThreadsByGame()).mockResolvedValue([
+      thread(T5, '2026-12-07T20:00:00Z', [
+        message('user', 'Quanti cubi cibo si pescano?', '2026-12-07T20:00:00Z'),
+      ]),
       thread(T1, '2026-12-11T20:00:00Z', [
         message('assistant', 'Benvenuto!', '2026-12-11T20:00:00Z'),
       ]),
-      thread(T2, '2026-12-10T20:00:00Z', []),
+      thread(T6, '2026-12-06T20:00:00Z', [
+        message('user', 'La più vecchia', '2026-12-06T20:00:00Z'),
+      ]),
       thread(T3, '2026-12-09T20:00:00Z', [
         message('user', 'Si può passare?', '2026-12-09T20:00:00Z'),
       ]),
+      thread(T2, '2026-12-10T20:00:00Z', []),
+      thread(T4, '2026-12-08T20:00:00Z', [message('user', 'Chi inizia?', '2026-12-08T20:00:00Z')]),
     ]);
 
     const { result } = renderQuestions();
@@ -159,6 +170,12 @@ describe('useGameQuestions (#5315)', () => {
     await waitFor(() =>
       expect(result.current.data).toEqual([
         { threadId: T3, question: 'Si può passare?', lastMessageAt: '2026-12-09T20:00:00Z' },
+        { threadId: T4, question: 'Chi inizia?', lastMessageAt: '2026-12-08T20:00:00Z' },
+        {
+          threadId: T5,
+          question: 'Quanti cubi cibo si pescano?',
+          lastMessageAt: '2026-12-07T20:00:00Z',
+        },
       ])
     );
   });

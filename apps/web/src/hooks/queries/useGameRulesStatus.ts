@@ -7,8 +7,13 @@
  * Non `SharedGameDetail.hasKnowledgeBase` (#5288) né `useEmbeddingStatus.isReady`.
  *
  * Una query nuova invece di `useEmbeddingStatus`: la pagina ha più lettori dello stesso stato (la fascia, «Chiedi alle
- * regole», la sezione dei documenti) che leggono una sola risposta in cache, e un 404 — l'accesso negato — non si
- * ritenta e non si interroga ogni due secondi finché la pagina resta aperta.
+ * regole», la sezione dei documenti) che leggono una sola risposta in cache, e un 404 non si ritenta e non si interroga
+ * ogni due secondi finché la pagina resta aperta.
+ *
+ * Il 404 è `locked`: il server lo dà a chi non può leggere le regole (possesso non dichiarato, RAG regola 3). Ma oggi
+ * non solo: `GetKnowledgeBaseStatusQueryHandler` risponde null, e la rotta 404, anche quando cattura un guasto (il
+ * `catch` in fondo al gestore), con lo stesso corpo. Il client non distingue i due casi, quindi un guasto del server su
+ * questa lettura si mostra come `locked`, e il polling si ferma finché `refetch` o una nuova apertura non rileggono.
  */
 
 import { useCallback } from 'react';
@@ -75,7 +80,8 @@ export function useGameRulesStatus(gameId: string | null | undefined): UseGameRu
     // A PDF uploaded or a possession declared on another page must show when the page opens again.
     staleTime: 0,
     refetchOnMount: true,
-    // A 404 is an answer (access denied), not a fault: asking again gives the same answer.
+    // A 404 is read as an answer (access denied) and not asked again. The server also answers 404 when its handler
+    // catches a fault (see above): that one is not retried either, since nothing here tells the two apart.
     retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 1,
     refetchInterval: current => {
       const { data, error } = current.state;
@@ -89,8 +95,8 @@ export function useGameRulesStatus(gameId: string | null | undefined): UseGameRu
     void refetchQuery();
   }, [refetchQuery]);
 
-  // The 404 first: after a read that succeeded, a 404 means the access is gone, and the status read before no longer
-  // describes what this user may ask.
+  // The 404 first: after a read that succeeded, a 404 says the access is gone (or, today, a fault the server caught; see
+  // above), and the status read before is not shown in its place.
   if (isNotFoundError(query.error)) {
     return { status: 'locked', isLoading: false, isError: false, refetch };
   }

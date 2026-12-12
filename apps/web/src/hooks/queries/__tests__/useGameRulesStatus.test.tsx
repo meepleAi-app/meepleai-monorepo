@@ -4,8 +4,9 @@
  * useGameRulesStatus — lo stato delle regole di un gioco per la pagina del gioco (#5315).
  *
  * Quattro stati, letti da `GET /knowledge-base/{id}/status` con la regola del pannello della chat (`kbPanelStatus`,
- * #5280): contano `indexedDocumentCount` e `readinessErrorCode`, non lo stato dell'ultimo PDF. Il 404 è il rifiuto
- * dell'accesso (possesso non dichiarato). Il caricamento e un guasto non sono stati delle regole.
+ * #5280): contano `indexedDocumentCount` e `readinessErrorCode`, non lo stato dell'ultimo PDF. Il 404 è `locked`: il
+ * rifiuto dell'accesso (possesso non dichiarato), e oggi anche un guasto che il server cattura su quella lettura, che
+ * risponde con lo stesso 404. Il caricamento e gli altri guasti non sono stati delle regole.
  */
 
 import { type ReactNode } from 'react';
@@ -92,6 +93,41 @@ describe('useGameRulesStatus — i quattro stati (#5315)', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
   });
 
+  it('#5321: a failed reindex keeps its index, so the rules stay «ready» although the latest PDF says «Failed»', async () => {
+    (await getEmbeddingStatus()).mockResolvedValue(
+      kbStatus({
+        status: 'Failed',
+        progress: 0,
+        totalChunks: 0,
+        processedChunks: 0,
+        indexedDocumentCount: 1,
+        readinessErrorCode: null,
+      })
+    );
+
+    const { result } = renderRules();
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+  });
+
+  it('a game with no PDF, as the server answers it, is «missing»', async () => {
+    // GetKnowledgeBaseStatusQueryHandler with no PDF for the game: «Pending», nothing indexed, nothing blocking.
+    (await getEmbeddingStatus()).mockResolvedValue(
+      kbStatus({
+        status: 'Pending',
+        progress: 0,
+        totalChunks: 0,
+        processedChunks: 0,
+        indexedDocumentCount: 0,
+        readinessErrorCode: null,
+      })
+    );
+
+    const { result } = renderRules();
+
+    await waitFor(() => expect(result.current.status).toBe('missing'));
+  });
+
   it('a completed status with no index the answers read is «missing»', async () => {
     (await getEmbeddingStatus()).mockResolvedValue(kbStatus({ indexedDocumentCount: 0 }));
 
@@ -149,8 +185,9 @@ describe('useGameRulesStatus — ciò che non è uno stato delle regole (#5315)'
     expect(result.current.isError).toBe(false);
   });
 
-  it('a failure that is not a 404 is an error, not «missing»', async () => {
-    (await getEmbeddingStatus()).mockRejectedValue(new Error('HTTP 500'));
+  it('a failure that is not a 404 is asked once more, then is an error, not «missing»', async () => {
+    const status = await getEmbeddingStatus();
+    status.mockRejectedValue(new Error('HTTP 500'));
 
     const { result } = renderRules();
 
@@ -158,6 +195,36 @@ describe('useGameRulesStatus — ciò che non è uno stato delle regole (#5315)'
     await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 3000 });
     expect(result.current.status).toBeUndefined();
     expect(result.current.isLoading).toBe(false);
+    // The first read and one retry: a fault that passes does not show the band in error.
+    expect(status).toHaveBeenCalledTimes(2);
+  });
+
+  it('a poll that fails after a status was read keeps that status, and is not an error', async () => {
+    vi.useFakeTimers();
+    const status = await getEmbeddingStatus();
+    status
+      .mockResolvedValueOnce(
+        kbStatus({ status: 'Embedding', readinessErrorCode: 'DOCUMENT_PROCESSING' })
+      )
+      .mockRejectedValue(new Error('HTTP 500'));
+
+    const { result } = renderRules();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.status).toBe('processing');
+
+    // The poll fails, and so does its retry, 1 s later.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(GAME_RULES_POLL_MS + 1000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(status).toHaveBeenCalledTimes(3);
+    expect(result.current.status).toBe('processing');
+    expect(result.current.isError).toBe(false);
   });
 
   it('a 401 (the client answers null) is an error, not a loading that never ends', async () => {
@@ -216,6 +283,33 @@ describe('useGameRulesStatus — quando rilegge (#5315)', () => {
     expect(status).toHaveBeenCalledTimes(2);
   });
 
+  it('does not poll a game with no PDF: nothing is in progress', async () => {
+    vi.useFakeTimers();
+    const status = await getEmbeddingStatus();
+    status.mockResolvedValue(
+      kbStatus({
+        status: 'Pending',
+        progress: 0,
+        totalChunks: 0,
+        processedChunks: 0,
+        indexedDocumentCount: 0,
+        readinessErrorCode: null,
+      })
+    );
+
+    const { result } = renderRules();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(result.current.status).toBe('missing');
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(GAME_RULES_POLL_MS * 4);
+    });
+    expect(status).toHaveBeenCalledTimes(1);
+  });
+
   it('does not poll a «locked» game', async () => {
     vi.useFakeTimers();
     const status = await getEmbeddingStatus();
@@ -231,7 +325,7 @@ describe('useGameRulesStatus — quando rilegge (#5315)', () => {
     expect(status).toHaveBeenCalledTimes(1);
   });
 
-  it('stops polling when a status in progress is followed by a 404: the access is gone', async () => {
+  it('stops polling when a status in progress is followed by a 404, which reads as «locked»', async () => {
     vi.useFakeTimers();
     const status = await getEmbeddingStatus();
     status

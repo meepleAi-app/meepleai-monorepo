@@ -5,6 +5,11 @@
  * `GET /api/v1/chat-threads?gameId=` (`api.chat.getThreadsByGame`) vale per i giochi del catalogo e per quelli
  * privati, e porta già i messaggi di ogni thread: nessuna richiesta per thread. I thread dell'assistente in partita
  * hanno `gameId` null e non ci sono.
+ *
+ * Il costo noto: per mostrare tre domande la risposta porta il testo intero di ogni messaggio, citazioni comprese, di
+ * fino a 50 thread (`GetChatThreadsByGameQuery.Take`), e la pagina la rilegge a ogni apertura. La rotta non espone
+ * `take`, e `take=3` non basterebbe comunque: un thread senza una domanda dell'utente lascia il posto al successivo.
+ * Se pesa, serve un riepilogo dal server con la prima domanda di ogni thread.
  */
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';

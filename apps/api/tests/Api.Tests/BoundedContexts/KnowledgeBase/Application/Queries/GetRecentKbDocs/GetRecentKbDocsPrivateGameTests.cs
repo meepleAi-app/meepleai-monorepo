@@ -14,9 +14,10 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentK
 
 /// <summary>
 /// Issue #4244. <c>GET /api/v1/kb-docs/recent</c> è il binario «documenti recenti» di Discover: lo
-/// vede chiunque abbia una sessione, e il risultato sta in una cache condivisa. Elenca ogni PDF
-/// arrivato a <c>Ready</c>. Finché il PDF di un gioco privato non si poteva indicizzare non ci
-/// arrivava mai; ora ci arriva, e il suo nome non deve finire in quell'elenco.
+/// vede chiunque abbia una sessione, e il risultato sta in una cache condivisa. Elenca i PDF con un
+/// indice cercabile (#5288). Finché il PDF di un gioco privato non si poteva indicizzare non ci
+/// arrivava mai; ora ci arriva, e il suo nome non deve finire in quell'elenco. I PDF del seed sono
+/// tutti indicizzati: a escluderli dev'essere la visibilità, non la mancanza dell'indice.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -105,6 +106,15 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
             SharedGameId = sharedGameId,
             PrivateGameId = privateGameId,
             IsPublic = isPublic,
+        });
+        _db.VectorDocuments.Add(new VectorDocumentEntity
+        {
+            Id = Guid.NewGuid(),
+            PdfDocumentId = id,
+            SharedGameId = sharedGameId,
+            ChunkCount = 3,
+            IndexingStatus = "completed",
+            IndexedAt = DateTime.UtcNow,
         });
         await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
         return id;

@@ -24,10 +24,10 @@ public interface IRagAccessService
 
     /// <summary>
     /// Returns the VectorDocument IDs of the PDFs the answers read for this user on this game (#5288): PDFs the user
-    /// may read (public, or their own upload — #5281, ADR-101), of the game (a catalog game's own PDFs, or a private
-    /// game's), whose index is searchable (completed, at least one chunk, active for RAG), whatever the PDF's processing
-    /// state. The role only opens <see cref="CanAccessRagAsync"/>: it does not widen the PDFs, so an admin's list holds
-    /// the public PDFs and their own. Returns an empty list if the user has no RAG access.
+    /// may read (public, or their own upload — #5281, ADR-101), of the game (by either of the PDF's game columns, as
+    /// the search reads them), whose index is searchable (completed, at least one chunk, active for RAG), whatever the
+    /// PDF's processing state. The role only opens <see cref="CanAccessRagAsync"/>: it does not widen the PDFs, so an
+    /// admin's list holds the public PDFs and their own. Returns an empty list if the user has no RAG access.
     /// </summary>
     Task<List<Guid>> GetAccessibleKbCardsAsync(Guid userId, Guid gameId, UserRole role, CancellationToken cancellationToken = default);
 

@@ -87,20 +87,22 @@ internal sealed class RagAccessService : IRagAccessService
         // callers act on the count: declare-ownership returns it (the chat resends the denied question, or says there
         // is no manual), and the toolkit generation answers 409 on an empty list and otherwise pays five searches and
         // an LLM call that read the requester's PDFs. Before, any `completed` vector_document whose SharedGameId or
-        // GameId matched was a card: other users' private uploads, empty indexes, PDFs taken out of the search, and
-        // the PDFs of a private game linked to this catalog game.
+        // GameId matched was a card: other users' private uploads, empty indexes and PDFs taken out of the search.
         //
         // - Visibility (#5281, ADR-101): public, or the user's own upload. The role opened the access check above;
         //   it does not widen the PDFs — no admin override, the same rule the searches apply.
-        // - Game: the one the search files the PDF under, SharedGameId ?? PrivateGameId — its embeddings take
-        //   COALESCE(shared_game_id, GameId, PrivateGameId) and its chunks GameId = SharedGameId. A legacy PDF that
-        //   names both games answers on the catalog game, as for the session gate and the KB badge (GameKbForViewer).
+        // - Game: a PDF of the game by either column, SharedGameId or PrivateGameId — the set the keyword arm reads
+        //   ("GameId" = @gameId OR "PrivateGameId" = @gameId; the chunks carry both). The vector arm reads a legacy PDF
+        //   that names both games under the game its writer chose: COALESCE(shared_game_id, GameId, PrivateGameId) in
+        //   the pipeline's COPY, PrivateGameId ?? SharedGameId in IndexPdfCommandHandler and the upload path. So it
+        //   answers on either game, and is a card of both (review of #5288). On a catalog game this is the set of the
+        //   session gate and the KB badge (GameKbForViewer).
         // - Index: searchable (KbIndex: completed, at least one chunk, active for RAG). Not the PDF's state: a queued
         //   reindex leaves the old index searchable.
         var indexedPdfIds = KbIndex.IndexedPdfIds(_dbContext);
         var answeredPdfIds = _dbContext.PdfDocuments
             .Where(PdfVisibility.VisibleTo(PdfViewer.Of(userId)))
-            .Where(p => (p.SharedGameId ?? p.PrivateGameId) == gameId)
+            .Where(p => p.SharedGameId == gameId || p.PrivateGameId == gameId)
             .Where(p => indexedPdfIds.Contains(p.Id))
             .Select(p => p.Id);
 

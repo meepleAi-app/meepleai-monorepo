@@ -271,6 +271,33 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// #5288, decided in review: a <c>Ready</c> PDF without a searchable index does not hide a failed one. The card
+    /// says "error", as for a game whose only PDF failed, and <c>/play</c> stays locked as it is for that game (#2917).
+    /// Before #5288 the Ready PDF made the card "ready". Separating the playability from the KB status is a frontend
+    /// change.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Issue", "5288")]
+    public async Task GetGamebookEntriesAsync_AReadyPdfWithoutAnIndex_DoesNotHideAFailedOne(bool onAPrivateGame)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var me = await SeedUserAsync("me");
+        var gameId = await SeedGamebookAsync(me, onAPrivateGame, "HP-TEST Seeded And Failed Gamebook");
+        AddGamePdf(onAPrivateGame, gameId, me, "Ready", chunks: 0);
+        AddGamePdf(onAPrivateGame, gameId, me, "Failed", chunks: 0);
+        await _dbContext!.SaveChangesAsync(ct);
+        _dbContext.ChangeTracker.Clear();
+
+        var result = await new UserGamebookViewRepository(_dbContext).GetGamebookEntriesAsync(me, ct);
+
+        var item = result.Should().ContainSingle().Subject;
+        (item.ReadyPdfCount, item.IndexingPdfCount, item.FailedPdfCount)
+            .Should().Be((0, 0, 1), "only the failure counts: the card says \"error\", as with the failed PDF alone");
+    }
+
+    /// <summary>
     /// #5288 (#4244): a private PDF's chunks carry <c>PrivateGameId</c>; <c>text_chunks.GameId</c> is an FK to
     /// <c>shared_games</c> and stays null for them. Counting the private side by <c>GameId</c> gave every private
     /// gamebook 0 chunks.

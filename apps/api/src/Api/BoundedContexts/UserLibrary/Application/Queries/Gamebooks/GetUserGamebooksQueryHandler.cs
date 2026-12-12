@@ -137,7 +137,9 @@ internal sealed class GetUserGamebooksQueryHandler
     ///   - "indexing"  → no searchable index but at least one PDF in a processing
     ///                   state (a Ready PDF without an index is not, and counts nowhere)
     ///   - "error"     → no searchable index and nothing in progress, but at least
-    ///                   one Failed
+    ///                   one Failed — also next to Ready PDFs without an index,
+    ///                   which do not hide it: /play stays locked as for a game
+    ///                   whose only PDF failed (decided in review of #5288)
     ///   - "ready"     → fallback for an entry with no PDF counted (none uploaded,
     ///                   all taken out of the search, or only Ready PDFs that nothing
     ///                   will index: the demo seed, an old share-request copy, an

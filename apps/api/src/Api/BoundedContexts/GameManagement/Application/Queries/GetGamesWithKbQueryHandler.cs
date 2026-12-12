@@ -89,6 +89,10 @@ internal sealed class GetGamesWithKbQueryHandler
                 IndexDate = _db.VectorDocuments
                     .Where(v => v.PdfDocumentId == pdf.Id)
                     .Select(v => v.IndexedAt)
+                    .FirstOrDefault(),
+                IndexStatus = _db.VectorDocuments
+                    .Where(v => v.PdfDocumentId == pdf.Id)
+                    .Select(v => v.IndexingStatus)
                     .FirstOrDefault()
             }
         ).AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
@@ -106,7 +110,7 @@ internal sealed class GetGamesWithKbQueryHandler
                 var rulebooks = g.DistinctBy(r => r.PdfDocumentId).Select(r => new RulebookDto(
                     r.PdfDocumentId,
                     r.FileName,
-                    KbStatusOf(r.IsIndexed, r.ProcessingState),
+                    KbStatusOf(r.IsIndexed, r.ProcessingState, r.IndexStatus),
                     r.IsIndexed ? r.IndexDate : null
                 )).ToList();
 
@@ -130,20 +134,28 @@ internal sealed class GetGamesWithKbQueryHandler
     /// <summary>
     /// The client-facing KB status of a rulebook. #5288: "ready" is a searchable index, whatever the PDF's state: a queued
     /// reindex puts an indexed PDF back to <c>Pending</c>, and a failed one leaves it <c>Failed</c>, both with the old
-    /// index still answering. Without one, the status describes the processing, and a <c>Ready</c> PDF is "processing":
-    /// it is still waiting for its index (an index being written, or with no chunk), like GetKbReadiness's
-    /// <c>VectorPending</c>. Before, the state alone decided, so a Ready PDF with nothing to search was offered as ready.
+    /// index still answering. Without one, the status describes the processing. A <c>Ready</c> PDF is "processing" only
+    /// while its index is being written. With no index (the demo seed, an old share-request copy), an empty one or a
+    /// failed one, nothing is under way and the answers have nothing to read: "failed", as the chat's documents
+    /// (GetGameDocumentsHandler) say of an empty index, not a "processing" that never ends (review of #5288). Before,
+    /// the state alone decided, so a Ready PDF with nothing to search was offered as ready.
     /// </summary>
     /// <param name="isIndexed">Whether the PDF's index is searchable (<see cref="KbIndex"/>).</param>
     /// <param name="processingState">PdfDocumentEntity.ProcessingState, stored as a string; read locally to avoid a
     /// cross-BC dependency on DocumentProcessing DTOs.</param>
-    internal static string KbStatusOf(bool isIndexed, string? processingState) => isIndexed
+    /// <param name="indexStatus">The <c>IndexingStatus</c> of the PDF's vector_document; null when it has none.</param>
+    internal static string KbStatusOf(bool isIndexed, string? processingState, string? indexStatus) => isIndexed
         ? "ready"
         : processingState switch
         {
             "Pending" or "Uploading" => "pending",
-            "Extracting" or "Chunking" or "Embedding" or "Indexing" or "Ready" => "processing",
+            "Extracting" or "Chunking" or "Embedding" or "Indexing" => "processing",
+            "Ready" => IndexIsBeingWritten(indexStatus) ? "processing" : "failed",
             "Failed" => "failed",
             _ => "unknown"
         };
+
+    private static bool IndexIsBeingWritten(string? indexStatus) =>
+        string.Equals(indexStatus, "pending", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(indexStatus, "processing", StringComparison.OrdinalIgnoreCase);
 }

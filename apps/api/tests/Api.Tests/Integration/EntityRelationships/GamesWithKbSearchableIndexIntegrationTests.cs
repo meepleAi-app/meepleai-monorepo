@@ -161,11 +161,13 @@ public sealed class GamesWithKbSearchableIndexIntegrationTests : IAsyncLifetime
 
     /// <summary>
     /// The rulebook's status, and the game's, from its index and then its state. Rows 1-5 were wrong before #5288: the
-    /// state decided, so a Ready PDF with nothing to search was "ready", and an indexed PDF being reindexed was not.
+    /// state decided, so a Ready PDF with nothing to search was "ready", and an indexed PDF being reindexed was not. A
+    /// Ready PDF with no index, or an empty one, has nothing under way: "failed", as the chat's documents say of an
+    /// empty index, not a "processing" that never ends (review of #5288). Only an index being written is "processing".
     /// </summary>
     [Theory]
-    [InlineData(PdfProcessingState.Ready, null, 0, "processing", "processing")]
-    [InlineData(PdfProcessingState.Ready, "completed", 0, "processing", "processing")]
+    [InlineData(PdfProcessingState.Ready, null, 0, "failed", "failed")]
+    [InlineData(PdfProcessingState.Ready, "completed", 0, "failed", "failed")]
     [InlineData(PdfProcessingState.Ready, "processing", 3, "processing", "processing")]
     [InlineData(PdfProcessingState.Pending, "completed", 3, "ready", "ready")]
     [InlineData(PdfProcessingState.Failed, "completed", 3, "ready", "ready")]

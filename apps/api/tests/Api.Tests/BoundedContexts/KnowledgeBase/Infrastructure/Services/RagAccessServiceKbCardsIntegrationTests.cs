@@ -18,7 +18,7 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 /// #5288: <see cref="RagAccessService.GetAccessibleKbCardsAsync"/> lists the KB cards a user's answers read on a game:
 /// the vector_documents of the PDFs whose index is searchable (<c>KbIndex</c>: completed, at least one chunk, active for
 /// RAG) and that the user may read (<c>PdfVisibility</c>, #5281: public, or their own upload — no admin override,
-/// ADR-101), scoped to the game the way the search scopes it (a catalog game's own PDFs, or a private game's).
+/// ADR-101), scoped to the game the way the search scopes it (a PDF of the game, by either of its game columns).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,7 +26,7 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 /// <c>KbCardCount</c>, and the chat resends the denied question or says there is no manual; the toolkit generation
 /// answers 409 when the list is empty, and otherwise runs five searches and a paid LLM call. Before #5288 the list was
 /// every <c>completed</c> vector_document whose <c>SharedGameId</c> or <c>GameId</c> matched: other users' private
-/// uploads, empty indexes, PDFs taken out of the search, and the PDFs of a private game linked to the catalog game.
+/// uploads, empty indexes and PDFs taken out of the search.
 /// </para>
 /// <para>On Postgres because the rule is a pair of subqueries EF inlines: EF InMemory does not prove their translation.</para>
 /// </remarks>
@@ -209,22 +209,26 @@ public sealed class RagAccessServiceKbCardsIntegrationTests : IAsyncLifetime
 
     /// <summary>
     /// A legacy PDF that names both a catalog game and a private game (no current upload path creates one). The search
-    /// files it under the catalog game: its embeddings take <c>COALESCE(shared_game_id, GameId, PrivateGameId)</c> and
-    /// its chunks <c>GameId = SharedGameId</c>. So it is a card of the catalog game, where the answers read it, and not
-    /// of the private game, where they do not — the rule of the session gate and of the KB badge (<c>GameKbForViewer</c>).
+    /// reads it on both. The keyword arm matches its chunks on either column (<c>"GameId" = @gameId OR
+    /// "PrivateGameId" = @gameId</c>, and the chunks carry both ids). The vector arm reads its embeddings under the
+    /// game their writer chose: the COPY of the pipeline takes <c>COALESCE(shared_game_id, GameId, PrivateGameId)</c>, while
+    /// <c>IndexPdfCommandHandler</c> and the upload path write <c>PrivateGameId ?? SharedGameId</c>. So it is a card of
+    /// both games; on the catalog game, as for the session gate and the KB badge (<c>GameKbForViewer</c>).
     /// </summary>
     [Fact]
-    public async Task APdfOfAPrivateGameLinkedToTheCatalogGame_IsACardOfTheGameTheSearchReadsItUnder()
+    public async Task APdfOfAPrivateGameLinkedToTheCatalogGame_IsACardOfBothGames_AsTheSearchReadsItOnBoth()
     {
         var (_, vectorId) = await SeedPdfAsync(_me, _gameId, _myPrivateGameId, isPublic: false);
 
         var ofTheCatalogGame = await CardsAsync(_me, _gameId);
         var ofThePrivateGame = await CardsAsync(_me, _myPrivateGameId);
 
-        // The embeddings take COALESCE(shared_game_id, GameId, PrivateGameId) and the chunks GameId = SharedGameId:
-        // both arms of the search read this PDF on the catalog game, and neither on the private one (review of #5288).
-        ofTheCatalogGame.Should().Equal(vectorId!.Value);
-        ofThePrivateGame.Should().BeEmpty("the search on the private game does not read a PDF filed under the catalog game");
+        // Review of #5288: an earlier version filed it under the catalog game only, from the COPY's COALESCE. The EF
+        // writers put the private id first, and the keyword arm reads either column.
+        ofTheCatalogGame.Should().Equal([vectorId!.Value], "the keyword arm reads its chunks by GameId = SharedGameId");
+        ofThePrivateGame.Should().Equal(
+            [vectorId.Value],
+            "the keyword arm reads its chunks by PrivateGameId, and the EF writers file its embeddings there");
     }
 
     /// <summary>

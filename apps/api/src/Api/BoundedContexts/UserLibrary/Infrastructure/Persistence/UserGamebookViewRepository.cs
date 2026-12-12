@@ -53,9 +53,11 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
         // or Failed. A Ready PDF without a searchable index counts nowhere: nothing in its state is under way, and nothing
         // will index the demo seed, an old share-request copy or an empty index. Counted as indexing it would lock the
         // card, whose "ready" also opens /library/{gameId}/play (#2917); with no other PDF the card falls back to "ready",
-        // as before #5288 (review of #5288). A PDF taken out of the search (#5289) is not part of the knowledge base and
-        // counts nowhere either. No PDF counts twice, so TotalPages counts each once. The chunks are those of the
-        // searchable indexes: the size of the knowledge base the answers read.
+        // as before #5288 (review of #5288). Next to a failed PDF the card says "error", as for the failed PDF
+        // alone, and /play stays locked as for that game (decided in review of #5288). A PDF taken out of the search
+        // (#5289) is not part of the knowledge base and counts nowhere either. No PDF counts twice, so TotalPages
+        // counts each once. The chunks are those of the searchable indexes: the size of the knowledge base the
+        // answers read.
         var indexed = LibraryKbIndex.IndexedPdfIds(_dbContext);
         var countedPdfs = _dbContext.PdfDocuments.AsNoTracking().Where(p => p.IsActiveForRag);
         var visibleCountedPdfs = visiblePdfs.Where(p => p.IsActiveForRag);

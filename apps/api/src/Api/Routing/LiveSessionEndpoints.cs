@@ -39,7 +39,7 @@ internal static class LiveSessionEndpoints
         group.MapPost("/live-sessions", HandleCreateSession)
             .RequireAuthenticatedUser()
             .Produces<Guid>(201)
-            .Produces(400)  // QuotaExceededException with startImmediately (DomainException → 400 via middleware)
+            .Produces(400)  // QuotaExceededException with startImmediately: 400 with error "quota_exceeded" (#5315)
             .Produces(401)
             .Produces(404)  // #5315: a private game that is not the caller's (or does not exist)
             .Produces(422)  // FluentValidation: gameId with privateGameId, more than 10 players, a bad name
@@ -51,7 +51,7 @@ internal static class LiveSessionEndpoints
             .RequireAuthenticatedUser()
             .RequireLiveSessionParticipant()
             .Produces(204)
-            .Produces(400)  // QuotaExceededException (DomainException → 400 via middleware) or zero active players
+            .Produces(400)  // QuotaExceededException (400, error "quota_exceeded", #5315) or zero active players
             .Produces(403)  // Non-creator caller (#2608: only the creator may start; maps to ForbiddenException → 403)
             .Produces(404)
             .Produces(409)  // DbUpdateConcurrencyException (xmin race — concurrent start)

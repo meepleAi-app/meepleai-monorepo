@@ -142,8 +142,10 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "QuotaExceededException è un DomainException");
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        body.GetProperty("error").GetString().Should().Be("quota_exceeded",
+            "il foglio riconosce la quota da questo codice, non dal testo del messaggio");
         body.GetProperty("message").GetString().Should().StartWith("Session limit reached",
-            "il foglio deve poter mostrare il messaggio della quota, non un errore generico");
+            "il messaggio del server resta quello della quota");
 
         (await CountLiveSessionsAsync(userId)).Should().Be(0,
             "l'avvio rifiutato si porta via anche la creazione: nessuna DELETE delle partite live esiste per rimediare");

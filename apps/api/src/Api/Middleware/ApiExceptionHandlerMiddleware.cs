@@ -472,6 +472,14 @@ internal class ApiExceptionHandlerMiddleware
                 "validation_error",
                 validationEx.Message
             ),
+            // #5315: la quota esaurita (oggi solo quella delle partite, che l'avvio di una partita live controlla) ha
+            // un codice suo, così il client la riconosce da un dato del contratto e non dal testo, che è del server e in
+            // inglese. Lo stato resta il 400 di ogni DomainException.
+            QuotaExceededException quotaEx => (
+                StatusCodes.Status400BadRequest,
+                "quota_exceeded",
+                quotaEx.Message
+            ),
             DomainException domainEx => (
                 StatusCodes.Status400BadRequest,
                 "domain_error",

@@ -1,0 +1,204 @@
+/**
+ * #5315 (tappa 2 di #5297): la logica pura del foglio «Chi gioca?». Chi siede al tavolo e in che ordine, i nomi che il
+ * foglio rifiuta prima di inviare, il punteggio di default dal toolkit del gioco e la richiesta che crea, fa sedere e
+ * avvia la partita in un colpo solo (`POST /api/v1/live-sessions` con `startImmediately`).
+ *
+ * Il server fa comunque i suoi controlli (`CreateLiveSessionCommandValidator`: al più 10 giocatori, nomi di 1-50
+ * caratteri; `SeedInitialPlayers` rende unici i nomi uguali): qui li si anticipa perché l'utente veda il motivo prima di
+ * premere «Inizia la partita», invece di un 422 o di un «Marco (2)» che non ha scritto.
+ */
+
+import { ApiError } from '@/lib/api/core/errors';
+import type { CreateLiveSessionRequest } from '@/lib/api/schemas/live-sessions.schemas';
+import type { ToolkitScoringDto } from '@/lib/api/schemas/toolkit.schemas';
+import { PLAYER_NAME_MAX_LENGTH } from '@/lib/session-live/player-name';
+
+/** Un colore per giocatore, e i colori del dominio (`PlayerColor`) sono dieci: il tetto del validatore. */
+export const MAX_PLAYERS = 10;
+
+/** Le voci del punteggio di una partita: da 1 a 10, ciascuna di al più 50 caratteri (`SessionScoringConfig`). */
+export const MAX_SCORING_DIMENSIONS = 10;
+export const SCORING_DIMENSION_MAX_LENGTH = 50;
+
+/** Il codice che il server dà alla quota esaurita (`QuotaExceededException`, `ApiExceptionHandlerMiddleware`). */
+export const QUOTA_EXCEEDED_CODE = 'quota_exceeded';
+
+/** Il gioco della partita: del catalogo o privato dell'utente. */
+export interface WhoPlaysGameRef {
+  readonly kind: 'catalog' | 'private';
+  readonly id: string;
+  readonly title: string;
+}
+
+export interface ScoringDimension {
+  readonly name: string;
+  readonly unit: string;
+}
+
+/** Senza un toolkit con un modello di punteggio: una voce sola, «Punti». */
+export const DEFAULT_SCORING: readonly ScoringDimension[] = [{ name: 'Punti', unit: 'pts' }];
+
+export interface SeatedPlayer {
+  /** `user:<id>` per un account, `guest:<nome normalizzato>` per un ospite: un compagno si riconosce dalla chiave. */
+  readonly key: string;
+  readonly displayName: string;
+  /** Solo per chi ha un account; un ospite non ha la proprietà. */
+  readonly userId?: string;
+  readonly role: 'host' | 'companion' | 'guest';
+}
+
+/** Una persona con cui l'utente ha giocato di recente (`RecentCompanionDto`): `userId` null per un ospite. */
+export interface CompanionRef {
+  readonly userId: string | null;
+  readonly displayName: string;
+}
+
+export type SeatError = 'empty' | 'too-long' | 'duplicate' | 'full';
+
+export interface SeatResult {
+  /** Il tavolo dopo l'operazione; con un errore è lo stesso array di prima. */
+  readonly players: readonly SeatedPlayer[];
+  readonly error: SeatError | null;
+}
+
+export type ScoringError = 'none' | 'too-many' | 'empty-name' | 'too-long' | 'duplicate';
+
+/** Senza spazi attorno e con quelli interni ridotti a uno: il nome che si manda. */
+export function cleanName(name: string): string {
+  return name.trim().replace(/\s+/g, ' ');
+}
+
+/** Il nome per i confronti: due nomi uguali a meno di maiuscole e spazi sono lo stesso nome. */
+function normalizeName(name: string): string {
+  return cleanName(name).toLocaleLowerCase('it');
+}
+
+function userKey(userId: string): string {
+  return `user:${userId}`;
+}
+
+function guestKey(name: string): string {
+  return `guest:${normalizeName(name)}`;
+}
+
+/** La chiave con cui un compagno recente siede al tavolo: un tocco la cerca per sapere se toglierlo o farlo sedere. */
+export function companionKey(companion: CompanionRef): string {
+  return companion.userId ? userKey(companion.userId) : guestKey(companion.displayName);
+}
+
+export function hostSeat(self: {
+  readonly userId: string;
+  readonly displayName: string;
+}): SeatedPlayer {
+  return {
+    key: userKey(self.userId),
+    displayName: self.displayName,
+    userId: self.userId,
+    role: 'host',
+  };
+}
+
+/** Il primo motivo per cui `displayName` non può sedersi, o null. Il tavolo pieno viene prima del nome. */
+function seatError(players: readonly SeatedPlayer[], displayName: string): SeatError | null {
+  if (players.length >= MAX_PLAYERS) return 'full';
+  const name = cleanName(displayName);
+  if (name.length === 0) return 'empty';
+  if (name.length > PLAYER_NAME_MAX_LENGTH) return 'too-long';
+  const normalized = normalizeName(name);
+  if (players.some(p => normalizeName(p.displayName) === normalized)) return 'duplicate';
+  return null;
+}
+
+/** Un ospite senza account, per nome, in fondo al tavolo. */
+export function addGuest(players: readonly SeatedPlayer[], name: string): SeatResult {
+  const error = seatError(players, name);
+  if (error) return { players, error };
+  const displayName = cleanName(name);
+  return {
+    players: [...players, { key: guestKey(displayName), displayName, role: 'guest' }],
+    error: null,
+  };
+}
+
+/**
+ * Un tocco su un compagno recente: se siede già lo toglie, altrimenti lo fa sedere in fondo, con il suo account se ne ha
+ * uno. L'host non si toglie mai, nemmeno da un compagno che portasse il suo account.
+ */
+export function toggleCompanion(
+  players: readonly SeatedPlayer[],
+  companion: CompanionRef
+): SeatResult {
+  const key = companionKey(companion);
+  const seated = players.find(p => p.key === key);
+  if (seated?.role === 'host') return { players, error: 'duplicate' };
+  if (seated) return { players: players.filter(p => p.key !== key), error: null };
+
+  const error = seatError(players, companion.displayName);
+  if (error) return { players, error };
+  const displayName = cleanName(companion.displayName);
+  const seat: SeatedPlayer = companion.userId
+    ? { key, displayName, userId: companion.userId, role: 'companion' }
+    : { key, displayName, role: 'guest' };
+  return { players: [...players, seat], error: null };
+}
+
+/** Toglie un giocatore dal tavolo; l'host resta. */
+export function removeSeat(players: readonly SeatedPlayer[], key: string): SeatedPlayer[] {
+  return players.filter(p => p.key !== key || p.role === 'host');
+}
+
+/**
+ * Il punteggio di default dai toolkit del gioco, o null. Per un gioco del catalogo è il primo toolkit pubblicato, cioè
+ * quello che la pagina live applica (`useGameToolkit`; il server li ordina per versione, dalla più recente); per un gioco
+ * privato è il primo toolkit, pubblicato o no, quello che il suo proprietario configura (`usePrivateToolkitEditor`). Ogni
+ * voce prende l'unità del modello.
+ */
+export function scoringFromToolkits(
+  kind: WhoPlaysGameRef['kind'],
+  toolkits: readonly ToolkitScoringDto[]
+): ScoringDimension[] | null {
+  const toolkit = kind === 'catalog' ? toolkits.find(t => t.isPublished) : toolkits[0];
+  const template = toolkit?.scoringTemplate;
+  if (!template || template.dimensions.length === 0) return null;
+  return template.dimensions.map(name => ({ name, unit: template.defaultUnit }));
+}
+
+/** Il primo motivo per cui il server rifiuterebbe queste voci, o null. */
+export function checkScoring(dimensions: readonly ScoringDimension[]): ScoringError | null {
+  if (dimensions.length === 0) return 'none';
+  if (dimensions.length > MAX_SCORING_DIMENSIONS) return 'too-many';
+  const names = dimensions.map(d => cleanName(d.name));
+  if (names.some(n => n.length === 0)) return 'empty-name';
+  if (names.some(n => n.length > SCORING_DIMENSION_MAX_LENGTH)) return 'too-long';
+  // Il server tiene le unità in un dizionario che ignora le maiuscole: due voci uguali a meno di quelle lo romperebbero.
+  const normalized = names.map(n => n.toLocaleLowerCase('it'));
+  if (new Set(normalized).size !== normalized.length) return 'duplicate';
+  return null;
+}
+
+/**
+ * La richiesta che crea la partita, fa sedere il tavolo nell'ordine dato (l'host per primo, che il dominio fa Host) e la
+ * avvia. Le voci del punteggio partono sempre, così client e server non hanno due default.
+ */
+export function buildCreateSessionRequest(
+  game: WhoPlaysGameRef,
+  players: readonly SeatedPlayer[],
+  dimensions: readonly ScoringDimension[]
+): CreateLiveSessionRequest {
+  const cleaned = dimensions.map(d => ({ name: cleanName(d.name), unit: d.unit.trim() }));
+  return {
+    gameName: game.title,
+    ...(game.kind === 'catalog' ? { gameId: game.id } : { privateGameId: game.id }),
+    initialPlayers: players.map(p =>
+      p.userId ? { displayName: p.displayName, userId: p.userId } : { displayName: p.displayName }
+    ),
+    startImmediately: true,
+    scoringDimensions: cleaned.map(d => d.name),
+    dimensionUnits: Object.fromEntries(cleaned.map(d => [d.name, d.unit])),
+  };
+}
+
+/** La quota delle partite esaurita, riconosciuta dal codice della risposta e non dal suo testo. */
+export function isSessionQuotaError(error: unknown): boolean {
+  return error instanceof ApiError && error.code === QUOTA_EXCEEDED_CODE;
+}

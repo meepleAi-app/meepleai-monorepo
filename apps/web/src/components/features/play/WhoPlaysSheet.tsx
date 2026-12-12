@@ -1,0 +1,521 @@
+'use client';
+
+/**
+ * #5315 (tappa 2 di #5297): il foglio «Chi gioca?», l'unico modo di avviare una partita. Mockup approvato:
+ * `admin-mockups/design_files/page-game-and-who-plays.html`, stati state-05-sheet, state-06-sheet-scoring-open,
+ * state-07-sheet-quota-error.
+ *
+ * L'utente è già al tavolo come host, fisso. Un tocco su un compagno recente lo fa sedere (con il suo account, se ne ha
+ * uno), un secondo lo toglie; un ospite senza account si aggiunge per nome. L'ordine dell'elenco è l'ordine di turno. Il
+ * punteggio è una voce chiusa con il default del toolkit del gioco, o «Punti». «Inizia la partita» crea, fa sedere e
+ * avvia in una richiesta sola (`startImmediately`): o la partita c'è, avviata, o non resta niente.
+ *
+ * Un solo montaggio per ogni viewport: lo stesso DOM è un foglio dal basso su telefono e una finestra centrata da `lg`,
+ * cambiano solo le classi. Radix Dialog tiene il focus dentro, chiude con Esc e lo riporta a chi l'ha aperto.
+ *
+ * Lo stato del tavolo vive nel corpo del foglio, che si monta all'apertura: riaperto, il foglio riparte dall'host.
+ */
+
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+
+import * as Dialog from '@radix-ui/react-dialog';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+
+import { SafeImg } from '@/components/ui/data-display/safe-img';
+import { GameTintScope } from '@/components/ui/game-tint';
+import { Button } from '@/components/ui/primitives/button';
+import { useGameToolkitScoring } from '@/hooks/queries/useGameToolkitScoring';
+import { useRecentCompanions } from '@/hooks/queries/useRecentCompanions';
+import { useSelfPlayer } from '@/hooks/useSelfPlayer';
+import { api } from '@/lib/api';
+import type { RecentCompanionDto } from '@/lib/api/schemas/live-sessions.schemas';
+import type { SessionQuotaResponse } from '@/lib/api/schemas/session-quota.schemas';
+import type { GameTint } from '@/lib/games/game-tint';
+import { cn } from '@/lib/utils';
+
+import {
+  DEFAULT_SCORING,
+  MAX_PLAYERS,
+  addGuest,
+  buildCreateSessionRequest,
+  checkScoring,
+  companionKey,
+  hostSeat,
+  isSessionQuotaError,
+  removeSeat,
+  scoringFromToolkits,
+  toggleCompanion,
+  type ScoringDimension,
+  type SeatError,
+  type SeatResult,
+  type SeatedPlayer,
+  type WhoPlaysGameRef,
+} from './who-plays';
+import { WhoPlaysScoring } from './WhoPlaysScoring';
+
+/** `title` è il titolo già risolto dalla pagina che apre il foglio, lo stesso della fascia. */
+export interface WhoPlaysGame extends WhoPlaysGameRef {
+  /** La tinta del gioco: il pulsante «Inizia la partita» e l'accento del foglio. Assente: la tinta della casa. */
+  readonly tint?: GameTint | null;
+  /** La copertina dal nostro storage, per la miniatura in alto; assente: un segnaposto. */
+  readonly coverUrl?: string | null;
+}
+
+export interface WhoPlaysSheetProps {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly game: WhoPlaysGame;
+}
+
+const SEAT_ERROR_TEXT: Record<SeatError, string> = {
+  empty: "Scrivi il nome dell'ospite.",
+  'too-long': 'Il nome può avere al massimo 50 caratteri.',
+  duplicate: "C'è già un giocatore con questo nome.",
+  full: `Al tavolo ci stanno al massimo ${MAX_PLAYERS} giocatori.`,
+};
+
+const GENERIC_START_ERROR = 'Non è stato possibile iniziare la partita. Riprova.';
+
+type StartError =
+  | { readonly kind: 'quota'; readonly quota: SessionQuotaResponse | null }
+  | { readonly kind: 'generic' };
+
+export function WhoPlaysSheet({ open, onOpenChange, game }: WhoPlaysSheetProps): JSX.Element {
+  // Read only while the sheet is open: the game page mounts it closed.
+  const companions = useRecentCompanions(open);
+  const toolkits = useGameToolkitScoring(game, open);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        {/* The canonical scrim (Gap #38): dark in both themes, where `foreground` would turn light in the dark one. */}
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-[hsl(var(--c-overlay-scrim))]" />
+        <Dialog.Content
+          ref={contentRef}
+          data-testid="who-plays-sheet"
+          aria-describedby={undefined}
+          // The sheet itself, not its first control: on a phone a focused field opens the keyboard over the table,
+          // and Enter on a focused «Inizia la partita» would start a game.
+          onOpenAutoFocus={event => {
+            event.preventDefault();
+            contentRef.current?.focus();
+          }}
+          className={cn(
+            'fixed z-50 flex flex-col bg-card text-foreground shadow-lg outline-none',
+            // Telefono: dal basso, a tutta larghezza.
+            'inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[22px]',
+            // Da lg: una finestra centrata, lo stesso contenuto.
+            'lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-16 lg:max-h-[calc(100dvh-8rem)] lg:w-[520px] lg:-translate-x-1/2 lg:rounded-3xl'
+          )}
+        >
+          <WhoPlaysBody
+            game={game}
+            companions={companions.data}
+            toolkitScoring={toolkits.data ? scoringFromToolkits(game.kind, toolkits.data) : null}
+            scoringLoading={toolkits.isPending}
+          />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+interface WhoPlaysBodyProps {
+  readonly game: WhoPlaysGame;
+  readonly companions: readonly RecentCompanionDto[] | undefined;
+  readonly toolkitScoring: readonly ScoringDimension[] | null;
+  readonly scoringLoading: boolean;
+}
+
+function WhoPlaysBody({
+  game,
+  companions,
+  toolkitScoring,
+  scoringLoading,
+}: WhoPlaysBodyProps): JSX.Element {
+  const router = useRouter();
+  const self = useSelfPlayer();
+  // Already resolved by the page that opens the sheet (the band shows the same one).
+  const { title } = game;
+  const tableLabelId = useId();
+  const seatErrorId = useId();
+
+  // The host comes from the current user; the sheet holds only the others, so a late user still sits first.
+  const [others, setOthers] = useState<readonly SeatedPlayer[]>([]);
+  const seats = useMemo(() => (self ? [hostSeat(self), ...others] : null), [self, others]);
+  const [guestName, setGuestName] = useState('');
+  const [seatError, setSeatError] = useState<SeatError | null>(null);
+
+  const [editedScoring, setEditedScoring] = useState<ScoringDimension[] | null>(null);
+  const [scoringOpen, setScoringOpen] = useState(false);
+  const scoring = editedScoring ?? toolkitScoring ?? DEFAULT_SCORING;
+  const scoringError = checkScoring(scoring);
+
+  const [isStarting, setIsStarting] = useState(false);
+  const [startError, setStartError] = useState<StartError | null>(null);
+  // Two taps in the same tick both reach an enabled button: the disabled state is not rendered yet.
+  const startingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const apply = (result: SeatResult): void => {
+    setSeatError(result.error);
+    if (!result.error) setOthers(result.players.filter(p => p.role !== 'host'));
+  };
+
+  const onAddGuest = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!seats) return;
+    const result = addGuest(seats, guestName);
+    apply(result);
+    if (!result.error) setGuestName('');
+  };
+
+  const canStart = !!seats && !isStarting && !scoringLoading && scoringError === null;
+
+  const onStart = async (): Promise<void> => {
+    if (startingRef.current || !seats || !self || scoringError !== null) return;
+    startingRef.current = true;
+    setIsStarting(true);
+    setStartError(null);
+    try {
+      const sessionId = await api.liveSessions.createSession(
+        buildCreateSessionRequest(game, seats, scoring)
+      );
+      // The game exists and has started: go to it. The guard stays up, nothing else is sent from here.
+      router.push(`/sessions/${sessionId}/live`);
+    } catch (error) {
+      const next: StartError = isSessionQuotaError(error)
+        ? { kind: 'quota', quota: await readQuota(self.userId) }
+        : { kind: 'generic' };
+      startingRef.current = false;
+      if (!mountedRef.current) return;
+      setStartError(next);
+      setIsStarting(false);
+    }
+  };
+
+  const seatedKeys = new Set(seats?.map(p => p.key));
+
+  return (
+    <GameTintScope tint={game.tint} className="flex min-h-0 flex-col">
+      <div className="overflow-y-auto px-4 pb-5 pt-2 lg:px-6 lg:pb-6 lg:pt-5">
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-3 h-[5px] w-[42px] rounded-full bg-border lg:hidden"
+        />
+
+        <div className="flex items-center gap-3">
+          <MiniCover coverUrl={game.coverUrl} />
+          <Dialog.Title className="min-w-0 flex-1 text-lg font-extrabold leading-tight">
+            Chi gioca a {title}?
+          </Dialog.Title>
+          <Dialog.Close
+            aria-label="Chiudi"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border font-extrabold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span aria-hidden="true">✕</span>
+          </Dialog.Close>
+        </div>
+
+        <SectionLabel id={tableLabelId}>Al tavolo · in ordine di turno</SectionLabel>
+        <ol aria-labelledby={tableLabelId} className="flex flex-col gap-2">
+          {seats ? (
+            seats.map((player, index) => (
+              <PlayerRow
+                key={player.key}
+                player={player}
+                position={index + 1}
+                onRemove={() =>
+                  setOthers(removeSeat(seats, player.key).filter(p => p.role !== 'host'))
+                }
+              />
+            ))
+          ) : (
+            <PlayerRow player={null} position={1} onRemove={() => undefined} />
+          )}
+        </ol>
+
+        {companions && companions.length > 0 ? (
+          <>
+            <SectionLabel>Compagni recenti</SectionLabel>
+            <div className="flex flex-wrap gap-2">
+              {companions.map(companion => {
+                const key = companionKey(companion);
+                const seated = seatedKeys.has(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={seated}
+                    disabled={!seats}
+                    onClick={() => seats && apply(toggleCompanion(seats, companion))}
+                    className={cn(
+                      'inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-background py-1.5 pl-1.5 pr-3 text-sm font-bold',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      seated && 'border-tint shadow-[inset_0_0_0_1px_var(--tint-bg)]'
+                    )}
+                  >
+                    <Initials name={companion.displayName} guest={!companion.userId} />
+                    {companion.displayName}
+                    {seated ? (
+                      <span aria-hidden="true" className="font-extrabold">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+
+        <SectionLabel>Un ospite senza account</SectionLabel>
+        <form onSubmit={onAddGuest} className="flex gap-2">
+          <input
+            type="text"
+            aria-label="Nome dell'ospite"
+            aria-describedby={seatErrorId}
+            placeholder="Nome dell'ospite"
+            value={guestName}
+            disabled={!seats}
+            onChange={e => {
+              setGuestName(e.target.value);
+              setSeatError(null);
+            }}
+            className="h-10 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <button
+            type="submit"
+            disabled={!seats}
+            className="rounded-full border border-border-strong bg-card px-3 text-xs font-extrabold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Aggiungi
+          </button>
+        </form>
+        {/* Sempre nel DOM, così un lettore di schermo annuncia il motivo quando compare. */}
+        <p
+          id={seatErrorId}
+          aria-live="polite"
+          className={cn('text-sm font-semibold text-destructive', seatError && 'mt-2')}
+        >
+          {seatError ? SEAT_ERROR_TEXT[seatError] : null}
+        </p>
+
+        <WhoPlaysScoring
+          dimensions={scoring}
+          onChange={setEditedScoring}
+          open={scoringOpen}
+          onOpenChange={setScoringOpen}
+          fromToolkit={editedScoring === null && toolkitScoring !== null}
+          loading={scoringLoading}
+          error={scoringLoading ? null : scoringError}
+        />
+
+        {startError ? <StartErrorAlert error={startError} /> : null}
+
+        <Button
+          variant="tint"
+          size="xl"
+          className="mt-3 w-full"
+          disabled={!canStart}
+          aria-busy={isStarting}
+          onClick={() => void onStart()}
+        >
+          <span aria-hidden="true">▶</span> Inizia la partita
+        </Button>
+
+        {/* The night wizard offers the library's catalog games only: a private game could not be preselected. */}
+        {game.kind === 'catalog' ? (
+          <Link
+            href={`/game-nights/new?gameId=${encodeURIComponent(game.id)}`}
+            className="mt-3 block text-center text-sm font-extrabold text-muted-foreground hover:text-foreground"
+          >
+            <span aria-hidden="true">📅</span> Programma per un altro giorno
+          </Link>
+        ) : null}
+      </div>
+    </GameTintScope>
+  );
+}
+
+/**
+ * The quota of the plan, read again after the refusal: the counts of the message. `null` when it cannot be read or
+ * says nothing useful (a 401 answers a placeholder with no sessions), and the message goes without numbers.
+ */
+async function readQuota(userId: string): Promise<SessionQuotaResponse | null> {
+  try {
+    const quota = await api.sessions.getQuota(userId);
+    return !quota.isUnlimited && quota.currentSessions > 0 ? quota : null;
+  } catch {
+    return null;
+  }
+}
+
+function StartErrorAlert({ error }: { readonly error: StartError }): JSX.Element {
+  if (error.kind === 'generic') {
+    return (
+      <div
+        role="alert"
+        className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm"
+      >
+        {GENERIC_START_ERROR}
+      </div>
+    );
+  }
+
+  const { quota } = error;
+  const title = !quota
+    ? 'Hai raggiunto il limite di partite in corso'
+    : quota.currentSessions === 1
+      ? 'Hai già una partita in corso'
+      : `Hai già ${quota.currentSessions} partite in corso`;
+  const reason = !quota
+    ? ''
+    : quota.userTier === 'free'
+      ? 'È il limite del piano gratuito. '
+      : 'È il limite del tuo piano. ';
+
+  return (
+    <div
+      role="alert"
+      className="mt-3 flex gap-2 rounded-xl border border-[hsl(var(--c-warning)/0.5)] bg-[hsl(var(--c-warning)/0.12)] p-3 text-sm"
+    >
+      <span aria-hidden="true">⚠️</span>
+      <span>
+        <b className="block">{title}</b>
+        {reason}Chiudine una per iniziarne un&apos;altra, oppure passa a Premium.{' '}
+        <Link
+          href="/sessions"
+          className="font-extrabold text-foreground underline-offset-2 hover:underline"
+        >
+          Le tue partite <span aria-hidden="true">›</span>
+        </Link>
+      </span>
+    </div>
+  );
+}
+
+function SectionLabel({
+  id,
+  children,
+}: {
+  readonly id?: string;
+  readonly children: string;
+}): JSX.Element {
+  return (
+    <p
+      id={id}
+      className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-wide text-muted-foreground"
+    >
+      {children}
+    </p>
+  );
+}
+
+function PlayerRow({
+  player,
+  position,
+  onRemove,
+}: {
+  readonly player: SeatedPlayer | null;
+  readonly position: number;
+  readonly onRemove: () => void;
+}): JSX.Element {
+  // The host is «Tu» also before the user arrives: it is the current user by definition.
+  const isHost = !player || player.role === 'host';
+  const label = isHost ? 'Tu' : player.displayName;
+  return (
+    <li className="flex items-center gap-2 rounded-xl border border-border bg-background p-2 text-sm">
+      <span
+        aria-hidden="true"
+        className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-muted text-xs font-extrabold text-muted-foreground"
+      >
+        {position}
+      </span>
+      {isHost ? (
+        <span
+          aria-hidden="true"
+          className="flex h-7 w-7 items-center justify-center rounded-full bg-tint text-xs font-extrabold text-tint-fg"
+        >
+          TU
+        </span>
+      ) : (
+        <Initials name={player.displayName} guest={player.role === 'guest'} size="md" />
+      )}
+      <span data-testid="who-plays-player-name" className="min-w-0 flex-1 truncate font-bold">
+        {label}
+      </span>
+      {isHost ? <span className="text-xs font-bold text-muted-foreground">host</span> : null}
+      {player?.role === 'guest' ? (
+        <span className="text-xs font-bold text-muted-foreground">ospite</span>
+      ) : null}
+      {!isHost ? (
+        <button
+          type="button"
+          aria-label={`Togli ${label} dal tavolo`}
+          onClick={onRemove}
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-border font-extrabold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      ) : null}
+    </li>
+  );
+}
+
+function Initials({
+  name,
+  guest,
+  size = 'sm',
+}: {
+  readonly name: string;
+  readonly guest: boolean;
+  readonly size?: 'sm' | 'md';
+}): JSX.Element {
+  const initials = name.trim().slice(0, 2).toLocaleUpperCase('it');
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full font-extrabold',
+        size === 'sm' ? 'h-6 w-6 text-[11px]' : 'h-7 w-7 text-xs',
+        guest ? 'bg-muted text-muted-foreground' : 'bg-entity-player text-white'
+      )}
+    >
+      {initials}
+    </span>
+  );
+}
+
+function MiniCover({ coverUrl }: { readonly coverUrl: string | null | undefined }): JSX.Element {
+  const placeholder = (
+    <span
+      aria-hidden="true"
+      className="flex h-full w-full items-center justify-center bg-tint text-base"
+    >
+      🎲
+    </span>
+  );
+  return (
+    <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border-2 border-tint">
+      {coverUrl ? (
+        <SafeImg
+          src={coverUrl}
+          alt=""
+          className="h-full w-full object-cover"
+          fallback={placeholder}
+        />
+      ) : (
+        placeholder
+      )}
+    </span>
+  );
+}

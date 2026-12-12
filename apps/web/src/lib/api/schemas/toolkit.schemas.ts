@@ -236,3 +236,29 @@ export const GameToolkitTemplateDtoSchema = z.object({
 });
 
 export type GameToolkitTemplateDto = z.infer<typeof GameToolkitTemplateDtoSchema>;
+
+// ============================================================================
+// Scoring template of a game's toolkits (#5315, il foglio «Chi gioca?»)
+// ============================================================================
+
+/**
+ * `ScoringTemplateDto` del backend (`GameToolkit/Application/DTOs/ToolkitDtos.cs`): le voci del punteggio e l'unità
+ * che vale per tutte. `scoreType` c'è ma il foglio non lo legge.
+ */
+export const ToolkitScoringTemplateSchema = z.object({
+  dimensions: z.array(z.string()),
+  defaultUnit: z.string(),
+});
+
+export type ToolkitScoringTemplate = z.infer<typeof ToolkitScoringTemplateSchema>;
+
+/**
+ * La parte di un `GameToolkitDto` (`GET /game-toolkits/by-game/{id}` e `/by-private-game/{id}`) che serve al punteggio
+ * di default di una partita. Il server scrive i null: `scoringTemplate` arriva `null` per un toolkit senza modello.
+ */
+export const ToolkitScoringDtoSchema = z.object({
+  isPublished: z.boolean(),
+  scoringTemplate: ToolkitScoringTemplateSchema.nullable(),
+});
+
+export type ToolkitScoringDto = z.infer<typeof ToolkitScoringDtoSchema>;

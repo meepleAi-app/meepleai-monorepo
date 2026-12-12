@@ -7,6 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { isSessionQuotaError } from '@/components/features/play/who-plays';
+
 import { resetAllCircuits } from '../../core/circuitBreaker';
 import { NotFoundError, SchemaValidationError } from '../../core/errors';
 import { HttpClient } from '../../core/httpClient';
@@ -116,6 +118,31 @@ describe('createSession — avvio dal foglio «Chi gioca?» (#5315)', () => {
     const error = await outcome;
 
     expect(error).toBeInstanceOf(Error);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('a refused start for the quota arrives with the quota code of the answer, which the sheet reads', async () => {
+    // The body of ApiExceptionHandlerMiddleware for a QuotaExceededException.
+    const { client, fetchImpl } = clientAnswering(() =>
+      json(400, {
+        error: 'quota_exceeded',
+        message: 'Session limit reached (3 active sessions for free tier).',
+      })
+    );
+
+    const error = await client
+      .createSession({
+        gameName: 'Wingspan',
+        gameId: CATALOG_GAME_ID,
+        initialPlayers: [{ displayName: 'Aaron', userId: HOST_ID }],
+        startImmediately: true,
+      })
+      .then(
+        () => null,
+        (e: unknown) => e
+      );
+
+    expect(isSessionQuotaError(error)).toBe(true);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

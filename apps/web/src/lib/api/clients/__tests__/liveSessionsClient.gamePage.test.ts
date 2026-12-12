@@ -118,13 +118,17 @@ describe('createSession — avvio dal foglio «Chi gioca?» (#5315)', () => {
 
 describe('getGamePlaySummary (#5315)', () => {
   const SUMMARY = {
-    active: { id: SESSION_ID, status: 'Paused', startedAt: '2026-12-10T18:00:00Z' },
+    active: { id: SESSION_ID, status: 'Paused', startedAt: '2026-12-10T18:00:00Z', playerCount: 3 },
     lastCompleted: {
       id: '66666666-6666-4666-8666-666666666666',
       completedAt: '2026-12-02T21:55:00Z',
       durationMinutes: 55,
-      playerNames: ['Aaron', 'Marco', 'Giulia'],
-      winnerName: 'Giulia',
+      // The players with their account, so the page says «Tu» by id and not by name; a guest has none.
+      players: [
+        { userId: HOST_ID, displayName: 'Aaron', isWinner: false },
+        { userId: MARCO_ID, displayName: 'Marco', isWinner: false },
+        { userId: null, displayName: 'Giulia', isWinner: true },
+      ],
     },
   };
 
@@ -157,14 +161,40 @@ describe('getGamePlaySummary (#5315)', () => {
       id: '66666666-6666-4666-8666-666666666666',
       completedAt: '2026-12-02T21:55:00Z',
       durationMinutes: null,
-      playerNames: [],
-      winnerName: null,
+      players: [],
     };
     const { client } = clientAnswering(() => json(200, { active: null, lastCompleted }));
 
     const summary = await client.getGamePlaySummary({ gameId: CATALOG_GAME_ID });
 
     expect(summary.lastCompleted).toEqual(lastCompleted);
+  });
+
+  it('refuses a game in progress without its count of players', async () => {
+    const { client } = clientAnswering(() =>
+      json(200, {
+        active: { id: SESSION_ID, status: 'InProgress', startedAt: null },
+        lastCompleted: null,
+      })
+    );
+
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toThrow();
+  });
+
+  it('refuses a player of a completed game without the winner flag', async () => {
+    const { client } = clientAnswering(() =>
+      json(200, {
+        active: null,
+        lastCompleted: {
+          id: '66666666-6666-4666-8666-666666666666',
+          completedAt: '2026-12-02T21:55:00Z',
+          durationMinutes: 40,
+          players: [{ userId: null, displayName: 'Giulia' }],
+        },
+      })
+    );
+
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toThrow();
   });
 
   it('a 401 (the client answers null) is a game never played, not a crash', async () => {

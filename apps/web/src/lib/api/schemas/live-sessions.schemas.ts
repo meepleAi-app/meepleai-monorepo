@@ -196,9 +196,26 @@ export const GamePlayActiveSessionDtoSchema = z.object({
   /** Il nome dello stato: `Created`, `Setup`, `InProgress` o `Paused`. */
   status: LiveSessionStatusSchema,
   startedAt: z.string().nullable(),
+  /** I giocatori seduti, senza chi guarda e senza chi è stato tolto dalla partita. */
+  playerCount: z.number().int().nonnegative(),
 });
 
 export type GamePlayActiveSessionDto = z.infer<typeof GamePlayActiveSessionDtoSchema>;
+
+/**
+ * Un giocatore dell'ultima partita (`CompletedSessionPlayerDto` del backend). `userId` è il suo account, null per un
+ * ospite: «Tu» si riconosce dall'id, non dal nome, che due giocatori possono avere uguale.
+ */
+export const GamePlayCompletedSessionPlayerDtoSchema = z.object({
+  userId: z.string().uuid().nullable(),
+  displayName: z.string(),
+  /** Il solo primo classificato; nessuno senza punti o con il primo posto condiviso. */
+  isWinner: z.boolean(),
+});
+
+export type GamePlayCompletedSessionPlayerDto = z.infer<
+  typeof GamePlayCompletedSessionPlayerDtoSchema
+>;
 
 /** L'ultima partita completata del gioco (`CompletedSessionDto` del backend). */
 export const GamePlayCompletedSessionDtoSchema = z.object({
@@ -207,9 +224,7 @@ export const GamePlayCompletedSessionDtoSchema = z.object({
   /** Null per una partita senza ora d'inizio. */
   durationMinutes: z.number().int().nullable(),
   /** I giocatori in ordine di posto, senza chi guardava. */
-  playerNames: z.array(z.string()),
-  /** Il solo primo classificato; null senza punti o con il primo posto condiviso. */
-  winnerName: z.string().nullable(),
+  players: z.array(GamePlayCompletedSessionPlayerDtoSchema),
 });
 
 export type GamePlayCompletedSessionDto = z.infer<typeof GamePlayCompletedSessionDtoSchema>;

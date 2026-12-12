@@ -59,7 +59,13 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
             .OrderByDescending(s => s.UpdatedAt)
             .ThenByDescending(s => s.CreatedAt)
             .ThenBy(s => s.Id)
-            .Select(s => new { s.Id, s.Status, s.StartedAt })
+            .Select(s => new
+            {
+                s.Id,
+                s.Status,
+                s.StartedAt,
+                PlayerCount = s.Players.Count(p => p.IsActive && p.Role != LiveSessionParticipation.SpectatorRole),
+            })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -75,7 +81,7 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
                 s.TurnOrderJson,
                 Seats = s.Players
                     .Where(p => p.IsActive && p.Role != LiveSessionParticipation.SpectatorRole)
-                    .Select(p => new Seat(p.Id, p.DisplayName, p.JoinedAt, p.CurrentRank))
+                    .Select(p => new Seat(p.Id, p.UserId, p.DisplayName, p.JoinedAt, p.CurrentRank))
                     .ToList(),
             })
             .FirstOrDefaultAsync(cancellationToken)
@@ -84,15 +90,24 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
         return new GamePlaySummaryDto(
             active is null
                 ? null
-                : new ActiveSessionDto(active.Id, ((LiveSessionStatus)active.Status).ToString(), active.StartedAt),
+                : new ActiveSessionDto(
+                    active.Id, ((LiveSessionStatus)active.Status).ToString(), active.StartedAt, active.PlayerCount),
             completed is null
                 ? null
                 : new CompletedSessionDto(
                     completed.Id,
                     completed.CompletedAt,
                     DurationMinutes(completed.StartedAt, completed.CompletedAt),
-                    InSeatOrder(completed.Seats, completed.TurnOrderJson).Select(seat => seat.DisplayName).ToList(),
-                    WinnerName(completed.Seats)));
+                    PlayersOf(completed.Seats, completed.TurnOrderJson)));
+    }
+
+    /// <summary>I giocatori in ordine di posto, con il vincitore segnato.</summary>
+    private static List<CompletedSessionPlayerDto> PlayersOf(IReadOnlyList<Seat> seats, string? turnOrderJson)
+    {
+        var winner = Winner(seats);
+        return InSeatOrder(seats, turnOrderJson)
+            .Select(seat => new CompletedSessionPlayerDto(seat.UserId, seat.DisplayName, seat == winner))
+            .ToList();
     }
 
     private IQueryable<LiveGameSessionEntity> SessionsOfTheGame(GetGamePlaySummaryQuery query)
@@ -152,10 +167,10 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
     /// Il vincitore è il solo giocatore al primo posto. Senza punti nessuno ha un posto (<c>CurrentRank</c> 0), e un
     /// pari merito ne mette due al primo: in entrambi i casi non c'è un vincitore da nominare.
     /// </summary>
-    private static string? WinnerName(IReadOnlyList<Seat> seats)
+    private static Seat? Winner(IReadOnlyList<Seat> seats)
     {
         var first = seats.Where(seat => seat.CurrentRank == 1).Take(2).ToList();
-        return first.Count == 1 ? first[0].DisplayName : null;
+        return first.Count == 1 ? first[0] : null;
     }
 
     /// <summary>La durata come nel riepilogo delle serate: null senza un inizio, o con una fine che non lo segue.</summary>
@@ -164,5 +179,5 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
             ? (int)Math.Round((completedAt - start).TotalMinutes)
             : null;
 
-    private sealed record Seat(Guid PlayerId, string DisplayName, DateTime JoinedAt, int CurrentRank);
+    private sealed record Seat(Guid PlayerId, Guid? UserId, string DisplayName, DateTime JoinedAt, int CurrentRank);
 }

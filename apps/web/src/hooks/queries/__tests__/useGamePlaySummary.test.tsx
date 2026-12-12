@@ -34,6 +34,7 @@ const SUMMARY: GamePlaySummaryDto = {
     id: '11111111-1111-4111-8111-111111111111',
     status: 'InProgress',
     startedAt: '2026-12-10T18:00:00Z',
+    playerCount: 3,
   },
   lastCompleted: null,
 };

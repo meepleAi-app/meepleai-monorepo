@@ -120,10 +120,14 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         summary.LastCompleted!.Id.Should().Be(expectedId);
         summary.LastCompleted.CompletedAt.Should().BeCloseTo(started.AddMinutes(75), TimeSpan.FromSeconds(1));
         summary.LastCompleted.DurationMinutes.Should().Be(75);
-        summary.LastCompleted.PlayerNames.Should().Equal(
-            ["Giulia", "Aaron", "Luca"],
-            "i nomi vengono in ordine di posto, e chi guardava non giocava");
-        summary.LastCompleted.WinnerName.Should().Be("Aaron", "il solo giocatore al primo posto");
+        summary.LastCompleted.Players.Should().Equal(
+            [
+                new PlayerBody(friendId, "Giulia", IsWinner: false),
+                new PlayerBody(callerId, "Aaron", IsWinner: true),
+                new PlayerBody(null, "Luca", IsWinner: false),
+            ],
+            "i giocatori vengono in ordine di posto, con l'account se ce l'hanno (la pagina dice «Tu» per id, non per"
+            + " nome); chi guardava non giocava; ha vinto il solo giocatore al primo posto");
     }
 
     [Fact(DisplayName = "Partita in corso: la più recente fra quelle del chiamante, non quelle degli altri (#5315)")]
@@ -147,7 +151,13 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             GameId = gameId,
             StartedAt = startedAt,
             UpdatedAt = startedAt.AddMinutes(20),
-            Seats = [new Seat(friendId, "Giulia", Role: PlayerRole.Host), new Seat(callerId, "Aaron")],
+            Seats =
+            [
+                new Seat(friendId, "Giulia", Role: PlayerRole.Host),
+                new Seat(callerId, "Aaron"),
+                new Seat(null, "Spettatore", Role: PlayerRole.Spectator),
+                new Seat(null, "Tolto", IsActive: false),
+            ],
         });
         // Più recente, ma non del chiamante.
         await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.InProgress, HoursAgo(0))
@@ -164,6 +174,7 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         summary.Active.Status.Should().Be("InProgress");
         summary.Active.StartedAt.Should().NotBeNull();
         summary.Active.StartedAt!.Value.Should().BeCloseTo(startedAt, TimeSpan.FromSeconds(1));
+        summary.Active.PlayerCount.Should().Be(2, "i giocatori seduti: non chi guarda, non chi è stato tolto");
         summary.LastCompleted.Should().BeNull("nessuna partita di questo gioco è completata");
     }
 
@@ -187,6 +198,7 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         summary.Active.Should().NotBeNull();
         summary.Active!.Id.Should().Be(liveId);
         summary.Active.Status.Should().Be(status.ToString());
+        summary.Active.PlayerCount.Should().Be(1);
     }
 
     [Fact(DisplayName = "Gioco privato del chiamante: le sue partite, e un pari merito non ha vincitore (#5315)")]
@@ -219,8 +231,30 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         summary.LastCompleted.Should().NotBeNull();
         summary.LastCompleted!.Id.Should().Be(expectedId);
         summary.LastCompleted.DurationMinutes.Should().Be(40);
-        summary.LastCompleted.PlayerNames.Should().Equal("Aaron", "Marta");
-        summary.LastCompleted.WinnerName.Should().BeNull("due giocatori al primo posto: nessun vincitore solo");
+        summary.LastCompleted.Players.Should().Equal(
+            [new PlayerBody(callerId, "Aaron", IsWinner: false), new PlayerBody(null, "Marta", IsWinner: false)],
+            "due giocatori al primo posto: nessun vincitore solo");
+    }
+
+    [Fact(DisplayName = "Partita senza punti: nessun vincitore (#5315)")]
+    public async Task Summary_LastCompleted_WithoutPoints_HasNoWinner()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var gameId = await SeedSharedGameAsync();
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddMinutes(30),
+            Seats = [new Seat(callerId, "Aaron"), new Seat(null, "Marta")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Players.Should().Equal(
+            [new PlayerBody(callerId, "Aaron", IsWinner: false), new PlayerBody(null, "Marta", IsWinner: false)],
+            "senza punti nessuno ha un posto");
     }
 
     [Fact(DisplayName = "Gioco privato di un altro utente: 404, anche se il chiamante ci ha giocato (#5315)")]
@@ -278,10 +312,11 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
 
     private sealed record SummaryBody(ActiveBody? Active, CompletedBody? LastCompleted);
 
-    private sealed record ActiveBody(Guid Id, string Status, DateTime? StartedAt);
+    private sealed record ActiveBody(Guid Id, string Status, DateTime? StartedAt, int PlayerCount);
 
-    private sealed record CompletedBody(
-        Guid Id, DateTime CompletedAt, int? DurationMinutes, List<string> PlayerNames, string? WinnerName);
+    private sealed record CompletedBody(Guid Id, DateTime CompletedAt, int? DurationMinutes, List<PlayerBody> Players);
+
+    private sealed record PlayerBody(Guid? UserId, string DisplayName, bool IsWinner);
 
     // ── Semina ────────────────────────────────────────────────────────────────
 

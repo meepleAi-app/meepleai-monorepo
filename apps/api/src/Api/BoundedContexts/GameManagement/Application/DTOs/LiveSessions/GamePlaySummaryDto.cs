@@ -11,23 +11,36 @@ internal record GamePlaySummaryDto(
 
 /// <summary>
 /// #5315: una partita non ancora completata (<c>Created</c>, <c>Setup</c>, <c>InProgress</c> o <c>Paused</c>).
-/// <see cref="Status"/> è il nome dello stato (<c>LiveSessionStatus</c>).
+/// <see cref="Status"/> è il nome dello stato (<c>LiveSessionStatus</c>); <see cref="PlayerCount"/> sono i giocatori
+/// seduti, senza chi guarda e senza chi è stato tolto dalla partita (la regola di
+/// <see cref="CompletedSessionDto.Players"/>).
 /// </summary>
 internal record ActiveSessionDto(
     Guid Id,
     string Status,
-    DateTime? StartedAt
+    DateTime? StartedAt,
+    int PlayerCount
 );
 
 /// <summary>
-/// #5315: una partita completata. <see cref="PlayerNames"/> sono i giocatori in ordine di posto, senza chi
-/// guardava; <see cref="WinnerName"/> è il solo giocatore al primo posto, null se nessuno ha punti o se il primo
-/// posto è condiviso. <see cref="DurationMinutes"/> è null per una partita senza ora d'inizio.
+/// #5315: una partita completata. <see cref="Players"/> sono i giocatori in ordine di posto, senza chi guardava e
+/// senza chi era stato tolto dalla partita. <see cref="DurationMinutes"/> è null per una partita senza ora d'inizio.
 /// </summary>
 internal record CompletedSessionDto(
     Guid Id,
     DateTime CompletedAt,
     int? DurationMinutes,
-    IReadOnlyList<string> PlayerNames,
-    string? WinnerName
+    IReadOnlyList<CompletedSessionPlayerDto> Players
+);
+
+/// <summary>
+/// #5315: un giocatore di una partita completata. <see cref="UserId"/> è il suo account, null per un ospite: la
+/// pagina del gioco dice «Tu» confrontando l'id, non il nome, che due giocatori possono avere uguale.
+/// <see cref="IsWinner"/> è vero solo per il solo giocatore al primo posto: nessuno vince se nessuno ha punti o se il
+/// primo posto è condiviso.
+/// </summary>
+internal record CompletedSessionPlayerDto(
+    Guid? UserId,
+    string DisplayName,
+    bool IsWinner
 );

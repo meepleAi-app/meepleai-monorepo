@@ -544,10 +544,11 @@ public sealed class DiscoverEndpointsIntegrationTests
 
     [Fact]
     [Trait("Issue", "5288")]
-    public async Task RecentKbDocs_DatesAnIndexByTheIndex_NotByThePdfsLastFailure()
+    public async Task RecentKbDocs_DatesADocumentByItsContent_NotByAFailedReindexOrAReembedding()
     {
-        // #5288: the feed lists the indexes the answers read, so it sorts and dates them by the index. A reindex that
-        // failed stamps the PDF's ProcessedAt with the failure and keeps the old index: nothing was ingested then.
+        // #5288: the feed lists the indexes the answers read, dated by the content they hold. A reindex that failed stamps
+        // the PDF's ProcessedAt with the failure and keeps the old index: its date is the index's. A re-embedding
+        // (VectorReembeddingService) rewrites the index's IndexedAt and no content: a Ready PDF keeps its ProcessedAt.
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
@@ -557,6 +558,8 @@ public sealed class DiscoverEndpointsIntegrationTests
             processingState: "Failed", processedAt: DateTime.UtcNow.AddMinutes(-5), hasIndex: true, indexedAt: oldIndex);
         await SeedPdfDocumentAsync(dbContext, userId, fileName: "indexed-yesterday.pdf",
             processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-1));
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "re-embedded.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-10), indexedAt: DateTime.UtcNow.AddMinutes(-1));
 
         var request = TestSessionHelper.CreateAuthenticatedRequest(
             HttpMethod.Get,
@@ -567,8 +570,9 @@ public sealed class DiscoverEndpointsIntegrationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
-        items.Select(i => i.GetProperty("title").GetString()).Should().Equal("indexed-yesterday", "failed-reindex");
-        items[1].GetProperty("lastIngestedAt").GetDateTime().ToUniversalTime()
+        items.Select(i => i.GetProperty("title").GetString())
+            .Should().Equal("indexed-yesterday", "re-embedded", "failed-reindex");
+        items[2].GetProperty("lastIngestedAt").GetDateTime().ToUniversalTime()
             .Should().BeCloseTo(oldIndex, TimeSpan.FromSeconds(1));
     }
 

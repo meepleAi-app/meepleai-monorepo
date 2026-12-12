@@ -13,8 +13,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 /// <summary>
 /// Handler for <see cref="GetRecentKbDocsQuery"/> — returns the most recently
 /// indexed knowledge-base PDF documents (a searchable index, #5288) sorted by
-/// the index's <c>IndexedAt DESC</c>, falling back to the PDF's <c>ProcessedAt</c>,
-/// then <c>UploadedAt</c>.
+/// the date of their content: a Ready PDF's <c>ProcessedAt</c>, otherwise the
+/// index's <c>IndexedAt</c>, then <c>UploadedAt</c>, newest first.
 /// Wave 3 Phase 1, PR #732 §4.3.5 / Issue #805.
 /// </summary>
 /// <remarks>
@@ -37,6 +37,7 @@ internal sealed class GetRecentKbDocsQueryHandler
     : IRequestHandler<GetRecentKbDocsQuery, IReadOnlyList<RecentKbDocDto>>
 {
     private const string CacheKey = "discover:recentKbDocs";
+    private const string ReadyState = "Ready";
     private const int MaxCacheLimit = 50;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
 
@@ -86,10 +87,12 @@ internal sealed class GetRecentKbDocsQueryHandler
         CancellationToken cancellationToken)
     {
         // Read the PdfDocumentEntity rows with a searchable index (#5288). The chunk
-        // count and the date come from their VectorDocument (one-to-one: pdf_document_id
-        // is unique): the feed lists indexes, so it dates them by the index. A failed
-        // reindex stamps the PDF's ProcessedAt with the failure, a retry clears it, and
-        // the index the answers read is still the old one.
+        // count comes from their VectorDocument (one-to-one: pdf_document_id is unique).
+        // The date is that of the content the answers read: a Ready PDF's ProcessedAt,
+        // when its processing ended — a re-embedding (VectorReembeddingService) rewrites
+        // the index's IndexedAt and no content. A PDF that is not Ready still answers from
+        // its old index, and its own date says nothing about it (a queued reindex clears
+        // ProcessedAt, a failed one stamps it with the failure): its date is the index's.
         var indexed = KbIndex.IndexedPdfIds(_context);
         var vectors = _context.Set<VectorDocumentEntity>();
         var rows = await _context.Set<PdfDocumentEntity>()
@@ -106,10 +109,12 @@ internal sealed class GetRecentKbDocsQueryHandler
                 p.FileName,
                 p.SharedGameId,
                 p.DocumentCategory,
-                IngestedAt = vectors
-                    .Where(v => v.PdfDocumentId == p.Id)
-                    .Select(v => v.IndexedAt)
-                    .FirstOrDefault() ?? p.ProcessedAt ?? p.UploadedAt,
+                IngestedAt = (p.ProcessingState == ReadyState
+                    ? p.ProcessedAt
+                    : vectors
+                        .Where(v => v.PdfDocumentId == p.Id)
+                        .Select(v => v.IndexedAt)
+                        .FirstOrDefault()) ?? p.ProcessedAt ?? p.UploadedAt,
                 ChunkCount = vectors
                     .Where(v => v.PdfDocumentId == p.Id)
                     .Select(v => (int?)v.ChunkCount)

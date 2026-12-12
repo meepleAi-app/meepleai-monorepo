@@ -42,10 +42,15 @@ export interface GameDetailHouseRulesListProps {
   readonly onUpdate: (ruleId: string, description: string) => void;
   readonly onDelete: (ruleId: string) => void;
   readonly className?: string;
+  /**
+   * #5315: il livello del titolo. `h3` sotto le schede di `/games/[id]`; la pagina del gioco, dove le regole della casa
+   * sono una sezione come le altre, lo vuole `h2`.
+   */
+  readonly titleAs?: 'h2' | 'h3';
 }
 
 export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): ReactElement {
-  const { rules, labels, onAdd, onUpdate, onDelete, className } = props;
+  const { rules, labels, onAdd, onUpdate, onDelete, className, titleAs: Title = 'h3' } = props;
 
   const [addOpen, setAddOpen] = useState(false);
   const [addValue, setAddValue] = useState('');
@@ -94,7 +99,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
       className={clsx('rounded-2xl border border-border bg-card p-[18px] shadow-sm', className)}
     >
       <div className="mb-3.5 flex items-center justify-between gap-3">
-        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <Title className="text-[15px] font-extrabold text-foreground">{labels.title}</Title>
         {!addOpen && (
           <button
             type="button"

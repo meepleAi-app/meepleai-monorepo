@@ -79,6 +79,12 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/layout/AppNav/MobileBottomBar.tsx': [{ live: LIVE_STORE }, { live: LIVE_STORE }],
   // #5315: il foglio «Chi gioca?», che crea e avvia la live in una richiesta sola.
   'components/features/play/WhoPlaysSheet.tsx': [{ live: 'api.liveSessions.createSession' }],
+  // #5315: «Riprendi» della pagina del gioco.
+  'components/features/game-page/GamePageSections/ActiveGameSection.tsx': [
+    {
+      live: 'GamePlaySummaryDto.active.id, letto da live_game_sessions (GET /api/v1/live-sessions/game-summary)',
+    },
+  ],
   'components/library/private-game-detail/PrivateGameHub.tsx': [
     { live: 'api.liveSessions.createSession' },
     { live: 'api.liveSessions.getActive' },

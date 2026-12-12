@@ -20,8 +20,11 @@ namespace Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 /// <c>kb-status</c> read the same index criterion on the public PDFs (<c>KbIndex.PublicCatalogPdfs</c>, #5280, #5288).
 /// The other views for a user read it on the PDFs that user may read (#5288): the session gate and the KB badge
 /// (<c>GameKbForViewer</c>), the KB cards of <c>RagAccessService</c>, the gamebook, and the chat's game picker and
-/// documents. One difference stays: a legacy PDF that names both a catalog game and a private game. The gate, the badge
-/// and the cards count it on the catalog game; this library does not (<see cref="CatalogPdfsVisibleTo"/>).
+/// documents. They differ on a legacy PDF that names both a catalog game and a private game (no current upload creates
+/// one). This library leaves it out (<see cref="CatalogPdfsVisibleTo"/>). The gate, the badge, the cards and the
+/// gamebook count it on the catalog game, and the cards and the gamebook on the private game too. The chat's documents
+/// select by the index's <c>GameId</c>, which the queued pipeline leaves null for it: indexed there, it is listed on
+/// neither game.
 /// </para>
 /// <para>
 /// #5281: the PDFs counted are those <c>PdfVisibility</c> lets the user read — the public ones and their own, with no

@@ -10,8 +10,8 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Queries;
 /// searchable index (<c>KbIndex</c>), whatever the PDF's processing state: a queued reindex puts an indexed PDF back to
 /// <c>Pending</c> and a failed reindex leaves it <c>Failed</c>, both with the old index still answering. A <c>Ready</c>
 /// PDF without a searchable index is "processing" only while its index is being written; otherwise (no index, an empty
-/// one, a failed one) nothing is under way and the answers have nothing to read: "failed", as the chat's documents say
-/// of an empty index. The other statuses describe the processing.
+/// one, a failed one, a legacy pending one) nothing is under way and the answers have nothing to read: "failed", as the
+/// chat's documents say of an empty index. The other statuses describe the processing.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "GameManagement")]
@@ -26,8 +26,9 @@ public sealed class GetGamesWithKbKbStatusTests
     [InlineData(true, "Indexing", "completed", "ready")]
     // Without one, a Ready PDF waits only for an index being written (review of #5288).
     [InlineData(false, "Ready", "processing", "processing")]
-    [InlineData(false, "Ready", "pending", "processing")]
     [InlineData(false, "Ready", "PROCESSING", "processing")]
+    // A "pending" index is legacy: an old ReEmbed import left it, and nothing picks it up (#4725).
+    [InlineData(false, "Ready", "pending", "failed")]
     [InlineData(false, "Ready", null, "failed")]        // the demo seed, an old share-request copy: nothing indexes it
     [InlineData(false, "Ready", "completed", "failed")] // an empty index
     [InlineData(false, "Ready", "failed", "failed")]

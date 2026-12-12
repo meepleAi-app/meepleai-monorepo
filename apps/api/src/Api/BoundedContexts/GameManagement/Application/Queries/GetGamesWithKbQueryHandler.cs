@@ -135,10 +135,13 @@ internal sealed class GetGamesWithKbQueryHandler
     /// The client-facing KB status of a rulebook. #5288: "ready" is a searchable index, whatever the PDF's state: a queued
     /// reindex puts an indexed PDF back to <c>Pending</c>, and a failed one leaves it <c>Failed</c>, both with the old
     /// index still answering. Without one, the status describes the processing. A <c>Ready</c> PDF is "processing" only
-    /// while its index is being written. With no index (the demo seed, an old share-request copy), an empty one or a
-    /// failed one, nothing is under way and the answers have nothing to read: "failed", as the chat's documents
-    /// (GetGameDocumentsHandler) say of an empty index, not a "processing" that never ends (review of #5288). Before,
-    /// the state alone decided, so a Ready PDF with nothing to search was offered as ready.
+    /// while its index is being written (<c>processing</c>). With no index (the demo seed, an old share-request copy),
+    /// an empty one, a failed one or a <c>pending</c> one, nothing is under way and the answers have nothing to read:
+    /// "failed", as the chat's documents (GetGameDocumentsHandler) say of an empty index, not a "processing" that never
+    /// ends (review of #5288). No current writer leaves an index <c>pending</c>: an old ReEmbed import did, and nothing
+    /// picks those rows up (#4725). The session gate's descriptive <c>State</c> still calls such a PDF
+    /// <c>VectorPending</c>; its <c>IsReady</c> is false, as this is not "ready". Before, the state alone decided, so a
+    /// Ready PDF with nothing to search was offered as ready.
     /// </summary>
     /// <param name="isIndexed">Whether the PDF's index is searchable (<see cref="KbIndex"/>).</param>
     /// <param name="processingState">PdfDocumentEntity.ProcessingState, stored as a string; read locally to avoid a
@@ -156,6 +159,5 @@ internal sealed class GetGamesWithKbQueryHandler
         };
 
     private static bool IndexIsBeingWritten(string? indexStatus) =>
-        string.Equals(indexStatus, "pending", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(indexStatus, "processing", StringComparison.OrdinalIgnoreCase);
+        string.Equals(indexStatus, "processing", StringComparison.OrdinalIgnoreCase);
 }

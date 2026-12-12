@@ -16,7 +16,8 @@ internal sealed record GameWithKbDto(
 /// A single PDF rulebook linked to a game via EntityLink, with its KB status. #5288: <c>KbStatus</c> is "ready" when the
 /// PDF's index is searchable, whatever its processing state; otherwise "pending", "processing", "failed" or "unknown",
 /// from the state. A Ready PDF is "processing" while its index is being written, and "failed" with no index, an empty
-/// one or a failed one. <c>IndexedAt</c> is the date of the index the answers read, for a ready rulebook only.
+/// one, a failed one or a legacy pending one. <c>IndexedAt</c> is the date of the index the answers read, for a ready
+/// rulebook only.
 /// </summary>
 internal sealed record RulebookDto(
     Guid PdfDocumentId,

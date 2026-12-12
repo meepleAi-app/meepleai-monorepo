@@ -16,7 +16,8 @@ namespace Api.Infrastructure.Persistence;
 /// The criterion the library (<c>LibraryKbIndex</c>), the catalog flag (<c>CatalogKbFlagProjection</c>) and, since
 /// #5288, every number of KBs the catalog shows (<see cref="PublicCatalogPdfs"/>), the Discover feed and the views for
 /// a user share: the session gate and the KB badge (<c>GameKbForViewer</c>), the KB cards of <c>RagAccessService</c>,
-/// the gamebook, the chat's game picker and its documents. Who may read the PDF is a separate rule
+/// the gamebook, the chat's game picker and its documents (for a user who is not an admin: an admin's are the
+/// pipeline view). Who may read the PDF is a separate rule
 /// (<see cref="PdfVisibility"/>): the views for a user count the PDFs that user may read, the catalog the public ones.
 /// </remarks>
 internal static class KbIndex

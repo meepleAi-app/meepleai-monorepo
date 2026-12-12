@@ -13,10 +13,21 @@
  * Un solo montaggio per ogni viewport: lo stesso DOM è un foglio dal basso su telefono e una finestra centrata da `lg`,
  * cambiano solo le classi. Radix Dialog tiene il focus dentro, chiude con Esc e lo riporta a chi l'ha aperto.
  *
- * Lo stato del tavolo vive nel corpo del foglio, che si monta all'apertura: riaperto, il foglio riparte dall'host.
+ * Lo stato del tavolo vive nel corpo del foglio, che si monta all'apertura: riaperto, il foglio riparte dall'host. La
+ * richiesta di avvio in volo no: vive nel foglio, che resta montato con la pagina, così un foglio chiuso e riaperto non
+ * ne manda una seconda. Finché è in volo il foglio non si chiude e il tavolo non cambia: è il tavolo che si sta creando.
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type JSX } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type JSX,
+} from 'react';
 
 import * as Dialog from '@radix-ui/react-dialog';
 import Link from 'next/link';
@@ -72,6 +83,8 @@ const SEAT_ERROR_TEXT: Record<SeatError, string> = {
   empty: "Scrivi il nome dell'ospite.",
   'too-long': 'Il nome può avere al massimo 50 caratteri.',
   duplicate: "C'è già un giocatore con questo nome.",
+  // The table shows the host as «Tu»: «già un giocatore con questo nome» would point at someone the user cannot see.
+  'host-name': "È il nome con cui siedi tu: aggiungi un'iniziale per distinguerlo.",
   full: `Al tavolo ci stanno al massimo ${MAX_PLAYERS} giocatori.`,
 };
 
@@ -81,14 +94,53 @@ type StartError =
   | { readonly kind: 'quota'; readonly quota: SessionQuotaResponse | null }
   | { readonly kind: 'generic' };
 
+/** The request that starts the game, at most one at a time: `begin` is false while one is out. */
+interface StartGuard {
+  readonly begin: () => boolean;
+  readonly end: () => void;
+}
+
 export function WhoPlaysSheet({ open, onOpenChange, game }: WhoPlaysSheetProps): JSX.Element {
   // Read only while the sheet is open: the game page mounts it closed.
   const companions = useRecentCompanions(open);
   const toolkits = useGameToolkitScoring(game, open);
   const contentRef = useRef<HTMLDivElement>(null);
 
+  // Here and not in the body, which Radix unmounts on close: a reopened sheet must not send a second request.
+  // The ref is the guard (two taps in the same tick both reach an enabled button), the state what is rendered.
+  const [isStarting, setIsStarting] = useState(false);
+  const startingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const startGuard = useMemo<StartGuard>(
+    () => ({
+      begin: () => {
+        if (startingRef.current) return false;
+        startingRef.current = true;
+        setIsStarting(true);
+        return true;
+      },
+      end: () => {
+        startingRef.current = false;
+        if (mountedRef.current) setIsStarting(false);
+      },
+    }),
+    []
+  );
+
+  // While the request is out the sheet stays open (Esc, the scrim, the ✕): it shows the game being created.
+  const handleOpenChange = (next: boolean): void => {
+    if (!next && startingRef.current) return;
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Portal>
         {/* The canonical scrim (Gap #38): dark in both themes, where `foreground` would turn light in the dark one. */}
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[hsl(var(--c-overlay-scrim))]" />
@@ -115,6 +167,8 @@ export function WhoPlaysSheet({ open, onOpenChange, game }: WhoPlaysSheetProps):
             companions={companions.data}
             toolkitScoring={toolkits.data ? scoringFromToolkits(game.kind, toolkits.data) : null}
             scoringLoading={toolkits.isPending}
+            isStarting={isStarting}
+            startGuard={startGuard}
           />
         </Dialog.Content>
       </Dialog.Portal>
@@ -127,6 +181,8 @@ interface WhoPlaysBodyProps {
   readonly companions: readonly RecentCompanionDto[] | undefined;
   readonly toolkitScoring: readonly ScoringDimension[] | null;
   readonly scoringLoading: boolean;
+  readonly isStarting: boolean;
+  readonly startGuard: StartGuard;
 }
 
 function WhoPlaysBody({
@@ -134,13 +190,18 @@ function WhoPlaysBody({
   companions,
   toolkitScoring,
   scoringLoading,
+  isStarting,
+  startGuard,
 }: WhoPlaysBodyProps): JSX.Element {
   const router = useRouter();
   const self = useSelfPlayer();
   // Already resolved by the page that opens the sheet (the band shows the same one).
   const { title } = game;
   const tableLabelId = useId();
+  const companionsLabelId = useId();
   const seatErrorId = useId();
+  const tableRef = useRef<HTMLOListElement>(null);
+  const guestInputRef = useRef<HTMLInputElement>(null);
 
   // The host comes from the current user; the sheet holds only the others, so a late user still sits first.
   const [others, setOthers] = useState<readonly SeatedPlayer[]>([]);
@@ -153,10 +214,7 @@ function WhoPlaysBody({
   const scoring = editedScoring ?? toolkitScoring ?? DEFAULT_SCORING;
   const scoringError = checkScoring(scoring);
 
-  const [isStarting, setIsStarting] = useState(false);
   const [startError, setStartError] = useState<StartError | null>(null);
-  // Two taps in the same tick both reach an enabled button: the disabled state is not rendered yet.
-  const startingRef = useRef(false);
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -164,6 +222,21 @@ function WhoPlaysBody({
       mountedRef.current = false;
     };
   }, []);
+
+  // Taking a player away removes their ✕, which held the focus: Radix would send it back to the top of the sheet.
+  // The index, among the ✕ of the table, of the one to focus instead: the next player's, or the one before.
+  const focusAfterRemoveRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const index = focusAfterRemoveRef.current;
+    if (index === null) return;
+    focusAfterRemoveRef.current = null;
+    const removers =
+      tableRef.current?.querySelectorAll<HTMLButtonElement>('button[data-remove-seat]') ?? [];
+    (removers[Math.min(index, removers.length - 1)] ?? guestInputRef.current)?.focus();
+  }, [others]);
+
+  // The table being created does not change while the request is out.
+  const locked = !seats || isStarting;
 
   const apply = (result: SeatResult): void => {
     setSeatError(result.error);
@@ -178,12 +251,17 @@ function WhoPlaysBody({
     if (!result.error) setGuestName('');
   };
 
+  const onRemove = (key: string, seatIndex: number): void => {
+    if (!seats) return;
+    // The host, first, has no ✕: the player at `seatIndex` owns the ✕ at `seatIndex - 1`.
+    focusAfterRemoveRef.current = seatIndex - 1;
+    setOthers(removeSeat(seats, key).filter(p => p.role !== 'host'));
+  };
+
   const canStart = !!seats && !isStarting && !scoringLoading && scoringError === null;
 
   const onStart = async (): Promise<void> => {
-    if (startingRef.current || !seats || !self || scoringError !== null) return;
-    startingRef.current = true;
-    setIsStarting(true);
+    if (!seats || !self || scoringError !== null || !startGuard.begin()) return;
     setStartError(null);
     try {
       const sessionId = await api.liveSessions.createSession(
@@ -195,10 +273,9 @@ function WhoPlaysBody({
       const next: StartError = isSessionQuotaError(error)
         ? { kind: 'quota', quota: await readQuota(self.userId) }
         : { kind: 'generic' };
-      startingRef.current = false;
+      startGuard.end();
       if (!mountedRef.current) return;
       setStartError(next);
-      setIsStarting(false);
     }
   };
 
@@ -206,7 +283,8 @@ function WhoPlaysBody({
 
   return (
     <GameTintScope tint={game.tint} className="flex min-h-0 flex-col">
-      <div className="overflow-y-auto px-4 pb-5 pt-2 lg:px-6 lg:pb-6 lg:pt-5">
+      {/* On a phone the sheet reaches the bottom edge: the last control stays above the system gesture area. */}
+      <div className="overflow-y-auto px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-2 lg:px-6 lg:pb-6 lg:pt-5">
         <div
           aria-hidden="true"
           className="mx-auto mb-3 h-[5px] w-[42px] rounded-full bg-border lg:hidden"
@@ -219,34 +297,34 @@ function WhoPlaysBody({
           </Dialog.Title>
           <Dialog.Close
             aria-label="Chiudi"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border font-extrabold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={isStarting}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border font-extrabold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             <span aria-hidden="true">✕</span>
           </Dialog.Close>
         </div>
 
         <SectionLabel id={tableLabelId}>Al tavolo · in ordine di turno</SectionLabel>
-        <ol aria-labelledby={tableLabelId} className="flex flex-col gap-2">
+        <ol ref={tableRef} aria-labelledby={tableLabelId} className="flex flex-col gap-2">
           {seats ? (
             seats.map((player, index) => (
               <PlayerRow
                 key={player.key}
                 player={player}
                 position={index + 1}
-                onRemove={() =>
-                  setOthers(removeSeat(seats, player.key).filter(p => p.role !== 'host'))
-                }
+                disabled={isStarting}
+                onRemove={() => onRemove(player.key, index)}
               />
             ))
           ) : (
-            <PlayerRow player={null} position={1} onRemove={() => undefined} />
+            <PlayerRow player={null} position={1} disabled onRemove={() => undefined} />
           )}
         </ol>
 
         {companions && companions.length > 0 ? (
           <>
-            <SectionLabel>Compagni recenti</SectionLabel>
-            <div className="flex flex-wrap gap-2">
+            <SectionLabel id={companionsLabelId}>Compagni recenti</SectionLabel>
+            <div role="group" aria-labelledby={companionsLabelId} className="flex flex-wrap gap-2">
               {companions.map(companion => {
                 const key = companionKey(companion);
                 const seated = seatedKeys.has(key);
@@ -255,7 +333,7 @@ function WhoPlaysBody({
                     key={key}
                     type="button"
                     aria-pressed={seated}
-                    disabled={!seats}
+                    disabled={locked}
                     onClick={() => seats && apply(toggleCompanion(seats, companion))}
                     className={cn(
                       'inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-background py-1.5 pl-1.5 pr-3 text-sm font-bold',
@@ -280,12 +358,13 @@ function WhoPlaysBody({
         <SectionLabel>Un ospite senza account</SectionLabel>
         <form onSubmit={onAddGuest} className="flex gap-2">
           <input
+            ref={guestInputRef}
             type="text"
             aria-label="Nome dell'ospite"
             aria-describedby={seatErrorId}
             placeholder="Nome dell'ospite"
             value={guestName}
-            disabled={!seats}
+            disabled={locked}
             onChange={e => {
               setGuestName(e.target.value);
               setSeatError(null);
@@ -294,8 +373,8 @@ function WhoPlaysBody({
           />
           <button
             type="submit"
-            disabled={!seats}
-            className="rounded-full border border-border-strong bg-card px-3 text-xs font-extrabold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            disabled={locked}
+            className="rounded-full border border-border-strong bg-card px-3 text-xs font-extrabold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
           >
             Aggiungi
           </button>
@@ -304,7 +383,7 @@ function WhoPlaysBody({
         <p
           id={seatErrorId}
           aria-live="polite"
-          className={cn('text-sm font-semibold text-destructive', seatError && 'mt-2')}
+          className={cn('text-sm font-semibold text-destructive-text', seatError && 'mt-2')}
         >
           {seatError ? SEAT_ERROR_TEXT[seatError] : null}
         </p>
@@ -316,6 +395,7 @@ function WhoPlaysBody({
           onOpenChange={setScoringOpen}
           fromToolkit={editedScoring === null && toolkitScoring !== null}
           loading={scoringLoading}
+          disabled={isStarting}
           error={scoringLoading ? null : scoringError}
         />
 
@@ -410,23 +490,26 @@ function SectionLabel({
   readonly id?: string;
   readonly children: string;
 }): JSX.Element {
+  // A heading under the dialog's title (h2): the sections are reachable by heading navigation.
   return (
-    <p
+    <h3
       id={id}
       className="mb-2 mt-4 text-xs font-extrabold uppercase tracking-wide text-muted-foreground"
     >
       {children}
-    </p>
+    </h3>
   );
 }
 
 function PlayerRow({
   player,
   position,
+  disabled,
   onRemove,
 }: {
   readonly player: SeatedPlayer | null;
   readonly position: number;
+  readonly disabled: boolean;
   readonly onRemove: () => void;
 }): JSX.Element {
   // The host is «Tu» also before the user arrives: it is the current user by definition.
@@ -434,9 +517,10 @@ function PlayerRow({
   const label = isHost ? 'Tu' : player.displayName;
   return (
     <li className="flex items-center gap-2 rounded-xl border border-border bg-background p-2 text-sm">
+      {/* text-foreground: muted-foreground on bg-muted is 4.43:1 in the dark theme, under AA. */}
       <span
         aria-hidden="true"
-        className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-muted text-xs font-extrabold text-muted-foreground"
+        className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-muted text-xs font-extrabold text-foreground"
       >
         {position}
       </span>
@@ -460,9 +544,11 @@ function PlayerRow({
       {!isHost ? (
         <button
           type="button"
+          data-remove-seat=""
           aria-label={`Togli ${label} dal tavolo`}
+          disabled={disabled}
           onClick={onRemove}
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-border font-extrabold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-border font-extrabold text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
         >
           <span aria-hidden="true">✕</span>
         </button>
@@ -487,7 +573,8 @@ function Initials({
       className={cn(
         'flex shrink-0 items-center justify-center rounded-full font-extrabold',
         size === 'sm' ? 'h-6 w-6 text-[11px]' : 'h-7 w-7 text-xs',
-        guest ? 'bg-muted text-muted-foreground' : 'bg-entity-player text-white'
+        // The dark theme lightens the player's colour: white on it is 3.22:1, the dark background 5.42.
+        guest ? 'bg-muted text-foreground' : 'bg-entity-player text-white dark:text-background'
       )}
     >
       {initials}

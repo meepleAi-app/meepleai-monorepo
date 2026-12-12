@@ -192,7 +192,11 @@ describe('WhoPlaysSheet — chi siede (#5315)', () => {
   it.each([
     ['an empty name', '', "Scrivi il nome dell'ospite."],
     ['a name of spaces only', '    ', "Scrivi il nome dell'ospite."],
-    ['the host’s name in another case', 'AARON', "C'è già un giocatore con questo nome."],
+    [
+      'the host’s name in another case',
+      'AARON',
+      "È il nome con cui siedi tu: aggiungi un'iniziale per distinguerlo.",
+    ],
     ['a name over 50 characters', 'x'.repeat(51), 'Il nome può avere al massimo 50 caratteri.'],
   ])('refuses %s before sending, and says why', async (_label, name, message) => {
     renderSheet();
@@ -202,6 +206,68 @@ describe('WhoPlaysSheet — chi siede (#5315)', () => {
 
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(seatedNames()).toEqual(['Tu']);
+  });
+
+  it('the reason of a refused name goes away as soon as the name is typed again', async () => {
+    renderSheet();
+    await startButton();
+    await addGuest('   ');
+    expect(screen.getByText("Scrivi il nome dell'ospite.")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole('textbox', { name: /Nome dell'ospite/ }), {
+      target: { value: 'P' },
+    });
+
+    expect(screen.queryByText("Scrivi il nome dell'ospite.")).toBeNull();
+  });
+
+  it('two companions with an account and the same name both sit: the server tells them apart', async () => {
+    const m = await mocks();
+    const otherMarco: RecentCompanionDto = {
+      userId: '55555555-5555-4555-8555-555555555555',
+      displayName: 'Marco',
+      lastPlayedAt: '2026-12-01T18:00:00Z',
+    };
+    m.getRecentCompanions.mockResolvedValue([MARCO, otherMarco]);
+    renderSheet();
+    await startButton();
+
+    const chips = await screen.findAllByRole('button', { name: /Marco/, pressed: false });
+    fireEvent.click(chips[0]!);
+    fireEvent.click(chips[1]!);
+
+    expect(seatedNames()).toEqual(['Tu', 'Marco', 'Marco']);
+    expect(screen.queryByText("C'è già un giocatore con questo nome.")).toBeNull();
+  });
+
+  it('the sections are headings, and the recent companions a group named by theirs', async () => {
+    renderSheet();
+    await startButton();
+
+    for (const name of [/Al tavolo/, /Compagni recenti/, /Un ospite senza account/]) {
+      expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument();
+    }
+    const group = await screen.findByRole('group', { name: 'Compagni recenti' });
+    expect(within(group).getByRole('button', { name: /Marco/ })).toBeInTheDocument();
+  });
+
+  it('taking a player away moves the focus to the next one, then the one before, then the guest field', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await startButton();
+    await addGuest('Paolo');
+    await addGuest('Lia');
+    await addGuest('Ugo');
+
+    // The next one, not the one after it.
+    await user.click(screen.getByRole('button', { name: 'Togli Paolo dal tavolo' }));
+    expect(screen.getByRole('button', { name: 'Togli Lia dal tavolo' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Togli Ugo dal tavolo' }));
+    expect(screen.getByRole('button', { name: 'Togli Lia dal tavolo' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Togli Lia dal tavolo' }));
+    expect(screen.getByRole('textbox', { name: /Nome dell'ospite/ })).toHaveFocus();
   });
 
   it('refuses a guest named as a seated companion, ignoring case', async () => {
@@ -272,6 +338,10 @@ describe('WhoPlaysSheet — il punteggio (#5315)', () => {
     );
 
     expect(start).toBeDisabled();
+    // Closed, the entry does not show a default it is about to replace.
+    const scoring = screen.getByRole('button', { name: /Punteggio/ });
+    expect(scoring).toHaveTextContent('…');
+    expect(scoring).not.toHaveTextContent('Punti');
     await act(async () => toolkits.resolve(WINGSPAN_TOOLKITS));
 
     fireEvent.click(await startButton());
@@ -324,6 +394,47 @@ describe('WhoPlaysSheet — il punteggio (#5315)', () => {
       scoringDimensions: ['Bonus', 'Uova'],
       dimensionUnits: { Bonus: 'pt', Uova: 'uova' },
     });
+  });
+
+  it('an entry added by hand counts in «pts» until its unit is changed', async () => {
+    const m = await mocks();
+    renderSheet();
+    await startButton();
+
+    fireEvent.click(screen.getByRole('button', { name: /Punteggio/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Aggiungi una voce/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nome della voce 2' }), {
+      target: { value: 'Bonus' },
+    });
+    expect(screen.getByRole('textbox', { name: 'Unità della voce 2' })).toHaveValue('pts');
+    fireEvent.click(await startButton());
+
+    await waitFor(() => expect(m.createSession).toHaveBeenCalledTimes(1));
+    expect(m.createSession.mock.calls[0]![0]).toMatchObject({
+      scoringDimensions: ['Punti', 'Bonus'],
+      dimensionUnits: { Punti: 'pts', Bonus: 'pts' },
+    });
+  });
+
+  it('taking an entry away moves the focus to the name of the entry now in its place', async () => {
+    const user = userEvent.setup();
+    const m = await mocks();
+    m.byGame.mockResolvedValue([
+      {
+        isPublished: true,
+        scoringTemplate: { dimensions: ['Uccelli', 'Uova', 'Bonus'], defaultUnit: 'pt' },
+      },
+    ]);
+    renderSheet();
+    await startButton();
+    fireEvent.click(screen.getByRole('button', { name: /Punteggio/ }));
+
+    await user.click(screen.getByRole('button', { name: 'Togli la voce 1' }));
+    expect(screen.getByRole('textbox', { name: 'Nome della voce 1' })).toHaveValue('Uova');
+    expect(screen.getByRole('textbox', { name: 'Nome della voce 1' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Togli la voce 2' }));
+    expect(screen.getByRole('textbox', { name: 'Nome della voce 1' })).toHaveFocus();
   });
 
   it('the last entry cannot be taken away, and there is no eleventh entry', async () => {
@@ -426,6 +537,82 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
 
     expect(m.createSession).toHaveBeenCalledTimes(1);
     await act(async () => pending.resolve('live-1'));
+  });
+
+  it('while the request is out the sheet does not close: not with Esc, not with its ✕', async () => {
+    const user = userEvent.setup();
+    const m = await mocks();
+    const pending = deferred<string>();
+    m.createSession.mockReturnValue(pending.promise);
+    const { onOpenChange } = renderSheet();
+
+    fireEvent.click(await startButton());
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Chiudi' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+
+    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    await act(async () => pending.resolve('live-1'));
+  });
+
+  it('closed and reopened by the page while the request is out, a tap sends no second request', async () => {
+    const m = await mocks();
+    const pending = deferred<string>();
+    m.createSession.mockReturnValue(pending.promise);
+    const view = renderSheet();
+    fireEvent.click(await startButton());
+
+    view.rerender(false);
+    view.rerender(true);
+    const start = await screen.findByRole('button', { name: /Inizia la partita/ });
+    expect(start).toBeDisabled();
+    act(() => start.click());
+
+    expect(m.createSession).toHaveBeenCalledTimes(1);
+    await act(async () => pending.resolve('live-1'));
+    expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it('while the request is out the table cannot change: it is the table being created', async () => {
+    const m = await mocks();
+    const pending = deferred<string>();
+    m.createSession.mockReturnValue(pending.promise);
+    renderSheet();
+    await startButton();
+    await addGuest('Paolo');
+
+    fireEvent.click(await startButton());
+
+    expect(screen.getByRole('button', { name: /Marco/ })).toBeDisabled();
+    expect(screen.getByRole('textbox', { name: /Nome dell'ospite/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Aggiungi' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Togli Paolo dal tavolo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Punteggio/ })).toBeDisabled();
+    await act(async () => pending.reject(new Error('boom')));
+    expect(screen.getByRole('button', { name: 'Togli Paolo dal tavolo' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Punteggio/ })).toBeEnabled();
+  });
+
+  it('the quota refused with one game in progress: the singular', async () => {
+    const m = await mocks();
+    m.createSession.mockRejectedValue(
+      new ApiError({ message: 'x', statusCode: 400, code: 'quota_exceeded' })
+    );
+    m.getQuota.mockResolvedValue({
+      currentSessions: 1,
+      maxSessions: 1,
+      remainingSlots: 0,
+      canCreateNew: false,
+      isUnlimited: false,
+      userTier: 'free',
+    });
+    renderSheet();
+
+    fireEvent.click(await startButton());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Hai già una partita in corso');
+    expect(alert).not.toHaveTextContent('1 partite');
   });
 
   it('the quota refused: the sheet says so with the numbers of the plan, and does not leave', async () => {
@@ -537,6 +724,22 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
     fireEvent.click(await startButton());
     await waitFor(() => expect(m.createSession).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(push).toHaveBeenCalledWith('/sessions/live-1/live'));
+  });
+
+  it('trying again clears the reason of the attempt before', async () => {
+    const m = await mocks();
+    const retry = deferred<string>();
+    m.createSession
+      .mockRejectedValueOnce(new ApiError({ message: 'x', statusCode: 500, code: 'boom' }))
+      .mockReturnValueOnce(retry.promise);
+    renderSheet();
+
+    fireEvent.click(await startButton());
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    fireEvent.click(await startButton());
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => retry.resolve('live-1'));
   });
 });
 

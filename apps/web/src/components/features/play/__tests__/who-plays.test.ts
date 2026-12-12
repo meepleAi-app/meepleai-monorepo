@@ -78,10 +78,45 @@ describe('toggleCompanion', () => {
     expect(result.error).toBe('duplicate');
   });
 
-  it('refuses a companion whose name is already at the table, ignoring case', () => {
+  it('refuses a companion without an account whose name is already at the table, ignoring case', () => {
+    const seats = toggleCompanion(table(), { ...MARCO, displayName: 'Giulia' }).players;
+    const result = toggleCompanion(seats, { userId: null, displayName: 'GIULIA' });
+    expect(result.error).toBe('duplicate');
+    expect(result.players).toBe(seats);
+  });
+
+  it('seats two accounts with the same name: an account is not renamed, the server tells them apart', () => {
+    const otherMarco = { userId: '55555555-5555-4555-8555-555555555555', displayName: 'marco' };
+    const once = toggleCompanion(seatGuest(table(), 'Paolo'), MARCO);
+    const twice = toggleCompanion(once.players, otherMarco);
+
+    expect(twice.error).toBeNull();
+    expect(twice.players.map(p => [p.displayName, p.userId])).toEqual([
+      ['Aaron', ME.userId],
+      ['Paolo', undefined],
+      ['Marco', MARCO.userId],
+      ['marco', otherMarco.userId],
+    ]);
+  });
+
+  it('seats an account with the host’s name, the host being an account too', () => {
+    const namesake = { userId: '55555555-5555-4555-8555-555555555555', displayName: 'Aaron' };
+    const result = toggleCompanion(table(), namesake);
+    expect(result.error).toBeNull();
+    expect(result.players.map(p => p.userId)).toEqual([ME.userId, namesake.userId]);
+  });
+
+  it('refuses an account named as a guest typed by hand: likely the same person, and the guest can go', () => {
     const seats = seatGuest(table(), 'marco');
     const result = toggleCompanion(seats, MARCO);
     expect(result.error).toBe('duplicate');
+    expect(result.players).toBe(seats);
+  });
+
+  it('refuses a companion without an account named as the host, and says it is the host’s name', () => {
+    const seats = table();
+    const result = toggleCompanion(seats, { userId: null, displayName: ' aaron ' });
+    expect(result.error).toBe('host-name');
     expect(result.players).toBe(seats);
   });
 });
@@ -112,11 +147,17 @@ describe('addGuest', () => {
     expect(addGuest(table(), `  ${'x'.repeat(50)}  `).error).toBeNull();
   });
 
-  it('refuses a name already at the table, ignoring case and spaces: the host, a companion, a guest', () => {
+  it('refuses a name already at the table, ignoring case and spaces: a companion, a guest', () => {
     const seats = toggleCompanion(seatGuest(table(), 'Paolo'), MARCO).players;
-    expect(addGuest(seats, 'AARON').error).toBe('duplicate');
     expect(addGuest(seats, ' marco ').error).toBe('duplicate');
     expect(addGuest(seats, 'PAOLO').error).toBe('duplicate');
+  });
+
+  it('refuses the host’s name with its own reason: the table shows the host as «Tu»', () => {
+    const seats = toggleCompanion(table(), MARCO).players;
+    const result = addGuest(seats, 'AARON');
+    expect(result.error).toBe('host-name');
+    expect(result.players).toBe(seats);
   });
 
   it(`seats ${MAX_PLAYERS} players, host included, and refuses one more`, () => {

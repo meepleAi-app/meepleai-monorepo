@@ -6,6 +6,10 @@
  * Il server fa comunque i suoi controlli (`CreateLiveSessionCommandValidator`: al più 10 giocatori, nomi di 1-50
  * caratteri; `SeedInitialPlayers` rende unici i nomi uguali): qui li si anticipa perché l'utente veda il motivo prima di
  * premere «Inizia la partita», invece di un 422 o di un «Marco (2)» che non ha scritto.
+ *
+ * Un nome ripetuto si rifiuta solo se uno dei due è un nome senza account (un ospite): quello si corregge. Due account
+ * con lo stesso nome (due «Luca» fra i compagni, o un compagno che si chiama come l'utente) siedono entrambi, perché
+ * un account non si rinomina: li distingue il server, con « (2)» (`RosterDisplayNames.Unique`).
  */
 
 import { ApiError } from '@/lib/api/core/errors';
@@ -53,7 +57,8 @@ export interface CompanionRef {
   readonly displayName: string;
 }
 
-export type SeatError = 'empty' | 'too-long' | 'duplicate' | 'full';
+/** `host-name`: il nome è quello dell'utente, che al tavolo si legge «Tu»; `duplicate`: quello di un altro giocatore. */
+export type SeatError = 'empty' | 'too-long' | 'duplicate' | 'host-name' | 'full';
 
 export interface SeatResult {
   /** Il tavolo dopo l'operazione; con un errore è lo stesso array di prima. */
@@ -98,15 +103,25 @@ export function hostSeat(self: {
   };
 }
 
-/** Il primo motivo per cui `displayName` non può sedersi, o null. Il tavolo pieno viene prima del nome. */
-function seatError(players: readonly SeatedPlayer[], displayName: string): SeatError | null {
+/**
+ * Il primo motivo per cui `displayName` non può sedersi, o null. Il tavolo pieno viene prima del nome. `withAccount`:
+ * chi si siede ha un account, e un nome uguale a quello di un altro account non è un errore (vedi in cima).
+ */
+function seatError(
+  players: readonly SeatedPlayer[],
+  displayName: string,
+  withAccount = false
+): SeatError | null {
   if (players.length >= MAX_PLAYERS) return 'full';
   const name = cleanName(displayName);
   if (name.length === 0) return 'empty';
   if (name.length > PLAYER_NAME_MAX_LENGTH) return 'too-long';
   const normalized = normalizeName(name);
-  if (players.some(p => normalizeName(p.displayName) === normalized)) return 'duplicate';
-  return null;
+  const namesake = players.find(
+    p => normalizeName(p.displayName) === normalized && !(withAccount && p.userId)
+  );
+  if (!namesake) return null;
+  return namesake.role === 'host' ? 'host-name' : 'duplicate';
 }
 
 /** Un ospite senza account, per nome, in fondo al tavolo. */
@@ -133,7 +148,7 @@ export function toggleCompanion(
   if (seated?.role === 'host') return { players, error: 'duplicate' };
   if (seated) return { players: players.filter(p => p.key !== key), error: null };
 
-  const error = seatError(players, companion.displayName);
+  const error = seatError(players, companion.displayName, !!companion.userId);
   if (error) return { players, error };
   const displayName = cleanName(companion.displayName);
   const seat: SeatedPlayer = companion.userId

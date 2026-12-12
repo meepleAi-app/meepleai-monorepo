@@ -11,7 +11,7 @@
  */
 
 import { http, HttpResponse } from 'msw';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { WhoPlaysSheet } from './WhoPlaysSheet';
 
@@ -53,10 +53,23 @@ const WINGSPAN_TOOLKIT = {
   },
 };
 
+/** The user who sits as the host, in the shape of `CurrentUserResponseSchema` (`id` is a uuid). */
+const ME = {
+  id: '88888888-8888-4888-8888-888888888888',
+  email: 'aaron@example.com',
+  displayName: 'Aaron',
+  role: 'user',
+};
+
 type Scenario = 'default' | 'scoring-open' | 'quota-error';
 
+/**
+ * A story's `msw.handlers` array REPLACES the global one of `.storybook/preview.tsx` (Storybook merges objects, not
+ * arrays): `auth/me` is answered here too, or there is no user, no host, and every control of the table stays off.
+ */
 function handlersFor(scenario: Scenario) {
   return [
+    http.get('*/api/v1/auth/me', () => HttpResponse.json({ user: ME })),
     http.get('*/api/v1/live-sessions/recent-companions', () => HttpResponse.json(COMPANIONS)),
     http.get('*/api/v1/game-toolkits/by-game/:gameId', () =>
       HttpResponse.json(scenario === 'scoring-open' ? [WINGSPAN_TOOLKIT] : [])
@@ -104,13 +117,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * Marco seduto con un tocco. Il chip si abilita quando l'utente (l'host) è arrivato: un clic prima non farebbe niente.
+ */
+async function seatMarco(sheet: ReturnType<typeof within>): Promise<void> {
+  const marco = await sheet.findByRole('button', { name: /Marco/ });
+  await waitFor(() => expect(marco).toBeEnabled());
+  await userEvent.click(marco);
+  await expect(sheet.getByRole('button', { name: /Marco/, pressed: true })).toBeInTheDocument();
+}
+
 /** state-05-sheet: Marco seduto con un tocco, Paolo aggiunto come ospite, il punteggio chiuso su «Punti». */
 export const Sheet: Story = {
   play: async () => {
     const sheet = within(document.body);
-    await userEvent.click(await sheet.findByRole('button', { name: /Marco/ }));
+    await seatMarco(sheet);
     await userEvent.type(sheet.getByRole('textbox', { name: /Nome dell'ospite/ }), 'Paolo');
     await userEvent.click(sheet.getByRole('button', { name: 'Aggiungi' }));
+    await expect(sheet.getByRole('button', { name: 'Togli Paolo dal tavolo' })).toBeInTheDocument();
     await expect(sheet.getByRole('button', { name: /Punteggio.*Punti/ })).toBeInTheDocument();
   },
 };
@@ -121,7 +145,7 @@ export const SheetScoringOpen: Story = {
   parameters: { msw: { handlers: handlersFor('scoring-open') } },
   play: async () => {
     const sheet = within(document.body);
-    await userEvent.click(await sheet.findByRole('button', { name: /Marco/ }));
+    await seatMarco(sheet);
     await userEvent.click(await sheet.findByRole('button', { name: /Punteggio.*Uccelli/ }));
     await expect(sheet.getByText(/dal toolkit/)).toBeInTheDocument();
   },
@@ -132,9 +156,9 @@ export const SheetQuotaError: Story = {
   parameters: { msw: { handlers: handlersFor('quota-error') } },
   play: async () => {
     const sheet = within(document.body);
-    await userEvent.click(await sheet.findByRole('button', { name: /Marco/ }));
+    await seatMarco(sheet);
     const start = sheet.getByRole('button', { name: /Inizia la partita/ });
-    await expect(start).toBeEnabled();
+    await waitFor(() => expect(start).toBeEnabled());
     await userEvent.click(start);
     await expect(await sheet.findByRole('alert')).toHaveTextContent('Hai già 3 partite in corso');
   },

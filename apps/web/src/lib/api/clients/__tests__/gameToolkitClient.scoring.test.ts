@@ -113,6 +113,12 @@ describe('getToolkitScoringByGame / getToolkitScoringByPrivateGame (#5315)', () 
     await expect(client.getToolkitScoringByGame(GAME_ID)).resolves.toEqual([]);
   });
 
+  it('a 401 on a private game is no toolkit as well', async () => {
+    const { client } = clientAnswering(() => json(401, { error: 'unauthorized' }));
+
+    await expect(client.getToolkitScoringByPrivateGame(PRIVATE_GAME_ID)).resolves.toEqual([]);
+  });
+
   it('refuses a toolkit whose scoring template has no unit instead of inventing one', async () => {
     const { client } = clientAnswering(() =>
       json(200, [toolkitDto({ scoringTemplate: { dimensions: ['Uccelli'], scoreType: 'Points' } })])

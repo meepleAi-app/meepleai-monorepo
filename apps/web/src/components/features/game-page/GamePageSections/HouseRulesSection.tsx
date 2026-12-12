@@ -7,6 +7,10 @@
  * stesse parole. Un gioco privato non ne ha: la pagina non monta la sezione.
  *
  * Un gioco senza memoria risponde 404: è un elenco vuoto, come su `/games/[id]`, non un guasto.
+ *
+ * In ogni stato è una regione «Regole della casa» con il titolo di secondo livello: in lettura e fallita l'involucro
+ * delle sezioni, arrivata l'elenco stesso, che si dà il nome dal suo titolo. L'elenco porta la sua scheda, con il titolo
+ * e «Aggiungi regola» dentro: è quello di `/games/[id]`, riusato com'è (decisione 12 del piano).
  */
 
 import type { JSX } from 'react';

@@ -12,7 +12,8 @@
  *   pastiglia della fascia, che si rileggono da soli finché la lavorazione non finisce.
  *
  * Il pulsante di caricamento del gioco privato si raggiunge da fuori (`uploadButtonRef`): «Chiedi alle regole» senza
- * regole ci porta il fuoco.
+ * regole mostra un avviso sotto la fascia, e l'azione dell'avviso preme questo pulsante, cioè apre la dichiarazione sul
+ * copyright di questo caricamento.
  */
 
 import { useRef, useState, type ChangeEvent, type JSX, type Ref } from 'react';
@@ -24,6 +25,7 @@ import Link from 'next/link';
 import { CopyrightDisclaimerModal } from '@/components/pdf/CopyrightDisclaimerModal';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
+import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { api } from '@/lib/api';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
@@ -48,7 +50,7 @@ export interface RulesDocumentsSectionProps {
     readonly links: Pick<GamePageLinks, 'documents' | 'upload'>;
   };
   readonly documents: SectionData<readonly PdfDocumentDto[]>;
-  /** Il pulsante «Carica PDF» del gioco privato, per chi deve portarci il fuoco. */
+  /** Il pulsante «Carica PDF» del gioco privato, per chi deve aprire il caricamento da fuori. */
   readonly uploadButtonRef?: Ref<HTMLButtonElement>;
 }
 
@@ -58,11 +60,6 @@ const STATUS_LABEL: Record<KbDisplayStatus, string> = {
   failed: 'non riuscito',
   none: 'in attesa',
 };
-
-/** La chiave della lettura dei documenti in `useDocumentsByGame`, che non ne esporta una. */
-function documentsKey(gameId: string) {
-  return ['documents', 'by-game', gameId] as const;
-}
 
 function DocumentList({ documents }: { readonly documents: readonly PdfDocumentDto[] }) {
   return (
@@ -127,7 +124,7 @@ function PrivateUpload({
     setProgress(0);
     try {
       await api.pdf.uploadPdf(gameId, file, setProgress, { isPrivateGame: true });
-      void queryClient.invalidateQueries({ queryKey: documentsKey(gameId) });
+      void queryClient.invalidateQueries({ queryKey: documentsByGameKeys.byGame(gameId) });
       void queryClient.invalidateQueries({ queryKey: gameRulesStatusKeys.byGame(gameId) });
     } catch {
       setFailed(true);

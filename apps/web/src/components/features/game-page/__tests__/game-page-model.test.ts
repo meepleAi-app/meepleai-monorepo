@@ -7,12 +7,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { PrivateGameDto } from '@/lib/api/schemas/private-games.schemas';
-import { GAME_RULES_STATUSES } from '@/lib/games/game-rules-status';
+import { GAME_RULES_STATUSES, PAGE_RULES_STATUSES } from '@/lib/games/game-rules-status';
 
 import {
   askRulesAction,
   gamePageModelFromLibrary,
   gamePageModelFromPrivate,
+  pageRulesStatus,
   toolkitSessionHref,
 } from '../game-page-model';
 
@@ -163,10 +164,13 @@ describe('gamePageModelFromLibrary — un gioco del catalogo nella libreria', ()
   });
 
   it('il possesso si dichiara, ma non per un gioco nella lista dei desideri (il dominio lo rifiuta)', () => {
-    expect(gamePageModelFromLibrary(libraryDetail()).canDeclareOwnership).toBe(true);
-    expect(
-      gamePageModelFromLibrary(libraryDetail({ currentState: 'Wishlist' })).canDeclareOwnership
-    ).toBe(false);
+    expect(gamePageModelFromLibrary(libraryDetail()).ownership).toBe('declarable');
+    expect(gamePageModelFromLibrary(libraryDetail({ currentState: 'Nuovo' })).ownership).toBe(
+      'declarable'
+    );
+    expect(gamePageModelFromLibrary(libraryDetail({ currentState: 'Wishlist' })).ownership).toBe(
+      'wishlist'
+    );
   });
 });
 
@@ -220,7 +224,7 @@ describe('gamePageModelFromPrivate — un gioco privato', () => {
   it('la copertina non si cambia (nessuna rotta la scrive per un gioco privato) e non c’è possesso da dichiarare', () => {
     const model = gamePageModelFromPrivate(privateGame());
     expect(model.cover).toBeNull();
-    expect(model.canDeclareOwnership).toBe(false);
+    expect(model.ownership).toBe('none');
   });
 });
 
@@ -236,17 +240,41 @@ describe('toolkitSessionHref — gli strumenti della partita in corso', () => {
   });
 });
 
+describe('pageRulesStatus — ciò che la pagina dice delle regole', () => {
+  it('gli stati che non sono il blocco passano come sono, qualunque sia il possesso', () => {
+    for (const ownership of ['declarable', 'wishlist', 'none'] as const) {
+      for (const status of GAME_RULES_STATUSES.filter(s => s !== 'locked')) {
+        expect(pageRulesStatus(status, ownership)).toBe(status);
+      }
+      expect(pageRulesStatus(undefined, ownership)).toBeUndefined();
+    }
+  });
+
+  it('bloccate: da dichiarare solo dove il possesso si dichiara', () => {
+    expect(pageRulesStatus('locked', 'declarable')).toBe('locked');
+  });
+
+  it('bloccate per un gioco nella lista dei desideri: di chi ha il gioco, senza chiedere una dichiarazione che il dominio rifiuta', () => {
+    expect(pageRulesStatus('locked', 'wishlist')).toBe('owners-only');
+  });
+
+  it('bloccate per un gioco privato: non è uno stato che la pagina sa spiegare (il proprietario legge le sue regole)', () => {
+    expect(pageRulesStatus('locked', 'none')).toBeUndefined();
+  });
+});
+
 describe('askRulesAction — cosa fa «Chiedi alle regole»', () => {
-  it('per ognuno dei quattro stati', () => {
-    expect(Object.fromEntries(GAME_RULES_STATUSES.map(s => [s, askRulesAction(s)]))).toEqual({
+  it('per ognuno degli stati che la pagina dice', () => {
+    expect(Object.fromEntries(PAGE_RULES_STATUSES.map(s => [s, askRulesAction(s)]))).toEqual({
       ready: 'chat',
       processing: 'wait',
       missing: 'upload',
       locked: 'declare',
+      'owners-only': 'owners-only',
     });
   });
 
-  it('a stato non noto (prima lettura o guasto) apre la chat, che la prontezza la controlla da sé', () => {
+  it('a stato non noto (la lettura è fallita: la prima, la pagina la aspetta) apre la chat', () => {
     expect(askRulesAction(undefined)).toBe('chat');
   });
 });

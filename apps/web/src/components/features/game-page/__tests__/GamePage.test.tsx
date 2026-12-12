@@ -6,9 +6,10 @@
  * (`@/lib/api`) e l'utente finto (`@/actions/auth`, la fonte di `useCurrentUser`).
  *
  * «Gioca adesso» apre il foglio «Chi gioca?». «Chiedi alle regole» fa una cosa diversa per ogni stato delle regole
- * (decisione 9 del piano): pronte → la chat; in preparazione → un avviso; da caricare → il caricamento; bloccate → la
- * dichiarazione di possesso. Finché lo stato non è noto (prima lettura, o un guasto che non è il 404) apre la chat, che
- * la prontezza la controlla da sé.
+ * (decisione 9 del piano, mockup state-02 e state-03): pronte → la chat; in preparazione → un avviso; da caricare → un
+ * avviso che lo dice, con il caricamento; bloccate → la dichiarazione di possesso, o, da un gioco nella lista dei
+ * desideri, un avviso. Premuto durante la prima lettura dello stato aspetta la risposta; dopo un guasto che non è il 404
+ * apre la chat, che se non può rispondere lo dice con il suo messaggio.
  */
 
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -16,6 +17,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
+import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 import type { GamePlaySummaryDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { KnowledgeBaseStatus } from '@/lib/api/schemas/knowledge-base.schemas';
@@ -87,7 +89,7 @@ const CATALOG: GamePageModel = {
     toolkitSetup: null,
   },
   cover: { custom: false },
-  canDeclareOwnership: true,
+  ownership: 'declarable',
 };
 
 const PRIVATE: GamePageModel = {
@@ -107,7 +109,7 @@ const PRIVATE: GamePageModel = {
     toolkitSetup: `/library/private/${PRIVATE_ID}/toolkit/configure`,
   },
   cover: null,
-  canDeclareOwnership: false,
+  ownership: 'none',
 };
 
 function kbStatus(overrides: Partial<KnowledgeBaseStatus> = {}): KnowledgeBaseStatus {
@@ -198,6 +200,22 @@ function askButton(): HTMLElement {
   return screen.getByRole('button', { name: /Chiedi alle regole/ });
 }
 
+/** The page's notice under the band: in a live region of its own, not the band's rules pill. */
+function noticeRegion(title: string): HTMLElement {
+  const region = screen.getByText(title).closest<HTMLElement>('[role="status"]');
+  if (!region) throw new Error(`«${title}» is not in a status region`);
+  expect(screen.getByRole('banner')).not.toContainElement(region);
+  return region;
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(res => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
 beforeEach(async () => {
   vi.clearAllMocks();
   useChatPanelStore.setState({ isOpen: false, gameContext: null });
@@ -264,6 +282,32 @@ describe('GamePage — impaginazione', () => {
     renderPage();
     expect(screen.getByRole('banner', { name: 'Wingspan' })).toHaveAttribute('data-tint', 'Bosco');
   });
+
+  // jsdom has no layout: what is checked is the pairing. The sections sit in `max-w-6xl` (72rem) with `lg:px-8`; the
+  // band, full width for its tint, pads its content by max(2rem, (100% − 72rem) / 2 + 2rem), which is the left edge of
+  // that content. Tailwind 4.3.3 compiles the class to `padding-inline: max(2rem, calc((100% - 72rem) / 2 + 2rem))`.
+  it('da lg il contenuto della fascia comincia dove cominciano le sezioni', async () => {
+    renderPage();
+    const last = await screen.findByRole('region', { name: 'Ultima partita' });
+    const columns = last.parentElement?.parentElement;
+    expect(columns).toHaveClass('mx-auto', 'max-w-6xl', 'lg:px-8');
+    expect(screen.getByRole('banner', { name: 'Wingspan' })).toHaveClass(
+      'lg:px-[max(2rem,calc((100%_-_72rem)/2_+_2rem))]'
+    );
+    expect(screen.getByRole('banner', { name: 'Wingspan' })).not.toHaveClass('lg:px-8');
+  });
+
+  // «Riprendi» draws `bg-tint-cta`, whose variables exist only under a `[data-tint]`: the band's own scope does not
+  // reach the sections, so the page needs one of its own.
+  it('anche le sezioni stanno nella tinta: «Riprendi» ha la sua tinta fuori dalla fascia', async () => {
+    renderPage();
+    const active = await screen.findByRole('region', { name: 'Partita in corso' });
+    const scope = within(active)
+      .getByRole('link', { name: /Riprendi/ })
+      .closest('[data-tint]');
+    expect(scope).toHaveAttribute('data-tint', 'Bosco');
+    expect(scope).not.toBe(screen.getByRole('banner', { name: 'Wingspan' }));
+  });
 });
 
 describe('GamePage — «Gioca adesso»', () => {
@@ -281,6 +325,16 @@ describe('GamePage — «Gioca adesso»', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' })
     ).toBeInTheDocument();
+  });
+
+  // Opened on arrival, the sheet had nothing focused before it: without a place to go back to, the focus would fall
+  // on the page body and a keyboard user would start again from the top.
+  it('aperto all’arrivo, chiuso riporta il fuoco su «Gioca adesso»', async () => {
+    renderPage(CATALOG, true);
+    const sheet = await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Gioca adesso/ })).toHaveFocus());
   });
 
   it('funziona anche senza regole: un gioco senza PDF si gioca', async () => {
@@ -354,31 +408,72 @@ describe('GamePage — «Chiedi alle regole»', () => {
     expect(screen.queryByText(/avvis/i)).not.toBeInTheDocument();
   });
 
-  it('regole da caricare, gioco del catalogo: la pagina dei documenti', async () => {
+  it('regole da caricare, gioco del catalogo: lo dice, e porta alla pagina dei documenti', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockResolvedValue(MISSING);
     renderPage();
     await screen.findByText('Regole da caricare');
+    expect(screen.queryByText('Per fare domande servono le regole')).not.toBeInTheDocument();
+
     fireEvent.click(askButton());
-    expect(push).toHaveBeenCalledWith(`/library/${GAME_ID}/kb`);
+
+    const notice = noticeRegion('Per fare domande servono le regole');
+    expect(within(notice).getByRole('link', { name: /Carica il PDF/ })).toHaveAttribute(
+      'href',
+      `/library/${GAME_ID}/kb`
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(useChatPanelStore.getState().isOpen).toBe(false);
   });
 
-  it('regole da caricare, gioco privato: il caricamento nella sezione dei documenti', async () => {
+  it('regole da caricare, gioco privato: lo dice, e il caricamento parte dall’avviso', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockResolvedValue(MISSING);
+    renderPage(PRIVATE);
+    await screen.findByText('Regole da caricare');
+
+    fireEvent.click(askButton());
+
+    const notice = noticeRegion('Per fare domande servono le regole');
+    expect(within(notice).queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.click(within(notice).getByRole('button', { name: /Carica il PDF/ }));
+    // The upload of the documents section: first the copyright declaration, then the file.
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Confermo e carico');
+    expect(push).not.toHaveBeenCalled();
+    expect(useChatPanelStore.getState().isOpen).toBe(false);
+  });
+
+  it('l’avviso delle regole da caricare non promette una notifica che il server non manda', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockResolvedValue(MISSING);
     renderPage(PRIVATE);
     await screen.findByText('Regole da caricare');
     fireEvent.click(askButton());
-    const documents = screen.getByRole('region', { name: 'Regole e documenti' });
-    expect(within(documents).getByRole('button', { name: 'Carica PDF' })).toHaveFocus();
-    expect(push).not.toHaveBeenCalled();
+    expect(noticeRegion('Per fare domande servono le regole')).not.toHaveTextContent(/avvis/i);
+  });
+
+  it('l’avviso delle regole da caricare se ne va quando il PDF arriva', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockResolvedValue(MISSING);
+    const { queryClient } = renderPage(PRIVATE);
+    await screen.findByText('Regole da caricare');
+    fireEvent.click(askButton());
+    expect(screen.getByText('Per fare domande servono le regole')).toBeInTheDocument();
+
+    act(() => {
+      queryClient.setQueryData(gameRulesStatusKeys.byGame(PRIVATE_ID), PROCESSING);
+    });
+
+    expect(await screen.findByText('Regole in preparazione')).toBeInTheDocument();
+    expect(screen.queryByText('Per fare domande servono le regole')).not.toBeInTheDocument();
   });
 
   it('regole bloccate: la dichiarazione di possesso, poi lo stato delle regole riletto', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockRejectedValueOnce(locked()).mockResolvedValue(READY);
     m.declareOwnership.mockResolvedValue(ownership(2));
-    renderPage();
+    const { queryClient } = renderPage();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
     await screen.findByText('Regole: dichiara di avere il gioco');
 
     fireEvent.click(askButton());
@@ -392,6 +487,8 @@ describe('GamePage — «Chiedi alle regole»', () => {
     expect(m.toastSuccess).toHaveBeenCalledWith(
       "Possesso dichiarato: l'assistente può consultare il manuale di Wingspan."
     );
+    // The library detail carries the ownership (`hasRagAccess`): the route that built the model reads it again.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: libraryKeys.gameDetail(GAME_ID) });
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -416,25 +513,89 @@ describe('GamePage — «Chiedi alle regole»', () => {
   it('regole bloccate per un gioco nella lista dei desideri: lo dice, senza offrire una dichiarazione che il server rifiuta', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockRejectedValue(locked());
-    renderPage({ ...CATALOG, canDeclareOwnership: false });
-    await screen.findByText('Regole: dichiara di avere il gioco');
+    renderPage({ ...CATALOG, ownership: 'wishlist' });
+    // The pill says what is true, not an instruction the page would then refuse.
+    await screen.findByText('Regole: solo per chi ha il gioco');
+    expect(screen.queryByText('Regole: dichiara di avere il gioco')).not.toBeInTheDocument();
 
     fireEvent.click(askButton());
 
-    expect(screen.getByText('Le regole sono di chi ha il gioco')).toBeInTheDocument();
+    expect(noticeRegion('Le regole sono di chi ha il gioco')).toHaveTextContent(
+      'lista dei desideri'
+    );
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('stato non ancora noto: nessuna pastiglia, e il pulsante apre la chat', async () => {
+  it('l’avviso della lista dei desideri se ne va quando le regole non sono più bloccate', async () => {
     const m = await mocks();
-    m.getEmbeddingStatus.mockReturnValue(new Promise(() => {}));
-    renderPage();
+    m.getEmbeddingStatus.mockRejectedValue(locked());
+    const { queryClient } = renderPage({ ...CATALOG, ownership: 'wishlist' });
+    await screen.findByText('Regole: solo per chi ha il gioco');
+    fireEvent.click(askButton());
+    expect(screen.getByText('Le regole sono di chi ha il gioco')).toBeInTheDocument();
 
-    expect(screen.getByTestId('game-band-rules-pending')).toBeInTheDocument();
+    act(() => {
+      queryClient.setQueryData(gameRulesStatusKeys.byGame(GAME_ID), READY);
+    });
+
+    expect(await screen.findByText('Regole pronte')).toBeInTheDocument();
+    expect(screen.queryByText('Le regole sono di chi ha il gioco')).not.toBeInTheDocument();
+  });
+
+  it('un 404 sullo stato di un gioco privato non chiede una dichiarazione: nessuna pastiglia, e la chat', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockRejectedValue(locked());
+    const { queryClient } = renderPage(PRIVATE);
+    await waitFor(() =>
+      expect(queryClient.getQueryState(gameRulesStatusKeys.byGame(PRIVATE_ID))?.status).toBe(
+        'error'
+      )
+    );
+
     fireEvent.click(askButton());
 
-    expect(push).toHaveBeenCalledWith(`/library/${GAME_ID}/agent`);
+    expect(screen.getByTestId('game-band-rules-pending')).toBeInTheDocument();
+    expect(screen.queryByText(/Regole:/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(useChatPanelStore.getState().isOpen).toBe(true);
+  });
+
+  it('premuto durante la prima lettura dello stato aspetta la risposta, poi fa ciò che lo stato dice', async () => {
+    const m = await mocks();
+    const status = deferred<KnowledgeBaseStatus>();
+    m.getEmbeddingStatus.mockReturnValue(status.promise);
+    renderPage();
+    expect(screen.getByTestId('game-band-rules-pending')).toBeInTheDocument();
+
+    fireEvent.click(askButton());
+    // No chat opened at random: the rules may well be missing.
+    expect(push).not.toHaveBeenCalled();
+
+    await act(async () => {
+      status.resolve(MISSING);
+    });
+
+    expect(await screen.findByText('Per fare domande servono le regole')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('premuto durante la prima lettura, con le regole pronte apre la chat, una volta', async () => {
+    const m = await mocks();
+    const status = deferred<KnowledgeBaseStatus>();
+    m.getEmbeddingStatus.mockReturnValue(status.promise);
+    renderPage();
+
+    fireEvent.click(askButton());
+    fireEvent.click(askButton());
+    expect(push).not.toHaveBeenCalled();
+
+    await act(async () => {
+      status.resolve(READY);
+    });
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/library/${GAME_ID}/agent`));
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it('un guasto sullo stato (500): nessuna pastiglia, e il pulsante apre la chat', async () => {
@@ -445,14 +606,23 @@ describe('GamePage — «Chiedi alle regole»', () => {
         endpoint: `/api/v1/knowledge-base/${GAME_ID}/status`,
       })
     );
-    renderPage();
-    // The hook asks a fault once more before giving up (useGameRulesStatus).
-    await waitFor(() => expect(m.getEmbeddingStatus).toHaveBeenCalledTimes(2), { timeout: 4000 });
+    const { queryClient } = renderPage();
+    // The hook asks a fault once more before giving up (useGameRulesStatus): wait for the error itself, not for the
+    // second request, during which the status is still unknown because it is loading.
+    await waitFor(
+      () =>
+        expect(queryClient.getQueryState(gameRulesStatusKeys.byGame(GAME_ID))?.status).toBe(
+          'error'
+        ),
+      { timeout: 4000 }
+    );
+    expect(m.getEmbeddingStatus).toHaveBeenCalledTimes(2);
 
     fireEvent.click(askButton());
 
     expect(screen.getByTestId('game-band-rules-pending')).toBeInTheDocument();
     expect(push).toHaveBeenCalledWith(`/library/${GAME_ID}/agent`);
+    expect(screen.queryByText('Per fare domande servono le regole')).not.toBeInTheDocument();
   });
 });
 
@@ -468,6 +638,52 @@ describe('GamePage — dati nelle sezioni', () => {
     expect(
       await within(tools).findByRole('link', { name: /Segnapunti della partita in corso/ })
     ).toHaveAttribute('href', `/library/${GAME_ID}/toolkit/${SESSION_ID}`);
+  });
+
+  it('«Nuova ›» apre una conversazione nuova sul gioco, solo con le regole pronte', async () => {
+    renderPage();
+    await screen.findByText('Regole pronte');
+    const questions = screen.getByRole('region', { name: 'Le tue domande' });
+    expect(within(questions).getByRole('link', { name: /Nuova/ })).toHaveAttribute(
+      'href',
+      `/chat/new?game=${GAME_ID}`
+    );
+  });
+
+  it('senza regole pronte «Nuova ›» non c’è: aprirebbe una chat che poi rifiuta', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockResolvedValue(MISSING);
+    renderPage();
+    await screen.findByText('Regole da caricare');
+    const questions = screen.getByRole('region', { name: 'Le tue domande' });
+    expect(within(questions).queryByRole('link', { name: /Nuova/ })).not.toBeInTheDocument();
+  });
+
+  it('l’elenco dei documenti si rilegge finché un PDF è in lavorazione', async () => {
+    const m = await mocks();
+    const embedding = {
+      id: '66666666-6666-4666-8666-666666666666',
+      gameId: GAME_ID,
+      fileName: 'Regolamento.pdf',
+      filePath: 'pdfs/regolamento.pdf',
+      fileSizeBytes: 1024,
+      uploadedAt: '2026-12-01T10:00:00Z',
+      processedAt: null,
+      pageCount: 24,
+      processingState: 'Embedding',
+    };
+    m.getDocumentsByGame
+      .mockResolvedValueOnce([embedding])
+      .mockResolvedValue([{ ...embedding, processingState: 'Ready' }]);
+    renderPage();
+    const documents = screen.getByRole('region', { name: 'Regole e documenti' });
+    expect(await within(documents).findByText('24 pagine · in lavorazione')).toBeInTheDocument();
+
+    // useDocumentsByGame reads again every 3 s while a document is in processing.
+    expect(
+      await within(documents).findByText('24 pagine · pronto', undefined, { timeout: 5000 })
+    ).toBeInTheDocument();
+    expect(m.getDocumentsByGame).toHaveBeenCalledTimes(2);
   });
 
   it('nell’ultima partita l’utente è «Tu»', async () => {

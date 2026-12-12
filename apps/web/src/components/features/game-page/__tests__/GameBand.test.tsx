@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { GAME_RULES_STATUSES, type GameRulesStatus } from '@/lib/games/game-rules-status';
+import { PAGE_RULES_STATUSES, type PageRulesStatus } from '@/lib/games/game-rules-status';
 
 import { GameBand } from '../GameBand';
 
@@ -60,17 +60,19 @@ describe('GameBand (#5305)', () => {
   });
 
   describe('lo stato delle regole (#5315)', () => {
-    const LABELS: Record<GameRulesStatus, string> = {
+    const LABELS: Record<PageRulesStatus, string> = {
       ready: 'Regole pronte',
       processing: 'Regole in preparazione',
       missing: 'Regole da caricare',
       locked: 'Regole: dichiara di avere il gioco',
+      // A game in the wishlist: the rules belong to whoever has it, and the page cannot take a declaration.
+      'owners-only': 'Regole: solo per chi ha il gioco',
     };
 
-    it.each(GAME_RULES_STATUSES)('%s: la pastiglia dice il suo stato e solo quello', rules => {
+    it.each(PAGE_RULES_STATUSES)('%s: la pastiglia dice il suo stato e solo quello', rules => {
       renderBand({ rules });
       expect(screen.getByText(LABELS[rules])).toBeInTheDocument();
-      for (const other of GAME_RULES_STATUSES.filter(s => s !== rules)) {
+      for (const other of PAGE_RULES_STATUSES.filter(s => s !== rules)) {
         expect(screen.queryByText(LABELS[other])).not.toBeInTheDocument();
       }
     });
@@ -91,7 +93,7 @@ describe('GameBand (#5305)', () => {
       expect(dot).not.toHaveClass('bg-[hsl(var(--c-success))]');
     });
 
-    it.each(['missing', 'locked'] as const)(
+    it.each(['missing', 'locked', 'owners-only'] as const)(
       '%s: il pallino è un cerchio vuoto, pieno di bordo, nel colore del testo',
       rules => {
         renderBand({ rules });
@@ -105,7 +107,7 @@ describe('GameBand (#5305)', () => {
     // `game-tints-contrast.test.ts` misura `--tint-fg` sul `--tint-chip-bg` composto su `--tint-bg`. Quella misura
     // vale per ciò che si vede solo se la pastiglia disegna `bg-tint-chip` e il suo testo eredita `text-tint-fg` dalla
     // fascia, che sta su `bg-tint`: nessun colore del testo proprio, né sulla pastiglia né fra lei e la fascia.
-    it.each(GAME_RULES_STATUSES)('%s: la pastiglia è la coppia che la misura AA misura', rules => {
+    it.each(PAGE_RULES_STATUSES)('%s: la pastiglia è la coppia che la misura AA misura', rules => {
       renderBand({ rules });
       const band = screen.getByRole('banner', { name: 'Wingspan' });
       const pill = screen.getByRole('status');
@@ -119,7 +121,7 @@ describe('GameBand (#5305)', () => {
     // WCAG 4.1.3: `useGameRulesStatus` rilegge ogni 5 secondi mentre il PDF è in lavorazione, quindi la pastiglia
     // passa da sola da «in preparazione» a «pronte». Chi usa un lettore di schermo lo sente perché la pastiglia è una
     // regione `status` (polite), e resta lo stesso nodo quando lo stato cambia.
-    it.each(GAME_RULES_STATUSES)('%s: la pastiglia è una regione di stato', rules => {
+    it.each(PAGE_RULES_STATUSES)('%s: la pastiglia è una regione di stato', rules => {
       renderBand({ rules });
       expect(screen.getByRole('status')).toHaveTextContent(LABELS[rules]);
     });
@@ -133,7 +135,7 @@ describe('GameBand (#5305)', () => {
       expect(region).toHaveTextContent('Regole pronte');
     });
 
-    it.each(GAME_RULES_STATUSES)(
+    it.each(PAGE_RULES_STATUSES)(
       '%s: il pallino è solo un segno, lo stato lo dice il testo',
       rules => {
         renderBand({ rules });
@@ -141,7 +143,7 @@ describe('GameBand (#5305)', () => {
       }
     );
 
-    it.each(GAME_RULES_STATUSES)('%s: «Chiedi alle regole» resta premibile', rules => {
+    it.each(PAGE_RULES_STATUSES)('%s: «Chiedi alle regole» resta premibile', rules => {
       const { onAsk } = renderBand({ rules });
       const ask = screen.getByRole('button', { name: /chiedi alle regole/i });
       expect(ask).toBeEnabled();
@@ -150,7 +152,7 @@ describe('GameBand (#5305)', () => {
     });
 
     // Spec, «Pagina del gioco»: un gioco senza regole pronte si può giocare.
-    it.each(GAME_RULES_STATUSES)('%s: «Gioca adesso» resta premibile', rules => {
+    it.each(PAGE_RULES_STATUSES)('%s: «Gioca adesso» resta premibile', rules => {
       const { onPlay } = renderBand({ rules });
       const play = screen.getByRole('button', { name: /gioca adesso/i });
       expect(play).toBeEnabled();
@@ -163,7 +165,7 @@ describe('GameBand (#5305)', () => {
     describe('stato non noto (prima lettura, o lettura fallita)', () => {
       it('non lancia e non dice nessuno dei quattro stati', () => {
         expect(() => renderBand({ rules: undefined })).not.toThrow();
-        for (const status of GAME_RULES_STATUSES) {
+        for (const status of PAGE_RULES_STATUSES) {
           expect(screen.queryByText(LABELS[status])).not.toBeInTheDocument();
         }
         expect(screen.queryByRole('status')).not.toBeInTheDocument();

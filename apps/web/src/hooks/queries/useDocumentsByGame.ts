@@ -23,6 +23,11 @@ interface UseDocumentsByGameOptions {
   pollWhileProcessing?: boolean;
 }
 
+/** La chiave della lettura: chi carica un PDF la invalida (la pagina del gioco, #5315). */
+export const documentsByGameKeys = {
+  byGame: (gameId: string | null) => ['documents', 'by-game', gameId] as const,
+};
+
 /** Ogni quanto si rilegge l'elenco mentre un documento è in elaborazione. */
 const PROCESSING_POLL_MS = 3_000;
 
@@ -40,7 +45,7 @@ export function useDocumentsByGame({
   pollWhileProcessing = false,
 }: UseDocumentsByGameOptions) {
   return useQuery<PdfDocumentDto[], Error>({
-    queryKey: ['documents', 'by-game', gameId] as const,
+    queryKey: documentsByGameKeys.byGame(gameId),
     queryFn: async () => {
       if (!gameId) {
         throw new Error('Game ID is required');

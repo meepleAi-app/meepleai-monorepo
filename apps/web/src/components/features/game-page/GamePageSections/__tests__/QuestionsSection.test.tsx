@@ -2,10 +2,11 @@
  * @vitest-environment jsdom
  *
  * QuestionsSection — «Le tue domande» della pagina del gioco (#5315): le ultime domande fatte sul gioco, ciascuna con il
- * link alla sua conversazione (`/chat/[threadId]`). Mockup: page-game-and-who-plays.html, state-01-default.
+ * link alla sua conversazione (`/chat/[threadId]`), e «Nuova ›» per una conversazione nuova sul gioco. Mockup:
+ * page-game-and-who-plays.html, state-01-default.
  *
- * Gli istanti sono a mezzogiorno UTC e «ora» lo fissa `vi.setSystemTime` (solo `Date`): «ieri» e la data breve sono gli
- * stessi in ogni fuso da UTC−11 a UTC+11.
+ * Gli istanti sono a mezzogiorno UTC e «ora» lo fissa `vi.setSystemTime` (solo `Date`): «oggi», «ieri» e la data breve
+ * sono gli stessi in ogni fuso da UTC−11 a UTC+11.
  */
 
 import { render, screen, within } from '@testing-library/react';
@@ -57,6 +58,76 @@ describe('QuestionsSection', () => {
     const [first, second] = within(section()).getAllByRole('link');
     expect(within(first).getByText('ieri')).toBeInTheDocument();
     expect(within(second).getByText('2 nov')).toBeInTheDocument();
+  });
+
+  // The mockup: «ieri», «4 dic», «28 nov». Not «8 giorni fa» in the days between yesterday and a month ago.
+  it('fra ieri e un mese fa la data breve, come nel mockup; oggi «oggi»', () => {
+    render(
+      <QuestionsSection
+        questions={{
+          status: 'ready',
+          data: [
+            { threadId: 'thread-1', question: 'Oggi?', askedAt: '2026-12-12T09:00:00Z' },
+            { threadId: 'thread-2', question: 'Due giorni fa?', askedAt: '2026-12-10T12:00:00Z' },
+            { threadId: 'thread-3', question: 'Otto giorni fa?', askedAt: '2026-12-04T12:00:00Z' },
+            { threadId: 'thread-4', question: 'Il mese scorso?', askedAt: '2026-11-28T12:00:00Z' },
+          ],
+        }}
+      />
+    );
+    // The question, when it was asked, the chevron.
+    expect(
+      within(section())
+        .getAllByRole('link')
+        .map(link => link.textContent)
+    ).toEqual([
+      'Oggi?oggi›',
+      'Due giorni fa?10 dic›',
+      'Otto giorni fa?4 dic›',
+      'Il mese scorso?28 nov›',
+    ]);
+  });
+
+  // The date is `muted-foreground`: on the dark `bg-muted` it is 4.43:1, under AA. Hovered, the row turns to the page
+  // background, where it is 6.1:1 dark and 6.4:1 light.
+  it('passandoci sopra la data resta leggibile (AA) anche nel tema scuro', () => {
+    render(<QuestionsSection questions={{ status: 'ready', data: QUESTIONS }} />);
+    for (const link of within(section()).getAllByRole('link')) {
+      expect(link).toHaveClass('hover:bg-background');
+      expect(link).not.toHaveClass('hover:bg-muted');
+    }
+  });
+
+  it('una domanda di un altro anno dice anche l’anno', () => {
+    render(
+      <QuestionsSection
+        questions={{
+          status: 'ready',
+          data: [
+            { threadId: 'thread-1', question: 'Lo scorso anno?', askedAt: '2025-12-04T12:00:00Z' },
+          ],
+        }}
+      />
+    );
+    expect(within(section()).getByText('4 dic 2025')).toBeInTheDocument();
+  });
+
+  it('«Nuova ›» apre una conversazione nuova, anche quando non ce n’è ancora nessuna', () => {
+    render(
+      <QuestionsSection
+        questions={{ status: 'ready', data: [] }}
+        newConversationHref="/chat/new?game=game-1"
+      />
+    );
+    expect(within(section()).getByRole('link', { name: 'Nuova conversazione' })).toHaveAttribute(
+      'href',
+      '/chat/new?game=game-1'
+    );
+  });
+
+  it('senza un posto dove aprirla «Nuova ›» non c’è', () => {
+    render(<QuestionsSection questions={{ status: 'ready', data: QUESTIONS }} />);
+    expect(within(section()).queryByRole('link', { name: /Nuova/ })).not.toBeInTheDocument();
   });
 
   it('vuota lo dice', () => {

@@ -66,13 +66,19 @@ function renderSection() {
   );
 }
 
-/** La sezione sotto il titolo «Regole della casa», di secondo livello come le altre sezioni della pagina. */
+/**
+ * La sezione «Regole della casa»: una regione con quel nome in ogni stato (in lettura, fallita, arrivata), con il titolo
+ * di secondo livello come le altre sezioni della pagina.
+ */
 function section(): HTMLElement {
-  const heading = screen.getByRole('heading', { level: 2, name: 'Regole della casa' });
-  const container = heading.closest('section');
-  if (!container) throw new Error('«Regole della casa» non sta in una <section>');
-  return container;
+  const region = screen.getByRole('region', { name: 'Regole della casa' });
+  expect(
+    within(region).getByRole('heading', { level: 2, name: 'Regole della casa' })
+  ).toBeVisible();
+  return region;
 }
+
+const RULE = MEMORY.houseRules[0];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -108,6 +114,45 @@ describe('HouseRulesSection', () => {
         'Si pesca una carta in più al primo turno.'
       )
     );
+  });
+
+  it('una regola modificata va alla memoria del gioco, che poi si rilegge', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.updateHouseRule.mockResolvedValue(undefined);
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
+    fireEvent.change(within(section()).getByDisplayValue(RULE.description), {
+      target: { value: 'Il cibo avanzato vale 1 punto ogni 2.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));
+
+    await waitFor(() =>
+      expect(memory.updateHouseRule).toHaveBeenCalledWith(
+        GAME_ID,
+        RULE.id,
+        'Il cibo avanzato vale 1 punto ogni 2.'
+      )
+    );
+    await waitFor(() => expect(memory.getGameMemory).toHaveBeenCalledTimes(2));
+  });
+
+  it('una regola eliminata, dopo la conferma, se ne va dalla memoria del gioco, che poi si rilegge', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.removeHouseRule.mockResolvedValue(undefined);
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Elimina' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Eliminare la regola?' });
+    expect(memory.removeHouseRule).not.toHaveBeenCalled();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+
+    await waitFor(() => expect(memory.removeHouseRule).toHaveBeenCalledWith(GAME_ID, RULE.id));
+    await waitFor(() => expect(memory.getGameMemory).toHaveBeenCalledTimes(2));
   });
 
   it('un gioco senza memoria (404) ha l’elenco vuoto, non un errore', async () => {

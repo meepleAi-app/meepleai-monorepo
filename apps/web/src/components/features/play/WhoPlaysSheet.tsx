@@ -11,7 +11,8 @@
  * avvia in una richiesta sola (`startImmediately`): o la partita c'è, avviata, o non resta niente.
  *
  * Un solo montaggio per ogni viewport: lo stesso DOM è un foglio dal basso su telefono e una finestra centrata da `lg`,
- * cambiano solo le classi. Radix Dialog tiene il focus dentro, chiude con Esc e lo riporta a chi l'ha aperto.
+ * cambiano solo le classi. Radix Dialog tiene il focus dentro, chiude con Esc e lo riporta a chi l'ha aperto; se il
+ * foglio è aperto all'arrivo sulla pagina (`?play=1`) nessuno l'ha aperto, e il fuoco torna a `returnFocusRef`.
  *
  * Lo stato del tavolo vive nel corpo del foglio, che si monta all'apertura: riaperto, il foglio riparte dall'host. La
  * richiesta di avvio in volo no: vive nel foglio, che resta montato con la pagina, così un foglio chiuso e riaperto non
@@ -27,6 +28,7 @@ import {
   useState,
   type FormEvent,
   type JSX,
+  type RefObject,
 } from 'react';
 
 import * as Dialog from '@radix-ui/react-dialog';
@@ -77,6 +79,12 @@ export interface WhoPlaysSheetProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly game: WhoPlaysGame;
+  /**
+   * Dove torna il fuoco quando il foglio si chiude, al posto dell'elemento che aveva il fuoco all'apertura. Serve al
+   * foglio aperto all'arrivo sulla pagina: allora quell'elemento è il `body`, e chi usa la tastiera ripartirebbe
+   * dall'inizio della pagina.
+   */
+  readonly returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 const SEAT_ERROR_TEXT: Record<SeatError, string> = {
@@ -100,7 +108,12 @@ interface StartGuard {
   readonly end: () => void;
 }
 
-export function WhoPlaysSheet({ open, onOpenChange, game }: WhoPlaysSheetProps): JSX.Element {
+export function WhoPlaysSheet({
+  open,
+  onOpenChange,
+  game,
+  returnFocusRef,
+}: WhoPlaysSheetProps): JSX.Element {
   // Read only while the sheet is open: the game page mounts it closed.
   const companions = useRecentCompanions(open);
   const toolkits = useGameToolkitScoring(game, open);
@@ -153,6 +166,12 @@ export function WhoPlaysSheet({ open, onOpenChange, game }: WhoPlaysSheetProps):
           onOpenAutoFocus={event => {
             event.preventDefault();
             contentRef.current?.focus();
+          }}
+          onCloseAutoFocus={event => {
+            const target = returnFocusRef?.current;
+            if (!target) return;
+            event.preventDefault();
+            target.focus();
           }}
           className={cn(
             'fixed z-50 flex flex-col bg-card text-foreground shadow-lg outline-none',

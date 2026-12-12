@@ -12,14 +12,23 @@
  *   cerca la voce di libreria del catalogo, e per un gioco privato risponde 403.
  * - Il possesso si dichiara solo per un gioco del catalogo, e non dalla lista dei desideri, dove il dominio lo rifiuta
  *   (`UserLibraryEntry.DeclareOwnership`). Il proprietario di un gioco privato ne legge già le regole (RAG, regola 4).
+ *   Per questo lo stato delle regole che la pagina dice (`pageRulesStatus`) dipende anche dal possesso.
  */
 
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { PrivateGameDto } from '@/lib/api/schemas/private-games.schemas';
-import type { GameRulesStatus } from '@/lib/games/game-rules-status';
+import type { GameRulesStatus, PageRulesStatus } from '@/lib/games/game-rules-status';
 import type { GameTint } from '@/lib/games/game-tint';
 
 export type GamePageKind = 'catalog' | 'private';
+
+/**
+ * Il possesso del gioco, per le regole bloccate (il 404 della lettura dello stato, RAG regola 3):
+ * - `declarable`: un gioco del catalogo nella libreria; la pagina offre la dichiarazione;
+ * - `wishlist`: un gioco del catalogo nella lista dei desideri; il dominio rifiuta la dichiarazione;
+ * - `none`: un gioco privato; non c'è niente da dichiarare, il proprietario ne legge le regole (RAG regola 4).
+ */
+export type GamePageOwnership = 'declarable' | 'wishlist' | 'none';
 
 /** Una voce delle informazioni del gioco, per esempio `{ label: 'Età', value: '10+' }`. */
 export interface GamePageSpec {
@@ -58,26 +67,52 @@ export interface GamePageModel {
   readonly links: GamePageLinks;
   /** La copertina personale si può cambiare, e `custom` dice se ce n'è già una. Null: non si cambia. */
   readonly cover: { readonly custom: boolean } | null;
-  /** Il possesso si può dichiarare da questa pagina (lo chiede «Chiedi alle regole» quando le regole sono bloccate). */
-  readonly canDeclareOwnership: boolean;
+  /** Il possesso, per ciò che la pagina dice e fa quando le regole sono bloccate. */
+  readonly ownership: GamePageOwnership;
+}
+
+/**
+ * Lo stato delle regole come lo dice la pagina. Le regole bloccate chiedono la dichiarazione di possesso solo dove la
+ * pagina la può raccogliere: per un gioco nella lista dei desideri sono `owners-only`. Per un gioco privato un 404 non è
+ * uno stato che la pagina sa spiegare (il proprietario ne legge le regole): è uno stato non noto, come un guasto.
+ */
+export function pageRulesStatus(
+  status: GameRulesStatus | undefined,
+  ownership: GamePageOwnership
+): PageRulesStatus | undefined {
+  if (status !== 'locked') return status;
+  switch (ownership) {
+    case 'declarable':
+      return 'locked';
+    case 'wishlist':
+      return 'owners-only';
+    case 'none':
+      return undefined;
+  }
 }
 
 /** Cosa fa «Chiedi alle regole» (decisione 9 del piano). */
-export type AskRulesAction = 'chat' | 'wait' | 'upload' | 'declare';
+export type AskRulesAction = 'chat' | 'wait' | 'upload' | 'declare' | 'owners-only';
 
-const ASK_ACTION: Record<GameRulesStatus, AskRulesAction> = {
+const ASK_ACTION: Record<PageRulesStatus, AskRulesAction> = {
   ready: 'chat',
   processing: 'wait',
   missing: 'upload',
   locked: 'declare',
+  'owners-only': 'owners-only',
 };
 
 /**
- * Dallo stato delle regole all'azione di «Chiedi alle regole». Uno stato non noto (la prima lettura in corso, o fallita
- * per un guasto che non è il 404) apre la chat: la chat controlla da sé se può rispondere, mentre un avviso o un
- * caricamento proposti a caso direbbero una cosa che non sappiamo.
+ * Dallo stato delle regole all'azione di «Chiedi alle regole»: la chat; l'avviso che le regole sono in preparazione;
+ * l'avviso che servono le regole, con il caricamento; la dichiarazione di possesso; l'avviso che le regole sono di chi
+ * ha il gioco.
+ *
+ * Uno stato non noto apre la chat. La prima lettura in corso la pagina la aspetta (`GamePage`): qui arriva solo una
+ * lettura fallita per un guasto che non è il 404. La chat non controlla la prontezza prima della domanda: se non può
+ * rispondere lo dice dopo, con il suo messaggio. Un avviso o un caricamento proposti a caso direbbero invece una cosa che
+ * non sappiamo.
  */
-export function askRulesAction(status: GameRulesStatus | undefined): AskRulesAction {
+export function askRulesAction(status: PageRulesStatus | undefined): AskRulesAction {
   return status ? ASK_ACTION[status] : 'chat';
 }
 
@@ -167,7 +202,7 @@ export function gamePageModelFromLibrary(detail: LibraryGameDetail): GamePageMod
       toolkitSetup: null,
     },
     cover: { custom: Boolean(detail.customCoverR2Key) },
-    canDeclareOwnership: detail.currentState !== 'Wishlist',
+    ownership: detail.currentState === 'Wishlist' ? 'wishlist' : 'declarable',
   };
 }
 
@@ -200,6 +235,6 @@ export function gamePageModelFromPrivate(game: PrivateGameDto): GamePageModel {
       toolkitSetup: `/library/private/${game.id}/toolkit/configure`,
     },
     cover: null,
-    canDeclareOwnership: false,
+    ownership: 'none',
   };
 }

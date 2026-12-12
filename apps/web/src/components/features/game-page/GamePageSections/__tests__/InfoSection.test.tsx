@@ -55,6 +55,17 @@ describe('InfoSection', () => {
     expect(values).toEqual(['1–5', '10+']);
   });
 
+  // The label is `muted-foreground`: on `bg-muted` it is 4.43:1 in the dark theme (#999 on #333), under AA for 12px.
+  // On `bg-background` it is 6.1:1 dark and 6.4:1 light (globals.css).
+  it('le etichette dei dati stanno su una superficie dove il testo attenuato supera AA', () => {
+    renderSection();
+    for (const term of within(section()).getAllByRole('term')) {
+      expect(term).toHaveClass('text-muted-foreground');
+      expect(term.parentElement).toHaveClass('bg-background');
+      expect(term.parentElement).not.toHaveClass('bg-muted');
+    }
+  });
+
   it('«Vedi nel catalogo ›» porta alla pagina del catalogo', () => {
     renderSection();
     expect(within(section()).getByRole('link', { name: /Vedi nel catalogo/ })).toHaveAttribute(
@@ -66,9 +77,11 @@ describe('InfoSection', () => {
   it('«Cambia copertina» apre la modifica della copertina personale', async () => {
     renderSection();
     fireEvent.click(within(section()).getByRole('button', { name: 'Cambia copertina' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Personalizza copertina' });
+    // No personal cover yet: nothing to remove.
     expect(
-      await screen.findByRole('dialog', { name: 'Personalizza copertina' })
-    ).toBeInTheDocument();
+      within(dialog).queryByRole('button', { name: 'Rimuovi copertina personalizzata' })
+    ).not.toBeInTheDocument();
   });
 
   it('con una copertina personale si può anche toglierla', async () => {

@@ -13,7 +13,7 @@
 
 'use client';
 
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 
 import clsx from 'clsx';
 
@@ -51,6 +51,8 @@ export interface GameDetailHouseRulesListProps {
 
 export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): ReactElement {
   const { rules, labels, onAdd, onUpdate, onDelete, className, titleAs: Title = 'h3' } = props;
+  // #5315: a section with a title is a region with that name, as the other sections of the game page are.
+  const titleId = useId();
 
   const [addOpen, setAddOpen] = useState(false);
   const [addValue, setAddValue] = useState('');
@@ -96,10 +98,13 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
   return (
     <section
       data-slot="game-detail-house-rules-list"
+      aria-labelledby={titleId}
       className={clsx('rounded-2xl border border-border bg-card p-[18px] shadow-sm', className)}
     >
       <div className="mb-3.5 flex items-center justify-between gap-3">
-        <Title className="text-[15px] font-extrabold text-foreground">{labels.title}</Title>
+        <Title id={titleId} className="text-[15px] font-extrabold text-foreground">
+          {labels.title}
+        </Title>
         {!addOpen && (
           <button
             type="button"

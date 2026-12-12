@@ -13,6 +13,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { PdfDocumentDtoSchema, type PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
@@ -126,6 +127,8 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
       'Espansione.pdfin lavorazione',
       'Errata.pdf2 pagine · non riuscito',
     ]);
+    // With PDFs the upload is «Gestisci ›», on the documents page: no second way there.
+    expect(within(section()).queryByRole('link', { name: 'Carica PDF' })).not.toBeInTheDocument();
   });
 
   it('«Gestisci ›» porta alla pagina dei documenti del gioco', () => {
@@ -212,7 +215,9 @@ describe('RulesDocumentsSection — gioco privato', () => {
     await waitFor(() =>
       expect(within(section()).queryByRole('progressbar')).not.toBeInTheDocument()
     );
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['documents', 'by-game', PRIVATE_ID] });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: documentsByGameKeys.byGame(PRIVATE_ID),
+    });
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: gameRulesStatusKeys.byGame(PRIVATE_ID),
     });
@@ -230,6 +235,15 @@ describe('RulesDocumentsSection — gioco privato', () => {
       'Il caricamento non è riuscito. Riprova.'
     );
     expect(within(section()).getByRole('button', { name: 'Carica PDF' })).toBeEnabled();
+
+    // Again, and this time it goes through: the failure is no longer said.
+    upload.mockResolvedValueOnce({ documentId: 'doc-1', fileName: 'regole.pdf' });
+    await chooseFile(new File(['%PDF-1.4'], 'regole.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(within(section()).queryByRole('progressbar')).not.toBeInTheDocument()
+    );
+    expect(within(section()).queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('con dei PDF li elenca, e il caricamento resta', () => {

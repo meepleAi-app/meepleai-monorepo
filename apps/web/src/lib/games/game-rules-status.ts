@@ -15,3 +15,13 @@
 export const GAME_RULES_STATUSES = ['ready', 'processing', 'missing', 'locked'] as const;
 
 export type GameRulesStatus = (typeof GAME_RULES_STATUSES)[number];
+
+/**
+ * Ciò che la pagina del gioco dice delle regole (la pastiglia della fascia e «Chiedi alle regole»): i quattro stati, più
+ * `owners-only`, le regole bloccate per chi da quella pagina non può dichiarare il possesso. È il gioco nella lista dei
+ * desideri: il dominio rifiuta la dichiarazione (`UserLibraryEntry.DeclareOwnership`), e «dichiara di avere il gioco»
+ * sarebbe un'istruzione che la pagina non permette di seguire.
+ */
+export const PAGE_RULES_STATUSES = [...GAME_RULES_STATUSES, 'owners-only'] as const;
+
+export type PageRulesStatus = (typeof PAGE_RULES_STATUSES)[number];

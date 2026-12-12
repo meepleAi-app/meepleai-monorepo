@@ -7,16 +7,17 @@
  * componente la mette in `data-tint` e usa solo le utility della tinta. La copertina passa da `SafeImg`
  * (nessuna immagine BGG nel browser, ADR-059 §5); senza copertina, un segnaposto.
  *
- * La pagina del gioco che la monta è della tappa 2 (#5315), che le dà anche i quattro stati delle regole
- * (`GameRulesStatus`): pronte, in preparazione, da caricare, da dichiarare. Finché lo stato non è noto la pastiglia
- * non c'è; i due pulsanti ci sono sempre.
+ * La pagina del gioco che la monta è della tappa 2 (#5315), che le dà anche gli stati delle regole
+ * (`PageRulesStatus`): pronte, in preparazione, da caricare, da dichiarare, e solo di chi ha il gioco (un gioco nella
+ * lista dei desideri, da cui il possesso non si dichiara). Finché lo stato non è noto la pastiglia non c'è; i due
+ * pulsanti ci sono sempre.
  */
-import type { JSX } from 'react';
+import type { JSX, Ref } from 'react';
 
 import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { GameTintScope } from '@/components/ui/game-tint';
 import { Button } from '@/components/ui/primitives/button';
-import type { GameRulesStatus } from '@/lib/games/game-rules-status';
+import type { PageRulesStatus } from '@/lib/games/game-rules-status';
 import type { GameTint } from '@/lib/games/game-tint';
 import { cn } from '@/lib/utils';
 
@@ -26,7 +27,7 @@ import { cn } from '@/lib/utils';
  * un cerchio nel colore del testo (che supera AA su ogni tinta, `game-tints-contrast.test.ts`), tratteggiato mentre il
  * PDF è in lavorazione. Lo stato lo dice il testo.
  */
-const RULES_PILL: Record<GameRulesStatus, { readonly label: string; readonly dot: string }> = {
+const RULES_PILL: Record<PageRulesStatus, { readonly label: string; readonly dot: string }> = {
   ready: { label: 'Regole pronte', dot: 'bg-[hsl(var(--c-success))]' },
   processing: {
     label: 'Regole in preparazione',
@@ -34,6 +35,11 @@ const RULES_PILL: Record<GameRulesStatus, { readonly label: string; readonly dot
   },
   missing: { label: 'Regole da caricare', dot: 'border-[1.5px] border-current' },
   locked: { label: 'Regole: dichiara di avere il gioco', dot: 'border-[1.5px] border-current' },
+  // Locked too, but nothing to declare from here: a fact, not an instruction the page would then refuse.
+  'owners-only': {
+    label: 'Regole: solo per chi ha il gioco',
+    dot: 'border-[1.5px] border-current',
+  },
 };
 
 export interface GameBandProps {
@@ -44,13 +50,15 @@ export interface GameBandProps {
   /** La copertina dal nostro storage; `null` o assente: il segnaposto. */
   readonly coverUrl?: string | null;
   /**
-   * Lo stato delle regole per chi guarda, da `useGameRulesStatus`: lo dice la pastiglia sotto il titolo. Assente
-   * finché la prima lettura non arriva, o quando è fallita per un motivo che non è il 404: nessuno dei quattro stati è
-   * vero, quindi nessuna pastiglia, ma il suo posto resta (vuoto e nascosto) perché i pulsanti non saltino.
+   * Lo stato delle regole per chi guarda (`useGameRulesStatus`, poi `pageRulesStatus`): lo dice la pastiglia sotto il
+   * titolo. Assente finché la prima lettura non arriva, o quando è fallita per un motivo che non è il 404: nessuno degli
+   * stati è vero, quindi nessuna pastiglia, ma il suo posto resta (vuoto e nascosto) perché i pulsanti non saltino.
    */
-  readonly rules?: GameRulesStatus;
+  readonly rules?: PageRulesStatus;
   readonly onPlay: () => void;
   readonly onAsk: () => void;
+  /** Il pulsante «Gioca adesso», per chi deve riportarci il fuoco (il foglio aperto all'arrivo sulla pagina). */
+  readonly playButtonRef?: Ref<HTMLButtonElement>;
   readonly className?: string;
 }
 
@@ -62,6 +70,7 @@ export function GameBand({
   rules,
   onPlay,
   onAsk,
+  playButtonRef,
   className,
 }: GameBandProps): JSX.Element {
   const placeholder = (
@@ -133,7 +142,7 @@ export function GameBand({
       </div>
 
       <div className="mt-2 flex w-full flex-col gap-3 lg:mt-0">
-        <Button variant="tint" size="xl" className="w-full" onClick={onPlay}>
+        <Button ref={playButtonRef} variant="tint" size="xl" className="w-full" onClick={onPlay}>
           <span aria-hidden="true">▶</span> Gioca adesso
         </Button>
         <Button variant="tint-secondary" size="xl" className="w-full" onClick={onAsk}>

@@ -42,7 +42,8 @@ export function InfoSection({ game }: InfoSectionProps): JSX.Element {
         {game.specs.length > 0 ? (
           <dl className="mt-2 grid grid-cols-2 gap-2">
             {game.specs.map(spec => (
-              <div key={spec.label} className="rounded-md bg-muted p-2">
+              // `bg-background`, not `bg-muted`: the label is `muted-foreground`, 4.43:1 on the dark muted (under AA).
+              <div key={spec.label} className="rounded-md bg-background p-2">
                 <dt className="text-xs font-bold text-muted-foreground">{spec.label}</dt>
                 <dd className="font-bold text-foreground">{spec.value}</dd>
               </div>

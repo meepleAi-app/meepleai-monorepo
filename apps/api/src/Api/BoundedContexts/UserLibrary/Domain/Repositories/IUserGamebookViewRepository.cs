@@ -52,12 +52,18 @@ internal interface IUserGamebookViewRepository
 ///   - <see cref="Cover"/>: SharedGames.ImageUrl OR PrivateGames.ImageUrl
 ///   - <see cref="HasActiveCampaign"/>: EXISTS gamebook_campaign_sessions WHERE owner_user_id = userId AND game_id = SharedGameId AND NOT is_deleted
 ///   - <see cref="HasPrivatePdf"/>: PrivateGameId NOT NULL (the library entry references a private game)
-///   - <see cref="ChunkCount"/>: COUNT(text_chunks) WHERE shared_game_id = GameId — knowledge base size signal
+///   - <see cref="ChunkCount"/>: COUNT(text_chunks) of the game (shared_game_id, or private_game_id on a private game —
+///     #4244: text_chunks.GameId is an FK to shared_games) whose PDF is indexed — the size of the searchable knowledge base
 ///   - #5281: on a catalog game, the chunk and PDF counts read only the PDFs the user may read (public or their own)
 ///   - <see cref="SessionsCount"/>: COUNT(gamebook_campaign_sessions) WHERE game_id = GameId AND owner_user_id = userId AND NOT is_deleted
-///   - <see cref="ReadyPdfCount"/>: COUNT(pdf_documents WHERE shared_game_id = GameId AND processing_state = 'Ready')
-///   - <see cref="IndexingPdfCount"/>: COUNT(pdf_documents WHERE shared_game_id = GameId AND processing_state IN ('Pending','Extracting','Chunking','Embedding','Indexing'))
-///   - <see cref="FailedPdfCount"/>: COUNT(pdf_documents WHERE shared_game_id = GameId AND processing_state = 'Failed')
+///   - #5288: the PDF counts read only the PDFs active for RAG (#5289: one taken out of the search is not part of the
+///     knowledge base), and split them by whether the PDF's index is searchable (<c>KbIndex</c>: a completed
+///     vector_document with at least one chunk), not by its processing state. The three counts partition those PDFs:
+///   - <see cref="ReadyPdfCount"/>: the PDFs whose index is searchable, whatever their state (a queued reindex back to
+///     Pending, or a failed one left Failed, keeps the old index the answers read)
+///   - <see cref="IndexingPdfCount"/>: the PDFs with no searchable index in a processing state, or Ready (waiting for
+///     its index)
+///   - <see cref="FailedPdfCount"/>: the PDFs with no searchable index in state Failed
 ///   - <see cref="LastActivityAt"/>: MAX(library_entry.AddedAt, campaign.updated_at) for ordering
 /// </summary>
 internal sealed record UserGamebookViewItem(

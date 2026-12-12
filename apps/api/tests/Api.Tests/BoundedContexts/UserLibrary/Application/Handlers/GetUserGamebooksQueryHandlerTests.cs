@@ -166,6 +166,77 @@ public class GetUserGamebooksQueryHandlerTests
         result[0].Status.Should().Be("error");
     }
 
+    /// <summary>
+    /// #5288: an entry with no PDF counted (none uploaded, or every one taken out of the search) keeps the "ready"
+    /// fallback. It is not a statement about the KB: the card unlocks <c>/library/{gameId}/play</c>, which skips the KB
+    /// gate (#2917), and the decision of #5288 keeps it.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task Handle_WithNoPdfCounted_FallsBackToReady()
+    {
+        var userId = Guid.NewGuid();
+        var entry = new UserGamebookViewItem(
+            LibraryEntryId: Guid.NewGuid(),
+            GameId: Guid.NewGuid(),
+            Title: "No Rulebook Yet",
+            Year: null,
+            Cover: null,
+            HasActiveCampaign: true,
+            HasPrivatePdf: false,
+            ChunkCount: 0,
+            SessionsCount: 1,
+            ReadyPdfCount: 0,
+            IndexingPdfCount: 0,
+            FailedPdfCount: 0,
+            LastActivityAt: DateTime.UtcNow);
+        _viewRepoMock
+            .Setup(r => r.GetGamebookEntriesAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { entry });
+
+        var result = await CreateHandler().Handle(new GetUserGamebooksQuery(userId), CancellationToken.None);
+
+        var card = result.Should().ContainSingle().Subject;
+        card.Status.Should().Be("ready", "the fallback that keeps the play page reachable (#2917)");
+        card.Pages.Should().Be(0);
+        card.TotalPages.Should().Be(0);
+    }
+
+    /// <summary>
+    /// #5288: a PDF waiting for its index outranks a failed one — the gamebook is still becoming searchable, so the
+    /// card says "indexing", not "error".
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task Handle_WithIndexingAndFailedPdfs_ReturnsIndexingStatus()
+    {
+        var userId = Guid.NewGuid();
+        var entry = new UserGamebookViewItem(
+            LibraryEntryId: Guid.NewGuid(),
+            GameId: Guid.NewGuid(),
+            Title: "Half Broken",
+            Year: null,
+            Cover: null,
+            HasActiveCampaign: false,
+            HasPrivatePdf: true,
+            ChunkCount: 0,
+            SessionsCount: 0,
+            ReadyPdfCount: 0,
+            IndexingPdfCount: 1,
+            FailedPdfCount: 1,
+            LastActivityAt: DateTime.UtcNow);
+        _viewRepoMock
+            .Setup(r => r.GetGamebookEntriesAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { entry });
+
+        var result = await CreateHandler().Handle(new GetUserGamebooksQuery(userId), CancellationToken.None);
+
+        var card = result.Should().ContainSingle().Subject;
+        card.Status.Should().Be("indexing");
+        card.Pages.Should().Be(0);
+        card.TotalPages.Should().Be(2, "ready, indexing and failed partition the PDFs counted");
+    }
+
     [Fact]
     public async Task Handle_WithMultipleEntries_OrdersByLastActivityDescending()
     {

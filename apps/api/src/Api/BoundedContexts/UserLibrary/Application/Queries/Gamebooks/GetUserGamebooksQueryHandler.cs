@@ -128,14 +128,20 @@ internal sealed class GetUserGamebooksQueryHandler
         ErrorMsg: null);
 
     /// <summary>
-    /// Derives the gamebook status badge value from PDF processing counts.
+    /// Derives the gamebook status badge value from the PDF counts.
     ///
-    /// Rules (AC-4):
-    ///   - "ready"     → at least one PDF in Ready state (KB queryable)
-    ///   - "indexing"  → no Ready PDFs but at least one in transition states
-    ///   - "error"     → no Ready/Indexing PDFs but at least one Failed
-    ///   - "ready"     → fallback (e.g. library entry with no PDFs yet, treated
-    ///                   as ready so the card renders without warning UI)
+    /// Rules (AC-4, #5288):
+    ///   - "ready"     → at least one PDF whose index is searchable (KB queryable,
+    ///                   <see cref="UserGamebookViewItem.ReadyPdfCount"/>), whatever
+    ///                   its processing state
+    ///   - "indexing"  → no searchable index but at least one PDF waiting for one
+    ///                   (in a processing state, or Ready without an index)
+    ///   - "error"     → no searchable index and nothing in progress, but at least
+    ///                   one Failed
+    ///   - "ready"     → fallback for an entry with no PDF counted (none uploaded,
+    ///                   or all taken out of the search). Not a statement about the
+    ///                   KB: kept by the #5288 decision because it unlocks
+    ///                   <c>/library/{gameId}/play</c>, which skips the KB gate (#2917)
     /// </summary>
     private static string DeriveStatus(UserGamebookViewItem entry)
     {

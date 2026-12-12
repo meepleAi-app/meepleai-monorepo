@@ -54,6 +54,11 @@ export const RulesLocked: Story = {
   args: { tint: 'Bordeaux', title: 'Love Letter', meta: '2–6 giocatori · 20 min', rules: 'locked' },
 };
 
+/** Lo stato non è ancora noto, o la lettura è fallita: nessuna pastiglia, il suo posto resta, i pulsanti ci sono. */
+export const RulesUnknown: Story = {
+  args: { rules: undefined },
+};
+
 export const NoCover: Story = {
   args: {
     tint: 'Terracotta',

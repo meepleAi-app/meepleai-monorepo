@@ -8,7 +8,8 @@
  * (nessuna immagine BGG nel browser, ADR-059 §5); senza copertina, un segnaposto.
  *
  * La pagina del gioco che la monta è della tappa 2 (#5315), che le dà anche i quattro stati delle regole
- * (`GameRulesStatus`): pronte, in preparazione, da caricare, da dichiarare.
+ * (`GameRulesStatus`): pronte, in preparazione, da caricare, da dichiarare. Finché lo stato non è noto la pastiglia
+ * non c'è; i due pulsanti ci sono sempre.
  */
 import type { JSX } from 'react';
 
@@ -42,8 +43,12 @@ export interface GameBandProps {
   readonly meta?: string;
   /** La copertina dal nostro storage; `null` o assente: il segnaposto. */
   readonly coverUrl?: string | null;
-  /** Lo stato delle regole per chi guarda, da `useGameRulesStatus`: lo dice la pastiglia sotto il titolo. */
-  readonly rules: GameRulesStatus;
+  /**
+   * Lo stato delle regole per chi guarda, da `useGameRulesStatus`: lo dice la pastiglia sotto il titolo. Assente
+   * finché la prima lettura non arriva, o quando è fallita per un motivo che non è il 404: nessuno dei quattro stati è
+   * vero, quindi nessuna pastiglia, ma il suo posto resta (vuoto e nascosto) perché i pulsanti non saltino.
+   */
+  readonly rules?: GameRulesStatus;
   readonly onPlay: () => void;
   readonly onAsk: () => void;
   readonly className?: string;
@@ -97,14 +102,34 @@ export function GameBand({
       <div className="flex min-w-0 flex-col items-center gap-1 lg:items-start">
         <h1 className="text-[22px] font-extrabold leading-tight lg:text-[34px]">{title}</h1>
         {meta ? <p className="text-sm">{meta}</p> : null}
-        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-tint-chip px-2.5 py-0.5 text-xs font-bold">
+        {/*
+          La pastiglia è una regione `status` (WCAG 4.1.3): mentre il PDF è in lavorazione lo stato si rilegge da solo, e
+          il passaggio da «in preparazione» a «pronte» va annunciato. Da uno stato all'altro resta lo stesso nodo. Con le
+          chiavi diverse da quella del segnaposto, il primo stato noto monta una regione nuova: è il suo contenuto
+          iniziale, non un cambio, e in genere un lettore di schermo non lo legge all'apertura della pagina.
+          Il segnaposto è alto quanto la pastiglia: `text-xs` (riga di 1rem) più `py-0.5`, cioè `h-5`.
+        */}
+        {rules ? (
           <span
-            data-testid="game-band-rules-dot"
+            key="rules"
+            role="status"
+            className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-tint-chip px-2.5 py-0.5 text-xs font-bold"
+          >
+            <span
+              data-testid="game-band-rules-dot"
+              aria-hidden="true"
+              className={cn('h-2 w-2 rounded-full', RULES_PILL[rules].dot)}
+            />
+            {RULES_PILL[rules].label}
+          </span>
+        ) : (
+          <span
+            key="rules-pending"
+            data-testid="game-band-rules-pending"
             aria-hidden="true"
-            className={cn('h-2 w-2 rounded-full', RULES_PILL[rules].dot)}
+            className="mt-1 h-5"
           />
-          {RULES_PILL[rules].label}
-        </span>
+        )}
       </div>
 
       <div className="mt-2 flex w-full flex-col gap-3 lg:mt-0">

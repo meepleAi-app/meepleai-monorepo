@@ -119,10 +119,12 @@ describe('le otto tinte del gioco (#5305)', () => {
 
   // #5315: la pastiglia dello stato delle regole. Il testo dei quattro stati («Regole pronte», «Regole in
   // preparazione», «Regole da caricare», «Regole: dichiara di avere il gioco») ha lo stesso colore, quello della
-  // fascia; il pallino a cerchio degli ultimi tre è nello stesso colore (`border-current`, fissato in
-  // `GameBand.test.tsx`), quindi la stessa misura copre anche il suo 3:1 (WCAG 1.4.11). Il fondo del chip è
-  // trasparente: si misura composto sulla fascia, come lo vede chi guarda. Il pallino pieno di «Regole pronte»
-  // (`--c-success`) non si misura: è `aria-hidden` e lo stato lo dice il testo accanto.
+  // fascia; il pallino a cerchio degli ultimi tre è nello stesso colore, quindi la stessa misura copre anche il suo
+  // 3:1 (WCAG 1.4.11). Il fondo del chip è trasparente: si misura composto sulla fascia, come lo vede chi guarda. Il
+  // pallino pieno di «Regole pronte» (`--c-success`) non si misura: è `aria-hidden` e lo stato lo dice il testo accanto.
+  // Questa misura legge solo i token. Che il componente disegni proprio questa coppia lo fissa `GameBand.test.tsx`, in
+  // tutti e quattro gli stati: la fascia è `bg-tint text-tint-fg`, la pastiglia è `bg-tint-chip` e né lei né i suoi
+  // antenati fino alla fascia hanno un colore del testo proprio, e il pallino a cerchio è `border-current`.
   it.each(Object.keys(SPEC_BANDS))('%s: la pastiglia delle regole supera AA', name => {
     const t = blocks.get(name)!;
     const chip = composite(t['--tint-chip-bg']!, t['--tint-bg']!);

@@ -1,15 +1,11 @@
 {
-  "_comment": "Tappa 2 di #5297 (#5315): pagina del gioco (catalogo e privato) con la fascia della tappa 1, e il foglio unico «Chi gioca?». Approvato dall'utente il 2026-12-10.",
+  "_comment": "Tappa 2 di #5297 (#5315): pagina del gioco (catalogo e privato) con la fascia della tappa 1, e il foglio unico «Chi gioca?». Approvato dall'utente il 2026-12-10. Gli stati dello schema coprono le sezioni del mockup così: default = state-01-default, state-03-rules-locked, state-04-private, state-05-sheet e state-06-sheet-scoring-open (pagina e foglio con dati); empty = state-02-rules-missing (nessun regolamento caricato); quota-hard = state-07-sheet-quota-error (quota delle partite esaurita).",
   "mockup": {
     "source": "admin-mockups/design_files/page-game-and-who-plays.html",
     "states": [
       "default",
-      "rules-missing",
-      "rules-locked",
-      "private",
-      "sheet",
-      "sheet-scoring-open",
-      "sheet-quota-error"
+      "empty",
+      "quota-hard"
     ]
   },
   "acceptance": {
@@ -19,12 +15,8 @@
     "legacy_token_names_forbidden": true,
     "states_covered": [
       "default",
-      "rules-missing",
-      "rules-locked",
-      "private",
-      "sheet",
-      "sheet-scoring-open",
-      "sheet-quota-error"
+      "empty",
+      "quota-hard"
     ],
     "a11y_axe": "AA",
     "a11y_violations_max": 0,

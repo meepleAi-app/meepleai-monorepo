@@ -7,15 +7,33 @@
  * componente la mette in `data-tint` e usa solo le utility della tinta. La copertina passa da `SafeImg`
  * (nessuna immagine BGG nel browser, ADR-059 §5); senza copertina, un segnaposto.
  *
- * La pagina del gioco che la monta è della tappa 2.
+ * La pagina del gioco che la monta è della tappa 2 (#5315), che le dà anche i quattro stati delle regole
+ * (`GameRulesStatus`): pronte, in preparazione, da caricare, da dichiarare.
  */
 import type { JSX } from 'react';
 
 import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { GameTintScope } from '@/components/ui/game-tint';
 import { Button } from '@/components/ui/primitives/button';
+import type { GameRulesStatus } from '@/lib/games/game-rules-status';
 import type { GameTint } from '@/lib/games/game-tint';
 import { cn } from '@/lib/utils';
+
+/**
+ * La pastiglia dello stato delle regole (mockup `page-game-and-who-plays.html`, stati `default`, `rules-missing`,
+ * `rules-locked`). Il pallino è solo un segno: pieno nel verde del successo quando le regole sono pronte, altrimenti
+ * un cerchio nel colore del testo (che supera AA su ogni tinta, `game-tints-contrast.test.ts`), tratteggiato mentre il
+ * PDF è in lavorazione. Lo stato lo dice il testo.
+ */
+const RULES_PILL: Record<GameRulesStatus, { readonly label: string; readonly dot: string }> = {
+  ready: { label: 'Regole pronte', dot: 'bg-[hsl(var(--c-success))]' },
+  processing: {
+    label: 'Regole in preparazione',
+    dot: 'border-[1.5px] border-dashed border-current',
+  },
+  missing: { label: 'Regole da caricare', dot: 'border-[1.5px] border-current' },
+  locked: { label: 'Regole: dichiara di avere il gioco', dot: 'border-[1.5px] border-current' },
+};
 
 export interface GameBandProps {
   readonly tint: GameTint | null | undefined;
@@ -24,8 +42,8 @@ export interface GameBandProps {
   readonly meta?: string;
   /** La copertina dal nostro storage; `null` o assente: il segnaposto. */
   readonly coverUrl?: string | null;
-  /** Le regole sono pronte per le domande (KB indicizzata). */
-  readonly rulesReady: boolean;
+  /** Lo stato delle regole per chi guarda, da `useGameRulesStatus`: lo dice la pastiglia sotto il titolo. */
+  readonly rules: GameRulesStatus;
   readonly onPlay: () => void;
   readonly onAsk: () => void;
   readonly className?: string;
@@ -36,7 +54,7 @@ export function GameBand({
   title,
   meta,
   coverUrl,
-  rulesReady,
+  rules,
   onPlay,
   onAsk,
   className,
@@ -81,13 +99,11 @@ export function GameBand({
         {meta ? <p className="text-sm">{meta}</p> : null}
         <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-tint-chip px-2.5 py-0.5 text-xs font-bold">
           <span
+            data-testid="game-band-rules-dot"
             aria-hidden="true"
-            className={cn(
-              'h-2 w-2 rounded-full',
-              rulesReady ? 'bg-[hsl(var(--c-success))]' : 'border-[1.5px] border-current'
-            )}
+            className={cn('h-2 w-2 rounded-full', RULES_PILL[rules].dot)}
           />
-          {rulesReady ? 'Regole pronte' : 'Regole da caricare'}
+          {RULES_PILL[rules].label}
         </span>
       </div>
 

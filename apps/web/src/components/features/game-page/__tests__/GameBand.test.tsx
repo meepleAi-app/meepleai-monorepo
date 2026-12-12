@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { GAME_RULES_STATUSES, type GameRulesStatus } from '@/lib/games/game-rules-status';
+
 import { GameBand } from '../GameBand';
 
 const ALLOWED_COVER = 'https://covers.meepleai.app/wingspan/card.webp';
@@ -14,7 +16,7 @@ function renderBand(overrides: Partial<Parameters<typeof GameBand>[0]> = {}) {
       title="Wingspan"
       meta="1–5 giocatori · 40–70 min"
       coverUrl={ALLOWED_COVER}
-      rulesReady
+      rules="ready"
       onPlay={onPlay}
       onAsk={onAsk}
       {...overrides}
@@ -45,15 +47,62 @@ describe('GameBand (#5305)', () => {
     );
   });
 
-  it('dice se le regole sono pronte', () => {
-    renderBand({ rulesReady: true });
-    expect(screen.getByText('Regole pronte')).toBeInTheDocument();
-  });
+  describe('lo stato delle regole (#5315)', () => {
+    const LABELS: Record<GameRulesStatus, string> = {
+      ready: 'Regole pronte',
+      processing: 'Regole in preparazione',
+      missing: 'Regole da caricare',
+      locked: 'Regole: dichiara di avere il gioco',
+    };
 
-  it('dice se le regole mancano', () => {
-    renderBand({ rulesReady: false });
-    expect(screen.getByText('Regole da caricare')).toBeInTheDocument();
-    expect(screen.queryByText('Regole pronte')).not.toBeInTheDocument();
+    it.each(GAME_RULES_STATUSES)('%s: la pastiglia dice il suo stato e solo quello', rules => {
+      renderBand({ rules });
+      expect(screen.getByText(LABELS[rules])).toBeInTheDocument();
+      for (const other of GAME_RULES_STATUSES.filter(s => s !== rules)) {
+        expect(screen.queryByText(LABELS[other])).not.toBeInTheDocument();
+      }
+    });
+
+    it('ready: il pallino è pieno, nel verde del successo', () => {
+      renderBand({ rules: 'ready' });
+      const dot = screen.getByTestId('game-band-rules-dot');
+      expect(dot).toHaveClass('bg-[hsl(var(--c-success))]');
+      expect(dot).not.toHaveClass('border-current');
+    });
+
+    it('processing: il pallino è un cerchio tratteggiato nel colore del testo', () => {
+      renderBand({ rules: 'processing' });
+      const dot = screen.getByTestId('game-band-rules-dot');
+      expect(dot).toHaveClass('border-current', 'border-dashed');
+      expect(dot).not.toHaveClass('bg-[hsl(var(--c-success))]');
+    });
+
+    it.each(['missing', 'locked'] as const)(
+      '%s: il pallino è un cerchio vuoto, pieno di bordo, nel colore del testo',
+      rules => {
+        renderBand({ rules });
+        const dot = screen.getByTestId('game-band-rules-dot');
+        expect(dot).toHaveClass('border-current');
+        expect(dot).not.toHaveClass('border-dashed');
+        expect(dot).not.toHaveClass('bg-[hsl(var(--c-success))]');
+      }
+    );
+
+    it.each(GAME_RULES_STATUSES)(
+      '%s: il pallino è solo un segno, lo stato lo dice il testo',
+      rules => {
+        renderBand({ rules });
+        expect(screen.getByTestId('game-band-rules-dot')).toHaveAttribute('aria-hidden', 'true');
+      }
+    );
+
+    it.each(GAME_RULES_STATUSES)('%s: «Chiedi alle regole» resta premibile', rules => {
+      const { onAsk } = renderBand({ rules });
+      const ask = screen.getByRole('button', { name: /chiedi alle regole/i });
+      expect(ask).toBeEnabled();
+      fireEvent.click(ask);
+      expect(onAsk).toHaveBeenCalledOnce();
+    });
   });
 
   it('i due pulsanti grandi chiamano le loro azioni', () => {

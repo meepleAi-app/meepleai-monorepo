@@ -6,6 +6,7 @@
  * - Ogni coppia testo/fondo supera AA (4,5): testo della fascia, pulsante primario, pulsante secondario.
  * - I pulsanti si distinguono dalla fascia (WCAG 1.4.11, ≥ 3): il fondo, oppure il bordo dove il fondo
  *   non basta (il secondario bianco su Sabbia).
+ * - La pastiglia dello stato delle regole supera AA in tutti e quattro gli stati (#5315).
  * - La fascia resta nella sua tinta in tema scuro: nessuna `--tint-*` nei blocchi del tema scuro.
  * - I nomi del CSS sono quelli dell'enum del client (`GameTintSchema`).
  *
@@ -17,7 +18,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { GAME_TINTS } from '@/components/ui/game-tint';
-import { AA_NORMAL_TEXT, contrastRatio } from '@/test-utils/wcag';
+import { AA_NORMAL_TEXT, contrastRatio, parseCssColor } from '@/test-utils/wcag';
 
 const CANONICAL = readFileSync(
   resolve(__dirname, '..', '..', 'styles', 'design-tokens-canonical.css'),
@@ -48,6 +49,21 @@ function tintBlocks(css: string): Map<string, Record<string, string>> {
     blocks.set(m[1]!, vars);
   }
   return blocks;
+}
+
+/**
+ * Un colore `rgba(r, g, b, a)` steso su un fondo opaco, come `rgb(…)`. `contrastRatio` ignora l'alfa: senza questo
+ * passo il chip bianco al 16% varrebbe come bianco pieno. Lancia su un colore che non sa leggere.
+ */
+function composite(top: string, base: string): string {
+  const m = /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/i.exec(top.trim());
+  if (!m) throw new Error(`composite: not an rgba() colour: "${top}"`);
+  const alpha = Number(m[4]);
+  const under = parseCssColor(base);
+  const channels = [m[1], m[2], m[3]].map((c, i) =>
+    Math.round(Number(c) * alpha + under[i]! * 255 * (1 - alpha))
+  );
+  return `rgb(${channels.join(', ')})`;
 }
 
 function darkThemeBlocks(css: string): string {
@@ -99,6 +115,21 @@ describe('le otto tinte del gioco (#5305)', () => {
     expect(Math.max(altFill, altBorder), 'secondario: fondo o bordo').toBeGreaterThanOrEqual(
       UI_COMPONENT_CONTRAST
     );
+  });
+
+  // #5315: la pastiglia dello stato delle regole. Il testo dei quattro stati («Regole pronte», «Regole in
+  // preparazione», «Regole da caricare», «Regole: dichiara di avere il gioco») ha lo stesso colore, quello della
+  // fascia; il pallino a cerchio degli ultimi tre è nello stesso colore (`border-current`, fissato in
+  // `GameBand.test.tsx`), quindi la stessa misura copre anche il suo 3:1 (WCAG 1.4.11). Il fondo del chip è
+  // trasparente: si misura composto sulla fascia, come lo vede chi guarda. Il pallino pieno di «Regole pronte»
+  // (`--c-success`) non si misura: è `aria-hidden` e lo stato lo dice il testo accanto.
+  it.each(Object.keys(SPEC_BANDS))('%s: la pastiglia delle regole supera AA', name => {
+    const t = blocks.get(name)!;
+    const chip = composite(t['--tint-chip-bg']!, t['--tint-bg']!);
+    expect(
+      contrastRatio(t['--tint-fg']!, chip),
+      'testo e pallino a cerchio'
+    ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
   });
 
   it('restano nella loro tinta in tema scuro', () => {

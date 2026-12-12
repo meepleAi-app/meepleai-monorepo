@@ -2,8 +2,12 @@
  * #5305 (tappa 1 di #5297): la fascia del gioco nelle otto tinte. Mockup approvato:
  * admin-mockups/design_files/primitive-game-band.html. Le copertine qui sono assenti o sfumature di
  * prova: nell'app arrivano dal nostro storage.
+ *
+ * #5315 (tappa 2): i quattro stati delle regole sulla pastiglia, come nel mockup
+ * admin-mockups/design_files/page-game-and-who-plays.html (stati `default`, `rules-missing`, `rules-locked`).
  */
 
+import { GAME_RULES_STATUSES } from '@/lib/games/game-rules-status';
 import { GAME_TINTS } from '@/lib/games/game-tint';
 
 import { GameBand } from './GameBand';
@@ -20,9 +24,12 @@ const meta = {
     title: 'Wingspan',
     meta: '1–5 giocatori · 40–70 min',
     coverUrl: null,
-    rulesReady: true,
+    rules: 'ready',
     onPlay: noop,
     onAsk: noop,
+  },
+  argTypes: {
+    rules: { control: 'inline-radio', options: [...GAME_RULES_STATUSES] },
   },
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof GameBand>;
@@ -32,12 +39,39 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+/** Nessun PDF con un indice: «Chiedi alle regole» porterà al caricamento. */
 export const RulesMissing: Story = {
-  args: { tint: 'Sabbia', title: 'Splendor', rulesReady: false },
+  args: { tint: 'Sabbia', title: 'Splendor', meta: '2–4 giocatori · 30 min', rules: 'missing' },
+};
+
+/** Il PDF è arrivato ed è in lavorazione: il pallino è tratteggiato. */
+export const RulesProcessing: Story = {
+  args: { tint: 'Notte', title: 'Descent', meta: '1–4 giocatori · 120 min', rules: 'processing' },
+};
+
+/** Il possesso non è dichiarato (RAG, regola 3): le regole sono di chi ha il gioco. */
+export const RulesLocked: Story = {
+  args: { tint: 'Bordeaux', title: 'Love Letter', meta: '2–6 giocatori · 20 min', rules: 'locked' },
 };
 
 export const NoCover: Story = {
-  args: { tint: 'Terracotta', title: 'Il gioco di Marco', meta: 'gioco privato · 2–6 giocatori' },
+  args: {
+    tint: 'Terracotta',
+    title: 'Il gioco di Marco',
+    meta: 'gioco privato · 2–6 giocatori',
+    rules: 'missing',
+  },
+};
+
+/** I quattro stati delle regole, uno sotto l'altro, nella stessa tinta. */
+export const AllRulesStates: Story = {
+  render: args => (
+    <div className="flex flex-col gap-4 bg-background p-4">
+      {GAME_RULES_STATUSES.map(rules => (
+        <GameBand key={rules} {...args} rules={rules} title={`Wingspan · ${rules}`} />
+      ))}
+    </div>
+  ),
 };
 
 /** Le otto tinte, una sotto l'altra: nel tema scuro di Storybook la fascia non cambia. */

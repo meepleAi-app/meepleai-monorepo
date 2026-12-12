@@ -18,6 +18,8 @@ namespace Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 /// <c>GetUserLibraryQueryHandler</c> both read <see cref="CatalogPdfsVisibleTo"/> and <see cref="IndexedPdfIds"/>,
 /// so they say the same thing (#4227). The catalog flag <c>has_knowledge_base</c>, every catalog <c>KbsCount</c> and
 /// <c>kb-status</c> read the same index criterion on the public PDFs (<c>KbIndex.PublicCatalogPdfs</c>, #5280, #5288).
+/// <c>RagAccessService</c> still reads the completed vector_document by the index's game id, without the chunk check,
+/// the active flag or the visibility: it is the next step of #5288.
 /// </para>
 /// <para>
 /// #5281: the PDFs counted are those <c>PdfVisibility</c> lets the user read — the public ones and their own, with no

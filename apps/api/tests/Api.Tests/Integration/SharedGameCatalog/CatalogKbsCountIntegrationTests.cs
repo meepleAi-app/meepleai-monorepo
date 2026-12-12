@@ -78,6 +78,9 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         ["imported index"] = 1,
         ["no pdf"] = 0,
         ["indexed long ago"] = 1,
+        ["two public, indexed long ago"] = 2,
+        ["one new, one old"] = 2,
+        ["uploads in progress"] = 0,
     };
 
     /// <summary>The KBs of <see cref="SeedMatrixAsync"/> indexed in the last week, for everyone.</summary>
@@ -96,7 +99,14 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         ["imported index"] = 1,
         ["no pdf"] = 0,
         ["indexed long ago"] = 0,
+        ["two public, indexed long ago"] = 0,
+        ["one new, one old"] = 1,
+        ["uploads in progress"] = 0,
     };
+
+    /// <summary>The uploads of <see cref="SeedMatrixAsync"/> still on their way to a KB, for everyone (kb-status).</summary>
+    private static readonly Dictionary<string, int> ExpectedProcessing =
+        ExpectedKbs.Keys.ToDictionary(title => title, title => title == "uploads in progress" ? 1 : 0);
 
     public CatalogKbsCountIntegrationTests(SharedTestcontainersFixture fixture) => _fixture = fixture;
 
@@ -142,6 +152,10 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         var news = await SearchHandler().Handle(Search() with { IsNew = true }, Ct);
         news.Items.Select(g => g.Title).Should().BeEquivalentTo(
             ExpectedNewKbs.Where(e => e.Value >= 2).Select(e => e.Key));
+        // And «not new» is the rest: the same sum, on the other side of the threshold.
+        var notNew = await SearchHandler().Handle(Search() with { IsNew = false }, Ct);
+        notNew.Items.Select(g => g.Title).Should().BeEquivalentTo(
+            ExpectedNewKbs.Where(e => e.Value < 2).Select(e => e.Key));
     }
 
     [Fact]
@@ -234,15 +248,20 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
 
         var indexed = new Dictionary<string, int>();
         var hasKb = new Dictionary<string, bool>();
+        var processing = new Dictionary<string, int>();
         foreach (var (title, id) in games)
         {
             var status = await handler.Handle(new GetSharedGameKbStatusQuery(id), Ct);
             indexed[title] = status.IndexedCount;
             hasKb[title] = status.HasKb;
+            processing[title] = status.ProcessingCount;
         }
 
         indexed.Should().BeEquivalentTo(ExpectedKbs);
         hasKb.Should().BeEquivalentTo(ExpectedKbs.ToDictionary(e => e.Key, e => e.Value > 0));
+        // The answer takes no user, so it is the same for everyone: a KB on its way is a public upload, not another
+        // user's private one, nor one tied to a private game (review of #5288).
+        processing.Should().BeEquivalentTo(ExpectedProcessing);
     }
 
     // --- Seed ------------------------------------------------------------------------------------------------------------
@@ -273,6 +292,21 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         await AddPdfAsync(await Game("imported index"), isPublic: true, indexCarriesTheGame: false);
         await Game("no pdf");
         await AddPdfAsync(await Game("indexed long ago"), isPublic: true, indexedAt: DateTime.UtcNow.AddDays(-30));
+
+        // «New» is a threshold of two: these cross it, so the 7-day window and the index of each PDF are seen.
+        var c = await Game("two public, indexed long ago");
+        await AddPdfAsync(c, isPublic: true, indexedAt: DateTime.UtcNow.AddDays(-30));
+        await AddPdfAsync(c, isPublic: true, indexedAt: DateTime.UtcNow.AddDays(-30));
+
+        var d = await Game("one new, one old");
+        await AddPdfAsync(d, isPublic: true);
+        await AddPdfAsync(d, isPublic: true, indexedAt: DateTime.UtcNow.AddDays(-30));
+
+        // First ingests in flight: no index yet.
+        var e = await Game("uploads in progress");
+        await AddPdfAsync(e, isPublic: true, indexStatus: null, processingState: "Extracting");
+        await AddPdfAsync(e, isPublic: false, indexStatus: null, processingState: "Extracting");
+        await AddPdfAsync(e, isPublic: true, indexStatus: null, processingState: "Extracting", privateGameId: Guid.NewGuid());
 
         return games;
     }

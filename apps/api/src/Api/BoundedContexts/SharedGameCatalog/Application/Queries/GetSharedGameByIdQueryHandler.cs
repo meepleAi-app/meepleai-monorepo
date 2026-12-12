@@ -122,7 +122,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         try
         {
-            var cacheKey = $"shared-game:{query.GameId}";
+            // v2 = #5288: the details cached before it hold the old KbsCount and KB previews, another user's upload
+            // included. The tag stays as it was, so every eviction still finds the entry.
+            var cacheKey = $"shared-game:v2:{query.GameId}";
             var cacheTag = $"shared-game:{query.GameId}";
 
             // Try cache first (see DetailCacheL1Expiration / DetailCacheL2Expiration).
@@ -322,8 +324,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                 MeepleAiMetrics.SharedGameDetailBoundedContexts.Agent);
         }
 
-        // Top-N KB previews (#5288): the indexes of the PDFs KbsCount counts, so the tab lists what it counts and
-        // nobody's private upload. IndexedAt.HasValue keeps the DTO's non-null date. Language sourced from
+        // Top-N KB previews (#5288): the indexes of the PDFs KbsCount counts, so the tab lists what it counts, up to
+        // MaxKbPreviews, and nobody's private upload. IndexedAt.HasValue keeps the DTO's non-null date: every writer that
+        // completes an index sets it, and an undated one would be counted and not listed. Language sourced from
         // PdfDocument nav prop (the only place ISO-639-1 lives — VectorDocumentEntity has no own Language column).
         // Issue #614: per-fan-out duration histogram for cross-BC attribution.
         var kbStart = Stopwatch.GetTimestamp();

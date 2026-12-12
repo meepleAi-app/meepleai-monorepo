@@ -111,6 +111,8 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
 
         (await FlagOfAsync(game)).Should().BeFalse();
+        // The flag stays, the caches go: the KB counts they show read the same rule (#5288).
+        _caches.Verify(c => c.EvictDetailAndListAsync(game, It.IsAny<CancellationToken>()), Times.Once);
         _caches.VerifyNoOtherCalls();
     }
 
@@ -237,26 +239,34 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
         (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
 
         (await FlagOfAsync(game)).Should().BeTrue();
+        // The flag stays, the caches go: the KB counts they show read the same rule (#5288).
+        _caches.Verify(c => c.EvictDetailAndListAsync(game, It.IsAny<CancellationToken>()), Times.Once);
         _caches.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task AFlagThatAlreadyMatches_IsNotWritten_AndNothingIsEvicted()
+    [Trait("Issue", "5288")]
+    public async Task AFlagThatAlreadyMatches_IsNotWritten_ButTheCachesAreEvicted()
     {
+        // #5288: every KbsCount of the catalog is this rule, so a change that keeps the flag can still change the count
+        // the list and the detail show (a second public PDF, one of two made private): they go every time.
         var game = await AddGameAsync(hasKb: true);
         await AddPdfAsync(game, isPublic: true);
 
         (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
 
+        _caches.Verify(c => c.EvictDetailAndListAsync(game, It.IsAny<CancellationToken>()), Times.Once);
         _caches.VerifyNoOtherCalls();
     }
 
     [Fact]
     public async Task AGameThatDoesNotExist_ChangesNothing()
     {
-        (await Projection().RecomputeAsync(Guid.NewGuid(), Ct)).Should().BeNull();
+        var game = Guid.NewGuid();
 
-        _caches.VerifyNoOtherCalls();
+        (await Projection().RecomputeAsync(game, Ct)).Should().BeNull();
+
+        (await _db!.SharedGames.AnyAsync(g => g.Id == game, Ct)).Should().BeFalse();
     }
 
     // --- ReconcileAsync -------------------------------------------------------------------------------------------------

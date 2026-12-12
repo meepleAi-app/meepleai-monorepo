@@ -52,10 +52,16 @@ public sealed class GetRecentKbDocsPrivateGameTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    /// <summary>
+    /// Il proprietario può rendere pubblico il PDF del suo gioco privato (<c>PdfVisibility.MayMakePublic</c>: fuori dal
+    /// catalogo decide lui), e il filtro di visibilità allora lo lascia passare: a tenerlo fuori dev'essere il gioco
+    /// privato (#5288, revisione).
+    /// </summary>
     [Fact]
-    public async Task TheReadyPdfOfAPrivateGame_IsNotListed()
+    public async Task TheReadyPdfOfAPrivateGame_IsNotListed_EvenWhenItsOwnerMadeItPublic()
     {
-        var privatePdf = await SeedReadyPdfAsync("il-mio-prototipo.pdf", sharedGameId: null, privateGameId: Guid.NewGuid());
+        var privatePdf = await SeedReadyPdfAsync(
+            "il-mio-prototipo.pdf", sharedGameId: null, privateGameId: Guid.NewGuid(), isPublic: true);
 
         var recent = await _sut.Handle(new GetRecentKbDocsQuery(10), TestContext.Current.CancellationToken);
 

@@ -33,10 +33,11 @@ public sealed class SetActiveForRagCommandHandlerTests
     private readonly Mock<ISemanticResponseCache> _semanticCache = new();
     private readonly Mock<IAiToolkitSuggestionCacheRepository> _toolkitSuggestions = new();
     private readonly Mock<ICatalogKbFlagProjection> _kbFlag = new();
+    private readonly Mock<IHybridCacheService> _cache = new();
 
     private SetActiveForRagCommandHandler Handler() =>
         new(_pdfs.Object, _unitOfWork.Object, _answerCache.Object, _semanticCache.Object, _toolkitSuggestions.Object,
-            _kbFlag.Object, NullLogger<SetActiveForRagCommandHandler>.Instance);
+            _kbFlag.Object, _cache.Object, NullLogger<SetActiveForRagCommandHandler>.Instance);
 
     private PdfDocument Known(PdfDocument pdf)
     {
@@ -70,6 +71,7 @@ public sealed class SetActiveForRagCommandHandlerTests
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _kbFlag.VerifyNoOtherCalls();
         _answerCache.VerifyNoOtherCalls();
+        _cache.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -101,6 +103,9 @@ public sealed class SetActiveForRagCommandHandlerTests
         _answerCache.Verify(c => c.InvalidateGameAsync(gameId.ToString(), It.IsAny<CancellationToken>()), Times.Once);
         _semanticCache.Verify(c => c.InvalidateGameAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
         _toolkitSuggestions.Verify(c => c.DeleteByGameIdAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
+        // #5288: the Discover feed lists the searchable indexes (KbIndex), from one cache shared by everyone: a PDF taken
+        // out of the search leaves it now, not when the entry expires.
+        _cache.Verify(c => c.RemoveByTagAsync("recentDocs", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -183,6 +188,7 @@ public sealed class SetActiveForRagCommandHandlerTests
         _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         _kbFlag.VerifyNoOtherCalls();
         _answerCache.VerifyNoOtherCalls();
+        _cache.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -217,6 +223,8 @@ public sealed class SetActiveForRagCommandHandlerTests
         _kbFlag.Setup(k => k.RecomputeAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db timeout"));
         _answerCache.Setup(c => c.InvalidateGameAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("redis down"));
+        _cache.Setup(c => c.RemoveByTagAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("redis down"));
 
         var result = await Handler().Handle(new SetActiveForRagCommand(pdf.Id, false, "admin"), CancellationToken.None);

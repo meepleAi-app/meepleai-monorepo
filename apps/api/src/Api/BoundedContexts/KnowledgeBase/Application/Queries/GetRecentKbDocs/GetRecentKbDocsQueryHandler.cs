@@ -13,7 +13,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 /// <summary>
 /// Handler for <see cref="GetRecentKbDocsQuery"/> — returns the most recently
 /// indexed knowledge-base PDF documents (a searchable index, #5288) sorted by
-/// <c>ProcessedAt DESC</c> with a fallback to <c>UploadedAt DESC</c>.
+/// the index's <c>IndexedAt DESC</c>, falling back to the PDF's <c>ProcessedAt</c>,
+/// then <c>UploadedAt</c>.
 /// Wave 3 Phase 1, PR #732 §4.3.5 / Issue #805.
 /// </summary>
 /// <remarks>
@@ -85,8 +86,12 @@ internal sealed class GetRecentKbDocsQueryHandler
         CancellationToken cancellationToken)
     {
         // Read the PdfDocumentEntity rows with a searchable index (#5288). The chunk
-        // count comes from their VectorDocument (one-to-one: pdf_document_id is unique).
+        // count and the date come from their VectorDocument (one-to-one: pdf_document_id
+        // is unique): the feed lists indexes, so it dates them by the index. A failed
+        // reindex stamps the PDF's ProcessedAt with the failure, a retry clears it, and
+        // the index the answers read is still the old one.
         var indexed = KbIndex.IndexedPdfIds(_context);
+        var vectors = _context.Set<VectorDocumentEntity>();
         var rows = await _context.Set<PdfDocumentEntity>()
             .AsNoTracking()
             // #4244: never the PDF of a private game. This list is the same for every signed-in
@@ -95,20 +100,23 @@ internal sealed class GetRecentKbDocsQueryHandler
             // not public — another user's upload on a catalog game — is nobody's to list here (ADR-101: nobody asking).
             .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
             .Where(p => p.PrivateGameId == null && indexed.Contains(p.Id))
-            .OrderByDescending(p => p.ProcessedAt ?? p.UploadedAt)
-            .Take(limit)
             .Select(p => new
             {
                 p.Id,
                 p.FileName,
                 p.SharedGameId,
                 p.DocumentCategory,
-                IngestedAt = p.ProcessedAt ?? p.UploadedAt,
-                ChunkCount = _context.Set<VectorDocumentEntity>()
+                IngestedAt = vectors
+                    .Where(v => v.PdfDocumentId == p.Id)
+                    .Select(v => v.IndexedAt)
+                    .FirstOrDefault() ?? p.ProcessedAt ?? p.UploadedAt,
+                ChunkCount = vectors
                     .Where(v => v.PdfDocumentId == p.Id)
                     .Select(v => (int?)v.ChunkCount)
                     .FirstOrDefault() ?? 0
             })
+            .OrderByDescending(r => r.IngestedAt)
+            .Take(limit)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 

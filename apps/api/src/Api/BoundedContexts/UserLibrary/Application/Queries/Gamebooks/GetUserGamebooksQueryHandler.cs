@@ -134,12 +134,14 @@ internal sealed class GetUserGamebooksQueryHandler
     ///   - "ready"     → at least one PDF whose index is searchable (KB queryable,
     ///                   <see cref="UserGamebookViewItem.ReadyPdfCount"/>), whatever
     ///                   its processing state
-    ///   - "indexing"  → no searchable index but at least one PDF waiting for one
-    ///                   (in a processing state, or Ready without an index)
+    ///   - "indexing"  → no searchable index but at least one PDF in a processing
+    ///                   state (a Ready PDF without an index is not, and counts nowhere)
     ///   - "error"     → no searchable index and nothing in progress, but at least
     ///                   one Failed
     ///   - "ready"     → fallback for an entry with no PDF counted (none uploaded,
-    ///                   or all taken out of the search). Not a statement about the
+    ///                   all taken out of the search, or only Ready PDFs that nothing
+    ///                   will index: the demo seed, an old share-request copy, an
+    ///                   empty index). Not a statement about the
     ///                   KB: kept by the #5288 decision because it unlocks
     ///                   <c>/library/{gameId}/play</c>, which skips the KB gate (#2917)
     /// </summary>

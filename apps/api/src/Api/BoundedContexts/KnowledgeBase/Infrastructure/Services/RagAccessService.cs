@@ -92,14 +92,15 @@ internal sealed class RagAccessService : IRagAccessService
         //
         // - Visibility (#5281, ADR-101): public, or the user's own upload. The role opened the access check above;
         //   it does not widen the PDFs — no admin override, the same rule the searches apply.
-        // - Game: a catalog game's own PDFs, or a private game's. A PDF of a private game is indexed under its
-        //   PrivateGameId even when it also names the catalog game (#4244), so it answers on the private game only.
+        // - Game: the one the search files the PDF under, SharedGameId ?? PrivateGameId — its embeddings take
+        //   COALESCE(shared_game_id, GameId, PrivateGameId) and its chunks GameId = SharedGameId. A legacy PDF that
+        //   names both games answers on the catalog game, as for the session gate and the KB badge (GameKbForViewer).
         // - Index: searchable (KbIndex: completed, at least one chunk, active for RAG). Not the PDF's state: a queued
         //   reindex leaves the old index searchable.
         var indexedPdfIds = KbIndex.IndexedPdfIds(_dbContext);
         var answeredPdfIds = _dbContext.PdfDocuments
             .Where(PdfVisibility.VisibleTo(PdfViewer.Of(userId)))
-            .Where(p => (p.SharedGameId == gameId && p.PrivateGameId == null) || p.PrivateGameId == gameId)
+            .Where(p => (p.SharedGameId ?? p.PrivateGameId) == gameId)
             .Where(p => indexedPdfIds.Contains(p.Id))
             .Select(p => p.Id);
 

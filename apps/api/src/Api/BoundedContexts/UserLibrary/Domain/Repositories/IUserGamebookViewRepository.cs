@@ -58,11 +58,11 @@ internal interface IUserGamebookViewRepository
 ///   - <see cref="SessionsCount"/>: COUNT(gamebook_campaign_sessions) WHERE game_id = GameId AND owner_user_id = userId AND NOT is_deleted
 ///   - #5288: the PDF counts read only the PDFs active for RAG (#5289: one taken out of the search is not part of the
 ///     knowledge base), and split them by whether the PDF's index is searchable (<c>KbIndex</c>: a completed
-///     vector_document with at least one chunk), not by its processing state. The three counts partition those PDFs:
+///     vector_document with at least one chunk), then, without one, by the processing state. No PDF counts twice:
 ///   - <see cref="ReadyPdfCount"/>: the PDFs whose index is searchable, whatever their state (a queued reindex back to
 ///     Pending, or a failed one left Failed, keeps the old index the answers read)
-///   - <see cref="IndexingPdfCount"/>: the PDFs with no searchable index in a processing state, or Ready (waiting for
-///     its index)
+///   - <see cref="IndexingPdfCount"/>: the PDFs with no searchable index in a processing state (Pending to Indexing,
+///     Uploading included). A Ready PDF without a searchable index counts nowhere: nothing in its state is under way
 ///   - <see cref="FailedPdfCount"/>: the PDFs with no searchable index in state Failed
 ///   - <see cref="LastActivityAt"/>: MAX(library_entry.AddedAt, campaign.updated_at) for ordering
 /// </summary>

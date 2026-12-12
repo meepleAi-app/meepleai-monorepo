@@ -208,21 +208,23 @@ public sealed class RagAccessServiceKbCardsIntegrationTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// A PDF of a private game carries the private game's id, and its chunks are searched under it, even when it also
-    /// names the catalog game (#4244: <c>IndexPdfCommandHandler</c> indexes it under <c>PrivateGameId ?? SharedGameId</c>).
-    /// It is a card of the private game, not of the catalog game. Before #5288 it was a card of the catalog game, through
-    /// the vector_document's <c>SharedGameId</c>, and not of the private game.
+    /// A legacy PDF that names both a catalog game and a private game (no current upload path creates one). The search
+    /// files it under the catalog game: its embeddings take <c>COALESCE(shared_game_id, GameId, PrivateGameId)</c> and
+    /// its chunks <c>GameId = SharedGameId</c>. So it is a card of the catalog game, where the answers read it, and not
+    /// of the private game, where they do not — the rule of the session gate and of the KB badge (<c>GameKbForViewer</c>).
     /// </summary>
     [Fact]
-    public async Task APdfOfAPrivateGameLinkedToTheCatalogGame_IsACardOfThePrivateGame_NotOfTheCatalogOne()
+    public async Task APdfOfAPrivateGameLinkedToTheCatalogGame_IsACardOfTheGameTheSearchReadsItUnder()
     {
         var (_, vectorId) = await SeedPdfAsync(_me, _gameId, _myPrivateGameId, isPublic: false);
 
         var ofTheCatalogGame = await CardsAsync(_me, _gameId);
         var ofThePrivateGame = await CardsAsync(_me, _myPrivateGameId);
 
-        ofTheCatalogGame.Should().BeEmpty("the search on the catalog game does not read a private game's chunks");
-        ofThePrivateGame.Should().Equal(vectorId!.Value);
+        // The embeddings take COALESCE(shared_game_id, GameId, PrivateGameId) and the chunks GameId = SharedGameId:
+        // both arms of the search read this PDF on the catalog game, and neither on the private one (review of #5288).
+        ofTheCatalogGame.Should().Equal(vectorId!.Value);
+        ofThePrivateGame.Should().BeEmpty("the search on the private game does not read a PDF filed under the catalog game");
     }
 
     /// <summary>

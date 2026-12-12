@@ -48,11 +48,14 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
         // #5288: a PDF is "ready" when its index is searchable (LibraryKbIndex/KbIndex: a completed vector_document with at
         // least one chunk, of a PDF active for RAG), not when its processing state is Ready. A queued reindex puts an
         // indexed PDF back to Pending and a failed one leaves it Failed, both with the old index the answers still read:
-        // ready. A Ready PDF with no searchable index is waiting for one: indexing, so the card does not say "ready" for
-        // it, and neither is one being uploaded (Uploading counted nowhere before, and a lone upload fell back to "ready").
-        // A PDF taken out of the search (#5289) is not part of the knowledge base and counts nowhere. Ready, indexing and
-        // failed partition the PDFs counted, so TotalPages counts each once. The chunks are those of the searchable
-        // indexes: the size of the knowledge base the answers read.
+        // ready. Without a searchable index, "indexing" and "failed" stay those of the state (the decision on #5288): a PDF
+        // in a processing state, Uploading included (it counted nowhere before, and a lone upload fell back to "ready"),
+        // or Failed. A Ready PDF without a searchable index counts nowhere: nothing in its state is under way, and nothing
+        // will index the demo seed, an old share-request copy or an empty index. Counted as indexing it would lock the
+        // card, whose "ready" also opens /library/{gameId}/play (#2917); with no other PDF the card falls back to "ready",
+        // as before #5288 (review of #5288). A PDF taken out of the search (#5289) is not part of the knowledge base and
+        // counts nowhere either. No PDF counts twice, so TotalPages counts each once. The chunks are those of the
+        // searchable indexes: the size of the knowledge base the answers read.
         var indexed = LibraryKbIndex.IndexedPdfIds(_dbContext);
         var countedPdfs = _dbContext.PdfDocuments.AsNoTracking().Where(p => p.IsActiveForRag);
         var visibleCountedPdfs = visiblePdfs.Where(p => p.IsActiveForRag);
@@ -95,8 +98,7 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
                                      || p.ProcessingState == "Extracting"
                                      || p.ProcessingState == "Chunking"
                                      || p.ProcessingState == "Embedding"
-                                     || p.ProcessingState == "Indexing"
-                                     || p.ProcessingState == "Ready"))
+                                     || p.ProcessingState == "Indexing"))
                          let failedPdfCount = visibleCountedPdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
                                  && !indexed.Contains(p.Id)
@@ -138,8 +140,7 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
                                       || p.ProcessingState == "Extracting"
                                       || p.ProcessingState == "Chunking"
                                       || p.ProcessingState == "Embedding"
-                                      || p.ProcessingState == "Indexing"
-                                      || p.ProcessingState == "Ready"))
+                                      || p.ProcessingState == "Indexing"))
                           let failedPdfCount = countedPdfs
                               .Count(p => p.PrivateGameId == priv.Id
                                   && !indexed.Contains(p.Id)

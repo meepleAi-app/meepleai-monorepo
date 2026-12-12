@@ -24,8 +24,12 @@ internal sealed record GetUserGameKbStatusQuery(Guid GameId, Guid UserId)
 /// rename pre-existing fields):
 /// - <see cref="ChunksCount"/> / <see cref="EmbeddingsCount"/>: 0 when KB is not yet indexed.
 ///   Embeddings derive 1:1 from chunks via pgvector (every text chunk gets one embedding row).
-/// - <see cref="LastReindexAt"/>: <c>null</c> when no VectorDocument has ever been indexed
-///   for this game; otherwise <c>MAX(VectorDocument.IndexedAt)</c>.
+/// - <see cref="LastReindexAt"/>: <c>null</c> when the requester has no searchable index for
+///   this game; otherwise <c>MAX(VectorDocument.IndexedAt)</c> over those indexes.
+/// - #5288: <see cref="IsIndexed"/>, <see cref="DocumentCount"/>, <see cref="ChunksCount"/>,
+///   <see cref="EmbeddingsCount"/> and <see cref="LastReindexAt"/> describe the requester's searchable
+///   indexes only — the PDFs the answers read for them (visible, active, completed, at least one chunk),
+///   the set of the session gate.
 /// - <see cref="RaptorLastRebuildAt"/>: <c>null</c> when RAPTOR tree has never been built;
 ///   otherwise <c>MAX(RaptorSummary.CreatedAt)</c> across all tree levels for the game.
 /// - <see cref="LifetimeCostUsd"/>: <c>0.00m</c> placeholder. Per-game cost attribution does

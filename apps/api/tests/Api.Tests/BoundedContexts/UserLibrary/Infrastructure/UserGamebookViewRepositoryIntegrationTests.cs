@@ -174,8 +174,9 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
     /// <summary>
     /// #5288: a PDF counts as ready when its index is searchable (<c>KbIndex</c>), whatever its processing state. A queued
     /// reindex puts an indexed PDF back to <c>Pending</c> and a failed one leaves it <c>Failed</c>, both with the old index
-    /// the answers still read: ready. A <c>Ready</c> PDF with no index is waiting for one: indexing, not ready. A PDF taken
-    /// out of the search (#5289) is not part of the knowledge base and counts nowhere. The chunks are those of the
+    /// the answers still read: ready. A <c>Ready</c> PDF with no index is not ready, and not indexing either: the counts of
+    /// work in progress and of failures stay those of the state (the decision on #5288). A PDF taken out of the search
+    /// (#5289) is not part of the knowledge base and counts nowhere. The chunks are those of the
     /// searchable index. Before #5288 the state decided, the PDF out of the search counted, and on a private game the
     /// chunks were always 0. The neighbour gamebook keeps every count per game.
     /// </summary>
@@ -203,7 +204,7 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
         result.Should().HaveCount(2);
         var item = result.Single(i => i.GameId == gameId);
         item.ReadyPdfCount.Should().Be(2, "the queued and the failed reindex keep a searchable index");
-        item.IndexingPdfCount.Should().Be(2, "the Ready PDF waits for its index, the other is being processed");
+        item.IndexingPdfCount.Should().Be(1, "the PDF being processed; the Ready one without an index is not in progress");
         item.FailedPdfCount.Should().Be(0, "the failed reindex kept its index, and is ready");
         item.ChunkCount.Should().Be(5, "the chunks of the two searchable indexes; the others are not searched");
         var neighbour = result.Single(i => i.GameId == neighbourId);
@@ -212,15 +213,15 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// #5288: the PDFs with no searchable index. A failed one is an error; one taken out of the search (#5289) is nothing.
-    /// One being uploaded, one whose index is empty, and one whose index is being rewritten by
-    /// <c>IndexPdfCommandHandler</c> (status <c>processing</c>) are waiting for an index: indexing, with no chunks.
+    /// #5288: the PDFs with no searchable index count by their state. A failed one is an error, one being uploaded is in
+    /// progress, and one taken out of the search (#5289) is nothing. A <c>Ready</c> one — an empty index, an index being
+    /// rewritten — is neither: nothing in its state is under way.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
     [Trait("Issue", "5288")]
-    public async Task GetGamebookEntriesAsync_APdfWithNoSearchableIndex_IsIndexingOrFailed(bool onAPrivateGame)
+    public async Task GetGamebookEntriesAsync_APdfWithNoSearchableIndex_CountsByItsState(bool onAPrivateGame)
     {
         var ct = TestContext.Current.CancellationToken;
         var me = await SeedUserAsync("me");
@@ -237,9 +238,36 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
 
         var item = result.Should().ContainSingle().Subject;
         item.ReadyPdfCount.Should().Be(0, "no index here is searchable");
-        item.IndexingPdfCount.Should().Be(3, "the upload, the empty index and the index being rewritten");
+        item.IndexingPdfCount.Should().Be(1, "the upload; the Ready PDFs without a searchable index are not in progress");
         item.FailedPdfCount.Should().Be(1, "the active failed PDF; the one out of the search is not counted");
         item.ChunkCount.Should().Be(0, "the index being rewritten is not searched yet");
+    }
+
+    /// <summary>
+    /// #5288: the card's status is also what opens <c>/library/{gameId}/play</c>, which skips the KB gate (#2917). A game
+    /// whose only PDFs are <c>Ready</c> without a searchable index — the demo seed, an old share-request copy, an empty
+    /// index: nothing will index them — counts none, so the card falls back to "ready" and stays playable, as before
+    /// #5288. Counted as indexing, it would wait for an index that never comes (review of #5288).
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Issue", "5288")]
+    public async Task GetGamebookEntriesAsync_OnlyReadyPdfsWithoutASearchableIndex_CountNowhere(bool onAPrivateGame)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var me = await SeedUserAsync("me");
+        var gameId = await SeedGamebookAsync(me, onAPrivateGame, "HP-TEST Seeded Gamebook");
+        AddGamePdf(onAPrivateGame, gameId, me, "Ready", chunks: 0);
+        AddGamePdf(onAPrivateGame, gameId, me, "Ready", chunks: 0, KbIndex.CompletedStatus);
+        await _dbContext!.SaveChangesAsync(ct);
+        _dbContext.ChangeTracker.Clear();
+
+        var result = await new UserGamebookViewRepository(_dbContext).GetGamebookEntriesAsync(me, ct);
+
+        var item = result.Should().ContainSingle().Subject;
+        (item.ReadyPdfCount, item.IndexingPdfCount, item.FailedPdfCount)
+            .Should().Be((0, 0, 0), "no index will come for them: the card falls back to \"ready\", and /play opens");
     }
 
     /// <summary>

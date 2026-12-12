@@ -84,8 +84,12 @@ internal sealed class GetGamesWithKbQueryHandler
                 PdfDocumentId = pdf.Id,
                 pdf.FileName,
                 pdf.ProcessingState,
-                pdf.ProcessedAt,
-                IsIndexed = indexedPdfIds.Contains(pdf.Id)
+                IsIndexed = indexedPdfIds.Contains(pdf.Id),
+                // One vector_document per PDF (pdf_document_id is unique).
+                IndexDate = _db.VectorDocuments
+                    .Where(v => v.PdfDocumentId == pdf.Id)
+                    .Select(v => v.IndexedAt)
+                    .FirstOrDefault()
             }
         ).AsNoTracking().ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -96,12 +100,14 @@ internal sealed class GetGamesWithKbQueryHandler
             {
                 // #4641: a PDF that two users uploaded is one file with a link for each of them, both from this game.
                 // The join gives one row per link; the rulebook is the file.
-                // #5288: IndexedAt is when the index the answers read was made; a PDF with none has no date to show.
+                // #5288: IndexedAt is when the index the answers read was made: the index's date, which a queued reindex
+                // (ProcessedAt cleared) or a failed one (ProcessedAt stamped with the failure) leaves alone. A PDF with no
+                // searchable index has no date to show.
                 var rulebooks = g.DistinctBy(r => r.PdfDocumentId).Select(r => new RulebookDto(
                     r.PdfDocumentId,
                     r.FileName,
                     KbStatusOf(r.IsIndexed, r.ProcessingState),
-                    r.IsIndexed ? r.ProcessedAt : null
+                    r.IsIndexed ? r.IndexDate : null
                 )).ToList();
 
                 // overallKbStatus: "ready" if any ready, else "processing" if any in-progress, else "failed"

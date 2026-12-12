@@ -44,6 +44,7 @@ public sealed class GamesWithKbSearchableIndexIntegrationTests : IAsyncLifetime
     private readonly Guid _me = Guid.NewGuid();
     private readonly Guid _other = Guid.NewGuid();
     private static readonly DateTime ProcessedAt = new(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime IndexedAt = new(2026, 11, 20, 9, 0, 0, DateTimeKind.Utc);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -123,7 +124,8 @@ public sealed class GamesWithKbSearchableIndexIntegrationTests : IAsyncLifetime
             FilePath = $"/test/rules-{pdfId:N}.pdf",
             FileSizeBytes = 1024,
             UploadedAt = DateTime.UtcNow,
-            ProcessedAt = ProcessedAt,
+            // As the writers leave it: a queued reindex clears ProcessedAt, a failed run stamps it with the failure.
+            ProcessedAt = state == PdfProcessingState.Pending ? null : ProcessedAt,
             ContentHash = $"hash-{pdfId:N}",
             ProcessingState = state.ToString(),
             IsPublic = isPublic,
@@ -140,7 +142,7 @@ public sealed class GamesWithKbSearchableIndexIntegrationTests : IAsyncLifetime
                 ChunkCount = chunks,
                 TotalCharacters = chunks * 100,
                 IndexingStatus = indexStatus,
-                IndexedAt = DateTime.UtcNow,
+                IndexedAt = IndexedAt,
                 EmbeddingModel = "test-model",
                 EmbeddingDimensions = 1024,
             });
@@ -183,8 +185,9 @@ public sealed class GamesWithKbSearchableIndexIntegrationTests : IAsyncLifetime
         var rulebook = game.Rulebooks.Should().ContainSingle().Subject;
         rulebook.PdfDocumentId.Should().Be(pdfId);
         rulebook.KbStatus.Should().Be(expectedRulebook);
-        // IndexedAt says when the index the answers read was made: none without a searchable index.
-        rulebook.IndexedAt.Should().Be(expectedRulebook == "ready" ? ProcessedAt : null);
+        // IndexedAt says when the index the answers read was made — the index's date, which a queued or failed reindex
+        // leaves alone, not the PDF's ProcessedAt — and none without a searchable index.
+        rulebook.IndexedAt.Should().Be(expectedRulebook == "ready" ? IndexedAt : null);
     }
 
     /// <summary>

@@ -7,6 +7,5 @@ export { GameTableZoneKnowledge } from './GameTableZoneKnowledge';
 export type { GameTableZoneKnowledgeProps } from './GameTableZoneKnowledge';
 export { GameStatsPanel } from './GameStatsPanel';
 export type { GameStatsPanelProps } from './GameStatsPanel';
-export { GameTableSkeleton } from './GameTableSkeleton';
 export { HouseRulesSection } from './HouseRulesSection';
 export type { HouseRulesSectionProps } from './HouseRulesSection';

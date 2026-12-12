@@ -11,12 +11,11 @@
  * #2158 (Fix #2 codemod + visual-smoke follow-up): the legacy `PageHeader`
  * (h1 + tabs + primaryAction) was the pre-Asse-B header. After codemod the
  * first attempt was to register the breadcrumb + 4 tabs via `useMiniNavConfig`,
- * but visual smoke showed that the page already renders:
- *   - the game title as a big hero (`GameDetailDesktop`)
- *   - its own 5-tab nav (INFO · AGENTE · TOOLKIT · HOUSE RULES · PARTITE)
- * So the MiniNavSlot strip was duplicating navigation. Same pattern as
- * `/library` (LibraryHub): the page owns its own tabs and title — the
- * layout no longer consumes MiniNavSlot.
+ * but visual smoke showed that the page already rendered the game title as a
+ * big hero and its own tab nav, so the MiniNavSlot strip was duplicating
+ * navigation. Same pattern as `/library` (LibraryHub): the page owns its title
+ * — the layout no longer consumes MiniNavSlot. Since #5315 the page is the game
+ * page (`GamePage`): its band carries the title, and there are no tabs.
  *
  * #1816 P2-2 — `document.title` still resolves the game name from
  * `useLibraryGameDetail` (3-state: loading / loaded / 404). The page itself

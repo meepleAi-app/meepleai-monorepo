@@ -15,6 +15,7 @@ import {
 
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import { api } from '@/lib/api';
+import { isNotFoundError } from '@/lib/api/core/errors';
 import { fetchUserGamebooks } from '@/lib/api/gamebooks-list';
 import type { LibraryActivityItem } from '@/lib/api/schemas/library-activity.schemas';
 import type {
@@ -859,7 +860,19 @@ export interface LibraryGameDetail {
   // #5315 — la tinta del gioco per la fascia della pagina del gioco: dal gioco del catalogo
   // (`SharedGameDetail.tint`) o dal gioco privato. Assente se il catalogo non ha risposto.
   tint?: GameTint;
+  /** #5315 — da quale lettura viene il dettaglio (`LibraryGameDetailSource`). Assente nei dettagli scritti a mano. */
+  source?: LibraryGameDetailSource;
 }
+
+/**
+ * #5315 — da quale lettura viene un `LibraryGameDetail`, per la pagina `/library/[gameId]` che decide dove portare:
+ * - `library`: la voce di libreria di un gioco del catalogo (`GET /api/v1/library/games/{id}`);
+ * - `private`: un gioco privato dell'utente (`GET /api/v1/private-games/{id}`);
+ * - `catalog`: un gioco del catalogo che non è nella libreria, perché la lettura della libreria ha risposto 404;
+ * - `catalog-unverified`: lo stesso gioco del catalogo, ma la lettura della libreria è fallita per un altro motivo (un
+ *   guasto, la rete): non sappiamo se il gioco è nella libreria.
+ */
+export type LibraryGameDetailSource = 'library' | 'private' | 'catalog' | 'catalog-unverified';
 
 /**
  * Map a PrivateGameDto into the LibraryGameDetail shape so the unified
@@ -904,6 +917,7 @@ function mapPrivateGameToLibraryGameDetail(privateGame: PrivateGameDto): Library
     avgDuration: null,
     bggId: privateGame.bggId ?? null,
     tint: privateGame.tint,
+    source: 'private',
   };
 }
 
@@ -936,8 +950,13 @@ export function useLibraryGameDetail(
       // shared-catalog browse, AND private-game ownership (e.g. Nanolith
       // dogfood). Without the PrivateGame fallback, page.tsx:76 collapses
       // owned private games into a misleading "Gioco non trovato" state.
-      const [gameDetail, sharedGame, privateGame, gamebooks] = await Promise.all([
-        api.library.getGameDetail(gameId).catch(() => null),
+      const [libraryRead, sharedGame, privateGame, gamebooks] = await Promise.all([
+        // #5315: only a 404 says the game is not in the library. Any other failure (a fault, the network, the 401)
+        // falls back to the catalog view as before, but `source` says the library was not read.
+        api.library.getGameDetail(gameId).then(
+          detail => ({ detail, notInLibrary: false }),
+          (error: unknown) => ({ detail: null, notInLibrary: isNotFoundError(error) })
+        ),
         api.sharedGames.getById(gameId).catch(() => null),
         api.library.getPrivateGame(gameId).catch(() => null),
         // Issue #1288 Bug 2 — merge counter aggregati dal nuovo endpoint
@@ -959,6 +978,7 @@ export function useLibraryGameDetail(
           }
         : null;
 
+      const gameDetail = libraryRead.detail;
       if (!gameDetail) {
         // PrivateGame ownership takes priority over catalog fallback: an owned
         // private game is more specific than a community-only entry, and
@@ -1016,6 +1036,7 @@ export function useLibraryGameDetail(
           publishers: sharedGame.publishers,
           bggId: sharedGame.bggId,
           tint: sharedGame.tint,
+          source: libraryRead.notInLibrary ? 'catalog' : 'catalog-unverified',
           ...(gamebookStats ?? {}),
         };
       }
@@ -1058,6 +1079,7 @@ export function useLibraryGameDetail(
         customCoverR2Key: gameDetail.customCoverR2Key ?? null,
         // Issue #2034 — ConnectionBar pill count from BE (zod-defaulted to 0).
         chatThreadCount: gameDetail.chatThreadCount,
+        source: 'library',
       };
 
       // Add extended info from SharedGame if available (categories, mechanics, designers)

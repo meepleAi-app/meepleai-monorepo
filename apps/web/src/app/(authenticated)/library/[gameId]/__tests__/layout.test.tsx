@@ -8,10 +8,11 @@
  *
  * #2158 (Fix #2 codemod + visual-smoke follow-up) retired the legacy
  * `PageHeader` (h1 + tabs + primaryAction). The visual smoke pass also
- * surfaced that `GameDetailDesktop` already owns BOTH the title hero AND a
- * 5-tab nav, so the post-codemod MiniNavSlot strip would have shown a
- * duplicate (4-tab) navigation. The layout therefore neither renders an h1
- * nor registers a MiniNavSlot config — it only manages `document.title`.
+ * surfaced that the page already owned BOTH the title hero AND a 5-tab nav,
+ * so the post-codemod MiniNavSlot strip would have shown a duplicate (4-tab)
+ * navigation. The layout therefore neither renders an h1 nor registers a
+ * MiniNavSlot config — it only manages `document.title`. Since #5315 the page
+ * is the game page: its band carries the h1, and there are no tabs.
  *
  * Test scope: the inner `LibraryGameHeader` (exported for this purpose).
  */
@@ -95,8 +96,8 @@ describe('LibraryGameHeader — document.title 3-state machine', () => {
 
   it('does NOT register a mini-nav config (#2158 visual-smoke follow-up)', () => {
     // The MiniNavSlot strip from the initial codemod was suppressed after
-    // visual smoke showed it duplicated the 5-tab nav owned by
-    // `GameDetailDesktop`. The layout no longer consumes MiniNavSlot.
+    // visual smoke showed it duplicated the tab nav the page owned then. The
+    // page has no tabs since #5315; the layout still consumes no MiniNavSlot.
     mockUseLibraryGameDetail.mockReturnValue({
       data: { gameTitle: 'Catan' },
       isLoading: false,

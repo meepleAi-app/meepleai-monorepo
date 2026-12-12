@@ -345,9 +345,10 @@ export const GameDetailDtoSchema = z.object({
   // fails — see useLibrary.ts:1023-1029).
   designers: z.array(z.string()).nullable().optional(),
 
-  // Issue #2034 — ConnectionBar pill count. Replaces the FE-side hardcoded zero
-  // in GameDetailDesktop.tsx: `chatThreadCount` is the requesting user's own
-  // thread count for the game. Defaults to 0 to tolerate legacy BE responses.
+  // Issue #2034 — ConnectionBar pill count: `chatThreadCount` is the requesting
+  // user's own thread count for the game. Defaults to 0 to tolerate legacy BE
+  // responses. The pill left with the tabbed game page (#5315): no screen reads
+  // the count today.
   // #4138 dropped `agentCount` with the agent pip; a payload that still carries
   // it parses, and the field is stripped (library.pill-counts.test.ts).
   chatThreadCount: z.number().int().nonnegative().optional().default(0),

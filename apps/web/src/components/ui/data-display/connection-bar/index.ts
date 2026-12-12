@@ -1,7 +1,6 @@
 export { ConnectionBar } from './ConnectionBar';
 export type { ConnectionPip, ConnectionBarProps } from './types';
 export {
-  buildGameConnectionPips,
   buildPlayerConnectionPips,
   buildSessionConnectionPips,
   buildAgentConnectionPips,

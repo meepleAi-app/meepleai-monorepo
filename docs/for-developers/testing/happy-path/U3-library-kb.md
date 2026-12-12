@@ -33,7 +33,7 @@
 | `(authenticated)/library/private/add` | Flow | **U3-07**, **U3-21**/**U3-25** (create leg del ciclo CRUD) | Wizard 3-step (game→pdf→agent); crea private game |
 | `(authenticated)/library/private/[id]` | Smoke | **U3-08** | `PrivateGameHub` |
 | `(authenticated)/library/private/[id]/toolkit/configure` | Flow | **U3-09** | `UserToolkitConfiguratorClient` |
-| `(authenticated)/library/[gameId]` | Smoke | **U3-10** | `GameDetailDesktop` 5 tab / `LibroGameDetailView` |
+| `(authenticated)/library/[gameId]` | Smoke | **U3-10** | `GamePage` (fascia + sezioni, #5315) / `LibroGameDetailView` |
 | `(authenticated)/library/[gameId]/kb` | Smoke | **U3-11**, **U3-24** (delete PDF via ActionsMenu→DeleteDialog) | `KbHubContent` — KB status + lista PDF + delete PDF (owner-scoped) |
 | `(authenticated)/private-games/[id]` | Smoke | **U3-12** | `PrivateGameDetailClient` — header + sezione PDF |
 | `(authenticated)/upload` | — | — (dismessa con #4257: redirect ad `/admin/knowledge-base/upload`) | L'upload di U3-05 e U3-24 passa dal KB hub `(authenticated)/library/[gameId]/kb` |
@@ -201,15 +201,14 @@ Scenario U3-09 [Flow]: Apro il configuratore toolkit di un gioco privato
 ### U3-10 — Apri il dettaglio di un gioco della library (smoke)
 
 ```gherkin
-Scenario U3-10 [Smoke]: Il dettaglio di un gioco owned carica con i tab
+Scenario U3-10 [Smoke]: La pagina di un gioco owned carica con la fascia e le sezioni (#5315)
   Given sono loggato come marco@meepleai.test
     And "Azul" è nella mia library seed (Owned) con PDF regole indicizzato
   When apro /library/{azulId}
-  Then vedo lo skeleton che lascia il posto al dettaglio del gioco
-    And vedo il titolo "Azul"
-    And vedo i tab del dettaglio (Info / AI Chat / Toolbox / House Rules / Partite) su desktop
-    And clicco un tab diverso da "Info" (es. "House Rules") e il contenuto cambia (URL con ?tab=)
-  Osservabile ✅: titolo "Azul" + tab del dettaglio + switch tab produce cambio contenuto e ?tab= in URL (GET /api/v1/library/games/{gameId}) · nessun errore
+  Then vedo lo skeleton che lascia il posto alla pagina del gioco
+    And vedo la fascia con il titolo "Azul", la pastiglia «Regole pronte» e i pulsanti «Gioca adesso» e «Chiedi alle regole»
+    And sotto la fascia vedo le sezioni (Ultima partita, Le tue domande, Regole e documenti, Regole della casa, Strumenti, Informazioni)
+  Osservabile ✅: h1 "Azul" + «Gioca adesso» una sola volta a ogni larghezza (GET /api/v1/library/games/{gameId}) · nessun errore
   Route: (authenticated)/library/[gameId]
   Utente: marco
 ```

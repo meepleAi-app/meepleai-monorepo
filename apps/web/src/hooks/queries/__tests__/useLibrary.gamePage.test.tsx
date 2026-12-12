@@ -6,6 +6,7 @@
  * - La tinta del gioco, per la fascia: dal gioco del catalogo (`SharedGameDetail.tint`) o dal gioco privato.
  * - Dopo «Aggiungi alla libreria» il dettaglio si rilegge: prima restava in cache la vista del catalogo (nessuna voce
  *   di libreria) per due minuti, e la pagina del gioco l'avrebbe letta come un gioco non posseduto.
+ * - Da quale lettura viene il dettaglio (`source`), per i reindirizzamenti di `/library/[gameId]`.
  */
 
 import { type ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
 import { useAddGameToLibrary, useLibraryGameDetail } from '../useLibrary';
@@ -168,6 +170,88 @@ describe('useLibraryGameDetail — la tinta del gioco (#5315)', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data?.gameTitle).toBe('Il gioco di casa');
     expect(result.current.data?.tint).toBe('Viola');
+  });
+});
+
+const PRIVATE_GAME = {
+  id: GAME_ID,
+  ownerId: USER_ID,
+  source: 'Manual',
+  bggId: null,
+  title: 'Il gioco di casa',
+  minPlayers: 2,
+  maxPlayers: 4,
+  createdAt: '2026-12-01T10:00:00Z',
+  tint: 'Viola',
+};
+
+function notFound(endpoint: string): NotFoundError {
+  return new NotFoundError({ message: 'HTTP 404', endpoint });
+}
+
+/**
+ * La pagina `/library/[gameId]` decide dove portare dal dettaglio (#5315, C3): un gioco del catalogo che non è nella
+ * libreria va alla sua pagina del catalogo, un gioco privato alla sua. Per farlo deve sapere da quale lettura viene il
+ * dettaglio, e se la lettura della libreria ha detto davvero «non c'è» (il 404) o è solo fallita.
+ */
+describe('useLibraryGameDetail — da dove viene il dettaglio (#5315)', () => {
+  it('the library entry: source library', async () => {
+    mockGetGameDetail.mockResolvedValue(LIBRARY_ENTRY);
+    mockGetSharedGameById.mockResolvedValue(sharedGame('Bosco'));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.source).toBe('library');
+  });
+
+  it('a private game of the user: source private', async () => {
+    // GET /library/games/{id} answers 404 for a private id: the entry exists, but has no catalog game.
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(notFound(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockResolvedValue(PRIVATE_GAME);
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.source).toBe('private');
+  });
+
+  it('a catalog game the library answered 404 for: source catalog', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockResolvedValue(sharedGame('Notte'));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data?.libraryEntryId).toBe('');
+    expect(result.current.data?.source).toBe('catalog');
+  });
+
+  it('a catalog game whose library read failed for another reason: the catalog view, but not «not in the library»', async () => {
+    mockGetGameDetail.mockRejectedValue(
+      new ServerError({ message: 'HTTP 500', endpoint: `/api/v1/library/games/${GAME_ID}` })
+    );
+    mockGetSharedGameById.mockResolvedValue(sharedGame('Notte'));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(makeQueryClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    // The other pages keep the catalog view they had; only the source says the library was not read.
+    expect(result.current.data?.libraryEntryId).toBe('');
+    expect(result.current.data?.gameTitle).toBe('Wingspan');
+    expect(result.current.data?.source).toBe('catalog-unverified');
   });
 });
 

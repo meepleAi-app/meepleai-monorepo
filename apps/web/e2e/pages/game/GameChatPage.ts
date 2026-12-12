@@ -11,11 +11,13 @@ import { BasePage } from '../base/BasePage';
  * addressed to an agent — it is addressed to a game, and the retrieval scope is
  * a parameter of the question.
  *
- * The surviving surface is the library game detail's AI chat tab:
- *   `/library/{gameId}?tab=aiChat` → `GameAiChatTab` → `GameChatTab` →
+ * The surviving surface is the chat page of a library game (#5315; until then the
+ * AI chat tab of the game page, `?tab=aiChat`, which now redirects there):
+ *   `/library/{gameId}/agent` → `GameChatTab` →
  *   `components/features/game-chat/ChatInputBar`
  * which is the component carrying the `message-input` / `send-btn` test ids these
- * helpers use. The message helpers are unchanged — they were never agent-specific.
+ * helpers use. The page opens the chat only when the rules of the game are ready.
+ * The message helpers are unchanged — they were never agent-specific.
  */
 export class GameChatPage extends BasePage {
   private readonly gameId: string;
@@ -26,7 +28,7 @@ export class GameChatPage extends BasePage {
   }
 
   async goto(): Promise<void> {
-    await this.page.goto(`/library/${this.gameId}?tab=aiChat`);
+    await this.page.goto(`/library/${this.gameId}/agent`);
     await this.waitForLoad();
 
     // If we see "Inizia Conversazione" button, click it

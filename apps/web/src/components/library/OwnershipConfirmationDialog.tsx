@@ -56,15 +56,15 @@ export function OwnershipConfirmationDialog({
    * the game's knowledge base (`CanAccessRagAsync` rule 3 keys off
    * `OwnershipDeclaredAt`), so the useful next move is to ask a question.
    *
-   * Destination is the canonical per-game chat — `/library/{gameId}?tab=aiChat`.
-   * It is not invented here: `/library/{gameId}/agent` already 307-redirects
-   * there, and `aiChat` is a member of `GameTabId`. Checking that mattered,
-   * because #4118 is a family of legacy redirects pointing at tab ids that do
-   * not exist, which silently open Info instead.
+   * Destination is the per-game chat, a page of its own since #5315 —
+   * `/library/{gameId}/agent`. The old `/library/{gameId}?tab=aiChat` still
+   * reaches it through a redirect of the game page; going there directly saves
+   * the hop. #4118 was a family of legacy links pointing at tab ids that did
+   * not exist, which silently opened Info instead.
    */
   const handleAskQuestion = () => {
     onOpenChange(false);
-    router.push(`/library/${gameId}?tab=aiChat`);
+    router.push(`/library/${gameId}/agent`);
   };
 
   // The dialog no longer performs an in-flight mutation, so there is no reason

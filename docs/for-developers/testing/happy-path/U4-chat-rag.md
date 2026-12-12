@@ -18,7 +18,7 @@
 
 ### Note architetturali rilevate durante l'esplorazione (impattano gli scenari)
 
-1. **`/library/[gameId]/agent` è un redirect 307** → `/library/{gameId}?tab=aiChat` (`app/(authenticated)/library/[gameId]/agent/page.tsx`). La chat non è più una pagina a sé: vive nel **tab "AI Chat"** del dettaglio gioco. L'esempio spec §5 U4-03 resta valido come *flusso*, ma l'osservabile finale (chip → PDF) usa `CitationModal` (tab "PDF originale"), non un page-jump.
+1. **`/library/[gameId]/agent` è la chat del gioco a tutta pagina** (#5315, `app/(authenticated)/library/[gameId]/agent/page.tsx`): la pagina a schede non c'è più, e il vecchio `/library/{gameId}?tab=aiChat` delle notifiche porta qui. La chat si apre quando le regole sono pronte. L'esempio spec §5 U4-03 resta valido come *flusso*, ma l'osservabile finale (chip → PDF) usa `CitationModal` (tab "PDF originale"), non un page-jump.
 2. **`/hub/agents` è un redirect** → `/agents` (`app/(authenticated)/hub/agents/page.tsx`, issue #2153). È coperto come smoke del redirect.
 3. **`/editor/agent-proposals/create` e `/editor/agent-proposals/[id]/edit` sono pagine "Feature Removed"**: le typology proposals sono state sostituite dalle Agent Definitions gestite dagli admin. Non c'è più un flusso reale di creazione/modifica proposta → coperte come smoke della pagina statica, **non** come Flow.
 4. **`/editor/agent-proposals/[id]/test`** (Test Sandbox) è ancora funzionale ma richiede una **proposta Draft esistente**; il seed SP4 non crea typology proposals → la lista è verosimilmente vuota e il test non è raggiungibile con dati seed → **⚠️ blocked-env / skip** (nessun `[id]` valido).
@@ -34,7 +34,7 @@
 | `(chat)/chat/new` | Flow | U4-02 | Entry orchestrator (game + agent picker) → crea thread |
 | `(chat)/chat/[threadId]` | Flow | U4-03, U4-04 | Streaming SSE + citazioni + apertura PDF sorgente |
 | `(chat)/chat/agents/create` | Flow | U4-05 | Wizard 4-step crea agente utente → `POST /agents/user` → redirect |
-| `(authenticated)/library/[gameId]/agent` | Flow | U4-06 (redirect), U4-07 (chat-in-game), U4-08 (citazione→PDF) | Redirect 307 → tab AI Chat; chat inline + `CitationModal` |
+| `(authenticated)/library/[gameId]/agent` | Flow | U4-06 (redirect), U4-07 (chat-in-game), U4-08 (citazione→PDF) | La chat del gioco a tutta pagina (`?tab=aiChat` porta qui); chat + `CitationModal` |
 | `(authenticated)/agents` | Smoke | U4-09 | Catalogo agenti (hero + filtri + grid) |
 | `(authenticated)/agents/[id]` | Smoke | U4-10, U4-11 | Dettaglio agente (hero + tabs); CTA "Gioca" → `/chat/new?agentId=` |
 | `(authenticated)/hub/agents` | Smoke | U4-12 | Redirect → `/agents` |
@@ -124,29 +124,29 @@ Scenario U4-05 [Flow]: Wizard creazione agente utente (4 step)
 ```
 
 ```gherkin
-Scenario U4-06 [Flow]: Redirect legacy agente → tab AI Chat del gioco
+Scenario U4-06 [Flow]: Il link vecchio delle notifiche → la chat del gioco (#5315)
   Given sono loggato come marco@meepleai.test
     And conosco l'id del gioco Azul in libreria (gameId)
-  When navigo direttamente a /library/{azulId}/agent
-  Then vengo reindirizzato (307) a /library/{azulId}?tab=aiChat
-    And il dettaglio gioco Azul si apre con il tab "AI Chat" attivo
-  Osservabile ✅: URL finale contiene ?tab=aiChat · il pannello tab "AI Chat" è renderizzato (role="tabpanel" aria-labelledby="game-tab-aiChat")
+  When navigo direttamente a /library/{azulId}?tab=aiChat
+  Then la pagina mi porta (router.replace) a /library/{azulId}/agent
+    And si apre la chat di Azul a tutta pagina, con «Torna a Azul»
+  Osservabile ✅: URL finale /library/{azulId}/agent · h1 «Chiedi alle regole di Azul» · `data-testid="game-chat-header"` visibile
   Route: (authenticated)/library/[gameId]/agent
   Utente: marco
 ```
 
 ```gherkin
-Scenario U4-07 [Flow]: Chat-in-game inline (tab AI Chat) con risposta citata
+Scenario U4-07 [Flow]: La chat del gioco con risposta citata
   Given sono loggato come marco@meepleai.test
-    And apro il dettaglio di Azul sul tab AI Chat (/library/{azulId}?tab=aiChat)
-    And Azul ha ≥1 documento KB in stato "indexed" (la chat inline è abilitata)
+    And apro la chat di Azul (/library/{azulId}/agent)
+    And le regole di Azul sono pronte (la chat si apre)
     And lo stack AI è attivo
   When scrivo nella input "Come si assegnano i punti alla fine della partita?" e invio
   Then compare la bolla utente e parte la risposta dell'agente (Tutor) con indicatore "Cerco nella KB"
     And al termine la bolla agente è non-vuota
     And per una risposta grounded compaiono ≥1 CitationChip (📖 p. N — …) e un ConfidenceBadge
   Osservabile ✅: bolla utente presente · TypingIndicator comparso durante la generazione · bolla agente non-vuota · ≥1 CitationChip visibile (data-slot="citation-chip") · ConfidenceBadge presente — MAI testo letterale
-  Route: (authenticated)/library/[gameId]/agent (→ ?tab=aiChat)
+  Route: (authenticated)/library/[gameId]/agent
   Utente: marco
   ⚠️ Richiede stack AI completo. Se AI giù → blocked-env.
 ```
@@ -159,7 +159,7 @@ Scenario U4-08 [Flow]: Anteprima citazione inline → tab "PDF originale"
     And clicco il tab "PDF originale"
   Then il tab PDF viene montato (lazy) e mostra il documento sorgente alla pagina citata
   Osservabile ✅: modale citazione aperta (data-slot="citation-modal") · intestazione "📖 p. N" · tab "Snippet" con testo citazione · click "PDF originale" → CitationPdfTab montato (rendering pagina o gate ownership legittimo)
-  Route: (authenticated)/library/[gameId]/agent (→ ?tab=aiChat)
+  Route: (authenticated)/library/[gameId]/agent
   Utente: marco
   ⚠️ Dipende da U4-07 (richiede stack AI completo).
 ```
@@ -282,4 +282,4 @@ Scenario U4-17 [Smoke]: Pagina creazione proposta = "Feature Removed"
 - **Dipendenze AI segnalate**: gli scenari che invocano `qaStream` (U4-03, U4-04, U4-07, U4-08) sono marcati "richiede stack AI completo → blocked-env se AI giù" (spec §10; `make dev`, non `dev-core`).
 - **Ruoli**: gli scenari editor (U4-14…U4-17) usano **admin** perché `RequireRole={['Admin','Editor']}` / `EditorAuthGuard` bloccano un `User` — coerente con il codice.
 - **Dati marcati**: l'unico Flow che *crea* un'entità (U4-05, nuovo agente) usa il marcatore `HP-TEST-2026-07-10` nel nome (spec §7.1). Gli altri Flow riusano thread/agenti/PDF seed (additivo, non distruttivo).
-- **Redirect verificati nel codice**: U4-06 (`library/[gameId]/agent` → `?tab=aiChat`), U4-12 (`hub/agents` → `/agents`) confermati leggendo i rispettivi `page.tsx`.
+- **Redirect verificati nel codice**: U4-06 (`library/[gameId]?tab=aiChat` → `/agent`, #5315), U4-12 (`hub/agents` → `/agents`) confermati leggendo i rispettivi `page.tsx`.

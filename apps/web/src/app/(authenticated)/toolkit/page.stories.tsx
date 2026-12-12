@@ -7,14 +7,13 @@
  * Per MOCKUPS_INDEX line 150, `sp4-toolkit-detail.html` maps to:
  * - `/toolkit` (canonical, this story)
  * - `/toolkit/{sub-routes}`
- * - `/library/[gameId]/toolbox` (shipped via EPIC #2096 M4 GameToolboxTab 1-Card placeholder, PR #2207 — separate concern, NOT rendered by this story)
+ * - `/library/[gameId]/toolbox` (was the M4 "In arrivo" Toolbox tab of the tabbed game page, EPIC #2096 PR #2207; since #5315 a redirect to the game page — NOT rendered by this story)
  * - `/library/[gameId]/toolkit`
  * - `/library/private/[id]/toolkit/configure`
  *
- * POST-EPIC #2096 reconciliation note: M4 GameToolboxTab on /library route is a placeholder
- * (1-Card "In arrivo" pattern). sp4-toolkit-detail mockup represents full Toolkit Hub flow.
- * The two routes/mockups are intentionally divergent — /toolkit (this story) is the
- * standalone Toolkit hub, /library/[gameId]/toolbox is the embedded library tab.
+ * POST-EPIC #2096 reconciliation note: the M4 Toolbox tab on the /library route was a placeholder
+ * (1-Card "In arrivo" pattern), retired with the tabs by #5315. sp4-toolkit-detail mockup
+ * represents the full Toolkit Hub flow: /toolkit (this story) is the standalone Toolkit hub.
  */
 
 import ToolkitHubPage from './page';
@@ -31,7 +30,7 @@ const meta: Meta<typeof ToolkitHubPage> = {
     docs: {
       description: {
         component:
-          '#2220 DS-17-13. Toolkit hub canonical (P254 multi-route). POST-EPIC #2096 reconciliation: /library/[gameId]/toolbox renders GameToolboxTab placeholder (M4 PR #2207), separate from this Toolkit hub.',
+          '#2220 DS-17-13. Toolkit hub canonical (P254 multi-route). POST-EPIC #2096 reconciliation: /library/[gameId]/toolbox was a placeholder tab (M4 PR #2207), a redirect to the game page since #5315; separate from this Toolkit hub.',
       },
     },
     // `Default` export (empty args) covers the canonical `default` state — no

@@ -1,11 +1,10 @@
 /**
- * Loading State for Library Game Detail Page
- *
- * Uses the Game Table skeleton that mirrors the zone-based layout.
+ * Loading state of the game page (`/library/[gameId]`, #5315): the shape of the page, as while the page itself decides
+ * where to go.
  */
 
-import { GameTableSkeleton } from '@/components/library/game-table';
+import { GamePageSkeleton } from '@/components/features/game-page/GamePageSkeleton';
 
 export default function LibraryGameDetailLoading() {
-  return <GameTableSkeleton />;
+  return <GamePageSkeleton />;
 }

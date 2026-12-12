@@ -3,9 +3,9 @@
  *
  * Smoke tests for the Zod schema after the BE was extended with
  * `AgentCount` + `ChatThreadCount` on GameDetailDto (commit on
- * feature/issue-2034-connection-bar-pill-counts). These fields replace the
- * FE-side hardcoded zeros in `GameDetailDesktop.tsx`. They default to 0 so
- * legacy responses that don't carry the fields parse cleanly.
+ * feature/issue-2034-connection-bar-pill-counts). These fields replaced the
+ * FE-side hardcoded zeros of the tabbed game page (retired by #5315). They
+ * default to 0 so legacy responses that don't carry the fields parse cleanly.
  *
  * Issue #4138: `agentCount` left the schema with the agent pip. The BE still
  * sends it until its own slice retires the field, so the schema must keep

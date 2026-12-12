@@ -42,7 +42,6 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/game-nights/[id]` planning layout — dealt-card hand | `GameNightGame` | game | `MeepleDealtGameCard` | compact |
 | `/game-nights/[id]` planning layout — AI suggestions panel (Draft state) | ad hoc `Suggestion[]` props | agent | `MeepleAISuggestionCard` | featured |
 | game-detail chat panel (`AgentChatPanel`) PDF citations (test-only, no confirmed route) | ad hoc `PdfReference` props | kb | `MeeplePdfReferenceCard` | list |
-| `/library/[gameId]` mobile hero (`game-detail-mobile.tsx`) | `LibraryGameDetail` | game | `FocusedGameCard` | hero |
 | `/admin/knowledge-base/vectors` | `VectorGameBreakdown` | kb | `VectorGameCard` | grid |
 
 > **Excluded — not an adapter**: `apps/web/src/components/admin/ui-library/scenes/EntityCardsScene.tsx`

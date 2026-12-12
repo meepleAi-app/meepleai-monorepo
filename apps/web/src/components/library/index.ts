@@ -40,7 +40,6 @@ export {
   GameTableZoneTools,
   GameTableZoneKnowledge,
   GameStatsPanel,
-  GameTableSkeleton,
 } from './game-table';
 
 // Shelf Components — vetrina layout for library browse pages

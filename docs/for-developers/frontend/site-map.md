@@ -1112,14 +1112,14 @@ _Route-group: `(authenticated)` · 16 pagine_
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
 | `/library` | DesktopShell (via `(authenticated)/layout.tsx` → UserShellClient; NO `library/layout.tsx`, MiniNavSlot non registrato #2158) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from=/library` o `/`; superadmin bypassa) + Suspense `LibraryLoadingSkeleton` | loading · empty · filtered-empty · error · default · (tab games) loading/empty/filtered-empty/error/default · (rail) loading/empty/populated/error |
-| `/library/[gameId]` | DesktopShell + `LibraryGameDetailLayout` (solo `document.title` 3-stato, NO MiniNav) | Nessun `RequireRole` a livello pagina — protezione `(authenticated)` shell/AuthProvider (gate edge via `proxy.ts`). Page `use client` | loading · error · not-found · default-libro · default-legacy (mobile/desktop; hero own vs community) |
-| `/library/[gameId]/agent` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307) |
+| `/library/[gameId]` | DesktopShell + `LibraryGameDetailLayout` (solo `document.title` 3-stato, NO MiniNav) | Nessun `RequireRole` a livello pagina — protezione `(authenticated)` shell/AuthProvider (gate edge via `proxy.ts`). Page `use client` | loading · error · not-found · default-libro · default (`GamePage`, un solo montaggio a ogni larghezza) · redirect (#5315: catalogo non in libreria, privato, `?tab=aiChat`) |
+| `/library/[gameId]/agent` | DesktopShell + `[gameId]` layout (altezza della finestra sotto le barre, la chat scorre dentro) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · redirect (come la pagina del gioco; librogame → `/library/[gameId]`) · chat · regole in preparazione · da caricare · da dichiarare · lista dei desideri |
 | `/library/[gameId]/kb` | DesktopShell + `LibraryGameDetailLayout` (server → `KbHubContent` client) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error · empty · default · indexing-pending |
 | `/library/[gameId]/play` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`/library/[^/]+/play`: MobileBottomBar nascosta, padding bottom-bar droppato; AppTopBar resta desktop) | Nessun `RequireRole` — protezione `(authenticated)` shell (server passa gameId a `ResumePageContent`) | loading · error · first-time · single-resume · multi-campaign · stale-warning |
 | `/library/[gameId]/play/[campaignId]` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`main h-[calc(100vh - topbar)] flex-col`) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error-fallback · campagna aperta · campagna chiusa · serata-attached vs standalone |
 | `/library/[gameId]/play/[campaignId]/encounter` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`main min-h-[calc(100vh - topbar)]`) | Nessun `RequireRole` — protezione `(authenticated)` shell (server risolve params/searchParams → props tipizzate) | entry · loading · options/result · error |
 | `/library/[gameId]/play/[campaignId]/translate` | DesktopShell + `[gameId]` layout — **IMMERSIVE** | Nessun `RequireRole` — protezione `(authenticated)` shell | translate (viewer) · manual (`?mode=manual`) |
-| `/library/[gameId]/toolbox` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307) |
+| `/library/[gameId]/toolbox` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307 → `/library/[gameId]`, #5315) |
 | `/library/[gameId]/toolkit` | DesktopShell + `[gameId]` layout (`min-h-screen` gradient; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId` | loading · loaded (preview+form) · recent-sessions placeholder (sempre vuoto) |
 | `/library/[gameId]/toolkit/[sessionId]` | DesktopShell + `[gameId]` layout (`min-h-screen bg-muted` + ScoreInput fixed; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId\|\|!sessionId` | loading · error · active session (SSE connected/idle) |
 | `/library/private` | DesktopShell (`dynamic='force-dynamic'` — evita DOMMatrix SSR react-pdf #4133) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) + `dynamic='force-dynamic'` | loading · error · empty · no-search-results · populated (grid+pagination) |
@@ -1138,21 +1138,24 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library` → `/library/{gameId}` — `AddGameDrawer→manual` `UserWizardClient(compactMode).handleGameCreated`; condizione: gioco creato (compactMode)
   - `/library` → `/library/{gameId}` — `AddGameDrawer→catalog` `CatalogSearchStep onSelect`/`onNavigateToGame`; condizione: gioco aggiunto o già in libreria
   - `/library` → `/library` (rimuove `?action`) — `AddGameDrawerController handleClose`; condizione: chiusura drawer/ESC
-- **`/library/[gameId]`**
-  - `/library/[gameId]` → `/library` — error/not-found "Torna alla Libreria" → `router.push`; condizione: stato error o not-found
-  - `/library/[gameId]` → `router.refresh()` — error-state "Riprova"; condizione: stato error
-  - `/library/[gameId]` → `/library/{gameId}?tab={tabId}` — `GameTabsPanel onTabChange` → `router.replace(scroll:false)`; condizione: cambio tab legacy (non-libro, desktop)
+- **`/library/[gameId]`** (#5315: la pagina del gioco, `GamePage`; le sue azioni sono descritte con `GamePage` e `WhoPlaysSheet`)
+  - `/library/[gameId]` → `/games/{gameId}` — `router.replace`; condizione: gioco del catalogo non in libreria (la lettura della libreria ha risposto 404), su una risposta letta con la pagina montata
+  - `/library/[gameId]` → `/library/private/{gameId}` (con `?play=1` se c'era) — `router.replace`; condizione: gioco privato dell'utente, su una risposta letta con la pagina montata
+  - `/library/[gameId]` → `/library/{gameId}/agent` — `router.replace`; condizione: `?tab=aiChat` (link delle notifiche) su un gioco del catalogo in libreria
+  - `/library/[gameId]` → `/library/{gameId}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto)
+  - `/library/[gameId]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
+  - `/library/[gameId]` → rilettura del gioco — error-state "Riprova"; condizione: stato error (anche una lettura della libreria fallita per un motivo che non è il 404)
   - `/library/[gameId]` → `/library` — `LibroGameDetailView` back (←); condizione: `renderLibroView`
-  - `/library/[gameId]` → `/library/{gameId}/toolbox` (poi redirect 307 → `?tab=toolbox`) — `LibroGameDetailView` tab Toolbox `<Link>`; condizione: `renderLibroView && tab==='toolbox'`
+  - `/library/[gameId]` → `/library/{gameId}/toolbox` (poi redirect 307 → `/library/{gameId}`) — `LibroGameDetailView` tab Toolbox `<Link>`; condizione: `renderLibroView && tab==='toolbox'`
   - `/library/[gameId]` → `/library/{gameId}/toolkit` — `LibroGameDetailView` tab Toolkit `<Link>`; condizione: `renderLibroView && tab==='toolkit'`
   - `/library/[gameId]` → slide-over globale `ChatSlideOverPanel` — `ChatTabPanel onOpen` → `openChat(...)`; condizione: `renderLibroView && tab==='chat'`
-  - `/library/[gameId]` → href create-entity (agent/kb/chat/session) via `getEntityCreateHref` — ConnectionBar pip VUOTO → `useConnectionBarNav.handlePipClick`; condizione: `pip.isEmpty` (path non-libro)
-  - `/library/[gameId]` → cascade `DeckStack` overlay/drawer (NON cambia route) — ConnectionBar pip NON-VUOTO → `openDeckStack`; condizione: `pip count>=1` (path non-libro)
-  - `/library/[gameId]` → `/library/{gameId}?tab=houseRules` — `GameInfoTab` Card "House Rules" → `router.replace(scroll:false)`; condizione: tab attivo=info (non-libro)
-  - `/library/[gameId]` → modal `CustomCoverDialog` — `EditCoverOverlay onEditClick`; condizione: game presente (non reso se `isNotInLibrary`)
-  - `/library/[gameId]` → drawer `CampaignSetupDrawer` (libro) / null — `NanolithCampaignCTA` "Avvia libro game"; condizione: `isLibroGame===true` (non-libro → null)
-- **`/library/[gameId]/agent`**
-  - `/library/[gameId]/agent` → `/library/{gameId}?tab=aiChat` — `redirect()` server-side (307); condizione: incondizionato
+  - `/library/[gameId]` → drawer `CampaignSetupDrawer` — `NanolithCampaignCTA` "Avvia libro game" in `LibroGameDetailView`; condizione: `isLibroGame===true`
+- **`/library/[gameId]/agent`** (#5315: la chat del gioco a tutta pagina)
+  - `/library/[gameId]/agent` → `/library/{gameId}` — "Torna a {titolo}" `<Link>`; condizione: gioco del catalogo in libreria
+  - `/library/[gameId]/agent` → `/library/{gameId}/kb` — "Carica il PDF ›"; condizione: regole da caricare
+  - `/library/[gameId]/agent` → `/library/{gameId}` — "Vai alla pagina del gioco ›"; condizione: regole bloccate (possesso da dichiarare)
+  - `/library/[gameId]/agent` → `/games/{gameId}`, `/library/private/{gameId}` — `router.replace`; condizione: come la pagina del gioco
+  - `/library/[gameId]/agent` → `/library/{gameId}` — `router.replace`; condizione: librogame
 - **`/library/[gameId]/kb`**
   - `/library/[gameId]/kb` → link upgrade Pro (`RaptorPanel upgradeLink`) — `upgradeCta/upgradeLink`; condizione: `tier='free'` (href interno al presentational)
   - `/library/[gameId]/kb` → no-op (`handleUpload` placeholder MVP) — Upload CTA `onUpload`; condizione: wireup deferito
@@ -1175,7 +1178,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **`/library/[gameId]/play/[campaignId]/translate`**
   - _Nessuna nav out esplicita_ — `TranslateViewer`/`ManualInputView` gestiscono internamente
 - **`/library/[gameId]/toolbox`**
-  - `/library/[gameId]/toolbox` → `/library/{gameId}?tab=toolbox` — `redirect()` server-side (307); condizione: incondizionato
+  - `/library/[gameId]/toolbox` → `/library/{gameId}` — `redirect()` server-side (307); condizione: incondizionato
 - **`/library/[gameId]/toolkit`**
   - `/library/[gameId]/toolkit` → `/library/{gameId}/toolkit/{sessionId}` — "Start Session" → `handleStartSession` (createSession+addPlayer loop+startSession); condizione: `validParticipants` OK min/max
   - `/library/[gameId]/toolkit` → `/library` — fetch game fallito (catch) → toast; condizione: gioco non trovato
@@ -1222,18 +1225,11 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **SORT chip** — stub non-interattivo: `SORT_KEY_STUB='recent'`; wiring rinviato (#1585-followup) — `apps/web/src/app/(authenticated)/library/_components/LibraryHub.tsx`
 
 ##### `/library/[gameId]`
-- **useStateOverride `?state=default|loading|error|not-found`** — attivo solo in build visual-test; in produzione null → fetch reale (`useLibraryGameDetail`) — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **GameTableSkeleton** — reso se `stateOverride==='loading' || (null && isLoading)` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **error-state (Alert destructive + Riprova + Torna alla Libreria)** — reso se `stateOverride==='error' || (null && error)` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **not-found-state (Alert neutro + Torna alla Libreria)** — reso se `stateOverride==='not-found' || (null && !effectiveDetail)` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **LibroGameDetailView vs layout legacy** — `renderLibroView = isLibroGame(effectiveDetail.gameTitle)` → `LibroGameDetailView` (forza `data-theme='light'`); altrimenti wrapper con `NanolithCampaignCTA` + `GameDetailMobile` (`lg:hidden`) + `GameDetailDesktop` (`hidden lg:block`) — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **GameDetailDesktop hero variant** — `isNotInLibrary = !game` → `GameHero variant='community'` ("Gioco non in libreria"); altrimenti `variant='own'` + `EditCoverOverlay` (`hasCustomCover` da `customCoverR2Key`) — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **GameDetailDesktop heroMetadata** — ogni entry (designer[0]/anno/durata/players/complessità/rating★) aggiunta solo se campo BE presente; complexity assente per giochi privati; rating per ultimo — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **ConnectionBar (`buildGameConnectionPips`)** — pip agent/kb/chat/session da `agentCount`/`hasCustomPdf||hasRagAccess`/`chatThreadCount`/`timesPlayed`; `onPipClick=handlePipClick` (empty→create push, count>=1→openDeckStack cascade) — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **SessionContributorsStrip** — non renderizza nulla se `contributors` vuoto (`useGameSessionContributors`, endpoint pubblico, enabled su gameId) — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **GameTabsPanel 5 tab (info/aiChat/toolbox/houseRules/partite)** — solo tab attivo montato; `isPrivateGame`+`isNotInLibrary` passati ai tab; underline animato (offsetLeft/Width + ResizeObserver); keyboard ArrowLeft/Right/Home/End; sync `activeTab` su `initialTab` (URL) — `apps/web/src/components/game-detail/GameTabsPanel.tsx`
-- **GameInfoTab** — `isNotInLibrary→empty "aggiungi"`; `isLoading→"Caricamento"`; `isError||!game→destructive`; else Card1 Descrizione (se description) + Card2 Informazioni (dl, righe condizionali per-campo) + Card3 House Rules CTA (sempre) — `apps/web/src/components/game-detail/tabs/GameInfoTab.tsx`
-- **GameAiChatTab** — `isNotInLibrary→empty`; `indexedCount===0 && processingCount===0→empty "carica PDF"`; altrimenti `GameChatTab` inline — `apps/web/src/components/game-detail/tabs/GameAiChatTab.tsx`
+- **`libraryGameRoute`** (#5315) — dal dettaglio di `useLibraryGameDetail` (campo `source`): `library` → `GamePage`; `catalog` (la libreria ha risposto 404) → `/games/[id]`; `private` → `/library/private/[id]`; `null` → not-found; `catalog-unverified` (lettura della libreria fallita per un altro motivo) → error. Mandare altrove o dire not-found si decide solo su una risposta letta con la pagina montata (`isFetchedAfterMount`): con una risposta in cache rilegge prima (`verify`) — `apps/web/src/app/(authenticated)/library/[gameId]/_lib/library-game-route.ts`, `_lib/use-library-game-route.ts`
+- **GamePageSkeleton** — reso durante la prima lettura, la rilettura e il reindirizzamento; anche in `loading.tsx` — `apps/web/src/components/features/game-page/GamePageSkeleton.tsx`
+- **error-state (Alert destructive + Riprova + Torna alla libreria)** — reso se la lettura fallisce o non dice se il gioco è in libreria; anche in `error.tsx` — `apps/web/src/app/(authenticated)/library/[gameId]/_components/LibraryGameStates.tsx`
+- **not-found-state (Alert neutro + Torna alla libreria)** — reso se nessuna lettura trova il gioco — `apps/web/src/app/(authenticated)/library/[gameId]/_components/LibraryGameStates.tsx`
+- **LibroGameDetailView vs GamePage** — `isLibroGame(gameTitle)` → `LibroGameDetailView` (forza `data-theme='light'`), da dovunque venga il dettaglio; altrimenti `GamePage` con `gamePageModelFromLibrary` e `sheetOpenOnMount` da `?play=1` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
 - **LibroGameDetailView pip bar + nano-mark** — ogni Pip vuoto (`count===0`) tratteggiato/opaco; nano-mark "In collezione" + " · BGG #id" solo se `bggId!=null`; publisher solo se presente; KB badge title/subtitle da `kbStatus`/`hasRagAccess` — `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx`
 
 ##### `/library/[gameId]/kb`
@@ -1330,15 +1326,12 @@ _Route-group: `(authenticated)` · 16 pagine_
 | CatalogSearchStep | `apps/web/src/app/(authenticated)/library/CatalogSearchStep.tsx` | Ricerca catalogo interno (useSharedGames), 1-click add-to-library, blocked-alert→onNavigateToGame |
 | RecentActivityRail | `apps/web/src/components/features/library/RecentActivityRail.tsx` | Rail attività (useActivityFeed 20), item non cliccabili |
 | GamesResultsGrid / GamesFiltersInline / GamesEmptyState | `apps/web/src/components/features/games` | Sotto-vista tab games (GamesResultsGrid linka a `/games/{id}`, ESCE dal cluster) |
-| LibraryGameDetailPage | `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx` | Dispatcher stato + libro vs legacy + mobile/desktop; parse `?tab` via isGameTabId; fetch GameBooks (SI-6) |
+| LibraryGameDetailPage | `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx` | Dispatcher (`useLibraryGameRoute`): `GamePage` · libro · reindirizzamenti · stati; `?play=1`; fetch GameBooks (SI-6) |
 | LibraryGameDetailLayout / LibraryGameHeader | `apps/web/src/app/(authenticated)/library/[gameId]/layout.tsx` | Risolve `document.title` 3-stato via useLibraryGameDetail; nessun chrome MiniNav |
-| GameDetailDesktop | `apps/web/src/components/game-detail/GameDetailDesktop.tsx` | Hero full-width + ConnectionBar + SessionContributorsStrip + GameTabsPanel + CustomCoverDialog |
-| GameTabsPanel + tabs (Info/AiChat/Toolbox/HouseRules/Partite) | `apps/web/src/components/game-detail/tabs/` | 5 tab con FSM/empty/loading proprie |
+| GamePage + GamePageSections | `apps/web/src/components/features/game-page/` | La pagina del gioco (#5315): `GameBand`, poi le sezioni; una colonna su telefono, due da `lg` |
 | LibroGameDetailView | `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx` | Vista libro-game (hero warm + 4 tab info/chat/toolbox/toolkit) |
-| GameDetailMobile | `apps/web/src/app/(authenticated)/library/[gameId]/game-detail-mobile.tsx` | Layout mobile (`<lg`) |
-| useConnectionBarNav | `apps/web/src/hooks/useConnectionBarNav.ts` | pip empty→create; pip count>=1→openDeckStack cascade |
-| AgentLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | Redirect 307 → tab AI Chat (S4) |
-| ToolboxLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolbox/page.tsx` | Redirect 307 → tab Toolbox (S4) |
+| LibraryGameChatPage | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | La chat del gioco a tutta pagina (`GameChatTab`), dietro lo stato delle regole (#5315) |
+| ToolboxLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolbox/page.tsx` | Redirect 307 → `/library/[gameId]` (#5315) |
 | KbHubContent | `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx` | Orchestratore KB user-side (status/pdfs/reindex/raptor/delete) |
 | HubDefault / EmptyState / RaptorPanel / ReindexModal / DeleteDialog / ActionsMenu | `apps/web/src/components/features/kb-hub` | Presentational KB hub |
 | ResumePageContent + GamebookResumeShell | `apps/web/src/app/(authenticated)/library/[gameId]/play/_content.tsx` + `_components/GamebookResumeShell.tsx` | Resume picker 4-stati + rename/delete campagne |
@@ -1389,10 +1382,13 @@ flowchart LR
   LIB -->|"card browse / AddGameDrawer manual|catalog"| DET
   LIB -->|"tab=games entry"| GAMES
   DET -->|"back / error / close libro"| LIB
-  DET -->|"tab Toolbox (redirect 307)"| TBOX
+  DET -->|"libro: tab Toolbox (redirect 307)"| TBOX
   DET -->|"tab Toolkit"| TKIT
-  AGT -->|"redirect 307 ?tab=aiChat"| DET
-  TBOX -->|"redirect 307 ?tab=toolbox"| DET
+  DET -->|"?tab=aiChat (replace)"| AGT
+  AGT -->|"Torna a … / librogame"| DET
+  TBOX -->|"redirect 307"| DET
+  DET -->|"non in libreria (replace)"| GAMES
+  DET -->|"gioco privato (replace)"| PDET
   PLAY -->|"riprendi (1 non-stale)"| CAMP
   CAMP -->|"chiusura terminale"| LIB
   ENC -->|"onResolve"| CAMP

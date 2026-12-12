@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  buildGameConnectionPips,
   buildPlayerConnectionPips,
   buildSessionConnectionPips,
   buildAgentConnectionPips,
@@ -14,14 +13,6 @@ import {
 
 // Locks each builder's slot order (entityType sequence) against silent drift (#2860).
 describe('connection-bar build*ConnectionPips slot order', () => {
-  it('game -> kb, chat, session', () => {
-    const pips = buildGameConnectionPips({
-      kbCount: 3,
-      chatCount: 5,
-      sessionCount: 2,
-    });
-    expect(pips.map(p => p.entityType)).toEqual(['kb', 'chat', 'session']);
-  });
   it('player -> session, game', () => {
     const pips = buildPlayerConnectionPips({ sessionCount: 4, favoriteGameCount: 2 });
     expect(pips.map(p => p.entityType)).toEqual(['session', 'game']);
@@ -60,11 +51,7 @@ describe('connection-bar build*ConnectionPips slot order', () => {
     expect(pips.map(p => p.entityType)).toEqual(['toolkit']);
   });
   it('sets isEmpty when count is 0', () => {
-    const pips = buildGameConnectionPips({
-      kbCount: 2,
-      chatCount: 0,
-      sessionCount: 1,
-    });
+    const pips = buildAgentConnectionPips({ gameCount: 2, kbCount: 0, chatCount: 1 });
     expect(pips.map(p => p.isEmpty)).toEqual([false, true, false]);
   });
 });

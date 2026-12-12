@@ -122,25 +122,27 @@ export async function mockNoDocuments(page: Page, gameId: string): Promise<void>
 }
 
 /**
- * Mock getGameDocuments with at least one indexed document.
+ * Mock the rules of the game as ready, with at least one indexed document.
  *
- * Required for game-night specs that need ChatInputBar to mount: GameAiChatTab
- * gates rendering of GameChatTabV2 on `kbDocs.some(d => d.status === 'indexed' || 'processing')`.
- * If kbDocs is empty (real backend with no PDFs uploaded for the seed game),
- * the tab renders the "Carica un PDF" placeholder and message-input never appears,
- * causing waitForSelector to time out (#960 Cat B real root cause).
+ * Required for game-night specs that need ChatInputBar to mount. The chat page
+ * of a game (`/library/{id}/agent`, #5315) opens the chat only when the rules
+ * status (`GET /api/v1/knowledge-base/{gameId}/status`) says the rules are
+ * ready; with the real backend and no PDF uploaded for the seed game it shows
+ * "Per fare domande servono le regole" and message-input never appears,
+ * causing waitForSelector to time out (#960 Cat B real root cause, when the
+ * gate was the documents list of the retired chat tab).
  *
- * The doc shape mirrors what /api/v1/knowledge-base/{gameId}/documents returns
- * in production. Only `id` and `status` are consumed by GameAiChatTab; other
- * fields are present for type safety against PdfDocumentResponseSchema.
+ * The documents list is mocked too: the citation viewer reads it to decide
+ * whether the user can open the PDF. The doc shape mirrors what
+ * /api/v1/knowledge-base/{gameId}/documents returns in production; fields are
+ * present for type safety against PdfDocumentResponseSchema.
  */
 export async function mockHasIndexedDocument(page: Page, gameId: string): Promise<void> {
   // Schema reference: apps/web/src/lib/api/schemas/game-documents.schemas.ts
   // GameDocumentSchema requires: id (uuid), title, status (indexed|processing|failed),
   // pageCount (int >=0), createdAt (datetime with offset), category (Rulebook|...),
-  // versionLabel (string|null). Mismatch causes httpClient zod parse to throw,
-  // useQuery returns empty array, GameAiChatTab shows the "Carica un PDF"
-  // placeholder, and ChatInputBar never mounts (#960 Cat B real residual).
+  // versionLabel (string|null). Mismatch causes httpClient zod parse to throw
+  // (#960 Cat B real residual).
   const doc = {
     id: '00000000-0000-4000-8000-000000053edd',
     title: 'Smoke Fixture Rulebook',
@@ -150,6 +152,21 @@ export async function mockHasIndexedDocument(page: Page, gameId: string): Promis
     category: 'Rulebook',
     versionLabel: null,
   };
+
+  await page.route(`**/api/v1/knowledge-base/${gameId}/status`, async (route: Route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        status: 'Completed',
+        progress: 100,
+        totalChunks: 1,
+        processedChunks: 1,
+        indexedDocumentCount: 1,
+        readinessErrorCode: null,
+      }),
+    });
+  });
 
   // #1004 debug instrumentation: log when mock fires + when un-mocked
   // /documents request slips through. CI artifact will surface this in

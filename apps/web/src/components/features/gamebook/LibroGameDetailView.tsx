@@ -4,7 +4,7 @@
 /**
  * LibroGameDetailView — full storyboard-compliant detail page for libro games.
  *
- * Replaces the legacy `GameDetailDesktop` shell on /library/[gameId] when the
+ * Replaces the legacy tabbed desktop shell on /library/[gameId] when the
  * game qualifies as a libro game. Renders 1:1 the layout from
  * admin-mockups/design_files/nanolith-runthrough-game-detail.html (state-01).
  *

@@ -1,6 +1,8 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
@@ -81,12 +83,29 @@ internal sealed class RagAccessService : IRagAccessService
         if (!canAccess)
             return [];
 
-        // Return VectorDocument IDs where the game matches and indexing is completed.
-        // VectorDocuments can reference games via GameId (user PDF) or SharedGameId (admin KB card).
+        // #5288: the cards are the vector_documents of the PDFs the answers read for this user on this game. The
+        // callers act on the count: declare-ownership returns it (the chat resends the denied question, or says there
+        // is no manual), and the toolkit generation answers 409 on an empty list and otherwise pays five searches and
+        // an LLM call that read the requester's PDFs. Before, any `completed` vector_document whose SharedGameId or
+        // GameId matched was a card: other users' private uploads, empty indexes, PDFs taken out of the search, and
+        // the PDFs of a private game linked to this catalog game.
+        //
+        // - Visibility (#5281, ADR-101): public, or the user's own upload. The role opened the access check above;
+        //   it does not widen the PDFs — no admin override, the same rule the searches apply.
+        // - Game: a catalog game's own PDFs, or a private game's. A PDF of a private game is indexed under its
+        //   PrivateGameId even when it also names the catalog game (#4244), so it answers on the private game only.
+        // - Index: searchable (KbIndex: completed, at least one chunk, active for RAG). Not the PDF's state: a queued
+        //   reindex leaves the old index searchable.
+        var indexedPdfIds = KbIndex.IndexedPdfIds(_dbContext);
+        var answeredPdfIds = _dbContext.PdfDocuments
+            .Where(PdfVisibility.VisibleTo(PdfViewer.Of(userId)))
+            .Where(p => (p.SharedGameId == gameId && p.PrivateGameId == null) || p.PrivateGameId == gameId)
+            .Where(p => indexedPdfIds.Contains(p.Id))
+            .Select(p => p.Id);
+
         return await _dbContext.VectorDocuments
             .AsNoTracking()
-            .Where(vd => (vd.SharedGameId == gameId || vd.GameId == gameId)
-                         && vd.IndexingStatus == "completed")
+            .Where(vd => answeredPdfIds.Contains(vd.PdfDocumentId))
             .Select(vd => vd.Id)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

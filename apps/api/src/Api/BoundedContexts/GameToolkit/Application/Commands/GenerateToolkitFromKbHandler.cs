@@ -131,8 +131,10 @@ internal class GenerateToolkitFromKbHandler
         // NON vanno passati alla ricerca come filtro per documento: quello è una lista di id di
         // PDF. Finivano lì, in quinta posizione, e il braccio lessicale li confrontava con
         // `PdfDocumentId` senza trovare nulla: il toolkit nasceva dal solo braccio vettoriale.
-        // La ricerca è già limitata al gioco, e le schede accessibili sono tutti i documenti
-        // indicizzati di quel gioco: nessun filtro in più dà lo stesso insieme, su entrambi i bracci.
+        // La ricerca è già limitata al gioco, e le schede accessibili sono i documenti di quel gioco
+        // con un indice cercabile che il richiedente può leggere (#5288: `UserRole.Admin` apre solo
+        // il controllo d'accesso, non i PDF), cioè quelli che legge la ricerca con
+        // `PdfViewer.User(command.UserId)`: nessun filtro in più dà lo stesso insieme, su entrambi i bracci.
         var accessibleCardIds = await _ragAccessService
             .GetAccessibleKbCardsAsync(command.UserId, command.GameId, UserRole.Admin, cancellationToken)
             .ConfigureAwait(false);

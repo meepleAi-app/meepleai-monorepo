@@ -120,6 +120,22 @@ internal class PdfDocumentRepository : RepositoryBase, IPdfDocumentRepository
         return entities.Select(MapToDomain).ToList();
     }
 
+    public async Task<IReadOnlySet<Guid>> FindIdsWithSearchableIndexAsync(
+        IEnumerable<Guid> pdfIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pdfIds);
+        var idList = pdfIds.ToList();
+        if (idList.Count == 0)
+            return new HashSet<Guid>();
+
+        var indexed = await KbIndex.IndexedPdfIds(DbContext)
+            .Where(id => idList.Contains(id))
+            .Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return indexed.ToHashSet();
+    }
+
     public async Task<IReadOnlyList<PdfDocument>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
     {
         var idList = ids.ToList();

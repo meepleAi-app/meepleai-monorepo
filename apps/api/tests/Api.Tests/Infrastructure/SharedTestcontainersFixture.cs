@@ -936,8 +936,8 @@ public sealed class SharedTestcontainersFixture : IAsyncLifetime
     //
     // These helpers create the data graph required by T1-T10 integration tests.
     // Semantics (more important than exact field names):
-    //   - "Indexed KB ready" = PdfDocument in PdfProcessingState.Ready terminal state
-    //                         AND a VectorDocumentEntity row exists with IndexingStatus="completed".
+    //   - "Indexed KB ready" = a VectorDocumentEntity row with IndexingStatus="completed" and ChunkCount > 0
+    //                         on a PDF active for RAG (KbIndex, #5288); the seed also puts the PDF in Ready.
     //   - "No KB"             = PdfDocument in non-Ready state (Extracting) and zero VectorDocuments.
     //   - "Library game"      = UserLibraryEntry linking the user to the SharedGame.
     //

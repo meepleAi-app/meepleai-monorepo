@@ -141,6 +141,87 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
         result.FailedPdfCount.Should().Be(0);
     }
 
+    // --- #5288: ready means the search can read an index, whatever the PDF's state -------------------------------
+
+    [Fact]
+    public async Task Handle_AQueuedReindex_PdfBackToPending_WithItsIndexStillThere_IsReady()
+    {
+        // The case of #5288: the session refused to start (422 kb_not_ready) while the answers read the old index.
+        var gameId = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        await SetPdfStateAsync(gameId, "Pending");
+
+        var result = await new GetKbReadinessQueryHandler(_dbContext!).Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
+
+        result.IsReady.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Handle_AFailedReindex_WithItsIndexStillThere_IsReady_AndNotCountedAsFailed()
+    {
+        var gameId = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        await SetPdfStateAsync(gameId, "Failed");
+
+        var result = await new GetKbReadinessQueryHandler(_dbContext!).Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
+
+        result.IsReady.Should().BeTrue();
+        result.FailedPdfCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Handle_ACompletedIndexWithNoChunk_IsNotReady()
+    {
+        // A session started on it had nothing to read.
+        var gameId = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        await _dbContext!.VectorDocuments
+            .Where(v => v.SharedGameId == gameId || v.GameId == gameId)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.ChunkCount, 0), TestCancellationToken);
+
+        var result = await new GetKbReadinessQueryHandler(_dbContext!).Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
+
+        result.IsReady.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_TheOnlyPdfTakenOutOfTheSearch_IsNotReady()
+    {
+        // #5289: the search does not read it.
+        var gameId = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        await _dbContext!.PdfDocuments
+            .Where(p => p.SharedGameId == gameId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActiveForRag, false), TestCancellationToken);
+
+        var result = await new GetKbReadinessQueryHandler(_dbContext!).Handle(new GetKbReadinessQuery(gameId, AUser), TestCancellationToken);
+
+        result.IsReady.Should().BeFalse();
+        result.State.Should().Be("None", "a PDF taken out of the search is not part of the KB, not even as «VectorPending»");
+    }
+
+    [Fact]
+    public async Task TheRepository_FindsTheSearchablyIndexedPdfs_OnPostgres()
+    {
+        // #5288: what the answer paths ask before refusing a question (GameDocuments.ReadinessOfAsync).
+        var indexedGame = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
+        var emptyIndexGame = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 0);
+        var pdfIds = await _dbContext!.PdfDocuments
+            .Where(p => p.SharedGameId == indexedGame || p.SharedGameId == emptyIndexGame)
+            .Select(p => new { p.Id, p.SharedGameId })
+            .ToListAsync(TestCancellationToken);
+        var repository = new Api.BoundedContexts.DocumentProcessing.Infrastructure.Persistence.PdfDocumentRepository(
+            _dbContext!, Moq.Mock.Of<Api.SharedKernel.Application.Services.IDomainEventCollector>());
+
+        var found = await repository.FindIdsWithSearchableIndexAsync(pdfIds.Select(p => p.Id), TestCancellationToken);
+
+        found.Should().BeEquivalentTo(pdfIds.Where(p => p.SharedGameId == indexedGame).Select(p => p.Id));
+    }
+
+    private async Task SetPdfStateAsync(Guid gameId, string state)
+    {
+        await _dbContext!.PdfDocuments
+            .Where(p => p.SharedGameId == gameId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.ProcessingState, state), TestCancellationToken);
+        _dbContext.ChangeTracker.Clear();
+    }
+
     [Fact]
     public async Task Handle_MixedReadyAndFailedPdfs_ReturnsPartiallyReadyWithWarning()
     {

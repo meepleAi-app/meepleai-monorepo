@@ -57,9 +57,10 @@ public sealed class GameManagementE2ETests : E2ETestBase
         // aggiunta dopo la scrittura di questi test, e senza di essa nessun test del ciclo di
         // vita della sessione puo' passare.
         //
-        // «Pronta» significa, secondo GetKbReadinessQueryHandler: almeno un PdfDocument del
-        // gioco in stato "Ready" E un VectorDocument su quel PDF con IndexingStatus
-        // "completed". Servono entrambi: con il solo PDF lo stato resta non-ready.
+        // «Pronta» significa, secondo GetKbReadinessQueryHandler (#5288): almeno un PdfDocument
+        // del gioco, visibile a chi chiede e attivo per il RAG, con un VectorDocument
+        // "completed" che ha almeno un chunk. Lo stato del PDF non conta; il seed lo mette
+        // comunque in "Ready".
         var kbOwner = new UserEntity
         {
             Id = Guid.NewGuid(),

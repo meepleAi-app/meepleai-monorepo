@@ -2,6 +2,7 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 
@@ -43,6 +44,30 @@ internal static class GameDocuments
         }
 
         return await pdfDocuments.FindByPrivateGameIdAsync(gameId, cancellationToken).ConfigureAwait(false) ?? [];
+    }
+
+    /// <summary>
+    /// #5288: the readiness of <paramref name="documents"/> for <paramref name="viewer"/>, knowing which of them the
+    /// search can already read. A PDF with a searchable index does not block a question, nor make the game look failed:
+    /// a queued reindex no longer stops the answers while the index they read is there.
+    /// </summary>
+    public static async Task<DocumentReadiness> ReadinessOfAsync(
+        this IPdfDocumentRepository pdfDocuments,
+        IReadOnlyCollection<PdfDocument>? documents,
+        PdfViewer viewer,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(pdfDocuments);
+
+        if (documents is null or { Count: 0 })
+        {
+            return DocumentReadiness.Of(documents, viewer);
+        }
+
+        var indexed = await pdfDocuments
+            .FindIdsWithSearchableIndexAsync(documents.Select(d => d.Id), cancellationToken)
+            .ConfigureAwait(false);
+        return DocumentReadiness.Of(documents, viewer, indexed);
     }
 
     /// <summary>The vector documents of the game, shared or private.</summary>

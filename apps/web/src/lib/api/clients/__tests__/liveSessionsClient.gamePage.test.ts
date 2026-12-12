@@ -7,7 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NotFoundError } from '../../core/errors';
+import { resetAllCircuits } from '../../core/circuitBreaker';
+import { NotFoundError, SchemaValidationError } from '../../core/errors';
 import { HttpClient } from '../../core/httpClient';
 import { globalRequestCache } from '../../core/requestCache';
 import { createLiveSessionsClient } from '../liveSessionsClient';
@@ -47,6 +48,9 @@ function readUrl(fetchImpl: ReturnType<typeof clientAnswering>['fetchImpl']): st
 beforeEach(() => {
   // A GET answered less than 100 ms ago is served again from the dedup cache: each test reads its own answer.
   globalRequestCache.clear();
+  // Every refused summary is a failure on the same path: five of them open its circuit, and the next test is denied
+  // before any fetch.
+  resetAllCircuits();
 });
 
 afterEach(() => {
@@ -178,7 +182,9 @@ describe('getGamePlaySummary (#5315)', () => {
       })
     );
 
-    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toThrow();
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toBeInstanceOf(
+      SchemaValidationError
+    );
   });
 
   it('refuses a player of a completed game without the winner flag', async () => {
@@ -194,7 +200,59 @@ describe('getGamePlaySummary (#5315)', () => {
       })
     );
 
-    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toThrow();
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toBeInstanceOf(
+      SchemaValidationError
+    );
+  });
+
+  it('refuses a game in progress with a negative count of players', async () => {
+    const { client } = clientAnswering(() =>
+      json(200, {
+        active: { id: SESSION_ID, status: 'InProgress', startedAt: null, playerCount: -1 },
+        lastCompleted: null,
+      })
+    );
+
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toBeInstanceOf(
+      SchemaValidationError
+    );
+  });
+
+  it('refuses a player without the userId key: a guest is null, not absent', async () => {
+    // The server writes `userId: null` for a guest. A missing key would make every player a guest, and the page
+    // would never say «Tu».
+    const { client } = clientAnswering(() =>
+      json(200, {
+        active: null,
+        lastCompleted: {
+          id: '66666666-6666-4666-8666-666666666666',
+          completedAt: '2026-12-02T21:55:00Z',
+          durationMinutes: 40,
+          players: [{ displayName: 'Giulia', isWinner: false }],
+        },
+      })
+    );
+
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toBeInstanceOf(
+      SchemaValidationError
+    );
+  });
+
+  it('refuses a completed game without its players', async () => {
+    const { client } = clientAnswering(() =>
+      json(200, {
+        active: null,
+        lastCompleted: {
+          id: '66666666-6666-4666-8666-666666666666',
+          completedAt: '2026-12-02T21:55:00Z',
+          durationMinutes: 40,
+        },
+      })
+    );
+
+    await expect(client.getGamePlaySummary({ gameId: CATALOG_GAME_ID })).rejects.toBeInstanceOf(
+      SchemaValidationError
+    );
   });
 
   it('a 401 (the client answers null) is a game never played, not a crash', async () => {

@@ -2,8 +2,13 @@
  * #5315 — un messaggio di chat cancellato.
  *
  * Il backend tiene il messaggio cancellato nel thread, con il suo testo, e lo dice con `isDeleted`
- * (`ChatMessageDto.IsDeleted`). Lo schema non lo leggeva, e il parsing lo toglieva: «Le tue domande»
- * della pagina del gioco avrebbe mostrato una domanda cancellata.
+ * (`ChatMessageDto.IsDeleted`). Lo schema non lo leggeva: il campo dà il tipo a `ChatThreadMessageDto`
+ * e tiene il flag nelle letture che passano dallo schema (`getThreadById`, `addMessage`…), dove il
+ * parsing lo toglieva.
+ *
+ * Non è ciò che protegge «Le tue domande» della pagina del gioco: `getThreadsByGame` non valida la
+ * risposta, quindi `toGameQuestions` legge il JSON del server così com'è, e il suo filtro sui messaggi
+ * cancellati è provato in `hooks/queries/__tests__/useGameQuestions.test.tsx`.
  */
 
 import { describe, expect, it } from 'vitest';

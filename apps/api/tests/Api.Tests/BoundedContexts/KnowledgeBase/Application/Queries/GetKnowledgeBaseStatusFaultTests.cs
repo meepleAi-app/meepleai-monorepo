@@ -81,7 +81,9 @@ public sealed class GetKnowledgeBaseStatusFaultTests : IDisposable
             new GetKnowledgeBaseStatusQuery(_game, _me, "User", IsPrivateGame: false), new CancellationToken(canceled: true));
 
         await act.Should().ThrowAsync<OperationCanceledException>();
-        VerifyErrorsLogged(Times.Never()); // a client that went away is not a fault of the server
+        // Not logged by the handler. The global middleware, which has no case for a cancellation, still answers and logs
+        // it as on every other route: that is outside this handler.
+        VerifyErrorsLogged(Times.Never());
     }
 
     [Fact]

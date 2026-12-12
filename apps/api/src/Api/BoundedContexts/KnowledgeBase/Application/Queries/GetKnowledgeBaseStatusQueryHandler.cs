@@ -191,7 +191,8 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
         }
         // #5315: a fault is not a denial. It used to return null here, which the routes answer 404 like a denial, and the
         // game page reads that 404 as «declare that you own the game». It is logged here with the game and leaves: the
-        // global middleware answers 500. A cancelled request stays a cancellation, and is not logged as an error.
+        // global middleware answers 500. A cancelled request leaves untouched and is not logged here; the global
+        // middleware has no case for a cancellation, and answers and logs it as it does on every other route.
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Error retrieving knowledge base status for game {GameId}", query.GameId);

@@ -320,7 +320,7 @@ internal static class LiveSessionEndpoints
             .Produces(422)  // FluentValidation: neither gameId nor privateGameId, or both
             .WithTags("LiveSessions")
             .WithSummary("Get the caller's unfinished and last completed game on a game")
-            .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi») and the last completed one (date, duration, player names in seat order, winner if any) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts the sessions the caller created or sits in with their account. Issue #5315.");
+            .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi», with playerCount: the seated players, without spectators or removed players) and the last completed one (date, duration, and players in seat order, without spectators or removed players, each with userId — null for a guest — and isWinner, true only for the sole player in first place) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts the sessions the caller created or sits in with their account. Issue #5315.");
 
         group.MapGet("/live-sessions/recent-companions", HandleGetRecentCompanions)
             .RequireAuthenticatedUser()

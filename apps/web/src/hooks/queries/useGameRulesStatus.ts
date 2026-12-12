@@ -11,8 +11,8 @@
  * ogni due secondi finché la pagina resta aperta.
  *
  * Il 404 è `locked`: il server lo dà solo a chi non può leggere le regole (possesso non dichiarato, RAG regola 3). Un
- * guasto del server su questa lettura è un 500 (`GetKnowledgeBaseStatusQueryHandler` non lo cattura più, #5315): si
- * ritenta una volta, poi è `isError`, mai `locked`.
+ * guasto del server su questa lettura è un 500 (`GetKnowledgeBaseStatusQueryHandler` lo registra e lo rilancia, non lo
+ * trasforma più in null, #5315): si ritenta una volta, poi è `isError`, mai `locked`.
  */
 
 import { useCallback } from 'react';

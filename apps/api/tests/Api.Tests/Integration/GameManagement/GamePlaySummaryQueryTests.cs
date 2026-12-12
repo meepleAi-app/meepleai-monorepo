@@ -83,6 +83,8 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             [
                 new Seat(friendId, "Giulia", Rank: 2, Role: PlayerRole.Host),
                 new Seat(callerId, "Aaron", Rank: 1),
+                // Tolto dalla partita col primo posto che aveva: non gioca più, e la vittoria resta ad Aaron.
+                new Seat(null, "Tolto", Rank: 1, IsActive: false),
                 new Seat(null, "Luca", Rank: 3),
                 new Seat(null, "Spettatore", Role: PlayerRole.Spectator),
             ],
@@ -127,7 +129,8 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
                 new PlayerBody(null, "Luca", IsWinner: false),
             ],
             "i giocatori vengono in ordine di posto, con l'account se ce l'hanno (la pagina dice «Tu» per id, non per"
-            + " nome); chi guardava non giocava; ha vinto il solo giocatore al primo posto");
+            + " nome); chi guardava non giocava e chi è stato tolto non c'è più; ha vinto il solo giocatore al primo"
+            + " posto fra quelli rimasti");
     }
 
     [Fact(DisplayName = "Partita in corso: la più recente fra quelle del chiamante, non quelle degli altri (#5315)")]

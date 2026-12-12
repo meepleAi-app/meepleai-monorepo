@@ -834,7 +834,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             ? await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false)
             : await _pdfDocumentRepository.GetByIdsAsync(pdfDocumentIds, ct).ConfigureAwait(false);
 
-        return DocumentReadiness.Of(documents, viewer);
+        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
     }
 
     /// <summary>

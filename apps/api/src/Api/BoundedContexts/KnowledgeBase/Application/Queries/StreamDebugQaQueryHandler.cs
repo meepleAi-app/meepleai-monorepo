@@ -514,7 +514,7 @@ internal class StreamDebugQaQueryHandler : IStreamingQueryHandler<StreamDebugQaQ
             documents = await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
         }
 
-        return DocumentReadiness.Of(documents, viewer);
+        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
     }
 
     private RagStreamingEvent CreateEvent(StreamingEventType type, object? data)

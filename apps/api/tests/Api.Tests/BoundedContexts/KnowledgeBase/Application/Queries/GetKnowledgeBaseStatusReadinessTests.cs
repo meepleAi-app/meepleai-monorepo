@@ -79,6 +79,18 @@ public sealed class GetKnowledgeBaseStatusReadinessTests : IDisposable
     }
 
     [Fact]
+    public async Task AQueuedReindex_WithItsIndexStillThere_DoesNotKeepMeWaiting()
+    {
+        // #5288: the PDF is back to Pending, its completed index still answers.
+        await AddPdfAsync(_someoneElse, isPublic: true, "Pending", index: ("completed", 4), minutesAgo: 1);
+
+        var status = await StatusAsync();
+
+        status!.ReadinessErrorCode.Should().BeNull();
+        status.IndexedDocumentCount.Should().Be(1);
+    }
+
+    [Fact]
     public async Task EveryPdfIReadFailed_IsDocumentsFailed()
     {
         await AddPdfAsync(_someoneElse, isPublic: true, "Failed", index: null, minutesAgo: 10);

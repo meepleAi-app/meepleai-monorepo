@@ -2,7 +2,8 @@ namespace Api.BoundedContexts.GameManagement.Application.DTOs;
 
 /// <summary>
 /// A game in the user's library that has at least one KB-linked rulebook (EntityLink Game→KbCard).
-/// Used by the chat selection screen to show which games are ready for AI chat.
+/// Used by the chat selection screen to show which games are ready for AI chat. <c>OverallKbStatus</c> is "ready" when
+/// any rulebook is ready, else "processing" when any is pending or processing, else "failed".
 /// </summary>
 internal sealed record GameWithKbDto(
     Guid GameId,
@@ -12,7 +13,10 @@ internal sealed record GameWithKbDto(
     IReadOnlyList<RulebookDto> Rulebooks);
 
 /// <summary>
-/// A single PDF rulebook linked to a game via EntityLink, with its KB processing status.
+/// A single PDF rulebook linked to a game via EntityLink, with its KB status. #5288: <c>KbStatus</c> is "ready" when the
+/// PDF's index is searchable, whatever its processing state; otherwise "pending", "processing" (a Ready PDF still
+/// waiting for its index included), "failed" or "unknown", from the state. <c>IndexedAt</c> is when the PDF was
+/// processed, for a ready rulebook only.
 /// </summary>
 internal sealed record RulebookDto(
     Guid PdfDocumentId,

@@ -32,6 +32,10 @@ import {
   type LiveSessionRoundScoreDto,
   type SessionToolsDto,
   type TurnPhasesDto,
+  GamePlaySummaryDtoSchema,
+  RecentCompanionDtoSchema,
+  type GamePlaySummaryDto,
+  type RecentCompanionDto,
   type CreateLiveSessionRequest,
   type AddPlayerRequest,
   type UpdateTurnOrderRequest,
@@ -76,6 +80,9 @@ export interface SetupChecklistData {
 }
 
 const BASE = '/api/v1/live-sessions';
+
+/** #5315: the game of a summary, a catalog game or the caller's private game, exactly one of the two. */
+export type GamePlaySummaryParams = { gameId: string } | { privateGameId: string };
 const GAME_NIGHT_BASE = '/api/v1/game-night';
 
 export interface LiveSessionsClient {
@@ -105,9 +112,21 @@ export interface LiveSessionsClient {
   /** Get session tools (toolkit) */
   getTools(sessionId: string): Promise<SessionToolsDto>;
 
+  /**
+   * #5315: the caller's unfinished and last completed game on a catalog game or on their private game.
+   * Throws `NotFoundError` for a private game that is not the caller's.
+   */
+  getGamePlaySummary(params: GamePlaySummaryParams): Promise<GamePlaySummaryDto>;
+
+  /** #5315: the people the caller played with in the last 90 days, most recent first, at most 8. */
+  getRecentCompanions(): Promise<RecentCompanionDto[]>;
+
   // ========== Session Lifecycle ==========
 
-  /** Create a new live session */
+  /**
+   * Create a new live session. #5315: with `initialPlayers` and `startImmediately` it is created, seated and started
+   * in one request. Never resent on its own: a create is not idempotent.
+   */
   createSession(request: CreateLiveSessionRequest): Promise<string>;
 
   /** Start a session (transition to InProgress) */
@@ -363,10 +382,36 @@ export function createLiveSessionsClient({
       return SessionToolsDtoSchema.parse(response);
     },
 
+    async getGamePlaySummary(params) {
+      const query =
+        'gameId' in params
+          ? `gameId=${encodeURIComponent(params.gameId)}`
+          : `privateGameId=${encodeURIComponent(params.privateGameId)}`;
+      const response = await httpClient.get(
+        `${BASE}/game-summary?${query}`,
+        GamePlaySummaryDtoSchema
+      );
+      // The client answers null only on a 401: there is no summary to show, as for a game never played.
+      return response ?? { active: null, lastCompleted: null };
+    },
+
+    async getRecentCompanions() {
+      const response = await httpClient.get(
+        `${BASE}/recent-companions`,
+        z.array(RecentCompanionDtoSchema)
+      );
+      return response ?? [];
+    },
+
     // ========== Session Lifecycle ==========
 
     async createSession(request) {
-      const response = await httpClient.post<string>(`${BASE}`, request);
+      // #5315: never resent on a 502/503 or a dropped connection. The server may have created the game already, and
+      // with `startImmediately` a second send would start a second one and spend the quota twice. The sheet shows the
+      // error and the user decides whether to try again.
+      const response = await httpClient.post<string>(`${BASE}`, request, undefined, {
+        retry: { skipRetry: true },
+      });
       return response as string;
     },
 

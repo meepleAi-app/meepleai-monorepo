@@ -37,6 +37,7 @@ import type {
   PrivateGameDto,
   AddPrivateGameRequest,
 } from '@/lib/api/schemas/private-games.schemas';
+import type { GameTint } from '@/lib/games/game-tint';
 import {
   libraryFixtures,
   parseLibraryStateOverride,
@@ -294,6 +295,9 @@ export function useAddGameToLibrary(): UseMutationResult<
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.quota() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(gameId) });
+      // #5315: the detail held the catalog view (no library entry) for its two minutes of staleTime, and the game
+      // page would have read the game as not owned right after adding it.
+      queryClient.invalidateQueries({ queryKey: libraryKeys.gameDetail(gameId) });
 
       // Cross-cache: invalidate useCollectionActions cache
       queryClient.invalidateQueries({ queryKey: ['library-status', gameId] });
@@ -852,6 +856,9 @@ export interface LibraryGameDetail {
   // the requesting user's threads for the game. Optional + default 0 so legacy
   // BE responses don't break callers.
   chatThreadCount?: number;
+  // #5315 — la tinta del gioco per la fascia della pagina del gioco: dal gioco del catalogo
+  // (`SharedGameDetail.tint`) o dal gioco privato. Assente se il catalogo non ha risposto.
+  tint?: GameTint;
 }
 
 /**
@@ -896,6 +903,7 @@ function mapPrivateGameToLibraryGameDetail(privateGame: PrivateGameDto): Library
     winRate: null,
     avgDuration: null,
     bggId: privateGame.bggId ?? null,
+    tint: privateGame.tint,
   };
 }
 
@@ -1007,6 +1015,7 @@ export function useLibraryGameDetail(
           designers: sharedGame.designers,
           publishers: sharedGame.publishers,
           bggId: sharedGame.bggId,
+          tint: sharedGame.tint,
           ...(gamebookStats ?? {}),
         };
       }
@@ -1059,6 +1068,7 @@ export function useLibraryGameDetail(
         result.designers = sharedGame.designers;
         result.publishers = sharedGame.publishers;
         result.bggId = sharedGame.bggId;
+        result.tint = sharedGame.tint;
       }
 
       // Issue #1288 Bug 2 — merge counter aggregati gamebook se questa

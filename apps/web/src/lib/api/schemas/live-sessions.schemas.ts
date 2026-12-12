@@ -186,6 +186,51 @@ export const LiveSessionSummaryDtoSchema = z.object({
 
 export type LiveSessionSummaryDto = z.infer<typeof LiveSessionSummaryDtoSchema>;
 
+// ── Pagina del gioco e foglio «Chi gioca?» (#5315) ──────────────────────────────
+// GET /live-sessions/game-summary e GET /live-sessions/recent-companions: GamePlaySummaryDto e RecentCompanionDto
+// del backend. Il server scrive i null (nessun WhenWritingNull): un campo nullable arriva `null`, mai assente.
+
+/** Una partita non ancora completata del gioco, per «Riprendi» (`ActiveSessionDto` del backend). */
+export const GamePlayActiveSessionDtoSchema = z.object({
+  id: z.string().uuid(),
+  /** Il nome dello stato: `Created`, `Setup`, `InProgress` o `Paused`. */
+  status: LiveSessionStatusSchema,
+  startedAt: z.string().nullable(),
+});
+
+export type GamePlayActiveSessionDto = z.infer<typeof GamePlayActiveSessionDtoSchema>;
+
+/** L'ultima partita completata del gioco (`CompletedSessionDto` del backend). */
+export const GamePlayCompletedSessionDtoSchema = z.object({
+  id: z.string().uuid(),
+  completedAt: z.string(),
+  /** Null per una partita senza ora d'inizio. */
+  durationMinutes: z.number().int().nullable(),
+  /** I giocatori in ordine di posto, senza chi guardava. */
+  playerNames: z.array(z.string()),
+  /** Il solo primo classificato; null senza punti o con il primo posto condiviso. */
+  winnerName: z.string().nullable(),
+});
+
+export type GamePlayCompletedSessionDto = z.infer<typeof GamePlayCompletedSessionDtoSchema>;
+
+/** Le partite dell'utente su un gioco: quella in corso e l'ultima completata, ciascuna null se non c'è. */
+export const GamePlaySummaryDtoSchema = z.object({
+  active: GamePlayActiveSessionDtoSchema.nullable(),
+  lastCompleted: GamePlayCompletedSessionDtoSchema.nullable(),
+});
+
+export type GamePlaySummaryDto = z.infer<typeof GamePlaySummaryDtoSchema>;
+
+/** Una persona con cui l'utente ha giocato di recente; `userId` null per un ospite senza account. */
+export const RecentCompanionDtoSchema = z.object({
+  userId: z.string().uuid().nullable(),
+  displayName: z.string(),
+  lastPlayedAt: z.string(),
+});
+
+export type RecentCompanionDto = z.infer<typeof RecentCompanionDtoSchema>;
+
 export const SessionSnapshotDtoSchema = z.object({
   id: z.string().uuid(),
   sessionId: z.string().uuid(),
@@ -256,14 +301,38 @@ export type TurnPhasesDto = z.infer<typeof TurnPhasesDtoSchema>;
 
 // ========== Request DTOs ==========
 
+/**
+ * #5315: un giocatore del foglio «Chi gioca?» (`InitialPlayerRequest` del backend). Senza `userId` è un ospite senza
+ * account. Il server rifiuta un nome vuoto o oltre 50 caratteri (dopo aver tolto gli spazi attorno).
+ */
+export const LiveSessionInitialPlayerSchema = z.object({
+  displayName: z.string().min(1).max(50),
+  userId: z.string().uuid().optional(),
+});
+
+export type LiveSessionInitialPlayer = z.infer<typeof LiveSessionInitialPlayerSchema>;
+
 export const CreateLiveSessionRequestSchema = z.object({
   gameName: z.string().min(1).optional(),
+  /** Un gioco del catalogo; mai insieme a `privateGameId` (il server risponde 422). */
   gameId: GameIdString.optional(),
+  /** #5315: un gioco privato del chiamante; 404 se non è suo. */
+  privateGameId: GameIdString.optional(),
   visibility: PlayRecordVisibilitySchema.optional(),
   groupId: z.string().uuid().optional(),
   scoringDimensions: z.array(z.string()).optional(),
   dimensionUnits: z.record(z.string(), z.string()).optional(),
   agentMode: AgentSessionModeSchema.optional(),
+  /**
+   * #5315: chi siede, in ordine di turno, host compreso (il chiamante, con il suo `userId`). Al massimo 10, uno per
+   * colore.
+   */
+  initialPlayers: z.array(LiveSessionInitialPlayerSchema).max(10).optional(),
+  /**
+   * #5315: crea, fa sedere `initialPlayers` e avvia in una transazione sola: un avvio rifiutato (la quota) non lascia
+   * nessuna partita.
+   */
+  startImmediately: z.boolean().optional(),
 });
 
 export type CreateLiveSessionRequest = z.infer<typeof CreateLiveSessionRequestSchema>;

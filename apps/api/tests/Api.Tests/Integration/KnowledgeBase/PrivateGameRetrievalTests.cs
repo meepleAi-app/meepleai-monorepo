@@ -223,7 +223,8 @@ public sealed class PrivateGameRetrievalTests
 
     /// <summary>
     /// #4408: se tutti i PDF del gioco sono falliti non c'è niente da cui rispondere, e il messaggio
-    /// lo dice invece di promettere un'elaborazione che non arriverà.
+    /// lo dice invece di promettere un'elaborazione che non arriverà. #5288: «fallito» qui vuol dire
+    /// senza un indice cercabile — l'unico PDF è fallito e il suo indice anche.
     /// </summary>
     [Fact]
     [Trait("Issue", "4408")]
@@ -234,6 +235,8 @@ public sealed class PrivateGameRetrievalTests
             var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
             await db.PdfDocuments.Where(p => p.Id == _pdfId)
                 .ExecuteUpdateAsync(set => set.SetProperty(p => p.ProcessingState, "Failed"), Ct);
+            await db.VectorDocuments.Where(v => v.PdfDocumentId == _pdfId)
+                .ExecuteUpdateAsync(set => set.SetProperty(v => v.IndexingStatus, "failed"), Ct);
         }
 
         var events = await AskAsync(_token);
@@ -241,6 +244,27 @@ public sealed class PrivateGameRetrievalTests
         ErrorsOf(events).Should().Equal("DOCUMENTS_FAILED");
         ErrorMessagesOf(events).Single().Should().NotContain("still being processed");
         _hostFixture.Llm.LastUserPrompt.Should().BeNull("la domanda si ferma prima del modello");
+    }
+
+    /// <summary>
+    /// #5288: un reindex fallito lascia il PDF <c>Failed</c> ma il suo indice completato al suo posto, e la
+    /// ricerca lo legge ancora. Il gioco non sembra fallito: la domanda risponde dall'indice rimasto.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task AFailedReindex_KeepsAnsweringFromTheSurvivingIndex()
+    {
+        using (var scope = _hostFixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            await db.PdfDocuments.Where(p => p.Id == _pdfId)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.ProcessingState, "Failed"), Ct);
+        }
+
+        var events = await AskAsync(_token);
+
+        ErrorsOf(events).Should().BeEmpty();
+        _hostFixture.Llm.LastUserPrompt.Should().Contain(BothArms, "the answer comes from the surviving index");
     }
 
     /// <summary>Il controllo d'accesso: il gioco privato di un altro non risponde.</summary>

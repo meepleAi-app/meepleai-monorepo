@@ -1,7 +1,9 @@
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -10,14 +12,16 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 
 /// <summary>
 /// Handler for <see cref="GetRecentKbDocsQuery"/> — returns the most recently
-/// indexed knowledge-base PDF documents (canonical "Ready" state) sorted by
+/// indexed knowledge-base PDF documents (a searchable index, #5288) sorted by
 /// <c>ProcessedAt DESC</c> with a fallback to <c>UploadedAt DESC</c>.
 /// Wave 3 Phase 1, PR #732 §4.3.5 / Issue #805.
 /// </summary>
 /// <remarks>
-/// <para><b>Filter</b>: <c>ProcessingState == "Ready"</c> excludes in-flight
-/// (Pending/Uploading/.../Failed) ingests. The terminal-success state matches
-/// the spec's <c>processingStatus == 'ready'</c> contract.</para>
+/// <para><b>Filter</b> (#5288): a searchable index (<c>KbIndex</c>: a completed
+/// vector_document with at least one chunk, of a PDF active for RAG), whatever
+/// the PDF's processing state. A first ingest in flight or failed has none; a
+/// Ready PDF without one (a seed, a share-request copy waiting for its job) is
+/// nothing the answers read; a reindex in the queue keeps its index and stays.</para>
 ///
 /// <para><b>Cache</b>: Redis 5min via HybridCache (PR #732 §3.2 caching matrix).
 /// Tags <c>["kb", "discover", "recentDocs"]</c> for batch invalidation when a
@@ -34,11 +38,6 @@ internal sealed class GetRecentKbDocsQueryHandler
     private const string CacheKey = "discover:recentKbDocs";
     private const int MaxCacheLimit = 50;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
-
-    // PdfDocumentEntity.ProcessingState is persisted as a string. Match the
-    // canonical "Ready" terminal-success token (see PdfProcessingState enum
-    // in DocumentProcessing.Domain.Enums).
-    private const string ReadyState = "Ready";
 
     private readonly MeepleAiDbContext _context;
     private readonly ISharedGameRepository _sharedGameRepository;
@@ -85,17 +84,17 @@ internal sealed class GetRecentKbDocsQueryHandler
         int limit,
         CancellationToken cancellationToken)
     {
-        // Read PdfDocumentEntity rows that have completed ingestion. We project
-        // the chunk count from VectorDocuments (one-to-one for the indexed slice)
-        // via a left-join LINQ subquery so a missing VectorDocument row degrades
-        // gracefully to chunkCount=0 rather than excluding the doc.
+        // Read the PdfDocumentEntity rows with a searchable index (#5288). The chunk
+        // count comes from their VectorDocument (one-to-one: pdf_document_id is unique).
+        var indexed = KbIndex.IndexedPdfIds(_context);
         var rows = await _context.Set<PdfDocumentEntity>()
             .AsNoTracking()
             // #4244: never the PDF of a private game. This list is the same for every signed-in
             // user and sits in a shared cache; a private game belongs to its owner alone.
             // #5281: and only the public ones. The feed is the same for every user (one shared cache), so a PDF that is
             // not public — another user's upload on a catalog game — is nobody's to list here (ADR-101: nobody asking).
-            .Where(p => p.ProcessingState == ReadyState && p.PrivateGameId == null && p.IsPublic)
+            .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
+            .Where(p => p.PrivateGameId == null && indexed.Contains(p.Id))
             .OrderByDescending(p => p.ProcessedAt ?? p.UploadedAt)
             .Take(limit)
             .Select(p => new

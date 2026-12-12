@@ -1,4 +1,5 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,9 +25,9 @@ internal sealed record GetSharedGameKbStatusQuery(Guid SharedGameId)
     : IQuery<SharedGameKbStatusDto>;
 
 /// <summary>
-/// Handles GetSharedGameKbStatusQuery.
-/// Queries PdfDocuments by SharedGameId to count indexed (Ready) and in-progress documents,
-/// then checks VectorDocuments by SharedGameId for completed indexing.
+/// Handles GetSharedGameKbStatusQuery. #5288: <c>IndexedCount</c> and <c>HasKb</c> are the rule of the catalog flag
+/// <c>has_knowledge_base</c> — the game's PDFs that answer everyone (<c>KbIndex.PublicCatalogPdfs</c>): the query
+/// carries no user, so the answer is the same for everyone. <c>ProcessingCount</c> describes the uploads in flight.
 /// </summary>
 internal sealed class GetSharedGameKbStatusQueryHandler
     : IQueryHandler<GetSharedGameKbStatusQuery, SharedGameKbStatusDto>
@@ -44,10 +45,9 @@ internal sealed class GetSharedGameKbStatusQueryHandler
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        // Count VectorDocuments with completed indexing for this shared game
-        var indexedCount = await _db.VectorDocuments
-            .Where(v => v.SharedGameId == query.SharedGameId
-                     && v.IndexingStatus == "completed")
+        // The PDFs with a searchable index that answer everyone (one per index: pdf_document_id is unique).
+        var indexedCount = await KbIndex.PublicCatalogPdfs(_db)
+            .Where(p => p.SharedGameId == query.SharedGameId)
             .CountAsync(cancellationToken)
             .ConfigureAwait(false);
 

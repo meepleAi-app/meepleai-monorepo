@@ -1,3 +1,6 @@
+using Api.Infrastructure.Entities;
+using Api.SharedKernel.Domain.ValueObjects;
+
 namespace Api.Infrastructure.Persistence;
 
 /// <summary>
@@ -10,9 +13,10 @@ namespace Api.Infrastructure.Persistence;
 /// completes.
 /// </summary>
 /// <remarks>
-/// The criterion the library (<c>LibraryKbIndex</c>) and the catalog flag (<c>CatalogKbFlagProjection</c>) share. Who
-/// may read the PDF is a separate rule (<see cref="PdfVisibility"/>): the library counts the PDFs its user may read,
-/// the catalog flag the public ones.
+/// The criterion the library (<c>LibraryKbIndex</c>), the catalog flag (<c>CatalogKbFlagProjection</c>) and, since
+/// #5288, every number of KBs the catalog shows (<see cref="PublicCatalogPdfs"/>) and the Discover feed share. Who may
+/// read the PDF is a separate rule (<see cref="PdfVisibility"/>): the library counts the PDFs its user may read, the
+/// catalog the public ones.
 /// </remarks>
 internal static class KbIndex
 {
@@ -30,6 +34,22 @@ internal static class KbIndex
         Searchable(db)
             .Where(v => v.IndexedAt == null || v.IndexedAt <= indexedBefore)
             .Select(v => v.PdfDocumentId);
+
+    /// <summary>
+    /// #5280, #5288: the PDFs that give a catalog game a knowledge base for everyone — public (<see cref="PdfVisibility"/>),
+    /// of a catalog game and not tied to a private one, with a searchable index. One rule for the catalog flag
+    /// <c>has_knowledge_base</c> and for every <c>KbsCount</c> the catalog shows, which are the same for everyone.
+    /// </summary>
+    /// <param name="db">The context the query runs on.</param>
+    /// <param name="indexedBefore">When set, only an index that was already searchable at that time counts.</param>
+    public static IQueryable<PdfDocumentEntity> PublicCatalogPdfs(MeepleAiDbContext db, DateTime? indexedBefore = null)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        var indexed = indexedBefore is { } cutoff ? IndexedPdfIds(db, cutoff) : IndexedPdfIds(db);
+        return db.PdfDocuments
+            .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
+            .Where(p => p.SharedGameId != null && p.PrivateGameId == null && indexed.Contains(p.Id));
+    }
 
     private static IQueryable<Entities.VectorDocumentEntity> Searchable(MeepleAiDbContext db)
     {

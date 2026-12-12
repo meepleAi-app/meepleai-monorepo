@@ -164,15 +164,10 @@ internal sealed class CatalogKbFlagProjection : ICatalogKbFlagProjection
     }
 
     /// <summary>
-    /// The PDFs that give their catalog game a KB: public (<see cref="PdfVisibility"/>, the flag is everyone's), of a
-    /// catalog game and not tied to a private one (#5290), with a searchable index.
+    /// The PDFs that give their catalog game a KB (<see cref="KbIndex.PublicCatalogPdfs"/>, the rule the catalog's
+    /// <c>KbsCount</c> also reads).
     /// </summary>
     /// <param name="indexedBefore">When set, only an index that was already searchable at that time counts.</param>
-    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs(DateTime? indexedBefore = null)
-    {
-        var indexed = indexedBefore is { } cutoff ? KbIndex.IndexedPdfIds(_db, cutoff) : KbIndex.IndexedPdfIds(_db);
-        return _db.PdfDocuments
-            .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
-            .Where(p => p.SharedGameId != null && p.PrivateGameId == null && indexed.Contains(p.Id));
-    }
+    private IQueryable<PdfDocumentEntity> PublicIndexedCatalogPdfs(DateTime? indexedBefore = null) =>
+        KbIndex.PublicCatalogPdfs(_db, indexedBefore);
 }

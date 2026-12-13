@@ -67,8 +67,12 @@ public sealed class FirstIndexedAtBackfillIntegrationTests(SharedTestcontainersF
             // A reindex in flight, or failed: the index was completed before, and that is when it was first.
             var inFlight = AddIndex(db, user, "processing", indexedAt: Summer);
             var failedReindex = AddIndex(db, user, "failed", indexedAt: Summer);
-            // Never completed: its first completion will write it.
+            // Never completed as this row: an earlier index of the PDF, removed from the KB (RemoveDocumentFromKb),
+            // left a Completed job and a kb.doc.indexed event. The row has no IndexedAt, and its own first
+            // completion will date it.
             var neverCompleted = AddIndex(db, user, "failed", indexedAt: null);
+            AddJob(db, user, neverCompleted.Pdf, "Completed", Spring);
+            AddEvent(db, neverCompleted.Pdf, "kb.doc.indexed", Spring);
             // Already dated: the backfill leaves it.
             var dated = AddIndex(db, user, "completed", indexedAt: LastWeek, firstIndexedAt: Summer);
             await db.SaveChangesAsync(Ct);
@@ -81,7 +85,8 @@ public sealed class FirstIndexedAtBackfillIntegrationTests(SharedTestcontainersF
             first[reindexed.Index].Should().Be(Spring, "the kb.doc.indexed event is older than the last write");
             first[inFlight.Index].Should().Be(Summer);
             first[failedReindex.Index].Should().Be(Summer);
-            first[neverCompleted.Index].Should().BeNull();
+            first[neverCompleted.Index].Should().BeNull(
+                "a row never completed is dated by its own first completion, not by an older index of its PDF");
             first[dated.Index].Should().Be(Summer);
         }
         finally

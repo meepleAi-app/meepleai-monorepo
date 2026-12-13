@@ -153,6 +153,25 @@ public sealed class VectorReembeddingServiceTests : IDisposable
         doc.FirstIndexedAt.Should().Be(firstIndex, "a re-embedding is not a new KB");
     }
 
+    [Theory]
+    [Trait("Issue", "5324")]
+    [InlineData("processing")] // IndexPdfCommandHandler sets a completed row back to processing before a reindex
+    [InlineData("failed")]     // a reindex that failed leaves it failed, with its old dates
+    public async Task OnSuccess_AReindexInFlightOrFailed_KeepsItsFirstIndexDate(string status)
+    {
+        // #5324: the re-embedding runs on every row whatever its status, and completes this one. It was completed
+        // before, so it is no new KB: the date keys on the column, not on the status.
+        var firstIndex = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        Seed(chunks: 3, status: status, firstIndexedAt: firstIndex);
+        EmbeddingsSucceed();
+
+        await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
+
+        var doc = await ReloadDocAsync();
+        doc.IndexingStatus.Should().Be("completed");
+        doc.FirstIndexedAt.Should().Be(firstIndex);
+    }
+
     [Fact]
     [Trait("Issue", "5324")]
     public async Task OnSuccess_AnIndexThatNeverCompleted_GetsItsFirstIndexDate()

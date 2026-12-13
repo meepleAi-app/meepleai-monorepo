@@ -13,8 +13,10 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 /// <summary>
 /// Handler for <see cref="GetRecentKbDocsQuery"/> — returns the most recently
 /// indexed knowledge-base PDF documents (a searchable index, #5288) sorted by
-/// the date of their content: a Ready PDF's <c>ProcessedAt</c>, otherwise the
-/// index's <c>IndexedAt</c>, then <c>UploadedAt</c>, newest first.
+/// the first completion of their index (<c>VectorDocumentEntity.FirstIndexedAt</c>,
+/// #5324, the date the catalog's «new this week» reads), newest first. A reindex,
+/// a retry, a re-embedding or a RAG import does not move it; the PDF's
+/// <c>ProcessedAt</c>, then <c>UploadedAt</c>, stand in only for an index without one.
 /// Wave 3 Phase 1, PR #732 §4.3.5 / Issue #805.
 /// </summary>
 /// <remarks>

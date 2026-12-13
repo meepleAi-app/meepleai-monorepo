@@ -327,8 +327,8 @@ const nextConfig = {
         permanent: true,
       },
       // Consolidamento private-games: /private-games/[id] era una route orfana
-      // (zero link entranti) duplicata di /library/private/[id], il cui
-      // PrivateGameHub è un superset funzionale del vecchio PrivateGameDetailClient.
+      // (zero link entranti) duplicata di /library/private/[id], oggi la pagina
+      // del gioco privato (GamePage, #5315).
       {
         source: '/private-games/:id',
         destination: '/library/private/:id',

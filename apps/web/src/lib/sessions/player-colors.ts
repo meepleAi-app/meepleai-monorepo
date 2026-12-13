@@ -12,8 +12,8 @@
  *     che `POST /live-sessions/{id}/players` accetta.
  *
  * Misurato contro il backend: `{"color":"Blue"}` → **201**, `{"color":"#ef4444"}` → **400**,
- * `{"color":1}` → **400**. Quindi passare un hex all'API è sempre stato un errore, e
- * `PrivateGameHub` lo faceva.
+ * `{"color":1}` → **400**. Quindi passare un hex all'API è sempre stato un errore, e la
+ * vecchia pagina del gioco privato lo faceva.
  *
  * Peggio: `color` è `.optional()` nello schema, ma **ometterlo non significa «scegline uno»** —
  * il binder del backend lega `0`, cioè `Red`, a ogni giocatore. Da lì il difetto di #4107: la

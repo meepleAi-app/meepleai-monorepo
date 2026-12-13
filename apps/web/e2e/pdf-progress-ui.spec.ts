@@ -1,13 +1,12 @@
 /**
  * E2E Test: PDF Progress UI Components (Issue #4210)
  *
- * Tests all 4 progress components with visual regression snapshots:
+ * Tests the progress components with visual regression snapshots:
  * - ProgressModal: Full-screen modal with step indicators
- * - ProgressCard: Compact card for list views
  * - ProgressToast: Non-blocking toast notifications
  * - ProgressBadge: Minimal icon-only indicator
  *
- * Total scenarios: 23 test cases
+ * The compact card for list views went with its only consumer, the old page of a private game (#5315).
  */
 
 import { test, expect } from '@playwright/test';
@@ -32,7 +31,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       await expect(progressBar).toHaveAttribute('aria-label', /Processing progress:/);
 
       // Visual snapshot
-      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot('progress-modal-default.png');
+      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot(
+        'progress-modal-default.png'
+      );
     });
 
     test('should highlight current step indicator', async ({ page }) => {
@@ -51,7 +52,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       const completedSteps = iframe.locator('.bg-green-500.text-white');
       expect(await completedSteps.count()).toBeGreaterThan(0);
 
-      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot('progress-modal-chunking.png');
+      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot(
+        'progress-modal-chunking.png'
+      );
     });
 
     test('should display metrics correctly', async ({ page }) => {
@@ -70,7 +73,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       const metricsBox = iframe.locator('.backdrop-blur-md').first();
       await expect(metricsBox).toBeVisible();
 
-      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot('progress-modal-metrics.png');
+      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot(
+        'progress-modal-metrics.png'
+      );
     });
 
     test('should show cancel button and confirmation dialog', async ({ page }) => {
@@ -102,7 +107,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       await expect(iframe.locator('text=Processing Complete')).toBeVisible();
       await expect(iframe.locator('.text-green-500')).toBeVisible(); // Checkmark
 
-      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot('progress-modal-complete.png');
+      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot(
+        'progress-modal-complete.png'
+      );
     });
 
     test('should show error state', async ({ page }) => {
@@ -129,84 +136,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       // Check warning indicator
       await expect(iframe.locator('text=⚠️')).toBeVisible();
 
-      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot('progress-modal-polling.png');
-    });
-  });
-
-  test.describe('ProgressCard - Compact Card', () => {
-    test.beforeEach(async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--processing');
-      await page.waitForLoadState('networkidle');
-    });
-
-    test('should display circular progress ring', async ({ page }) => {
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      // Check progress ring renders
-      const progressRing = iframe.locator('svg circle').first();
-      await expect(progressRing).toBeVisible();
-
-      // Check percentage text
-      await expect(iframe.locator('text=100%')).toBeVisible();
-
-      await expect(iframe.locator('.rounded-lg.border').first()).toHaveScreenshot('progress-card-ring.png');
-    });
-
-    test('should show status badge with correct color', async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--ready');
-      await page.waitForLoadState('networkidle');
-
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      // Ready state should have green text
-      const badge = iframe.locator('[class*="text-green"]').first();
-      await expect(badge).toBeVisible();
-
-      await expect(iframe.locator('.rounded-lg').first()).toHaveScreenshot('progress-card-ready.png');
-    });
-
-    test('should expand and collapse details', async ({ page }) => {
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      // Expand
-      await iframe.locator('button', { hasText: 'Show Details' }).click();
-      await expect(iframe.locator('text=Pages')).toBeVisible();
-      await expect(iframe.locator('text=Duration')).toBeVisible();
-
-      // Snapshot expanded
-      await expect(iframe.locator('.rounded-lg').first()).toHaveScreenshot('progress-card-expanded.png');
-
-      // Collapse
-      await iframe.locator('button', { hasText: 'Collapse' }).click();
-      await expect(iframe.locator('text=Pages')).not.toBeVisible();
-
-      // Snapshot collapsed
-      await expect(iframe.locator('.rounded-lg').first()).toHaveScreenshot('progress-card-collapsed.png');
-    });
-
-    test('should display error message when failed', async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--failed');
-      await page.waitForLoadState('networkidle');
-
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      // Error state UI
-      await expect(iframe.locator('.text-destructive')).toBeVisible();
-      await expect(iframe.locator('.bg-destructive\\/10')).toBeVisible();
-
-      await expect(iframe.locator('.rounded-lg').first()).toHaveScreenshot('progress-card-failed.png');
-    });
-
-    test('should render multiple cards in list', async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--multiplecards');
-      await page.waitForLoadState('networkidle');
-
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      const cards = iframe.locator('.rounded-lg.border');
-      expect(await cards.count()).toBeGreaterThan(3);
-
-      await expect(iframe.locator('body')).toHaveScreenshot('progress-card-list.png');
+      await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot(
+        'progress-modal-polling.png'
+      );
     });
   });
 
@@ -235,7 +167,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       await expect(iframe.locator('button', { hasText: 'View Details' })).toBeVisible();
       await expect(iframe.locator('button[aria-label="Dismiss notification"]')).toBeVisible();
 
-      await expect(iframe.locator('[role="status"]')).toHaveScreenshot('progress-toast-actions.png');
+      await expect(iframe.locator('[role="status"]')).toHaveScreenshot(
+        'progress-toast-actions.png'
+      );
     });
 
     test('should display completion state without progress bar', async ({ page }) => {
@@ -251,7 +185,9 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       const progressBar = iframe.locator('[role="progressbar"]');
       await expect(progressBar).not.toBeVisible();
 
-      await expect(iframe.locator('[role="status"]')).toHaveScreenshot('progress-toast-complete.png');
+      await expect(iframe.locator('[role="status"]')).toHaveScreenshot(
+        'progress-toast-complete.png'
+      );
     });
 
     test('should display error state with error message', async ({ page }) => {
@@ -387,21 +323,6 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
       await expect(currentStep).toBeVisible();
     });
 
-    test('ProgressCard should be keyboard navigable', async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--processing');
-      await page.waitForLoadState('networkidle');
-
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      // Tab to expand button
-      await iframe.locator('button', { hasText: 'Show Details' }).focus();
-
-      // Enter should activate
-      await page.keyboard.press('Enter');
-
-      await expect(iframe.locator('text=Pages')).toBeVisible();
-    });
-
     test('ProgressBadge should have descriptive aria-label', async ({ page }) => {
       await page.goto('http://localhost:6006/?path=/story/pdf-progressbadge--chunking');
       await page.waitForLoadState('networkidle');
@@ -428,50 +349,23 @@ test.describe('PDF Progress UI Components (Issue #4210)', () => {
 
       await expect(modal).toHaveScreenshot('progress-modal-mobile.png');
     });
-
-    test('ProgressCard should stack on mobile', async ({ page }) => {
-      await page.setViewportSize({ width: 375, height: 667 });
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--processing');
-      await page.waitForLoadState('networkidle');
-
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-
-      const card = iframe.locator('.rounded-lg').first();
-      const box = await card.boundingBox();
-
-      // Should fit mobile viewport
-      expect(box?.width).toBeLessThanOrEqual(375);
-
-      await expect(card).toHaveScreenshot('progress-card-mobile.png');
-    });
   });
 
   test.describe('Dark Mode', () => {
     test('ProgressModal should render correctly in dark mode', async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progressmodal--chunking&globals=backgrounds.value:dark');
+      await page.goto(
+        'http://localhost:6006/?path=/story/pdf-progressmodal--chunking&globals=backgrounds.value:dark'
+      );
       await page.waitForLoadState('networkidle');
 
       const iframe = page.frameLocator('#storybook-preview-iframe');
 
       // Add dark class to trigger dark mode
-      await iframe.locator('body').evaluate((el) => el.classList.add('dark'));
+      await iframe.locator('body').evaluate(el => el.classList.add('dark'));
 
       await iframe.locator('button', { hasText: 'Open Modal' }).click();
 
       await expect(iframe.locator('[role="dialog"]')).toHaveScreenshot('progress-modal-dark.png');
-    });
-
-    test('ProgressCard should have proper dark mode colors', async ({ page }) => {
-      await page.goto('http://localhost:6006/?path=/story/pdf-progresscard--processing');
-      await page.waitForLoadState('networkidle');
-
-      const iframe = page.frameLocator('#storybook-preview-iframe');
-      await iframe.locator('body').evaluate((el) => el.classList.add('dark'));
-
-      const card = iframe.locator('.rounded-lg').first();
-      await expect(card).toHaveClass(/dark:bg-white\/5/);
-
-      await expect(card).toHaveScreenshot('progress-card-dark.png');
     });
   });
 

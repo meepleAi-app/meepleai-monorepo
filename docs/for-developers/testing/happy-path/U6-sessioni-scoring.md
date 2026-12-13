@@ -37,7 +37,7 @@ Verifica **nel codice** (`play-records.api.ts`, `usePlayRecords.ts`, `session-fl
 
 **Delete assenti (nessuno scenario inventato — annotato per completezza):**
 - **Session (hard delete)**: nessun endpoint/UI di eliminazione di una `LiveGameSession`. `liveSessionsClient` espone solo transizioni di stato + `removePlayer` (DELETE **a livello di giocatore**, non della sessione); nessun `deleteSession`.
-- **Session (abbandona/archivia)**: `api.sessions.abandon(id)` (`POST /api/v1/sessions/{id}/abandon` → status `Abandoned`, client legacy `GameSessionDto`) **non è cablato** ad alcun bottone nelle route `/sessions/*`. L'unica "archiviazione" utente-raggiungibile (`PrivateGameHub.handleAbandonSession`) vive sotto `/library/[gameId]` (dettaglio gioco privato) e in realtà chiama `completeSession` (non `abandon`) → fuori dal perimetro U6 (appartiene a U3). La chiusura di una live via `LiveTopBar` "Termina sessione" è un **complete → play-record** (U6-11), non un delete.
+- **Session (abbandona/archivia)**: `api.sessions.abandon(id)` (`POST /api/v1/sessions/{id}/abandon` → status `Abandoned`, client legacy `GameSessionDto`) **non è cablato** ad alcun bottone nelle route `/sessions/*`. L'«archivia» della vecchia pagina del gioco privato (che chiamava `completeSession`, non `abandon`) è stato tolto con quella pagina (#5315). La chiusura di una live via `LiveTopBar` "Termina sessione" è un **complete → play-record** (U6-11), non un delete.
 - **Play-record player/score (delete granulare)**: `liveSessionsClient.removePlayer` esiste ma la rimozione singola giocatore/punteggio da un play-record non è un flusso happy-path utente indipendente (i punteggi si gestiscono nell'editor); non catalogato come Delete a sé.
 
 ---

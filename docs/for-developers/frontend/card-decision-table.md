@@ -37,7 +37,6 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/shared-games/[id]` contributors section | `GameContributorDto` | player | `MeepleContributorCard` | list |
 | resume-session entry point (`/sessions/[id]/scoreboard`, not yet route-wired) | ad hoc props (session id/name/players) | session | `MeepleResumeSessionCard` | list |
 | `/library/[gameId]/toolkit/[sessionId]` scoreboard | `Participant` | player | `MeepleParticipantCard` | compact · grid |
-| `/library/private/[id]` (via `PrivateGameHub`) | `PausedSession` | session | `MeeplePausedSessionCard` | list |
 | `/game-nights` (via `GameNightList`) | `GameNightSummary` | event | `MeepleGameNightCard` | grid |
 | `/game-nights/[id]` planning layout — dealt-card hand | `GameNightGame` | game | `MeepleDealtGameCard` | compact |
 | `/game-nights/[id]` planning layout — AI suggestions panel (Draft state) | ad hoc `Suggestion[]` props | agent | `MeepleAISuggestionCard` | featured |

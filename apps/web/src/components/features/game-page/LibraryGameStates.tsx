@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * #5315 (tappa 2 di #5297): ciò che `/library/[gameId]` e la sua chat dicono quando non mostrano il gioco. Un id che non
- * c'è (né nella libreria, né nel catalogo, né fra i giochi privati dell'utente), una lettura che non è riuscita, e una
- * pagina che si è rotta mentre si disegnava (l'error boundary della rotta). Ognuno ha il suo titolo, in un `<h1>`: è
- * il titolo della pagina.
+ * #5315 (tappa 2 di #5297): ciò che le pagine del gioco (`/library/[gameId]` e la sua chat, `/library/private/[id]`)
+ * dicono quando non mostrano il gioco. Un id che non c'è (né nella libreria, né nel catalogo, né fra i giochi privati
+ * dell'utente), una lettura che non è riuscita, e una pagina che si è rotta mentre si disegnava (l'error boundary della
+ * rotta). Ognuno ha il suo titolo, in un `<h1>`: è il titolo della pagina.
  */
 
 import type { JSX, ReactNode } from 'react';

@@ -22,11 +22,14 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { gamePageModelFromLibrary } from '@/components/features/game-page/game-page-model';
 import { GamePage } from '@/components/features/game-page/GamePage';
 import { GamePageSkeleton } from '@/components/features/game-page/GamePageSkeleton';
+import {
+  LibraryGameError,
+  LibraryGameNotFound,
+} from '@/components/features/game-page/LibraryGameStates';
 import { LibroGameDetailView } from '@/components/features/gamebook/LibroGameDetailView';
 import { useGameBooks } from '@/hooks/useGameBooks';
 import { GameRefKind } from '@/lib/api/gamebook';
 
-import { LibraryGameError, LibraryGameNotFound } from './_components/LibraryGameStates';
 import { useLibraryGameRoute } from './_lib/use-library-game-route';
 
 export default function LibraryGameDetailPage(): JSX.Element {

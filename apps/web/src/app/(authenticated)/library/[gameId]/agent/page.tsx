@@ -30,11 +30,14 @@ import {
   gamePageModelFromLibrary,
   pageRulesStatus,
 } from '@/components/features/game-page/game-page-model';
+import {
+  LibraryGameError,
+  LibraryGameNotFound,
+} from '@/components/features/game-page/LibraryGameStates';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { useGameRulesStatus } from '@/hooks/queries/useGameRulesStatus';
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 
-import { LibraryGameError, LibraryGameNotFound } from '../_components/LibraryGameStates';
 import { useLibraryGameRoute } from '../_lib/use-library-game-route';
 import { CHAT_PAGE, ChatPageSkeleton } from './_components/ChatPageSkeleton';
 

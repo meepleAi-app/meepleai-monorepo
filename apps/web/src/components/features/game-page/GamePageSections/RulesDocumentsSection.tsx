@@ -6,8 +6,8 @@
  * un gioco privato risponde solo al proprietario), ciascuno con le pagine e lo stato.
  *
  * - Gioco del catalogo: «Gestisci ›» e il caricamento stanno sulla pagina dei documenti (`/library/[id]/kb`).
- * - Gioco privato: il caricamento è qui, come nella pagina del gioco privato di oggi (`PrivateGameHub`, che la tappa
- *   cancella): prima la dichiarazione sul copyright, poi il file, inviato come PDF del gioco privato. Finito il
+ * - Gioco privato: il caricamento è qui, come nella pagina del gioco privato di prima della tappa 2 (decisione 12):
+ *   prima la dichiarazione sul copyright, poi il file, inviato come PDF del gioco privato. Finito il
  *   caricamento si rileggono i documenti e lo stato delle regole: il PDF in lavorazione lo dicono l'elenco e la
  *   pastiglia della fascia, che si rileggono da soli finché la lavorazione non finisce.
  *

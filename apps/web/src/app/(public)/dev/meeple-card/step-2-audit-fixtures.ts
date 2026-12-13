@@ -56,11 +56,6 @@ export const STEP_2_AUDIT_ROWS: AuditRow[] = [
     path: 'components/session/MeepleParticipantCard.tsx',
   },
   {
-    componentName: 'MeeplePausedSessionCard',
-    bc: 'SessionTracking',
-    path: 'components/library/private-game-detail/MeeplePausedSessionCard.tsx',
-  },
-  {
     componentName: 'PlayHistory',
     bc: 'SessionTracking',
     path: 'components/play-records/PlayHistory.tsx',
@@ -97,11 +92,12 @@ export const STEP_2_AUDIT_ROWS: AuditRow[] = [
   },
 ];
 
-if (STEP_2_AUDIT_ROWS.length !== 16) {
+if (STEP_2_AUDIT_ROWS.length !== 15) {
   // Guard — spec §3.1 originally listed 17 call-sites. PR #1423
   // ("feat(dashboard,v2): Fase 1 orphan removal") removed 1 orphan
-  // component, bringing the active fixture set to 16. See #1434.
+  // component (see #1434); #5315 removed the paused-session card with the old
+  // page of a private game, bringing the active fixture set to 15.
   throw new Error(
-    `STEP_2_AUDIT_ROWS must have 16 entries (one per spec §3.1 call-site), got ${STEP_2_AUDIT_ROWS.length}`
+    `STEP_2_AUDIT_ROWS must have 15 entries (one per spec §3.1 call-site), got ${STEP_2_AUDIT_ROWS.length}`
   );
 }

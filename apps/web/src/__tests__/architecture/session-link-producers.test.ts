@@ -85,10 +85,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
       live: 'GamePlaySummaryDto.active.id, letto da live_game_sessions (GET /api/v1/live-sessions/game-summary)',
     },
   ],
-  'components/library/private-game-detail/PrivateGameHub.tsx': [
-    { live: 'api.liveSessions.createSession' },
-    { live: 'api.liveSessions.getActive' },
-  ],
   'components/session/ScoreboardPage.tsx': [
     { live: 'id della rotta /sessions/[id]/scoreboard' },
     { live: 'id della rotta /sessions/[id]/scoreboard' },

@@ -1123,7 +1123,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 | `/library/[gameId]/toolkit` | DesktopShell + `[gameId]` layout (`min-h-screen` gradient; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId` | loading · loaded (preview+form) · recent-sessions placeholder (sempre vuoto) |
 | `/library/[gameId]/toolkit/[sessionId]` | DesktopShell + `[gameId]` layout (`min-h-screen bg-muted` + ScoreInput fixed; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId\|\|!sessionId` | loading · error · active session (SSE connected/idle) |
 | `/library/private` | DesktopShell (`dynamic='force-dynamic'` — evita DOMMatrix SSR react-pdf #4133) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) + `dynamic='force-dynamic'` | loading · error · empty · no-search-results · populated (grid+pagination) |
-| `/library/private/[id]` | DesktopShell | Nessun `RequireRole` — protezione `(authenticated)` shell (server aliasa `id`→`privateGameId`) | loading · not-found · hub (checklist + paused sessions) |
+| `/library/private/[id]` | DesktopShell | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · default (`GamePage` del gioco privato, un solo montaggio a ogni larghezza, #5315) |
 | `/library/private/[id]/toolkit/configure` | DesktopShell (`container max-w-4xl`) | Nessun `RequireRole` a livello pagina + **guardia OWNERSHIP** (`usePrivateToolkitEditor.isAccessDenied` → `AccessDeniedPanel`) | loading · access-denied · no-toolkit (create) · configured (main) |
 | `/library/private/add` | DesktopShell (standalone: header + `min-h-screen` gradient) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) | step game · step pdf (upload/processing) · step agent · complete (redirect) |
 | `/library/wishlist` | DesktopShell (`HubPageContainer` interno) | Nessun `RequireRole` — protezione `(authenticated)` shell/AuthProvider. Page `use client` | loading · error · empty · populated (grid) |
@@ -1193,13 +1193,10 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/private` → modal `ProposeGameModal` (crea ShareRequest) — `PrivateGameCard` Propose → `handlePropose`
   - `/library/private` → `/library/private/{game.id}` — `KbStatusBadge` "Vai al gioco →" `<Link>`; condizione: PDF letto (`indexed`). Fino a #5315 portava a `/library/{id}/agent`
   - `/library/private` → `/library/private/{gameId}` — `JourneyProgress` passo «Chat» `<a>`; condizione: passo attivo. Fino a #5315 portava a `/library/{id}?tab=aiChat`
-- **`/library/private/[id]`**
-  - `/library/private/[id]` → `/sessions/{sessionId}/live` **(ESCE dal cluster)** — `PlayerSetupDialog onStart` → `handlePlayerSetupComplete`; condizione: avvio partita ok
-  - `/library/private/[id]` → `/sessions/{sessionId}/live` **(ESCE dal cluster)** — `MeeplePausedSessionCard onResume` → `resumeSession`; condizione: riprendi partita in pausa
-  - `/library/private/[id]` → rimozione sessione (no nav) — `MeeplePausedSessionCard onAbandon` (confirm → completeSession)
-  - `/library/private/[id]` → modal `PlayerSetupDialog` — `ActivationChecklist onStartGame`
-  - `/library/private/[id]` → modal `CopyrightDisclaimerModal` → file picker nascosto — `onUploadPdf` → `onAccept` → `fileInputRef.click()`
-  - `/library/private/[id]` → creazione agente (no nav) — `ActivationChecklist onCreateAgent` → `api.agents.createUserAgent`
+- **`/library/private/[id]`** (#5315: la pagina del gioco, `GamePage`, come `/library/[gameId]`; le sue azioni sono descritte con `GamePage` e `WhoPlaysSheet`)
+  - `/library/private/[id]` → `/library/private/{id}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto)
+  - `/library/private/[id]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
+  - `/library/private/[id]` → rilettura del gioco — error-state "Riprova"; condizione: stato error
 - **`/library/private/[id]/toolkit/configure`**
   - `/library/private/[id]/toolkit/configure` → `/library/private` — header ← "I miei giochi" / `AccessDeniedPanel` back → `router.push`
   - `/library/private/[id]/toolkit/configure` → `router.refresh()` — `handleAiApply` success (`applyAiSuggestion`)
@@ -1229,8 +1226,8 @@ _Route-group: `(authenticated)` · 16 pagine_
 ##### `/library/[gameId]`
 - **`libraryGameRoute`** (#5315) — dal dettaglio di `useLibraryGameDetail` (campo `source`): `library` → `GamePage`; `catalog` (la libreria ha risposto 404) → `/games/[id]`; `private` → `/library/private/[id]`; `null` → not-found; `catalog-unverified` (lettura della libreria fallita per un altro motivo) → error. Mandare altrove o dire not-found si decide solo su una risposta letta con la pagina montata (`isFetchedAfterMount`): con una risposta in cache rilegge prima (`verify`) — `apps/web/src/app/(authenticated)/library/[gameId]/_lib/library-game-route.ts`, `_lib/use-library-game-route.ts`
 - **GamePageSkeleton** — reso durante la prima lettura, la rilettura e il reindirizzamento; anche in `loading.tsx` — `apps/web/src/components/features/game-page/GamePageSkeleton.tsx`
-- **error-state (Alert destructive + Riprova + Torna alla libreria)** — reso se la lettura fallisce o non dice se il gioco è in libreria; anche in `error.tsx` — `apps/web/src/app/(authenticated)/library/[gameId]/_components/LibraryGameStates.tsx`
-- **not-found-state (Alert neutro + Torna alla libreria)** — reso se nessuna lettura trova il gioco — `apps/web/src/app/(authenticated)/library/[gameId]/_components/LibraryGameStates.tsx`
+- **error-state (Alert destructive + Riprova + Torna alla libreria)** — reso se la lettura fallisce o non dice se il gioco è in libreria; anche in `error.tsx` — `apps/web/src/components/features/game-page/LibraryGameStates.tsx`
+- **not-found-state (Alert neutro + Torna alla libreria)** — reso se nessuna lettura trova il gioco — `apps/web/src/components/features/game-page/LibraryGameStates.tsx`
 - **LibroGameDetailView vs GamePage** — `isLibroGame(gameTitle)` → `LibroGameDetailView` (forza `data-theme='light'`), da dovunque venga il dettaglio; altrimenti `GamePage` con `gamePageModelFromLibrary` e `sheetOpenOnMount` da `?play=1` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
 - **LibroGameDetailView pip bar + nano-mark** — ogni Pip vuoto (`count===0`) tratteggiato/opaco; nano-mark "In collezione" + " · BGG #id" solo se `bggId!=null`; publisher solo se presente; KB badge title/subtitle da `kbStatus`/`hasRagAccess` — `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx`
 
@@ -1287,13 +1284,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **PrivateGameCard actions** — Edit/Propose/Delete inclusi solo se il rispettivo handler è presente (Delete `variant='danger'`) — `apps/web/src/app/(authenticated)/library/private/PrivateGamesClient.tsx`
 
 ##### `/library/private/[id]`
-- **Skeleton vs not-found** — `isLoading→skeletons`; `!game→"Gioco non trovato."` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **Sezione "Partite in pausa"** — renderizzata solo se `pausedSessions.length>0` (da `api.liveSessions.getActive` filtrata `status==='Paused' && gameId===privateGameId`, sort `sessionDate` desc) — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **ActivationChecklist stati PDF/agent** — `pdfStatus∈none/uploading/processing/ready/failed`; `agentStatus∈none/creating/ready`; auto-create agent quando `pdfStatus==='ready' && agentStatus==='none'` (una volta, `autoCreateAttempted` ref); esposti `onUploadPdf`/`onCreateAgent`/`onStartGame` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **Progress bar / ProgressCard+PdfProcessingProgressBar** — `pdfStatus==='uploading'→barra uploadProgress%`; `==='processing' && activePdfId→ProgressCard + PdfProcessingProgressBar` (onComplete→ready, onError→failed, onCancel→none) — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **PlayerSetupDialog** — montato solo se `showPlayerSetup` (reset ad ogni apertura); min/maxPlayers da game (fallback 1/10); `isLoading=isStarting` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **Header thumbnail/anno** — `Image` solo se `game.thumbnailUrl`; anno solo se `game.yearPublished` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **CopyrightDisclaimerModal** — `open=showDisclaimer`; `onAccept→click file input nascosto`; `onCancel→chiude` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
+- **Stati** (#5315) — `usePrivateGame`: il gioco → `GamePage` con `gamePageModelFromPrivate` e `sheetOpenOnMount` da `?play=1`; `null` (404, o 403 per il gioco di un altro utente) → not-found; un altro errore → error con «Riprova»; altrimenti `GamePageSkeleton`. Error e not-found si dicono solo su una risposta letta con la pagina montata (`isFetchedAfterMount`): un `null` in cache si rilegge prima; un gioco già mostrato resta se una rilettura fallisce — `apps/web/src/app/(authenticated)/library/private/[id]/page.tsx`
 
 ##### `/library/private/[id]/toolkit/configure`
 - **FSM configurator** — `isLoading→spinner`; `isAccessDenied→AccessDeniedPanel`; `!toolkit→CreateToolkitPanel`; altrimenti configurator completo (2-col + preview) — `apps/web/src/app/(authenticated)/library/private/[id]/toolkit/configure/client.tsx`
@@ -1349,8 +1340,8 @@ _Route-group: `(authenticated)` · 16 pagine_
 | useSessionSync (SSE) / useSessionStore / game-templates | `apps/web/src/lib/domain-hooks/useSessionSync.ts` · `lib/stores/session-store.ts` · `lib/config/game-templates.ts` | Sync realtime + stato sessione + template scoring |
 | PrivateGamesClient (+ PrivateGameCard/EditPrivateGameForm) | `apps/web/src/app/(authenticated)/library/private/PrivateGamesClient.tsx` | CRUD list/add/edit/delete/search/sort/paginazione (fetch imperativo) |
 | JourneyProgress / KbStatusBadge / LibraryEmptyState / ProposeGameModal | `apps/web/src/components/library` | Onboarding/stato/proposta ShareRequest |
-| PrivateGameHub + ActivationChecklist | `apps/web/src/components/library/private-game-detail/` | Hub attivazione (upload PDF→agent→start) + partite in pausa |
-| MeeplePausedSessionCard / PlayerSetupDialog / CopyrightDisclaimerModal / PdfProcessingProgressBar / ProgressCard | `apps/web/src/components/library\|game-night\|pdf` | Card sessione, setup player, disclaimer, progress |
+| PrivateGamePage | `apps/web/src/app/(authenticated)/library/private/[id]/page.tsx` | La pagina del gioco privato (#5315): `GamePage` · stati; `?play=1` |
+| CopyrightDisclaimerModal | `apps/web/src/components/pdf` | La dichiarazione sul copyright prima del caricamento del PDF (sezione «Regole e documenti» del gioco privato) |
 | UserToolkitConfiguratorClient + usePrivateToolkitEditor | `apps/web/src/app/(authenticated)/library/private/[id]/toolkit/configure/client.tsx` + `lib/domain-hooks/usePrivateToolkitEditor.ts` | Editor toolkit (override + tool extra + preview) + ownership guard |
 | AiToolkitGenerator / ToolkitPreview | `apps/web/src/components/toolkit/AiToolkitGenerator` + `configure/client.tsx` | Generazione AI da KB / anteprima tool rail (resolveSessionTools) |
 | UserWizardClient | `apps/web/src/app/(authenticated)/library/private/add/client.tsx` | Wizard 3-step (game/pdf/agent); riusato embedded in AddGameDrawer (compactMode/startAtPdf) |

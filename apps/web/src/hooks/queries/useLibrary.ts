@@ -1162,20 +1162,29 @@ function keepConfirmedLibraryEntry(previous: unknown, next: unknown): unknown {
 // ========================================
 
 /**
- * Hook to fetch a single private game by ID
+ * Hook to fetch a single private game by ID: the page of the private game (`/library/private/[id]`, #5315).
+ *
+ * `null` is an answer: the server said the game is not there for this user — a 404, or the 403 of the private game of
+ * another user, which this user cannot see either. It is read once, and the page says «not found». Any other failure
+ * (a fault, the network) stays an error, and the page offers «Riprova».
  *
  * @param privateGameId - Private game UUID
  * @param enabled - Whether to run the query (default: true)
- * @returns UseQueryResult with private game data
+ * @returns UseQueryResult with the private game, or null when it is not there for this user
  */
 export function usePrivateGame(
   privateGameId: string | undefined,
   enabled = true
-): UseQueryResult<PrivateGameDto, Error> {
+): UseQueryResult<PrivateGameDto | null, Error> {
   return useQuery({
     queryKey: libraryKeys.privateGame(privateGameId ?? ''),
-    queryFn: async (): Promise<PrivateGameDto> => {
-      return api.library.getPrivateGame(privateGameId!);
+    queryFn: async (): Promise<PrivateGameDto | null> => {
+      try {
+        return await api.library.getPrivateGame(privateGameId!);
+      } catch (error) {
+        if (isNotFoundError(error) || error instanceof ForbiddenError) return null;
+        throw error;
+      }
     },
     enabled: enabled && !!privateGameId,
     staleTime: 2 * 60 * 1000,

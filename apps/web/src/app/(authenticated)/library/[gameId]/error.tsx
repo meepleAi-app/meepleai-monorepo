@@ -8,9 +8,8 @@
 
 import { useEffect } from 'react';
 
+import { LibraryGamePageError } from '@/components/features/game-page/LibraryGameStates';
 import { logger } from '@/lib/logger';
-
-import { LibraryGamePageError } from './_components/LibraryGameStates';
 
 interface ErrorProps {
   error: Error & { digest?: string };

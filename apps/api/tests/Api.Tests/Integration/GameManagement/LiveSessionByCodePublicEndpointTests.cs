@@ -110,6 +110,94 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
             "the authenticated full-DTO route must be unchanged by #2590");
     }
 
+    /// <summary>
+    /// #5323: a seat name is a snapshot. Seated by the server it went through ForOthers, which keeps the part of the
+    /// address before the «@» that an accepted invitation stores as the name; seated by the wizard or the host it is
+    /// the name as typed, which can be the address. The anonymous lobby judges it with ForPublic against the address
+    /// of the linked user, and a guest by shape. Nobody leaves the scoreboard: only an unfit name becomes neutral.
+    /// </summary>
+    [Fact(DisplayName = "#5323: GET /code/{code}/public shows no address nor its part before the @, and keeps every seat")]
+    public async Task Anonymous_SeatNames_ShowNoAddressNorItsPartBeforeTheAt()
+    {
+        // users.Email is unique and this class shares one database: a domain of its own for this test.
+        var domain = $"{Guid.NewGuid():N}"[..8] + ".example.test";
+        var anna = $"anna.verdi@{domain}";              // the creator, seated as «Anna»: fit to show
+        var paolo = $"paolo.neri@{domain}";             // seated with the part before the @ (an accepted invitation)
+        var marta = $"marta.rossi@{domain}";            // seated with the address itself (typed)
+        var luca = $"luca.bianchi@{domain}";            // seated with a name that holds the address
+        var otherPaolo = $"paolo.neri@altro.{domain}";  // same part before the @, seated as «paolo.neri (2)»
+        var giulia = $"giulia+games@{domain}";          // seated as the invitation stores it: «giuliagames»
+        var guest = $"ospite.gialli@{domain}";          // a guest (no account) typed it as the name
+
+        string code;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            var repo = scope.ServiceProvider.GetRequiredService<ILiveSessionRepository>();
+
+            var annaId = await SeedUserAsync(db, anna, "Anna");
+            var paoloId = await SeedUserAsync(db, paolo, "paolo.neri");
+            var martaId = await SeedUserAsync(db, marta, marta);
+            var lucaId = await SeedUserAsync(db, luca, $"Luca ({luca})");
+            var otherPaoloId = await SeedUserAsync(db, otherPaolo, "paolo.neri");
+            var giuliaId = await SeedUserAsync(db, giulia, "giuliagames");
+
+            var sessionId = await mediator.Send(new CreateLiveSessionCommand(
+                UserId: annaId, GameName: "Catan", GameId: null));
+            (Guid? UserId, string Seat, PlayerColor Color)[] seats =
+            [
+                (annaId, "Anna", PlayerColor.Red),
+                (paoloId, "paolo.neri", PlayerColor.Blue),
+                (martaId, marta, PlayerColor.Green),
+                (lucaId, $"Luca ({luca})", PlayerColor.Yellow),
+                (otherPaoloId, "paolo.neri (2)", PlayerColor.Purple),
+                (giuliaId, "giuliagames", PlayerColor.Orange),
+                (null, guest, PlayerColor.Pink),
+            ];
+            foreach (var (userId, seat, color) in seats)
+            {
+                await mediator.Send(new AddPlayerToLiveSessionCommand(sessionId, seat, color, userId, null, null));
+            }
+
+            code = (await repo.GetByIdAsync(sessionId))!.SessionCode;
+        }
+
+        var resp = await _factory.CreateClient().GetAsync($"/api/v1/live-sessions/code/{code}/public");
+        var body = await resp.Content.ReadAsStringAsync();
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        foreach (var address in new[] { anna, paolo, marta, luca, otherPaolo, giulia, guest })
+        {
+            body.Should().NotContainEquivalentOf(address, "an anonymous route never shows a user's address");
+            var localPart = address[..address.IndexOf('@', StringComparison.Ordinal)];
+            body.Should().NotContainEquivalentOf(localPart, "nor the part of it before the @");
+        }
+        body.Should().NotContainEquivalentOf("giuliagames", "nor that part as an accepted invitation stores it");
+
+        // The order of the seats in the body is not fixed: each seat is found again by its colour.
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        var players = json.RootElement.GetProperty("players").EnumerateArray()
+            .Select(p => (
+                Id: p.GetProperty("id").GetGuid(),
+                Color: p.GetProperty("color").GetString()!,
+                Name: p.GetProperty("displayName").GetString()!))
+            .ToList();
+        players.ToDictionary(p => p.Color, p => p.Name).Should().BeEquivalentTo(
+            new Dictionary<string, string>
+            {
+                [nameof(PlayerColor.Red)] = "Anna",
+                [nameof(PlayerColor.Blue)] = "Giocatore",
+                [nameof(PlayerColor.Green)] = "Giocatore",
+                [nameof(PlayerColor.Yellow)] = "Giocatore",
+                [nameof(PlayerColor.Purple)] = "Giocatore",
+                [nameof(PlayerColor.Orange)] = "Giocatore",
+                [nameof(PlayerColor.Pink)] = "Giocatore",
+            },
+            "nobody leaves the scoreboard: only an unfit name becomes neutral, a fit one stays");
+        players.Select(p => p.Id).Should().OnlyHaveUniqueItems("each seat keeps its own id, so two «Giocatore» are told apart");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────────
 
     /// <summary>Seeds a user + a live session (game "Catan") with one linked player, returns the SessionCode.</summary>
@@ -130,14 +218,21 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
         return session!.SessionCode;
     }
 
-    private static async Task<Guid> SeedUserAsync(MeepleAiDbContext db)
+    private static Task<Guid> SeedUserAsync(MeepleAiDbContext db)
     {
         var userId = Guid.NewGuid();
+        return SeedUserAsync(db, $"codepublic-{userId:N}@test.local", "Code Public Test User", userId);
+    }
+
+    private static async Task<Guid> SeedUserAsync(
+        MeepleAiDbContext db, string email, string displayName, Guid? id = null)
+    {
+        var userId = id ?? Guid.NewGuid();
         db.Users.Add(new UserEntity
         {
             Id = userId,
-            Email = $"codepublic-{userId:N}@test.local",
-            DisplayName = "Code Public Test User",
+            Email = email,
+            DisplayName = displayName,
             PasswordHash = "not-a-real-hash",
             Role = "user",
             Tier = "free",

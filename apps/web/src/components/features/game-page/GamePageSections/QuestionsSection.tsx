@@ -11,11 +11,10 @@
 
 import type { JSX } from 'react';
 
-import { differenceInCalendarDays, format, isSameYear, isValid } from 'date-fns';
-import { it } from 'date-fns/locale';
 import Link from 'next/link';
 
 import type { GameQuestion } from '@/hooks/queries/useGameQuestions';
+import { formatShortDay } from '@/lib/format/short-day';
 
 import {
   GamePageSection,
@@ -30,16 +29,6 @@ export interface QuestionsSectionProps {
   readonly questions: SectionData<readonly GameQuestion[]>;
   /** Dove si apre una conversazione nuova sul gioco; assente o null: «Nuova ›» non c'è. */
   readonly newConversationHref?: string | null;
-}
-
-/** «oggi», «ieri», «4 dic», «4 dic 2025»: il giorno, nel fuso di chi guarda. */
-function askedOn(askedAt: string, now: Date = new Date()): string {
-  const date = new Date(askedAt);
-  if (!isValid(date)) return '—';
-  const days = differenceInCalendarDays(now, date);
-  if (days === 0) return 'oggi';
-  if (days === 1) return 'ieri';
-  return format(date, isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy', { locale: it });
 }
 
 export function QuestionsSection({
@@ -83,7 +72,9 @@ export function QuestionsSection({
                     <span className="block truncate font-bold text-foreground">
                       {question.question}
                     </span>
-                    <span className="block text-muted-foreground">{askedOn(question.askedAt)}</span>
+                    <span className="block text-muted-foreground">
+                      {formatShortDay(question.askedAt)}
+                    </span>
                   </span>
                   <span aria-hidden="true" className="text-muted-foreground">
                     ›

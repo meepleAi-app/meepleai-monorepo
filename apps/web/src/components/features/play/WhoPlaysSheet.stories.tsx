@@ -5,11 +5,15 @@
  * - `Sheet` — state-05-sheet: l'host, i compagni recenti, l'ospite, il punteggio chiuso;
  * - `SheetScoringOpen` — state-06-sheet-scoring-open: il punteggio del toolkit aperto come elenco;
  * - `SheetQuotaError` — state-07-sheet-quota-error: l'avvio rifiutato per la quota del piano gratuito.
+ * Fuori dal mockup, `SheetNamesakes`: due compagni con lo stesso nome, distinti dal giorno dell'ultima partita insieme.
  *
  * Su telefono il foglio sale dal basso, da `lg` è una finestra centrata: è lo stesso DOM, si vede cambiando la
  * viewport. I dati arrivano da MSW; i nomi sono inventati.
  */
 
+import { useState, type JSX, type ReactNode } from 'react';
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { http, HttpResponse } from 'msw';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -161,6 +165,57 @@ export const SheetQuotaError: Story = {
     await waitFor(() => expect(start).toBeEnabled());
     await userEvent.click(start);
     await expect(await sheet.findByRole('alert')).toHaveTextContent('Hai già 3 partite in corso');
+  },
+};
+
+/**
+ * Two companions with the same profile name: each chip, and each seat, says the day of the last game together. The
+ * companions are read once per QueryClient, and Storybook shares one among the stories: this one has its own.
+ */
+function OwnQueryClient({ children }: { readonly children: ReactNode }): JSX.Element {
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
+  );
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+const NAMESAKES = [
+  ...COMPANIONS,
+  {
+    userId: '99999999-9999-4999-8999-999999999999',
+    displayName: 'Marco',
+    lastPlayedAt: '2026-11-21T19:00:00Z',
+  },
+];
+
+/** Due compagni di nome Marco: i chip e i posti dicono il giorno dell'ultima partita insieme. */
+export const SheetNamesakes: Story = {
+  decorators: [
+    Story => (
+      <OwnQueryClient>
+        <Story />
+      </OwnQueryClient>
+    ),
+  ],
+  parameters: {
+    msw: {
+      handlers: [
+        http.get('*/api/v1/live-sessions/recent-companions', () => HttpResponse.json(NAMESAKES)),
+        ...handlersFor('default'),
+      ],
+    },
+  },
+  play: async () => {
+    const sheet = within(document.body);
+    const marcos = await sheet.findAllByRole('button', { name: /^Marco · / });
+    await expect(marcos).toHaveLength(2);
+    for (const marco of marcos) {
+      await waitFor(() => expect(marco).toBeEnabled());
+      await userEvent.click(marco);
+    }
+    await expect(
+      sheet.getAllByRole('button', { name: /^Togli Marco · .+ dal tavolo$/ })
+    ).toHaveLength(2);
   },
 };
 

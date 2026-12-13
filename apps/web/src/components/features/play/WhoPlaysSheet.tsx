@@ -58,9 +58,11 @@ import {
   buildCreateSessionRequest,
   checkScoring,
   companionKey,
+  distinctLabels,
   hostSeat,
   isPlayerGoneError,
   isSessionQuotaError,
+  labelText,
   removeSeat,
   scoringFromToolkits,
   toggleCompanion,
@@ -331,6 +333,12 @@ function WhoPlaysBody({
   };
 
   const seatedKeys = new Set(seats?.map(p => p.key));
+  // Two companions, or two seats, can have the same profile name: each then says the day of the last game together.
+  // The host reads «Tu», and is no one's namesake.
+  const companionLabels = companions ? distinctLabels(companions) : [];
+  // The seat at `index` of the table is at `index - 1` of `others`: the host, first, is not among them.
+  const otherLabels = distinctLabels(others);
+  const seatDay = (index: number): string | null => otherLabels[index - 1]?.day ?? null;
 
   return (
     <GameTintScope tint={game.tint} className="flex min-h-0 flex-col">
@@ -362,13 +370,14 @@ function WhoPlaysBody({
               <PlayerRow
                 key={player.key}
                 player={player}
+                day={seatDay(index)}
                 position={index + 1}
                 disabled={isStarting}
                 onRemove={() => onRemove(player.key, index)}
               />
             ))
           ) : (
-            <PlayerRow player={null} position={1} disabled onRemove={() => undefined} />
+            <PlayerRow player={null} day={null} position={1} disabled onRemove={() => undefined} />
           )}
         </ol>
 
@@ -376,9 +385,13 @@ function WhoPlaysBody({
           <>
             <SectionLabel id={companionsLabelId}>Compagni recenti</SectionLabel>
             <div role="group" aria-labelledby={companionsLabelId} className="flex flex-wrap gap-2">
-              {companions.map(companion => {
+              {companions.map((companion, index) => {
                 const key = companionKey(companion);
                 const seated = seatedKeys.has(key);
+                const label = companionLabels[index] ?? {
+                  name: companion.displayName,
+                  day: null,
+                };
                 return (
                   <button
                     key={key}
@@ -393,7 +406,10 @@ function WhoPlaysBody({
                     )}
                   >
                     <Initials name={companion.displayName} guest={!companion.userId} />
-                    {companion.displayName}
+                    <span>
+                      {label.name}
+                      <DayOf day={label.day} />
+                    </span>
                     {seated ? (
                       <span aria-hidden="true" className="font-extrabold">
                         ✓
@@ -552,20 +568,40 @@ function SectionLabel({
   );
 }
 
+/**
+ * « · 10 dic»: the day that tells a person apart from a namesake, after the name; nothing for the others. The space
+ * before the dot is a text node of its own, outside the span: a name computed from the content trims the text of each
+ * element, and would read «Marco· 10 dic». In a flex row that space is not drawn, and the row's gap stands for it.
+ */
+function DayOf({ day }: { readonly day: string | null }): JSX.Element | null {
+  if (!day) return null;
+  return (
+    <>
+      {' '}
+      <span className="shrink-0 font-semibold text-muted-foreground">· {day}</span>
+    </>
+  );
+}
+
 function PlayerRow({
   player,
+  day,
   position,
   disabled,
   onRemove,
 }: {
   readonly player: SeatedPlayer | null;
+  /** The day that tells the seat apart from another with the same name (`distinctLabels`); null for the others. */
+  readonly day: string | null;
   readonly position: number;
   readonly disabled: boolean;
   readonly onRemove: () => void;
 }): JSX.Element {
   // The host is «Tu» also before the user arrives: it is the current user by definition.
   const isHost = !player || player.role === 'host';
-  const label = isHost ? 'Tu' : player.displayName;
+  const name = isHost ? 'Tu' : player.displayName;
+  // Two seats with the same name have two different ✕: «Togli Marco · 10 dic dal tavolo».
+  const label = isHost ? 'Tu' : labelText({ name, day });
   return (
     <li className="flex items-center gap-2 rounded-xl border border-border bg-background p-2 text-sm">
       {/* text-foreground: muted-foreground on bg-muted is 4.43:1 in the dark theme, under AA. */}
@@ -585,8 +621,13 @@ function PlayerRow({
       ) : (
         <Initials name={player.displayName} guest={player.role === 'guest'} size="md" />
       )}
-      <span data-testid="who-plays-player-name" className="min-w-0 flex-1 truncate font-bold">
-        {label}
+      {/* A long name is cut, its day is not: it is what tells two seats with the same name apart. */}
+      <span
+        data-testid="who-plays-player-name"
+        className="flex min-w-0 flex-1 gap-[0.3em] font-bold"
+      >
+        <span className="truncate">{name}</span>
+        <DayOf day={day} />
       </span>
       {isHost ? <span className="text-xs font-bold text-muted-foreground">host</span> : null}
       {player?.role === 'guest' ? (

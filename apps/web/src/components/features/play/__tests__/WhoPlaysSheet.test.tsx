@@ -14,7 +14,7 @@ import { act, type ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { sessionsKeys } from '@/hooks/queries/useActiveSessions';
 import { recentCompanionsKeys } from '@/hooks/queries/useRecentCompanions';
@@ -248,7 +248,12 @@ describe('WhoPlaysSheet — chi siede (#5315)', () => {
     fireEvent.click(chips[0]!);
     fireEvent.click(chips[1]!);
 
-    expect(seatedNames()).toEqual(['Tu', 'Marco', 'Marco']);
+    // Both sit, each with the day that tells them apart (see «compagni con lo stesso nome» below).
+    expect(seatedNames()).toEqual([
+      'Tu',
+      expect.stringMatching(/^Marco · /),
+      expect.stringMatching(/^Marco · /),
+    ]);
     expect(screen.queryByText("C'è già un giocatore con questo nome.")).toBeNull();
   });
 
@@ -305,6 +310,102 @@ describe('WhoPlaysSheet — chi siede (#5315)', () => {
 
     expect(seatedNames()).toHaveLength(10);
     expect(seatedNames()).not.toContain('Marco');
+  });
+});
+
+/**
+ * Il nome del profilo non è unico (decisione 6 del piano, 2026-12-13): due chip, o due posti, possono dire «Marco».
+ * Chi condivide il nome con un altro porta il giorno dell'ultima partita insieme, visibile e nel nome accessibile; gli
+ * altri restano come sono, e al server va il nome di sempre. «Ora» la fissa `vi.setSystemTime` (solo `Date`), e gli
+ * istanti sono a mezzogiorno UTC: il giorno è lo stesso in ogni fuso da UTC−11 a UTC+11.
+ */
+describe('WhoPlaysSheet — compagni con lo stesso nome (#5315)', () => {
+  const MARCO_A: RecentCompanionDto = {
+    userId: '22222222-2222-4222-8222-222222222222',
+    displayName: 'Marco',
+    lastPlayedAt: '2026-12-10T12:00:00Z',
+  };
+  const MARCO_B: RecentCompanionDto = {
+    userId: '55555555-5555-4555-8555-555555555555',
+    displayName: ' marco ',
+    lastPlayedAt: '2026-12-01T12:00:00Z',
+  };
+  const GIULIA_ON: RecentCompanionDto = { ...GIULIA, lastPlayedAt: '2026-12-02T12:00:00Z' };
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-13T12:00:00Z'));
+    (await mocks()).getRecentCompanions.mockResolvedValue([MARCO_A, GIULIA_ON, MARCO_B]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('the chips with the same name carry the day of the last game together; the others do not change', async () => {
+    renderSheet();
+    await startButton();
+
+    const group = await screen.findByRole('group', { name: 'Compagni recenti' });
+    const [first, second, third] = within(group).getAllByRole('button');
+    // What the chip shows (the initials are hidden from the accessible name, not from the eye)...
+    expect(first).toHaveTextContent(/Marco · 10 dic$/);
+    expect(second).toHaveTextContent(/Giulia$/);
+    expect(second).not.toHaveTextContent('·');
+    expect(third).toHaveTextContent(/marco · 1 dic$/);
+    // ...and what a screen reader hears: two different companions.
+    expect(first).toHaveAccessibleName('Marco · 10 dic');
+    expect(second).toHaveAccessibleName('Giulia');
+    expect(third).toHaveAccessibleName('marco · 1 dic');
+  });
+
+  it('a companion with a name of their own has no day, even sitting', async () => {
+    (await mocks()).getRecentCompanions.mockResolvedValue([MARCO_A, GIULIA_ON]);
+    renderSheet();
+    await startButton();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Marco', pressed: false }));
+
+    expect(seatedNames()).toEqual(['Tu', 'Marco']);
+    expect(screen.getByRole('button', { name: 'Togli Marco dal tavolo' })).toBeInTheDocument();
+  });
+
+  it('two seats with the same name: each says its day, and its ✕ takes away that one', async () => {
+    renderSheet();
+    await startButton();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Marco · 10 dic', pressed: false }));
+    // One Marco at the table: the seat is «Marco», as the table has no other.
+    expect(seatedNames()).toEqual(['Tu', 'Marco']);
+    fireEvent.click(screen.getByRole('button', { name: 'marco · 1 dic', pressed: false }));
+
+    expect(seatedNames()).toEqual(['Tu', 'Marco · 10 dic', 'marco · 1 dic']);
+    fireEvent.click(screen.getByRole('button', { name: 'Togli Marco · 10 dic dal tavolo' }));
+
+    expect(seatedNames()).toEqual(['Tu', 'marco']);
+    expect(
+      screen.getByRole('button', { name: 'marco · 1 dic', pressed: true })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Marco · 10 dic', pressed: false })
+    ).toBeInTheDocument();
+  });
+
+  it('the names sent to the server do not change', async () => {
+    const m = await mocks();
+    renderSheet();
+    await startButton();
+    fireEvent.click(await screen.findByRole('button', { name: 'Marco · 10 dic', pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'marco · 1 dic', pressed: false }));
+
+    fireEvent.click(await startButton());
+
+    await waitFor(() => expect(m.createSession).toHaveBeenCalledTimes(1));
+    expect(m.createSession.mock.calls[0]![0].initialPlayers).toEqual([
+      { displayName: 'Aaron', userId: ME.id },
+      { displayName: 'Marco', userId: MARCO_A.userId },
+      { displayName: 'marco', userId: MARCO_B.userId },
+    ]);
   });
 });
 

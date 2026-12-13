@@ -13,8 +13,10 @@ import {
   addGuest,
   buildCreateSessionRequest,
   checkScoring,
+  distinctLabels,
   hostSeat,
   isSessionQuotaError,
+  labelText,
   removeSeat,
   scoringFromToolkits,
   toggleCompanion,
@@ -169,6 +171,126 @@ describe('addGuest', () => {
     expect(eleventh.error).toBe('full');
     expect(eleventh.players).toBe(seats);
     expect(toggleCompanion(seats, MARCO).error).toBe('full');
+  });
+});
+
+/**
+ * Il nome del profilo non è unico: due compagni possono chiamarsi entrambi «Marco». Chi condivide un nome con un altro
+ * dell'elenco porta il giorno dell'ultima partita insieme (decisione 6 del piano). Gli istanti sono a mezzogiorno UTC:
+ * il giorno è lo stesso in ogni fuso da UTC−11 a UTC+11.
+ */
+describe('distinctLabels', () => {
+  const NOW = new Date('2026-12-13T12:00:00Z');
+  const person = (displayName: string, lastPlayedAt?: string) => ({ displayName, lastPlayedAt });
+
+  it('the people sharing a name carry the day of the last game together, the others only their name', () => {
+    const labels = distinctLabels(
+      [
+        person('Marco', '2026-12-10T12:00:00Z'),
+        person('Giulia', '2026-12-08T12:00:00Z'),
+        person('Marco', '2026-12-01T12:00:00Z'),
+      ],
+      NOW
+    );
+
+    expect(labels).toEqual([
+      { name: 'Marco', day: '10 dic' },
+      { name: 'Giulia', day: null },
+      { name: 'Marco', day: '1 dic' },
+    ]);
+    expect(labels.map(labelText)).toEqual(['Marco · 10 dic', 'Giulia', 'Marco · 1 dic']);
+  });
+
+  it.each([
+    ['case', 'Marco', 'MARCO'],
+    ['spaces around', 'Marco', '  Marco '],
+    ['spaces inside', 'Gian Luca', 'Gian   Luca'],
+    ['the Unicode form (NFC and NFD)', 'José', 'José'],
+  ])('the same name up to %s is the same name', (_label, first, second) => {
+    const labels = distinctLabels(
+      [person(first, '2026-12-10T12:00:00Z'), person(second, '2026-12-01T12:00:00Z')],
+      NOW
+    );
+
+    expect(labels.map(l => l.day)).toEqual(['10 dic', '1 dic']);
+    // The name stays the one the person has: only the day is added.
+    expect(labels.map(l => l.name)).toEqual([first, second]);
+  });
+
+  it('the day is the short one of the page: «oggi», «ieri», the year when it is another', () => {
+    const labels = distinctLabels(
+      [
+        person('Marco', '2026-12-13T12:00:00Z'),
+        person('Marco', '2026-12-12T12:00:00Z'),
+        person('Marco', '2025-11-28T12:00:00Z'),
+      ],
+      NOW
+    );
+
+    expect(labels.map(labelText)).toEqual(['Marco · oggi', 'Marco · ieri', 'Marco · 28 nov 2025']);
+  });
+
+  // The accepted limit (decision 6 of the plan): nothing else in what the sheet reads tells them apart.
+  it('two people with the same name and the same day stay alike', () => {
+    const labels = distinctLabels(
+      [person('Marco', '2026-12-10T09:00:00Z'), person('Marco', '2026-12-10T15:00:00Z')],
+      NOW
+    );
+
+    expect(labels.map(labelText)).toEqual(['Marco · 10 dic', 'Marco · 10 dic']);
+  });
+
+  it('someone without a day (a guest typed by hand) keeps only the name', () => {
+    const labels = distinctLabels([person('José'), person('José', '2026-12-10T12:00:00Z')], NOW);
+
+    expect(labels.map(labelText)).toEqual(['José', 'José · 10 dic']);
+  });
+
+  it('a different name is not a namesake: Marco and Marta', () => {
+    const labels = distinctLabels(
+      [person('Marco', '2026-12-10T12:00:00Z'), person('Marta', '2026-12-01T12:00:00Z')],
+      NOW
+    );
+
+    expect(labels.map(labelText)).toEqual(['Marco', 'Marta']);
+  });
+});
+
+describe('the day of a companion at the table', () => {
+  const MARCO_ON = { ...MARCO, lastPlayedAt: '2026-12-10T12:00:00Z' };
+  const GIULIA_ON = { ...GIULIA_GUEST, lastPlayedAt: '2026-12-02T12:00:00Z' };
+
+  it('a companion sits with the day of the last game together, with or without an account', () => {
+    const seats = toggleCompanion(toggleCompanion(table(), MARCO_ON).players, GIULIA_ON).players;
+
+    expect(seats.map(p => p.lastPlayedAt)).toEqual([
+      undefined,
+      '2026-12-10T12:00:00Z',
+      '2026-12-02T12:00:00Z',
+    ]);
+  });
+
+  it('a guest typed by hand and the host have no day', () => {
+    const seats = seatGuest(table(), 'Paolo');
+
+    expect(seats.every(p => !('lastPlayedAt' in p))).toBe(true);
+  });
+
+  it('the request sends the name and the account, never the day', () => {
+    const otherMarco = { ...MARCO_ON, userId: '55555555-5555-4555-8555-555555555555' };
+    const seats = toggleCompanion(toggleCompanion(table(), MARCO_ON).players, otherMarco).players;
+
+    expect(
+      buildCreateSessionRequest(
+        { kind: 'catalog', id: 'game-1', title: 'Wingspan' },
+        seats,
+        DEFAULT_SCORING
+      ).initialPlayers
+    ).toEqual([
+      { displayName: 'Aaron', userId: ME.userId },
+      { displayName: 'Marco', userId: MARCO.userId },
+      { displayName: 'Marco', userId: otherMarco.userId },
+    ]);
   });
 });
 

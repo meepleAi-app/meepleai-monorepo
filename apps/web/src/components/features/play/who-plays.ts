@@ -9,12 +9,14 @@
  *
  * Un nome ripetuto si rifiuta solo se uno dei due è un nome senza account (un ospite): quello si corregge. Due account
  * con lo stesso nome (due «Luca» fra i compagni, o un compagno che si chiama come l'utente) siedono entrambi, perché
- * un account non si rinomina: li distingue il server, con « (2)» (`RosterDisplayNames.Unique`).
+ * un account non si rinomina: li distingue il server, con « (2)» (`RosterDisplayNames.Unique`). Nel foglio li distingue
+ * il giorno dell'ultima partita insieme (`distinctLabels`), che al server non va.
  */
 
 import { ApiError } from '@/lib/api/core/errors';
 import type { CreateLiveSessionRequest } from '@/lib/api/schemas/live-sessions.schemas';
 import type { ToolkitScoringDto } from '@/lib/api/schemas/toolkit.schemas';
+import { formatShortDay } from '@/lib/format/short-day';
 import { PLAYER_NAME_MAX_LENGTH } from '@/lib/session-live/player-name';
 
 /** Un colore per giocatore, e i colori del dominio (`PlayerColor`) sono dieci: il tetto del validatore. */
@@ -49,12 +51,26 @@ export interface SeatedPlayer {
   /** Solo per chi ha un account; un ospite non ha la proprietà. */
   readonly userId?: string;
   readonly role: 'host' | 'companion' | 'guest';
+  /**
+   * Solo per un compagno recente: il giorno dell'ultima partita insieme, che distingue due posti con lo stesso nome.
+   * L'host e un ospite scritto a mano non hanno la proprietà.
+   */
+  readonly lastPlayedAt?: string;
 }
 
 /** Una persona con cui l'utente ha giocato di recente (`RecentCompanionDto`): `userId` null per un ospite. */
 export interface CompanionRef {
   readonly userId: string | null;
   readonly displayName: string;
+  /** L'ultima partita insieme (ISO 8601). */
+  readonly lastPlayedAt?: string;
+}
+
+/** Il nome di una persona nel foglio, e il giorno che la distingue da un'altra con lo stesso nome. */
+export interface PersonLabel {
+  readonly name: string;
+  /** Il giorno breve dell'ultima partita insieme, solo per chi ha lo stesso nome di un'altra persona dell'elenco. */
+  readonly day: string | null;
 }
 
 /** `host-name`: il nome è quello dell'utente, che al tavolo si legge «Tu»; `duplicate`: quello di un altro giocatore. */
@@ -151,10 +167,49 @@ export function toggleCompanion(
   const error = seatError(players, companion.displayName, !!companion.userId);
   if (error) return { players, error };
   const displayName = cleanName(companion.displayName);
+  const lastPlayed = companion.lastPlayedAt ? { lastPlayedAt: companion.lastPlayedAt } : {};
   const seat: SeatedPlayer = companion.userId
-    ? { key, displayName, userId: companion.userId, role: 'companion' }
-    : { key, displayName, role: 'guest' };
+    ? { key, displayName, userId: companion.userId, role: 'companion', ...lastPlayed }
+    : { key, displayName, role: 'guest', ...lastPlayed };
   return { players: [...players, seat], error: null };
+}
+
+/**
+ * Il nome per dire se due persone si chiamano allo stesso modo agli occhi di chi legge: senza spazi attorno, con quelli
+ * interni ridotti a uno, nella stessa forma Unicode («é» scritto in un carattere o in due) e senza maiuscole. Non è la
+ * chiave di un ospite (`guestKey`), che resta quella con cui il server li raggruppa.
+ */
+function sameNameKey(name: string): string {
+  return cleanName(name).normalize('NFC').toLocaleLowerCase('it');
+}
+
+/**
+ * Come il foglio scrive ciascuna persona dell'elenco (i compagni recenti, o i posti al tavolo). Il nome del profilo non
+ * è unico: chi ha lo stesso nome di un altro dell'elenco porta anche il giorno dell'ultima partita insieme, gli altri
+ * solo il nome. Due con lo stesso nome e lo stesso giorno restano uguali: è il limite accettato (decisione 6 del
+ * piano). Chi non ha un giorno (un ospite scritto a mano) resta col nome.
+ */
+export function distinctLabels(
+  people: readonly { readonly displayName: string; readonly lastPlayedAt?: string }[],
+  now: Date = new Date()
+): PersonLabel[] {
+  const counts = new Map<string, number>();
+  for (const person of people) {
+    const key = sameNameKey(person.displayName);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return people.map(person => {
+    const namesake = (counts.get(sameNameKey(person.displayName)) ?? 0) > 1;
+    return {
+      name: person.displayName,
+      day: namesake && person.lastPlayedAt ? formatShortDay(person.lastPlayedAt, now) : null,
+    };
+  });
+}
+
+/** «Marco · 10 dic», o «Marco»: la persona in una riga, per i nomi accessibili. */
+export function labelText(label: PersonLabel): string {
+  return label.day ? `${label.name} · ${label.day}` : label.name;
 }
 
 /** Toglie un giocatore dal tavolo; l'host resta. */

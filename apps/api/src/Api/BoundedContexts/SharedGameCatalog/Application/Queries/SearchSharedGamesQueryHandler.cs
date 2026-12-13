@@ -222,7 +222,6 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         // If/when soft-delete is introduced (out of scope per spec §10 "no EF
         // migration in A.3a"), the filter blocks below and the projection
         // sub-queries must both be updated.
-        var ctxToolkits = _context.Toolkits;
         var ctxAgents = _context.AgentDefinitions;
         var ctxVectors = _context.VectorDocuments;
         // #5288: the KBs a catalog card counts are the PDFs that give the game a KB for everyone — the rule of the
@@ -235,23 +234,12 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         // re-evaluating `DateTime.UtcNow` per row.
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
 
-        if (query.HasToolkit.HasValue)
+        // chip "with-toolkit": #5323, the catalog lists no toolkit. It counted personal dashboards (Toolkit, #5144),
+        // which have no publication state and stay their owners' (ADR-101); published GameToolkits: #5330. So the
+        // chip finds no game, and "without toolkit" is every game.
+        if (query.HasToolkit == true)
         {
-            // chip "with-toolkit": at least one *non-default* Toolkit (BR-02 from
-            // Issue #5144 — exclude the read-only system default) tied to any
-            // approved Game of this SharedGame.
-            if (query.HasToolkit.Value)
-            {
-                dbQuery = dbQuery.Where(g => _context.Toolkits.Any(t =>
-                    !t.IsDefault &&
-                    t.GameId == g.Id));
-            }
-            else
-            {
-                dbQuery = dbQuery.Where(g => !_context.Toolkits.Any(t =>
-                    !t.IsDefault &&
-                    t.GameId == g.Id));
-            }
+            dbQuery = dbQuery.Where(_ => false);
         }
 
         if (query.HasAgent.HasValue)
@@ -283,7 +271,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         if (query.IsNew.HasValue)
         {
             // chip "new": same NewThisWeekCount sum as the projection arm below
-            // (non-default Toolkits + Agents + KBs created in the rolling window),
+            // (Agents + KBs created in the rolling window),
             // gated by `>= IsNewMinThreshold` (default 2 per mockup line 127).
             // True branch keeps games above threshold; False branch keeps the
             // complement (strictly below threshold — explicit so it survives EF
@@ -291,11 +279,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             if (query.IsNew.Value)
             {
                 dbQuery = dbQuery.Where(g =>
-                    (ctxToolkits.Count(t =>
-                        !t.IsDefault &&
-                        t.CreatedAt >= newCutoff &&
-                        t.GameId == g.Id) +
-                     ctxAgents.Count(a =>
+                    (ctxAgents.Count(a =>
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
@@ -307,11 +291,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             else
             {
                 dbQuery = dbQuery.Where(g =>
-                    (ctxToolkits.Count(t =>
-                        !t.IsDefault &&
-                        t.CreatedAt >= newCutoff &&
-                        t.GameId == g.Id) +
-                     ctxAgents.Count(a =>
+                    (ctxAgents.Count(a =>
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
@@ -340,11 +320,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             // never see the admin override. Projecting the collection here loads it; the
             // materialization loop assigns it back onto `Game` before resolving.
             Assignments = g.CoverAssignments.ToList(),
-            // ToolkitsCount: per-user custom toolkits (excludes the read-only default
-            // BR-02 from Issue #5144) for any approved Game linked to this SharedGame.
-            ToolkitsCount = ctxToolkits.Count(t =>
-                !t.IsDefault &&
-                t.GameId == g.Id),
+            // ToolkitsCount and ContributorsCount: #5323, see the toolkit chip above. ContributorsCount counted the
+            // distinct owners of those dashboards; the contributors of a game are #5329.
+            ToolkitsCount = 0,
             // AgentsCount: AgentDefinitions linked to any approved Game of this SharedGame.
             AgentsCount = ctxAgents.Count(a =>
                 EF.Property<Guid?>(a, "_gameId") != null &&
@@ -352,15 +330,10 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             // KbsCount (#5288): the game's PDFs that answer everyone, one per index
             // (vector_documents.pdf_document_id is unique). Keyed on the PDF's game, as the flag.
             KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
-            // NewThisWeekCount: sum of (non-default toolkits + agents + KBs) created in the
-            // last `_newWindowDays` days for any approved Game of this SharedGame
-            // (KBs: the PDFs of KbsCount whose index is new, #5288; entity timestamps: Toolkit.CreatedAt,
-            // AgentDefinition.CreatedAt, VectorDocument.IndexedAt). Spec §6.3.
+            // NewThisWeekCount: sum of (agents + KBs) created in the last `_newWindowDays` days for any
+            // approved Game of this SharedGame (KBs: the PDFs of KbsCount whose index is new, #5288; entity
+            // timestamps: AgentDefinition.CreatedAt, VectorDocument.IndexedAt). Spec §6.3. No toolkit term, #5323.
             NewThisWeekCount =
-                ctxToolkits.Count(t =>
-                    !t.IsDefault &&
-                    t.CreatedAt >= newCutoff &&
-                    t.GameId == g.Id) +
                 ctxAgents.Count(a =>
                     EF.Property<Guid?>(a, "_gameId") != null &&
                     a.CreatedAt >= newCutoff &&
@@ -368,21 +341,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
                 publicKbPdfs.Count(p =>
                     p.SharedGameId == g.Id &&
                     ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff)),
-            // ContributorsCount: distinct authors who contributed to this SharedGame.
-            // Spec §6.4 envisions DISTINCT(UserId) over Toolkits ∪ Agents ∪ KBs but only
-            // Toolkit.OwnerUserId is exposed on the domain model right now (AgentDefinition
-            // and VectorDocument do not carry a CreatedBy/UserId field — adding one is out
-            // of scope per spec §10 "No EF migration in A.3a"). We therefore approximate
-            // with distinct Toolkit.OwnerUserId on approved Games. Tracked as A.3a
-            // limitation; full union deferred to A.3b once user-tracking columns are added.
-            ContributorsCount = ctxToolkits
-                .Where(t =>
-                    !t.IsDefault &&
-                    t.OwnerUserId != null &&
-                    t.GameId == g.Id)
-                .Select(t => t.OwnerUserId)
-                .Distinct()
-                .Count()
+            ContributorsCount = 0
         });
 
         // The default order: games with a knowledge base first, then by title.
@@ -565,7 +524,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         //        pages cached for a search text hold the old order.
         //   v7 = #5288 KbsCount and the KB term of NewThisWeekCount count the PDFs that answer
         //        everyone — same shape, but the cached pages hold the old counts.
-        var keyComponents = $"v7|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
+        //   v8 = #5323 no personal dashboard in ToolkitsCount, ContributorsCount, NewThisWeekCount
+        //        or the toolkit chip — same shape, but the cached pages hold the old counts.
+        var keyComponents = $"v8|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyComponents)));
 

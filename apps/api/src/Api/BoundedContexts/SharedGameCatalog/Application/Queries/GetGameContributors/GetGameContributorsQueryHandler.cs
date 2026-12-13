@@ -5,6 +5,7 @@ using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.SharedKernel.Domain.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -99,7 +100,9 @@ internal sealed class GetGameContributorsQueryHandler
                 .FirstOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            var userName = user?.DisplayName ?? user?.Email ?? "Unknown User";
+            // #5323: an anonymous route. A name that is (or holds) the user's address, or an account that no
+            // longer exists, is shown as the same neutral name the game nights and sessions use.
+            var userName = PlayerDisplayNames.ForOthers(user?.DisplayName, user?.Email, PlayerDisplayNames.Player);
 
             // Fetch top 3 badges for this contributor
             var topBadges = await _userBadgeRepository
@@ -143,7 +146,8 @@ internal sealed class GetGameContributorsQueryHandler
 
     private static string GenerateCacheKey(Guid sharedGameId)
     {
-        var input = $"game-contributors-{sharedGameId}";
+        // v2 = #5323: the lists cached before it may name a contributor by their address.
+        var input = $"game-contributors-v2-{sharedGameId}";
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
         return $"game-contributors-{Convert.ToHexString(hash)}";
     }

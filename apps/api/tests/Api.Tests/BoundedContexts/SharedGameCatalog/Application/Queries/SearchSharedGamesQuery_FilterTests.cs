@@ -177,7 +177,7 @@ public sealed class SearchSharedGamesQuery_FilterTests
     // ---------------------------------------------------------------
 
     [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitTrue_ReturnsOnlyGamesWithNonDefaultToolkit()
+    public async Task Handle_HasToolkitTrue_FindsNoGame_APersonalDashboardIsNotAPublicToolkit()
     {
         // Arrange
         await using var db = TestDbContextFactory.CreateInMemoryDbContext();
@@ -195,9 +195,8 @@ public sealed class SearchSharedGamesQuery_FilterTests
         // Act
         var result = await handler.Handle(BuildQuery(hasToolkit: true), CancellationToken.None);
 
-        // Assert
-        result.Total.Should().Be(1);
-        result.Items.Should().ContainSingle().Which.Title.Should().Be("With Toolkit");
+        // Assert — #5323: the non-default toolkit is a user's personal dashboard, not a public toolkit
+        result.Total.Should().Be(0);
     }
 
     [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
@@ -242,7 +241,7 @@ public sealed class SearchSharedGamesQuery_FilterTests
     }
 
     [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitFalse_ReturnsOnlyGamesWithoutNonDefaultToolkit()
+    public async Task Handle_HasToolkitFalse_ReturnsEveryGame()
     {
         await using var db = TestDbContextFactory.CreateInMemoryDbContext();
         var withToolkit = CreateSharedGame("With Toolkit");
@@ -257,8 +256,8 @@ public sealed class SearchSharedGamesQuery_FilterTests
 
         var result = await handler.Handle(BuildQuery(hasToolkit: false), CancellationToken.None);
 
-        result.Total.Should().Be(1);
-        result.Items.Should().ContainSingle().Which.Title.Should().Be("No Toolkit");
+        // #5323: no game has a public toolkit, so "without toolkit" is every game
+        result.Total.Should().Be(2);
     }
 
     [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]

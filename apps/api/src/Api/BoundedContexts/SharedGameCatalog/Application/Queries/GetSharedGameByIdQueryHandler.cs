@@ -38,15 +38,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
     private const int DefaultNewWindowDays = 7;
 
     /// <summary>
-    /// Top-N cap for nested toolkit previews to bound response size for very popular
-    /// games while still showing a meaningful sample. Detail page renders the most
-    /// recently updated entries first.
-    /// </summary>
-    private const int MaxToolkitPreviews = 20;
-
-    /// <summary>
-    /// Top-N cap for nested agent previews. Agents are typically fewer than toolkits
-    /// so a smaller cap is appropriate.
+    /// Top-N cap for nested agent previews.
     /// </summary>
     private const int MaxAgentPreviews = 10;
 
@@ -123,8 +115,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
         try
         {
             // v2 = #5288: the details cached before it hold the old KbsCount and KB previews, another user's upload
-            // included. The tag stays as it was, so every eviction still finds the entry.
-            var cacheKey = $"shared-game:v2:{query.GameId}";
+            // included. v3 = #5323: they list personal dashboards with their owner's id and name, which could be
+            // the owner's address. The tag stays as it was, so every eviction still finds the entry.
+            var cacheKey = $"shared-game:v3:{query.GameId}";
             var cacheTag = $"shared-game:{query.GameId}";
 
             // Try cache first (see DetailCacheL1Expiration / DetailCacheL2Expiration).
@@ -241,53 +234,19 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
         // Soft-delete note: Toolkit / AgentDefinition / VectorDocument do NOT have
         // IsDeleted columns (mirrors A.3a §6 comment in SearchSharedGamesQueryHandler).
         var ctxGames = _context.SharedGames;
-        var ctxToolkits = _context.Toolkits;
         var ctxAgents = _context.AgentDefinitions;
         var ctxVectors = _context.VectorDocuments;
         // #5288: the game's KBs are the PDFs that answer everyone, the rule of the has_knowledge_base flag
         // (KbIndex.PublicCatalogPdfs). The detail is anonymous and one cache entry serves every viewer.
         var publicKbPdfs = KbIndex.PublicCatalogPdfs(_context);
-        var ctxUsers = _context.Users;
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
 
-        // Top-N toolkit previews — non-default, approved-Game-linked, ordered by
-        // recency. Toolkit.UpdatedAt is non-nullable (set on factory + every mutator),
-        // so no coalesce. OwnerName resolved via Users join (DisplayName fallback to
-        // Email per UserEntity contract).
-        // Issue #614: per-fan-out duration histogram for cross-BC attribution.
-        var toolkitStart = Stopwatch.GetTimestamp();
-        List<PublishedToolkitPreviewDto> toolkitPreviews;
-        try
-        {
-            toolkitPreviews = await ctxToolkits
-                .AsNoTracking()
-                .Where(t =>
-                    !t.IsDefault &&
-                    t.OwnerUserId != null &&
-                    ctxGames.Any(g =>
-                        g.Id == t.GameId &&
-                        g.Id == gameId &&
-                        g.Status == ApprovedStatus))
-                .OrderByDescending(t => t.UpdatedAt)
-                .Take(MaxToolkitPreviews)
-                .Select(t => new PublishedToolkitPreviewDto(
-                    t.Id,
-                    t.DisplayName ?? string.Empty,
-                    t.OwnerUserId!.Value,
-                    ctxUsers
-                        .Where(u => u.Id == t.OwnerUserId)
-                        .Select(u => u.DisplayName ?? u.Email)
-                        .FirstOrDefault() ?? string.Empty,
-                    t.UpdatedAt))
-                .ToListAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            MeepleAiMetrics.RecordSharedGameDetailCrossBcQuery(
-                Stopwatch.GetElapsedTime(toolkitStart).TotalSeconds,
-                MeepleAiMetrics.SharedGameDetailBoundedContexts.Toolkit);
-        }
+        // #5323: no toolkit previews, nor toolkit counts. What the detail listed were personal dashboards
+        // (Toolkit, #5144): a user's own widgets for a game, with no publication state, which stay theirs
+        // (ADR-101). The anonymous detail named their owner, and the name could be the owner's address.
+        // ContributorsCount counted those owners, so it goes with them (the contributors are #5329).
+        // Published GameToolkits in their place: #5330.
+        var toolkitPreviews = new List<PublishedToolkitPreviewDto>();
 
         // Top-N agent previews — approved-Game-linked, ordered by recency.
         // AgentDefinition.UpdatedAt is nullable (entity uses lazy-init pattern), so
@@ -364,12 +323,6 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
             .Where(g => g.Id == gameId)
             .Select(g => new
             {
-                ToolkitsCount = ctxToolkits.Count(t =>
-                    !t.IsDefault &&
-                    ctxGames.Any(game =>
-                        game.Id == t.GameId &&
-                        game.Id == g.Id &&
-                        game.Status == ApprovedStatus)),
                 AgentsCount = ctxAgents.Count(a =>
                     EF.Property<Guid?>(a, "_gameId") != null &&
                     ctxGames.Any(game =>
@@ -377,32 +330,10 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                         game.Id == g.Id &&
                         game.Status == ApprovedStatus)),
                 KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
-                // ContributorsCount: same A.3a approximation (distinct Toolkit.OwnerUserId)
-                // — AgentDefinition / VectorDocument lack a CreatedBy column. Tracked
-                // limitation; full DISTINCT(UserId) over Toolkits ∪ Agents ∪ KBs needs
-                // entity changes deferred per spec.
-                ContributorsCount = ctxToolkits
-                    .Where(t =>
-                        !t.IsDefault &&
-                        t.OwnerUserId != null &&
-                        ctxGames.Any(game =>
-                            game.Id == t.GameId &&
-                            game.Id == g.Id &&
-                            game.Status == ApprovedStatus))
-                    .Select(t => t.OwnerUserId)
-                    .Distinct()
-                    .Count(),
                 // IsNew indicator at the detail level uses the same NewThisWeekCount
                 // formula as the search handler so the badge stays consistent
                 // between index card and detail page.
                 NewThisWeekCount =
-                    ctxToolkits.Count(t =>
-                        !t.IsDefault &&
-                        t.CreatedAt >= newCutoff &&
-                        ctxGames.Any(game =>
-                            game.Id == t.GameId &&
-                            game.Id == g.Id &&
-                            game.Status == ApprovedStatus)) +
                     ctxAgents.Count(a =>
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
@@ -417,10 +348,10 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var toolkitsCount = aggregates?.ToolkitsCount ?? 0;
+        const int toolkitsCount = 0; // #5323, see the toolkit previews above
         var agentsCount = aggregates?.AgentsCount ?? 0;
         var kbsCount = aggregates?.KbsCount ?? 0;
-        var contributorsCount = aggregates?.ContributorsCount ?? 0;
+        const int contributorsCount = 0; // #5323: it counted the dashboards' owners
         var newThisWeekCount = aggregates?.NewThisWeekCount ?? 0;
 
         var hasKnowledgeBase = kbsCount > 0;

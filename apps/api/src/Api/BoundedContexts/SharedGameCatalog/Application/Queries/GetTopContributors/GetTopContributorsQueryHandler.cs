@@ -1,6 +1,7 @@
 using Api.BoundedContexts.SharedGameCatalog.Application.DTOs;
 using Api.Infrastructure;
 using Api.Services;
+using Api.SharedKernel.Domain.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -32,7 +33,7 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Queries.GetTopContri
 /// </para>
 ///
 /// <para>
-/// Cache: HybridCache key <c>top-contributors:{limit}</c>, TTL L1 15min /
+/// Cache: HybridCache key <c>top-contributors:v2:{limit}</c>, TTL L1 15min /
 /// L2 1h, tag <c>top-contributors</c>. The tag is invalidated by the
 /// <c>SessionCompletedForContributorsHandler</c> event handler (registered in
 /// Commit follow-up #34) when a session completes — keeping the leaderboard
@@ -71,7 +72,8 @@ internal sealed class GetTopContributorsQueryHandler
         ArgumentNullException.ThrowIfNull(query);
 
         var limit = query.Limit;
-        var cacheKey = $"top-contributors:{limit}";
+        // v2 = #5323: the lists cached before it may show a name that is the user's address.
+        var cacheKey = $"top-contributors:v2:{limit}";
 
         return await _cache.GetOrCreateAsync(
             cacheKey,
@@ -148,22 +150,30 @@ internal sealed class GetTopContributorsQueryHandler
         // Step 4: fetch user profile details and apply privacy guards.
         // Privacy guards applied below: skip suspended accounts (don't surface
         // them on the public widget), require Active status (exclude banned and
-        // deleted users per Epic 4068), require a non-null DisplayName (spec
-        // section 5.4 requires non-null DisplayName so that users who never set
-        // a display name don't leak email-derived identifiers on a public
-        // leaderboard).
+        // deleted users per Epic 4068), and require a name fit to show (spec section
+        // 5.4: no email-derived identifier on a public leaderboard). Since #5160
+        // every user has a DisplayName, so the old `DisplayName != null` let
+        // everyone through; #5323: a name that is, or holds, the user's address is
+        // not fit, and PlayerDisplayNames.ForOthers says which (empty = not fit).
         var candidateIds = ranked.Select(r => r.UserId).ToList();
         var users = await _context.Users
             .AsNoTracking()
             .Where(u => candidateIds.Contains(u.Id)
                      && !u.IsSuspended
-                     && u.Status == "Active"
-                     && u.DisplayName != null)
-            .Select(u => new { u.Id, u.DisplayName, u.AvatarUrl })
+                     && u.Status == "Active")
+            .Select(u => new { u.Id, u.DisplayName, u.Email, u.AvatarUrl })
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
-        var userMap = users.ToDictionary(u => u.Id);
+        var userMap = users
+            .Select(u => new
+            {
+                u.Id,
+                Name = PlayerDisplayNames.ForOthers(u.DisplayName, u.Email, string.Empty),
+                u.AvatarUrl,
+            })
+            .Where(u => u.Name.Length > 0)
+            .ToDictionary(u => u.Id);
 
         // Step 5: build DTOs in rank order, drop users filtered out by privacy guards.
         var result = ranked
@@ -174,7 +184,7 @@ internal sealed class GetTopContributorsQueryHandler
                 var u = userMap[r.UserId];
                 return new TopContributorDto(
                     UserId: r.UserId,
-                    DisplayName: u.DisplayName!, // guarded non-null in step 4
+                    DisplayName: u.Name,
                     AvatarUrl: u.AvatarUrl,
                     TotalSessions: r.TotalSessions,
                     TotalWins: r.TotalWins,

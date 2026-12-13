@@ -151,6 +151,30 @@ public abstract class E2ETestBase : IAsyncLifetime
     }
 
     /// <summary>
+    /// Gives <paramref name="userId"/> the <paramref name="role"/> on its <c>users</c> row. The role is read
+    /// from the database on every request, so the session already opened needs no new login.
+    /// </summary>
+    /// <remarks>
+    /// #5322: the helpers this replaces read the user with <c>FindAsync</c>, changed the role and saved. The
+    /// context is NoTracking since #3881, so the entity was Detached and <c>SaveChangesAsync</c> wrote zero
+    /// rows: the user stayed <c>user</c> and every admin route answered 403, which looked route-specific
+    /// because the green tests accepted 403. The update goes straight to the row, and a count other than one
+    /// fails here, not as a 403 further down.
+    /// </remarks>
+    protected async Task PromoteUserAsync(Guid userId, string role)
+    {
+        var updated = await DbContext.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Role, role));
+
+        if (updated != 1)
+        {
+            throw new InvalidOperationException(
+                $"Promoting user {userId} to '{role}' updated {updated} rows instead of one.");
+        }
+    }
+
+    /// <summary>
     /// Logs in a test user and returns the session token.
     /// </summary>
     protected async Task<(string SessionToken, Guid UserId)> LoginUserAsync(string email, string password)

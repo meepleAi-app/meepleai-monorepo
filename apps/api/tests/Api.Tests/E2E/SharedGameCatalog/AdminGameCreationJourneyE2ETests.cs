@@ -31,6 +31,11 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
 {
     private Guid _testSharedGameId;
 
+    // #5322: the admin routes below accepted 403, so they stayed green while the promotion to admin
+    // wrote nothing and every one of them refused.
+    private const string NoLongerForbidden =
+        "an admin is not refused: these assertions accepted 403 while the promotion wrote nothing (#5322)";
+
     public AdminGameCreationJourneyE2ETests(E2ETestFixture fixture) : base(fixture) { }
 
     protected override async Task SeedTestDataAsync()
@@ -275,11 +280,14 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
 
         var createResponse = await Client.PostAsJsonAsync("/api/v1/admin/shared-games", createPayload);
 
-        if (createResponse.StatusCode != HttpStatusCode.Created && createResponse.StatusCode != HttpStatusCode.OK)
-            return;
+        // #5322: this returned in silence when the creation failed, so the test was green while every
+        // admin route answered 403. The creation is the arrange: it has to succeed.
+        createResponse.StatusCode.Should().BeOneOf(
+            new[] { HttpStatusCode.Created, HttpStatusCode.OK },
+            "an admin creates the draft to publish. " + await DescribeResponseAsync(createResponse));
 
         var gameId = await ExtractGameIdFromResponse(createResponse);
-        if (gameId == null) return;
+        gameId.Should().NotBeNull("the creation response carries the id of the new game");
 
         // Act - Submit for approval
         var submitResponse = await Client.PostAsync(
@@ -423,9 +431,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK,
-            HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
 
         if (response.StatusCode == HttpStatusCode.OK)
         {
@@ -452,9 +458,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK,
-            HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
     }
 
     [Fact]
@@ -475,9 +479,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK,
-            HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
     }
 
     [Fact]
@@ -498,9 +500,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK,
-            HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
     }
 
     [Fact]
@@ -546,9 +546,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
         response.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK,
-            HttpStatusCode.Forbidden,
-            HttpStatusCode.ServiceUnavailable);
+            new[] { HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable },
+            NoLongerForbidden);
     }
 
     [Fact]
@@ -795,11 +794,13 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
 
         var createGameResponse = await Client.PostAsJsonAsync("/api/v1/admin/shared-games", createGamePayload);
 
-        if (createGameResponse.StatusCode is not (HttpStatusCode.Created or HttpStatusCode.OK))
-            return; // Skip - game creation endpoint not available
+        // #5322: a failed creation used to end the journey in silence, and the test passed.
+        createGameResponse.StatusCode.Should().BeOneOf(
+            new[] { HttpStatusCode.Created, HttpStatusCode.OK },
+            "the journey starts from a game the admin creates. " + await DescribeResponseAsync(createGameResponse));
 
         var gameId = await ExtractGameIdFromResponse(createGameResponse);
-        if (gameId == null) return;
+        gameId.Should().NotBeNull("the creation response carries the id of the new game");
 
         // === Step 3: Publish the game (Draft → PendingApproval → Published) ===
         var submitResponse = await Client.PostAsync(
@@ -847,8 +848,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(queueResponse));
-        queueResponse.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK, HttpStatusCode.Forbidden);
+        queueResponse.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
 
         // === Step 6: Check KB status for game ===
         var kbStatusResponse = await Client.GetAsync($"/api/v1/knowledge-base/{gameId}/status");
@@ -949,7 +949,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
                 var registerResult = await registerResponse.Content.ReadFromJsonAsync<RegisterResponse>();
                 var sessionToken = ExtractSessionCookie(registerResponse);
                 var newUserId = registerResult!.User!.Id;
-                await ElevateToAdminAsync(newUserId);
+                await PromoteUserAsync(newUserId, "admin");
                 return (sessionToken ?? throw new InvalidOperationException("Session token not found"),
                     newUserId);
             }
@@ -960,27 +960,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
         var loginResult = await response.Content.ReadFromJsonAsync<LoginResponse>();
         var token = ExtractSessionCookie(response);
         var userId = loginResult!.User!.Id;
-        await ElevateToAdminAsync(userId);
+        await PromoteUserAsync(userId, "admin");
         return (token ?? throw new InvalidOperationException("Session token not found"), userId);
-    }
-
-    /// <summary>
-    /// #3662: <c>LoginAsAdminAsync</c> si chiamava «admin» ma non lo era: registrava un utente
-    /// con ruolo <c>user</c>, quindi ogni endpoint sotto <c>/admin/</c> rispondeva 403. Il nome
-    /// dell'helper descriveva l'intenzione, non il risultato.
-    ///
-    /// Il ruolo si imposta sull'entità di persistenza dopo la creazione della sessione: la
-    /// sessione non lo congela, viene risolto per richiesta. È lo stesso approccio già
-    /// verificato in BatchJobE2ETests.
-    /// </summary>
-    private async Task ElevateToAdminAsync(Guid userId)
-    {
-        var user = await DbContext.Users.FindAsync(userId);
-        if (user is not null && !string.Equals(user.Role, "admin", StringComparison.Ordinal))
-        {
-            user.Role = "admin";
-            await DbContext.SaveChangesAsync();
-        }
     }
 
     private static string? ExtractSessionCookie(HttpResponseMessage response)

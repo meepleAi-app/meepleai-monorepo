@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Api.Infrastructure.Entities;
+using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Tests.E2E.Infrastructure;
 using FluentAssertions;
@@ -253,9 +254,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
         response.StatusCode.Should().BeOneOf(
-            HttpStatusCode.Created,
-            HttpStatusCode.OK,
-            HttpStatusCode.BadRequest);
+            new[] { HttpStatusCode.Created, HttpStatusCode.OK },
+            "the payload is valid, as in the other tests that create a game. " + await DescribeResponseAsync(response));
     }
 
     [Fact]
@@ -289,22 +289,24 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
         var gameId = await ExtractGameIdFromResponse(createResponse);
         gameId.Should().NotBeNull("the creation response carries the id of the new game");
 
-        // Act - Submit for approval
+        // Act - Submit for approval, then approve (#5322: both answer 204; a draft that is not
+        // pending is a 404, and the test accepted a 400 no endpoint produces)
         var submitResponse = await Client.PostAsync(
             $"/api/v1/admin/shared-games/{gameId}/submit-for-approval", null);
+        submitResponse.StatusCode.Should().Be(
+            HttpStatusCode.NoContent, "an admin submits a draft. " + await DescribeResponseAsync(submitResponse));
 
-        submitResponse.StatusCode.Should().BeOneOf(
-            HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.BadRequest);
+        var approveResponse = await Client.PostAsync(
+            $"/api/v1/admin/shared-games/{gameId}/approve-publication", null);
+        approveResponse.StatusCode.Should().Be(
+            HttpStatusCode.NoContent, "an admin approves it. " + await DescribeResponseAsync(approveResponse));
 
-        if (submitResponse.StatusCode is HttpStatusCode.OK or HttpStatusCode.NoContent)
-        {
-            // Approve publication
-            var approveResponse = await Client.PostAsync(
-                $"/api/v1/admin/shared-games/{gameId}/approve-publication", null);
-
-            approveResponse.StatusCode.Should().BeOneOf(
-                HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.BadRequest);
-        }
+        // Assert - the game is published
+        var status = await DbContext.SharedGames
+            .Where(g => g.Id == gameId!.Value)
+            .Select(g => g.Status)
+            .SingleAsync();
+        status.Should().Be((int)GameStatus.Published, "submit then approve publishes the game");
     }
 
     #endregion
@@ -431,13 +433,11 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
+        response.StatusCode.Should().Be(
+            HttpStatusCode.OK, NoLongerForbidden + " " + await DescribeResponseAsync(response));
 
-        if (response.StatusCode == HttpStatusCode.OK)
-        {
-            var result = await response.Content.ReadFromJsonAsync<QueueStatusResponse>();
-            result.Should().NotBeNull();
-        }
+        var result = await response.Content.ReadFromJsonAsync<QueueStatusResponse>();
+        result.Should().NotBeNull();
     }
 
     [Fact]
@@ -458,7 +458,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
+        response.StatusCode.Should().Be(
+            HttpStatusCode.OK, NoLongerForbidden + " " + await DescribeResponseAsync(response));
     }
 
     [Fact]
@@ -479,7 +480,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
+        response.StatusCode.Should().Be(
+            HttpStatusCode.OK, NoLongerForbidden + " " + await DescribeResponseAsync(response));
     }
 
     [Fact]
@@ -500,7 +502,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().Be(HttpStatusCode.OK, NoLongerForbidden);
+        response.StatusCode.Should().Be(
+            HttpStatusCode.OK, NoLongerForbidden + " " + await DescribeResponseAsync(response));
     }
 
     [Fact]
@@ -537,7 +540,7 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
         // Act
         var response = await Client.GetAsync("/api/v1/admin/kb/vector-stats");
 
-        // Assert - vector services may be disabled in E2E, may return error
+        // Assert
         response.StatusCode.Should().NotBe(HttpStatusCode.InternalServerError,
             "#4033: AdminKb_GetVectorStats — il 500 non è fra gli stati ammessi"
             + " dall'asserzione qui sotto, quindi in assenza del servizio esterno il"
@@ -545,9 +548,8 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
             + " tollerato qui, perché questo ramo accettava qualunque 500, compreso"
             + " quello di una regressione. "
             + await DescribeResponseAsync(response));
-        response.StatusCode.Should().BeOneOf(
-            new[] { HttpStatusCode.OK, HttpStatusCode.ServiceUnavailable },
-            NoLongerForbidden);
+        response.StatusCode.Should().Be(
+            HttpStatusCode.OK, NoLongerForbidden + " " + await DescribeResponseAsync(response));
     }
 
     [Fact]
@@ -805,15 +807,13 @@ public sealed class AdminGameCreationJourneyE2ETests : E2ETestBase
         // === Step 3: Publish the game (Draft → PendingApproval → Published) ===
         var submitResponse = await Client.PostAsync(
             $"/api/v1/admin/shared-games/{gameId}/submit-for-approval", null);
+        submitResponse.StatusCode.Should().Be(
+            HttpStatusCode.NoContent, "an admin submits a draft. " + await DescribeResponseAsync(submitResponse));
 
-        if (submitResponse.StatusCode is HttpStatusCode.OK or HttpStatusCode.NoContent)
-        {
-            var approveResponse = await Client.PostAsync(
-                $"/api/v1/admin/shared-games/{gameId}/approve-publication", null);
-
-            approveResponse.StatusCode.Should().BeOneOf(
-                HttpStatusCode.OK, HttpStatusCode.NoContent, HttpStatusCode.BadRequest);
-        }
+        var approveResponse = await Client.PostAsync(
+            $"/api/v1/admin/shared-games/{gameId}/approve-publication", null);
+        approveResponse.StatusCode.Should().Be(
+            HttpStatusCode.NoContent, "an admin approves it. " + await DescribeResponseAsync(approveResponse));
 
         // === Step 4: Upload PDF rulebook ===
         var pdfContent = CreateMinimalPdfBytes();

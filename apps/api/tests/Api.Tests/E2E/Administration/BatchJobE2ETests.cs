@@ -304,12 +304,6 @@ public sealed class BatchJobE2ETests : E2ETestBase
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);  // #3662: il contratto dichiara 204 NoContent
-        // #3662: l'API scrive su un ALTRO DbContext (gira dentro la WebApplicationFactory).
-        // Senza svuotare il change tracker, FindAsync restituisce l'istanza già tracciata da
-        // questo contesto -- lo stato pre-chiamata -- e l'assert fallisce pur essendo la riga
-        // aggiornata sul database.
-        DbContext.ChangeTracker.Clear();
-
 
         // Verify in database
         var retrieved = await DbContext.BatchJobs.FindAsync(jobId);
@@ -437,11 +431,6 @@ public sealed class BatchJobE2ETests : E2ETestBase
         retryResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);  // #3662: il contratto dichiara 204 NoContent
 
         // Verify requeued
-        // #3662: l'API scrive su un ALTRO DbContext (gira dentro la WebApplicationFactory).
-        // Senza svuotare il change tracker, FindAsync restituisce l'istanza già tracciata da
-        // questo contesto -- lo stato pre-chiamata -- e l'assert fallisce pur essendo la riga
-        // aggiornata sul database.
-        DbContext.ChangeTracker.Clear();
 
         var retrieved = await DbContext.BatchJobs.FindAsync(jobId);
         retrieved.Should().NotBeNull();
@@ -514,7 +503,7 @@ public sealed class BatchJobE2ETests : E2ETestBase
         change(job);
 
         var written = await DbContext.SaveChangesAsync();
-        written.Should().BePositive("the arrange must write the job it changed");
+        written.Should().Be(1, "the arrange must write the job it changed, and only that");
 
         DbContext.ChangeTracker.Clear();
     }

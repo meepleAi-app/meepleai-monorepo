@@ -157,9 +157,9 @@ public abstract class E2ETestBase : IAsyncLifetime
     /// <remarks>
     /// #5322: the helpers this replaces read the user with <c>FindAsync</c>, changed the role and saved. The
     /// context is NoTracking since #3881, so the entity was Detached and <c>SaveChangesAsync</c> wrote zero
-    /// rows: the user stayed <c>user</c> and every admin route answered 403, which the tests read as a
-    /// route-specific refusal. The update goes straight to the row, and a count other than one fails here,
-    /// not as a 403 further down.
+    /// rows: the user stayed <c>user</c> and every admin route answered 403, which looked route-specific
+    /// because the green tests accepted 403. The update goes straight to the row, and a count other than one
+    /// fails here, not as a 403 further down.
     /// </remarks>
     protected async Task PromoteUserAsync(Guid userId, string role)
     {

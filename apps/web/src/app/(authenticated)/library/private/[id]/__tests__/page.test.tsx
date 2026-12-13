@@ -485,6 +485,23 @@ describe('/library/private/[id] — il titolo del documento', () => {
     expect(document.title).toBe('Il gioco non si è caricato — MeepleAI');
   });
 
+  // On a client navigation Next can mount the `<title>` of the route's metadata again after the page's effects, before
+  // the other titles (React's `head.insertBefore(title, head.querySelector('head > title'))`): the tab shows the first.
+  it('keeps the title of the game over the <title> of the metadata mounted after it', async () => {
+    renderPage();
+    await title();
+    const metadata = document.createElement('title');
+    metadata.textContent = 'MeepleAI - AI-Powered Board Game Rules Assistant';
+
+    document.head.insertBefore(metadata, document.head.querySelector('title'));
+
+    try {
+      await waitFor(() => expect(document.title).toBe('Il gioco di Marco · MeepleAI'));
+    } finally {
+      metadata.remove();
+    }
+  });
+
   it('gives the title back when the page goes away', async () => {
     const { unmount } = renderPage();
     await title();

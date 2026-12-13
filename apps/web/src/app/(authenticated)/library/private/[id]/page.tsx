@@ -36,6 +36,7 @@ import {
   PRIVATE_GAMES_BACK,
 } from '@/components/features/game-page/LibraryGameStates';
 import { usePrivateGame } from '@/hooks/queries/useLibrary';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { isLibroGame } from '@/lib/games/is-libro-game';
 
@@ -94,13 +95,8 @@ export default function PrivateGamePage(): JSX.Element {
   const documentTitle = game
     ? t(`${DOCUMENT_TITLE}.format`, { gameName: game.title })
     : t(`${DOCUMENT_TITLE}.${state}`);
-  useEffect(() => {
-    const previous = document.title;
-    document.title = documentTitle;
-    return () => {
-      document.title = previous;
-    };
-  }, [documentTitle]);
+  // #5315: kept over the `<title>` Next mounts again after a client navigation, and gone with the page.
+  useDocumentTitle(documentTitle);
 
   if (libro) return <GamePageSkeleton />;
   if (game) return <GamePage model={gamePageModelFromPrivate(game)} sheetOpenOnMount={play} />;

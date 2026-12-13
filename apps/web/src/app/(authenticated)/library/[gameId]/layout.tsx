@@ -25,11 +25,12 @@
 
 'use client';
 
-import { Suspense, useEffect, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 import { useParams, useSelectedLayoutSegment } from 'next/navigation';
 
 import { useLibraryGameDetail } from '@/hooks/queries/useLibrary';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 
 import { libraryGameRoute } from './_lib/library-game-route';
@@ -71,15 +72,10 @@ export function LibraryGameHeader() {
     documentTitle = t('pages.library.gameDetail.documentTitle.notFound');
   }
 
-  // Document title — restore prior value on unmount so the browser tab does
-  // not retain the game name when navigating to a non-library surface.
-  useEffect(() => {
-    const previous = document.title;
-    document.title = documentTitle;
-    return () => {
-      document.title = previous;
-    };
-  }, [documentTitle]);
+  // Document title — it goes with the layout, so the browser tab does not
+  // retain the game name when navigating to a non-library surface. #5315: kept
+  // over the `<title>` Next mounts again after a client navigation.
+  useDocumentTitle(documentTitle);
 
   return null;
 }

@@ -17,8 +17,9 @@
  * Test scope: the inner `LibraryGameHeader` (exported for this purpose).
  */
 
+import { waitFor } from '@testing-library/react';
 import { useParams, useSelectedLayoutSegment } from 'next/navigation';
-import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 
 import { renderWithIntl } from '../../../../../__tests__/fixtures/common-fixtures';
 
@@ -151,6 +152,46 @@ describe('LibraryGameHeader — #5315', () => {
     renderWithIntl(<LibraryGameHeader />);
 
     expect(document.title).toBe('Catan · MeepleAI');
+  });
+});
+
+/**
+ * What Next does on a client navigation: it mounts the `<title>` of the route's metadata (here the generic one of the
+ * root layout) again once the metadata of the new route resolves, which can be after the effects of the page. React
+ * puts a new `<title>` before the others (`head.insertBefore(title, head.querySelector('head > title'))`), and the tab
+ * shows the first one.
+ */
+function mountMetadataTitle(text: string): void {
+  const title = document.createElement('title');
+  title.dataset.testMetadata = '';
+  title.textContent = text;
+  document.head.insertBefore(title, document.head.querySelector('title'));
+}
+
+describe('LibraryGameHeader — the title Next mounts after a client navigation (#5315)', () => {
+  afterEach(() => {
+    for (const title of document.head.querySelectorAll('title[data-test-metadata]')) title.remove();
+  });
+
+  // «Chiedi alle regole» from the game page: the tab said «MeepleAI - AI-Powered Board Game Rules Assistant».
+  it('the chat of the game keeps its title over the <title> of the metadata mounted after it', async () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('agent');
+    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+    renderWithIntl(<LibraryGameHeader />);
+    expect(document.title).toBe('Ask the rules · Catan · MeepleAI');
+
+    mountMetadataTitle('MeepleAI - AI-Powered Board Game Rules Assistant');
+
+    await waitFor(() => expect(document.title).toBe('Ask the rules · Catan · MeepleAI'));
+  });
+
+  it('the game page keeps its title over the <title> of the metadata mounted after it', async () => {
+    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+    renderWithIntl(<LibraryGameHeader />);
+
+    mountMetadataTitle('MeepleAI - AI-Powered Board Game Rules Assistant');
+
+    await waitFor(() => expect(document.title).toBe('Catan · MeepleAI'));
   });
 });
 

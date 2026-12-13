@@ -1,6 +1,7 @@
 using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.Infrastructure;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.SessionTracking.Application.Queries;
@@ -12,6 +13,11 @@ namespace Api.BoundedContexts.SessionTracking.Application.Queries;
 /// Pipeline: SessionTrackingSessions (Finalized, non-deleted) → flatten
 /// Participants → drop guests (UserId == null) → GROUP BY UserId → COUNT →
 /// ORDER BY count desc → take limit → join Users.DisplayName.
+///
+/// #5323: the route is anonymous, so the name goes through
+/// <see cref="PlayerDisplayNames.ForPublic"/>: a name that is, or holds, the user's address
+/// or the part of it before the «@» (what an accepted invitation stores) is shown as
+/// <see cref="PlayerDisplayNames.Player"/>, initials included. Nobody leaves the strip.
 ///
 /// The SQL stays a single round-trip thanks to the open-generic <c>SessionTrackingSessions</c>
 /// → <c>Participants</c> navigation already configured by the SessionTracking
@@ -69,15 +75,17 @@ internal sealed class GetGameSessionContributorsQueryHandler
         var userIds = grouped.Select(g => g.UserId).ToList();
         var userNames = await _db.Users
             .Where(u => userIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.DisplayName })
+            .Select(u => new { u.Id, u.DisplayName, u.Email })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
-        var nameLookup = userNames.ToDictionary(u => u.Id, u => u.DisplayName);
+        var nameLookup = userNames.ToDictionary(
+            u => u.Id,
+            u => PlayerDisplayNames.ForPublic(u.DisplayName, u.Email, PlayerDisplayNames.Player));
 
         return grouped
             .Select(g =>
             {
-                var displayName = nameLookup.GetValueOrDefault(g.UserId) ?? "Unknown";
+                var displayName = nameLookup.GetValueOrDefault(g.UserId) ?? PlayerDisplayNames.Player;
                 return new SessionContributorDto(
                     UserId: g.UserId,
                     DisplayName: displayName,

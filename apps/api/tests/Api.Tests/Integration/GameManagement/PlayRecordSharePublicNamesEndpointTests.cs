@@ -41,6 +41,7 @@ public sealed class PlayRecordSharePublicNamesEndpointTests
     private const string OtherPaoloAddress = "paolo.neri@altro.test";    // named «paolo.neri (2)»
     private const string GiuliaAddress = "giulia+games@example.test";    // named as an invitation stores it
     private const string GuestAddress = "ospite.gialli@example.test";    // a guest (no account) typed it as the name
+    private const string OtherGuestAddress = "lia.rosa@example.test";    // a guest whose typed name holds it
 
     private readonly PlayRecordShareNamesHostFixture _hostFixture;
     private WebApplicationFactory<Program> _factory = null!;
@@ -93,6 +94,7 @@ public sealed class PlayRecordSharePublicNamesEndpointTests
             (otherPaoloId, "paolo.neri (2)", 20),
             (giuliaId, "giuliagames", 10),
             (null, GuestAddress, 5),
+            (null, $"Lia ({OtherGuestAddress})", 3),
         ];
         foreach (var (userId, name, _) in players)
         {
@@ -119,7 +121,10 @@ public sealed class PlayRecordSharePublicNamesEndpointTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         foreach (var address in new[]
-                 { AnnaAddress, PaoloAddress, MartaAddress, LucaAddress, OtherPaoloAddress, GiuliaAddress, GuestAddress })
+                 {
+                     AnnaAddress, PaoloAddress, MartaAddress, LucaAddress, OtherPaoloAddress, GiuliaAddress, GuestAddress,
+                     OtherGuestAddress,
+                 })
         {
             ShouldNotExposeTheAddress(body, address);
         }
@@ -141,6 +146,7 @@ public sealed class PlayRecordSharePublicNamesEndpointTests
                 [seatIds["paolo.neri (2)"]] = ("Giocatore", 20),
                 [seatIds["giuliagames"]] = ("Giocatore", 10),
                 [seatIds[GuestAddress]] = ("Giocatore", 5),
+                [seatIds[$"Lia ({OtherGuestAddress})"]] = ("Giocatore", 3),
             },
             "nobody leaves the record and scores stay with their player: only an unfit name becomes neutral");
         json.RootElement.GetProperty("winnerPlayerIds").EnumerateArray().Select(w => w.GetGuid())

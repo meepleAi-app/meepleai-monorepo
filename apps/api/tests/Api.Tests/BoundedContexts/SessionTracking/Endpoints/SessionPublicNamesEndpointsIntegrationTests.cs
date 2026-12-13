@@ -37,6 +37,7 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
     private const string PaoloAddress = "paolo.neri@example.test";       // his seat is the part before the @
     private const string OtherPaoloAddress = "paolo.neri@altro.test";    // seated as «paolo.neri (2)»
     private const string GuestAddress = "ospite.gialli@example.test";    // a guest (no account) typed it as the name
+    private const string OtherGuestAddress = "lia.rosa@example.test";    // a guest whose typed name holds it
     private const string AnnaAddress = "anna.verdi@example.test";        // her seat is «Anna», fit to show
 
     private readonly SessionPublicNamesHostFixture _hostFixture;
@@ -80,7 +81,8 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
             (anna, "Anna", 3, 45m),
             (luca, $"Luca ({LucaAddress})", 4, 40m),
             (otherPaolo, "paolo.neri (2)", 5, 30m),
-            (null, GuestAddress, 6, 20m));
+            (null, GuestAddress, 6, 20m),
+            (null, $"Lia ({OtherGuestAddress})", 7, 10m));
         await db.SaveChangesAsync(Ct);
 
         var response = await _client.GetAsync($"/api/v1/game-sessions/{sessionId}/share", Ct);
@@ -88,7 +90,7 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         foreach (var address in new[]
-                 { MartaAddress, LucaAddress, PaoloAddress, OtherPaoloAddress, GuestAddress, AnnaAddress })
+                 { MartaAddress, LucaAddress, PaoloAddress, OtherPaoloAddress, GuestAddress, OtherGuestAddress, AnnaAddress })
         {
             ShouldNotExposeTheAddress(body, address);
         }
@@ -110,9 +112,10 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
                 ("Giocatore", 4, 40m, false),
                 ("Giocatore", 5, 30m, false),
                 ("Giocatore", 6, 20m, false),
+                ("Giocatore", 7, 10m, false),
             },
             "nobody leaves the list and ranks, scores and the winner stay true: only an unfit name becomes neutral");
-        json.RootElement.GetProperty("stats").GetProperty("totalParticipants").GetInt32().Should().Be(6);
+        json.RootElement.GetProperty("stats").GetProperty("totalParticipants").GetInt32().Should().Be(7);
     }
 
     [Theory]

@@ -84,14 +84,15 @@ public sealed class GetPublicLiveSessionByCodeQueryHandlerTests : IDisposable
     [Fact]
     public async Task Handle_GuestSeats_AreJudgedByShape()
     {
-        var session = SessionWith((null, "ospite.gialli@example.test"), (null, "Ospite"));
+        var session = SessionWith(
+            (null, "ospite.gialli@example.test"), (null, "Lia (lia.rosa@example.test)"), (null, "Ospite"));
 
         var result = await Sut().Handle(
             new GetPublicLiveSessionByCodeQuery(session.SessionCode), CancellationToken.None);
 
         result!.Players.Select(p => p.DisplayName).Should().Equal(
-            new[] { "Giocatore", "Ospite" },
-            "a guest has no address to compare with: an address-shaped name goes, a plain one stays");
+            new[] { "Giocatore", "Giocatore", "Ospite" },
+            "a guest has no address to compare with: a name that is or holds an address goes, a plain one stays");
     }
 
     [Fact]

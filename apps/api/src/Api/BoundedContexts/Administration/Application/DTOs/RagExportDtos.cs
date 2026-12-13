@@ -55,7 +55,10 @@ internal sealed record RagExportDocumentInfo(
     [property: JsonPropertyName("pageCount")] int? PageCount,
     [property: JsonPropertyName("characterCount")] int? CharacterCount,
     [property: JsonPropertyName("contentHash")] string? ContentHash,
-    [property: JsonPropertyName("fileSizeBytes")] long? FileSizeBytes);
+    [property: JsonPropertyName("fileSizeBytes")] long? FileSizeBytes,
+    // #5324: the first completion of the index, kept by the import. Absent in an export written before it:
+    // the import then uses the document's exportedAt, the last date the content surely existed.
+    [property: JsonPropertyName("firstIndexedAt")] DateTimeOffset? FirstIndexedAt = null);
 
 /// <summary>
 /// Aggregate statistics for a single document bundle.

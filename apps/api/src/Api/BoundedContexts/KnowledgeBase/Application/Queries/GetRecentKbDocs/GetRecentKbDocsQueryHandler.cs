@@ -13,8 +13,10 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 /// <summary>
 /// Handler for <see cref="GetRecentKbDocsQuery"/> — returns the most recently
 /// indexed knowledge-base PDF documents (a searchable index, #5288) sorted by
-/// the date of their content: a Ready PDF's <c>ProcessedAt</c>, otherwise the
-/// index's <c>IndexedAt</c>, then <c>UploadedAt</c>, newest first.
+/// the first completion of their index (<c>VectorDocumentEntity.FirstIndexedAt</c>,
+/// #5324, the date the catalog's «new this week» reads), newest first. A reindex,
+/// a retry, a re-embedding or a RAG import does not move it; the PDF's
+/// <c>ProcessedAt</c>, then <c>UploadedAt</c>, stand in only for an index without one.
 /// Wave 3 Phase 1, PR #732 §4.3.5 / Issue #805.
 /// </summary>
 /// <remarks>
@@ -36,8 +38,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 internal sealed class GetRecentKbDocsQueryHandler
     : IRequestHandler<GetRecentKbDocsQuery, IReadOnlyList<RecentKbDocDto>>
 {
-    private const string CacheKey = "discover:recentKbDocs";
-    private const string ReadyState = "Ready";
+    // v2 = #5324: the rows are dated by the first index, and the entries cached before hold the old order.
+    private const string CacheKey = "discover:recentKbDocs:v2";
     private const int MaxCacheLimit = 50;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(5);
 
@@ -88,11 +90,11 @@ internal sealed class GetRecentKbDocsQueryHandler
     {
         // Read the PdfDocumentEntity rows with a searchable index (#5288). The chunk
         // count comes from their VectorDocument (one-to-one: pdf_document_id is unique).
-        // The date is that of the content the answers read: a Ready PDF's ProcessedAt,
-        // when its processing ended — a re-embedding (VectorReembeddingService) rewrites
-        // the index's IndexedAt and no content. A PDF that is not Ready still answers from
-        // its old index, and its own date says nothing about it (a queued reindex clears
-        // ProcessedAt, a failed one stamps it with the failure): its date is the index's.
+        // The date is the first completion of the index (#5324), the one the catalog's «new this week» reads
+        // (KbIndex.PublicCatalogPdfsFirstIndexedSince): a reindex, a retry, a re-embedding or a RAG import does
+        // not bring an old KB back to the top. #5325 dated a Ready PDF by its ProcessedAt, which a completed
+        // reindex rewrites and an import leaves empty. The PDF's own dates are only a guard for an index that has
+        // no first date, which a searchable one always has after the migration's backfill.
         var indexed = KbIndex.IndexedPdfIds(_context);
         var vectors = _context.Set<VectorDocumentEntity>();
         var rows = await _context.Set<PdfDocumentEntity>()
@@ -109,12 +111,10 @@ internal sealed class GetRecentKbDocsQueryHandler
                 p.FileName,
                 p.SharedGameId,
                 p.DocumentCategory,
-                IngestedAt = (p.ProcessingState == ReadyState
-                    ? p.ProcessedAt
-                    : vectors
-                        .Where(v => v.PdfDocumentId == p.Id)
-                        .Select(v => v.IndexedAt)
-                        .FirstOrDefault()) ?? p.ProcessedAt ?? p.UploadedAt,
+                IngestedAt = vectors
+                    .Where(v => v.PdfDocumentId == p.Id)
+                    .Select(v => v.FirstIndexedAt)
+                    .FirstOrDefault() ?? p.ProcessedAt ?? p.UploadedAt,
                 ChunkCount = vectors
                     .Where(v => v.PdfDocumentId == p.Id)
                     .Select(v => (int?)v.ChunkCount)

@@ -543,23 +543,31 @@ public sealed class DiscoverEndpointsIntegrationTests
     }
 
     [Fact]
-    [Trait("Issue", "5288")]
-    public async Task RecentKbDocs_DatesADocumentByItsContent_NotByAFailedReindexOrAReembedding()
+    [Trait("Issue", "5324")]
+    public async Task RecentKbDocs_DatesADocumentByItsFirstIndex_NotByAReindexAReembeddingOrAnImport()
     {
-        // #5288: the feed lists the indexes the answers read, dated by the content they hold. A reindex that failed stamps
-        // the PDF's ProcessedAt with the failure and keeps the old index: its date is the index's. A re-embedding
-        // (VectorReembeddingService) rewrites the index's IndexedAt and no content: a Ready PDF keeps its ProcessedAt.
+        // #5324: the feed dates an index by its first completion, as the catalog's «new this week» does. #5288 dated a
+        // Ready PDF by its ProcessedAt, which a completed reindex writes again and a RAG import leaves empty (the
+        // upload date stood in, the import's own). A reindex that failed stamps the PDF with the failure and keeps the
+        // old index; a re-embedding (VectorReembeddingService) rewrites the index's IndexedAt.
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
         var oldIndex = DateTime.UtcNow.AddDays(-30);
+        var reindexedFirst = DateTime.UtcNow.AddDays(-20);
 
         await SeedPdfDocumentAsync(dbContext, userId, fileName: "failed-reindex.pdf",
             processingState: "Failed", processedAt: DateTime.UtcNow.AddMinutes(-5), hasIndex: true, indexedAt: oldIndex);
         await SeedPdfDocumentAsync(dbContext, userId, fileName: "indexed-yesterday.pdf",
             processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-1));
         await SeedPdfDocumentAsync(dbContext, userId, fileName: "re-embedded.pdf",
-            processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-10), indexedAt: DateTime.UtcNow.AddMinutes(-1));
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddDays(-10), indexedAt: DateTime.UtcNow.AddMinutes(-1),
+            firstIndexedAt: DateTime.UtcNow.AddDays(-10));
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "reindexed-today.pdf",
+            processingState: "Ready", processedAt: DateTime.UtcNow.AddMinutes(-2), firstIndexedAt: reindexedFirst);
+        await SeedPdfDocumentAsync(dbContext, userId, fileName: "imported.pdf",
+            processingState: "Ready", processedAt: null, hasIndex: true, indexedAt: DateTime.UtcNow.AddMinutes(-1),
+            firstIndexedAt: DateTime.UtcNow.AddDays(-15));
 
         var request = TestSessionHelper.CreateAuthenticatedRequest(
             HttpMethod.Get,
@@ -571,8 +579,10 @@ public sealed class DiscoverEndpointsIntegrationTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var items = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("items").EnumerateArray().ToList();
         items.Select(i => i.GetProperty("title").GetString())
-            .Should().Equal("indexed-yesterday", "re-embedded", "failed-reindex");
-        items[2].GetProperty("lastIngestedAt").GetDateTime().ToUniversalTime()
+            .Should().Equal("indexed-yesterday", "re-embedded", "imported", "reindexed-today", "failed-reindex");
+        items[3].GetProperty("lastIngestedAt").GetDateTime().ToUniversalTime()
+            .Should().BeCloseTo(reindexedFirst, TimeSpan.FromSeconds(1));
+        items[4].GetProperty("lastIngestedAt").GetDateTime().ToUniversalTime()
             .Should().BeCloseTo(oldIndex, TimeSpan.FromSeconds(1));
     }
 
@@ -842,7 +852,8 @@ public sealed class DiscoverEndpointsIntegrationTests
         int indexChunks = 3,
         string indexStatus = KbIndex.CompletedStatus,
         DateTime? indexedAt = null,
-        bool isActiveForRag = true)
+        bool isActiveForRag = true,
+        DateTime? firstIndexedAt = null)
     {
         var id = Guid.NewGuid();
         dbContext.PdfDocuments.Add(new PdfDocumentEntity
@@ -876,6 +887,8 @@ public sealed class DiscoverEndpointsIntegrationTests
                 ChunkCount = indexChunks,
                 IndexingStatus = indexStatus,
                 IndexedAt = indexedAt ?? processedAt ?? DateTime.UtcNow,
+                // #5324: unless a case says otherwise, the index was written once, so its first date is its last.
+                FirstIndexedAt = firstIndexedAt ?? indexedAt ?? processedAt ?? DateTime.UtcNow,
             });
         }
         await dbContext.SaveChangesAsync();

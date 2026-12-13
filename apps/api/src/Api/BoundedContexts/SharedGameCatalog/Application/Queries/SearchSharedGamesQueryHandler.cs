@@ -223,7 +223,6 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         // migration in A.3a"), the filter blocks below and the projection
         // sub-queries must both be updated.
         var ctxAgents = _context.AgentDefinitions;
-        var ctxVectors = _context.VectorDocuments;
         // #5288: the KBs a catalog card counts are the PDFs that give the game a KB for everyone — the rule of the
         // has_knowledge_base flag (KbIndex.PublicCatalogPdfs). The list is anonymous and one cached page serves every
         // viewer: it cannot count a user's private upload, nor an index the search does not read.
@@ -233,6 +232,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         // query so EF Core parameterizes a single timestamp constant rather than
         // re-evaluating `DateTime.UtcNow` per row.
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
+        // #5324: the KBs of publicKbPdfs whose index was first completed in the window. A reindex, a retry, a
+        // re-embedding or a RAG import does not make a KB new: they move IndexedAt, not FirstIndexedAt.
+        var newKbPdfs = KbIndex.PublicCatalogPdfsFirstIndexedSince(_context, newCutoff);
 
         // chip "with-toolkit": #5323, the catalog lists no toolkit. It counted personal dashboards (Toolkit, #5144),
         // which have no publication state and stay their owners' (ADR-101); published GameToolkits: #5330. So the
@@ -283,9 +285,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                     publicKbPdfs.Count(p =>
-                        p.SharedGameId == g.Id &&
-                        ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff))
+                     newKbPdfs.Count(p => p.SharedGameId == g.Id)
                     ) >= IsNewMinThreshold);
             }
             else
@@ -295,9 +295,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                     publicKbPdfs.Count(p =>
-                        p.SharedGameId == g.Id &&
-                        ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff))
+                     newKbPdfs.Count(p => p.SharedGameId == g.Id)
                     ) < IsNewMinThreshold);
             }
         }
@@ -332,15 +330,14 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
             // NewThisWeekCount: sum of (agents + KBs) created in the last `_newWindowDays` days for any
             // approved Game of this SharedGame (KBs: the PDFs of KbsCount whose index is new, #5288; entity
-            // timestamps: AgentDefinition.CreatedAt, VectorDocument.IndexedAt). Spec §6.3. No toolkit term, #5323.
+            // timestamps: AgentDefinition.CreatedAt, VectorDocument.FirstIndexedAt since #5324). Spec §6.3. No
+            // toolkit term, #5323.
             NewThisWeekCount =
                 ctxAgents.Count(a =>
                     EF.Property<Guid?>(a, "_gameId") != null &&
                     a.CreatedAt >= newCutoff &&
                     EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                publicKbPdfs.Count(p =>
-                    p.SharedGameId == g.Id &&
-                    ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff)),
+                newKbPdfs.Count(p => p.SharedGameId == g.Id),
             ContributorsCount = 0
         });
 
@@ -526,7 +523,9 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         //        everyone — same shape, but the cached pages hold the old counts.
         //   v8 = #5323 no personal dashboard in ToolkitsCount, ContributorsCount, NewThisWeekCount
         //        or the toolkit chip — same shape, but the cached pages hold the old counts.
-        var keyComponents = $"v8|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
+        //   v9 = #5324 a KB is new by its first index, not its last — same shape, but the cached pages hold
+        //        the old NewThisWeekCount, IsNew and New order.
+        var keyComponents = $"v9|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyComponents)));
 

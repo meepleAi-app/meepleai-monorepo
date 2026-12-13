@@ -24,6 +24,14 @@ internal sealed class VectorDocument : AggregateRoot<Guid>
     public int TotalChunks { get; private set; }
     public int TotalCharacters { get; private set; }
     public DateTime IndexedAt { get; private set; }
+
+    /// <summary>
+    /// Issue #5324: when the index was completed for the first time; a reindex or a re-embedding moves
+    /// <see cref="IndexedAt"/> but never this. Carried through the mapper in both directions, like
+    /// <see cref="PrivateGameId"/>: the repository's update writes the whole row.
+    /// </summary>
+    public DateTime? FirstIndexedAt { get; private set; }
+
     public DateTime? LastSearchedAt { get; private set; }
     public int SearchCount { get; private set; }
 
@@ -100,6 +108,8 @@ internal sealed class VectorDocument : AggregateRoot<Guid>
             indexedAt: DateTime.UtcNow,
             sharedGameId: sharedGameId)
     {
+        // A freshly indexed document: this is its first index (#5324).
+        FirstIndexedAt = IndexedAt;
         AddDomainEvent(new VectorDocumentIndexedEvent(id, gameId, totalChunks, sharedGameId));
     }
 
@@ -148,7 +158,8 @@ internal sealed class VectorDocument : AggregateRoot<Guid>
         Guid? sharedGameId,
         string? metadata = null,
         int totalCharacters = 0,
-        Guid? privateGameId = null)
+        Guid? privateGameId = null,
+        DateTime? firstIndexedAt = null)
     {
         var doc = new VectorDocument(
             id: id,
@@ -161,6 +172,7 @@ internal sealed class VectorDocument : AggregateRoot<Guid>
             sharedGameId: sharedGameId);
         doc.Metadata = metadata;
         doc.PrivateGameId = privateGameId;
+        doc.FirstIndexedAt = firstIndexedAt;
         return doc;
     }
 

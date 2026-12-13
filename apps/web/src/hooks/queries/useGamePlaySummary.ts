@@ -2,8 +2,9 @@
  * useGamePlaySummary — la partita in corso e l'ultima completata di un gioco, per la pagina del gioco (#5315, tappa 2
  * di #5297): «Partita in corso» con «Riprendi», e «Ultima partita».
  *
- * `GET /api/v1/live-sessions/game-summary?gameId=|privateGameId=`: le partite live dove l'utente è il creatore o un
- * giocatore seduto col suo account. Per il gioco privato di un altro utente il server risponde 404.
+ * `GET /api/v1/live-sessions/game-summary?gameId=|privateGameId=`: le partite live create dall'utente, non quelle in
+ * cui un altro lo ha fatto sedere (decisione del 2026-12-13); un giocatore con account ha il nome del suo profilo. Per
+ * il gioco privato di un altro utente il server risponde 404.
  */
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';

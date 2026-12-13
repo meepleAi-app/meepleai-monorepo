@@ -13,10 +13,12 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 
 /// <summary>
 /// Handles <see cref="GetGamePlaySummaryQuery"/>. #5315: due proiezioni senza tracciamento su
-/// <c>live_game_sessions</c>, ristrette alle partite del gioco giocate dall'utente
-/// (<see cref="LiveSessionParticipation.PlayedBy"/>). Le statistiche della libreria e le <c>PlayRecords</c> non
-/// c'entrano: le prime contano solo le partite registrate a mano, le seconde solo quelle di cui l'utente era il
-/// creatore, e nessuna delle due conosce i giochi privati.
+/// <c>live_game_sessions</c>, ristrette alle partite del gioco create dall'utente
+/// (<see cref="LiveSessionParticipation.CreatedBy"/>, decisione del 2026-12-13): la partita di un altro non diventa
+/// il suo «Riprendi» né la sua «Ultima partita», anche se ci siede col suo account. I giocatori con account portano
+/// il nome del loro profilo (<see cref="LiveSessionParticipation.SeatName"/>). Le statistiche della libreria e le
+/// <c>PlayRecords</c> non c'entrano: le prime contano solo le partite registrate a mano, e nessuna delle due conosce
+/// i giochi privati.
 /// </summary>
 internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlaySummaryQuery, GamePlaySummaryDto>
 {
@@ -51,7 +53,7 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
                 .ConfigureAwait(false);
         }
 
-        var sessions = SessionsOfTheGame(query).PlayedBy(query.UserId);
+        var sessions = SessionsOfTheGame(query).CreatedBy(query.UserId);
 
         // La partita non finita toccata per ultima, come le partite attive del cruscotto (UpdatedAt).
         var active = await sessions
@@ -81,7 +83,13 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
                 s.TurnOrderJson,
                 Seats = s.Players
                     .Where(p => p.IsActive && p.Role != LiveSessionParticipation.SpectatorRole)
-                    .Select(p => new Seat(p.Id, p.UserId, p.DisplayName, p.JoinedAt, p.CurrentRank))
+                    .Select(p => new Seat(
+                        p.Id,
+                        p.UserId,
+                        p.DisplayName,
+                        p.User != null ? p.User.DisplayName : null,
+                        p.JoinedAt,
+                        p.CurrentRank))
                     .ToList(),
             })
             .FirstOrDefaultAsync(cancellationToken)
@@ -101,12 +109,15 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
                     PlayersOf(completed.Seats, completed.TurnOrderJson)));
     }
 
-    /// <summary>I giocatori in ordine di posto, con il vincitore segnato.</summary>
+    /// <summary>I giocatori in ordine di posto, col nome del profilo se hanno un account, e il vincitore segnato.</summary>
     private static List<CompletedSessionPlayerDto> PlayersOf(IReadOnlyList<Seat> seats, string? turnOrderJson)
     {
         var winner = Winner(seats);
         return InSeatOrder(seats, turnOrderJson)
-            .Select(seat => new CompletedSessionPlayerDto(seat.UserId, seat.DisplayName, seat == winner))
+            .Select(seat => new CompletedSessionPlayerDto(
+                seat.UserId,
+                LiveSessionParticipation.SeatName(seat.ProfileName, seat.SeatLabel),
+                seat == winner))
             .ToList();
     }
 
@@ -179,5 +190,7 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
             ? (int)Math.Round((completedAt - start).TotalMinutes)
             : null;
 
-    private sealed record Seat(Guid PlayerId, Guid? UserId, string DisplayName, DateTime JoinedAt, int CurrentRank);
+    /// <summary>Un posto: <see cref="ProfileName"/> è il nome del profilo di un account, null per un ospite.</summary>
+    private sealed record Seat(
+        Guid PlayerId, Guid? UserId, string SeatLabel, string? ProfileName, DateTime JoinedAt, int CurrentRank);
 }

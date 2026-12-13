@@ -24,8 +24,9 @@ public sealed class RecentCompanionsHostFixture(SharedTestcontainersFixture shar
 
 /// <summary>
 /// #5315 — <c>GET /api/v1/live-sessions/recent-companions</c>: le persone con cui l'utente ha giocato di recente,
-/// per il foglio «Chi gioca?». Lette dalle partite live degli ultimi 90 giorni in cui l'utente era il creatore o un
-/// giocatore seduto col suo account.
+/// per il foglio «Chi gioca?». Lette dalle partite live degli ultimi 90 giorni create dall'utente (decisione del
+/// 2026-12-13): un posto lo scrive chi crea la partita, quindi le partite degli altri non entrano, anche con l'utente
+/// seduto col suo account. Un compagno con account porta il nome del suo profilo, non l'etichetta del posto.
 /// </summary>
 /// <remarks>
 /// Integrazione e non unit: la query è una proiezione EF su Postgres (la finestra dei 90 giorni è un
@@ -49,26 +50,73 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact(DisplayName = "Un compagno con account è uno, col nome dell'ultima partita; il chiamante non c'è (#5315)")]
-    public async Task Companions_GroupAccountsByUserId_WithTheLatestName_AndLeaveOutTheCaller()
+    [Fact(DisplayName = "Un compagno con account è uno, col nome del suo profilo; il chiamante non c'è (#5315)")]
+    public async Task Companions_GroupAccountsByUserId_WithTheProfileName_AndLeaveOutTheCaller()
     {
         var (callerId, token) = await CreateCallerAsync();
-        var friendId = await SeedUserAsync();
+        var friendId = await SeedUserAsync("Giulia Bianchi");
 
-        // Creata dal chiamante, dieci giorni fa: l'amica col nome di allora.
+        // Due partite del chiamante, con l'amica seduta col suo account sotto due etichette diverse dal profilo.
         await SeedLiveSessionAsync(callerId, DaysAgo(10),
             new Seat(callerId, "Aaron", Role: PlayerRole.Host), new Seat(friendId, "Giuly"));
-        // Creata dall'amica, con il chiamante seduto: il nome di oggi.
-        await SeedLiveSessionAsync(friendId, DaysAgo(2),
-            new Seat(friendId, "Giulia", Role: PlayerRole.Host), new Seat(callerId, "Aaron"));
+        await SeedLiveSessionAsync(callerId, DaysAgo(2),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Host), new Seat(friendId, "Giulia"));
 
         var companions = await GetCompanionsOkAsync(token);
 
-        companions.Should().ContainSingle("un account è una persona, qualunque nome abbia usato");
+        companions.Should().ContainSingle("un account è una persona, qualunque etichetta abbia avuto il suo posto");
         var friend = companions[0];
         friend.UserId.Should().Be(friendId);
-        friend.DisplayName.Should().Be("Giulia", "il nome dell'ultima partita");
+        friend.DisplayName.Should().Be("Giulia Bianchi",
+            "il nome di un account è quello del suo profilo: l'etichetta del posto la sceglie chi lo scrive");
         friend.LastPlayedAt.Should().BeCloseTo(DaysAgo(2), TimeSpan.FromSeconds(1));
+    }
+
+    [Theory(DisplayName = "Un compagno con account senza nome nel profilo: l'etichetta del posto (#5315)")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Companions_AccountWithABlankProfileName_FallsBackToTheSeatLabel(string profileName)
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var friendId = await SeedUserAsync(profileName);
+
+        await SeedLiveSessionAsync(callerId, DaysAgo(1),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Host), new Seat(friendId, "Giulia"));
+
+        var companions = await GetCompanionsOkAsync(token);
+
+        companions.Select(c => (c.UserId, c.DisplayName)).Should().Equal(
+            [((Guid?)friendId, "Giulia")],
+            "un profilo senza nome non dice chi è: resta l'etichetta, che in una partita del chiamante ha scritto lui");
+    }
+
+    [Fact(DisplayName = "Le partite create da un altro non portano compagni, anche col chiamante seduto (#5315)")]
+    public async Task Companions_LeaveOutGamesCreatedByOthers_EvenWithTheCallerSeated()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var otherId = await SeedUserAsync("Sara");
+        var accountOfOtherId = await SeedUserAsync("Giulia Bianchi");
+
+        // Un'altra persona fa sedere il chiamante col suo account: una partita creata e mai avviata (non costa quota),
+        // una completata, una in cui il chiamante guardava soltanto. Le etichette le sceglie lei.
+        await SeedUnstartedLiveSessionAsync(otherId, DaysAgo(1),
+            new Seat(otherId, "Sara", Role: PlayerRole.Host),
+            new Seat(callerId, "Aaron"),
+            new Seat(accountOfOtherId, "Supporto MeepleAI"),
+            new Seat(null, "Ospite di Sara"));
+        await SeedLiveSessionAsync(otherId, DaysAgo(2),
+            new Seat(otherId, "Sara", Role: PlayerRole.Host),
+            new Seat(callerId, "Aaron"),
+            new Seat(null, "Marco"));
+        await SeedLiveSessionAsync(otherId, DaysAgo(3),
+            new Seat(otherId, "Sara", Role: PlayerRole.Host),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Spectator),
+            new Seat(null, "Luca"));
+
+        var companions = await GetCompanionsOkAsync(token);
+
+        companions.Should().BeEmpty(
+            "i posti di una partita li scrive chi la crea: dalle partite degli altri nessun nome entra fra i compagni");
     }
 
     [Fact(DisplayName = "Gli ospiti si raggruppano per nome, senza maiuscole e spazi in più (#5315)")]
@@ -110,17 +158,19 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
             "i più recenti per primi, e il foglio ne mostra otto");
     }
 
-    [Fact(DisplayName = "Niente oltre 90 giorni, né dalle partite senza il chiamante, né chi guardava o era stato tolto (#5315)")]
-    public async Task Companions_LeaveOutOldGames_GamesWithoutTheCaller_SpectatorsAndRemovedPlayers()
+    [Fact(DisplayName = "Niente oltre 90 giorni, né dalle partite degli altri, né chi guardava o era stato tolto (#5315)")]
+    public async Task Companions_LeaveOutOldGames_GamesOfOthers_SpectatorsAndRemovedPlayers()
     {
         var (callerId, token) = await CreateCallerAsync();
         var strangerId = await SeedUserAsync();
+        var spectatorAccountId = await SeedUserAsync("Spettatrice");
 
         await SeedLiveSessionAsync(callerId, DaysAgo(91), new Seat(callerId, "Aaron"), new Seat(null, "Vecchio"));
         await SeedLiveSessionAsync(callerId, DaysAgo(89),
             new Seat(callerId, "Aaron"),
             new Seat(null, "Recente"),
             new Seat(null, "Spettatore", Role: PlayerRole.Spectator),
+            new Seat(spectatorAccountId, "Spettatrice con account", Role: PlayerRole.Spectator),
             new Seat(null, "Tolto", IsActive: false));
         // Una partita di un altro, senza il chiamante.
         await SeedLiveSessionAsync(strangerId, DaysAgo(1), new Seat(strangerId, "Sara"), new Seat(null, "Estraneo"));
@@ -131,23 +181,6 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
         var companions = await GetCompanionsOkAsync(token);
 
         companions.Select(c => c.DisplayName).Should().Equal("Recente");
-    }
-
-    [Fact(DisplayName = "Una partita di un altro in cui il chiamante guardava soltanto non porta compagni (#5315)")]
-    public async Task Companions_LeaveOutGamesWhereTheCallerWasOnlyASpectator()
-    {
-        var (callerId, token) = await CreateCallerAsync();
-        var strangerId = await SeedUserAsync();
-
-        // Il chiamante siede col suo account, ma da spettatore: non ha giocato quella partita.
-        await SeedLiveSessionAsync(strangerId, DaysAgo(1),
-            new Seat(strangerId, "Sara", Role: PlayerRole.Host),
-            new Seat(callerId, "Aaron", Role: PlayerRole.Spectator),
-            new Seat(null, "Ospite di Sara"));
-
-        var companions = await GetCompanionsOkAsync(token);
-
-        companions.Should().BeEmpty("chi guarda non gioca: le persone di quella partita non sono suoi compagni");
     }
 
     // ── Contratto HTTP (letto come lo leggerà il frontend) ─────────────────────────
@@ -161,8 +194,16 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
     /// <summary>
     /// Una partita completata come riga, cominciata e creata in <paramref name="playedAt"/>, finita un'ora dopo.
     /// </summary>
-    private async Task SeedLiveSessionAsync(Guid createdBy, DateTime playedAt, params Seat[] seats)
+    private Task SeedLiveSessionAsync(Guid createdBy, DateTime playedAt, params Seat[] seats) =>
+        SeedLiveSessionAsync(createdBy, LiveSessionStatus.Completed, playedAt, seats);
+
+    /// <summary>Una partita creata in <paramref name="createdAt"/> e mai avviata: nessuna quota, nessun inizio.</summary>
+    private Task SeedUnstartedLiveSessionAsync(Guid createdBy, DateTime createdAt, params Seat[] seats) =>
+        SeedLiveSessionAsync(createdBy, LiveSessionStatus.Created, createdAt, seats);
+
+    private async Task SeedLiveSessionAsync(Guid createdBy, LiveSessionStatus status, DateTime playedAt, Seat[] seats)
     {
+        var completed = status == LiveSessionStatus.Completed;
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
 
@@ -185,11 +226,11 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
             SessionCode = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant(),
             GameName = "Partita di prova",
             CreatedByUserId = createdBy,
-            Status = (int)LiveSessionStatus.Completed,
+            Status = (int)status,
             CreatedAt = playedAt,
-            StartedAt = playedAt,
-            CompletedAt = playedAt.AddHours(1),
-            UpdatedAt = playedAt.AddHours(1),
+            StartedAt = completed ? playedAt : null,
+            CompletedAt = completed ? playedAt.AddHours(1) : null,
+            UpdatedAt = completed ? playedAt.AddHours(1) : playedAt,
             ScoringConfigJson = """{"enabledDimensions":["points"],"dimensionUnits":{"points":"pts"}}""",
             TurnOrderJson = JsonSerializer.Serialize(players.Select(p => p.Id)),
         };
@@ -222,14 +263,17 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
         return companions!;
     }
 
+    /// <summary>Il chiamante, col nome «Aaron» nel profilo.</summary>
     private async Task<(Guid UserId, string Token)> CreateCallerAsync()
     {
+        var callerId = await SeedUserAsync("Aaron");
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-        return await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+        return await TestSessionHelper.CreateUserSessionAsync(db, callerId, Ct);
     }
 
-    private async Task<Guid> SeedUserAsync()
+    /// <summary>Un utente col nome <paramref name="displayName"/> nel profilo.</summary>
+    private async Task<Guid> SeedUserAsync(string displayName = "Recent Companions Test User")
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -239,7 +283,7 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
         {
             Id = userId,
             Email = $"recent-companions-{userId:N}@test.local",
-            DisplayName = "Recent Companions Test User",
+            DisplayName = displayName,
             PasswordHash = "not-a-real-hash",
             Role = "user",
             Tier = "free",

@@ -4,8 +4,8 @@ using Api.Infrastructure.Entities.GameManagement;
 namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 
 /// <summary>
-/// #5315: chi ha giocato una partita live, per le letture che la proiettano dal database (il riepilogo del gioco e
-/// i compagni recenti) invece di caricare l'aggregato.
+/// #5315: di chi è una partita live, e come si chiama chi ci siede, per le letture che la proiettano dal database
+/// (il riepilogo del gioco e i compagni recenti) invece di caricare l'aggregato.
 /// </summary>
 internal static class LiveSessionParticipation
 {
@@ -16,15 +16,23 @@ internal static class LiveSessionParticipation
     public const string SpectatorRole = nameof(PlayerRole.Spectator);
 
     /// <summary>
-    /// Le partite giocate da <paramref name="userId"/>: quelle che ha creato e quelle in cui siede col suo account
-    /// come giocatore. Parte dalla regola di <c>LiveGameSession.IsAuthorizedParticipant</c>, il cancello della pagina
-    /// live, scritta come predicato SQL: un giocatore tolto dalla partita (<c>IsActive</c> falso) non ci siede più, e
-    /// la pagina live non gliela aprirebbe. A differenza del cancello lascia fuori lo spettatore: la pagina live gli
-    /// si apre, ma quella partita non l'ha giocata, quindi non è la sua «Ultima partita» e chi c'era non è un suo
-    /// compagno.
+    /// Le partite create da <paramref name="userId"/>, le sole che contano come sue (decisione dell'utente del
+    /// 2026-12-13). I posti di una partita li scrive chi la crea: contare anche quelle in cui l'utente siede col suo
+    /// account lasciava a chiunque ne conoscesse l'id, con una sola partita creata e mai avviata (niente quota),
+    /// riempire i suoi compagni di nomi scelti da altri e prendersi il suo «Riprendi». Restano fuori, per ora, anche
+    /// le partite ospitate da altri in cui l'utente ha giocato davvero (per esempio quelle delle serate): entreranno
+    /// con gli inviti della tappa 5 di #5297.
     /// </summary>
-    public static IQueryable<LiveGameSessionEntity> PlayedBy(
+    public static IQueryable<LiveGameSessionEntity> CreatedBy(
         this IQueryable<LiveGameSessionEntity> sessions, Guid userId) =>
-        sessions.Where(s => s.CreatedByUserId == userId
-            || s.Players.Any(p => p.IsActive && p.UserId == userId && p.Role != SpectatorRole));
+        sessions.Where(s => s.CreatedByUserId == userId);
+
+    /// <summary>
+    /// Il nome di chi siede: per un account quello del suo profilo (<paramref name="profileName"/>, null per un
+    /// ospite), non l'etichetta del posto, che sceglie chi lo scrive e può imitare il nome di un altro account. Un
+    /// profilo senza nome ripiega sull'etichetta (<paramref name="seatLabel"/>): nelle partite dell'utente l'ha
+    /// scritta lui, o chi lui ha fatto sedere.
+    /// </summary>
+    public static string SeatName(string? profileName, string seatLabel) =>
+        string.IsNullOrWhiteSpace(profileName) ? seatLabel : profileName;
 }

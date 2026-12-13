@@ -27,12 +27,14 @@ public sealed class GamePlaySummaryHostFixture(SharedTestcontainersFixture share
 
 /// <summary>
 /// #5315 — <c>GET /api/v1/live-sessions/game-summary</c>: la partita in corso e l'ultima completata di un gioco
-/// (catalogo o privato) per la pagina del gioco, lette dalle partite live dove l'utente è il creatore o un
-/// giocatore seduto col suo account.
+/// (catalogo o privato) per la pagina del gioco, lette dalle partite live create dall'utente (decisione del
+/// 2026-12-13): i posti li scrive chi crea la partita, quindi la partita di un altro non diventa il «Riprendi» né
+/// l'«Ultima partita» dell'utente, anche se ci siede col suo account. Un giocatore con account porta il nome del suo
+/// profilo, non l'etichetta del posto.
 /// </summary>
 /// <remarks>
-/// Integrazione e non unit: la query è una proiezione EF su Postgres (la partecipazione è un <c>EXISTS</c> sui
-/// giocatori, l'ordine di posto viene da <c>turn_order_json</c>), e il provider in memoria non la esercita. Le
+/// Integrazione e non unit: la query è una proiezione EF su Postgres (il nome di un account viene da un join su
+/// <c>users</c>, l'ordine di posto da <c>turn_order_json</c>), e il provider in memoria non la esercita. Le
 /// partite si seminano come righe, con date e stati esatti: passare dai comandi farebbe girare i gestori del
 /// completamento e non darebbe date controllabili.
 /// </remarks>
@@ -54,11 +56,11 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    [Fact(DisplayName = "Ultima partita: quella del creatore o di un giocatore seduto, non quelle degli altri (#5315)")]
-    public async Task Summary_LastCompleted_IsTheLatestGameTheCallerCreatedOrSatIn()
+    [Fact(DisplayName = "Ultima partita: la più recente creata dal chiamante, coi nomi dei profili (#5315)")]
+    public async Task Summary_LastCompleted_IsTheLatestGameTheCallerCreated_WithProfileNames()
     {
         var (callerId, token) = await CreateCallerAsync();
-        var friendId = await SeedUserAsync();
+        var friendId = await SeedUserAsync("Giulia Bianchi");
         var strangerId = await SeedUserAsync();
         var gameId = await SeedSharedGameAsync();
         var otherGameId = await SeedSharedGameAsync();
@@ -72,17 +74,18 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             Seats = [new Seat(callerId, "Aaron"), new Seat(null, "Marta")],
         });
 
-        // Creata da un amico, con il chiamante seduto col suo account: è l'ultima delle sue.
+        // Creata dal chiamante, ieri: è la sua ultima. L'amica siede col suo account sotto un'etichetta che non è il
+        // nome del suo profilo, e così il chiamante.
         var started = DaysAgo(1);
-        var expectedId = await SeedLiveSessionAsync(new LiveSeed(friendId, LiveSessionStatus.Completed, started)
+        var expectedId = await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, started)
         {
             GameId = gameId,
             StartedAt = started,
             CompletedAt = started.AddMinutes(75),
             Seats =
             [
-                new Seat(friendId, "Giulia", Rank: 2, Role: PlayerRole.Host),
-                new Seat(callerId, "Aaron", Rank: 1),
+                new Seat(friendId, "Giuly", Rank: 2),
+                new Seat(callerId, "Io", Rank: 1, Role: PlayerRole.Host),
                 // Tolto dalla partita col primo posto che aveva: non gioca più, e la vittoria resta ad Aaron.
                 new Seat(null, "Tolto", Rank: 1, IsActive: false),
                 new Seat(null, "Luca", Rank: 3),
@@ -90,13 +93,21 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             ],
         });
 
-        // Più recenti, ma il chiamante non c'era: una senza di lui, una da cui era stato tolto.
-        await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.Completed, HoursAgo(3))
+        // Più recenti, ma non create dal chiamante: una senza di lui, una in cui sedeva col suo account, una da cui
+        // era stato tolto.
+        await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.Completed, HoursAgo(4))
+        {
+            GameId = gameId,
+            StartedAt = HoursAgo(4),
+            CompletedAt = HoursAgo(3),
+            Seats = [new Seat(strangerId, "Sara")],
+        });
+        await SeedLiveSessionAsync(new LiveSeed(friendId, LiveSessionStatus.Completed, HoursAgo(3))
         {
             GameId = gameId,
             StartedAt = HoursAgo(3),
             CompletedAt = HoursAgo(2),
-            Seats = [new Seat(strangerId, "Sara")],
+            Seats = [new Seat(friendId, "Giulia", Role: PlayerRole.Host), new Seat(callerId, "Aaron")],
         });
         await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.Completed, HoursAgo(2))
         {
@@ -124,17 +135,41 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         summary.LastCompleted.DurationMinutes.Should().Be(75);
         summary.LastCompleted.Players.Should().Equal(
             [
-                new PlayerBody(friendId, "Giulia", IsWinner: false),
+                new PlayerBody(friendId, "Giulia Bianchi", IsWinner: false),
                 new PlayerBody(callerId, "Aaron", IsWinner: true),
                 new PlayerBody(null, "Luca", IsWinner: false),
             ],
             "i giocatori vengono in ordine di posto, con l'account se ce l'hanno (la pagina dice «Tu» per id, non per"
-            + " nome); chi guardava non giocava e chi è stato tolto non c'è più; ha vinto il solo giocatore al primo"
-            + " posto fra quelli rimasti");
+            + " nome) e col nome del profilo, non l'etichetta del posto; un ospite col suo nome; chi guardava non"
+            + " giocava e chi è stato tolto non c'è più; ha vinto il solo giocatore al primo posto fra quelli rimasti");
     }
 
-    [Fact(DisplayName = "Partita in corso: la più recente fra quelle del chiamante, non quelle degli altri (#5315)")]
-    public async Task Summary_Active_IsTheMostRecentUnfinishedGameOfTheCaller()
+    [Theory(DisplayName = "Ultima partita: un account senza nome nel profilo ha l'etichetta del posto (#5315)")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Summary_LastCompleted_AccountWithABlankProfileName_HasTheSeatLabel(string profileName)
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var friendId = await SeedUserAsync(profileName);
+        var gameId = await SeedSharedGameAsync();
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddMinutes(30),
+            Seats = [new Seat(callerId, "Aaron"), new Seat(friendId, "Giulia")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Players.Should().Equal(
+            [new PlayerBody(callerId, "Aaron", IsWinner: false), new PlayerBody(friendId, "Giulia", IsWinner: false)],
+            "un profilo senza nome non dice chi è: resta l'etichetta, che in una partita del chiamante ha scritto lui");
+    }
+
+    [Fact(DisplayName = "Partita in corso: la più recente creata dal chiamante, non quelle in cui siede (#5315)")]
+    public async Task Summary_Active_IsTheMostRecentUnfinishedGameTheCallerCreated()
     {
         var (callerId, token) = await CreateCallerAsync();
         var friendId = await SeedUserAsync();
@@ -149,20 +184,26 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             Seats = [new Seat(callerId, "Aaron")],
         });
         var startedAt = HoursAgo(1);
-        var expectedId = await SeedLiveSessionAsync(new LiveSeed(friendId, LiveSessionStatus.InProgress, startedAt)
+        var expectedId = await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.InProgress, startedAt)
         {
             GameId = gameId,
             StartedAt = startedAt,
             UpdatedAt = startedAt.AddMinutes(20),
             Seats =
             [
-                new Seat(friendId, "Giulia", Role: PlayerRole.Host),
-                new Seat(callerId, "Aaron"),
+                new Seat(callerId, "Aaron", Role: PlayerRole.Host),
+                new Seat(friendId, "Giulia"),
                 new Seat(null, "Spettatore", Role: PlayerRole.Spectator),
                 new Seat(null, "Tolto", IsActive: false),
             ],
         });
-        // Più recente, ma non del chiamante.
+        // Più recenti, ma non create dal chiamante: una in cui l'amica lo fa sedere col suo account, una senza di lui.
+        await SeedLiveSessionAsync(new LiveSeed(friendId, LiveSessionStatus.InProgress, HoursAgo(0))
+        {
+            GameId = gameId,
+            StartedAt = HoursAgo(0),
+            Seats = [new Seat(friendId, "Giulia", Role: PlayerRole.Host), new Seat(callerId, "Aaron")],
+        });
         await SeedLiveSessionAsync(new LiveSeed(strangerId, LiveSessionStatus.InProgress, HoursAgo(0))
         {
             GameId = gameId,
@@ -179,6 +220,40 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         summary.Active.StartedAt!.Value.Should().BeCloseTo(startedAt, TimeSpan.FromSeconds(1));
         summary.Active.PlayerCount.Should().Be(2, "i giocatori seduti: non chi guarda, non chi è stato tolto");
         summary.LastCompleted.Should().BeNull("nessuna partita di questo gioco è completata");
+    }
+
+    [Fact(DisplayName = "Le partite create da un altro col chiamante seduto: né «Riprendi» né «Ultima partita» (#5315)")]
+    public async Task Summary_GamesCreatedByOthers_WithTheCallerSeated_AreNotTheCallers()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var otherId = await SeedUserAsync("Sara");
+        var gameId = await SeedSharedGameAsync();
+
+        // Un'altra persona fa sedere il chiamante col suo account: una partita creata e mai avviata (non costa quota)
+        // e una completata. Le etichette le sceglie lei.
+        await SeedLiveSessionAsync(new LiveSeed(otherId, LiveSessionStatus.Created, HoursAgo(1))
+        {
+            GameId = gameId,
+            Seats =
+            [
+                new Seat(otherId, "Sara", Role: PlayerRole.Host), new Seat(callerId, "Aaron"), new Seat(null, "Marco"),
+            ],
+        });
+        await SeedLiveSessionAsync(new LiveSeed(otherId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddHours(1),
+            Seats =
+            [
+                new Seat(otherId, "Sara", Role: PlayerRole.Host), new Seat(callerId, "Aaron"), new Seat(null, "Marco"),
+            ],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.Active.Should().BeNull("una partita creata da un altro non è da riprendere per chi ci siede");
+        summary.LastCompleted.Should().BeNull("né è la sua ultima partita: i posti li ha scritti chi l'ha creata");
     }
 
     [Theory(DisplayName = "Partita in corso: ogni stato non completato conta (#5315)")]
@@ -415,14 +490,17 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         return await client.SendAsync(request, Ct);
     }
 
+    /// <summary>Il chiamante, col nome «Aaron» nel profilo.</summary>
     private async Task<(Guid UserId, string Token)> CreateCallerAsync()
     {
+        var callerId = await SeedUserAsync("Aaron");
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-        return await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+        return await TestSessionHelper.CreateUserSessionAsync(db, callerId, Ct);
     }
 
-    private async Task<Guid> SeedUserAsync()
+    /// <summary>Un utente col nome <paramref name="displayName"/> nel profilo.</summary>
+    private async Task<Guid> SeedUserAsync(string displayName = "Game Play Summary Test User")
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -432,7 +510,7 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         {
             Id = userId,
             Email = $"game-play-summary-{userId:N}@test.local",
-            DisplayName = "Game Play Summary Test User",
+            DisplayName = displayName,
             PasswordHash = "not-a-real-hash",
             Role = "user",
             Tier = "free",

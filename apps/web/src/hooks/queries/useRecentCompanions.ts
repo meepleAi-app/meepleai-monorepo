@@ -2,8 +2,9 @@
  * useRecentCompanions — le persone con cui l'utente ha giocato di recente, per il foglio «Chi gioca?» (#5315, tappa 2
  * di #5297): un tocco le fa sedere. Con un account hanno `userId`, un ospite siede per nome.
  *
- * `GET /api/v1/live-sessions/recent-companions`: le partite live degli ultimi 90 giorni, dall'ultima, al massimo
- * otto. Globali, non per gioco.
+ * `GET /api/v1/live-sessions/recent-companions`: le partite live create dall'utente negli ultimi 90 giorni (non quelle
+ * in cui un altro lo ha fatto sedere, decisione del 2026-12-13), dall'ultima, al massimo otto; chi ha un account col
+ * nome del suo profilo. Globali, non per gioco.
  */
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';

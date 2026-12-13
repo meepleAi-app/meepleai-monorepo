@@ -36,6 +36,8 @@ internal record CompletedSessionDto(
 /// <summary>
 /// #5315: un giocatore di una partita completata. <see cref="UserId"/> è il suo account, null per un ospite: la
 /// pagina del gioco dice «Tu» confrontando l'id, non il nome, che due giocatori possono avere uguale.
+/// <see cref="DisplayName"/> è, per un account, il nome del suo profilo (l'etichetta del posto solo se il profilo
+/// non ne ha); per un ospite l'etichetta del posto.
 /// <see cref="IsWinner"/> è vero solo per il solo giocatore al primo posto: nessuno vince se nessuno ha punti o se il
 /// primo posto è condiviso.
 /// </summary>

@@ -7,9 +7,10 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 
 /// <summary>
 /// Handles <see cref="GetRecentCompanionsQuery"/>. #5315: una proiezione senza tracciamento dei posti delle partite
-/// live recenti dell'utente (<see cref="LiveSessionParticipation.PlayedBy"/>), raggruppati qui. Chi ha un account
-/// è uno per <c>UserId</c>; un ospite è uno per nome, senza maiuscole e spazi in più («Marco » e «marco» sono la
-/// stessa persona). Il nome è quello dell'ultima partita insieme.
+/// live recenti create dall'utente (<see cref="LiveSessionParticipation.CreatedBy"/>, decisione del 2026-12-13),
+/// raggruppati qui. Chi ha un account è uno per <c>UserId</c>, col nome del suo profilo
+/// (<see cref="LiveSessionParticipation.SeatName"/>); un ospite è uno per nome, senza maiuscole e spazi in più
+/// («Marco » e «marco» sono la stessa persona), col nome dell'ultima partita insieme.
 /// </summary>
 internal sealed class GetRecentCompanionsQueryHandler
     : IQueryHandler<GetRecentCompanionsQuery, IReadOnlyList<RecentCompanionDto>>
@@ -38,18 +39,32 @@ internal sealed class GetRecentCompanionsQueryHandler
         var userId = query.UserId;
         var since = _timeProvider.GetUtcNow().UtcDateTime - Window;
 
-        // Gli altri posti di quelle partite: chi giocava (attivo, non spettatore), escluso l'utente stesso.
-        var seats = await _db.LiveGameSessions
+        // Gli altri posti di quelle partite: chi giocava (attivo, non spettatore), escluso l'utente stesso. Per un
+        // account anche il nome del profilo (un join su users), che prende il posto dell'etichetta.
+        var rows = await _db.LiveGameSessions
             .AsNoTracking()
-            .PlayedBy(userId)
+            .CreatedBy(userId)
             .Where(s => (s.StartedAt ?? s.CreatedAt) >= since)
             .SelectMany(s => s.Players
                 .Where(p => p.IsActive
                     && p.Role != LiveSessionParticipation.SpectatorRole
                     && (p.UserId == null || p.UserId != userId))
-                .Select(p => new { p.UserId, p.DisplayName, PlayedAt = s.StartedAt ?? s.CreatedAt }))
+                .Select(p => new
+                {
+                    p.UserId,
+                    SeatLabel = p.DisplayName,
+                    ProfileName = p.User != null ? p.User.DisplayName : null,
+                    PlayedAt = s.StartedAt ?? s.CreatedAt,
+                }))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        var seats = rows.Select(row => new
+        {
+            row.UserId,
+            DisplayName = LiveSessionParticipation.SeatName(row.ProfileName, row.SeatLabel),
+            row.PlayedAt,
+        });
 
         return seats
             .GroupBy(seat => (seat.UserId, GuestKey: seat.UserId is null ? NormalizeGuestName(seat.DisplayName) : null))

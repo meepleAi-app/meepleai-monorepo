@@ -320,7 +320,7 @@ internal static class LiveSessionEndpoints
             .Produces(422)  // FluentValidation: neither gameId nor privateGameId, or both
             .WithTags("LiveSessions")
             .WithSummary("Get the caller's unfinished and last completed game on a game")
-            .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi», with playerCount: the seated players, without spectators or removed players) and the last completed one (date, duration, and players in seat order, without spectators or removed players, each with userId — null for a guest — and isWinner, true only for the sole player in first place) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts the sessions the caller created or sits in with their account. Issue #5315.");
+            .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi», with playerCount: the seated players, without spectators or removed players) and the last completed one (date, duration, and players in seat order, without spectators or removed players, each with userId — null for a guest — and isWinner, true only for the sole player in first place) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts only the sessions the caller created: a game created by someone else is not the caller's even if they sit in it with their account (decision of 2026-12-13). A player with an account has their profile name, the seat label only when the profile has none. Issue #5315.");
 
         group.MapGet("/live-sessions/recent-companions", HandleGetRecentCompanions)
             .RequireAuthenticatedUser()
@@ -328,7 +328,7 @@ internal static class LiveSessionEndpoints
             .Produces(401)
             .WithTags("LiveSessions")
             .WithSummary("Get the people the caller played with recently")
-            .WithDescription("For the «Chi gioca?» sheet: the other players of the live sessions of the last 90 days the caller created or sat in, accounts grouped by userId and guests by normalized name, most recent first, at most 8. Issue #5315.");
+            .WithDescription("For the «Chi gioca?» sheet: the other players of the live sessions of the last 90 days the caller created (not the ones created by someone else, even with the caller seated: decision of 2026-12-13), accounts grouped by userId with their profile name (the seat label only when the profile has none) and guests by normalized name, most recent first, at most 8. Issue #5315.");
 
         group.MapGet("/live-sessions/code/{code}", HandleGetSessionByCode)
             .RequireAuthenticatedUser()

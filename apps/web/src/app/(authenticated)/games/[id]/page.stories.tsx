@@ -147,6 +147,9 @@ const meta: Meta<typeof GameDetailPage> = {
         pathname: `/games/${FIXTURE_GAME_ID}`,
         // useParams reads from the segment — storybook/nextjs resolves [id] from pathname
         segments: [['id', FIXTURE_GAME_ID]],
+        // #5315: the fixture is a game in the library, which `/games/[id]` sends to its own page;
+        // `?vista=catalogo` («Vedi nel catalogo ›» of the game page) keeps the catalog page.
+        query: { vista: 'catalogo' },
       },
     },
     viewport: { defaultViewport: 'desktop' },

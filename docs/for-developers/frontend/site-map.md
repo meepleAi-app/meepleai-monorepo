@@ -1434,16 +1434,18 @@ _Route-group: `(authenticated)` · 11 pagine_
   - `/games -> /players` (`DiscoverBelowFoldRows` FooterCTA secondaryCta; discover below-the-fold)
   - `/games -> /games` URL replace (`EntityFilterPillBar` onChange → `router.replace('/games'?entity, {scroll:false})`; NON un route change — scrive solo query state). La ricerca invece porta a `/games?tab=catalogo&q=` (#4990)
 - **`/games/[id]`**
+  - `/games/[id] -> /library/{id}` (`gameDetailRoute`, #5315: gioco con una voce di libreria, anche in wishlist → `router.replace`; salvo `?vista=catalogo`; deciso solo su una lettura fatta con la pagina montata)
+  - `/games/[id] -> /library/private/{id}` (`gameDetailRoute`, #5315: gioco privato dell'utente → `router.replace`)
   - `/games/[id] -> /games` (Hero Back button → `router.push('/games')`; onBack sempre presente)
   - `/games/[id] -> /games` (`NotFoundShell` CTA `<Link>`; effectiveKind==='not-found')
   - `/games/[id] -> /sessions/new?gameId={id}` (Hero Play CTA onPlay; heroVariant==='own')
   - `/games/[id] -> /sessions/new?gameId={id}` (`SessionsRail` onNewSession; sessions tab, own)
-  - `/games/[id] -> /library/{id}` (`handleAddToLibrary` mutation onSuccess → `router.push`; community → AddToLibrary CTA o `CommunityGate` onAdd)
+  - `/games/[id] -> /library/{id}` (`handleAddToLibrary` mutation onSuccess → `router.replace` (#5315); community → AddToLibrary CTA o `CommunityGate` onAdd, anche nella tab chat)
   - `/games/[id] -> /games/{id}/faqs` (`GameDetailFaqList` viewAllHref; info tab inline + faqs tab)
   - `/games/[id] -> /games/{id}/rules` (`GameDetailRulesAccordion` viewAllHref; rules tab)
   - `/games/[id] -> /games/{id}/sessions` (`GameDetailSessionsRail` viewAllHref; sessions tab, own)
   - `/games/[id] -> /agents/new` (`AgentsList` empty-state ctaCreate; agents tab, query vuota)
-  - `/games/[id] -> /library/{id}/agent` (`GameDetailChatTab` openHref; agents tab; CTA disabled se `kbStatus!=='ready'`)
+  - `/games/[id] -> /library/{id}/agent` (`GameDetailChatTab` openHref; tab chat, solo own (`?vista=catalogo`); sempre un link, #5315: la chat del gioco dice da sé lo stato delle regole)
   - `/games/[id] -> /knowledge-base/{kbId}` (`GameDetailKbDocList` doc href; documents tab, per KB in `sharedGameDetail.kbs`)
   - `/games/[id] -> modal:navigator.share` (Hero Share CTA → `navigator.share`; solo se disponibile — non route change)
 - **`/games/[id]/card`**
@@ -1490,19 +1492,20 @@ _Route-group: `(authenticated)` · 11 pagine_
 
 ##### `/games/[id]`
 - **FSM render (LoadingShell/ErrorShell/NotFoundShell/default)**: `effectiveKind` = stateOverride (dev) altrimenti realKind da `deriveGameDetailUiState(gameId,isLoading,isError,hasData)`: loading→LoadingShell; error→ErrorShell(onRetry=refetch); not-found→NotFoundShell; default→full view; fixture short-circuit a 'default' quando `IS_VISUAL_TEST_BUILD` — `apps/web/src/app/(authenticated)/games/[id]/_components/GameDetailView.tsx`
+- **`gameDetailRoute`** (#5315): un gioco con una voce di libreria (anche in wishlist: lo stesso test di `libraryGameRoute`) → `/library/{id}`; `source==='private'` → `/library/private/{id}`; il resto (catalog, catalog-unverified, null, errore) resta. `?vista=catalogo` resta sempre. Mandare altrove si decide solo su una lettura riuscita fatta con la pagina montata (`isFetchedAfterMount`): con una risposta in cache rilegge prima (`verify`, LoadingShell); la fixture visuale e `?state=` non mandano altrove. Nessun rimbalzo con `/library/[gameId]` (test di proprietà sulle due funzioni) — `apps/web/src/app/(authenticated)/games/[id]/_lib/game-detail-route.ts`
 - **heroVariant ('own' vs 'community')**: `safeDetail.libraryEntryId` truthy → 'own'; falsy/'' → 'community'; guida CTA bar + tab locks — `.../GameDetailView.tsx`
 - **GameDetailHero Play CTA**: renderizzato solo quando `variant==='own' && onPlay` (onPlay passato solo se own) → community lo nasconde — `apps/web/src/components/features/game-detail/GameDetailHero.tsx`
 - **GameDetailHero Edit CTA**: `onEdit=undefined` SEMPRE su questa route (edit admin-only → `/admin/shared-games/{id}`) → mai renderizzato — `.../GameDetailView.tsx`
 - **GameDetailHero AddToLibrary CTA**: renderizzato solo quando `variant==='community' && onAddToLibrary` → own lo nasconde; guardia interna mentre `addToLibrary.isPending` — `.../GameDetailView.tsx`
 - **GameDetailHero Similar CTA**: `onSimilar` mai passato da GameDetailView → button non renderizzato (community bar = solo AddToLibrary + Share) — `apps/web/src/components/features/game-detail/GameDetailHero.tsx`
 - **GameDetailHero Back + Share + favorite star + badge**: Back se onBack (sempre); Share se onShare (sempre); badge = ownedBadge/communityBadge; favorite star solo se `isFavorite` (display-only, `role=img`, NO toggle) — `apps/web/src/components/features/game-detail/GameDetailHero.tsx`
-- **Tabs config (info/rules/faqs/sessions/stats/agents/documents)**: `buildTabsConfig(t,variant)`: sessions & stats con `locked:true` quando `variant==='community'` — `.../GameDetailView.tsx`
+- **Tabs config (info/rules/faqs/sessions/stats/chat/documents)**: `buildTabsConfig(t,variant)`: sessions & stats con `locked:true` quando `variant==='community'` (una tab bloccata è un bottone disabilitato: il suo pannello non si apre); chat mai bloccata — `.../GameDetailView.tsx`
 - **Info/FAQs/Rules inline tab bodies**: info & faqs → `GameDetailFaqList faqs={[]}`; rules → `GameDetailRulesAccordion sections={[]}` — SEMPRE vuoti inline (preview shell con solo viewAll CTA; liste popolate solo a `/games/{id}/faqs|rules`); info mostra anche `GameDetailKpiCards` + `GameDetailSpecsCard` — `.../GameDetailView.tsx`
 - **Sessions tab body**: community → `GameDetailCommunityGate` (onAdd=handleAddToLibrary); altrimenti `GameDetailSessionsRail` con `safeDetail.recentSessions` (dati reali) + viewAllHref + onNewSession — `.../GameDetailView.tsx`
 - **Stats tab body**: community → CommunityGate; altrimenti statsKpiCards (winRate/timesPlayed/lastPlayed) + leaderboard (loading→pulse, error→error card, else `GameDetailLeaderboard`) — `.../GameDetailView.tsx`
 - **House rules list (info tab)**: `GameDetailHouseRulesList` solo quando `!isCommunityVariant` (own); dati da memoryQuery (gated own+info+libraryEntryId); CRUD via add/update/removeHouseRule (no nav) — `.../GameDetailView.tsx`
 - **useGameAgents (agents tab)**: lazy, `enabled: !!gameId && detailQuery.isSuccess && data!=null && tab==='agents'` (Cell 4 guard evita fetch `/api/v1/agents/undefined`); AgentsState loading/error(retry)/empty(ctaCreate)/success — `.../GameDetailView.tsx`
-- **GameDetailChatTab (agents tab)**: `messages={[]}` (preview, non thread live); disabled se `safeDetail.kbStatus!=='ready'` → disabledTitle 'Disponibile dopo l'indicizzazione del primo PDF'; openHref `/library/{id}/agent` — `.../GameDetailView.tsx`
+- **Chat tab body** (#5315): community → `GameDetailCommunityGate` «Chiedi alle regole» (onAdd=handleAddToLibrary); own (`?vista=catalogo`) → `GameDetailChatTab` `messages={[]}` (preview, non thread live), openHref `/library/{id}/agent`, sempre un link — `.../GameDetailView.tsx`
 - **useSharedGameDetail (documents tab)**: lazy, `enabled: !!gameId && tab==='documents'` (SWR 60s); mappa kbs→doc list (status='indexed', sizeFormatted='—', pages=0 placeholder fino a #2311); empty quando `kbStatus==='ready'` ma lista vuota → telemetry `documents_tab_empty_when_kb_ready` — `.../GameDetailView.tsx`
 - **useGameLeaderboard (stats tab)**: lazy, `enabled: !!gameId && isSuccess && data!=null && !!libraryEntryId && tab==='stats'` (own only) — `.../GameDetailView.tsx`
 - **?state= URL override**: `parseStateOverride` attivo solo se `STATE_OVERRIDE_ENABLED` (non-prod o visual-test); mappa loading/error/not-found/empty(→not-found) — `.../GameDetailView.tsx`

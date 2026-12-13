@@ -3397,7 +3397,9 @@
         "empty": "No messages yet. Ask a question about the game's rules.",
         "openCta": "Open chat",
         "userPrefix": "You",
-        "assistantPrefix": "Assistant"
+        "assistantPrefix": "Assistant",
+        "communityGateTitle": "Ask the rules",
+        "communityGateDescription": "Questions about the rules are asked from the game page, which opens once the game is in your library."
       },
       "houseRules": {
         "title": "House rules",

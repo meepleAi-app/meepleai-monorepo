@@ -15,6 +15,12 @@
  *
  * Tab state lives here (useState) — pure presentation in child components.
  *
+ * #5315 (tappa 2 di #5297, task C5): un gioco che ha la sua pagina ci va, con `router.replace` — un gioco nella
+ * libreria (anche nella lista dei desideri) a `/library/[gameId]`, un gioco privato a `/library/private/[id]` — salvo
+ * `?vista=catalogo`, il «Vedi nel catalogo ›» della pagina del gioco. Lo decide `gameDetailRoute`, su una risposta letta
+ * con la pagina montata. Chi non ha il gioco trova nella scheda della chat «Aggiungi alla libreria»; dopo l'aggiunta la
+ * pagina porta alla pagina del gioco.
+ *
  * Refs #581.
  */
 
@@ -70,6 +76,7 @@ import {
 } from '@/lib/games/game-detail-visual-test-fixture';
 
 import { GameDetailOwnershipCta } from './GameDetailOwnershipCta';
+import { gameDetailRoute } from '../_lib/game-detail-route';
 
 // ─── State override hatch (dev / visual-test only) ─────────────────────────
 
@@ -127,6 +134,8 @@ function buildTabsConfig(
       label: t('pages.gameDetail.tabs.stats'),
       locked: lockedInCommunity,
     },
+    // #5315: open in the community variant too, where it offers «Aggiungi alla libreria». A locked tab is a disabled
+    // button, and its panel cannot be reached.
     { key: 'chat' as TabKey, label: t('pages.gameDetail.tabs.chat') },
     { key: 'documents' as TabKey, label: t('pages.gameDetail.tabs.documents') },
   ];
@@ -481,6 +490,33 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     }
   }, [tab, detail?.kbStatus, sharedGameDetailQuery.data, documentsTabDocs.length, gameId]);
 
+  // ── Where the page sends the user (#5315) ────────────────────────────────
+  // A game with its own page goes there, decided on an answer read with the page mounted: with an answer from the
+  // cache the page reads the game again first (`verify`). The app does not reread on mount by itself
+  // (`refetchOnMount: false`). The visual-test fixture and a state forced by `?state=` replace the read: they send
+  // nobody anywhere.
+  const route =
+    fixture == null && stateOverride == null
+      ? gameDetailRoute(
+          gameId,
+          {
+            data: detailQuery.data,
+            isError: detailQuery.isError,
+            isFresh: detailQuery.isFetchedAfterMount,
+          },
+          { vista: searchParams.get('vista') }
+        )
+      : null;
+  const { refetch: refetchDetail, isFetching: isFetchingDetail } = detailQuery;
+  const verify = route?.kind === 'verify';
+  useEffect(() => {
+    if (verify && !isFetchingDetail) void refetchDetail();
+  }, [verify, isFetchingDetail, refetchDetail]);
+  const redirectHref = route?.kind === 'redirect' ? route.href : null;
+  useEffect(() => {
+    if (redirectHref) router.replace(redirectHref);
+  }, [redirectHref, router]);
+
   // ── FSM state derivation ─────────────────────────────────────────────────
   const realKind = useMemo(() => {
     // Fixture overrides the FSM when IS_VISUAL_TEST_BUILD — render 'default' directly.
@@ -498,7 +534,8 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     stateOverride === 'empty' ? 'not-found' : stateOverride != null ? stateOverride : realKind;
 
   // ── Shell renders (FSM cells 1, 2, 3, 4) ─────────────────────────────────
-  if (effectiveKind === 'loading') {
+  // #5315: the catalog page does not show while the page reads the game again or leaves.
+  if (effectiveKind === 'loading' || verify || redirectHref) {
     return <LoadingShell label={t('pages.gameDetail.states.loading.ariaLabel')} />;
   }
 
@@ -642,7 +679,9 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
       {
         onSuccess: () => {
           toast.success(`${safeDetail.gameTitle} aggiunto alla tua libreria.`);
-          router.push(`/library/${gameId}`);
+          // #5315: the game is in the library now, and has its own page. Replaced, not pushed: this page would send
+          // the user on, so it does not stay in the history.
+          router.replace(`/library/${gameId}`);
         },
         onError: error => {
           toast.error(
@@ -849,7 +888,11 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
 
         {/* Chat tab — Issue #4138: era la tab Agents. La lista agenti e' uscita
             con il concetto di agente per gioco; resta l'anteprima della chat,
-            che era il suo valore. */}
+            che era il suo valore. #5315: la chat è nella pagina del gioco, che si
+            apre a chi ha il gioco nella libreria. Chi non ce l'ha trova qui
+            «Aggiungi alla libreria»; chi ce l'ha (?vista=catalogo) va alla chat
+            del gioco, `/library/{id}/agent`, che dice da sé se le regole sono in
+            preparazione, da caricare o da dichiarare. */}
         <div
           role="tabpanel"
           id={panelIdFor('chat')}
@@ -857,29 +900,25 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
           hidden={tab !== 'chat'}
           data-slot="game-detail-panel-chat"
         >
-          <div className="flex flex-col gap-6">
-            {/* Inline chat preview (#1471) — `messages={[]}` stays empty for now: this
-                is the catalogue preview, not a live thread; full chat lives at
-                /library/{id}/agent. Block A of #2289 / #2247 wires the
-                `disabled` guard so the CTA is unreachable until the SharedGame
-                has indexed KB. Gating drives off `LibraryGameDetail.kbStatus`
-                (`'ready' | 'indexing' | 'error'`) which `useLibraryGameDetail`
-                derives from the existing gamebook merge. `LibraryGameDetail`
-                does NOT carry `hasKnowledgeBase` directly — using the
-                broader `SharedGameDetail` shape here would require a second
-                fetch we don't yet need. */}
-            <GameDetailChatTab
-              messages={[]}
-              openHref={`/library/${gameId}/agent`}
-              labels={chatTabLabels}
-              disabled={safeDetail.kbStatus !== 'ready'}
-              disabledTitle={
-                safeDetail.kbStatus !== 'ready'
-                  ? "Disponibile dopo l'indicizzazione del primo PDF di regole."
-                  : undefined
-              }
+          {isCommunityVariant ? (
+            <GameDetailCommunityGate
+              icon="💬"
+              title={t('pages.gameDetail.chat.communityGateTitle')}
+              description={t('pages.gameDetail.chat.communityGateDescription')}
+              ctaLabel={communityGateLabels.cta}
+              onAdd={handleAddToLibrary}
             />
-          </div>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {/* Inline chat preview (#1471) — `messages={[]}` stays empty: this is
+                  the catalogue preview, not a live thread. */}
+              <GameDetailChatTab
+                messages={[]}
+                openHref={`/library/${gameId}/agent`}
+                labels={chatTabLabels}
+              />
+            </div>
+          )}
         </div>
 
         {/* Documents tab — wired via lazy useSharedGameDetail (#2309 DEC-A+B).

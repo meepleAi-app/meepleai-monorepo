@@ -44,7 +44,9 @@ import { seedCookieConsent } from '../_helpers/seedCookieConsent';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const GAME_ID = '00000000-0000-4000-8000-000000000581';
 
-async function gotoGameDetailReady(page: Page, search = ''): Promise<void> {
+// #5315: the fixture is a game in the library, which `/games/[id]` sends to its own page, `/library/[gameId]`.
+// `?vista=catalogo` («Vedi nel catalogo ›» of the game page) keeps the catalog page this suite checks.
+async function gotoGameDetailReady(page: Page, search = '?vista=catalogo'): Promise<void> {
   await seedAuthSession(page);
   await seedCookieConsent(page);
   await mockAuthEndpoints(page);

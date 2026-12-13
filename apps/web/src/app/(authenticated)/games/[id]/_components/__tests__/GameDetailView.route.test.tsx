@@ -1,0 +1,436 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * `/games/[id]` — la pagina del catalogo e la pagina del gioco (#5315, tappa 2 di #5297, task C5 del piano).
+ *
+ * `GameDetailView` vero sopra React Query vero (`makeQueryClient`, i default dell'app) e il client finto (`@/lib/api`):
+ * le quattro letture di `useLibraryGameDetail` rispondono come il server (un 404 è un `NotFoundError`, mai un `null`).
+ * Le sezioni che leggono altro (documenti, regole, classifica, regole della casa) hanno i loro test.
+ *
+ * - Un gioco nella libreria (anche nella lista dei desideri) → `/library/[gameId]`, con `router.replace`; un gioco
+ *   privato → `/library/private/[id]`. `?vista=catalogo` tiene la pagina del catalogo.
+ * - Chi non ha il gioco trova «Aggiungi alla libreria» al posto della chat; dopo l'aggiunta va alla pagina del gioco,
+ *   che legge il dettaglio nuovo.
+ * - Una risposta vecchia in cache non manda altrove: si decide sulla lettura fatta con la pagina montata.
+ */
+
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
+import { libraryKeys, type LibraryGameDetail } from '@/hooks/queries/useLibrary';
+import { NotFoundError, ServerError } from '@/lib/api/core/errors';
+import { makeQueryClient } from '@/lib/queryClient';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
+
+import { GameDetailView } from '../GameDetailView';
+
+const ID = '22222222-2222-4222-8222-222222222222';
+const ENTRY_ID = '44444444-4444-4444-8444-444444444444';
+const USER_ID = '11111111-1111-4111-8111-111111111111';
+
+const router = vi.hoisted(() => ({
+  replace: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+  back: vi.fn(),
+  prefetch: vi.fn(),
+}));
+const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  useSearchParams: () => search.params,
+  usePathname: () => `/games/${ID}`,
+}));
+
+vi.mock('@/components/layout/Toast', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn() },
+}));
+
+vi.mock('@/lib/api', () => ({
+  api: {
+    library: {
+      getGameDetail: vi.fn(),
+      getPrivateGame: vi.fn(),
+      addGame: vi.fn(),
+      declareOwnership: vi.fn(),
+    },
+    sharedGames: { getById: vi.fn() },
+  },
+}));
+
+vi.mock('@/lib/api/gamebooks-list', () => ({ fetchUserGamebooks: vi.fn(async () => []) }));
+
+// The sections that read something else have their own tests: here they answer nothing.
+const idle = { data: undefined, isLoading: false, isFetching: false, isError: false };
+vi.mock('@/hooks/useSharedGameDetail', () => ({ useSharedGameDetail: () => idle }));
+vi.mock('@/lib/domain-hooks/useGameRules', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/domain-hooks/useGameRules')>(
+    '@/lib/domain-hooks/useGameRules'
+  );
+  return { ...actual, useGameRules: () => idle };
+});
+vi.mock('@/lib/domain-hooks/useGameLeaderboard', () => ({ useGameLeaderboard: () => idle }));
+vi.mock('@/lib/domain-hooks/useGameMemory', () => ({
+  useGameMemory: () => idle,
+  useAddHouseRule: () => ({ mutate: vi.fn() }),
+  useUpdateHouseRule: () => ({ mutate: vi.fn() }),
+  useRemoveHouseRule: () => ({ mutate: vi.fn() }),
+}));
+vi.mock('@/lib/analytics/track-event', () => ({ trackEvent: vi.fn() }));
+
+const LIBRARY_ENTRY = {
+  id: ENTRY_ID,
+  userId: USER_ID,
+  gameId: ID,
+  addedAt: '2026-12-01T10:00:00Z',
+  notes: null,
+  isFavorite: false,
+  currentState: 'Owned',
+  stateChangedAt: null,
+  stateNotes: null,
+  isAvailableForPlay: true,
+  customPdf: null,
+  hasRagAccess: true,
+  gameTitle: 'Wingspan',
+  gamePublisher: null,
+  gameYearPublished: 2019,
+  gameIconUrl: null,
+  gameImageUrl: null,
+  gameDescription: 'Gli uccelli arrivano nella tua riserva naturale.',
+  minPlayers: 1,
+  maxPlayers: 5,
+  playTimeMinutes: 70,
+  complexityRating: 2.4,
+  averageRating: 8.1,
+  timesPlayed: 0,
+  lastPlayed: null,
+  winRate: null,
+  avgDuration: null,
+  recentSessions: null,
+  customCoverR2Key: null,
+  chatThreadCount: 0,
+};
+
+const SHARED_GAME = {
+  id: ID,
+  title: 'Wingspan',
+  bggId: 266192,
+  yearPublished: 2019,
+  description: null,
+  minPlayers: 1,
+  maxPlayers: 5,
+  playingTimeMinutes: 70,
+  minAge: 10,
+  complexityRating: 2.4,
+  averageRating: 8.1,
+  imageUrl: '',
+  thumbnailUrl: '',
+  coverUrl: null,
+  tint: 'Bosco',
+  categories: [],
+  mechanics: [],
+  designers: [],
+  publishers: [],
+};
+
+const PRIVATE_GAME = {
+  id: ID,
+  ownerId: USER_ID,
+  source: 'Manual',
+  bggId: null,
+  title: 'Il gioco di Marco',
+  minPlayers: 2,
+  maxPlayers: 6,
+  createdAt: '2026-12-01T10:00:00Z',
+  tint: 'Terracotta',
+};
+
+/** The detail `useLibraryGameDetail` left in the cache on a visit made while the game was in the library. */
+const CACHED_LIBRARY_VIEW: LibraryGameDetail = {
+  libraryEntryId: ENTRY_ID,
+  userId: USER_ID,
+  gameId: ID,
+  addedAt: '2026-12-01T10:00:00Z',
+  notes: null,
+  isFavorite: false,
+  currentState: 'Owned',
+  stateChangedAt: null,
+  stateNotes: null,
+  isAvailableForPlay: true,
+  hasCustomPdf: false,
+  hasRagAccess: true,
+  gameTitle: 'Wingspan',
+  gamePublisher: null,
+  gameYearPublished: 2019,
+  gameIconUrl: null,
+  gameImageUrl: null,
+  description: null,
+  minPlayers: 1,
+  maxPlayers: 5,
+  playingTimeMinutes: 70,
+  complexityRating: null,
+  averageRating: null,
+  timesPlayed: 0,
+  lastPlayed: null,
+  winRate: null,
+  avgDuration: null,
+  tint: 'Bosco',
+  source: 'library',
+};
+
+function notFound(endpoint: string): NotFoundError {
+  return new NotFoundError({ message: 'HTTP 404', endpoint });
+}
+
+function fault(endpoint: string): ServerError {
+  return new ServerError({ message: 'HTTP 500', endpoint });
+}
+
+interface Api {
+  getGameDetail: Mock;
+  getPrivateGame: Mock;
+  getSharedGame: Mock;
+  addGame: Mock;
+}
+
+async function apiMocks(): Promise<Api> {
+  const { api } = await import('@/lib/api');
+  return {
+    getGameDetail: api.library.getGameDetail as Mock,
+    getPrivateGame: api.library.getPrivateGame as Mock,
+    getSharedGame: api.sharedGames.getById as Mock,
+    addGame: api.library.addGame as Mock,
+  };
+}
+
+/** The server for a catalog game in the user's library. */
+async function serveOwned(entry: object = LIBRARY_ENTRY): Promise<Api> {
+  const m = await apiMocks();
+  m.getGameDetail.mockResolvedValue(entry);
+  m.getSharedGame.mockResolvedValue(SHARED_GAME);
+  m.getPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${ID}`));
+  return m;
+}
+
+/** The server for a catalog game that is not in the user's library. */
+async function serveCatalogOnly(): Promise<Api> {
+  const m = await apiMocks();
+  m.getGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${ID}`));
+  m.getSharedGame.mockResolvedValue(SHARED_GAME);
+  m.getPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${ID}`));
+  return m;
+}
+
+/** The server for a private game of the user: the library and the catalog answer 404 for it. */
+async function servePrivate(): Promise<Api> {
+  const m = await apiMocks();
+  m.getGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${ID}`));
+  m.getSharedGame.mockRejectedValue(notFound(`/api/v1/shared-games/${ID}`));
+  m.getPrivateGame.mockResolvedValue(PRIVATE_GAME);
+  return m;
+}
+
+function newQueryClient(): QueryClient {
+  const queryClient = makeQueryClient();
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
+  return queryClient;
+}
+
+function renderView(queryClient: QueryClient = newQueryClient()) {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <GameDetailView gameId={ID} />
+    </QueryClientProvider>,
+    { wrapper: ItalianIntl }
+  );
+  return { queryClient };
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(res => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
+
+/** The hero of the catalog page: its title. */
+function catalogTitle() {
+  return screen.findByRole('heading', { level: 1, name: 'Wingspan' });
+}
+
+function openChatTab(): HTMLElement {
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat AI' }));
+  return screen.getByRole('tabpanel', { name: 'Chat AI' });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  search.params = new URLSearchParams();
+});
+
+describe('/games/[id] — un gioco nella libreria', () => {
+  it('goes to the game page, replacing the address', async () => {
+    await serveOwned();
+    renderView();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(router.push).not.toHaveBeenCalled();
+    // The catalog page does not flash before leaving.
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('a game in the wishlist goes there too: /library/[gameId] shows it', async () => {
+    await serveOwned({ ...LIBRARY_ENTRY, currentState: 'Wishlist' });
+    renderView();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+  });
+
+  it('?vista=catalogo, «Vedi nel catalogo ›» of the game page, keeps the catalog page', async () => {
+    search.params = new URLSearchParams('vista=catalogo');
+    await serveOwned();
+    renderView();
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('with ?vista=catalogo the chat tab opens the chat of the game page, whatever the gamebooks say', async () => {
+    search.params = new URLSearchParams('vista=catalogo');
+    await serveOwned();
+    renderView();
+    await catalogTitle();
+
+    openChatTab();
+    expect(screen.getByRole('link', { name: 'Apri la chat' })).toHaveAttribute(
+      'href',
+      `/library/${ID}/agent`
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Aggiungi alla libreria' })
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe('/games/[id] — un gioco privato', () => {
+  it('goes to the page of the private game', async () => {
+    await servePrivate();
+    renderView();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/private/${ID}`));
+  });
+});
+
+describe('/games/[id] — un gioco che non è nella libreria', () => {
+  it('stays on the catalog page', async () => {
+    await serveCatalogOnly();
+    renderView();
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('a library read that failed for another reason says nothing about the library: the page stays', async () => {
+    const m = await serveCatalogOnly();
+    m.getGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${ID}`));
+    renderView();
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('the chat tab offers «Aggiungi alla libreria» instead of the chat', async () => {
+    await serveCatalogOnly();
+    renderView();
+    await catalogTitle();
+
+    const panel = openChatTab();
+    expect(panel).toHaveTextContent('Chiedi alle regole');
+    expect(screen.getByRole('button', { name: 'Aggiungi alla libreria' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Apri la chat' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apri la chat' })).not.toBeInTheDocument();
+  });
+
+  it('after adding it, goes to the game page, which reads the new detail', async () => {
+    const m = await serveCatalogOnly();
+    m.addGame.mockImplementation(async () => {
+      // From now on the server has the game in the library.
+      m.getGameDetail.mockResolvedValue(LIBRARY_ENTRY);
+      return { id: ENTRY_ID };
+    });
+    const { queryClient } = renderView();
+    await catalogTitle();
+
+    openChatTab();
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi alla libreria' }));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(m.addGame).toHaveBeenCalledTimes(1);
+    expect(m.addGame.mock.calls[0]?.[0]).toBe(ID);
+    expect(router.push).not.toHaveBeenCalled();
+    // The detail was read again after the addition: /library/[gameId] finds the game in the library.
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<LibraryGameDetail>(libraryKeys.gameDetail(ID))?.libraryEntryId
+      ).toBe(ENTRY_ID)
+    );
+    expect(m.getGameDetail).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('/games/[id] — la cache di una visita di prima', () => {
+  // The user opened the game page when the game was in the library (the library view stayed in the cache), removed it,
+  // and opened /games/X. `/library/[gameId]` sends the games outside the library here: deciding on the cache would
+  // bounce the two pages.
+  it('does not send the user away on an old answer: it reads again, and stays on the catalog', async () => {
+    const m = await serveCatalogOnly();
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_LIBRARY_VIEW);
+
+    renderView(queryClient);
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+    // Read again once, not once more after the answer came.
+    expect(m.getGameDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the user to the game page only once the answer read now says so', async () => {
+    const m = await serveOwned();
+    const entry = deferred<typeof LIBRARY_ENTRY>();
+    m.getGameDetail.mockReturnValue(entry.promise);
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_LIBRARY_VIEW);
+
+    renderView(queryClient);
+
+    await waitFor(() => expect(m.getGameDetail).toHaveBeenCalledTimes(1));
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+
+    await act(async () => entry.resolve(LIBRARY_ENTRY));
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(m.getGameDetail).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a game outside the library from the cache, without reading it again', async () => {
+    const m = await serveCatalogOnly();
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), {
+      ...CACHED_LIBRARY_VIEW,
+      libraryEntryId: '',
+      source: 'catalog',
+    } satisfies LibraryGameDetail);
+
+    renderView(queryClient);
+
+    expect(await catalogTitle()).toBeInTheDocument();
+    expect(m.getGameDetail).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+});

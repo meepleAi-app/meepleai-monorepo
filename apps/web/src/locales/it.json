@@ -3417,7 +3417,9 @@
         "empty": "Nessun messaggio. Fai una domanda sulle regole del gioco.",
         "openCta": "Apri la chat",
         "userPrefix": "Tu",
-        "assistantPrefix": "Assistente"
+        "assistantPrefix": "Assistente",
+        "communityGateTitle": "Chiedi alle regole",
+        "communityGateDescription": "Le domande sulle regole si fanno dalla pagina del gioco, che si apre quando il gioco è nella tua libreria."
       },
       "houseRules": {
         "title": "Regole della casa",

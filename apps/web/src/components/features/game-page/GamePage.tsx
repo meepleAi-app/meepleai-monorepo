@@ -120,7 +120,8 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
   const questions = useGameQuestions(model.id);
   // The list is read again on every mount (a PDF uploaded or deleted on /library/[id]/kb), and polls while the band
   // says the rules are in preparation: the band reads what the answers read, so a PDF they do not read (another user's,
-  // shown after a declaration) does not keep the list polling once the band has stopped.
+  // shown after a declaration) does not keep the list polling once the band has stopped. A PDF the answers read while a
+  // reindex runs needs no poll either: the band says «pronto», and so does the list, whatever its processing state.
   const rulesProcessing = rules.status === 'processing';
   const documents = useDocumentsByGame({
     gameId: model.id,

@@ -7,8 +7,12 @@
  *
  * L'elenco è ciò che l'utente può scaricare, più largo di ciò che le sue risposte leggono: chi ha dichiarato il possesso
  * vede anche i PDF privati degli altri, l'admin tutti. Per questo (decisione dell'utente del 2026-12-13) lo stato di un
- * PDF pronto segue le risposte di chi guarda, come la fascia: se non lo leggono (`readByViewerAnswers` falso) non è
- * «pronto» ma «non usato per le tue risposte». Senza il dato (una risposta di prima) resta lo stato di elaborazione.
+ * PDF segue le risposte di chi guarda, come la fascia, nei due versi. Se lo leggono (`readByViewerAnswers` vero) è
+ * «pronto» qualunque sia lo stato di elaborazione: una rielaborazione in coda o fallita lascia cercabile l'indice di
+ * prima. Se non lo leggono (falso), un PDF pronto è «non usato per le tue risposte»; gli altri stati restano, e qui il
+ * dato ha un limite: dice cosa fanno le risposte adesso, non cosa faranno. Il PDF privato di un altro in lavorazione dice
+ * «in lavorazione», come uno proprio che le risposte leggeranno a lavorazione finita. Senza il dato (una risposta di
+ * prima) resta lo stato di elaborazione.
  *
  * - Gioco del catalogo: «Gestisci ›» e il caricamento stanno sulla pagina dei documenti (`/library/[id]/kb`). «Carica PDF»
  *   compare quando l'elenco è vuoto o la fascia dice «Regole da caricare»: un elenco di PDF che le risposte non leggono
@@ -78,6 +82,9 @@ const STATUS_LABEL: Record<KbDisplayStatus, string> = {
 const NOT_READ_BY_YOUR_ANSWERS = 'non usato per le tue risposte';
 
 function statusLabel(doc: PdfDocumentDto): string {
+  // Read by the viewer's answers: ready, whatever the processing state. A queued reindex puts the PDF back to `Pending`
+  // and a failed one leaves it `Failed`, while its previous index stays searchable and the band says the rules are ready.
+  if (doc.readByViewerAnswers === true) return STATUS_LABEL.indexed;
   const status = mapProcessingStateToDisplayStatus(doc.processingState);
   return status === 'indexed' && doc.readByViewerAnswers === false
     ? NOT_READ_BY_YOUR_ANSWERS

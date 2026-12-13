@@ -198,6 +198,43 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
     ]);
   });
 
+  // #5315, revisione di F2: il dato vale nei due versi. Una rielaborazione in coda rimette il PDF in `Pending`, una
+  // fallita lo lascia `Failed`, e intanto il suo indice di prima resta cercabile: le risposte lo leggono, la fascia dice
+  // «Regole pronte», e l'elenco non può dire «in lavorazione» o «non riuscito».
+  it('un PDF che le tue risposte leggono è «pronto» mentre si rielabora e dopo una rielaborazione non riuscita', () => {
+    renderSection({
+      documents: {
+        status: 'ready',
+        data: [
+          pdf({ processingState: 'Pending', readByViewerAnswers: true }),
+          pdf({
+            id: '77777777-7777-4777-8777-777777777777',
+            fileName: 'In rielaborazione.pdf',
+            pageCount: 6,
+            processingState: 'Extracting',
+            readByViewerAnswers: true,
+          }),
+          pdf({
+            id: '88888888-8888-4888-8888-888888888888',
+            fileName: 'Errata.pdf',
+            pageCount: 2,
+            processingState: 'Failed',
+            readByViewerAnswers: true,
+          }),
+        ],
+      },
+    });
+    expect(
+      within(section())
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'Regolamento (IT).pdf24 pagine · pronto',
+      'In rielaborazione.pdf6 pagine · pronto',
+      'Errata.pdf2 pagine · pronto',
+    ]);
+  });
+
   it('con l’elenco pieno «Carica PDF» c’è quando la fascia dice «Regole da caricare»', () => {
     renderSection({
       documents: { status: 'ready', data: [pdf({ readByViewerAnswers: false })] },

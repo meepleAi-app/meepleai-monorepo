@@ -22,15 +22,23 @@ public sealed class GamePdfsReadByViewerAnswersHostFixture(SharedTestcontainersF
 
 /// <summary>
 /// #5315, decisione dell'utente del 2026-12-13: <c>GET /api/v1/games/{id}/pdfs</c> dice per ogni PDF se le risposte di
-/// chi chiede lo leggono (<c>readByViewerAnswers</c>), con la regola delle risposte e della fascia della pagina del
-/// gioco: un PDF che chi chiede può leggere (pubblico, o caricato da lui; nessuna eccezione per l'admin, ADR-101) con un
-/// indice cercabile (<c>KbIndex</c>: completato, almeno un chunk, attivo per le risposte). Lo stato di elaborazione del
-/// PDF non decide: un PDF <c>Ready</c> senza indice non lo leggono, uno rimesso in coda con l'indice vecchio sì.
+/// chi chiede lo leggono (<c>readByViewerAnswers</c>), con la regola delle risposte: un PDF che chi chiede può leggere
+/// (pubblico, o caricato da lui; nessuna eccezione per l'admin, ADR-101) con un indice cercabile (<c>KbIndex</c>:
+/// completato, almeno un chunk, attivo per le risposte). Lo stato di elaborazione del PDF non decide: un PDF <c>Ready</c>
+/// senza indice non lo leggono, uno rimesso in coda o con una rielaborazione fallita, e l'indice vecchio, sì.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Prima la pagina del gioco dava a ogni PDF l'etichetta dallo stato di elaborazione: chi ha dichiarato il possesso vedeva
 /// «pronto» sul PDF privato di un altro utente (lo può scaricare, #5281), mentre la fascia diceva «Regole da caricare»
 /// perché le sue risposte non lo leggono.
+/// </para>
+/// <para>
+/// La fascia della stessa pagina (<c>indexedDocumentCount</c> di <c>knowledge-base/{id}/status</c>) conta gli stessi PDF,
+/// e i test lo verificano accanto al dato, così l'elenco e la fascia non si separano in silenzio (revisione di F2). Con
+/// un'eccezione, che un test fissa: un PDF legacy che nomina sia il gioco del catalogo sia un gioco privato lo leggono le
+/// risposte, quindi il dato è vero, e la fascia del gioco del catalogo non lo conta (#5280).
+/// </para>
 /// </remarks>
 [Collection("Integration-GroupA")]
 [Trait("Category", TestCategories.Integration)]
@@ -87,7 +95,8 @@ public sealed class GamePdfsReadByViewerAnswersEndpointTests
 
     /// <summary>
     /// La regola su un PDF del gioco del catalogo, per chi ha dichiarato di possedere il gioco: vede nell'elenco anche i
-    /// PDF privati degli altri, perché li può scaricare (#5281), ma le sue risposte non li leggono.
+    /// PDF privati degli altri, perché li può scaricare (#5281), ma le sue risposte non li leggono. La fascia conta i PDF
+    /// che l'elenco dice letti.
     /// </summary>
     [Theory]
     [InlineData(Uploader.Other, true, "Ready", KbIndex.CompletedStatus, 3, true, true)]     // pubblico, indicizzato
@@ -99,6 +108,7 @@ public sealed class GamePdfsReadByViewerAnswersEndpointTests
     [InlineData(Uploader.Other, true, "Extracting", null, 0, true, false)]                  // in lavorazione
     [InlineData(Uploader.Other, true, "Ready", "processing", 3, true, false)]               // indice in scrittura
     [InlineData(Uploader.Other, true, "Pending", KbIndex.CompletedStatus, 3, true, true)]   // rimesso in coda, indice vecchio
+    [InlineData(Uploader.Other, true, "Failed", KbIndex.CompletedStatus, 3, true, true)]    // rielaborazione fallita, indice vecchio
     public async Task ForADeclaredOwner_EachPdfSaysWhetherTheirAnswersReadIt(
         Uploader uploader,
         bool isPublic,
@@ -115,6 +125,26 @@ public sealed class GamePdfsReadByViewerAnswersEndpointTests
         var pdfs = await ListAsync($"/api/v1/games/{_gameId}/pdfs", _myToken);
 
         FlagOf(pdfs, pdfId).Should().Be(expected);
+        (await BandIndexedCountAsync(_gameId, _myToken)).Should().Be(ReadCount(pdfs));
+    }
+
+    /// <summary>
+    /// Il limite che il piano dice (decisione 12): un PDF legacy che nomina sia il gioco del catalogo sia un gioco privato
+    /// (nessun caricamento di oggi ne crea uno). Le risposte lo leggono sul gioco del catalogo (il braccio per parole
+    /// chiave filtra per le due colonne dei chunk), e il dato le segue; la fascia del gioco del catalogo non lo conta
+    /// (#5280, come la libreria). Se la fascia cambia regola, questo test cambia con il piano.
+    /// </summary>
+    [Fact]
+    public async Task ALegacyPdfOfBothGames_IsReadByTheAnswers_AndTheBandOfTheCatalogGameDoesNotCountIt()
+    {
+        await DeclareOwnershipAsync(_me);
+        var privateGameId = await SeedPrivateGameAsync(_other);
+        var legacy = await SeedPdfAsync(_other, _gameId, privateGameId, isPublic: true);
+
+        var pdfs = await ListAsync($"/api/v1/games/{_gameId}/pdfs", _myToken);
+
+        FlagOf(pdfs, legacy).Should().BeTrue();
+        (await BandIndexedCountAsync(_gameId, _myToken)).Should().Be(0);
     }
 
     /// <summary>
@@ -146,27 +176,14 @@ public sealed class GamePdfsReadByViewerAnswersEndpointTests
         pdfs.Select(IdOf).Should().BeEquivalentTo([publicPdf, othersPrivate]);
         FlagOf(pdfs, publicPdf).Should().BeTrue();
         FlagOf(pdfs, othersPrivate).Should().BeFalse();
+        (await BandIndexedCountAsync(_gameId, _adminToken)).Should().Be(ReadCount(pdfs));
     }
 
     /// <summary>Il gioco privato del proprietario: il suo PDF indicizzato lo leggono le sue risposte, quello in lavorazione no.</summary>
     [Fact]
     public async Task ForTheOwnerOfAPrivateGame_TheIndexedPdfIsRead_TheOneInProgressIsNot()
     {
-        var privateGameId = Guid.NewGuid();
-        using (var scope = _hostFixture.Factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-            db.PrivateGames.Add(new PrivateGameEntity
-            {
-                Id = privateGameId,
-                OwnerId = _me,
-                Title = "Il mio prototipo",
-                MinPlayers = 1,
-                MaxPlayers = 4,
-                Source = PrivateGameSource.Manual,
-            });
-            await db.SaveChangesAsync(Ct);
-        }
+        var privateGameId = await SeedPrivateGameAsync(_me);
 
         var indexed = await SeedPdfAsync(_me, sharedGameId: null, privateGameId, isPublic: false);
         var inProgress = await SeedPdfAsync(
@@ -176,6 +193,7 @@ public sealed class GamePdfsReadByViewerAnswersEndpointTests
 
         FlagOf(pdfs, indexed).Should().BeTrue();
         FlagOf(pdfs, inProgress).Should().BeFalse();
+        (await BandIndexedCountAsync(privateGameId, _myToken)).Should().Be(ReadCount(pdfs));
     }
 
     /// <summary>
@@ -220,6 +238,44 @@ public sealed class GamePdfsReadByViewerAnswersEndpointTests
         var pdf = pdfs.Should().ContainSingle(p => IdOf(p) == pdfId, "il PDF {0} è nell'elenco", pdfId).Subject;
         pdf.TryGetProperty(Flag, out var flag).Should().BeTrue("l'elenco dice per ogni PDF se le risposte di chi chiede lo leggono");
         return flag.GetBoolean();
+    }
+
+    /// <summary>I PDF che l'elenco dice letti dalle risposte di chi chiede.</summary>
+    private static int ReadCount(IEnumerable<JsonElement> pdfs) =>
+        pdfs.Count(p => p.TryGetProperty(Flag, out var flag) && flag.GetBoolean());
+
+    /// <summary>
+    /// Ciò che conta la fascia della pagina del gioco per chi chiede: <c>indexedDocumentCount</c> di
+    /// <c>GET /api/v1/knowledge-base/{id}/status</c>, i PDF del gioco che le sue risposte leggono.
+    /// </summary>
+    private async Task<int> BandIndexedCountAsync(Guid gameId, string token)
+    {
+        using var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/knowledge-base/{gameId}/status", token);
+        using var response = await _client.SendAsync(request, Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("indexedDocumentCount").GetInt32();
+    }
+
+    private async Task<Guid> SeedPrivateGameAsync(Guid ownerId)
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var privateGameId = Guid.NewGuid();
+        db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = privateGameId,
+            OwnerId = ownerId,
+            Title = "Il mio prototipo",
+            MinPlayers = 1,
+            MaxPlayers = 4,
+            Source = PrivateGameSource.Manual,
+        });
+        await db.SaveChangesAsync(Ct);
+        return privateGameId;
     }
 
     private async Task DeclareOwnershipAsync(Guid userId)

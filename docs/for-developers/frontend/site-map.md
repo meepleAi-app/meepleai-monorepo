@@ -1146,7 +1146,7 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/[gameId]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
   - `/library/[gameId]` → rilettura del gioco — error-state "Riprova"; condizione: stato error (anche una lettura della libreria fallita per un motivo che non è il 404)
   - `/library/[gameId]` → `/library` — `LibroGameDetailView` back (←); condizione: `renderLibroView`
-  - `/library/[gameId]` → `/library/{gameId}/toolbox` (poi redirect 307 → `/library/{gameId}`) — `LibroGameDetailView` tab Toolbox `<Link>`; condizione: `renderLibroView && tab==='toolbox'`
+  - `/library/[gameId]` → `/library/{gameId}/toolbox` (poi redirect 307 → `/library/{gameId}`) — `LibroGameDetailView` tab Toolbox `<Link>`; condizione: `renderLibroView && tab==='toolbox'`. ⚠️ Un link a sé stesso: riporta alla stessa vista del librogame, sulla scheda predefinita. Lo era già prima di #5315 (portava a `?tab=toolbox`, che la vista del librogame non legge); il librogame è fuori dal perimetro di #5315
   - `/library/[gameId]` → `/library/{gameId}/toolkit` — `LibroGameDetailView` tab Toolkit `<Link>`; condizione: `renderLibroView && tab==='toolkit'`
   - `/library/[gameId]` → slide-over globale `ChatSlideOverPanel` — `ChatTabPanel onOpen` → `openChat(...)`; condizione: `renderLibroView && tab==='chat'`
   - `/library/[gameId]` → drawer `CampaignSetupDrawer` — `NanolithCampaignCTA` "Avvia libro game" in `LibroGameDetailView`; condizione: `isLibroGame===true`
@@ -1191,6 +1191,8 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/private` → modal `EditGameDialog` — `PrivateGameCard` Edit → `openEdit`
   - `/library/private` → modal `DeleteConfirm` (AlertDialog) — `PrivateGameCard` Delete → `openDelete`
   - `/library/private` → modal `ProposeGameModal` (crea ShareRequest) — `PrivateGameCard` Propose → `handlePropose`
+  - `/library/private` → `/library/private/{game.id}` — `KbStatusBadge` "Vai al gioco →" `<Link>`; condizione: PDF letto (`indexed`). Fino a #5315 portava a `/library/{id}/agent`
+  - `/library/private` → `/library/private/{gameId}` — `JourneyProgress` passo «Chat» `<a>`; condizione: passo attivo. Fino a #5315 portava a `/library/{id}?tab=aiChat`
 - **`/library/private/[id]`**
   - `/library/private/[id]` → `/sessions/{sessionId}/live` **(ESCE dal cluster)** — `PlayerSetupDialog onStart` → `handlePlayerSetupComplete`; condizione: avvio partita ok
   - `/library/private/[id]` → `/sessions/{sessionId}/live` **(ESCE dal cluster)** — `MeeplePausedSessionCard onResume` → `resumeSession`; condizione: riprendi partita in pausa

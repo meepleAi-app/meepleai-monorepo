@@ -204,18 +204,18 @@ Scenario U7-09 [Smoke]: /hub/toolkits reindirizza al canonico /toolkits
   Utente: marco
 ```
 
-### U7-10 · Library toolbox — redirect al tab game
+### U7-10 · Library toolbox — redirect alla pagina del gioco
 
 ```gherkin
-Scenario U7-10 [Smoke]: /library/[gameId]/toolbox reindirizza al tab "toolbox" del dettaglio gioco
+Scenario U7-10 [Smoke]: /library/[gameId]/toolbox reindirizza alla pagina del gioco
   Given sono loggato come marco@meepleai.test
     And "Azul" è in libreria di marco (Owned) con {azulId}
-    And /library/[gameId]/toolbox è un redirect 307 a /library/[gameId]?tab=toolbox (S4 library-to-game)
+    And /library/[gameId]/toolbox è un redirect 307 a /library/[gameId] (#5315: la pagina a schede non c'è più)
   When apro /library/{azulId}/toolbox
-  Then il browser atterra su /library/{azulId}?tab=toolbox
-    And il dettaglio gioco è renderizzato con il tab "toolbox" attivo
-  Osservabile ✅: URL finale contiene ?tab=toolbox + dettaglio gioco "Azul" visibile con tab toolbox; nessun errore Console/Network
-  Route: /library/[gameId]/toolbox → /library/[gameId]?tab=toolbox
+  Then il browser atterra su /library/{azulId}
+    And la pagina del gioco è renderizzata: la fascia con il titolo "Azul" (h1) e i pulsanti «Gioca adesso» e «Chiedi alle regole»
+  Osservabile ✅: URL finale = /library/{azulId}, senza ?tab= + h1 "Azul" e «Gioca adesso» visibili; nessun errore Console/Network
+  Route: /library/[gameId]/toolbox → /library/[gameId]
   Utente: marco
 ```
 

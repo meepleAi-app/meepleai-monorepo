@@ -90,12 +90,17 @@ WHERE u."Email" = 'smoke-user@meepleai.test'
 ON CONFLICT ("Id") DO NOTHING;
 
 -- ============================================================================
--- KB FK chain (#960 Cat B): unblock GameAiChatTab Stato 3 → GameChatTabV2
+-- KB FK chain (#960 Cat B): an indexed document for the seed game
 -- ============================================================================
--- GameAiChatTab gates rendering of <GameChatTabV2/> on
--- `kbDocs.some(d => d.status === 'indexed' || 'processing')`. Without indexed
--- docs the tab shows the "Carica un PDF" placeholder and ChatInputBar never
--- mounts (data-testid=message-input invisible → smoke specs timeout 30s).
+-- Until #5315 the chat tab (GameAiChatTab, now deleted) gated the chat on
+-- `kbDocs.some(d => d.status === 'indexed' || 'processing')`: without indexed
+-- docs ChatInputBar never mounted (data-testid=message-input invisible → smoke
+-- specs timeout 30s). Since #5315 the chat page (`/library/{id}/agent`) opens
+-- the chat on the rules status (`GET /api/v1/knowledge-base/{gameId}/status`),
+-- which the smoke specs mock (`mockHasIndexedDocument` in
+-- e2e/smoke-real-backend/_helpers/game-chat.ts). These rows still back the
+-- documents list; whether they alone make the real status answer «ready» is
+-- not verified.
 --
 -- Backend handler GetGameDocumentsHandler (KnowledgeBase BC) joins:
 --   vector_documents vd JOIN pdf_documents pdf ON vd.PdfDocumentId = pdf.Id
@@ -173,8 +178,8 @@ WHERE u."Email" = 'smoke-user@meepleai.test'
 ON CONFLICT ("Id") DO NOTHING;
 
 -- 3) VectorDocument linking PDF + Game with IndexingStatus='completed'
---    (handler MapIndexingStatus maps 'completed' → 'indexed' = the value
---    GameAiChatTab checks). Embedding fields are placeholders.
+--    (handler MapIndexingStatus maps 'completed' → 'indexed', the value the
+--    chat tab checked until #5315). Embedding fields are placeholders.
 INSERT INTO vector_documents (
     "Id",
     "GameId",

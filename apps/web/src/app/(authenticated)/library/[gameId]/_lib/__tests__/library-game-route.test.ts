@@ -130,7 +130,7 @@ describe('libraryGameRoute — un gioco privato', () => {
     });
   });
 
-  it('keeps ?play=1, so that the sheet opens there', () => {
+  it('hands ?play=1 on to the private page, which opens the sheet from C4', () => {
     expect(libraryGameRoute(ID, fresh(detail('private')), { play: true })).toEqual({
       kind: 'redirect',
       href: `/library/private/${ID}?play=1`,
@@ -173,9 +173,38 @@ describe('libraryGameRoute — la lettura', () => {
     });
   });
 
-  it('a failed read is an error, even with an older answer in the cache', () => {
-    expect(libraryGameRoute(ID, { data: detail('library'), isError: true, isFresh: true })).toEqual(
-      { kind: 'error' }
-    );
+  it('a failed read is an error', () => {
+    expect(libraryGameRoute(ID, { data: undefined, isError: true, isFresh: true })).toEqual({
+      kind: 'error',
+    });
+  });
+
+  // React Query keeps the last answer when a rereading fails (back on the tab, after an invalidation). Showing the
+  // game sends nobody anywhere: a fault does not take away the game page, with the sheet that may be open on it.
+  it('a failed rereading does not take away a game in the library', () => {
+    const owned = detail('library');
+    expect(libraryGameRoute(ID, { data: owned, isError: true, isFresh: true })).toEqual({
+      kind: 'owned',
+      detail: owned,
+    });
+  });
+
+  it('nor the libro game', () => {
+    const libro = detail('library', { gameTitle: 'Nanolith' });
+    expect(libraryGameRoute(ID, { data: libro, isError: true, isFresh: true })).toEqual({
+      kind: 'libro',
+      detail: libro,
+    });
+  });
+
+  it('a failed read with an answer that is not a game in the library is an error', () => {
+    for (const data of [detail('catalog'), detail('private'), null]) {
+      expect(
+        libraryGameRoute(ID, { data, isError: true, isFresh: true }),
+        String(data?.source)
+      ).toEqual({
+        kind: 'error',
+      });
+    }
   });
 });

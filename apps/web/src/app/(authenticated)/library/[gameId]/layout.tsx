@@ -27,7 +27,7 @@
 
 import { Suspense, useEffect, type ReactNode } from 'react';
 
-import { useParams } from 'next/navigation';
+import { useParams, useSelectedLayoutSegment } from 'next/navigation';
 
 import { useLibraryGameDetail } from '@/hooks/queries/useLibrary';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -37,17 +37,25 @@ import { useTranslation } from '@/hooks/useTranslation';
 export function LibraryGameHeader() {
   const { gameId } = useParams<{ gameId: string }>();
   const { t } = useTranslation();
+  // #5315: the chat of the game (`/agent`) is a page of its own, and says so in its title (WCAG 2.4.2).
+  const segment = useSelectedLayoutSegment();
 
-  const { data: gameDetail, isLoading } = useLibraryGameDetail(gameId);
+  const { data: gameDetail, isLoading, isError } = useLibraryGameDetail(gameId);
 
-  // 3-state resolution for browser document.title (a11y + SEO).
+  // State resolution for browser document.title (a11y + SEO).
   let documentTitle: string;
   if (isLoading) {
     documentTitle = t('pages.library.gameDetail.documentTitle.loading');
   } else if (gameDetail?.gameTitle) {
-    documentTitle = t('pages.library.gameDetail.documentTitle.format', {
-      gameName: gameDetail.gameTitle,
-    });
+    documentTitle = t(
+      segment === 'agent'
+        ? 'pages.library.gameDetail.documentTitle.chatFormat'
+        : 'pages.library.gameDetail.documentTitle.format',
+      { gameName: gameDetail.gameTitle }
+    );
+  } else if (isError) {
+    // #5315: a read that failed is not «not found» — the page says the game did not load.
+    documentTitle = t('pages.library.gameDetail.documentTitle.error');
   } else {
     documentTitle = t('pages.library.gameDetail.documentTitle.notFound');
   }

@@ -807,7 +807,7 @@
     "processing": "Processing",
     "indexed": "Knowledge Base ready",
     "failed": "Indexing failed",
-    "createAgent": "Create agent",
+    "openGame": "Go to the game",
     "retry": "Retry"
   },
   "notificationCenter": {
@@ -2243,7 +2243,9 @@
         },
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
+          "chatFormat": "Ask the rules · {gameName} · MeepleAI",
           "loading": "Loading game — MeepleAI",
+          "error": "Game failed to load — MeepleAI",
           "notFound": "Game not found — MeepleAI"
         }
       },

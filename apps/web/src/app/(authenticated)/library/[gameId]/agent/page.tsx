@@ -36,13 +36,7 @@ import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 
 import { LibraryGameError, LibraryGameNotFound } from '../_components/LibraryGameStates';
 import { useLibraryGameRoute } from '../_lib/use-library-game-route';
-
-/**
- * La pagina occupa l'altezza della finestra sotto le barre dell'app, così la conversazione scorre dentro e il campo
- * della domanda resta in vista: su telefono la barra in alto e quella in basso, da `lg` solo quella in alto.
- */
-const CHAT_PAGE =
-  'mx-auto flex w-full max-w-5xl flex-col h-[calc(100dvh-8rem)] lg:h-[calc(100dvh-4rem)]';
+import { CHAT_PAGE, ChatPageSkeleton } from './_components/ChatPageSkeleton';
 
 const NOTICE_LINK =
   'mt-2 inline-flex rounded-sm font-extrabold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
@@ -152,24 +146,6 @@ function RulesChat({ detail }: { readonly detail: LibraryGameDetail }): JSX.Elem
         </h1>
       </div>
       {body}
-    </div>
-  );
-}
-
-function ChatPageSkeleton(): JSX.Element {
-  return (
-    <div aria-busy="true" className={CHAT_PAGE}>
-      <p role="status" className="sr-only">
-        Caricamento della chat…
-      </p>
-      <div className="flex flex-col gap-2 border-b border-border px-4 py-3">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-6 w-64" />
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <Skeleton className="h-12 w-2/3" />
-        <Skeleton className="h-12 w-1/2 self-end" />
-      </div>
     </div>
   );
 }

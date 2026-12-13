@@ -19,7 +19,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { libraryKeys, type LibraryGameDetail } from '@/hooks/queries/useLibrary';
-import { NotFoundError, ServerError } from '@/lib/api/core/errors';
+import { NetworkError, NotFoundError, ServerError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
 import LibraryGameDetailPage from '../page';
@@ -254,12 +254,22 @@ function newQueryClient(): QueryClient {
 }
 
 function renderPage(queryClient: QueryClient = newQueryClient()) {
-  render(
+  const page = () => (
     <QueryClientProvider client={queryClient}>
       <LibraryGameDetailPage />
     </QueryClientProvider>
   );
-  return { queryClient };
+  const { rerender } = render(page());
+  // A new address (`useSearchParams` reads `search.params`) without a new page: what `router.replace` does in Next.
+  return { queryClient, rerenderAt: () => rerender(page()) };
+}
+
+function fault(endpoint: string): ServerError {
+  return new ServerError({ message: 'HTTP 500', endpoint });
+}
+
+function offline(endpoint: string): NetworkError {
+  return new NetworkError({ message: 'Failed to fetch', endpoint });
 }
 
 function deferred<T>() {
@@ -369,6 +379,21 @@ describe('/library/[gameId] — ?play=1', () => {
     expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`, { scroll: false });
   });
 
+  it('the sheet stays open once play has left the address', async () => {
+    search.params = new URLSearchParams('play=1');
+    await serveOwned();
+    const { rerenderAt } = renderPage();
+
+    await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
+    expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`, { scroll: false });
+
+    search.params = new URLSearchParams();
+    rerenderAt();
+
+    expect(screen.getByRole('dialog', { name: 'Chi gioca a Wingspan?' })).toBeInTheDocument();
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the other parameters of the address', async () => {
     search.params = new URLSearchParams('play=1&from=home');
     await serveOwned();
@@ -404,7 +429,7 @@ describe('/library/[gameId] — un gioco che non è nella libreria', () => {
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/private/${ID}`));
   });
 
-  it('a private game keeps ?play=1, so that its sheet opens there', async () => {
+  it('a private game hands ?play=1 on to its page (which opens the sheet from C4)', async () => {
     search.params = new URLSearchParams('play=1');
     await servePrivate();
     renderPage();
@@ -421,11 +446,51 @@ describe('/library/[gameId] — un gioco che non è nella libreria', () => {
     m.getPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${ID}`));
     renderPage();
 
-    expect(await screen.findByText('Gioco non trovato')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Gioco non trovato' })
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Torna alla libreria/ })).toHaveAttribute(
       'href',
       '/library'
     );
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  // «Non trovato» is an answer, so it needs every read to have given it: a read that failed may hide the game.
+  it('every read failed on the network: the game did not load, not «not found»', async () => {
+    const m = await apiMocks();
+    m.getGameDetail.mockRejectedValue(offline(`/api/v1/library/games/${ID}`));
+    m.getSharedGame.mockRejectedValue(offline(`/api/v1/shared-games/${ID}`));
+    m.getPrivateGame.mockRejectedValue(offline(`/api/v1/private-games/${ID}`));
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Il gioco non si è caricato' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Riprova' })).toBeInTheDocument();
+    expect(screen.queryByText('Gioco non trovato')).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('the catalog read failed: it may be a catalog game outside the library, so an error', async () => {
+    const m = await apiMocks();
+    m.getGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${ID}`));
+    m.getSharedGame.mockRejectedValue(fault(`/api/v1/shared-games/${ID}`));
+    m.getPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${ID}`));
+    renderPage();
+
+    expect(await screen.findByText('Il gioco non si è caricato')).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('the private read failed: it may be a private game of the user, so an error', async () => {
+    const m = await apiMocks();
+    m.getGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${ID}`));
+    m.getSharedGame.mockRejectedValue(notFound(`/api/v1/shared-games/${ID}`));
+    m.getPrivateGame.mockRejectedValue(fault(`/api/v1/private-games/${ID}`));
+    renderPage();
+
+    expect(await screen.findByText('Il gioco non si è caricato')).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
   });
 
@@ -468,6 +533,8 @@ describe('/library/[gameId] — la cache di una visita di prima', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Wingspan' })).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
+    // Read again once, not once more after the answer came.
+    expect(m.getGameDetail).toHaveBeenCalledTimes(1);
   });
 
   it('sends the user to the catalog only once the answer read now says so', async () => {
@@ -494,6 +561,53 @@ describe('/library/[gameId] — la cache di una visita di prima', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Wingspan' })).toBeInTheDocument();
     expect(m.getGameDetail).not.toHaveBeenCalled();
+  });
+});
+
+// The page reads the game again on its own: back on the tab after the detail went stale (`refetchOnWindowFocus`),
+// after an invalidation. A rereading that fails verifies nothing: the game page, and the sheet open on it, stay.
+describe('/library/[gameId] — una rilettura che fallisce', () => {
+  async function showTheGameThenReadAgain(serve: (m: Api) => void): Promise<{ readonly m: Api }> {
+    search.params = new URLSearchParams('play=1');
+    const m = await serveOwned();
+    const { queryClient } = renderPage();
+    await screen.findByRole('dialog', { name: 'Chi gioca a Wingspan?' });
+
+    serve(m);
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: libraryKeys.gameDetail(ID) });
+    });
+    expect(m.getGameDetail).toHaveBeenCalledTimes(2);
+    return { m };
+  }
+
+  it('the library read fails and the catalog answers: the game page stays', async () => {
+    await showTheGameThenReadAgain(m => {
+      m.getGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${ID}`));
+    });
+
+    // The open sheet is modal: the page behind it is out of the accessibility tree, hence `hidden`.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Wingspan', hidden: true })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Chi gioca a Wingspan?' })).toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+  });
+
+  it('every read fails: the game page stays', async () => {
+    await showTheGameThenReadAgain(m => {
+      m.getGameDetail.mockRejectedValue(offline(`/api/v1/library/games/${ID}`));
+      m.getSharedGame.mockRejectedValue(offline(`/api/v1/shared-games/${ID}`));
+      m.getPrivateGame.mockRejectedValue(offline(`/api/v1/private-games/${ID}`));
+    });
+
+    // The open sheet is modal: the page behind it is out of the accessibility tree, hence `hidden`.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Wingspan', hidden: true })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Chi gioca a Wingspan?' })).toBeInTheDocument();
+    expect(screen.queryByTestId('error-state')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('not-found-state')).not.toBeInTheDocument();
   });
 });
 

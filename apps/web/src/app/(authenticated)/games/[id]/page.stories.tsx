@@ -217,6 +217,11 @@ export const NotFound: Story = {
         http.get(`*/api/v1/shared-games/${FIXTURE_GAME_ID}`, () =>
           HttpResponse.json(null, { status: 404 })
         ),
+        // #5315: «not found» needs every read to say so. An unanswered private read is a failure, and the page would
+        // show the error state instead.
+        http.get(`*/api/v1/private-games/${FIXTURE_GAME_ID}`, () =>
+          HttpResponse.json(null, { status: 404 })
+        ),
         http.get('*/api/v1/gamebooks', () => HttpResponse.json([])),
       ],
     },

@@ -876,7 +876,7 @@
     "processing": "Elaborazione in corso",
     "indexed": "Knowledge Base pronta",
     "failed": "Indicizzazione fallita",
-    "createAgent": "Crea agente",
+    "openGame": "Vai al gioco",
     "retry": "Riprova"
   },
   "notificationCenter": {
@@ -2263,7 +2263,9 @@
         },
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
+          "chatFormat": "Chiedi alle regole · {gameName} · MeepleAI",
           "loading": "Caricamento gioco — MeepleAI",
+          "error": "Il gioco non si è caricato — MeepleAI",
           "notFound": "Gioco non trovato — MeepleAI"
         }
       },

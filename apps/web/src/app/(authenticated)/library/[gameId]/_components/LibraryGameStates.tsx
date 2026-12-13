@@ -2,15 +2,17 @@
 
 /**
  * #5315 (tappa 2 di #5297): ciò che `/library/[gameId]` e la sua chat dicono quando non mostrano il gioco. Un id che non
- * c'è (né nella libreria, né nel catalogo, né fra i giochi privati dell'utente) e una lettura che non è riuscita.
+ * c'è (né nella libreria, né nel catalogo, né fra i giochi privati dell'utente), una lettura che non è riuscita, e una
+ * pagina che si è rotta mentre si disegnava (l'error boundary della rotta). Ognuno ha il suo titolo, in un `<h1>`: è
+ * il titolo della pagina.
  */
 
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import { ArrowLeft, RefreshCcw } from 'lucide-react';
 import Link from 'next/link';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/feedback/alert';
+import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Button } from '@/components/ui/primitives/button';
 
 function BackToLibrary(): JSX.Element {
@@ -24,11 +26,15 @@ function BackToLibrary(): JSX.Element {
   );
 }
 
+function StateTitle({ children }: { readonly children: ReactNode }): JSX.Element {
+  return <h1 className="mb-1 text-base font-bold leading-tight">{children}</h1>;
+}
+
 export function LibraryGameNotFound(): JSX.Element {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8" data-testid="not-found-state">
       <Alert>
-        <AlertTitle>Gioco non trovato</AlertTitle>
+        <StateTitle>Gioco non trovato</StateTitle>
         <AlertDescription>Questo gioco non esiste, o non è nella tua libreria.</AlertDescription>
       </Alert>
       <div className="mt-4">
@@ -38,14 +44,20 @@ export function LibraryGameNotFound(): JSX.Element {
   );
 }
 
-export function LibraryGameError({ onRetry }: { readonly onRetry: () => void }): JSX.Element {
+function ErrorState({
+  title,
+  description,
+  onRetry,
+}: {
+  readonly title: string;
+  readonly description: string;
+  readonly onRetry: () => void;
+}): JSX.Element {
   return (
     <div className="mx-auto max-w-6xl px-4 py-8" data-testid="error-state">
       <Alert variant="destructive">
-        <AlertTitle>Il gioco non si è caricato</AlertTitle>
-        <AlertDescription>
-          Non siamo riusciti a leggere il gioco. Riprova tra poco.
-        </AlertDescription>
+        <StateTitle>{title}</StateTitle>
+        <AlertDescription>{description}</AlertDescription>
       </Alert>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="outline" onClick={onRetry}>
@@ -55,5 +67,30 @@ export function LibraryGameError({ onRetry }: { readonly onRetry: () => void }):
         <BackToLibrary />
       </div>
     </div>
+  );
+}
+
+/** La lettura del gioco non è riuscita (un guasto, la rete): «Riprova» rilegge. */
+export function LibraryGameError({ onRetry }: { readonly onRetry: () => void }): JSX.Element {
+  return (
+    <ErrorState
+      title="Il gioco non si è caricato"
+      description="Non siamo riusciti a leggere il gioco. Riprova tra poco."
+      onRetry={onRetry}
+    />
+  );
+}
+
+/**
+ * Una pagina sotto `/library/[gameId]` si è rotta mentre si disegnava (`error.tsx`): il gioco può essersi letto bene,
+ * quindi non si dice che non si è caricato. «Riprova» ridisegna la pagina.
+ */
+export function LibraryGamePageError({ onRetry }: { readonly onRetry: () => void }): JSX.Element {
+  return (
+    <ErrorState
+      title="Qualcosa non ha funzionato"
+      description="La pagina si è interrotta. Riprova, o torna alla libreria."
+      onRetry={onRetry}
+    />
   );
 }

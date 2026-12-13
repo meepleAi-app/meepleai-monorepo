@@ -6,6 +6,7 @@
 
 import {
   keepPreviousData,
+  replaceEqualDeep,
   useQuery,
   useMutation,
   useQueryClient,
@@ -15,7 +16,7 @@ import {
 
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import { api } from '@/lib/api';
-import { isNotFoundError } from '@/lib/api/core/errors';
+import { ForbiddenError, isNotFoundError } from '@/lib/api/core/errors';
 import { fetchUserGamebooks } from '@/lib/api/gamebooks-list';
 import type { LibraryActivityItem } from '@/lib/api/schemas/library-activity.schemas';
 import type {
@@ -950,15 +951,20 @@ export function useLibraryGameDetail(
       // shared-catalog browse, AND private-game ownership (e.g. Nanolith
       // dogfood). Without the PrivateGame fallback, page.tsx:76 collapses
       // owned private games into a misleading "Gioco non trovato" state.
-      const [libraryRead, sharedGame, privateGame, gamebooks] = await Promise.all([
+      const [libraryRead, catalogRead, privateRead, gamebooks] = await Promise.all([
         // #5315: only a 404 says the game is not in the library. Any other failure (a fault, the network, the 401)
-        // falls back to the catalog view as before, but `source` says the library was not read.
-        api.library.getGameDetail(gameId).then(
-          detail => ({ detail, notInLibrary: false }),
-          (error: unknown) => ({ detail: null, notInLibrary: isNotFoundError(error) })
+        // falls back to the catalog view as before, but `source` says the library was not read. The client refuses an
+        // id that is not a UUID before asking: no library holds it.
+        readGame(
+          api.library.getGameDetail(gameId),
+          error => isNotFoundError(error) || !UUID.test(gameId)
         ),
-        api.sharedGames.getById(gameId).catch(() => null),
-        api.library.getPrivateGame(gameId).catch(() => null),
+        readGame(api.sharedGames.getById(gameId), isNotFoundError),
+        // 403: the private game of another user, which this user cannot see either.
+        readGame(
+          api.library.getPrivateGame(gameId),
+          error => isNotFoundError(error) || error instanceof ForbiddenError
+        ),
         // Issue #1288 Bug 2 — merge counter aggregati dal nuovo endpoint
         // /api/v1/gamebooks (popolato solo per entry con campagna attiva o
         // PDF privato). Catch → null per giochi senza qualifica gamebook.
@@ -978,13 +984,14 @@ export function useLibraryGameDetail(
           }
         : null;
 
-      const gameDetail = libraryRead.detail;
+      const gameDetail = libraryRead.found;
+      const sharedGame = catalogRead.found;
       if (!gameDetail) {
         // PrivateGame ownership takes priority over catalog fallback: an owned
         // private game is more specific than a community-only entry, and
         // typically a private-game UUID will NOT match shared_games anyway.
-        if (privateGame) {
-          const mapped = mapPrivateGameToLibraryGameDetail(privateGame);
+        if (privateRead.found) {
+          const mapped = mapPrivateGameToLibraryGameDetail(privateRead.found);
           return gamebookStats ? { ...mapped, ...gamebookStats } : mapped;
         }
         // Game not in user's library → fall back to catalog-only view (G1).
@@ -993,6 +1000,10 @@ export function useLibraryGameDetail(
         // libraryEntryId === '' signals heroVariant === 'community' downstream
         // (GameDetailView uses truthy check on libraryEntryId).
         if (!sharedGame) {
+          // #5315: `null` is an answer — the pages say «not found» — so it needs every read to have given it. A read
+          // that failed for another reason (a fault, the network) may hide the game: the detail is an error, retried.
+          const failed = [libraryRead, catalogRead, privateRead].find(read => read.failed);
+          if (failed) throw failed.error;
           // Genuine not-found: neither library entry nor catalog record.
           return null;
         }
@@ -1036,7 +1047,7 @@ export function useLibraryGameDetail(
           publishers: sharedGame.publishers,
           bggId: sharedGame.bggId,
           tint: sharedGame.tint,
-          source: libraryRead.notInLibrary ? 'catalog' : 'catalog-unverified',
+          source: libraryRead.failed ? 'catalog-unverified' : 'catalog',
           ...(gamebookStats ?? {}),
         };
       }
@@ -1105,7 +1116,45 @@ export function useLibraryGameDetail(
     },
     enabled: enabled && !!gameId,
     staleTime: 2 * 60 * 1000, // Library details can change (2min)
+    structuralSharing: keepConfirmedLibraryEntry,
   });
+}
+
+/** The library client refuses an id that is not a UUID before asking (`libraryClient.getGameDetail`). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One of the reads of `useLibraryGameDetail` (#5315). `found` is `null` when the read did not find the game; `failed`
+ * says it did not find it because it failed for a reason other than «not there» (`isAbsence`), so it says nothing.
+ */
+type GameRead<T> =
+  | { readonly found: T | null; readonly failed: false }
+  | { readonly found: null; readonly failed: true; readonly error: unknown };
+
+function readGame<T>(
+  read: Promise<T | null>,
+  isAbsence: (error: unknown) => boolean
+): Promise<GameRead<T>> {
+  return read.then(
+    found => ({ found, failed: false as const }),
+    (error: unknown) =>
+      isAbsence(error)
+        ? { found: null, failed: false as const }
+        : { found: null, failed: true as const, error }
+  );
+}
+
+/**
+ * #5315: a rereading that verified nothing does not replace a detail the library confirmed. The pages reread the game
+ * on their own (back on the tab, after an invalidation); when the library read fails and the catalog answers, the new
+ * detail is the catalog view (`catalog-unverified`), which would turn a game in the library into one that is not.
+ * Everything else is TanStack's default structural sharing.
+ */
+function keepConfirmedLibraryEntry(previous: unknown, next: unknown): unknown {
+  const before = previous as LibraryGameDetail | null | undefined;
+  const after = next as LibraryGameDetail | null;
+  if (before?.libraryEntryId && after?.source === 'catalog-unverified') return previous;
+  return replaceEqualDeep(previous, next);
 }
 
 // ========================================

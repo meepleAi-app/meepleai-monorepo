@@ -15,10 +15,15 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { NotFoundError, ServerError } from '@/lib/api/core/errors';
+import { ForbiddenError, NetworkError, NotFoundError, ServerError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
-import { useAddGameToLibrary, useLibraryGameDetail } from '../useLibrary';
+import {
+  libraryKeys,
+  useAddGameToLibrary,
+  useLibraryGameDetail,
+  type LibraryGameDetail,
+} from '../useLibrary';
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -252,6 +257,171 @@ describe('useLibraryGameDetail — da dove viene il dettaglio (#5315)', () => {
     expect(result.current.data?.libraryEntryId).toBe('');
     expect(result.current.data?.gameTitle).toBe('Wingspan');
     expect(result.current.data?.source).toBe('catalog-unverified');
+  });
+});
+
+/**
+ * «Non c'è» (`null`) è una risposta: la pagina la mostra come «Gioco non trovato». Si dà solo quando ogni lettura ha
+ * risposto davvero (#5315, revisione di C3): la libreria 404, il catalogo 404, il privato 404 o 403 (il gioco privato
+ * di un altro utente). Una lettura che è fallita per un altro motivo (un guasto, la rete) non dice niente: il dettaglio
+ * è un errore, che la pagina mostra con «Riprova».
+ */
+describe('useLibraryGameDetail — «non c’è» solo quando ogni lettura l’ha detto (#5315)', () => {
+  function clientWithoutRetry(): QueryClient {
+    const queryClient = makeQueryClient();
+    const defaults = queryClient.getDefaultOptions();
+    queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
+    return queryClient;
+  }
+
+  function fault(endpoint: string): ServerError {
+    return new ServerError({ message: 'HTTP 500', endpoint });
+  }
+
+  it('every read answered 404: null, the game is nowhere', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(notFound(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('the private game of another user (403) is not found either', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(notFound(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockRejectedValue(
+      new ForbiddenError({ message: 'HTTP 403', endpoint: `/api/v1/private-games/${GAME_ID}` })
+    );
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('an id that is not a UUID is not found: the library client refuses it without asking', async () => {
+    const id = 'not-a-uuid';
+    // What the real clients do with it: the library throws before any request, the catalog answers null.
+    mockGetGameDetail.mockRejectedValue(new Error('Invalid game ID'));
+    mockGetSharedGameById.mockResolvedValue(null);
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${id}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(id), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toBeNull();
+  });
+
+  it('every read failed on the network: an error, not «not found»', async () => {
+    const offline = (endpoint: string) =>
+      new NetworkError({ message: 'Failed to fetch', endpoint });
+    mockGetGameDetail.mockRejectedValue(offline(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(offline(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockRejectedValue(offline(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.data).toBeUndefined();
+  });
+
+  it('the catalog read failed: an error, it may be a catalog game outside the library', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(fault(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
+  it('the private read failed: an error, it may be a private game of the user', async () => {
+    mockGetGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(notFound(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockRejectedValue(fault(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
+  it('the library read failed and nothing else found the game: an error', async () => {
+    mockGetGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${GAME_ID}`));
+    mockGetSharedGameById.mockRejectedValue(notFound(`/api/v1/shared-games/${GAME_ID}`));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(clientWithoutRetry()),
+    });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+});
+
+/**
+ * Un dettaglio che la libreria ha confermato non si perde per una lettura che non ha verificato niente (#5315,
+ * revisione di C3). La pagina si rilegge da sola (al ritorno sulla scheda, dopo un'invalidazione): se in quel momento
+ * la lettura della libreria fallisce e il catalogo risponde, il dettaglio nuovo sarebbe la vista del catalogo
+ * (`catalog-unverified`), e la pagina del gioco, magari con il foglio aperto, sparirebbe per un guasto.
+ */
+describe('useLibraryGameDetail — una rilettura che non verifica niente (#5315)', () => {
+  /** Reads the game once (from the library), then again with `secondLibraryRead`; returns what the cache holds. */
+  async function readTwice(
+    secondLibraryRead: () => Promise<never>
+  ): Promise<LibraryGameDetail | null | undefined> {
+    mockGetGameDetail.mockResolvedValueOnce(LIBRARY_ENTRY);
+    mockGetSharedGameById.mockResolvedValue(sharedGame('Bosco'));
+    mockGetPrivateGame.mockRejectedValue(notFound(`/api/v1/private-games/${GAME_ID}`));
+    const queryClient = makeQueryClient();
+
+    const { result } = renderHook(() => useLibraryGameDetail(GAME_ID), {
+      wrapper: wrapperFor(queryClient),
+    });
+    await waitFor(() => expect(result.current.data?.libraryEntryId).toBe(ENTRY_ID));
+
+    mockGetGameDetail.mockImplementation(secondLibraryRead);
+    await act(async () => {
+      await result.current.refetch();
+    });
+
+    // The cache, not `result.current`: the observer tells React about the new data on its own schedule.
+    expect(mockGetGameDetail).toHaveBeenCalledTimes(2);
+    return queryClient.getQueryData<LibraryGameDetail | null>(libraryKeys.gameDetail(GAME_ID));
+  }
+
+  it('keeps the library entry when the library read fails and the catalog answers', async () => {
+    const detail = await readTwice(() =>
+      Promise.reject(
+        new ServerError({ message: 'HTTP 500', endpoint: `/api/v1/library/games/${GAME_ID}` })
+      )
+    );
+
+    expect(detail?.libraryEntryId).toBe(ENTRY_ID);
+    expect(detail?.source).toBe('library');
+  });
+
+  it('a library 404 on the rereading is an answer: the catalog view replaces the entry', async () => {
+    const detail = await readTwice(() =>
+      Promise.reject(notFound(`/api/v1/library/games/${GAME_ID}`))
+    );
+
+    expect(detail?.libraryEntryId).toBe('');
+    expect(detail?.source).toBe('catalog');
   });
 });
 

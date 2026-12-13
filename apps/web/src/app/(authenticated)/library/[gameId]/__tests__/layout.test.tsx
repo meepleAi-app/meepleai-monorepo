@@ -17,7 +17,7 @@
  * Test scope: the inner `LibraryGameHeader` (exported for this purpose).
  */
 
-import { useParams } from 'next/navigation';
+import { useParams, useSelectedLayoutSegment } from 'next/navigation';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 
 import { renderWithIntl } from '../../../../../__tests__/fixtures/common-fixtures';
@@ -28,6 +28,7 @@ import { LibraryGameHeader } from '../layout';
 
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(),
+  useSelectedLayoutSegment: vi.fn(),
 }));
 
 const mockUseLibraryGameDetail = vi.fn();
@@ -43,6 +44,36 @@ vi.mock('@/hooks/useMiniNavConfig', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   (useParams as Mock).mockReturnValue({ gameId: 'cc1678e8-f460-4b53-81f6-6d6539f82b65' });
+  // The game page itself: no segment below the layout.
+  (useSelectedLayoutSegment as Mock).mockReturnValue(null);
+});
+
+describe('LibraryGameHeader — #5315', () => {
+  it('a read that failed is not «not found»: the title says the game did not load', () => {
+    mockUseLibraryGameDetail.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Game failed to load — MeepleAI');
+  });
+
+  it('the chat of the game (`/agent`) has its own title, not the one of the game page', () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('agent');
+    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Ask the rules · Catan · MeepleAI');
+  });
+
+  it('the other pages under the game keep the title of the game', () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Catan · MeepleAI');
+  });
 });
 
 describe('LibraryGameHeader — document.title 3-state machine', () => {

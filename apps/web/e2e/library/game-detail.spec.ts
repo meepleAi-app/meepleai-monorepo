@@ -113,10 +113,11 @@ test.describe('La pagina del gioco della libreria', () => {
 
     await page.goto(`/library/${game.gameId}?play=1`);
 
-    await expect(page.getByRole('dialog', { name: `Chi gioca a ${game.title}?` })).toBeVisible({
-      timeout: 30_000,
-    });
+    const sheet = page.getByRole('dialog', { name: `Chi gioca a ${game.title}?` });
+    await expect(sheet).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(new RegExp(`/library/${game.gameId}$`));
+    // Taking `play` out of the address does not remount the page: the sheet is still open after it.
+    await expect(sheet).toBeVisible();
   });
 
   test('?tab=aiChat, il link delle notifiche, porta alla chat del gioco', async ({

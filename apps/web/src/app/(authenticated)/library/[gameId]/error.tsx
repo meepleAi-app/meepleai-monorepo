@@ -1,6 +1,7 @@
 /**
- * Error boundary of the game page (`/library/[gameId]`, Issue #3513; #5315): the same error state the page shows when
- * the game does not load, with «Riprova» and the way back to the library.
+ * Error boundary of `/library/[gameId]` (Issue #3513; #5315). It is the only one under the segment, so it also catches
+ * the chat (`/agent`), the KB, the libro game's play and the toolkit: a page that broke while rendering, maybe with the
+ * game read fine. It says so — not that the game did not load — with «Riprova» and the way back to the library.
  */
 
 'use client';
@@ -9,7 +10,7 @@ import { useEffect } from 'react';
 
 import { logger } from '@/lib/logger';
 
-import { LibraryGameError } from './_components/LibraryGameStates';
+import { LibraryGamePageError } from './_components/LibraryGameStates';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -21,5 +22,5 @@ export default function LibraryGameDetailError({ error, reset }: ErrorProps) {
     logger.error('Library Game Detail Error:', error);
   }, [error]);
 
-  return <LibraryGameError onRetry={reset} />;
+  return <LibraryGamePageError onRetry={reset} />;
 }

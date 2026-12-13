@@ -69,13 +69,15 @@ export function KbStatusBadge({ gameId }: KbStatusBadgeProps) {
       >
         <CheckCircle2 className="h-3 w-3 flex-shrink-0" />
         <span className="flex-1 truncate">{t('kbStatus.indexed')}</span>
+        {/* #5315: the page of the private game, where the questions on the rules are asked. It went to
+            `/library/<id>/agent`, the chat of a catalog game, which only forwards a private id here. */}
         <Link
-          href={`/library/${gameId}/agent`}
+          href={`/library/private/${gameId}`}
           className="ml-auto underline underline-offset-2 hover:text-teal-600"
           onClick={e => e.stopPropagation()}
-          aria-label={t('kbStatus.createAgent')}
+          aria-label={t('kbStatus.openGame')}
         >
-          {t('kbStatus.createAgent')} →
+          {t('kbStatus.openGame')} →
         </Link>
       </div>
     );

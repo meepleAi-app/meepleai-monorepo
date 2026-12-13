@@ -339,6 +339,22 @@ describe('JourneyProgress', () => {
   });
 
   describe('Step 4: Chat', () => {
+    // #5315: the journey is about a private game, whose page is `/library/private/[id]`. The step pointed at
+    // `/library/<id>?tab=aiChat`, the chat tab of a page that no longer has tabs and that only forwards private ids.
+    it('leads to the page of the private game, where the questions on the rules are asked', () => {
+      mockAllHooks({
+        pdfStatus: { status: 'indexed' },
+        chatGameIds: [],
+      });
+
+      render(<JourneyProgress gameId="game-1" />);
+
+      expect(screen.getByRole('link', { name: 'Chat' })).toHaveAttribute(
+        'href',
+        '/library/private/game-1'
+      );
+    });
+
     it('step 4 is "active" when agent exists but no chats', () => {
       mockAllHooks({
         pdfStatus: { status: 'indexed' },

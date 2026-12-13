@@ -92,12 +92,12 @@ Le pagine sotto `(authenticated)` mandano a `/login?from=` chi non ha fatto l'ac
 
 ## 6. Scheda gioco — `GAM`
 
-Il dettaglio canonico è `/games/[id]` ([ADR-091](../for-claude/architecture/adr/adr-091-canonical-game-detail-tree.md)), con le schede info, regole, FAQ, sessioni, statistiche, chat e documenti. Il dettaglio di libreria `/library/[gameId]` ne ha un altro, con le schede info, Agente, Toolkit, house rules e partite.
+Il dettaglio canonico è `/games/[id]` ([ADR-091](../for-claude/architecture/adr/adr-091-canonical-game-detail-tree.md)), con le schede info, regole, FAQ, sessioni, statistiche, chat e documenti. Per un gioco nella libreria, `/library/[gameId]` è la pagina del gioco (#5315): senza schede, la fascia con «Gioca adesso» e «Chiedi alle regole», poi le sezioni partita in corso, ultima partita, le tue domande, regole e documenti, regole della casa, strumenti e informazioni. La chat del gioco ha il suo indirizzo, `/library/[gameId]/agent`.
 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
 | GAM-01 | aggiungere il gioco alla propria libreria | `/games/[id]` | ⚠️ | Dopo l'aggiunta si passa a `/library/[id]`. La UI raggiungibile non mostra e non controlla il limite di libreria: `useLibraryQuota` è usato solo da componenti 👻. Non è verificato se il limite lo applichi il backend. |
-| GAM-02 | aggiungere, modificare e togliere house rules | `/games/[id]` (Info) | ✅ | Solo se il gioco è in libreria. Le legge l'AI in sessione. Nella scheda house rules di `/library/[gameId]` è invece 🚧. |
+| GAM-02 | aggiungere, modificare e togliere house rules | `/games/[id]` (Info) | ✅ | Solo se il gioco è in libreria. Le legge l'AI in sessione. Da #5315 anche nella sezione «Regole della casa» di `/library/[gameId]` (`useGameMemory`); la scheda segnaposto di prima non c'è più. |
 | GAM-03 | avviare una nuova sessione sul gioco | `/games/[id]` | ✅ | Porta a `/sessions/new?gameId=`. |
 | GAM-04 | vedere la propria percentuale di vittorie, le partite giocate e la classifica del gioco | `/games/[id]` | ✅ | `useGameLeaderboard` |
 | GAM-05 | leggere le FAQ del gioco | `/games/[id]/faqs` | ⚠️ | La pagina dedicata funziona. La scheda FAQ dentro il dettaglio è sempre vuota (`faqs={[]}`), e il suo sottotitolo mostra il segnaposto crudo «Le domande più frequenti su **{title}**.». |
@@ -136,7 +136,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | AI-06 | valutare una risposta come utile o non utile | `/chat/[threadId]` | ⚠️ | Solo se il thread ha un gioco. |
 | AI-07 | rinominare o eliminare una chat | `/chat/[threadId]` | ✅ | |
 | AI-08 | fare domande a voce e farsi leggere le risposte | `/chat/[threadId]` | ✅ | `useVoiceInput`, `useVoiceOutput` |
-| AI-09 | chattare sulle regole dal dettaglio del gioco | `/library/[gameId]?tab=aiChat` | ⚠️ | Il gioco deve essere in libreria e avere almeno un PDF indicizzato o in elaborazione. Ha lo stesso controllo d'accesso di AI-04 (stesso `qaStream`); non è stato provato separatamente. |
+| AI-09 | chattare sulle regole dalla pagina del gioco | `/library/[gameId]/agent` | ⚠️ | Da #5315 è una pagina sua, a cui porta «Chiedi alle regole»; il vecchio `/library/[gameId]?tab=aiChat` delle notifiche ci rimanda. Il gioco deve essere in libreria, e la chat si apre solo con le regole pronte (lo stato di `knowledge-base/{id}/status`): con le regole in preparazione, da caricare o da dichiarare la pagina lo dice. Ha lo stesso controllo d'accesso di AI-04 (stesso `qaStream`); non è stato provato separatamente. |
 | AI-10 | cercare in tutti i propri documenti e fare una domanda su più giochi | `/knowledge-base/global` | 👻 | Funziona, ma la navigazione non ci porta: non c'è in `config/navigation.ts`. |
 | AI-11 | sfogliare i chunk di un documento e cercarci dentro | `/knowledge-base/[id]` | ✅ | `/kb/[id]` rimanda qui. `/knowledge-base` rimanda a `/library`. |
 | AI-12 | vedere il PDF di un documento della KB | `/knowledge-base/[id]/pdf` | 🚧 | Mostra «Coming Soon» e dopo 2 secondi rimanda altrove. |
@@ -217,7 +217,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | TK-06 | sfogliare i toolkit della community | `/toolkits`, `/toolkits/[id]` | ⚠️ | In sola lettura. Le schede agente, KB, versioni e valutazioni sono disabilitate. `useInstallToolkit` non è usato. |
 | TK-07 | configurare il toolkit di un gioco privato e farsene proporre uno dall'AI | `/library/private/[id]/toolkit/configure` | 👻 | Funziona, ma non è stato trovato nessun link che ci porti. |
 | TK-08 | usare il toolkit con turni, dadi, lavagna, mazzi e contatori personalizzati | `/toolkit/[sessionId]` | 👻 | Nessuna pagina porta qui. |
-| TK-09 | usare la scheda Toolbox del gioco | `/library/[gameId]?tab=toolbox` | 🚧 | `/library/[gameId]/toolbox` rimanda qui. |
+| TK-09 | ~~usare la scheda Toolbox del gioco~~ | — | — | Ritirata con la pagina a schede (#5315). `/library/[gameId]/toolbox` rimanda alla pagina del gioco, dove la sezione «Strumenti» porta agli strumenti della partita in corso. |
 
 ## 14. Giocatori e achievement — `PLY`
 
@@ -297,7 +297,7 @@ Sono i casi ❌ e 👻 che hanno un effetto sull'utente. Per ciascuno c'è una s
 5. **Voce di navigazione principale su un segnaposto**: `/toolkit` (TK-01).
 6. **Funzione senza destinatario dichiarato**: `/pipeline-builder` è aperto a ogni utente con una sessione attiva, sia nel frontend sia nel backend, ma non compare nella navigazione. Va deciso se è una funzione utente o uno strumento da riservare allo staff.
 7. **Redirect obsoleti in `next.config.js`**:
-   - `/library/games/:id/*` porta su `?tab=faq|reviews|rules|sessions|strategies|agent`, che non sono `GameTabId` validi, quindi si finisce su Info.
+   - ~~`/library/games/:id/*` porta su `?tab=faq|reviews|rules|sessions|strategies|agent`, che non sono `GameTabId` validi, quindi si finisce su Info.~~ Da #5315 la pagina del gioco non ha schede: questi indirizzi portano a `/library/:id`, e `/library/games/:id/agent` a `/library/:id/agent`.
    - `/library/propose` porta a `/discover/propose`, che non esiste.
    - `/library/proposals` porta a `/discover?tab=proposals`, ma Discover non ha schede.
    - `/badges` porta a `?tab=badges`, che non è un tab del profilo.

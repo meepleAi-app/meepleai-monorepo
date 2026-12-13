@@ -73,6 +73,15 @@ describe('GameChatTab', () => {
     expect(screen.getByPlaceholderText(/scrivi/i)).toBeInTheDocument();
   });
 
+  // #5315: the chat is a page of its own now (`/library/[gameId]/agent`). Its side column listed «recent
+  // conversations» from an empty list nobody filled, so it always said there were none, even with earlier messages.
+  it('does not claim there are no recent conversations', () => {
+    render(<GameChatTab gameId="wingspan" gameTitle="Wingspan" />);
+
+    expect(screen.queryByText('Nessuna conversazione recente.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+  });
+
   it('happy path: ask → user bubble + agent bubble + citation chip + alta badge', async () => {
     vi.mocked(qaStream).mockReturnValueOnce(mockStream(happyEvents) as any);
     render(<GameChatTab gameId="wingspan" />);

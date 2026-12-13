@@ -152,7 +152,7 @@
 - Modify: `app/(authenticated)/library/private/[id]/page.tsx` (monta `GamePage` con il modello privato)
 - Delete: `components/library/private-game-detail/PrivateGameHub.tsx`, `ActivationChecklist.tsx`, `PlayerSetupDialog.tsx` e i loro test; il caricamento in linea passa in `RulesDocumentsSection` (variante privata)
 
-- [ ] Test: la pagina privata ha la fascia Terracotta, «Gioca adesso» abilitato anche senza PDF, il caricamento del PDF nella sezione documenti.
+- [ ] Test: la pagina privata ha la fascia Terracotta, «Gioca adesso» abilitato anche senza PDF, il caricamento del PDF nella sezione documenti; `?play=1` apre il foglio (`GamePage sheetOpenOnMount`), poi esce dall'indirizzo con `router.replace(…, { scroll: false })` e il foglio resta aperto, come in C3. `/library/[gameId]` passa `?play=1` a `/library/private/[id]` per un id privato (C3), e ci arriva `/sessions/new?gameId=<privato>` (D2): finché C4 non lo legge, il foglio lì non si apre (revisione di C3).
 - [ ] Rosso; implementazione e cancellazioni; verde; commit `feat(web): il gioco privato ha la stessa pagina (#5315)`.
 
 ### Task C5: `/games/[id]`

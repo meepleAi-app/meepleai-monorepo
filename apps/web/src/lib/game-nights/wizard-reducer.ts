@@ -115,6 +115,16 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       };
     }
 
+    case 'selectGame': {
+      // #5315: the game the wizard was opened with (`?gameId`). Unlike a tap, it never takes a game away: a draft
+      // restored with that game already chosen keeps it.
+      if (state.games.selected.includes(action.gameId)) return state;
+      return {
+        ...state,
+        games: { decideAtGroup: false, selected: [...state.games.selected, action.gameId] },
+      };
+    }
+
     case 'draftSaveStart':
       return { ...state, draft: { ...state.draft, status: 'saving' } };
 

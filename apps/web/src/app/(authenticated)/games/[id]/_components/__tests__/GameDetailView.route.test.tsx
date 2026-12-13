@@ -320,6 +320,33 @@ describe('/games/[id] — un gioco nella libreria', () => {
     expect(screen.queryByRole('button', { name: /Aggiungi/ })).not.toBeInTheDocument();
   });
 
+  it('with ?vista=catalogo «Gioca ora» opens the sheet «Chi gioca?» of the game page, the one way to start a game', async () => {
+    search.params = new URLSearchParams('vista=catalogo');
+    await serveOwned();
+    renderView();
+    await catalogTitle();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gioca ora' }));
+
+    expect(router.push).toHaveBeenCalledWith(`/library/${ID}?play=1`);
+  });
+
+  it('with ?vista=catalogo «Nuova partita» of the games tab opens the same sheet', async () => {
+    search.params = new URLSearchParams('vista=catalogo');
+    await serveOwned();
+    renderView();
+    await catalogTitle();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Partite' }));
+    fireEvent.click(
+      within(screen.getByRole('tabpanel', { name: 'Partite' })).getByRole('button', {
+        name: '+ Nuova partita',
+      })
+    );
+
+    expect(router.push).toHaveBeenCalledWith(`/library/${ID}?play=1`);
+  });
+
   it('with ?vista=catalogo the chat tab does not say «no messages» to a user who has asked questions', async () => {
     // The preview is not a live thread: it never lists the questions, which the game page shows under «Le tue
     // domande». It says where the questions are, which holds with or without them.

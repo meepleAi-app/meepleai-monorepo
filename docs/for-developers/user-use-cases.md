@@ -98,7 +98,7 @@ Il dettaglio canonico è `/games/[id]` ([ADR-091](../for-claude/architecture/adr
 |---|---|---|---|---|
 | GAM-01 | aggiungere il gioco alla propria libreria | `/games/[id]` | ⚠️ | Dopo l'aggiunta si passa a `/library/[id]`. La UI raggiungibile non mostra e non controlla il limite di libreria: `useLibraryQuota` è usato solo da componenti 👻. Non è verificato se il limite lo applichi il backend. |
 | GAM-02 | aggiungere, modificare e togliere house rules | `/games/[id]` (Info) | ✅ | Solo se il gioco è in libreria. Le legge l'AI in sessione. Da #5315 anche nella sezione «Regole della casa» di `/library/[gameId]` (`useGameMemory`); la scheda segnaposto di prima non c'è più. |
-| GAM-03 | avviare una nuova sessione sul gioco | `/games/[id]` | ✅ | Porta a `/sessions/new?gameId=`. |
+| GAM-03 | avviare una nuova sessione sul gioco | `/library/[gameId]`, `/games/[id]` | ✅ | «Gioca adesso» della pagina del gioco apre il foglio «Chi gioca?» (SES-02). Su `/games/[id]`, dove un gioco in libreria arriva solo con `?vista=catalogo`, «Gioca ora» e «Nuova partita» portano a `/library/[gameId]?play=1`, che apre lo stesso foglio (#5315). |
 | GAM-04 | vedere la propria percentuale di vittorie, le partite giocate e la classifica del gioco | `/games/[id]` | ✅ | `useGameLeaderboard` |
 | GAM-05 | leggere le FAQ del gioco | `/games/[id]/faqs` | ⚠️ | La pagina dedicata funziona. La scheda FAQ dentro il dettaglio è sempre vuota (`faqs={[]}`), e il suo sottotitolo mostra il segnaposto crudo «Le domande più frequenti su **{title}**.». |
 | GAM-06 | leggere le versioni delle regole e lo storico delle sessioni | `/games/[id]/rules`, `/games/[id]/sessions` | ✅ | Sola lettura. |
@@ -141,7 +141,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | AI-11 | sfogliare i chunk di un documento e cercarci dentro | `/knowledge-base/[id]` | ✅ | `/kb/[id]` rimanda qui. `/knowledge-base` rimanda a `/library`. |
 | AI-12 | vedere il PDF di un documento della KB | `/knowledge-base/[id]/pdf` | 🚧 | Mostra «Coming Soon» e dopo 2 secondi rimanda altrove. |
 | AI-13 | vedere lo stato KB di un gioco, reindicizzarlo, eliminare un PDF | `/library/[gameId]/kb` | ⚠️ | Il pulsante «carica» non fa niente: `handleUpload` è vuoto. Apri, costo e sposta sono rinviati. |
-| AI-14 | caricare il PDF del regolamento | aggiunta gioco (`KnowledgeBaseStep`), `/sessions/new` (`UploadRulesStep`), gioco privato | ✅ | C'è un limite mensile per piano (`TierLimits.MaxPdfUploadsPerMonth`). La pagina `/upload` è riservata a Editor e Admin. |
+| AI-14 | caricare il PDF del regolamento | aggiunta gioco (`KnowledgeBaseStep`), gioco privato | ✅ | C'è un limite mensile per piano (`TierLimits.MaxPdfUploadsPerMonth`). La pagina `/upload` è riservata a Editor e Admin. Il passo «regolamento» della «Serata di Gioco» di `/sessions/new` non c'è più (#5315). |
 | AI-15 | dichiarare di possedere un gioco, cosa che sblocca la chat sul suo manuale | — | 👻 | `DeclareOwnershipButton` è montato solo da `MeepleLibraryGameCard`, che vive in `HomeFeed` e `LibraryPanel`, e nessuna pagina li monta. Nel browser il pulsante non compare né in `/dashboard` né in `/library` né nei dettagli del gioco. È il motivo per cui AI-04 fallisce. |
 
 ## 9. Librogame — `GBK`
@@ -160,7 +160,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
 | GN-01 | vedere le serate in calendario o in elenco e rispondere dalla card | `/game-nights` | ✅ | |
-| GN-02 | creare una serata con il wizard: data con controllo conflitti, inviti a utenti o a email, giochi scelti o «decidiamo insieme» | `/game-nights/new` | ✅ | La bozza si conserva tra una visita e l'altra. |
+| GN-02 | creare una serata con il wizard: data con controllo conflitti, inviti a utenti o a email, giochi scelti o «decidiamo insieme» | `/game-nights/new` | ✅ | La bozza si conserva tra una visita e l'altra. Con `?gameId` («Programma per un altro giorno» del foglio «Chi gioca?», #5315) il gioco è già scelto, se è nella libreria. |
 | GN-03 | (host) modificare, pubblicare (cosa che invia gli inviti) o annullare la serata | `/game-nights/[id]` | ✅ | `/game-nights/:id/edit` rimanda a `?action=edit`. |
 | GN-04 | rispondere Accetto / Forse / Rifiuto | `/game-nights/[id]` | ✅ | |
 | GN-05 | votare un gioco candidato o ritirare il voto; l'host decide i pareggi | `/game-nights/[id]?tab=voting` | ✅ | Solo per le serate pubblicate. Vedi [ADR-074](../for-claude/architecture/adr/adr-074-voting-closure-mechanism.md). |
@@ -175,7 +175,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
 | SES-01 | elencare le sessioni e filtrarle per stato o testo | `/sessions` | ⚠️ | La scheda «Storico» usa `?tab=history`, ma la vista filtra su `?status=`. Non è verificato che funzioni. |
-| SES-02 | creare una sessione: gioco, documenti KB, giocatori, ordine di turno, fasi | `/sessions/new` | ❌ | Il wizard (gioco → dimensioni di punteggio → giocatori → riepilogo) crea una `live-session` e porta a `/sessions/{id}`, che **mostra un errore**: «API /api/v1/sessions/{id} failed with status 404». Quella pagina, come `/scoreboard` e `/notes`, legge un aggregato diverso da quello appena creato. Funziona solo `/sessions/{id}/live`. Il wizard chiede dimensioni (nome e unità), non il tipo di punteggio. |
+| SES-02 | avviare una partita: giocatori (compagni recenti e ospiti per nome) e punteggio | pagina del gioco (`/library/[gameId]`, `/library/private/[id]`), foglio «Chi gioca?» | ⚠️ | Dal #5315 è l'unico modo di avviarne una. «Inizia la partita» crea, fa sedere e avvia in una richiesta (`startImmediately`) e porta a `/sessions/{id}/live`. L'ordine di turno è l'ordine di aggiunta; niente fasi né scelta dei documenti KB. `/sessions/new` rimanda qui (con `?gameId`) o alla libreria. Riga aggiornata dalla lettura del codice, non riverificata nel browser. Prima il wizard di `/sessions/new` portava a `/sessions/{id}`, che legge un altro aggregato (SES-14). |
 | SES-03 | entrare in una sessione con un codice | `/sessions/join` | ✅ | |
 | SES-04 | segnare i punti per dimensione e round | `/sessions/[id]/live` | ⚠️ | Dal 2026-10-14 (#4156, fetta 2) la scheda Score è un editor giocatore × dimensione × round su `RoundScores` (`useRecordRoundScore`, [ADR-089](../for-claude/architecture/adr/adr-089-session-scoring-ssot.md)); scrive solo l'host. Vittoria sì/no, obiettivi e classifica sono rinviati (D8). Riga aggiornata dalla lettura del codice, non riverificata nel browser. Prima restava su «Caricamento punteggi…»: leggeva un `scoringType` che nessuno impostava. |
 | SES-05 | (host) aggiungere un ospite per nome o un utente registrato | `/sessions/[id]/live` | ✅ | |
@@ -211,7 +211,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 |---|---|---|---|---|
 | TK-01 | aprire il toolkit dalla barra di navigazione principale | `/toolkit` | 🚧 | Mostra «Toolkit in arrivo», ma è una delle voci di `TOP_BAR_NAV_IDS`. |
 | TK-02 | usare dadi, timer, contatore e randomizzatore senza una sessione | `/toolkit/play` | ⚠️ | Il registro resta solo nel browser. |
-| TK-03 | avviare una sessione toolkit da un gioco della libreria: punteggio per round o categoria, pausa, chiusura, sincronizzazione live | `/library/[gameId]/toolkit`, `…/toolkit/[sessionId]` | ✅ | Si apre da `GameTableDrawer`, `GameTableZoneTools` e `LibroGameDetailView`. |
+| TK-03 | usare il toolkit della partita in corso: punteggio per round o categoria, pausa, chiusura, sincronizzazione live | `/library/[gameId]/toolkit/[sessionId]` | ✅ | Si apre da «Strumenti» della pagina del gioco, con una partita in corso. La pagina che avviava una partita dal toolkit (`/library/[gameId]/toolkit`) non c'è più: rimanda alla pagina del gioco (#5315). |
 | TK-04 | rivedere le sessioni toolkit passate e le statistiche | `/toolkit/history`, `/toolkit/stats` | ✅ | Sola lettura. |
 | TK-05 | usare un modello di toolkit approvato | `/toolkit/templates` | 🚧 | Il pulsante «usa» è disabilitato. |
 | TK-06 | sfogliare i toolkit della community | `/toolkits`, `/toolkits/[id]` | ⚠️ | In sola lettura. Le schede agente, KB, versioni e valutazioni sono disabilitate. `useInstallToolkit` non è usato. |

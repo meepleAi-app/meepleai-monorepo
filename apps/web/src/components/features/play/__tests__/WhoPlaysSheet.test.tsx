@@ -30,6 +30,9 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/actions/auth', () => ({ getCurrentUser: vi.fn() }));
 
+const trackEvent = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/analytics/track-event', () => ({ trackEvent }));
+
 vi.mock('@/lib/api', () => ({
   api: {
     liveSessions: { createSession: vi.fn(), getRecentCompanions: vi.fn() },
@@ -505,6 +508,33 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
     const request = m.createSession.mock.calls[0]![0] as Record<string, unknown>;
     expect(request).toMatchObject({ gameName: 'Il mio gioco', privateGameId: 'private-1' });
     expect(request).not.toHaveProperty('gameId');
+  });
+
+  it('a game that started counts in the flywheel, step 5 (session_created), with the players at the table', async () => {
+    renderSheet();
+    await startButton();
+    fireEvent.click(await screen.findByRole('button', { name: /Marco/, pressed: false }));
+    await addGuest('Paolo');
+
+    fireEvent.click(await startButton());
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/sessions/live-1/live'));
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+    expect(trackEvent).toHaveBeenCalledWith('flywheel_session_created', {
+      gameId: 'game-1',
+      playerCount: 3,
+    });
+  });
+
+  it('a game that did not start does not count in the flywheel', async () => {
+    const m = await mocks();
+    m.createSession.mockRejectedValueOnce(new ApiError({ message: 'boom', statusCode: 500 }));
+    renderSheet();
+
+    fireEvent.click(await startButton());
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(trackEvent).not.toHaveBeenCalled();
   });
 
   it('after the first tap the button is disabled, and a second tap sends no second request', async () => {

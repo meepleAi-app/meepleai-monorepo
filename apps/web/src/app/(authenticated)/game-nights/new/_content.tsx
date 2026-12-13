@@ -39,6 +39,7 @@ import { buildSubmitPayload } from '@/lib/game-nights/wizard-validators';
 import { getBrowserTimeZone } from '@/lib/utils/browserTimeZone';
 
 import { useGameNightCandidates } from './_lib/useGameNightCandidates';
+import { usePreselectedGame } from './_lib/usePreselectedGame';
 
 const _TOTAL_STEPS = 4 as const;
 const SUBMIT_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
@@ -191,6 +192,17 @@ export function NewGameNightContent(): ReactElement {
     }
     draftRestoredRef.current = true;
   }, [draftPersist.initialDraft]);
+
+  // ─── `?gameId`: «Programma per un altro giorno» of the «Chi gioca?» sheet (#5315)
+  // The game is chosen once the library says the wizard offers it, after the draft above: on top of a restored draft,
+  // never instead of it. Once: a game the user then takes away stays away.
+  const preselectedGameId = usePreselectedGame(searchParams.get('gameId'));
+  const preselectionDoneRef = useRef(false);
+  useEffect(() => {
+    if (preselectionDoneRef.current || preselectedGameId == null) return;
+    preselectionDoneRef.current = true;
+    dispatch({ type: 'selectGame', gameId: preselectedGameId });
+  }, [preselectedGameId]);
 
   // ─── URL `?step=` sync (reducer → URL)
   useEffect(() => {

@@ -1,172 +1,68 @@
 /**
- * /sessions/new — #5300: la pagina usa `?gameId`, su desktop e su mobile.
+ * `/sessions/new` — un indirizzo vecchio (#5315, tappa 2 di #5297, decisione 11 del piano).
  *
- * Su desktop il wizard non riceveva niente, e il gioco scelto nella pagina del gioco si perdeva.
- * Su mobile, con `?gameId` senza `gameName` (il link di `GameDetailView`), il wizard saltava la
- * scelta del gioco e poi non creava niente. Qui si fissa il contratto della pagina: cosa passa ai
- * due wizard. Cosa ne fanno i wizard lo fissano i loro test.
+ * Era la pagina dei wizard di creazione (desktop, mobile e «Serata di Gioco»). Una partita ora si avvia dal foglio
+ * «Chi gioca?» della pagina del gioco: con `?gameId` l'indirizzo porta lì e apre il foglio (`?play=1`); senza, porta
+ * alla libreria, dove si sceglie il gioco. Un id di gioco privato arriva come `gameId`: `/library/[gameId]` lo passa a
+ * `/library/private/[id]` con il suo `?play=1`. Reindirizzamento sul server (307), deciso solo sull'indirizzo.
  */
-import { render, screen } from '@testing-library/react';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({
-  params: new URLSearchParams(),
-  isDesktop: true,
-}));
+import NewSessionRedirect from '../page';
 
-const useLibraryGameDetail = vi.hoisted(() => vi.fn());
+const redirect = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ redirect }));
 
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => state.params,
-  useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
-}));
+type SearchParams = Record<string, string | string[] | undefined>;
 
-vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => state.isDesktop }));
-
-vi.mock('@/hooks/queries/useLibrary', () => ({ useLibraryGameDetail }));
-
-type Prefill = { prefilledGameId?: string; prefilledGameName?: string };
-
-// I finti fanno come i veri: leggono il gioco solo al montaggio (`data-mounted-game-id`).
-vi.mock('@/components/session/SessionCreationWizard', async () => {
-  const { useState } = await import('react');
-  return {
-    SessionCreationWizard: (p: Prefill) => {
-      const [mountedGameId] = useState(p.prefilledGameId ?? '');
-      return (
-        <div
-          data-testid="desktop-wizard"
-          data-game-id={p.prefilledGameId ?? ''}
-          data-game-name={p.prefilledGameName ?? ''}
-          data-mounted-game-id={mountedGameId}
-        />
-      );
-    },
-  };
-});
-
-vi.mock('../session-wizard-mobile', async () => {
-  const { useState } = await import('react');
-  return {
-    SessionWizardMobile: (p: Prefill) => {
-      const [mountedGameId] = useState(p.prefilledGameId ?? '');
-      return (
-        <div
-          data-testid="mobile-wizard"
-          data-game-id={p.prefilledGameId ?? ''}
-          data-game-name={p.prefilledGameName ?? ''}
-          data-mounted-game-id={mountedGameId}
-        />
-      );
-    },
-  };
-});
-
-vi.mock('@/components/game-night/GameNightWizard', () => ({ GameNightWizard: () => null }));
-
-import NewSessionPage from '../page';
-
-function lookup(result: {
-  data?: { gameTitle: string } | null;
-  isLoading?: boolean;
-  isError?: boolean;
-}) {
-  useLibraryGameDetail.mockReturnValue({
-    data: result.data,
-    isLoading: result.isLoading ?? false,
-    isError: result.isError ?? false,
-  });
+async function visit(searchParams: SearchParams): Promise<void> {
+  await NewSessionRedirect({ searchParams: Promise.resolve(searchParams) });
 }
 
-describe('/sessions/new — il gioco di ?gameId (#5300)', () => {
+describe('/sessions/new (#5315)', () => {
   beforeEach(() => {
-    useLibraryGameDetail.mockReset();
-    lookup({ data: undefined });
-    state.params = new URLSearchParams();
-    state.isDesktop = true;
+    redirect.mockClear();
   });
 
-  it('desktop, con id e nome: il wizard parte da quel gioco, senza chiedere il titolo al server', () => {
-    state.params = new URLSearchParams('gameId=g1&gameName=Catan');
-    render(<NewSessionPage />);
-    const wizard = screen.getByTestId('desktop-wizard');
-    expect(wizard).toHaveAttribute('data-game-id', 'g1');
-    expect(wizard).toHaveAttribute('data-game-name', 'Catan');
-    expect(useLibraryGameDetail).toHaveBeenCalled();
-    for (const [, enabled] of useLibraryGameDetail.mock.calls) expect(enabled).toBe(false);
+  it('with a game: the game page, with the sheet «Chi gioca?» open', async () => {
+    await visit({ gameId: 'g1' });
+
+    expect(redirect).toHaveBeenCalledWith('/library/g1?play=1');
   });
 
-  it('desktop, con il solo id: il titolo arriva dal server', () => {
-    state.params = new URLSearchParams('gameId=g1');
-    lookup({ data: { gameTitle: 'Catan' } });
-    render(<NewSessionPage />);
-    expect(useLibraryGameDetail).toHaveBeenCalledWith('g1', true);
-    const wizard = screen.getByTestId('desktop-wizard');
-    expect(wizard).toHaveAttribute('data-game-id', 'g1');
-    expect(wizard).toHaveAttribute('data-game-name', 'Catan');
+  it('without a game: the library, where the game is chosen', async () => {
+    await visit({});
+
+    expect(redirect).toHaveBeenCalledWith('/library');
   });
 
-  it('mentre il titolo arriva, dice che sta caricando e non monta il wizard', () => {
-    state.params = new URLSearchParams('gameId=g1');
-    lookup({ isLoading: true });
-    render(<NewSessionPage />);
-    expect(screen.getByRole('status')).toHaveTextContent('Caricamento del gioco…');
-    expect(screen.queryByTestId('desktop-wizard')).not.toBeInTheDocument();
+  it('the old parameters of the wizards say nothing more: the game name and the toolkit are dropped', async () => {
+    await visit({ gameId: 'g1', gameName: 'Catan' });
+    expect(redirect).toHaveBeenLastCalledWith('/library/g1?play=1');
+
+    // «Usa in sessione» of a toolkit: the wizards ignored it already.
+    await visit({ toolkitId: 't1' });
+    expect(redirect).toHaveBeenLastCalledWith('/library');
   });
 
-  it('un id che il server non risolve: il wizard parte dalla scelta del gioco', () => {
-    state.params = new URLSearchParams('gameId=sconosciuto');
-    lookup({ data: null, isError: true });
-    render(<NewSessionPage />);
-    const wizard = screen.getByTestId('desktop-wizard');
-    expect(wizard).toHaveAttribute('data-game-id', '');
-    expect(wizard).toHaveAttribute('data-game-name', '');
+  it('an id made of spaces is no game', async () => {
+    await visit({ gameId: '   ' });
+
+    expect(redirect).toHaveBeenCalledWith('/library');
   });
 
-  it('mobile, con il solo id: il wizard mobile riceve anche il nome', () => {
-    state.isDesktop = false;
-    state.params = new URLSearchParams('gameId=g1');
-    lookup({ data: { gameTitle: 'Catan' } });
-    render(<NewSessionPage />);
-    const wizard = screen.getByTestId('mobile-wizard');
-    expect(wizard).toHaveAttribute('data-game-id', 'g1');
-    expect(wizard).toHaveAttribute('data-game-name', 'Catan');
+  it('the id is trimmed and goes into the address encoded, never as a path of its own', async () => {
+    await visit({ gameId: ' g1 ' });
+    expect(redirect).toHaveBeenLastCalledWith('/library/g1?play=1');
+
+    await visit({ gameId: '../admin' });
+    expect(redirect).toHaveBeenLastCalledWith('/library/..%2Fadmin?play=1');
   });
 
-  it('mobile, con il solo nome: passa il nome, come prima', () => {
-    state.isDesktop = false;
-    state.params = new URLSearchParams('gameName=Catan');
-    render(<NewSessionPage />);
-    const wizard = screen.getByTestId('mobile-wizard');
-    expect(wizard).toHaveAttribute('data-game-id', '');
-    expect(wizard).toHaveAttribute('data-game-name', 'Catan');
-  });
+  it('a repeated parameter counts once: the first', async () => {
+    await visit({ gameId: ['g1', 'g2'] });
 
-  it('un nome fatto di spazi vale come nessun nome: il titolo arriva dal server', () => {
-    state.params = new URLSearchParams('gameId=g1&gameName=%20%20');
-    lookup({ data: { gameTitle: 'Catan' } });
-    render(<NewSessionPage />);
-    expect(useLibraryGameDetail).toHaveBeenCalledWith('g1', true);
-    expect(screen.getByTestId('desktop-wizard')).toHaveAttribute('data-game-name', 'Catan');
-  });
-
-  it.each([
-    ['desktop', true],
-    ['mobile', false],
-  ])('%s: un altro gioco nell’indirizzo è un wizard nuovo', (kind, isDesktop) => {
-    state.isDesktop = isDesktop;
-    state.params = new URLSearchParams('gameId=g1&gameName=Catan');
-    const { rerender } = render(<NewSessionPage />);
-    state.params = new URLSearchParams('gameId=g2&gameName=Carcassonne');
-    rerender(<NewSessionPage />);
-    expect(screen.getByTestId(`${kind}-wizard`)).toHaveAttribute('data-mounted-game-id', 'g2');
-  });
-
-  it('senza parametri: nessuna richiesta e nessun gioco scelto', () => {
-    render(<NewSessionPage />);
-    for (const [, enabled] of useLibraryGameDetail.mock.calls) expect(enabled).toBe(false);
-    const wizard = screen.getByTestId('desktop-wizard');
-    expect(wizard).toHaveAttribute('data-game-id', '');
-    expect(wizard).toHaveAttribute('data-game-name', '');
+    expect(redirect).toHaveBeenCalledWith('/library/g1?play=1');
   });
 });

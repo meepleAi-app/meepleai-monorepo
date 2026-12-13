@@ -14,7 +14,7 @@
 
 ### ⚠️ Nota tecnica — scoring polimorfico live (vincolo di osservabilità)
 
-Il tab **Score** della sessione live è **polimorfico** (`ScoreType` ∈ Points / BinaryWin / Objectives / Ranking). Lo store `useLiveSessionStore` parte con `scoringType = null` / `scoreData = null` e viene **popolato solo da un evento SignalR `ScoringConfigured`** emesso dal backend (`useSignalrSession.ts:133`). **Nessuna UI utente** chiama `setScoringConfig`; il `SessionCreationWizard` configura le "dimensioni di punteggio" del play-record, non il tipo polimorfico della sessione live. Il `LiveSessionDto` caricato da `useLiveSession` è round-based e non espone `scoringType` (per ADR-083 Fase 1 la reidratazione REST del tipo polimorfico è stata rimossa; wiring da `LiveSessionDto` differito a Fase 2).
+Il tab **Score** della sessione live è **polimorfico** (`ScoreType` ∈ Points / BinaryWin / Objectives / Ranking). Lo store `useLiveSessionStore` parte con `scoringType = null` / `scoreData = null` e viene **popolato solo da un evento SignalR `ScoringConfigured`** emesso dal backend (`useSignalrSession.ts:133`). **Nessuna UI utente** chiama `setScoringConfig`; il foglio «Chi gioca?» (#5315; prima il wizard di `/sessions/new`) manda le "dimensioni di punteggio" (nome e unità), non il tipo polimorfico della sessione live. Il `LiveSessionDto` caricato da `useLiveSession` è round-based e non espone `scoringType` (per ADR-083 Fase 1 la reidratazione REST del tipo polimorfico è stata rimossa; wiring da `LiveSessionDto` differito a Fase 2).
 
 **Conseguenza per gli scenari**: finché il backend non emette `ScoringConfigured`, `ScoreTabContent` mostra il placeholder `data-slot="scoring-panel-empty"` (né editor né renderer polimorfico). Perciò:
 
@@ -32,7 +32,7 @@ Verifica **nel codice** (`play-records.api.ts`, `usePlayRecords.ts`, `session-fl
 |--------|-------------|----------------|-----------------|--------------------------|-----------|
 | **Play-record** | ✅ `/play-records/new` (`POST /play-records`) | ✅ `/play-records/[id]/edit` (`PUT`, gate K5: solo `sessionDate`/`notes`/`location`) | ✅ `/play-records/[id]/edit` → `EditGateBanner` "Cancella partita" → dialog conferma → `DELETE /play-records/{id}` → redirect `/play-records` (`useDeleteRecord`, AC-4.6) | ✅ reload lista `/play-records` (backend `PlayHistory`) | **completo** → U6-28 |
 | **Session note (personale)** | ✅ `/sessions/[id]/notes` Textarea "My Notes" → "Save Notes" (crea la chiave) | ✅ stesso Textarea → sovrascrive la chiave | ⚠️ **nessun bottone Delete dedicato** — la "cancellazione" è: svuota il Textarea + "Save Notes" (salva stringa vuota) | ✅ reload pagina (`localStorage` `meepleai_session_notes_{id}`, riletto in `useEffect`) | **parziale** (create+edit+clear, no delete-button) → U6-29 |
-| **Session live** (`LiveGameSession`) | ✅ `/sessions/new` wizard (U6-02) | — (transizioni pause/resume/complete/save via LiveTopBar/live shell) | ❌ **nessun Delete/Abbandona esposto in `/sessions/*`** | — | **assente** (vedi nota sotto) |
+| **Session live** (`LiveGameSession`) | ✅ foglio «Chi gioca?» della pagina del gioco (U6-02, #5315) | — (transizioni pause/resume/complete/save via LiveTopBar/live shell) | ❌ **nessun Delete/Abbandona esposto in `/sessions/*`** | — | **assente** (vedi nota sotto) |
 | **Session note "ufficiale"** (`session.notes`) | — (creata a fine partita dal backend) | — sola lettura in `/sessions/[id]/notes` (card "Session Summary") | — | — | read-only |
 
 **Delete assenti (nessuno scenario inventato — annotato per completezza):**
@@ -47,7 +47,7 @@ Verifica **nel codice** (`play-records.api.ts`, `usePlayRecords.ts`, `session-fl
 | Route | Liv. | Scenario/i |
 |-------|------|-----------|
 | `(authenticated)/sessions` | Smoke | U6-01 |
-| `(authenticated)/sessions/new` | Flow | U6-02 |
+| `(authenticated)/sessions/new` | Flow | U6-02 (redirect 307 alla pagina del gioco con il foglio aperto, #5315) |
 | `(authenticated)/sessions/join` | Flow | U6-03 |
 | `(authenticated)/sessions/[id]` | Smoke | U6-04 |
 | `(authenticated)/sessions/[id]/live` | Flow | U6-05, U6-06, U6-07, U6-11 |
@@ -97,21 +97,20 @@ Scenario U6-01 [Smoke]: Lista sessioni carica e filtra per stato
 ```
 
 ```gherkin
-Scenario U6-02 [Flow]: Creazione sessione via wizard e ingresso in live
+Scenario U6-02 [Flow]: Avvio una partita dal foglio «Chi gioca?» ed entro in live (#5315)
   Given sono loggato come marco@meepleai.test
-    And ho "Azul" nella library (seed: marco possiede Azul)
-  When apro /sessions/new
-    And nella card "Serata di Gioco" non avvio il quick-start, ma uso il wizard sottostante (SessionCreationWizard)
-    And step "Scegli il gioco": seleziono "Azul" e imposto titolo "HP-TEST-2026-07-10 Azul"
-    And step "Configura Punteggi": lascio/aggiungo almeno una dimensione
-    And step "Aggiungi Giocatori": aggiungo me stesso (marco) e "sara"
-    And step "Riepilogo": clicco "Crea Sessione"
-  Then vengo reindirizzato a /sessions/{nuovoId} (dettaglio) — o a /sessions/{nuovoId}/live se il flusso apre la live
-    And la nuova sessione è marcata HP-TEST-2026-07-10
-  Osservabile ✅: avanzamento tra gli step del wizard (StepIndicator) + CTA "Crea Sessione" abilitata allo step finale + navigazione all'URL /sessions/{id} con id non vuoto
-  Route: /sessions/new
+    And ho "Azul" nella library (seed: marco possiede Azul) con {azulId}
+  When apro /sessions/new?gameId={azulId}
+  Then il browser atterra su /library/{azulId} (redirect 307 a /library/{azulId}?play=1; poi `play` esce dall'indirizzo) con il foglio «Chi gioca? Azul» aperto
+    And io sono già al tavolo come host («Tu»)
+  When aggiungo l'ospite "HP-TEST-2026-07-10 Sara" per nome (o tocco "sara" fra i compagni recenti, se c'è)
+    And clicco «Inizia la partita»
+  Then parte una sola richiesta POST /api/v1/live-sessions con `startImmediately: true` e i due giocatori
+    And vengo portato a /sessions/{nuovoId}/live
+  Osservabile ✅: foglio «Chi gioca?» aperto all'arrivo + host «Tu» + ospite aggiunto + navigazione a /sessions/{id}/live con id non vuoto; `/sessions/new` senza `gameId` porta a /library
+  Route: /sessions/new → /library/[gameId] → /sessions/[id]/live
   Utente: marco
-  Dati creati: sessione "HP-TEST-2026-07-10 Azul"
+  Dati creati: partita su "Azul" con l'ospite "HP-TEST-2026-07-10 Sara"
 ```
 
 ```gherkin

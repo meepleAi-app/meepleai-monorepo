@@ -119,6 +119,8 @@ export type WizardAction =
   | { type: 'removeInvitee'; key: string }
   | { type: 'toggleDecideAtGroup' }
   | { type: 'toggleGame'; gameId: string }
+  /** #5315: chooses a game without ever taking it away (the game of `?gameId`). */
+  | { type: 'selectGame'; gameId: string }
   | { type: 'draftSaveStart' }
   | { type: 'draftSaveSuccess'; savedAt: string }
   | { type: 'draftSaveError' }

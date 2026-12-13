@@ -8,7 +8,7 @@
  * - `/toolkit` (canonical, this story)
  * - `/toolkit/{sub-routes}`
  * - `/library/[gameId]/toolbox` (was the M4 "In arrivo" Toolbox tab of the tabbed game page, EPIC #2096 PR #2207; since #5315 a redirect to the game page — NOT rendered by this story)
- * - `/library/[gameId]/toolkit`
+ * - `/library/[gameId]/toolkit` (was the toolkit launcher, a way to start a game; since #5315 a redirect to the game page — NOT rendered by this story)
  * - `/library/private/[id]/toolkit/configure`
  *
  * POST-EPIC #2096 reconciliation note: the M4 Toolbox tab on the /library route was a placeholder

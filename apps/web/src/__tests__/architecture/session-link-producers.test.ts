@@ -62,13 +62,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'app/(authenticated)/play-records/[id]/edit/page.tsx': [
     { live: 'liveSessionId della partita registrata' },
   ],
-  'app/(authenticated)/sessions/new/page.tsx': [
-    { live: 'id restituito dal wizard desktop, che crea la live' },
-  ],
-  // One site since #4787: a player that cannot get in no longer sends the user to the live page on its own.
-  'app/(authenticated)/sessions/new/session-wizard-mobile.tsx': [
-    { live: 'api.liveSessions.createSession' },
-  ],
   'app/(authenticated)/sessions/join/page.tsx': [
     { live: 'api.liveSessions.getPublicByCode, la lobby pubblica della live (#2590, #4939)' },
   ],
@@ -89,10 +82,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
     { live: 'id della rotta /sessions/[id]/scoreboard' },
     { live: 'id della rotta /sessions/[id]/scoreboard' },
   ],
-  'components/session/SessionCreationWizard.tsx': [
-    { live: 'store di sessione, che crea con api.liveSessions.createSession' },
-  ],
-  'components/session/StartSessionSheet.tsx': [{ live: 'api.liveSessions.createSession' }],
   'components/ui/data-display/extra-meeple-card/entities/SessionDrawerContent.tsx': [
     { live: DRAWER },
     { live: DRAWER },
@@ -160,7 +149,7 @@ describe('gate: chi costruisce un link a /sessions/{id} dichiara da dove viene l
 
   it('trova i produttori che conosce', () => {
     // Guardia di non vacuità: se la scansione si rompe, i controlli sotto passerebbero a vuoto.
-    expect(sites.get('components/session/StartSessionSheet.tsx')).toBe(1);
+    expect(sites.get('components/features/play/WhoPlaysSheet.tsx')).toBe(1);
     expect(sites.size).toBeGreaterThan(10);
   });
 

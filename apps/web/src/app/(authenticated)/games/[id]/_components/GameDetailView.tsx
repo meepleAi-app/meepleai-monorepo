@@ -719,6 +719,9 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     playersLine: s.players ?? '',
   }));
 
+  // #5315: a game starts in one way, the «Chi gioca?» sheet of the game page, which `?play=1` opens on arrival.
+  const playHref = `/library/${gameId}?play=1`;
+
   return (
     <div data-slot="game-detail-view" className="flex min-h-screen flex-col bg-background">
       {/* Hero (A11y: aria-label on section inside component) */}
@@ -730,9 +733,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
         isFavorite={safeDetail.isFavorite}
         labels={heroLabels}
         onBack={() => router.push('/games')}
-        onPlay={
-          heroVariant === 'own' ? () => router.push(`/sessions/new?gameId=${gameId}`) : undefined
-        }
+        onPlay={heroVariant === 'own' ? () => router.push(playHref) : undefined}
         // Edit is admin-only; on /games/{id} (catalog/library view) we don't expose it
         // (the route /library/{id}/edit doesn't exist, and SharedGame edit is in /admin/shared-games/{id})
         onEdit={undefined}
@@ -831,7 +832,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
               sessions={recentSessions}
               viewAllHref={`/games/${gameId}/sessions`}
               labels={sessionsLabels}
-              onNewSession={() => router.push(`/sessions/new?gameId=${gameId}`)}
+              onNewSession={() => router.push(playHref)}
             />
           )}
         </div>

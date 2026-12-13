@@ -41,6 +41,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { useGameToolkitScoring } from '@/hooks/queries/useGameToolkitScoring';
 import { useRecentCompanions } from '@/hooks/queries/useRecentCompanions';
 import { useSelfPlayer } from '@/hooks/useSelfPlayer';
+import { trackSessionCreated } from '@/lib/analytics/flywheel-events';
 import { api } from '@/lib/api';
 import type { RecentCompanionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { SessionQuotaResponse } from '@/lib/api/schemas/session-quota.schemas';
@@ -286,6 +287,8 @@ function WhoPlaysBody({
       const sessionId = await api.liveSessions.createSession(
         buildCreateSessionRequest(game, seats, scoring)
       );
+      // Step 5 of the flywheel: the desktop wizard counted it, and this sheet replaces it.
+      trackSessionCreated({ gameId: game.id, playerCount: seats.length });
       // The game exists and has started: go to it. The guard stays up, nothing else is sent from here.
       router.push(`/sessions/${sessionId}/live`);
     } catch (error) {

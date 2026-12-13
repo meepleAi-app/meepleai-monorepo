@@ -3,10 +3,9 @@
 /**
  * GamePicker — Shared canonical game search/picker widget.
  *
- * Issue #2089 — Unifies 3 divergent search widgets:
- *   - SessionCreationWizard "Cerca nella tua libreria" (was: client-filter, no debounce, silent catch)
- *   - SessionCreationWizard "Nome del gioco" manual entry
- *   - SearchGameStep (was: Enter-only trigger, no debounce, silent catch)
+ * Issue #2089 — Unified 3 divergent search widgets: the desktop session wizard's library search (client-filter, no
+ * debounce, silent catch) and manual name entry, and the game-night quick start's search (Enter-only trigger, no
+ * debounce, silent catch). #5315 retired both wizards with the other ways of starting a game.
  *
  * Features:
  * - Source prop: 'library' | 'catalog' | 'both'

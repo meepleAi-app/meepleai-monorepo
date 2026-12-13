@@ -17,7 +17,6 @@ import { resetPdfUploadLimit, setPdfUploadLimit } from '@/__tests__/utils/pdf-up
 import { renderWithQuery } from '@/__tests__/utils/query-test-utils';
 import { PdfUploadStep } from '@/app/(authenticated)/admin/wizard/steps/PdfUploadStep';
 import { UploadPrivatePDF } from '@/components/collection/wizard/steps/UploadPrivatePDF';
-import { UploadRulesStep } from '@/components/game-night/steps/UploadRulesStep';
 import { PdfUploadModal } from '@/components/library/PdfUploadModal';
 import { PdfUploadSheet } from '@/components/library/PdfUploadSheet';
 
@@ -38,19 +37,6 @@ vi.mock('@/components/layout/Toast', () => ({
 
 vi.mock('@/hooks/useAddGameWizard', () => ({
   useAddGameWizard: () => ({ setUploadedPdf: vi.fn(), goNext: vi.fn(), goBack: vi.fn() }),
-}));
-
-vi.mock('@/components/pdf/CopyrightDisclaimerModal', () => ({
-  CopyrightDisclaimerModal: ({ open, onAccept }: { open: boolean; onAccept: () => void }) =>
-    open ? (
-      <button type="button" onClick={onAccept}>
-        accept-disclaimer
-      </button>
-    ) : null,
-}));
-
-vi.mock('@/components/library/PdfProcessingStatus', () => ({
-  PdfProcessingStatus: () => <div />,
 }));
 
 vi.mock('@/components/pdf', () => ({
@@ -111,20 +97,6 @@ describe('PDF upload zones read the size limit from the backend (#4449)', () => 
     choose(container.querySelector('#pdf-file-input')!, pdfOfSize(LIMIT + MB));
 
     expect(toastError).toHaveBeenCalledWith('File exceeds the 20 MB limit');
-  });
-
-  it('game night rules step (UploadRulesStep)', () => {
-    render(
-      <UploadRulesStep gameId="game-1" gameTitle="Catan" onComplete={vi.fn()} onSkip={vi.fn()} />
-    );
-    fireEvent.click(screen.getByTestId('upload-rules-button'));
-    fireEvent.click(screen.getByText('accept-disclaimer'));
-
-    choose(screen.getByTestId('pdf-file-input'), pdfOfSize(LIMIT + MB));
-
-    expect(screen.getByTestId('upload-error')).toHaveTextContent(
-      'Il file supera il limite di 20 MB.'
-    );
   });
 
   it('library upload modal (PdfUploadModal)', async () => {

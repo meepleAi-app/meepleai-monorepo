@@ -9,7 +9,7 @@
   - Giochi seed (owned da `marco`): **Azul, Catan, Wingspan, Brass, 7wonders, Codenames, Carcassonne, Pandemic, Terraforming, Arknova, Spirit** (`data.json:games[]` + `library[]`).
   - Toolkit seed (`data.json:toolkits[]`, creati via `POST /game-toolkits`, script `50-toolkits.sh`): `Azul Toolkit v2` (marco, published, 3 tool), `Catan Essentials` (sara, published, 3 tool), `Brass Pro Tools` (marco, bozza), `Universal Game Night` (sara, published, 2 tool).
   - Sessioni seed (`data.json:sessions[]`, script `70-sessions.sh`) → alimentano `toolkit/history` e `toolkit/stats`.
-  - **Template di gioco config-based** (`lib/config/game-templates.ts`, NON seed): disponibili solo per **Azul, Catan, Wingspan, 7 Wonders, Splendor, Ticket to Ride**. Il launcher `library/[gameId]/toolkit` mostra la card template solo per questi.
+  - **Template di gioco config-based** (`lib/config/game-templates.ts`, NON seed): disponibili solo per **Azul, Catan, Wingspan, 7 Wonders, Splendor, Ticket to Ride**. La vista toolkit della partita in corso (`library/[gameId]/toolkit/[sessionId]`) usa round e categorie del template solo per questi. Il launcher `library/[gameId]/toolkit` non c'è più (#5315).
 - **Utente/i**: `marco@meepleai.test` (premium, verificato) per la maggior parte; `sara@meepleai.test` come owner alternativo di alcuni toolkit seed. Admin non richiesto.
 - **Stack**: richiede `make dev` (full). La **generazione AI toolkit** (`generate-from-kb`) e i flussi **gamebook translate/encounter** (OCR + SSE LLM) richiedono lo stack AI completo; se giù → `⚠️ blocked-env` (vedi note per scenario).
 
@@ -28,7 +28,7 @@ Verifica nel codice di quali operazioni CRUD siano realmente esposte in UI per l
 | Entità | Create | Save/Edit | Rename | Delete | Scenario ciclo |
 |--------|--------|-----------|--------|--------|----------------|
 | **Gamebook campaign** | ✅ wizard `CampaignSetupDrawer` (U7-13b) | ✅ progress `PUT .../progress` **gated dai narrative book** (U7-14) | ✅ `MultiCampaignList` (prompt) — solo ≥2 campagne | ✅ `MultiCampaignList` (confirm, soft-delete owner-only) — solo ≥2 campagne | **U7-17** (crea 2 → rinomina → cancella + reload) |
-| **Toolkit session** (live session da launcher) | ✅ launcher "Start {Game} Session" (U7-11) | ✅ `recordScore` / pause-resume-complete (U7-12) | ❌ nessun rename in UI | ❌ **nessun Delete in UI** | — (niente ciclo con Delete) |
+| **Toolkit session** (la partita in corso, vista toolkit) | ✅ foglio «Chi gioca?» della pagina del gioco (U6-02; il launcher di U7-11 è un redirect dal #5315) | ✅ `recordScore` / pause-resume-complete (U7-12) | ❌ nessun rename in UI | ❌ **nessun Delete in UI** | — (niente ciclo con Delete) |
 
 **Toolkit session — Delete ASSENTE (annotato, niente Delete inventati)**: lo store `useSessionStore` (`lib/stores/session-store.ts`) espone `createSession · startSession · pauseSession · resumeSession · completeSession · addPlayer · removePlayer · recordScore` — **nessun `deleteSession`**. Il client `api.liveSessions` non ha un endpoint DELETE-session wirato. La pagina `toolkit/history` (`client.tsx`) è read-only: nessun pulsante Elimina/Rimuovi sulle card sessione. `completeSession`/Finalize è una **transizione di stato** (la sessione resta poi visibile in `toolkit/history` come finalizzata), NON un delete. `removePlayer` rimuove un partecipante dalla sessione attiva, non la sessione. Di conseguenza **non esiste un ciclo CRUD con Delete per le sessioni toolkit**: la copertura U7 sulle sessioni resta Create (U7-11) + Save/score (U7-12), senza scenario di cancellazione.
 
@@ -48,14 +48,14 @@ Verifica nel codice di quali operazioni CRUD siano realmente esposte in UI per l
 | `(authenticated)/toolkits/[id]` | U7-08 | Flow |
 | `(authenticated)/hub/toolkits` | U7-09 | Smoke |
 | `(authenticated)/library/[gameId]/toolbox` | U7-10 | Smoke |
-| `(authenticated)/library/[gameId]/toolkit` | U7-11 | Flow |
+| `(authenticated)/library/[gameId]/toolkit` | U7-11 | Smoke |
 | `(authenticated)/library/[gameId]/toolkit/[sessionId]` | U7-12 | Flow |
 | `(authenticated)/library/[gameId]/play` | U7-13a, U7-17 | Smoke + Flow (CRUD) |
 | `(authenticated)/library/[gameId]/play/[campaignId]` | U7-13b, U7-14 | Flow |
 | `(authenticated)/library/[gameId]/play/[campaignId]/encounter` | U7-15 | Flow |
 | `(authenticated)/library/[gameId]/play/[campaignId]/translate` | U7-16 | Flow |
 
-> Nessuna route U7 marcata `skip`. `hub/toolkits` e `library/[gameId]/toolbox` sono redirect server-side (coperti come Smoke di redirect). `toolkit/[sessionId]` (tool rail generico) e `library/[gameId]/toolkit/[sessionId]` (variante game-specific con score input) condividono la stessa infrastruttura `useSessionStore.loadSession` e sono coperti insieme (U7-12), con osservabili distinti per la variante game-specific in U7-11→U7-12.
+> Nessuna route U7 marcata `skip`. `hub/toolkits`, `library/[gameId]/toolbox` e, dal #5315, `library/[gameId]/toolkit` sono redirect server-side (coperti come Smoke di redirect). `toolkit/[sessionId]` (tool rail generico) e `library/[gameId]/toolkit/[sessionId]` (variante game-specific con score input) condividono la stessa infrastruttura `useSessionStore.loadSession` e sono coperti insieme (U7-12), con osservabili distinti per la variante game-specific in U7-12.
 
 ---
 
@@ -219,21 +219,18 @@ Scenario U7-10 [Smoke]: /library/[gameId]/toolbox reindirizza alla pagina del gi
   Utente: marco
 ```
 
-### U7-11 · Library game toolkit — launcher sessione con template
+### U7-11 · Library game toolkit — redirect alla pagina del gioco
 
 ```gherkin
-Scenario U7-11 [Flow]: Apro il launcher toolkit di un gioco con template e avvio una sessione
+Scenario U7-11 [Smoke]: /library/[gameId]/toolkit reindirizza alla pagina del gioco
   Given sono loggato come marco@meepleai.test
-    And "Azul" è in libreria (Owned) e ha un template config (game-templates.ts → categorie/round)
+    And "Azul" è in libreria di marco (Owned) con {azulId}
+    And /library/[gameId]/toolkit è un redirect 307 a /library/[gameId] (#5315: era il launcher che avviava una partita dal toolkit; ora una partita si avvia dal foglio «Chi gioca?»)
   When apro /library/{azulId}/toolkit
-  Then vedo l'header "{Azul} Toolkit" con l'icona template 🎨
-    And la card "Game Template" con le Scoring Categories (Wall Tiles, Rows, Columns, Colors, Penalties) e i Round 1-5
-    And la card "Start {Azul} Session" con l'input giocatori e il pulsante "Start ... Session"
-  When compilo un giocatore (es. "HP-TEST-2026-07-10 P1") e clicco "Start Azul Session"
-  Then viene creata una live session (POST via useSessionStore.createSession) + aggiunti i player + startSession
-    And vengo reindirizzato a /library/{azulId}/toolkit/{sessionId}
-  Osservabile ✅: header "Azul Toolkit" + card "Game Template" con categorie/round + toast "Azul session started!" + navigazione a /library/{azulId}/toolkit/{sessionId}; nessun errore Console/Network
-  Route: /library/[gameId]/toolkit → /library/[gameId]/toolkit/[sessionId]
+  Then il browser atterra su /library/{azulId}
+    And la pagina del gioco è renderizzata: la fascia con il titolo "Azul" (h1) e i pulsanti «Gioca adesso» e «Chiedi alle regole»
+  Osservabile ✅: URL finale = /library/{azulId} + h1 "Azul" e «Gioca adesso» visibili; nessun errore Console/Network
+  Route: /library/[gameId]/toolkit → /library/[gameId]
   Utente: marco
 ```
 
@@ -241,7 +238,8 @@ Scenario U7-11 [Flow]: Apro il launcher toolkit di un gioco con template e avvio
 
 ```gherkin
 Scenario U7-12 [Flow]: Gioco una sessione toolkit (game-specific): scoreboard + registro punteggio
-  Given ho appena avviato una sessione Azul da U7-11 e sono su /library/{azulId}/toolkit/{sessionId}
+  Given ho appena avviato una partita di Azul dal foglio «Chi gioca?» (U6-02)
+    And dalla pagina del gioco /library/{azulId} apro «Strumenti» → «Segnapunti della partita in corso» e sono su /library/{azulId}/toolkit/{sessionId}
     And la sessione è InProgress con ≥1 partecipante e il template Azul carica round/categorie
   When la pagina carica la sessione (useSessionStore.loadSession) e apre la connessione SSE
     And inserisco un punteggio dal ScoreInput sticky (partecipante + round + categoria + valore)
@@ -373,11 +371,11 @@ Scenario U7-17 [Flow]: Ciclo di vita campagna libro-game — crea 2, rinomina, c
 
 - **Route coperte**: 16 / 16 (100%). Nessuna route `skip`.
 - **Scenari**: 18 totali (U7-13 splittato in 13a Smoke + 13b Flow; U7-17 = ciclo CRUD campagna).
-  - **Flow** (9): U7-02, U7-08, U7-11, U7-12, U7-13b, U7-14, U7-15, U7-16, U7-17.
-  - **Smoke** (9): U7-01, U7-03, U7-04, U7-05, U7-06, U7-07, U7-09, U7-10, U7-13a.
+  - **Flow** (8): U7-02, U7-08, U7-12, U7-13b, U7-14, U7-15, U7-16, U7-17.
+  - **Smoke** (10): U7-01, U7-03, U7-04, U7-05, U7-06, U7-07, U7-09, U7-10, U7-11, U7-13a. (U7-11 è Smoke dal #5315: il launcher è un redirect.)
 - **Copertura CRUD & persistenza (spec §3.1)**: vedi la tabella "Copertura CRUD & operazioni assenti" nelle note ambientali.
   - **Gamebook campaign**: ciclo Create→Rename→Delete con reload di persistenza = **U7-17** (Create anche in U7-13b; Save/progress gated dai narrative book = U7-14, conditional).
-  - **Toolkit session**: Create (U7-11) + Save/score (U7-12); **Delete assente in UI** (nessun `deleteSession` nello store né endpoint DELETE-session wirato; `toolkit/history` read-only; Finalize = transizione di stato, non delete). Nessun ciclo con Delete → annotato, niente Delete inventati.
+  - **Toolkit session**: Create (U6-02, il foglio «Chi gioca?», #5315) + Save/score (U7-12); **Delete assente in UI** (nessun `deleteSession` nello store né endpoint DELETE-session wirato; `toolkit/history` read-only; Finalize = transizione di stato, non delete). Nessun ciclo con Delete → annotato, niente Delete inventati.
 - **Rischi env da monitorare in esecuzione (Fase B)**:
   - Bug RowVersion (`POST /game-toolkits`) → toolkit seed potenzialmente assenti (nota 1).
   - `/toolkits` e `/toolkits/[id]` su endpoint `recommended` v1 → empty-state legittimo; U7-08 → `⚠️ blocked-env` se nessun id apribile (nota 2).

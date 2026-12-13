@@ -706,8 +706,9 @@ public sealed class PrivateGameRetrievalTests
     }
 
     // ─── La lista dei PDF del gioco privato (#4348) ───
-    // `PrivateGameHub` la legge al caricamento della pagina: vuota, ricaricata la pagina il
-    // regolamento spariva. La rotta non guardava chi chiede, quindi i PDF privati li vede solo il
+    // La pagina del gioco privato la legge al caricamento (oggi `useDocumentsByGame` in «Regole e
+    // documenti»; prima di #5315 `PrivateGameHub`): vuota, ricaricata la pagina il regolamento
+    // spariva. La rotta non guardava chi chiede, quindi i PDF privati li vede solo il
     // proprietario: per chiunque altro il gioco risponde come uno inesistente.
 
     [Fact]

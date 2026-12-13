@@ -2,7 +2,7 @@
  * PDF Client (FE-IMP-005)
  *
  * Modular client for DocumentProcessing bounded context.
- * Covers: PDF processing progress, cancellation, download
+ * Covers: PDF processing progress, download
  */
 
 import { z } from 'zod';
@@ -93,14 +93,6 @@ export function createPdfClient({ httpClient }: CreatePdfClientParams) {
         `/api/v1/documents/${encodeURIComponent(documentId)}/metrics`,
         PdfMetricsSchema
       );
-    },
-
-    /**
-     * Cancel ongoing PDF processing
-     * @param pdfId PDF document ID (GUID format)
-     */
-    async cancelProcessing(pdfId: string): Promise<void> {
-      return httpClient.delete(`/api/v1/pdfs/${encodeURIComponent(pdfId)}/processing`);
     },
 
     /**

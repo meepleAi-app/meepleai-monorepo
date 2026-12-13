@@ -947,8 +947,10 @@ public sealed class SubmitRuleDisputeCommandHandlerTests
     [Fact]
     public async Task Handle_PrivateGameOfSomeoneElse_IsADenial_LikeAnyOther()
     {
-        // Arrange — PrivateGameHub creates the session with gameId = the private game id, so a guest at the
-        // table could otherwise draw from the host's private PDF. The REAL gate here, over an in-memory database.
+        // Arrange — a guard: a session that carries a private game's id in gameId must not let a guest at the
+        // table draw from the host's private PDF. The old private game page (PrivateGameHub, removed by #5315)
+        // tried to create the session that way; since #5315 a private game travels as privateGameId. The REAL
+        // gate here, over an in-memory database.
         var session = CreateInProgressSession(withDbEntity: true, gameId: TestGameId);
         _dbContext.PrivateGames.Add(PrivateGame(TestGameId, ownerId: Guid.NewGuid()));
         _dbContext.SaveChanges();

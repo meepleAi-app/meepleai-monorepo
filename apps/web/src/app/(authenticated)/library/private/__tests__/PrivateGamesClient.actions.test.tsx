@@ -4,13 +4,16 @@
  * reachable; the proposal of #5077 opened only in tests that mounted its modal directly. These start from the card.
  */
 
+import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithQuery } from '@/__tests__/utils/query-test-utils';
+import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { ApiError, ValidationError } from '@/lib/api/core/errors';
 import { PaginatedPrivateGamesResponseSchema } from '@/lib/api/schemas/private-games.schemas';
+import { makeQueryClient } from '@/lib/queryClient';
 
 const library = vi.hoisted(() => ({
   getPrivateGames: vi.fn(),
@@ -66,15 +69,15 @@ const page = PaginatedPrivateGamesResponseSchema.parse({
   hasPreviousPage: false,
 });
 
-async function renderLibrary() {
-  renderWithQuery(<PrivateGamesClient />);
+async function renderLibrary(queryClient?: QueryClient) {
+  renderWithQuery(<PrivateGamesClient />, queryClient ? { queryClient } : undefined);
   const card = await screen.findByTestId(`game-card-${GAME_ID}`);
   const menu = screen.getByRole('button', { name: 'Actions for "Tile Kingdoms"' });
   return { card, menu };
 }
 
-async function choose(item: string) {
-  const { card, menu } = await renderLibrary();
+async function choose(item: string, queryClient?: QueryClient) {
+  const { card, menu } = await renderLibrary(queryClient);
   // The menu is a control of its own, not nested in the clickable card.
   expect(card.contains(menu)).toBe(false);
   await userEvent.click(menu);
@@ -321,5 +324,49 @@ describe('PrivateGamesClient edit form (#5088)', () => {
         expect.objectContaining({ yearPublished: 2021, playingTimeMinutes: 45 })
       )
     );
+  });
+});
+
+describe('PrivateGamesClient and the page of the game (#5315, review of C4)', () => {
+  /** The page of the game read earlier: the app does not read it again on mount (`refetchOnMount: false`). */
+  function withThePageRead(): QueryClient {
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(libraryKeys.privateGame(GAME_ID), page.items[0]);
+    return queryClient;
+  }
+
+  it('an edited game is read again by its page, not shown from the cache as it was', async () => {
+    library.updatePrivateGame.mockResolvedValue({ ...page.items[0], title: 'Tile Empires' });
+    const queryClient = withThePageRead();
+    await choose('Edit', queryClient);
+    const dialog = await screen.findByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(queryClient.getQueryState(libraryKeys.privateGame(GAME_ID))).toBeUndefined();
+  });
+
+  it('a deleted game is not shown by its page from the cache', async () => {
+    const queryClient = withThePageRead();
+    await choose('Delete', queryClient);
+    const confirm = await screen.findByRole('alertdialog');
+
+    await userEvent.click(within(confirm).getByTestId('confirm-delete-btn'));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(queryClient.getQueryState(libraryKeys.privateGame(GAME_ID))).toBeUndefined();
+  });
+
+  it('a deletion that is refused leaves the page of the game as it is', async () => {
+    library.deletePrivateGame.mockRejectedValueOnce(refused(500));
+    const queryClient = withThePageRead();
+    await choose('Delete', queryClient);
+    const confirm = await screen.findByRole('alertdialog');
+
+    await userEvent.click(within(confirm).getByTestId('confirm-delete-btn'));
+
+    expect(await within(confirm).findByText(/could not be deleted/)).toBeInTheDocument();
+    expect(queryClient.getQueryData(libraryKeys.privateGame(GAME_ID))).toEqual(page.items[0]);
   });
 });

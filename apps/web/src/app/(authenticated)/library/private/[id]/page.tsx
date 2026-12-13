@@ -12,6 +12,9 @@
  *   già mostrato resta quando una rilettura fallisce (React Query tiene l'ultima risposta).
  * - `?play=1` apre il foglio «Chi gioca?» all'arrivo (ci portano `/library/[gameId]` per un id privato e
  *   `/sessions/new?gameId=`); poi `play` esce dall'indirizzo, così un ricaricamento o il tasto indietro non lo riaprono.
+ * - Il titolo del documento dice ciò che dice la pagina, con le parole di `/library/[gameId]` (WCAG 2.4.2: lo legge
+ *   l'annunciatore di rotta), e torna quello di prima quando la pagina se ne va. Qui e non in un layout: sotto c'è
+ *   `/toolkit/configure`, che ha il suo.
  */
 
 'use client';
@@ -28,6 +31,23 @@ import {
   LibraryGameNotFound,
 } from '@/components/features/game-page/LibraryGameStates';
 import { usePrivateGame } from '@/hooks/queries/useLibrary';
+import { useTranslation } from '@/hooks/useTranslation';
+
+const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
+
+/** What the page says while it does not show the game: each is also the key of its document title. */
+type NoGame = 'loading' | 'error' | 'notFound';
+
+function noGame(read: {
+  readonly game: unknown;
+  readonly isError: boolean;
+  readonly isFetchedAfterMount: boolean;
+}): NoGame {
+  if (!read.isFetchedAfterMount) return 'loading';
+  // A fault comes before «not found»: a `null` left in the cache stays the data when its rereading fails.
+  if (read.isError) return 'error';
+  return read.game === null ? 'notFound' : 'loading';
+}
 
 export default function PrivateGamePage(): JSX.Element {
   const params = useParams<{ id: string }>();
@@ -35,6 +55,7 @@ export default function PrivateGamePage(): JSX.Element {
   const router = useRouter();
   const searchParams = useSearchParams();
   const play = searchParams?.get('play') === '1';
+  const { t } = useTranslation();
 
   const { data: game, isError, isFetchedAfterMount, isFetching, refetch } = usePrivateGame(id);
 
@@ -55,11 +76,21 @@ export default function PrivateGamePage(): JSX.Element {
     router.replace(`/library/private/${id}${rest ? `?${rest}` : ''}`, { scroll: false });
   }, [shown, play, query, id, router]);
 
-  if (game) {
-    return <GamePage model={gamePageModelFromPrivate(game)} sheetOpenOnMount={play} />;
-  }
-  if (!isFetchedAfterMount) return <GamePageSkeleton />;
-  if (isError) return <LibraryGameError onRetry={() => void refetch()} />;
-  if (game === null) return <LibraryGameNotFound />;
+  const state = game ? null : noGame({ game, isError, isFetchedAfterMount });
+
+  const documentTitle = game
+    ? t(`${DOCUMENT_TITLE}.format`, { gameName: game.title })
+    : t(`${DOCUMENT_TITLE}.${state}`);
+  useEffect(() => {
+    const previous = document.title;
+    document.title = documentTitle;
+    return () => {
+      document.title = previous;
+    };
+  }, [documentTitle]);
+
+  if (game) return <GamePage model={gamePageModelFromPrivate(game)} sheetOpenOnMount={play} />;
+  if (state === 'error') return <LibraryGameError onRetry={() => void refetch()} />;
+  if (state === 'notFound') return <LibraryGameNotFound />;
   return <GamePageSkeleton />;
 }

@@ -12,17 +12,28 @@
  *   sezione «Regole e documenti».
  * - `?play=1` apre il foglio «Chi gioca?» e poi esce dall'indirizzo, col foglio che resta aperto.
  * - Un 404, o il gioco di un altro utente, dice «non trovato»; un guasto «Riprova». Un «non trovato» in cache si rilegge.
+ * - Il titolo del documento dice ciò che dice la pagina, come in `/library/[gameId]` (WCAG 2.4.2).
  */
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { ForbiddenError, NetworkError, NotFoundError, ServerError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
+import { t } from '@/test-utils/test-i18n';
 
 import PrivateGamePage from '../page';
+
+/** The titles of the document the page sets, in the language of the app. */
+const TITLE_MESSAGES = Object.fromEntries(
+  ['format', 'loading', 'error', 'notFound'].map(state => {
+    const key = `pages.library.gameDetail.documentTitle.${state}`;
+    return [key, t(key, 'it')];
+  })
+);
 
 const ID = '55555555-5555-4555-8555-555555555555';
 const ENDPOINT = `/api/v1/private-games/${ID}`;
@@ -114,12 +125,14 @@ function newQueryClient(): QueryClient {
 function renderPage(queryClient: QueryClient = newQueryClient()) {
   const page = () => (
     <QueryClientProvider client={queryClient}>
-      <PrivateGamePage />
+      <IntlProvider locale="it" messages={TITLE_MESSAGES}>
+        <PrivateGamePage />
+      </IntlProvider>
     </QueryClientProvider>
   );
-  const { rerender } = render(page());
+  const { rerender, unmount } = render(page());
   // A new address (`useSearchParams` reads `search.params`) without a new page: what `router.replace` does in Next.
-  return { queryClient, rerenderAt: () => rerender(page()) };
+  return { queryClient, unmount, rerenderAt: () => rerender(page()) };
 }
 
 function title(): Promise<HTMLElement> {
@@ -129,6 +142,7 @@ function title(): Promise<HTMLElement> {
 beforeEach(async () => {
   vi.clearAllMocks();
   search.params = new URLSearchParams();
+  document.title = 'MeepleAI';
   const { api } = await import('@/lib/api');
   const { getCurrentUser } = await import('@/actions/auth');
   (getCurrentUser as unknown as Mock).mockResolvedValue({ success: true, user: ME });
@@ -272,6 +286,15 @@ describe('/library/private/[id] — ?play=1', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  it('only play=1 opens the sheet: ?play=0 leaves it closed and the address as it is', async () => {
+    search.params = new URLSearchParams('play=0');
+    renderPage();
+
+    await title();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it('on a game that is not there the address stays as it is', async () => {
     search.params = new URLSearchParams('play=1');
     (await getPrivateGame()).mockRejectedValue(
@@ -371,6 +394,22 @@ describe('/library/private/[id] — un gioco che non si mostra', () => {
     expect(await title()).toBeInTheDocument();
   });
 
+  it('a «not found» in the cache whose rereading fails says the game did not load, not «not found»', async () => {
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.privateGame(ID), null);
+    const read = await getPrivateGame();
+    read.mockRejectedValueOnce(new ServerError({ message: 'HTTP 500', endpoint: ENDPOINT }));
+    renderPage(queryClient);
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Il gioco non si è caricato' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Gioco non trovato')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
+    expect(await title()).toBeInTheDocument();
+  });
+
   it('a rereading that fails keeps the game on the page', async () => {
     const read = await getPrivateGame();
     const { queryClient } = renderPage();
@@ -385,5 +424,52 @@ describe('/library/private/[id] — un gioco che non si mostra', () => {
       screen.getByRole('heading', { level: 1, name: 'Il gioco di Marco' })
     ).toBeInTheDocument();
     expect(screen.queryByText('Il gioco non si è caricato')).not.toBeInTheDocument();
+  });
+});
+
+describe('/library/private/[id] — il titolo del documento', () => {
+  it('names the game, as the page of a catalog game does', async () => {
+    renderPage();
+
+    await title();
+    expect(document.title).toBe('Il gioco di Marco · MeepleAI');
+  });
+
+  it('says the game is loading while it is read', async () => {
+    (await getPrivateGame()).mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    await waitFor(() => expect(document.title).toBe('Caricamento gioco — MeepleAI'));
+  });
+
+  it('says «not found» on a 404', async () => {
+    (await getPrivateGame()).mockRejectedValue(
+      new NotFoundError({ message: 'HTTP 404', endpoint: ENDPOINT })
+    );
+    renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Gioco non trovato' });
+    expect(document.title).toBe('Gioco non trovato — MeepleAI');
+  });
+
+  it('says the game did not load on a fault, also over a «not found» left in the cache', async () => {
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.privateGame(ID), null);
+    (await getPrivateGame()).mockRejectedValue(
+      new ServerError({ message: 'HTTP 500', endpoint: ENDPOINT })
+    );
+    renderPage(queryClient);
+
+    await screen.findByRole('heading', { level: 1, name: 'Il gioco non si è caricato' });
+    expect(document.title).toBe('Il gioco non si è caricato — MeepleAI');
+  });
+
+  it('gives the title back when the page goes away', async () => {
+    const { unmount } = renderPage();
+    await title();
+
+    unmount();
+
+    expect(document.title).toBe('MeepleAI');
   });
 });

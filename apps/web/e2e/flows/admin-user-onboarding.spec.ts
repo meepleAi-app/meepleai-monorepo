@@ -357,7 +357,8 @@ test.describe('Admin-User Onboarding Flow @flow @critical @slow', () => {
     if (!state.pdfReady)
       test.skip(true, state.failureReason ?? 'PDF not processed — a grounded answer needs the KB');
     const page = state.userPage!;
-    const chatPage = new GameChatPage(page, state.gameId!);
+    // The game of test 5 is a private game (`addCustomGame`): its chat is the panel on its page (#5315).
+    const chatPage = new GameChatPage(page, state.gameId!, 'private');
 
     await test.step('Open the game chat', async () => {
       await chatPage.goto();

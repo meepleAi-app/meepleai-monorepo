@@ -621,4 +621,18 @@ describe('/library/[gameId] — il librogame', () => {
     expect(screen.queryByRole('button', { name: /Gioca adesso/ })).not.toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
   });
+
+  it('?play=1 (an old «nuova partita» link) opens no sheet there, and leaves the address', async () => {
+    search.params = new URLSearchParams('play=1');
+    const m = await serveOwned();
+    m.getGameDetail.mockResolvedValue({ ...LIBRARY_ENTRY, gameTitle: 'Nanolith' });
+    renderPage();
+
+    expect(await screen.findByTestId('libro-view')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`, { scroll: false })
+    );
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
 });

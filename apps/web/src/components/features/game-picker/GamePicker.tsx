@@ -5,12 +5,14 @@
  *
  * Issue #2089 — Unified 3 divergent search widgets: the desktop session wizard's library search (client-filter, no
  * debounce, silent catch) and manual name entry, and the game-night quick start's search (Enter-only trigger, no
- * debounce, silent catch). #5315 retired both wizards with the other ways of starting a game.
+ * debounce, silent catch). #5315 retired both wizards with the other ways of starting a game, and with them the two
+ * props only they used: the manual name entry (`allowManualEntry`) and the slot at the end of a row
+ * (`renderResultExtra`).
  *
  * Features:
  * - Source prop: 'library' | 'catalog' | 'both'
  * - Debounced input (300ms default) — replaces Enter-only / no-debounce patterns
- * - 5 canonical states: loading / error / empty / manual-entry / manual-unknown-warning
+ * - 3 canonical states: loading / error / empty
  * - BE-side search filter (uses api.library.getLibrary({ search }) / api.sharedGames.search)
  * - Error feedback on the page, with a retry (replaces silent catch{})
  *
@@ -31,7 +33,7 @@
 import { useCallback, useEffect, useId, useState, type JSX, type KeyboardEvent } from 'react';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Loader2, Search } from 'lucide-react';
+import { Loader2, Search } from 'lucide-react';
 
 import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { Button } from '@/components/ui/primitives/button';
@@ -49,8 +51,6 @@ export interface GameOption {
   id: string;
   title: string;
   imageUrl?: string;
-  /** True when the option is a free-text manual entry (no backing id from library/catalog). */
-  manual?: boolean;
 }
 
 export type GamePickerSource = 'library' | 'catalog' | 'both';
@@ -62,8 +62,6 @@ export interface GamePickerProps {
   value: GameOption | null;
   /** Callback fired when the user selects a game (or clears the selection with null). */
   onChange: (option: GameOption | null) => void;
-  /** When true, surfaces a free-text input that produces a manual-entry GameOption (manual: true). */
-  allowManualEntry?: boolean;
   /** Placeholder for the search input (default: "Cerca un gioco…"). */
   placeholder?: string;
   /** Debounce delay in ms (default 300). */
@@ -95,11 +93,6 @@ export interface GamePickerProps {
   listClassName?: string;
   /** Stable testid prefix for E2E selectors (default: "game-picker"). */
   testId?: string;
-  /**
-   * Optional slot rendered to the right of each result row (e.g. KB badges, custom indicators).
-   * Receives the {@link GameOption}; return null to skip.
-   */
-  renderResultExtra?: (option: GameOption) => React.ReactNode;
 }
 
 // ============================================================================
@@ -110,7 +103,6 @@ export function GamePicker({
   source,
   value,
   onChange,
-  allowManualEntry = false,
   placeholder = 'Cerca un gioco…',
   debounceMs = 300,
   maxResults = 10,
@@ -121,11 +113,9 @@ export function GamePicker({
   'aria-invalid': ariaInvalid,
   listClassName,
   testId = 'game-picker',
-  renderResultExtra,
 }: GamePickerProps): JSX.Element {
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedQuery = useDebounce(searchQuery, debounceMs);
-  const [manualTitle, setManualTitle] = useState('');
   // The option the keyboard is on, by game id: when the list changes and the game is gone,
   // there is no active option any more.
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -232,14 +222,7 @@ export function GamePicker({
   const handleClear = useCallback(() => {
     onChange(null);
     setSearchQuery('');
-    setManualTitle('');
   }, [onChange]);
-
-  const handleManualConfirm = useCallback(() => {
-    const trimmed = manualTitle.trim();
-    if (trimmed.length === 0) return;
-    onChange({ id: `manual-${trimmed}`, title: trimmed, manual: true });
-  }, [manualTitle, onChange]);
 
   // ---------------------------------------------------------------------------
   // Selected-state render
@@ -251,9 +234,7 @@ export function GamePicker({
           <PickerCover imageUrl={value.imageUrl} className="h-12 w-12 rounded-lg" />
           <div className="flex-1 min-w-0">
             <p className="font-semibold truncate">{value.title}</p>
-            <p className="text-xs text-muted-foreground">
-              {value.manual ? 'Inserimento manuale' : 'Dalla tua libreria/catalogo'}
-            </p>
+            <p className="text-xs text-muted-foreground">Dalla tua libreria/catalogo</p>
           </div>
           {!disabled && (
             <Button
@@ -268,14 +249,12 @@ export function GamePicker({
             </Button>
           )}
         </div>
-
-        {value.manual && <ManualUnknownWarning testId={testId} />}
       </div>
     );
   }
 
   // ---------------------------------------------------------------------------
-  // Default render: search input + results + optional manual entry
+  // Default render: search input + results
   // ---------------------------------------------------------------------------
   return (
     <div data-testid={testId} className="space-y-3">
@@ -350,7 +329,6 @@ export function GamePicker({
                 className="h-10 w-10 rounded-lg flex-shrink-0"
               />
               <span className="font-medium text-sm truncate flex-1">{option.title}</span>
-              {renderResultExtra?.(option)}
             </button>
           </li>
         ))}
@@ -407,36 +385,6 @@ export function GamePicker({
             : 'Nessun risultato. Prova con un altro nome.'}
         </p>
       )}
-
-      {/* Optional manual entry */}
-      {allowManualEntry && (
-        <>
-          <div className="relative flex items-center gap-3" aria-hidden="true">
-            <div className="flex-1 border-t border-border" />
-            <span className="text-xs text-muted-foreground px-2">oppure</span>
-            <div className="flex-1 border-t border-border" />
-          </div>
-          <div className="flex gap-2">
-            <Input
-              placeholder="Nome del gioco (es. Catan, Ticket to Ride…)"
-              value={manualTitle}
-              onChange={e => setManualTitle(e.target.value)}
-              disabled={disabled}
-              data-testid={`${testId}-manual-input`}
-              aria-label="Nome del gioco"
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleManualConfirm}
-              disabled={disabled || manualTitle.trim().length === 0}
-              data-testid={`${testId}-manual-confirm`}
-            >
-              Usa
-            </Button>
-          </div>
-        </>
-      )}
     </div>
   );
 }
@@ -473,29 +421,6 @@ function PickerCover({ imageUrl, className }: PickerCoverProps): JSX.Element {
       className={cn(className, 'object-cover')}
       onError={() => setFailed(true)}
     />
-  );
-}
-
-// ============================================================================
-// Sub-component: Manual-unknown warning
-// ============================================================================
-
-interface ManualUnknownWarningProps {
-  testId: string;
-}
-
-function ManualUnknownWarning({ testId }: ManualUnknownWarningProps): JSX.Element {
-  return (
-    <div
-      role="alert"
-      data-testid={`${testId}-manual-warning`}
-      className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3"
-    >
-      <AlertTriangle className="mt-0.5 h-4 w-4 flex-none text-amber-600" aria-hidden="true" />
-      <p className="text-xs text-amber-900">
-        <strong>Gioco non riconosciuto</strong> — il sistema non potrà fornire regole AI.
-      </p>
-    </div>
   );
 }
 

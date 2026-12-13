@@ -5,7 +5,8 @@
  * Uses liveSessionsClient + sessionTrackingClient instead of raw fetch.
  *
  * Features:
- * - Session lifecycle: create, join, pause, resume, complete
+ * - Session lifecycle: join, pause, resume, complete. A game is created and started by the «Chi gioca?» sheet, in one
+ *   request (#5315): the store's own create → seat → start path, used only by the toolkit launcher, went with it.
  * - Real-time score updates via SSE
  * - Optimistic UI for score submissions
  * - Player management
@@ -22,11 +23,8 @@ import type {
   LiveSessionSummaryDto,
   LiveSessionRoundScoreDto,
   LiveSessionStatus,
-  CreateLiveSessionRequest,
-  AddPlayerRequest,
   RecordScoreRequest,
 } from '@/lib/api/schemas/live-sessions.schemas';
-import { nextFreePlayerColor } from '@/lib/sessions/player-colors';
 
 /**
  * Active tool identifier. Base tools have fixed IDs; custom toolkit tools use their name.
@@ -49,17 +47,14 @@ export interface SessionStore {
   activeTool: ToolId;
 
   // Actions — Session Lifecycle
-  createSession: (request: CreateLiveSessionRequest) => Promise<string>;
   joinSession: (code: string) => Promise<LiveSessionDto>;
   loadSession: (sessionId: string) => Promise<void>;
   loadActiveSessions: () => Promise<void>;
-  startSession: () => Promise<void>;
   pauseSession: () => Promise<void>;
   resumeSession: () => Promise<void>;
   completeSession: () => Promise<void>;
 
   // Actions — Players
-  addPlayer: (request: AddPlayerRequest) => Promise<string>;
   removePlayer: (playerId: string) => Promise<void>;
 
   // Actions — Scoring
@@ -90,22 +85,6 @@ export const useSessionStore = create<SessionStore>()(
   devtools(
     (set, get) => ({
       ...initialState,
-
-      // ========== Create Session ==========
-      createSession: async (request: CreateLiveSessionRequest) => {
-        set({ isLoading: true, error: null }, false, 'createSession/start');
-        try {
-          const sessionId = await api.liveSessions.createSession(request);
-          // Load the full session after creation
-          const session = await api.liveSessions.getSession(sessionId);
-          set({ activeSession: session, isLoading: false }, false, 'createSession/success');
-          return sessionId;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Failed to create session';
-          set({ error: msg, isLoading: false }, false, 'createSession/error');
-          throw err;
-        }
-      },
 
       // ========== Join Session ==========
       joinSession: async (code: string) => {
@@ -157,23 +136,6 @@ export const useSessionStore = create<SessionStore>()(
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Failed to load sessions';
           set({ error: msg, isLoading: false }, false, 'loadActiveSessions/error');
-          throw err;
-        }
-      },
-
-      // ========== Start Session ==========
-      startSession: async () => {
-        const { activeSession } = get();
-        if (!activeSession) throw new Error('No active session');
-
-        set({ isLoading: true, error: null }, false, 'startSession/start');
-        try {
-          await api.liveSessions.startSession(activeSession.id);
-          const updated = await api.liveSessions.getSession(activeSession.id);
-          set({ activeSession: updated, isLoading: false }, false, 'startSession/success');
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Failed to start session';
-          set({ error: msg, isLoading: false }, false, 'startSession/error');
           throw err;
         }
       },
@@ -249,49 +211,6 @@ export const useSessionStore = create<SessionStore>()(
         } catch (err) {
           const msg = err instanceof Error ? err.message : 'Failed to complete session';
           set({ error: msg, isLoading: false }, false, 'completeSession/error');
-          throw err;
-        }
-      },
-
-      // ========== Add Player ==========
-      addPlayer: async (request: AddPlayerRequest) => {
-        const { activeSession } = get();
-        if (!activeSession) throw new Error('No active session');
-
-        // #4107: `color` è `.optional()` nello schema, ma ometterlo NON significa «scegline
-        // uno» — il binder del backend lega `0`, cioè `Red`, a ogni giocatore. La pagina
-        // toolkit lo ometteva, e dal secondo giocatore il dominio rifiutava con «Color Red is
-        // already taken by another player»: il flusso non aveva un solo caso che riuscisse.
-        //
-        // Assegnare qui, e non nei chiamanti, chiude la CLASSE del difetto: tre dei quattro
-        // chiamanti passavano un colore corretto, il quarto l'aveva dimenticato, e nulla
-        // impediva al quinto di fare lo stesso.
-        const resolved: AddPlayerRequest =
-          request.color != null
-            ? request
-            : {
-                ...request,
-                color: nextFreePlayerColor(activeSession.players?.map(p => p.color) ?? []),
-              };
-
-        if (resolved.color == null) {
-          // Tutti i colori sono occupati. Dirlo esplicitamente: mandare la richiesta senza
-          // colore riporterebbe il 400 «Color Red is already taken», che parla di colori e non
-          // di «sessione piena».
-          const msg = 'Tutti i colori giocatore sono già assegnati in questa sessione';
-          set({ error: msg }, false, 'addPlayer/error');
-          throw new Error(msg);
-        }
-
-        try {
-          const playerId = await api.liveSessions.addPlayer(activeSession.id, resolved);
-          // Reload session to get updated player list
-          const updated = await api.liveSessions.getSession(activeSession.id);
-          set({ activeSession: updated }, false, 'addPlayer/success');
-          return playerId;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Failed to add player';
-          set({ error: msg }, false, 'addPlayer/error');
           throw err;
         }
       },

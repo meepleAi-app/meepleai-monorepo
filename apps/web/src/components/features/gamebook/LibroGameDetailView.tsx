@@ -10,7 +10,8 @@
  *
  * Scope (Iter B1): hero card with session+game gradient cover, nano-mark badge,
  * 4-cell meta grid, connection pip bar with real ManaPips, CTA primary, tabs
- * Info/AI Chat/Toolbox/Toolkit (B2).
+ * Info/AI Chat (B2). The Toolbox and Toolkit tabs are gone (#5315): they linked to
+ * `/library/[gameId]/toolbox` and `/toolkit`, old addresses that now come back here.
  *
  * Theme: forces `data-theme="light"` on the root so the warm cream palette
  * from the storyboard is preserved regardless of the user's global preference.
@@ -19,7 +20,6 @@
 
 import { useState, type ReactElement } from 'react';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { GameBookList } from '@/components/features/gamebook/GameBookList';
@@ -30,7 +30,7 @@ import { useChatPanelStore } from '@/lib/stores/chat-panel-store';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-type TabId = 'info' | 'chat' | 'toolbox' | 'toolkit';
+type TabId = 'info' | 'chat';
 
 export interface LibroGameDetailViewProps {
   readonly gameDetail: LibraryGameDetail;
@@ -169,12 +169,6 @@ export function LibroGameDetailView({
           <TabButton id="chat" active={tab === 'chat'} onClick={() => setTab('chat')}>
             AI Chat
           </TabButton>
-          <TabButton id="toolbox" active={tab === 'toolbox'} onClick={() => setTab('toolbox')}>
-            Toolbox
-          </TabButton>
-          <TabButton id="toolkit" active={tab === 'toolkit'} onClick={() => setTab('toolkit')}>
-            Toolkit
-          </TabButton>
         </nav>
 
         <section
@@ -186,7 +180,7 @@ export function LibroGameDetailView({
           {tab === 'info' && (
             <InfoPanel detail={gameDetail} books={books} booksLoading={booksLoading} />
           )}
-          {/* #2750 C1 — the 3 non-Info tabs wire to real surfaces (was a placeholder). */}
+          {/* #2750 C1 — the non-Info tab wires to a real surface (was a placeholder). */}
           {tab === 'chat' && (
             <ChatTabPanel
               onOpen={() =>
@@ -197,20 +191,6 @@ export function LibroGameDetailView({
                   kbStatus: 'ready',
                 })
               }
-            />
-          )}
-          {tab === 'toolbox' && (
-            <ToolLinkPanel
-              label="Toolbox"
-              href={`/library/${gameDetail.gameId}/toolbox`}
-              description="Mazzi, fasi e strumenti di sessione per questo gioco."
-            />
-          )}
-          {tab === 'toolkit' && (
-            <ToolLinkPanel
-              label="Toolkit"
-              href={`/library/${gameDetail.gameId}/toolkit`}
-              description="Suggerimenti AI e strumenti generati dalla knowledge base."
             />
           )}
         </section>
@@ -363,30 +343,6 @@ function ChatTabPanel({ onOpen }: { onOpen: () => void }): ReactElement {
       >
         <span aria-hidden="true">💬</span> Apri chat con l&rsquo;agente
       </button>
-    </div>
-  );
-}
-
-// #2750 C1 — Toolbox/Toolkit tabs: link to the dedicated in-app sub-pages
-// (/library/[gameId]/toolbox|toolkit) that already exist.
-function ToolLinkPanel({
-  label,
-  href,
-  description,
-}: {
-  label: string;
-  href: string;
-  description: string;
-}): ReactElement {
-  return (
-    <div className="rounded-[14px] border border-dashed border-[rgba(180,130,80,0.32)] bg-card p-6 text-center">
-      <p className="mb-3 text-[15px] text-[#5a4a38]">{description}</p>
-      <Link
-        href={href}
-        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-game))] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
-      >
-        Apri {label}
-      </Link>
     </div>
   );
 }

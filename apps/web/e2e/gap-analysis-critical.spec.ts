@@ -139,7 +139,8 @@ test.describe('Gap Analysis: Critical Features', () => {
       // await page.goto('/play-records/[id]');
 
       // The add-player button of /play-records/new (`SessionCreateForm`). `add-player-button` matched only the
-      // game-night quick start, retired in #5315.
+      // game-night quick start, retired in #5315. The swap keeps the selector real, not the test: it was broken before,
+      // and still is, because `player-search`, `player-result` and `player-list` below exist in no component.
       const addPlayerButton = page.locator('[data-testid="add-player-btn"]');
       await addPlayerButton.click();
 

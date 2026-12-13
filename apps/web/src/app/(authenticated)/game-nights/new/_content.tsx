@@ -205,14 +205,16 @@ export function NewGameNightContent(): ReactElement {
   }, [preselectedGameId]);
 
   // ─── URL `?step=` sync (reducer → URL)
+  // Once chosen, the game of `?gameId` leaves the address too: a reload would choose it again on top of the restored
+  // draft, where the user may have taken it away. It runs again when the game is chosen (`preselectedGameId`).
   useEffect(() => {
-    const current = searchParams.get('step');
-    const next = String(state.step);
-    if (current === next) return;
     const params = new URLSearchParams(searchParams.toString());
-    params.set('step', next);
-    router.replace(`?${params.toString()}`, { scroll: false });
-  }, [state.step, router, searchParams]);
+    params.set('step', String(state.step));
+    if (preselectionDoneRef.current) params.delete('gameId');
+    const next = params.toString();
+    if (next === searchParams.toString()) return;
+    router.replace(`?${next}`, { scroll: false });
+  }, [state.step, router, searchParams, preselectedGameId]);
 
   // ─── Step 3 hooks
   const playerSearch = usePlayerSearch({ query: playerSearchQuery });

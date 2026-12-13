@@ -101,7 +101,7 @@ Scenario U6-02 [Flow]: Avvio una partita dal foglio «Chi gioca?» ed entro in l
   Given sono loggato come marco@meepleai.test
     And ho "Azul" nella library (seed: marco possiede Azul) con {azulId}
   When apro /sessions/new?gameId={azulId}
-  Then il browser atterra su /library/{azulId} (redirect 307 a /library/{azulId}?play=1; poi `play` esce dall'indirizzo) con il foglio «Chi gioca? Azul» aperto
+  Then il browser atterra su /library/{azulId} (redirect 307 a /library/{azulId}?play=1; poi `play` esce dall'indirizzo) con il foglio «Chi gioca a Azul?» aperto
     And io sono già al tavolo come host («Tu»)
   When aggiungo l'ospite "HP-TEST-2026-07-10 Sara" per nome (o tocco "sara" fra i compagni recenti, se c'è)
     And clicco «Inizia la partita»

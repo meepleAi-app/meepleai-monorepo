@@ -1142,12 +1142,11 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/[gameId]` → `/games/{gameId}` — `router.replace`; condizione: gioco del catalogo non in libreria (la lettura della libreria ha risposto 404), su una risposta letta con la pagina montata
   - `/library/[gameId]` → `/library/private/{gameId}` (con `?play=1` se c'era) — `router.replace`; condizione: gioco privato dell'utente, su una risposta letta con la pagina montata
   - `/library/[gameId]` → `/library/{gameId}/agent` — `router.replace`; condizione: `?tab=aiChat` (link delle notifiche) su un gioco del catalogo in libreria
-  - `/library/[gameId]` → `/library/{gameId}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto)
+  - `/library/[gameId]` → `/library/{gameId}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto; sul librogame, che non ha il foglio, `play` esce e basta)
   - `/library/[gameId]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
   - `/library/[gameId]` → rilettura del gioco — error-state "Riprova"; condizione: stato error (anche una lettura della libreria fallita per un motivo che non è il 404)
   - `/library/[gameId]` → `/library` — `LibroGameDetailView` back (←); condizione: `renderLibroView`
-  - `/library/[gameId]` → `/library/{gameId}/toolbox` (poi redirect 307 → `/library/{gameId}`) — `LibroGameDetailView` tab Toolbox `<Link>`; condizione: `renderLibroView && tab==='toolbox'`. ⚠️ Un link a sé stesso: riporta alla stessa vista del librogame, sulla scheda predefinita. Lo era già prima di #5315 (portava a `?tab=toolbox`, che la vista del librogame non legge); il librogame è fuori dal perimetro di #5315
-  - `/library/[gameId]` → `/library/{gameId}/toolkit` (poi redirect 307 → `/library/{gameId}`) — `LibroGameDetailView` tab Toolkit `<Link>`; condizione: `renderLibroView && tab==='toolkit'`. ⚠️ Un link a sé stesso, come la scheda Toolbox: dal #5315 la pagina di avvio del toolkit non c'è più; il librogame è fuori dal perimetro di #5315
+  - (le schede Toolbox e Toolkit di `LibroGameDetailView` non ci sono più, #5315: portavano a `/library/{gameId}/toolbox` e `/toolkit`, due redirect alla stessa vista)
   - `/library/[gameId]` → slide-over globale `ChatSlideOverPanel` — `ChatTabPanel onOpen` → `openChat(...)`; condizione: `renderLibroView && tab==='chat'`
   - `/library/[gameId]` → drawer `CampaignSetupDrawer` — `NanolithCampaignCTA` "Avvia libro game" in `LibroGameDetailView`; condizione: `isLibroGame===true`
 - **`/library/[gameId]/agent`** (#5315: la chat del gioco a tutta pagina)
@@ -1314,7 +1313,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 | LibraryGameDetailPage | `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx` | Dispatcher (`useLibraryGameRoute`): `GamePage` · libro · reindirizzamenti · stati; `?play=1`; fetch GameBooks (SI-6) |
 | LibraryGameDetailLayout / LibraryGameHeader | `apps/web/src/app/(authenticated)/library/[gameId]/layout.tsx` | Risolve `document.title` 3-stato via useLibraryGameDetail; nessun chrome MiniNav |
 | GamePage + GamePageSections | `apps/web/src/components/features/game-page/` | La pagina del gioco (#5315): `GameBand`, poi le sezioni; una colonna su telefono, due da `lg` |
-| LibroGameDetailView | `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx` | Vista libro-game (hero warm + 4 tab info/chat/toolbox/toolkit) |
+| LibroGameDetailView | `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx` | Vista libro-game (hero warm + 2 tab info/chat; toolbox e toolkit tolte con #5315) |
 | LibraryGameChatPage | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | La chat del gioco a tutta pagina (`GameChatTab`), dietro lo stato delle regole (#5315) |
 | ToolboxLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolbox/page.tsx` | Redirect 307 → `/library/[gameId]` (#5315) |
 | KbHubContent | `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx` | Orchestratore KB user-side (status/pdfs/reindex/raptor/delete) |
@@ -1367,8 +1366,6 @@ flowchart LR
   LIB -->|"card browse / AddGameDrawer manual|catalog"| DET
   LIB -->|"tab=games entry"| GAMES
   DET -->|"back / error / close libro"| LIB
-  DET -->|"libro: tab Toolbox (redirect 307)"| TBOX
-  DET -->|"libro: tab Toolkit (redirect 307)"| TKIT
   DET -->|"?tab=aiChat (replace)"| AGT
   AGT -->|"Torna a … / librogame"| DET
   TBOX -->|"redirect 307"| DET
@@ -1675,7 +1672,7 @@ _Route-group: `(authenticated)` · 5 pagine_
 - **Wizard stepper (chip 1..4)**: ogni chip (`data-slot game-night-create-stepper-stepN`) dispatcha `goToStep(step)` → salto diretto a QUALSIASI step (non gated dalla completezza) — `apps/web/src/components/features/game-night-create/GameNightCreateWizard.tsx`
 - **Input 'title' separato**: input locale (`data-slot game-night-create-title-input`, maxLength 200) con `useState('')` sopra il wizard; passato al wizard e a `buildSubmitPayload`
 - **Draft restore**: `dispatch restoreFromDraft` se `draftPersist.initialDraft!=null` (una sola volta via `draftRestoredRef`). Autosave DISABILITATO se `fixtureState!=null`
-- **`?gameId` (#5315)**: «Programma per un altro giorno» del foglio «Chi gioca?». `usePreselectedGame` chiede `GET /library/games/{id}/status`: se il gioco è in libreria (quindi fra quelli che il passo 4 offre) `dispatch selectGame`, una volta sola e dopo la bozza ripresa; un gioco fuori libreria, un id sconosciuto (404) o una lettura fallita non scelgono niente — `apps/web/src/app/(authenticated)/game-nights/new/_lib/usePreselectedGame.ts`
+- **`?gameId` (#5315)**: «Programma per un altro giorno» del foglio «Chi gioca?». `usePreselectedGame` chiede `GET /library/games/{id}/status`: se il gioco è in libreria (quindi fra quelli che il passo 4 offre) `dispatch selectGame`, una volta sola e dopo la bozza ripresa, poi `gameId` esce dall'indirizzo (la sync di `?step` lo toglie: un ricaricamento non lo sceglie di nuovo sopra la bozza); un gioco fuori libreria, un id sconosciuto (404) o una lettura fallita non scelgono niente — `apps/web/src/app/(authenticated)/game-nights/new/_lib/usePreselectedGame.ts`
 - **Draft saving status**: banner `role=status aria-live` reso solo se `draftPersist.isPending`
 - **Conflict check (step1)**: `useGameNightConflictCheck` abilitato solo se `state.date.iso!=null`; `recordConflict` all'arrivo del risultato (guardato da `lastDispatchedIsoRef`); `onContinueAnyway` azzera il warning
 - **Regulars (step3)**: `useRegularsForUser` enabled SOLO se `state.step===3`

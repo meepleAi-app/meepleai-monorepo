@@ -41,7 +41,7 @@ describe('/sessions/new (#5315)', () => {
     await visit({ gameId: 'g1', gameName: 'Catan' });
     expect(redirect).toHaveBeenLastCalledWith('/library/g1?play=1');
 
-    // «Usa in sessione» of a toolkit: the wizards ignored it already.
+    // A toolkit id (the old «Usa in sessione» of the toolkit drawer): the wizards ignored it already.
     await visit({ toolkitId: 't1' });
     expect(redirect).toHaveBeenLastCalledWith('/library');
   });

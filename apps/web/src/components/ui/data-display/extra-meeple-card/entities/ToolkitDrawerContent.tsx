@@ -2,16 +2,7 @@
 
 import React, { useState } from 'react';
 
-import {
-  Clock3,
-  CreditCard,
-  Dices,
-  ExternalLink,
-  Layers,
-  Pencil,
-  Play,
-  Wrench,
-} from 'lucide-react';
+import { Clock3, CreditCard, Dices, ExternalLink, Layers, Pencil, Wrench } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { Tabs, TabsList, TabsContent } from '@/components/ui/navigation/tabs';
@@ -43,18 +34,9 @@ export function ToolkitDrawerContent({ entityId }: ToolkitDrawerContentProps) {
   if (error) return <DrawerErrorState error={error} onRetry={retry} />;
   if (!data) return <DrawerLoadingSkeleton />;
 
+  // #5315: no «Usa in sessione». It went to `/sessions/new?toolkitId=`, where the toolkit was never used, and a game now
+  // starts from the «Chi gioca?» sheet of its game page.
   const footerActions: DrawerAction[] = [
-    ...(data.isPublished
-      ? [
-          {
-            icon: Play,
-            label: 'Usa in sessione',
-            onClick: () => router.push(`/sessions/new?toolkitId=${entityId}`),
-            variant: 'secondary' as const,
-            enabled: true,
-          },
-        ]
-      : []),
     ...(data.isOwner
       ? [
           {

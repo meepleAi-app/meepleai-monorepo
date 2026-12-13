@@ -3,8 +3,7 @@
  *
  * Era la pagina di avvio del toolkit, il settimo modo di avviare una partita. Una partita ora si avvia dal foglio
  * «Chi gioca?» della pagina del gioco, e la vista toolkit di una partita in corso (`/library/[gameId]/toolkit/[sessionId]`)
- * si apre da «Strumenti». L'indirizzo nudo porta alla pagina del gioco, come `/toolbox`: lo usano ancora la scheda
- * «Toolkit» del librogame e i segnalibri.
+ * si apre da «Strumenti». L'indirizzo nudo porta alla pagina del gioco, come `/toolbox`, per i segnalibri.
  */
 
 import { describe, expect, it, vi } from 'vitest';

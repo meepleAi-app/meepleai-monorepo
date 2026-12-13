@@ -4,8 +4,8 @@
  * This route was the toolkit launcher: a template preview and a player form that created, seated and started a live game
  * in three requests, the seventh way to start one. A game now starts from the «Chi gioca?» sheet of the game page, and the
  * toolkit of a game in progress (`/library/[gameId]/toolkit/[sessionId]`, which stays) opens from its «Strumenti».
- * The bare address goes to the game page, like `/toolbox`: the «Toolkit» tab of the libro-game view and old bookmarks
- * still point here. Server-side 307.
+ * The bare address goes to the game page, like `/toolbox`, for old bookmarks. Server-side 307. (The «Toolkit» tab of
+ * the libro-game view linked here too: it is gone, as a link that came back to the same view.)
  */
 
 import { redirect } from 'next/navigation';

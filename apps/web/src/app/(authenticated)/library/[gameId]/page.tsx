@@ -10,7 +10,8 @@
  * - `?play=1` (dove porta `/sessions/new?gameId=`) apre il foglio «Chi gioca?» all'arrivo; poi `play` esce
  *   dall'indirizzo, così un ricaricamento o il tasto indietro non lo riaprono.
  *
- * Il librogame (`isLibroGame`) resta sulla sua vista, `LibroGameDetailView`, con i suoi libri.
+ * Il librogame (`isLibroGame`) resta sulla sua vista, `LibroGameDetailView`, con i suoi libri. Lì `?play=1` non apre
+ * niente (le sue partite partono dalla campagna) ed esce comunque dall'indirizzo.
  */
 
 'use client';
@@ -47,16 +48,17 @@ export default function LibraryGameDetailPage(): JSX.Element {
     gameId ? { id: gameId, kind: GameRefKind.Shared } : null
   );
 
-  // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now.
-  const owned = route.kind === 'owned';
+  // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now. The libro-game view has
+  // no sheet (its games start from the campaign), so there `play` only leaves.
+  const shown = route.kind === 'owned' || route.kind === 'libro';
   const query = searchParams?.toString() ?? '';
   useEffect(() => {
-    if (!owned || !play) return;
+    if (!shown || !play) return;
     const next = new URLSearchParams(query);
     next.delete('play');
     const rest = next.toString();
     router.replace(`/library/${gameId}${rest ? `?${rest}` : ''}`, { scroll: false });
-  }, [owned, play, query, gameId, router]);
+  }, [shown, play, query, gameId, router]);
 
   switch (route.kind) {
     case 'loading':

@@ -1,5 +1,6 @@
 /**
- * Il giocatore «io» di chi avvia una partita (#4750; dal #5315 il foglio «Chi gioca?», l'unico modo di avviarne una).
+ * Il giocatore «io» di chi avvia una partita (#4750; dal #5315 il foglio «Chi gioca?», l'unico modo di avviarne una
+ * fuori dalle serate).
  *
  * Chi crea una partita di solito ci gioca. I wizard di prima scrivevano ogni giocatore per nome, senza
  * `userId`: la partita non risultava giocata da nessun account, e restava fuori da storico,

@@ -18,6 +18,7 @@ import type { PersistedDraft, WizardAction, WizardState } from '@/lib/game-night
 import { NewGameNightContent } from '../_content';
 
 const h = vi.hoisted(() => ({
+  router: { push: vi.fn(), replace: vi.fn() },
   params: new URLSearchParams(),
   preselected: null as string | null,
   usePreselectedGame: vi.fn(),
@@ -25,7 +26,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => h.router,
   useSearchParams: () => h.params,
 }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
@@ -102,6 +103,7 @@ describe('NewGameNightContent — ?gameId (#5315)', () => {
     h.preselected = null;
     h.initialDraft = null;
     h.usePreselectedGame.mockReset();
+    h.router.replace.mockReset();
   });
 
   it('asks whether the game of ?gameId is offered', () => {
@@ -171,6 +173,40 @@ describe('NewGameNightContent — ?gameId (#5315)', () => {
     rerender(<NewGameNightContent />);
 
     expect(chosenGames().selected).toEqual([]);
+  });
+
+  it('once chosen, the game leaves the address: a reload does not choose it again over the draft', () => {
+    h.params = new URLSearchParams('gameId=g1');
+    h.preselected = 'g1';
+    render(<NewGameNightContent />);
+
+    expect(chosenGames().selected).toEqual(['g1']);
+    expect(h.router.replace).toHaveBeenLastCalledWith('?step=1', { scroll: false });
+  });
+
+  it('a game known only later leaves the address when it is chosen', () => {
+    h.params = new URLSearchParams('gameId=g1');
+    const { rerender } = render(<NewGameNightContent />);
+    expect(h.router.replace).toHaveBeenLastCalledWith('?gameId=g1&step=1', { scroll: false });
+
+    // Where `router.replace` took the address: nothing more to write.
+    h.params = new URLSearchParams('gameId=g1&step=1');
+    rerender(<NewGameNightContent />);
+    expect(h.router.replace).toHaveBeenCalledTimes(1);
+
+    // Then the library answers, and nothing else changes: the address is the same one.
+    h.preselected = 'g1';
+    rerender(<NewGameNightContent />);
+
+    expect(chosenGames().selected).toEqual(['g1']);
+    expect(h.router.replace).toHaveBeenLastCalledWith('?step=1', { scroll: false });
+  });
+
+  it('a game the wizard does not offer stays in the address: nothing was chosen', () => {
+    h.params = new URLSearchParams('gameId=g9');
+    render(<NewGameNightContent />);
+
+    expect(h.router.replace).toHaveBeenLastCalledWith('?gameId=g9&step=1', { scroll: false });
   });
 
   it('without ?gameId nothing is chosen', () => {

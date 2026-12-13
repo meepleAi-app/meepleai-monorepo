@@ -526,6 +526,25 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
     });
   });
 
+  it('a tracker that throws does not undo a game that started: it goes to the game, once, with no error', async () => {
+    const m = await mocks();
+    trackEvent.mockImplementationOnce(() => {
+      throw new Error('analytics down');
+    });
+    renderSheet();
+    const button = await startButton();
+
+    fireEvent.click(button);
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/sessions/live-1/live'));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The guard stays up: a second tap sends nothing, the game exists already.
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(m.createSession).toHaveBeenCalledTimes(1);
+  });
+
   it('a game that did not start does not count in the flywheel', async () => {
     const m = await mocks();
     m.createSession.mockRejectedValueOnce(new ApiError({ message: 'boom', statusCode: 500 }));

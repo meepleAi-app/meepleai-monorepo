@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * #5315 (tappa 2 di #5297): il foglio «Chi gioca?», l'unico modo di avviare una partita. Mockup approvato:
+ * #5315 (tappa 2 di #5297): il foglio «Chi gioca?», l'unico modo di avviare una partita fuori dalle serate (che
+ * avviano ancora le loro, tappa 5). Mockup approvato:
  * `admin-mockups/design_files/page-game-and-who-plays.html`, stati state-05-sheet, state-06-sheet-scoring-open,
  * state-07-sheet-quota-error.
  *
@@ -283,14 +284,11 @@ function WhoPlaysBody({
   const onStart = async (): Promise<void> => {
     if (!seats || !self || scoringError !== null || !startGuard.begin()) return;
     setStartError(null);
+    let sessionId: string;
     try {
-      const sessionId = await api.liveSessions.createSession(
+      sessionId = await api.liveSessions.createSession(
         buildCreateSessionRequest(game, seats, scoring)
       );
-      // Step 5 of the flywheel: the desktop wizard counted it, and this sheet replaces it.
-      trackSessionCreated({ gameId: game.id, playerCount: seats.length });
-      // The game exists and has started: go to it. The guard stays up, nothing else is sent from here.
-      router.push(`/sessions/${sessionId}/live`);
     } catch (error) {
       const next: StartError = isSessionQuotaError(error)
         ? { kind: 'quota', quota: await readQuota(self.userId) }
@@ -298,6 +296,17 @@ function WhoPlaysBody({
       startGuard.end();
       if (!mountedRef.current) return;
       setStartError(next);
+      return;
+    }
+    // The game exists and has started: go to it. The guard stays up, nothing else is sent from here.
+    router.push(`/sessions/${sessionId}/live`);
+    // Step 5 of the flywheel: the desktop wizard counted it, and this sheet replaces it. Outside the path that decides
+    // the outcome: a tracker that fails must not turn a game that started into an error, and a second tap into a
+    // second game.
+    try {
+      trackSessionCreated({ gameId: game.id, playerCount: seats.length });
+    } catch {
+      // Counting is not starting.
     }
   };
 

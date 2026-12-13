@@ -190,7 +190,7 @@ describe('LibroGameDetailView', () => {
     expect(screen.getByLabelText('partite 5')).toBeVisible();
   });
 
-  // #2750 C1: the 3 non-Info tabs are wired to real surfaces (no more "in arrivo" placeholder).
+  // #2750 C1: the non-Info tab is wired to a real surface (no more "in arrivo" placeholder).
 
   it('C1: AI Chat tab opens the global chat panel with the game context', async () => {
     const gameDetail = makeLibraryGameDetail({
@@ -212,28 +212,16 @@ describe('LibroGameDetailView', () => {
     );
   });
 
-  it('C1: Toolbox tab links to the game toolbox sub-page', async () => {
-    const gameDetail = makeLibraryGameDetail({ gameId: 'g1' });
-    renderView(<LibroGameDetailView gameDetail={gameDetail} />);
-    const user = userEvent.setup();
+  // #5315: the Toolbox and Toolkit tabs linked to `/library/[gameId]/toolbox` and `/toolkit`, two old addresses that
+  // now come back to this page. A tab that leads back to where the user is has no place here.
+  it('offers only the tabs that lead somewhere: Info and AI Chat', () => {
+    renderView(<LibroGameDetailView gameDetail={makeLibraryGameDetail({ gameId: 'g1' })} />);
 
-    await user.click(screen.getByRole('tab', { name: 'Toolbox' }));
-    const panel = screen.getByRole('tabpanel');
-    expect(panel).not.toHaveTextContent(/in arrivo con la prossima iter/);
-    const link = within(panel).getByRole('link');
-    expect(link).toHaveAttribute('href', '/library/g1/toolbox');
-  });
-
-  it('C1: Toolkit tab links to the game toolkit sub-page', async () => {
-    const gameDetail = makeLibraryGameDetail({ gameId: 'g1' });
-    renderView(<LibroGameDetailView gameDetail={gameDetail} />);
-    const user = userEvent.setup();
-
-    await user.click(screen.getByRole('tab', { name: 'Toolkit' }));
-    const panel = screen.getByRole('tabpanel');
-    expect(panel).not.toHaveTextContent(/in arrivo con la prossima iter/);
-    const link = within(panel).getByRole('link');
-    expect(link).toHaveAttribute('href', '/library/g1/toolkit');
+    const tabs = within(screen.getByRole('tablist', { name: 'Sezioni del gioco' })).getAllByRole(
+      'tab'
+    );
+    expect(tabs.map(tab => tab.textContent)).toEqual(['Info', 'AI Chat']);
+    expect(screen.queryByRole('link', { name: /Apri Tool/ })).not.toBeInTheDocument();
   });
 
   it("KB badge variant: kbStatus='indexing'", () => {

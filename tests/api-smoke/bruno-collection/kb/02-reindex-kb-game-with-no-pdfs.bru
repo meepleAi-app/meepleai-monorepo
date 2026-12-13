@@ -1,7 +1,15 @@
 meta {
-  name: SG2-KB1 — Reindex KB (happy path, no PDFs — fast and deterministic)
+  name: SG2-KB1 — Reindex KB of a catalog game is the staff's (a user who declared ownership gets 403)
   type: http
   seq: 4
+}
+
+docs {
+  #5332: rebuilding a game's KB re-chunks and re-embeds every PDF of the game, and while it runs each index leaves
+  the KB of everyone. The route was guarded by the READ gate of the RAG, which 01b opens for any user who declares
+  they own the game, as this collection's regular user does. Now only the staff (editor or above) rebuilds a catalog
+  game's KB, the owner a private game's: the regular user gets a plain 403, not RAG_OWNERSHIP_REQUIRED, which would
+  invite them to declare ownership. The staff's 202 is covered by KbReindexAuthorizationEndpointTests.
 }
 
 post {
@@ -20,34 +28,13 @@ script:pre-request {
   }
 }
 
-script:post-response {
-  // Capture the jobId for informational purposes.
-  const body = res.getBody();
-  if (body && body.jobId) {
-    bru.setVar("kbReindexJobId", body.jobId);
-  }
-}
-
 tests {
-  test("returns 202 Accepted", function() {
-    expect(res.getStatus()).to.equal(202);
+  test("returns 403 Forbidden to a regular user, even with declared ownership", function() {
+    expect(res.getStatus()).to.equal(403);
   });
 
-  test("body contains jobId", function() {
+  test("the refusal does not invite to declare ownership", function() {
     const body = res.getBody();
-    expect(body).to.have.property("jobId");
-    expect(body.jobId).to.be.a("string");
-    expect(body.jobId.length).to.be.greaterThan(0);
-  });
-
-  test("status is completed (synchronous implementation)", function() {
-    const body = res.getBody();
-    expect(body.status).to.equal("completed");
-  });
-
-  test("pdfCount is a non-negative number", function() {
-    const body = res.getBody();
-    expect(body.pdfCount).to.be.a("number");
-    expect(body.pdfCount).to.be.at.least(0);
+    expect(body.error).to.not.equal("RAG_OWNERSHIP_REQUIRED");
   });
 }

@@ -111,6 +111,9 @@ export const UserGameKbStatusSchema = z.object({
   coverageScore: z.number().min(0).max(100),
   coverageLevel: z.enum(['None', 'Basic', 'Standard', 'Complete']),
   suggestedQuestions: z.array(z.string()),
+  // #5332: whether the requester may rebuild this KB (POST /games/{id}/kb/reindex), by the server's rule: the
+  // owner of a private game, an editor or above on a catalog game. Absent means no: the hub hides the CTA.
+  canReindex: z.boolean().optional(),
 });
 
 export type UserGameKbStatus = z.infer<typeof UserGameKbStatusSchema>;

@@ -202,7 +202,11 @@ internal static class PdfVisibility
     private static bool IsOnCatalogGame(Guid? sharedGameId, Guid? privateGameId) =>
         sharedGameId is not null && privateGameId is null;
 
-    private static bool IsStaff(string? role) =>
+    /// <summary>
+    /// Whether <paramref name="role"/> is the staff of the catalog's KB: an editor or above. Also who may rebuild a catalog
+    /// game's KB (<c>KbReindexScope</c>, #5332).
+    /// </summary>
+    public static bool IsStaff(string? role) =>
         Role.TryParse(role, out var parsed) && parsed.HasPermission(Role.Editor);
 }
 

@@ -54,7 +54,7 @@ Zero new deps. Mirrors the established `GameSuggestionChannel` pattern (1 BC ove
 
 ### Negative
 
-- **In-memory work queue**: pending requests are lost on process restart. Status rows for those become permanently `queued` until cleanup. The reindex is user-triggered → user can retry. Document this in the runbook.
+- **In-memory work queue**: pending requests are lost on process restart. Status rows for those used to stay `queued` or `running` for good, and the 409 of invariant 1 refused every later reindex. Since #5332 the worker closes them as `failed` when it starts (the jobs created before it started: one API process at a time, ADR-087), and the reindex can be queued again.
 - **No multi-instance support**: if MeepleAI ever scales to >1 API instance, the channel becomes per-instance and jobs route to whichever instance accepted the HTTP request. Currently single-instance — not a near-term concern.
 - **DIY retry/cancellation**: code we maintain instead of library code. Mitigated by reusing the `GameSuggestionProcessorService` retry pattern (3 attempts, exponential backoff).
 
@@ -64,7 +64,8 @@ Zero new deps. Mirrors the established `GameSuggestionChannel` pattern (1 BC ove
 
 ## Concurrency invariants
 
-1. **At most one *running* reindex job per `(GameId, UserId)`**. A second `POST` while a previous job is `queued` or `running` returns HTTP 409 with the existing `jobId` (lets caller poll the right one).
+0. **Who** (#5332): the owner of a private game rebuilds its KB, the staff (editor or above) a catalog game's; anyone else gets 403. The job rebuilds `KbReindexScope.Pdfs`: a private game's PDFs, or a catalog game's public ones, never another user's private upload. It was the read gate of the RAG (B6), which lets in everyone on a game with public RAG and anyone who declares they own the game.
+1. **At most one active reindex job per `GameId`** (#5332; it was per `(GameId, UserId)`, and N users queued N rebuilds of the same game). A second `POST` while a job of the game is `queued` or `running` returns HTTP 409, without the `jobId`: the job may be someone else's, and its status route is its creator's.
 2. **Idempotency at the PDF level** is already preserved by `IndexPdfCommand` (existing contract); a process restart mid-job leaves the system consistent — re-running the failed PDFs is safe.
 3. **Job-row lifecycle**: created `queued` in the same transaction as the POST handler (under existing UoW pattern from ADR-056). State transitions written via `KbReindexJob.MarkRunning / MarkCompleted / MarkFailed`.
 

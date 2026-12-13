@@ -144,7 +144,7 @@ ADR-054 (post-MVP) rinominerà gli endpoint a `play-session/chat-thread/chat-his
 
 ### KB management endpoints
 
-- `POST /games/{gameId:guid}/kb/reindex` — synchronous re-embed all chunks of all PDFs (returns 202 + jobId + status="completed"; future enhancement: true async background job).
+- `POST /games/{gameId:guid}/kb/reindex` — queues the re-chunk and re-embed of the game's KB (202 + jobId + status="queued", "completed" only when there is nothing to index; ADR-057). Since #5332 only the staff (editor or above) rebuilds a catalog game's KB, the owner a private game's: the collection's regular user gets a plain 403 even after declaring ownership (`kb/02`), and an unknown game 403 (`kb/06`). One reindex of a game at a time (409).
 - `POST /games/{gameId:guid}/kb/raptor/rebuild` — rebuild RAPTOR summary tree, **tier-gated**: free-tier → 403 with `{ "error": "TIER_FEATURE_LOCKED", "feature": "RaptorRebuild" }`.
 
 ### Cascade-delete (existing, verified by SG2)

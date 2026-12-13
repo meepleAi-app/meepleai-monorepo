@@ -693,6 +693,61 @@ describe('GamePage — dati nelle sezioni', () => {
     expect(m.getDocumentsByGame).toHaveBeenCalledTimes(2);
   });
 
+  // #5315, decisione del 2026-12-13: l'elenco segue le risposte di chi guarda, come la fascia. Chi ha dichiarato il
+  // possesso vede il PDF privato di un altro, che le sue risposte non leggono: la fascia dice «Regole da caricare», e
+  // l'elenco non dice «pronto» e non toglie il caricamento.
+  it('regole da caricare con un PDF che le tue risposte non leggono: l’elenco non dice «pronto» e offre «Carica PDF»', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockResolvedValue(MISSING);
+    m.getDocumentsByGame.mockResolvedValue([
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        gameId: GAME_ID,
+        fileName: 'Di un altro.pdf',
+        filePath: 'pdfs/altro.pdf',
+        fileSizeBytes: 1024,
+        uploadedAt: '2026-12-01T10:00:00Z',
+        processedAt: '2026-12-01T10:05:00Z',
+        pageCount: 12,
+        processingState: 'Ready',
+        readByViewerAnswers: false,
+      },
+    ]);
+    renderPage();
+    await screen.findByText('Regole da caricare');
+    const documents = screen.getByRole('region', { name: 'Regole e documenti' });
+    expect(
+      await within(documents).findByText('12 pagine · non usato per le tue risposte')
+    ).toBeInTheDocument();
+    expect(within(documents).getByRole('link', { name: 'Carica PDF' })).toHaveAttribute(
+      'href',
+      `/library/${GAME_ID}/kb`
+    );
+  });
+
+  it('regole pronte con un PDF che le tue risposte leggono: «pronto», e il caricamento resta in «Gestisci ›»', async () => {
+    const m = await mocks();
+    m.getDocumentsByGame.mockResolvedValue([
+      {
+        id: '66666666-6666-4666-8666-666666666666',
+        gameId: GAME_ID,
+        fileName: 'Regolamento.pdf',
+        filePath: 'pdfs/regolamento.pdf',
+        fileSizeBytes: 1024,
+        uploadedAt: '2026-12-01T10:00:00Z',
+        processedAt: '2026-12-01T10:05:00Z',
+        pageCount: 24,
+        processingState: 'Ready',
+        readByViewerAnswers: true,
+      },
+    ]);
+    renderPage();
+    await screen.findByText('Regole pronte');
+    const documents = screen.getByRole('region', { name: 'Regole e documenti' });
+    expect(await within(documents).findByText('24 pagine · pronto')).toBeInTheDocument();
+    expect(within(documents).queryByRole('link', { name: 'Carica PDF' })).not.toBeInTheDocument();
+  });
+
   it('nell’ultima partita l’utente è «Tu»', async () => {
     const m = await mocks();
     m.getGamePlaySummary.mockResolvedValue({

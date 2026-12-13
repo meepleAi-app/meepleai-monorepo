@@ -307,6 +307,7 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
             game={model}
             documents={sectionData(documents)}
             uploadButtonRef={uploadButtonRef}
+            rulesStatus={status}
           />
           {model.kind === 'catalog' ? <HouseRulesSection gameId={model.id} /> : null}
           <ToolsSection game={model} active={activeData} />

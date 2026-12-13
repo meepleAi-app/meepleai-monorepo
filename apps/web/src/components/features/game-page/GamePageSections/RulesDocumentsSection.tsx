@@ -5,7 +5,14 @@
  * state-01-default e state-04-private). I PDF del gioco che l'utente può vedere (`GET /api/v1/games/{id}/pdfs`, che per
  * un gioco privato risponde solo al proprietario), ciascuno con le pagine e lo stato.
  *
- * - Gioco del catalogo: «Gestisci ›» e il caricamento stanno sulla pagina dei documenti (`/library/[id]/kb`).
+ * L'elenco è ciò che l'utente può scaricare, più largo di ciò che le sue risposte leggono: chi ha dichiarato il possesso
+ * vede anche i PDF privati degli altri, l'admin tutti. Per questo (decisione dell'utente del 2026-12-13) lo stato di un
+ * PDF pronto segue le risposte di chi guarda, come la fascia: se non lo leggono (`readByViewerAnswers` falso) non è
+ * «pronto» ma «non usato per le tue risposte». Senza il dato (una risposta di prima) resta lo stato di elaborazione.
+ *
+ * - Gioco del catalogo: «Gestisci ›» e il caricamento stanno sulla pagina dei documenti (`/library/[id]/kb`). «Carica PDF»
+ *   compare quando l'elenco è vuoto o la fascia dice «Regole da caricare»: un elenco di PDF che le risposte non leggono
+ *   non toglie il caricamento.
  * - Gioco privato: il caricamento è qui, come nella pagina del gioco privato di prima della tappa 2 (decisione 12):
  *   prima la dichiarazione sul copyright, poi il file, inviato come PDF del gioco privato. Finito il
  *   caricamento si rileggono i documenti e lo stato delle regole: il PDF in lavorazione lo dicono l'elenco e la
@@ -29,6 +36,7 @@ import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { api } from '@/lib/api';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
+import type { PageRulesStatus } from '@/lib/games/game-rules-status';
 import {
   mapProcessingStateToDisplayStatus,
   type KbDisplayStatus,
@@ -52,6 +60,11 @@ export interface RulesDocumentsSectionProps {
   readonly documents: SectionData<readonly PdfDocumentDto[]>;
   /** Il pulsante «Carica PDF» del gioco privato, per chi deve aprire il caricamento da fuori. */
   readonly uploadButtonRef?: Ref<HTMLButtonElement>;
+  /**
+   * Lo stato delle regole che dice la fascia (`pageRulesStatus`). Con `missing` un gioco del catalogo offre «Carica PDF»
+   * anche con l'elenco pieno. Assente: nessuno stato noto, e il caricamento solo con l'elenco vuoto.
+   */
+  readonly rulesStatus?: PageRulesStatus;
 }
 
 const STATUS_LABEL: Record<KbDisplayStatus, string> = {
@@ -61,14 +74,23 @@ const STATUS_LABEL: Record<KbDisplayStatus, string> = {
   none: 'in attesa',
 };
 
+/** Un PDF pronto che le risposte di chi guarda non leggono: di un altro, tolto dalle risposte, con l'indice vuoto. */
+const NOT_READ_BY_YOUR_ANSWERS = 'non usato per le tue risposte';
+
+function statusLabel(doc: PdfDocumentDto): string {
+  const status = mapProcessingStateToDisplayStatus(doc.processingState);
+  return status === 'indexed' && doc.readByViewerAnswers === false
+    ? NOT_READ_BY_YOUR_ANSWERS
+    : STATUS_LABEL[status];
+}
+
 function DocumentList({ documents }: { readonly documents: readonly PdfDocumentDto[] }) {
   return (
     <ul className="flex flex-col divide-y divide-border">
       {documents.map(doc => {
-        const details = [
-          doc.pageCount ? `${doc.pageCount} pagine` : null,
-          STATUS_LABEL[mapProcessingStateToDisplayStatus(doc.processingState)],
-        ].filter((part): part is string => part !== null);
+        const details = [doc.pageCount ? `${doc.pageCount} pagine` : null, statusLabel(doc)].filter(
+          (part): part is string => part !== null
+        );
         return (
           <li key={doc.id} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0">
             <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -188,6 +210,7 @@ export function RulesDocumentsSection({
   game,
   documents,
   uploadButtonRef,
+  rulesStatus,
 }: RulesDocumentsSectionProps): JSX.Element {
   const manageLink = game.links.documents ? (
     <Link href={game.links.documents} className={SECTION_ACTION_CLASS}>
@@ -234,7 +257,7 @@ export function RulesDocumentsSection({
       ) : (
         <SectionCard>
           {list}
-          {documents.data.length === 0 && game.links.upload ? (
+          {(documents.data.length === 0 || rulesStatus === 'missing') && game.links.upload ? (
             <Link
               href={game.links.upload}
               className="mt-3 inline-flex rounded-full border border-border-strong px-3 py-1.5 text-xs font-extrabold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

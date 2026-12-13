@@ -5,6 +5,7 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
 using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.DocumentProcessing.Application.Queries;
 
@@ -41,14 +42,14 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
                 }
 
                 var own = await _documentRepository.FindByPrivateGameIdAsync(query.GameId, cancellationToken).ConfigureAwait(false);
-                return own.Select(MapToDto).ToList();
+                return await ToDtosAsync(own, query.RequestingUserId, cancellationToken).ConfigureAwait(false);
             }
         }
 
         var documents = await _documentRepository.FindByGameIdAsync(query.GameId, cancellationToken).ConfigureAwait(false);
         if (query.RequesterIsAdmin)
         {
-            return documents.Select(MapToDto).ToList();
+            return await ToDtosAsync(documents, query.RequestingUserId, cancellationToken).ConfigureAwait(false);
         }
 
         // #5281: this list is where a user opens or downloads a PDF, so it lists exactly the PDFs they may download
@@ -59,9 +60,54 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
         var declaredOwnership = await HasDeclaredOwnershipAsync(query.GameId, requesterId, documents, cancellationToken)
             .ConfigureAwait(false);
 
-        return documents
+        var downloadable = documents
             .Where(doc => PdfVisibility.MayReadTheFile(Facts(doc), requesterId, requesterIsAdmin: false, declaredOwnership))
-            .Select(MapToDto)
+            .ToList();
+        return await ToDtosAsync(downloadable, query.RequestingUserId, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The listed PDFs, each saying whether the requester's answers read it (#5315, decided by the user on 2026-12-13). The
+    /// list is wider than the answers: it is what the requester may download, everything for an admin. The game page
+    /// labelled a PDF «pronto» by its processing state, so a declared owner saw «pronto» on another user's private PDF
+    /// while the band of the same page, which follows the answers, said the rules were missing.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The rule is the answers': the PDF is visible to the requester (<see cref="PdfVisibility.IsVisibleTo"/>: public, or
+    /// their own upload — no admin override, ADR-101) and its index is searchable (<see cref="IPdfDocumentRepository.FindIdsWithSearchableIndexAsync"/>,
+    /// that is <c>KbIndex</c>: completed, at least one chunk, active for RAG), whatever its processing state. It is what
+    /// <c>AnswerPipeline</c> checks before a question (<c>ReadinessOfAsync</c>) and what the band counts
+    /// (<c>GetKnowledgeBaseStatusQueryHandler.IndexedDocumentCount</c>). The game is the one of the list, which is the
+    /// answers' own: a catalog game's PDFs by <c>SharedGameId</c>, a private game's by <c>PrivateGameId</c>. The band, on a
+    /// catalog game, also leaves out a legacy PDF that names a private game as well; the keyword arm of the answers reads
+    /// it on either game, and the flag follows the answers.
+    /// </para>
+    /// <para>
+    /// Whether the requester may ask at all (declared ownership, <c>RagAccessService</c>) is not part of it: the band says
+    /// that as its own state («locked»), and the flag stays a fact of the PDF.
+    /// </para>
+    /// <para>
+    /// With nobody asking (the admin sandbox) there are no answers to describe: the flag is null, and the JSON leaves it out.
+    /// </para>
+    /// </remarks>
+    private async Task<IReadOnlyList<PdfDocumentDto>> ToDtosAsync(
+        IReadOnlyList<PdfDocument> documents, Guid? requestingUserId, CancellationToken cancellationToken)
+    {
+        var viewer = PdfViewer.Of(requestingUserId);
+        if (viewer.UserId is null || documents.Count == 0)
+        {
+            return documents.Select(doc => MapToDto(doc, readByViewerAnswers: null)).ToList();
+        }
+
+        var searchable = await _documentRepository
+            .FindIdsWithSearchableIndexAsync(documents.Select(doc => doc.Id), cancellationToken)
+            .ConfigureAwait(false);
+        return documents
+            .Select(doc => MapToDto(
+                doc,
+                readByViewerAnswers: searchable.Contains(doc.Id)
+                    && PdfVisibility.IsVisibleTo(doc.IsPublic, doc.UploadedByUserId, viewer)))
             .ToList();
     }
 
@@ -85,7 +131,7 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
     private static PdfFileFacts Facts(PdfDocument doc) =>
         new(doc.IsPublic, doc.UploadedByUserId, doc.SharedGameId, doc.PrivateGameId);
 
-    private static PdfDocumentDto MapToDto(PdfDocument doc)
+    private static PdfDocumentDto MapToDto(PdfDocument doc, bool? readByViewerAnswers)
     {
         return new PdfDocumentDto(
             Id: doc.Id,
@@ -108,7 +154,8 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
             BaseDocumentId: doc.BaseDocumentId,
             IsActiveForRag: doc.IsActiveForRag,
             HasAcceptedDisclaimer: doc.HasAcceptedDisclaimer,
-            VersionLabel: doc.VersionLabel
+            VersionLabel: doc.VersionLabel,
+            ReadByViewerAnswers: readByViewerAnswers
         );
     }
 }

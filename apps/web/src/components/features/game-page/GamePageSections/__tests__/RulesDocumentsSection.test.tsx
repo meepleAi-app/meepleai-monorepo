@@ -131,6 +131,92 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
     expect(within(section()).queryByRole('link', { name: 'Carica PDF' })).not.toBeInTheDocument();
   });
 
+  // #5315, decisione del 2026-12-13: l'etichetta di un PDF indicizzato segue le risposte di chi guarda, come la fascia.
+  // Chi ha dichiarato il possesso vede il PDF privato di un altro (lo può scaricare), che le sue risposte non leggono.
+  it('un PDF indicizzato che le tue risposte non leggono non dice «pronto»', () => {
+    renderSection({
+      documents: {
+        status: 'ready',
+        data: [
+          pdf({ readByViewerAnswers: true }),
+          pdf({
+            id: '77777777-7777-4777-8777-777777777777',
+            fileName: 'Di un altro.pdf',
+            readByViewerAnswers: false,
+          }),
+          pdf({
+            id: '99999999-9999-4999-8999-999999999999',
+            fileName: 'Senza dato.pdf',
+            pageCount: 8,
+          }),
+        ],
+      },
+    });
+    expect(
+      within(section())
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'Regolamento (IT).pdf24 pagine · pronto',
+      'Di un altro.pdf24 pagine · non usato per le tue risposte',
+      // A list read before the field existed keeps today's rule.
+      'Senza dato.pdf8 pagine · pronto',
+    ]);
+  });
+
+  it('gli stati che non sono «pronto» restano come sono, anche se le tue risposte non leggono il PDF', () => {
+    renderSection({
+      documents: {
+        status: 'ready',
+        data: [
+          pdf({ processingState: 'Embedding', readByViewerAnswers: false }),
+          pdf({
+            id: '88888888-8888-4888-8888-888888888888',
+            fileName: 'Errata.pdf',
+            pageCount: 2,
+            processingState: 'Failed',
+            readByViewerAnswers: false,
+          }),
+          pdf({
+            id: '99999999-9999-4999-8999-999999999999',
+            fileName: 'In coda.pdf',
+            pageCount: 6,
+            processingState: 'Pending',
+            readByViewerAnswers: false,
+          }),
+        ],
+      },
+    });
+    expect(
+      within(section())
+        .getAllByRole('listitem')
+        .map(item => item.textContent)
+    ).toEqual([
+      'Regolamento (IT).pdf24 pagine · in lavorazione',
+      'Errata.pdf2 pagine · non riuscito',
+      'In coda.pdf6 pagine · in lavorazione',
+    ]);
+  });
+
+  it('con l’elenco pieno «Carica PDF» c’è quando la fascia dice «Regole da caricare»', () => {
+    renderSection({
+      documents: { status: 'ready', data: [pdf({ readByViewerAnswers: false })] },
+      rulesStatus: 'missing',
+    });
+    expect(within(section()).getByRole('link', { name: 'Carica PDF' })).toHaveAttribute(
+      'href',
+      `/library/${GAME_ID}/kb`
+    );
+  });
+
+  it.each(['ready', 'processing', 'locked', 'owners-only', undefined] as const)(
+    'con l’elenco pieno e la fascia «%s» «Carica PDF» non c’è: il caricamento è «Gestisci ›»',
+    rulesStatus => {
+      renderSection({ documents: { status: 'ready', data: [pdf()] }, rulesStatus });
+      expect(within(section()).queryByRole('link', { name: 'Carica PDF' })).not.toBeInTheDocument();
+    }
+  );
+
   it('«Gestisci ›» porta alla pagina dei documenti del gioco', () => {
     renderSection();
     expect(within(section()).getByRole('link', { name: 'Gestisci' })).toHaveAttribute(

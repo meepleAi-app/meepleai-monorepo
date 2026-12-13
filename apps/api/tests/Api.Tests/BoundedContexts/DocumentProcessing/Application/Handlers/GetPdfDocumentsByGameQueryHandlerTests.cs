@@ -28,6 +28,11 @@ public class GetPdfDocumentsByGameQueryHandlerTests
     public GetPdfDocumentsByGameQueryHandlerTests()
     {
         _documentRepositoryMock = new Mock<IPdfDocumentRepository>();
+        // #5315: with a requester the list says which PDFs their answers read, from the searchable indexes. None here:
+        // the rule is tested on Postgres (GamePdfsReadByViewerAnswersEndpointTests).
+        _documentRepositoryMock
+            .Setup(r => r.FindIdsWithSearchableIndexAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid>());
         _privateGameRepositoryMock = new Mock<IPrivateGameRepository>();
         _handler = new GetPdfDocumentsByGameQueryHandler(
             _documentRepositoryMock.Object, _privateGameRepositoryMock.Object, _userLibraryRepositoryMock.Object);

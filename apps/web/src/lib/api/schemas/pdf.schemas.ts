@@ -57,6 +57,9 @@ export const PdfDocumentDtoSchema = z.object({
   hasAcceptedDisclaimer: z.boolean().default(false),
   // Issue #5447: user-editable version label
   versionLabel: z.string().nullable().default(null),
+  // #5315: whether the answers of whoever asked read this PDF. Only `GET /api/v1/games/{id}/pdfs` sends it; the other
+  // routes that return a PDF leave it out, and so did that one before: absent means not known, never «not read».
+  readByViewerAnswers: z.boolean().optional(),
 });
 
 export type PdfDocumentDto = z.infer<typeof PdfDocumentDtoSchema>;

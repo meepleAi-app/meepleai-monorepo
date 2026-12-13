@@ -6,9 +6,10 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.DTOs;
 /// <summary>
 /// Data transfer object for a PDF document.
 /// Issue #5186: Added ProcessingState, ProgressPercentage, RetryCount, MaxRetries, CanRetry, ErrorCategory, ProcessingError for frontend status display.
-/// #5315: <c>ReadByViewerAnswers</c>, whether the answers of whoever asked for the list read this PDF — set only by
-/// <c>GET /api/v1/games/{id}/pdfs</c>, for the caller. Null, and left out of the JSON, everywhere else: the other routes that
-/// return a PDF keep their shape, and so does the admin sandbox, which lists the PDFs for nobody in particular.
+/// #5315: <c>ViewerAnswers</c>, whether the answers of whoever asked for the list read this PDF, will read it once its
+/// processing gets there, or never (<see cref="PdfViewerAnswers"/>) — set only by <c>GET /api/v1/games/{id}/pdfs</c>, for
+/// the caller. Null, and left out of the JSON, everywhere else: the other routes that return a PDF keep their shape, and so
+/// does the admin sandbox, which lists the PDFs for nobody in particular.
 /// </summary>
 internal record PdfDocumentDto(
     Guid Id,
@@ -33,5 +34,5 @@ internal record PdfDocumentDto(
     bool IsActiveForRag = true, // Issue #5446: whether document is included in RAG search
     bool HasAcceptedDisclaimer = false, // Issue #5446: whether copyright disclaimer was accepted
     string? VersionLabel = null, // Issue #5447: user-editable version label
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? ReadByViewerAnswers = null
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PdfViewerAnswers? ViewerAnswers = null
 );

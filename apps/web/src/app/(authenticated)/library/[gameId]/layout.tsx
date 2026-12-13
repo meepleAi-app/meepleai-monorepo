@@ -34,14 +34,15 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 
 import { libraryGameRoute } from './_lib/library-game-route';
+import { SEGMENTS_WITH_OWN_TITLE } from './_lib/page-titles';
 
 const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
 
 /**
  * #5315: the title of a page of the game that says which page it is: the chat, the documents, the scoresheet. Next's
  * route announcer says the title of the page it arrives on, and nothing when that title is the one of the page it
- * left: from the game page to its documents and back a screen reader heard nothing. The other pages under the game
- * have the title of the game page.
+ * left: from the game page to its documents and back a screen reader heard nothing. The libro-game pages (`/play` and
+ * below) have titles of their own in their metadata, and the layout claims none there (`SEGMENTS_WITH_OWN_TITLE`).
  */
 const PAGE_TITLE_FORMAT: ReadonlyMap<string, string> = new Map([
   ['agent', `${DOCUMENT_TITLE}.chatFormat`],
@@ -84,8 +85,9 @@ export function LibraryGameHeader() {
 
   // Document title — it goes with the layout, so the browser tab does not
   // retain the game name when navigating to a non-library surface. #5315: kept
-  // over the `<title>` Next mounts again after a client navigation.
-  useDocumentTitle(documentTitle);
+  // over the `<title>` Next mounts again after a client navigation; not claimed
+  // under the pages that have a title of their own in their metadata.
+  useDocumentTitle(SEGMENTS_WITH_OWN_TITLE.has(segment ?? '') ? null : documentTitle);
 
   return null;
 }

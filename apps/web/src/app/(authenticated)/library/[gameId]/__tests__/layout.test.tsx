@@ -162,13 +162,50 @@ describe('LibraryGameHeader — #5315', () => {
 
     expect(document.title).toBe(title);
   });
+});
 
-  it('the other pages under the game keep the title of the game', () => {
+/**
+ * The libro-game pages (`/play` and below) have titles of their own in their metadata: «Riprendi campagna · Libro
+ * game», «Campagna libro game», «Encounter Book | MeepleAI», «Traduci pagina libro game». The layout claimed the title
+ * of the game over them, on a direct load and after every navigation, and the route announcer read «Catan · MeepleAI».
+ */
+describe('LibraryGameHeader — the libro-game pages keep their own title (#5315)', () => {
+  const PLAY = 'Riprendi campagna · Libro game';
+
+  afterEach(() => {
+    for (const title of document.head.querySelectorAll('title[data-test-metadata]')) title.remove();
+  });
+
+  it.each([
+    ['the game read', { data: { gameTitle: 'Catan' }, isLoading: false, isError: false }],
+    ['the game being read', { data: undefined, isLoading: true, isError: false }],
+    ['the read failed', { data: undefined, isLoading: false, isError: true }],
+    ['the game not found', { data: null, isLoading: false, isError: false }],
+  ])('under /play the layout claims no title (%s): the tab shows the page’s', (_label, read) => {
     (useSelectedLayoutSegment as Mock).mockReturnValue('play');
-    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+    mockUseLibraryGameDetail.mockReturnValue(read);
+    mountMetadataTitle(PLAY);
 
     renderWithIntl(<LibraryGameHeader />);
 
+    expect(document.title).toBe(PLAY);
+    // The hook's own `<title>` (it carries `itemprop`) is not created at all.
+    expect(document.head.querySelector('title[itemprop]')).toBeNull();
+  });
+
+  // The game page, then its libro game: the layout stays mounted, and its segment changes.
+  it('from the game page to /play the title of the game goes, and comes back on the way back', async () => {
+    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+    const view = renderWithIntl(<LibraryGameHeader />);
+    expect(document.title).toBe('Catan · MeepleAI');
+
+    (useSelectedLayoutSegment as Mock).mockReturnValue('play');
+    mountMetadataTitle(PLAY);
+    view.rerender(<LibraryGameHeader />);
+    await waitFor(() => expect(document.title).toBe(PLAY));
+
+    (useSelectedLayoutSegment as Mock).mockReturnValue(null);
+    view.rerender(<LibraryGameHeader />);
     expect(document.title).toBe('Catan · MeepleAI');
   });
 });

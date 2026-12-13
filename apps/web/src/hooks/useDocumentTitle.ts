@@ -24,6 +24,9 @@
  *   navigation, so after every render of the page, in its layout effects, the hook's `<title>` goes back to the front.
  *
  * One title at a time is in the tab: the last one put there. When it goes, the one before it comes back.
+ *
+ * `null` claims nothing: a layout that names its pages passes it for a page with a title of its own in its metadata
+ * (the libro game under `/library/[gameId]/play`), and the tab keeps Next's. From a title to `null`, the claim goes.
  */
 
 import { useEffect, useLayoutEffect } from 'react';
@@ -52,12 +55,13 @@ function showLastClaim(): void {
   if (first !== element) document.head.insertBefore(element, first);
 }
 
-export function useDocumentTitle(title: string): void {
+export function useDocumentTitle(title: string | null): void {
   // No dependencies: after every render, a `<title>` mounted by the same commit goes behind the hook's.
   useLayoutEffect(() => {
     showLastClaim();
   });
   useEffect(() => {
+    if (title === null) return undefined;
     const claim: Claim = { title };
     claims.push(claim);
     showLastClaim();

@@ -15,6 +15,7 @@
  *   Per questo lo stato delle regole che la pagina dice (`pageRulesStatus`) dipende anche dal possesso.
  */
 
+import { catalogViewHref } from '@/app/(authenticated)/games/[id]/_lib/game-detail-route';
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { PrivateGameDto } from '@/lib/api/schemas/private-games.schemas';
 import type { GameRulesStatus, PageRulesStatus } from '@/lib/games/game-rules-status';
@@ -198,7 +199,7 @@ export function gamePageModelFromLibrary(detail: LibraryGameDetail): GamePageMod
       chat: `/library/${id}/agent`,
       upload: `/library/${id}/kb`,
       documents: `/library/${id}/kb`,
-      catalog: `/games/${id}?vista=catalogo`,
+      catalog: catalogViewHref(id),
       toolkitSetup: null,
     },
     cover: { custom: Boolean(detail.customCoverR2Key) },

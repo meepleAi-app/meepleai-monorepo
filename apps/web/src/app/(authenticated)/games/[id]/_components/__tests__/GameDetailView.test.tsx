@@ -288,10 +288,6 @@ const MESSAGES: Record<string, string> = {
   'pages.gameDetail.stats.leaderboardAvg': 'avg',
   'pages.gameDetail.stats.leaderboardWins': 'vittorie',
   'pages.gameDetail.stats.leaderboardEmpty': 'Nessuna classifica disponibile',
-  'pages.gameDetail.stats.communityGateTitle': 'Aggiungi alla tua libreria',
-  'pages.gameDetail.stats.communityGateDescription':
-    'Aggiungi questo gioco per sbloccare statistiche e classifica giocatori.',
-  'pages.gameDetail.stats.communityGateCta': '+ Aggiungi a libreria',
   // Issue #1464 — House rules CRUD (Info tab)
   'pages.gameDetail.houseRules.title': 'House rules',
   'pages.gameDetail.houseRules.addCta': '+ Aggiungi',
@@ -446,10 +442,13 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
-    // Loading shell has aria-busy and aria-label
+    // Loading shell has aria-busy, and says what it waits for in a status (#5315: an aria-label on a div without a
+    // role is not announced, and ARIA forbids it there).
     const loadingEl = document.querySelector('[data-slot="game-detail-loading"]');
     expect(loadingEl).toBeInTheDocument();
     expect(loadingEl).toHaveAttribute('aria-busy', 'true');
+    expect(loadingEl).not.toHaveAttribute('aria-label');
+    expect(screen.getByRole('status')).toHaveTextContent('Caricamento gioco');
   });
 
   // ─── Cell 3: detail error → error shell, retry CTA wired ──────────────
@@ -465,7 +464,10 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
-    expect(screen.getByRole('heading', { name: /errore di caricamento/i })).toBeInTheDocument();
+    // #5315: the title of the page in this state, in its h1 (the hero's h1 is not there).
+    expect(
+      screen.getByRole('heading', { level: 1, name: /errore di caricamento/i })
+    ).toBeInTheDocument();
     const retryCta = document.querySelector('[data-slot="game-detail-error-retry"]');
     expect(retryCta).toBeInTheDocument();
 
@@ -487,7 +489,9 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
     // Not-found shell: same UI but triggered by success(null), not null gameId
-    expect(screen.getByRole('heading', { name: /gioco non trovato/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /gioco non trovato/i })
+    ).toBeInTheDocument();
     const notFoundEl = document.querySelector('[data-slot="game-detail-not-found"]');
     expect(notFoundEl).toBeInTheDocument();
   });
@@ -648,25 +652,23 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
 
   // ─── Issue #1466 — Stats tab + community gate ────────────────────────────
 
-  it('Issue #1466: community variant renders GameDetailCommunityGate inside Sessions and Stats panels', () => {
+  // #5315: a locked tab is a disabled button, which the keyboard skips too, so its panel cannot be opened. The
+  // «Aggiungi alla libreria» those panels held reached nobody: it is in the hero, and in the chat tab, which opens.
+  it('Issue #1466: community variant — Sessions and Stats are locked: they do not open, and their panels hold nothing', () => {
     detailMockState.data = makeDetail({ libraryEntryId: '' });
     detailMockState.isSuccess = true;
     useLibraryGameDetailSpy.mockReturnValue(detailMockState);
 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
-    // One gate in the sessions panel, one in the stats panel (and, since #5315, one in the chat panel).
-    for (const panel of ['sessions', 'stats']) {
-      const panelEl = document.querySelector(`[data-slot="game-detail-panel-${panel}"]`);
-      expect(
-        panelEl?.querySelectorAll('[data-slot="game-detail-community-gate"]'),
-        panel
-      ).toHaveLength(1);
+    for (const key of ['sessions', 'stats']) {
+      const tab = document.querySelector<HTMLElement>(`[data-tab-key="${key}"]`);
+      expect(tab, key).toBeDisabled();
+      fireEvent.click(tab!);
+      const panelEl = document.querySelector(`[data-slot="game-detail-panel-${key}"]`);
+      expect(panelEl, key).toHaveAttribute('hidden');
+      expect(panelEl, key).toBeEmptyDOMElement();
     }
-
-    // The non-locked content must NOT be present in those panels.
-    const sessionsPanel = document.querySelector('[data-slot="game-detail-panel-sessions"]');
-    expect(sessionsPanel?.querySelector('[data-slot="game-detail-sessions-rail"]')).toBeNull();
   });
 
   // #5315 (C5): la chat è nella pagina del gioco, che si apre a chi ha il gioco nella libreria. A chi non ce l'ha la

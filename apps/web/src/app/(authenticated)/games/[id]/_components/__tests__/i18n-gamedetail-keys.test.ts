@@ -21,9 +21,6 @@ const STATS_KEYS = [
   'leaderboardAvg',
   'leaderboardWins',
   'leaderboardEmpty',
-  'communityGateTitle',
-  'communityGateDescription',
-  'communityGateCta',
 ];
 
 // #5315 — the chat tab offers «Aggiungi alla libreria» to whoever does not have the game (communityGate*).

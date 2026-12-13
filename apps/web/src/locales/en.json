@@ -3387,14 +3387,11 @@
         "leaderboardPlays": "Plays",
         "leaderboardAvg": "Avg score",
         "leaderboardWins": "Wins",
-        "leaderboardEmpty": "No leaderboard data yet.",
-        "communityGateTitle": "Your stats",
-        "communityGateDescription": "Add this game to your library to unlock your play stats.",
-        "communityGateCta": "Add to library"
+        "leaderboardEmpty": "No leaderboard data yet."
       },
       "chat": {
         "title": "Chat with the assistant",
-        "empty": "No messages yet. Ask a question about the game's rules.",
+        "empty": "Questions about the rules are asked in the game's chat.",
         "openCta": "Open chat",
         "userPrefix": "You",
         "assistantPrefix": "Assistant",

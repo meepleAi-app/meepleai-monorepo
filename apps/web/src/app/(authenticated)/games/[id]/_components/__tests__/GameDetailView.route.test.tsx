@@ -15,7 +15,7 @@
  */
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import { libraryKeys, type LibraryGameDetail } from '@/hooks/queries/useLibrary';
@@ -180,6 +180,13 @@ const CACHED_LIBRARY_VIEW: LibraryGameDetail = {
   source: 'library',
 };
 
+/** The detail `useLibraryGameDetail` left in the cache on a visit made while the game was not in the library. */
+const CACHED_CATALOG_VIEW: LibraryGameDetail = {
+  ...CACHED_LIBRARY_VIEW,
+  libraryEntryId: '',
+  source: 'catalog',
+};
+
 function notFound(endpoint: string): NotFoundError {
   return new NotFoundError({ message: 'HTTP 404', endpoint });
 }
@@ -310,9 +317,20 @@ describe('/games/[id] — un gioco nella libreria', () => {
       'href',
       `/library/${ID}/agent`
     );
-    expect(
-      screen.queryByRole('button', { name: 'Aggiungi alla libreria' })
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Aggiungi/ })).not.toBeInTheDocument();
+  });
+
+  it('with ?vista=catalogo the chat tab does not say «no messages» to a user who has asked questions', async () => {
+    // The preview is not a live thread: it never lists the questions, which the game page shows under «Le tue
+    // domande». It says where the questions are, which holds with or without them.
+    search.params = new URLSearchParams('vista=catalogo');
+    await serveOwned({ ...LIBRARY_ENTRY, chatThreadCount: 2 });
+    renderView();
+    await catalogTitle();
+
+    const panel = openChatTab();
+    expect(panel).not.toHaveTextContent('Nessun messaggio');
+    expect(panel).toHaveTextContent('Le domande sulle regole si fanno nella chat del gioco.');
   });
 });
 
@@ -322,6 +340,15 @@ describe('/games/[id] — un gioco privato', () => {
     renderView();
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/private/${ID}`));
+  });
+
+  it('the private libro game goes to /library/[gameId], which shows it in its own view', async () => {
+    const m = await servePrivate();
+    m.getPrivateGame.mockResolvedValue({ ...PRIVATE_GAME, title: 'Nanolith' });
+    renderView();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(router.replace).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -334,10 +361,22 @@ describe('/games/[id] — un gioco che non è nella libreria', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it('a library read that failed for another reason says nothing about the library: the page stays', async () => {
+  it('a library read that failed for another reason says nothing about the library: an error, with «Riprova»', async () => {
+    // The catalog page would offer «Aggiungi alla libreria» to a user who may have the game, and the addition
+    // would fail. `/library/[gameId]` answers the same read with an error too.
     const m = await serveCatalogOnly();
     m.getGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${ID}`));
     renderView();
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Impossibile caricare il gioco' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Aggiungi/ })).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+
+    // The library answers again, and says the game is not there: the catalog page.
+    m.getGameDetail.mockRejectedValue(notFound(`/api/v1/library/games/${ID}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
 
     expect(await catalogTitle()).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
@@ -350,9 +389,21 @@ describe('/games/[id] — un gioco che non è nella libreria', () => {
 
     const panel = openChatTab();
     expect(panel).toHaveTextContent('Chiedi alle regole');
-    expect(screen.getByRole('button', { name: 'Aggiungi alla libreria' })).toBeInTheDocument();
+    expect(
+      within(panel).getByRole('button', { name: '+ Aggiungi alla libreria' })
+    ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Apri la chat' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apri la chat' })).not.toBeInTheDocument();
+  });
+
+  it('the «Aggiungi» of the chat tab and the one of the hero say the same thing', async () => {
+    await serveCatalogOnly();
+    renderView();
+    await catalogTitle();
+
+    openChatTab();
+    const labels = screen.getAllByRole('button', { name: /Aggiungi/ }).map(b => b.textContent);
+    expect(labels).toEqual(['+ Aggiungi alla libreria', '+ Aggiungi alla libreria']);
   });
 
   it('after adding it, goes to the game page, which reads the new detail', async () => {
@@ -365,8 +416,8 @@ describe('/games/[id] — un gioco che non è nella libreria', () => {
     const { queryClient } = renderView();
     await catalogTitle();
 
-    openChatTab();
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi alla libreria' }));
+    const panel = openChatTab();
+    fireEvent.click(within(panel).getByRole('button', { name: '+ Aggiungi alla libreria' }));
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
     expect(m.addGame).toHaveBeenCalledTimes(1);
@@ -418,19 +469,63 @@ describe('/games/[id] — la cache di una visita di prima', () => {
     expect(m.getGameDetail).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a game outside the library from the cache, without reading it again', async () => {
+  it('reads a game outside the library again, and stays when the answer agrees', async () => {
     const m = await serveCatalogOnly();
     const queryClient = newQueryClient();
-    queryClient.setQueryData(libraryKeys.gameDetail(ID), {
-      ...CACHED_LIBRARY_VIEW,
-      libraryEntryId: '',
-      source: 'catalog',
-    } satisfies LibraryGameDetail);
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_CATALOG_VIEW);
 
     renderView(queryClient);
 
     expect(await catalogTitle()).toBeInTheDocument();
-    expect(m.getGameDetail).not.toHaveBeenCalled();
+    expect(m.getGameDetail).toHaveBeenCalledTimes(1);
     expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  // The cache said «not in the library» about a game the user has added since, from a path that does not invalidate
+  // the detail (the add-game sheet, onboarding, the wizard). The app does not reread on mount.
+  it('a game added since the cached answer goes to the game page', async () => {
+    await serveOwned();
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_CATALOG_VIEW);
+
+    renderView(queryClient);
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(screen.queryByRole('button', { name: /Aggiungi/ })).not.toBeInTheDocument();
+  });
+
+  it('a rereading that fails everywhere verifies nothing: the error, and the user stays', async () => {
+    const m = await apiMocks();
+    m.getGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${ID}`));
+    m.getSharedGame.mockRejectedValue(fault(`/api/v1/shared-games/${ID}`));
+    m.getPrivateGame.mockRejectedValue(fault(`/api/v1/private-games/${ID}`));
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_LIBRARY_VIEW);
+
+    renderView(queryClient);
+
+    await waitFor(() => expect(m.getGameDetail).toHaveBeenCalledTimes(1));
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Impossibile caricare il gioco' })
+    ).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  // The library read fails and the catalog answers: `useLibraryGameDetail` keeps the entry the library confirmed
+  // before (`keepConfirmedLibraryEntry`) instead of turning the game into one outside the library, and the read
+  // counts as done. The game page shows that same entry from the cache, so the user is sent there: no bounce.
+  it('a rereading where only the library fails keeps the confirmed entry: the game page, which shows it', async () => {
+    const m = await serveOwned();
+    m.getGameDetail.mockRejectedValue(fault(`/api/v1/library/games/${ID}`));
+    const queryClient = newQueryClient();
+    queryClient.setQueryData(libraryKeys.gameDetail(ID), CACHED_LIBRARY_VIEW);
+
+    renderView(queryClient);
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(m.getGameDetail).toHaveBeenCalledTimes(1);
+    expect(
+      queryClient.getQueryData<LibraryGameDetail>(libraryKeys.gameDetail(ID))?.libraryEntryId
+    ).toBe(ENTRY_ID);
   });
 });

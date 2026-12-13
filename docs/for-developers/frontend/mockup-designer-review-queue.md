@@ -61,7 +61,7 @@ Spec-panel critique with 4 experts (Cockburn lead · Adzic · Wiegers · Fowler)
   - `sp4-game-detail-tab-rules.{html,jsx}`
   - `sp4-game-detail-tab-reviews.{html,jsx}` (M1 friend-first commentary)
   - `sp4-game-detail-tab-strategies.{html,jsx}`
-  - `sp4-game-detail-tab-chat.{html,jsx}` (standalone, not composite)
+  - ~~`sp4-game-detail-tab-chat.{html,jsx}` (standalone, not composite)~~ — obsolete since #5315, see the #2148 entry below
   - `sp4-game-detail-tab-faqs.{html,jsx}` (game-detail variant of sp3-faq-enhanced)
 - [ ] **Draft 12 (Adzic — P1)**: Decide `/games?tab={catalogo,trending,community}` — document ComingSoon as intentional OR commission 3 mockups
 - [ ] **Draft 13 (Fowler — Architecture)**: Decide `/hub/*` route-vs-mockup contradiction — retire routes (Option A, Stage 3 #1026 intent) OR refresh 5 mockups (Option B)
@@ -162,7 +162,7 @@ required** to pin acceptance values, polish typography, add state variants
 - [ ] **#2148 — `sp4-game-detail-tab-rules.{html,jsx}`** — `/games/[id]/rules`. Sections: setup, turn flow, victory conditions, with PDF citations. Floating "Ask Agent" CTA.
 - [ ] **#2148 — `sp4-game-detail-tab-reviews.{html,jsx}`** — `/games/[id]/reviews`. Friend-first commentary M1 variant — friends section above community per gap report. Avatar + rating + helpful-meta.
 - [ ] **#2148 — `sp4-game-detail-tab-strategies.{html,jsx}`** — `/games/[id]/strategies`. Community-shared strategy cards with difficulty pill + view/like counters.
-- [ ] **#2148 — `sp4-game-detail-tab-chat.{html,jsx}`** — `/games/[id]/chat`. Standalone (replaces partial coverage via `sp4-game-chat-tab.html` composite). User/agent message bubbles + citation footer + composer.
+- ~~**#2148 — `sp4-game-detail-tab-chat.{html,jsx}`** — `/games/[id]/chat`. Standalone (replaces partial coverage via `sp4-game-chat-tab.html` composite). User/agent message bubbles + citation footer + composer.~~ **Obsolete since #5315** (`design_intent: forward-refactor-obsolete`, `obsolete_tracking_issue: "#5315"`): not to be reviewed nor promoted. `/games/[id]` sends a game in the library to its game page, `/library/[gameId]`, whose chat is `/library/[gameId]/agent`; the chat tab of `/games/[id]` offers «Aggiungi alla libreria» to whoever does not have the game.
 - [ ] **#2148 — `sp4-game-detail-tab-faqs.{html,jsx}`** — `/games/[id]/faqs`. Game-scoped variant of public `sp3-faq-enhanced.html`. Collapsible `<details>` cards with view/helpful counters.
 
 Once a designer reviews each pair, flip the corresponding `fidelity.json`

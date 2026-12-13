@@ -3299,7 +3299,7 @@
         "ctaEdit": "Modifica",
         "ctaShare": "Condividi",
         "ctaShareAriaLabel": "Condividi questo gioco",
-        "ctaAddToLibrary": "+ Aggiungi a libreria",
+        "ctaAddToLibrary": "+ Aggiungi alla libreria",
         "ctaSimilar": "Vedi simili",
         "favoriteAriaLabel": "Preferito"
       },
@@ -3407,14 +3407,11 @@
         "leaderboardPlays": "Partite",
         "leaderboardAvg": "Punteggio medio",
         "leaderboardWins": "Vittorie",
-        "leaderboardEmpty": "Ancora nessun dato in classifica.",
-        "communityGateTitle": "Le tue statistiche",
-        "communityGateDescription": "Aggiungi questo gioco alla tua libreria per sbloccare le tue statistiche di gioco.",
-        "communityGateCta": "Aggiungi alla libreria"
+        "leaderboardEmpty": "Ancora nessun dato in classifica."
       },
       "chat": {
         "title": "Chat con l'assistente",
-        "empty": "Nessun messaggio. Fai una domanda sulle regole del gioco.",
+        "empty": "Le domande sulle regole si fanno nella chat del gioco.",
         "openCta": "Apri la chat",
         "userPrefix": "Tu",
         "assistantPrefix": "Assistente",

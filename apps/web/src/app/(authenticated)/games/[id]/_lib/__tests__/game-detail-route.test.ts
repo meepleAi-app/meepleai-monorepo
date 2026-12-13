@@ -17,7 +17,12 @@ import {
 } from '@/app/(authenticated)/library/[gameId]/_lib/library-game-route';
 import type { LibraryGameDetail, LibraryGameDetailSource } from '@/hooks/queries/useLibrary';
 
-import { CATALOG_VIEW, gameDetailRoute, type GameDetailRead } from '../game-detail-route';
+import {
+  CATALOG_VIEW,
+  catalogViewHref,
+  gameDetailRoute,
+  type GameDetailRead,
+} from '../game-detail-route';
 
 const ID = '22222222-2222-4222-8222-222222222222';
 const ENTRY_ID = '44444444-4444-4444-8444-444444444444';
@@ -106,6 +111,11 @@ describe('gameDetailRoute — un gioco nella libreria', () => {
     expect(gameDetailRoute(ID, cached(detail('library')), catalogView)).toEqual({ kind: 'show' });
   });
 
+  it('the link «Vedi nel catalogo ›» builds (catalogViewHref) is the one this page reads', () => {
+    const vista = new URL(catalogViewHref(ID), 'https://meepleai.test').searchParams.get('vista');
+    expect(gameDetailRoute(ID, fresh(detail('library')), { vista })).toEqual({ kind: 'show' });
+  });
+
   it('another vista is not the catalog view: the game page', () => {
     expect(gameDetailRoute(ID, fresh(detail('library')), { vista: 'altro' })).toEqual({
       kind: 'redirect',
@@ -125,6 +135,13 @@ describe('gameDetailRoute — un gioco privato dell’utente', () => {
   it('from the cache of an earlier visit: read again first', () => {
     expect(gameDetailRoute(ID, cached(detail('private')))).toEqual({ kind: 'verify' });
   });
+
+  it('the private libro game goes to /library/[gameId], which keeps its own view', () => {
+    expect(gameDetailRoute(ID, fresh(detail('private', { gameTitle: 'Nanolith' })))).toEqual({
+      kind: 'redirect',
+      href: `/library/${ID}`,
+    });
+  });
 });
 
 describe('gameDetailRoute — un gioco che non è nella libreria', () => {
@@ -132,12 +149,24 @@ describe('gameDetailRoute — un gioco che non è nella libreria', () => {
     expect(gameDetailRoute(ID, fresh(detail('catalog')))).toEqual({ kind: 'show' });
   });
 
-  it('stays from the cache too: showing the catalog sends nobody anywhere', () => {
-    expect(gameDetailRoute(ID, cached(detail('catalog')))).toEqual({ kind: 'show' });
+  it('from the cache of an earlier visit: read again first, the game may have been added since', () => {
+    // Some ways of adding a game (the add-game sheet, onboarding, the wizard) do not invalidate the detail, and the
+    // app does not reread on mount: the cache can still say «not in the library» about a game that is.
+    expect(gameDetailRoute(ID, cached(detail('catalog')))).toEqual({ kind: 'verify' });
+    expect(gameDetailRoute(ID, cached(null))).toEqual({ kind: 'verify' });
   });
 
-  it('a library read that failed (a fault, a guest’s 401) does not say the game is in the library: it stays', () => {
-    expect(gameDetailRoute(ID, fresh(detail('catalog-unverified')))).toEqual({ kind: 'show' });
+  it('a library read that failed (a fault, the network) does not say whether the game is in the library: an error', () => {
+    // The catalog page would offer «Aggiungi alla libreria» to a user who may have the game. `/library/[gameId]`
+    // answers the same detail with an error too.
+    expect(gameDetailRoute(ID, fresh(detail('catalog-unverified')))).toEqual({ kind: 'error' });
+    expect(gameDetailRoute(ID, fresh(detail('catalog-unverified')), catalogView)).toEqual({
+      kind: 'error',
+    });
+  });
+
+  it('a library read that failed, from the cache: read again first', () => {
+    expect(gameDetailRoute(ID, cached(detail('catalog-unverified')))).toEqual({ kind: 'verify' });
   });
 
   it('a detail that does not say where it comes from, without a library entry, stays', () => {
@@ -164,6 +193,7 @@ describe('gameDetailRoute con libraryGameRoute — nessun rimbalzo fra le due pa
     ['in the wishlist', detail('library', { currentState: 'Wishlist' })],
     ['the libro game in the library', detail('library', { gameTitle: 'Nanolith' })],
     ['the libro game outside the library', detail('catalog', { gameTitle: 'Nanolith' })],
+    ['the private libro game', detail('private', { gameTitle: 'Nanolith' })],
     ['outside the library', detail('catalog')],
     ['library read failed', detail('catalog-unverified')],
     ['private', detail('private')],
@@ -191,14 +221,31 @@ describe('gameDetailRoute con libraryGameRoute — nessun rimbalzo fra le due pa
     }
   });
 
-  it('a game sent from /library/[gameId] to the catalog stays on the catalog page', () => {
+  /** Where `/library/[gameId]` leaves the user, on an answer it read now: its own page, or the one it sends to. */
+  function libraryDestination(data: LibraryGameDetail | null): string | null {
+    const route = libraryGameRoute(ID, { data, isError: false, isFresh: true });
+    if (route.kind === 'owned' || route.kind === 'libro') return `/library/${ID}`;
+    return route.kind === 'redirect' ? route.href : null;
+  }
+
+  it.each(answers)(
+    '%s: a game sent away from here lands where /library/[gameId] would leave it too',
+    (_name, data) => {
+      const games = gameDetailRoute(ID, fresh(data));
+      if (games.kind !== 'redirect') return;
+      expect(games.href).toBe(libraryDestination(data));
+    }
+  );
+
+  it('a game sent from /library/[gameId] to the catalog is read again here, and stays on the catalog page', () => {
     const outside = detail('catalog');
     expect(libraryGameRoute(ID, fresh(outside))).toEqual({
       kind: 'redirect',
       href: `/games/${ID}`,
     });
-    // This page finds the answer the library page just read in the cache.
-    expect(gameDetailRoute(ID, cached(outside))).toEqual({ kind: 'show' });
+    // This page finds the answer the library page just read in the cache: it reads it again, and the answer agrees.
+    expect(gameDetailRoute(ID, cached(outside))).toEqual({ kind: 'verify' });
+    expect(gameDetailRoute(ID, fresh(outside))).toEqual({ kind: 'show' });
   });
 
   it('a game sent from here to /library/[gameId] is shown there, from the same answer in the cache', () => {

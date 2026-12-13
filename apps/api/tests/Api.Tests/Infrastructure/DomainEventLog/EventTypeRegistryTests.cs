@@ -71,11 +71,12 @@ public sealed class EventTypeRegistryTests
     }
 
     /// <summary>
-    /// Issue #5327 — the registry is process-wide state that every test reads (the outbox
+    /// Issue #5327 — the registry is process-wide state that many tests read (the outbox
     /// resolver, the log mapper, the stats handler). A test that swapped in an augmented copy
     /// made the tests running beside it fail; nothing may change it at runtime. The field is
     /// <c>static readonly</c>, so <see cref="FieldInfo.SetValue(object, object)"/> throws
-    /// (.NET Core 3+), and the map it holds is read-only.
+    /// (.NET Core 3+), and the map it holds is read-only: a read-only view over a mutable
+    /// dictionary would still let a test add an entry through the field's value.
     /// </summary>
     [Fact]
     [Trait("Issue", "5327")]
@@ -96,6 +97,9 @@ public sealed class EventTypeRegistryTests
             Action write = () => field.SetValue(null, current);
             write.Should().Throw<FieldAccessException>(
                 "the runtime refuses a reflection write to a static readonly field, so no test can re-register");
+
+            current.Should().BeAssignableTo<ICollection<KeyValuePair<Type, string>>>()
+                .Which.IsReadOnly.Should().BeTrue("{0} itself must not take new entries", field.Name);
         }
 
         EventTypeRegistry.AliasByType.Should().BeAssignableTo<ICollection<KeyValuePair<Type, string>>>()

@@ -1,4 +1,4 @@
-using Api.BoundedContexts.KnowledgeBase.Domain.Events;
+using Api.BoundedContexts.SessionTracking.Domain.Events;
 using Api.Infrastructure;
 using Api.Infrastructure.DomainEventLog;
 using Api.Infrastructure.Entities.DomainEventLog;
@@ -32,27 +32,33 @@ public sealed class DomainEventLogPersistenceTests
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// The alias of a real registered event, <see cref="ChatSessionCreatedEvent"/>, which carries both
+    /// The alias of a real registered event, <see cref="SessionFinalizedEvent"/>, which carries both
     /// <c>AggregateId</c> and <c>UserId</c>. Until #5327 these tests registered a stub alias by swapping the
     /// registry's static field through reflection (the registry shipped empty in #661 PR-A): the tests running
     /// beside them saw the stub and failed. The registry cannot be changed at runtime any more.
     /// </summary>
-    private const string RegisteredAlias = "chat.session.created";
+    /// <remarks>
+    /// Not <c>chat.session.created</c>: saving it here adds to <c>meepleai.domain_event_log.inserted.total</c>,
+    /// which <c>DomainEventLogMetricsTests</c> listens to for the whole process expecting that alias from
+    /// <c>POST /chat/sessions</c>. In one unfiltered run this test would make that one green on its own.
+    /// </remarks>
+    private const string RegisteredAlias = "session.finalized";
 
-    private static ChatSessionCreatedEvent NewRegisteredEvent()
+    private static SessionFinalizedEvent NewRegisteredEvent()
     {
-        var ev = new ChatSessionCreatedEvent(
-            sessionId: Guid.NewGuid(),
-            userId: Guid.NewGuid(),
-            gameId: Guid.NewGuid(),
-            gameName: "Azul",
-            agentId: null,
-            agentName: null);
+        var ev = new SessionFinalizedEvent
+        {
+            SessionId = Guid.NewGuid(),
+            UserId = Guid.NewGuid(),
+            GameId = Guid.NewGuid(),
+            GameName = "Azul",
+            PlayerCount = 2,
+        };
 
         EventTypeRegistry.TryResolve(ev).Should().Be(
             RegisteredAlias,
             "setup: these tests need an event registered for log persistence; if {0} left the registry, pick another",
-            nameof(ChatSessionCreatedEvent));
+            nameof(SessionFinalizedEvent));
         return ev;
     }
 

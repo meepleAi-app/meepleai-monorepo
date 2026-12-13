@@ -21,16 +21,16 @@ public sealed class DomainEventTypeResolverTests
     [Fact]
     public void Resolves_registered_event_by_registry_alias()
     {
-        // Pick any alias currently in the registry — the assertion is "alias → registered CLR type".
-        // EventTypeRegistry.AliasByType is the source of truth; we trust whatever is there today.
+        // Every alias in the registry resolves to its CLR type. Since #5327 the registry is a
+        // FrozenDictionary, whose order is not the order of the source: one entry picked with First()
+        // would be a different one from run to run, so all of them are checked.
         EventTypeRegistry.AliasByType.Should().NotBeEmpty(
             "the resolver tests assume the registry is non-empty (#661 already registered events)");
 
-        var (clrType, alias) = EventTypeRegistry.AliasByType.First();
-
-        var resolved = Resolver.Resolve(alias);
-
-        resolved.Should().Be(clrType);
+        foreach (var (clrType, alias) in EventTypeRegistry.AliasByType)
+        {
+            Resolver.Resolve(alias).Should().Be(clrType, "alias '{0}' is registered for {1}", alias, clrType.Name);
+        }
     }
 
     [Fact]

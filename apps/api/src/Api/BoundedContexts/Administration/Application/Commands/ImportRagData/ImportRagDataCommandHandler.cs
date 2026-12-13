@@ -229,6 +229,9 @@ internal sealed class ImportRagDataCommandHandler : IRequestHandler<ImportRagDat
                     // really has, the current model's, not the backup's.
                     IndexingStatus = "completed",
                     IndexedAt = DateTime.UtcNow,
+                    // #5324: an import restores a KB, it does not make a new one. The exported first index, or,
+                    // from an export written before it carried one, the document's exportedAt.
+                    FirstIndexedAt = (docInfo.FirstIndexedAt ?? metadata.ExportedAt).UtcDateTime,
                     EmbeddingModel = request.ReEmbed ? _embeddingService.GetModelName() : metadata.EmbeddingModel,
                     EmbeddingDimensions = request.ReEmbed ? _embeddingService.GetEmbeddingDimensions() : metadata.EmbeddingDimensions,
                 };

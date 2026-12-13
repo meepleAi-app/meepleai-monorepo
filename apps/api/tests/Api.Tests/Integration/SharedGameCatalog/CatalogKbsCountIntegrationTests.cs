@@ -81,9 +81,14 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         ["two public, indexed long ago"] = 2,
         ["one new, one old"] = 2,
         ["uploads in progress"] = 0,
+        ["re-embedded this week"] = 1,
+        ["two public, reindexed this week"] = 2,
     };
 
-    /// <summary>The KBs of <see cref="SeedMatrixAsync"/> indexed in the last week, for everyone.</summary>
+    /// <summary>
+    /// The KBs of <see cref="SeedMatrixAsync"/> first indexed in the last week, for everyone. #5324: a reindex, a retry
+    /// or a re-embedding of this week does not make an old KB new.
+    /// </summary>
     private static readonly Dictionary<string, int> ExpectedNewKbs = new()
     {
         ["two public, one private"] = 2,
@@ -102,6 +107,8 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         ["two public, indexed long ago"] = 0,
         ["one new, one old"] = 1,
         ["uploads in progress"] = 0,
+        ["re-embedded this week"] = 0,
+        ["two public, reindexed this week"] = 0,
     };
 
     /// <summary>The uploads of <see cref="SeedMatrixAsync"/> still on their way to a KB, for everyone (kb-status).</summary>
@@ -156,6 +163,21 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         var notNew = await SearchHandler().Handle(Search() with { IsNew = false }, Ct);
         notNew.Items.Select(g => g.Title).Should().BeEquivalentTo(
             ExpectedNewKbs.Where(e => e.Value < 2).Select(e => e.Key));
+    }
+
+    [Fact]
+    [Trait("Issue", "5324")]
+    public async Task Search_SortNew_OrdersByTheKbsFirstIndexedThisWeek()
+    {
+        // No test covered the «New» order. It sorts on NewThisWeekCount, then the newest game first: a game whose KBs
+        // were only reindexed this week has no new KB, and goes with the games that have none.
+        var games = await SeedMatrixAsync();
+        var created = games.Keys.ToList();
+
+        var page = await SearchHandler().Handle(Search() with { SortBy = "New", SortDescending = true }, Ct);
+
+        page.Items.Select(g => g.Title).Should().Equal(
+            created.OrderByDescending(title => ExpectedNewKbs[title]).ThenByDescending(created.IndexOf));
     }
 
     [Fact]
@@ -308,6 +330,13 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         await AddPdfAsync(e, isPublic: false, indexStatus: null, processingState: "Extracting");
         await AddPdfAsync(e, isPublic: true, indexStatus: null, processingState: "Extracting", privateGameId: Guid.NewGuid());
 
+        // #5324: written again this week (IndexedAt), first indexed a month ago (FirstIndexedAt). Two of them would
+        // cross the threshold of «new» if the last write counted.
+        await AddPdfAsync(await Game("re-embedded this week"), isPublic: true, firstIndexedAt: DateTime.UtcNow.AddDays(-30));
+        var f = await Game("two public, reindexed this week");
+        await AddPdfAsync(f, isPublic: true, firstIndexedAt: DateTime.UtcNow.AddDays(-30));
+        await AddPdfAsync(f, isPublic: true, firstIndexedAt: DateTime.UtcNow.AddDays(-30));
+
         return games;
     }
 
@@ -337,6 +366,7 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
     /// <summary>A PDF of <paramref name="game"/>, by default Ready with a searchable index of three chunks.</summary>
     /// <param name="isPublic">A staff upload (public) or a player's own (not public).</param>
     /// <param name="indexStatus">The vector_document's status; <c>null</c> for no vector_document.</param>
+    /// <param name="firstIndexedAt">The first completion of the index (#5324), when it is older than its last one.</param>
     /// <param name="indexCarriesTheGame">
     /// <c>false</c> for an index written by the RAG import, which sets <c>vector_documents.game_id</c> and not
     /// <c>shared_game_id</c>: the PDF says which game it is.
@@ -350,7 +380,8 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
         Guid? privateGameId = null,
         bool isActiveForRag = true,
         bool indexCarriesTheGame = true,
-        DateTime? indexedAt = null)
+        DateTime? indexedAt = null,
+        DateTime? firstIndexedAt = null)
     {
         var pdfId = Guid.NewGuid();
         _db.PdfDocuments.Add(new PdfDocumentEntity
@@ -381,6 +412,8 @@ public sealed class CatalogKbsCountIntegrationTests : IAsyncLifetime
                 TotalCharacters = chunks * 100,
                 IndexingStatus = indexStatus,
                 IndexedAt = indexedAt ?? DateTime.UtcNow.AddHours(-1),
+                // #5324: unless a case says otherwise, the index was written once, so its first date is its last.
+                FirstIndexedAt = firstIndexedAt ?? indexedAt ?? DateTime.UtcNow.AddHours(-1),
                 EmbeddingModel = "test-model",
                 EmbeddingDimensions = 768,
             });

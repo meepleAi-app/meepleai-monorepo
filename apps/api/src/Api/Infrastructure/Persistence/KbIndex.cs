@@ -53,6 +53,20 @@ internal static class KbIndex
             .Where(p => p.SharedGameId != null && p.PrivateGameId == null && indexed.Contains(p.Id));
     }
 
+    /// <summary>
+    /// #5324: the <see cref="PublicCatalogPdfs"/> whose index was completed for the first time at or after
+    /// <paramref name="since"/> — the KBs «new this week» counts, in the search (<c>NewThisWeekCount</c>, both branches
+    /// of <c>IsNew</c>, the <c>New</c> order) and in the detail. It reads <c>FirstIndexedAt</c>, which a reindex, a retry,
+    /// a re-embedding or a RAG import never moves; <c>IndexedAt</c> is the last completion and made an old KB new again
+    /// after any of them. The Discover feed dates its rows by the same column.
+    /// </summary>
+    public static IQueryable<PdfDocumentEntity> PublicCatalogPdfsFirstIndexedSince(MeepleAiDbContext db, DateTime since)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return PublicCatalogPdfs(db)
+            .Where(p => db.VectorDocuments.Any(v => v.PdfDocumentId == p.Id && v.FirstIndexedAt >= since));
+    }
+
     private static IQueryable<Entities.VectorDocumentEntity> Searchable(MeepleAiDbContext db)
     {
         ArgumentNullException.ThrowIfNull(db);

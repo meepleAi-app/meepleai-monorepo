@@ -60,7 +60,7 @@ public sealed class VectorReembeddingServiceTests : IDisposable
 
     private static BatchJob NewJob() => BatchJob.Create(JobType.VectorReembedding, "{}", Guid.NewGuid());
 
-    private List<Guid> Seed(int chunks, string status = "completed", string? error = null)
+    private List<Guid> Seed(int chunks, string status = "completed", string? error = null, DateTime? firstIndexedAt = null)
     {
         _db.Set<VectorDocumentEntity>().Add(new VectorDocumentEntity
         {
@@ -71,6 +71,7 @@ public sealed class VectorReembeddingServiceTests : IDisposable
             IndexingStatus = status,
             IndexingError = error,
             IndexedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            FirstIndexedAt = firstIndexedAt,
             EmbeddingModel = OldModel,
             EmbeddingDimensions = 2,
         });
@@ -134,6 +135,38 @@ public sealed class VectorReembeddingServiceTests : IDisposable
         doc.IndexingStatus.Should().Be("completed");
         doc.IndexingError.Should().BeNull();
         doc.IndexedAt.Should().BeAfter(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    [Trait("Issue", "5324")]
+    public async Task OnSuccess_AnIndexCompletedBefore_KeepsItsFirstIndexDate()
+    {
+        // #5324: a re-embedding writes IndexedAt again, and «new this week» reads FirstIndexedAt: it must not move.
+        var firstIndex = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        Seed(chunks: 3, firstIndexedAt: firstIndex);
+        EmbeddingsSucceed();
+
+        await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
+
+        var doc = await ReloadDocAsync();
+        doc.IndexedAt.Should().BeAfter(new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc), "the re-embedding did run");
+        doc.FirstIndexedAt.Should().Be(firstIndex, "a re-embedding is not a new KB");
+    }
+
+    [Fact]
+    [Trait("Issue", "5324")]
+    public async Task OnSuccess_AnIndexThatNeverCompleted_GetsItsFirstIndexDate()
+    {
+        // #5324: its first indexing failed after the chunks were written, and the re-embedding is what makes it
+        // searchable for the first time. Left without a first date, the KB would be counted and never be new.
+        Seed(chunks: 3, status: "failed", error: "old failure", firstIndexedAt: null);
+        EmbeddingsSucceed();
+
+        await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
+
+        var doc = await ReloadDocAsync();
+        doc.IndexingStatus.Should().Be("completed");
+        doc.FirstIndexedAt.Should().NotBeNull().And.Be(doc.IndexedAt, "this completion is its first");
     }
 
     [Fact]

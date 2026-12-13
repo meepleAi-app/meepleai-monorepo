@@ -292,6 +292,7 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
 
         if (withVectorDoc)
         {
+            var indexedAt = DateTime.UtcNow;
             var vectorDoc = new VectorDocumentEntity
             {
                 Id = Guid.NewGuid(),
@@ -299,7 +300,8 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
                 GameId = gameId,
                 ChunkCount = 5,
                 TotalCharacters = pdfDoc.ExtractedText?.Length ?? 0,
-                IndexedAt = DateTime.UtcNow,
+                IndexedAt = indexedAt,
+                FirstIndexedAt = indexedAt, // #5324: indexed once so far
                 IndexingStatus = "completed",
                 EmbeddingModel = "test-model",
                 EmbeddingDimensions = 768
@@ -824,6 +826,8 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
             .FirstOrDefaultAsync(v => v.PdfDocumentId == pdfId, TestCancellationToken);
         originalVectorDoc.Should().NotBeNull();
         var originalIndexedAt = originalVectorDoc!.IndexedAt;
+        var originalFirstIndexedAt = originalVectorDoc.FirstIndexedAt;
+        originalFirstIndexedAt.Should().NotBeNull();
 
         // Wait a moment to ensure timestamp difference
         await Task.Delay(TestConstants.Timing.RetryDelay, TestCancellationToken);
@@ -845,6 +849,9 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
         updatedVectorDoc!.Id.Should().Be(originalVectorDoc.Id, "same entity should be updated");
         updatedVectorDoc.IndexedAt.Should().BeAfter(originalIndexedAt!.Value, "IndexedAt should be updated");
         updatedVectorDoc.IndexingStatus.Should().Be("completed");
+        // #5324: the handler sets the row back to processing first, so the pipeline sees a transition into completed;
+        // a reindex is still no new KB.
+        updatedVectorDoc.FirstIndexedAt.Should().Be(originalFirstIndexedAt, "a reindex keeps the first index date");
     }
 
     /// <summary>

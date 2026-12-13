@@ -16506,6 +16506,10 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<DateTime?>("FirstIndexedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_indexed_at");
+
                     b.Property<Guid?>("GameId")
                         .HasMaxLength(64)
                         .HasColumnType("uuid");

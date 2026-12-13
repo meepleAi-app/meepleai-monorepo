@@ -174,6 +174,10 @@ internal sealed class VectorReembeddingService
         doc.EmbeddingModel = _embeddingService.GetModelName();
         doc.EmbeddingDimensions = _embeddingService.GetEmbeddingDimensions();
         doc.IndexedAt = DateTime.UtcNow;
+        // #5324: a re-embedding is not a new KB, and an index already completed keeps its first date. A row that
+        // never completed (its first indexing failed with the chunks written) becomes searchable here for the
+        // first time, and this is its first completion.
+        doc.FirstIndexedAt ??= doc.IndexedAt;
         doc.IndexingStatus = "completed";
         doc.IndexingError = null;
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);

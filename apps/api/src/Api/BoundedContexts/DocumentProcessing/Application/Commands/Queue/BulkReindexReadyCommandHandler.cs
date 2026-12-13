@@ -71,7 +71,8 @@ internal sealed class BulkReindexReadyCommandHandler
             .Where(p => p.ProcessingState == nameof(PdfProcessingState.Ready))
             .Where(p => p.IndexerVersion == null || p.IndexerVersion != targetVersion)
             // #3425: skip docs with no real source blob to re-extract. ReindexDocumentCommand
-            // deletes chunks + resets Ready->Pending, then extraction fetches the blob and fails
+            // resets Ready->Pending (it keeps the chunks and the index row since #4660, so the row's
+            // FirstIndexedAt survives, #5324), then extraction fetches the blob and fails
             // (-> Failed) when there is none. Two source-less, IndexerVersion==null, Ready classes
             // would otherwise be selected and destructively re-processed on every version bump:
             //  1. ImportRagData docs: external pre-computed embeddings, FilePath = "".

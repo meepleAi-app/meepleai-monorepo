@@ -29,6 +29,9 @@ internal static class KnowledgeBaseMappers
             TotalCharacters = domain.TotalCharacters,
             IndexingStatus = "completed", // Simplified status mapping
             IndexedAt = domain.IndexedAt,
+            // #5324: carried, not derived. UpdateAsync writes the whole row, and a dropped field
+            // would come back as null; a new aggregate already has it equal to IndexedAt.
+            FirstIndexedAt = domain.FirstIndexedAt,
             IndexingError = null,
             EmbeddingModel = "nomic-embed-text", // Default model
             EmbeddingDimensions = 768, // Default dimensions
@@ -57,7 +60,8 @@ internal static class KnowledgeBaseMappers
             sharedGameId: entity.SharedGameId, // Issue #5185
             metadata: entity.Metadata,
             totalCharacters: entity.TotalCharacters,
-            privateGameId: entity.PrivateGameId); // Issue #4244
+            privateGameId: entity.PrivateGameId, // Issue #4244
+            firstIndexedAt: entity.FirstIndexedAt); // Issue #5324: no fallback, null stays null
     }
 
     /// <summary>

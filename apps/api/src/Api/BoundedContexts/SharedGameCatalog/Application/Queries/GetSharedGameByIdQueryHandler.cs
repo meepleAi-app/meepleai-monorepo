@@ -116,8 +116,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
         {
             // v2 = #5288: the details cached before it hold the old KbsCount and KB previews, another user's upload
             // included. v3 = #5323: they list personal dashboards with their owner's id and name, which could be
-            // the owner's address. The tag stays as it was, so every eviction still finds the entry.
-            var cacheKey = $"shared-game:v3:{query.GameId}";
+            // the owner's address. v4 = #5324: they hold a NewThisWeekCount and an IsNew that a reindex or a
+            // re-embedding made new again. The tag stays as it was, so every eviction still finds the entry.
+            var cacheKey = $"shared-game:v4:{query.GameId}";
             var cacheTag = $"shared-game:{query.GameId}";
 
             // Try cache first (see DetailCacheL1Expiration / DetailCacheL2Expiration).
@@ -240,6 +241,8 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
         // (KbIndex.PublicCatalogPdfs). The detail is anonymous and one cache entry serves every viewer.
         var publicKbPdfs = KbIndex.PublicCatalogPdfs(_context);
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
+        // #5324: new by the first index, as in the search (KbIndex.PublicCatalogPdfsFirstIndexedSince).
+        var newKbPdfs = KbIndex.PublicCatalogPdfsFirstIndexedSince(_context, newCutoff);
 
         // #5323: no toolkit previews, nor toolkit counts. What the detail listed were personal dashboards
         // (Toolkit, #5144): a user's own widgets for a game, with no publication state, which stay theirs
@@ -341,9 +344,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                             game.Id == EF.Property<Guid?>(a, "_gameId") &&
                             game.Id == g.Id &&
                             game.Status == ApprovedStatus)) +
-                    publicKbPdfs.Count(p =>
-                        p.SharedGameId == g.Id &&
-                        ctxVectors.Any(vd => vd.PdfDocumentId == p.Id && vd.IndexedAt >= newCutoff))
+                    newKbPdfs.Count(p => p.SharedGameId == g.Id)
             })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);

@@ -5,25 +5,39 @@
  * gioco privato senza PDF dalla lista dei giochi privati (la libreria del catalogo non li elenca:
  * `GetUserLibraryQueryHandler`).
  *
+ * I link vecchi portano allo stesso avvio (Review Focus del piano, «Link vecchi»): `/sessions/new?gameId=` apre la pagina
+ * del gioco con il foglio aperto, anche per un gioco privato (tre pagine: `/sessions/new`, `/library/[id]`,
+ * `/library/private/[id]`); `/games/[id]` di un gioco nella libreria porta alla sua pagina; `/library/[id]` di un gioco
+ * del catalogo che non è nella libreria porta a `/games/[id]`, e lì resta. Ogni passo ha i suoi test unitari, con il router finto: solo qui si
+ * segue la catena intera.
+ *
  * Il backend è finto e tenuto in memoria (`FakeBackend`): registra ogni richiesta con il suo corpo, e fa fallire il test
- * su qualunque richiesta a `/api/v1/` che nessuna rotta serve. Le asserzioni leggono il corpo della `POST` che crea la
- * partita, non solo lo schermo; la pagina live si regge sulla partita che quella `POST` ha descritto.
+ * su qualunque richiesta a `/api/v1/` che nessuna rotta serve, anche dopo la fine del test, finché la pagina chiede.
+ * Le asserzioni leggono il corpo della `POST` che crea la partita, non solo lo schermo; la pagina live si regge sulla
+ * partita che quella `POST` ha descritto.
  *
  * Le trappole di uno spec con un finto backend (vedi `chat-answer-intent.spec.ts`, #5000):
- * - nel browser `getApiBase()` è `''`: le chiamate sono relative, e le rotte usano `**\/api/v1/**`;
+ * - le rotte non guardano l'host (`**\/api/v1/**`): quasi tutte le chiamate sono relative (nel browser `getApiBase()` è
+ *   `''`), ma i client dei librigame usano `NEXT_PUBLIC_API_BASE || 'http://localhost:8080'` (`gamebooks-list.ts`,
+ *   `gamebook.ts`), e su questa macchina la 8080 è l'API vera di Docker: una rotta ristretta all'origine della pagina
+ *   le manderebbe lì;
  * - il cookie di sessione vale solo con `PLAYWRIGHT_AUTH_BYPASS=true`, che il `webServer` di `playwright.config.ts`
  *   imposta; un `next dev` avviato a mano lo vuole esplicito;
  * - le risposte devono passare gli schemi Zod, con UUID validi; le forme senza schema si leggono nel client;
  * - il service worker della PWA scavalca `page.route`: `serviceWorkers: 'block'`;
  * - il controllo finale sta nello smontaggio del fixture, che un test saltato non crea: un `afterEach` girerebbe anche
- *   sui progetti saltati e leggerebbe un finto che non c'è.
+ *   sui progetti saltati e leggerebbe un finto che non c'è;
+ * - lo stream della partita (`useSessionStream`) si riapre da sé un secondo dopo ogni chiusura, `retry:` o no: il finto
+ *   lo tiene aperto, senza eventi.
  *
  * Su una PR verso `main-dev` Playwright non gira: lo spec si fa girare in locale
- * (`pnpm exec playwright test e2e/flows/library-to-live-game.spec.ts --project=mobile-chrome`).
+ * (`pnpm exec playwright test e2e/flows/library-to-live-game.spec.ts --project=mobile-chrome`). Il percorso contro
+ * l'API vera del ramo (l'avvio atomico, la quota, il titolo del gioco privato) è nella «Verifica finale» del piano.
  */
 
 import { test as base, expect, type Page, type Route } from '@playwright/test';
 
+import { seedAuthSession } from '../_helpers/seedAuthSession';
 import { seedCookieConsent } from '../_helpers/seedCookieConsent';
 
 const USER_ID = '5a1e0c2d-3b4f-4a6e-8c7d-9e0f1a2b3c4d';
@@ -38,6 +52,9 @@ const COMPANION = { userId: '4a3c2b1d-0e9f-4a8b-9c6d-5e4f3a2b1c0d', displayName:
 const RECENT_GUEST = { userId: null, displayName: 'Nonna Pina' } as const;
 const GUEST_NAME = 'Luca';
 const NOW = '2026-12-13T12:00:00Z';
+/** Quiet this long, the page has stopped asking (Playwright's `networkidle` waits 500 ms). */
+const QUIET_MS = 1_000;
+const SETTLE_MAX_MS = 15_000;
 
 interface RecordedRequest {
   readonly method: string;
@@ -54,23 +71,33 @@ interface CreateSessionBody {
   readonly dimensionUnits: Record<string, string>;
 }
 
-/** The game the test plays: a catalog game in the library, or a private game of the user. */
+/** The game the test plays: a catalog game, or a private game of the user. */
 type Scenario = 'catalog' | 'private';
+
+interface FakeBackendOptions {
+  /** The catalog game is in the library of the user (default). Out of it, the library answers 404 for it. */
+  readonly inLibrary?: boolean;
+}
 
 /**
  * `fakeBackend(...)` builds the fake of a test. The check that every request had an answer runs in the teardown of the
  * fixture, which a skipped test never creates.
  */
-const test = base.extend<{ fakeBackend: (scenario: Scenario) => FakeBackend }>({
-  // eslint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies; this has none
-  fakeBackend: async ({}, use) => {
+const test = base.extend<{
+  fakeBackend: (scenario: Scenario, options?: FakeBackendOptions) => FakeBackend;
+}>({
+  // `page`: torn down after this fixture, so the page is still open, and still asking, while the check waits.
+  fakeBackend: async ({ page: _page }, use) => {
     const created: FakeBackend[] = [];
-    await use(scenario => {
-      const backend = new FakeBackend(scenario);
+    await use((scenario, options) => {
+      const backend = new FakeBackend(scenario, options);
       created.push(backend);
       return backend;
     });
     for (const backend of created) {
+      // The test ends on what it saw, and the page goes on asking: the live page opens its stream after its title is
+      // on screen. Read too early, the list would miss a request that comes later, on some runs only.
+      expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
       expect(backend.unserved, 'every request to /api/v1/ has a route in the fake backend').toEqual(
         []
       );
@@ -91,16 +118,36 @@ class FakeBackend {
   readonly unserved: string[] = [];
   /** The body of the `POST` that created the game, once it came: the live page shows that game. */
   private created: CreateSessionBody | null = null;
+  /** When the last request reached the fake. */
+  private lastRequestAt = Date.now();
 
-  constructor(private readonly scenario: Scenario) {}
+  private readonly inLibrary: boolean;
+
+  constructor(
+    private readonly scenario: Scenario,
+    options: FakeBackendOptions = {}
+  ) {
+    this.inLibrary = options.inLibrary ?? true;
+  }
+
+  /**
+   * Waits until no request has reached the fake for `QUIET_MS` (the page has made the requests of what it shows), for
+   * `SETTLE_MAX_MS` at most. `false` if the page never stopped: a page that keeps asking, or two that keep sending the
+   * user to each other.
+   */
+  async settled(): Promise<boolean> {
+    const start = Date.now();
+    while (Date.now() - start < SETTLE_MAX_MS) {
+      if (Date.now() - this.lastRequestAt >= QUIET_MS) return true;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return false;
+  }
 
   async install(page: Page): Promise<void> {
     // The consent banner covers the bottom of every page: answered before the first load.
     await seedCookieConsent(page);
-    await page.context().addCookies([
-      { name: 'meepleai_session', value: 'fake-session', domain: 'localhost', path: '/' },
-      { name: 'meepleai_user_role', value: 'user', domain: 'localhost', path: '/' },
-    ]);
+    await seedAuthSession(page);
     // The live page opens its SignalR hub on the API host (`getHubBase()`, an absolute address, not under /api/v1):
     // refused here, so that the browser never reaches a real API, and the page goes on without it.
     await page.route('**/hubs/**', route => route.abort('failed'));
@@ -172,6 +219,7 @@ class FakeBackend {
       body = request.postData();
     }
     this.requests.push({ method, path: url.pathname, body });
+    this.lastRequestAt = Date.now();
 
     const json = (status: number, payload: unknown) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(payload) });
@@ -218,14 +266,21 @@ class FakeBackend {
       return json(200, []);
     }
 
+    // No game books (the libro-game view, and the counters of `useLibraryGameDetail`); the endpoints answer [] for a
+    // user without them. Asked at `http://localhost:8080`, not at the page's origin.
+    if (at('GET', '/api/v1/gamebooks') || at('GET', '/api/v1/gamebook/books')) {
+      return json(200, []);
+    }
+
     if (this.scenario === 'catalog') {
-      // ── The library: one catalog game, Catan, and nothing else in its other sources ──
+      // ── The library: one catalog game, Catan, or nothing; nothing in its other sources ──
       if (at('GET', '/api/v1/library')) {
+        const items = this.inLibrary ? [this.libraryEntry()] : [];
         return json(200, {
-          items: [this.libraryEntry()],
+          items,
           page: 1,
           pageSize: 50,
-          totalCount: 1,
+          totalCount: items.length,
           totalPages: 1,
           hasNextPage: false,
           hasPreviousPage: false,
@@ -240,7 +295,10 @@ class FakeBackend {
 
       // ── The page of the game ──
       if (at('GET', `/api/v1/library/games/${GAME_ID}`)) {
-        return json(200, this.libraryGameDetail());
+        // Out of the library, the server answers 404 (`GetGameDetailQueryHandler`, no entry).
+        return this.inLibrary
+          ? json(200, this.libraryGameDetail())
+          : json(404, { error: 'not in the library' });
       }
       if (at('GET', `/api/v1/shared-games/${GAME_ID}`)) {
         return json(200, this.sharedGame());
@@ -248,10 +306,6 @@ class FakeBackend {
       // A catalog game, not a private one: the page asks both, and the private route answers what the server would.
       if (at('GET', `/api/v1/private-games/${GAME_ID}`)) {
         return json(404, { error: 'not a private game' });
-      }
-      // No game books (the libro-game view); the endpoints answer [] for a game without them.
-      if (at('GET', '/api/v1/gamebooks') || at('GET', '/api/v1/gamebook/books')) {
-        return json(200, []);
       }
       // No house rules yet: the server answers 404 (`HandleGetGameMemory`), which the section reads as «none».
       if (at('GET', `/api/v1/agent-memory/games/${GAME_ID}/memory`)) {
@@ -272,6 +326,14 @@ class FakeBackend {
       }
       if (at('GET', `/api/v1/private-games/${PRIVATE_GAME_ID}`)) {
         return json(200, this.privateGame());
+      }
+      // `/library/[id]` asks the three sources for the id (`useLibraryGameDetail`): neither the library nor the catalog
+      // knows a private game (the library entry has no catalog game: `UserLibraryRepository.GetUserGameWithStatsAsync`).
+      if (
+        at('GET', `/api/v1/library/games/${PRIVATE_GAME_ID}`) ||
+        at('GET', `/api/v1/shared-games/${PRIVATE_GAME_ID}`)
+      ) {
+        return json(404, { error: 'not found' });
       }
       // The indexing badge of the card. No PDF, no indexed document: the server answers 404
       // (`GetGamePdfIndexingStatusQueryHandler`), and the badge shows nothing.
@@ -347,12 +409,9 @@ class FakeBackend {
       });
     }
     if (at('GET', `/api/v1/live-sessions/${SESSION_ID}/stream`)) {
-      // The events of the game: none yet. `retry` keeps the browser from reconnecting while the test runs.
-      return route.fulfill({
-        status: 200,
-        contentType: 'text/event-stream',
-        body: 'retry: 600000\n\n',
-      });
+      // The events of the game: none yet, and the stream stays open. Not answered: a fulfilled body ends the stream,
+      // and `useSessionStream` opens it again a second later, whatever `retry:` says, for as long as the page lives.
+      return;
     }
 
     this.unserved.push(`${method} ${url.pathname}${url.search}`);
@@ -571,21 +630,66 @@ async function seatAndStart(page: Page, scoring: string): Promise<void> {
 }
 
 /**
- * The paths the page goes through from now on (the main frame, history navigations included). A card must open the page
- * of the game itself: `/games/[id]` sends a game of the library on to `/library/[id]` (C5), so a card pointing there
- * would land on the same address after a detour that the final address does not show.
+ * The paths the page goes through from now on (the main frame, history navigations included), a path repeated in a row
+ * counted once. A card must open the page of the game itself: `/games/[id]` sends a game of the library on to
+ * `/library/[id]` (C5), so a card pointing there would land on the same address after a detour that the final address
+ * does not show. And two pages that send the user to each other show up as a path that comes back.
  */
 function recordPaths(page: Page): string[] {
   const paths: string[] = [];
   page.on('framenavigated', frame => {
-    if (frame === page.mainFrame()) paths.push(new URL(frame.url()).pathname);
+    if (frame !== page.mainFrame()) return;
+    const path = new URL(frame.url()).pathname;
+    if (paths.at(-1) !== path) paths.push(path);
   });
   return paths;
 }
 
-/** The live page shows the game the request created: its title comes from `GET /live-sessions/{id}`. */
-async function expectLivePage(page: Page, title: string): Promise<void> {
-  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+/**
+ * The body of the one `POST` that starts the game of the test: the whole table, the host first with their id, the
+ * companion with theirs, the guest without; the game by the id of its kind (a private game never as `gameId`, the
+ * column of the catalog games); the scoring of the game's toolkit, or the default «Punti» without one.
+ */
+function expectedStart(scenario: Scenario): CreateSessionBody & { startImmediately: true } {
+  const initialPlayers = [
+    { displayName: USER_NAME, userId: USER_ID },
+    { displayName: COMPANION.displayName, userId: COMPANION.userId },
+    { displayName: GUEST_NAME },
+  ];
+  return scenario === 'catalog'
+    ? {
+        gameName: 'Catan',
+        gameId: GAME_ID,
+        initialPlayers,
+        startImmediately: true,
+        scoringDimensions: ['Punti vittoria'],
+        dimensionUnits: { 'Punti vittoria': 'PV' },
+      }
+    : {
+        gameName: 'Tombola di famiglia',
+        privateGameId: PRIVATE_GAME_ID,
+        initialPlayers,
+        startImmediately: true,
+        scoringDimensions: ['Punti'],
+        dimensionUnits: { Punti: 'pts' },
+      };
+}
+
+/**
+ * From the open sheet to the live page: seats and starts, checks the one request that started the game, and the live
+ * page, which shows the game that request described (its title comes from `GET /live-sessions/{id}`).
+ */
+async function playFromTheSheet(
+  page: Page,
+  backend: FakeBackend,
+  scenario: Scenario
+): Promise<void> {
+  const start = expectedStart(scenario);
+  await seatAndStart(page, start.scoringDimensions[0]);
+
+  await expect(page).toHaveURL(new RegExp(`/sessions/${SESSION_ID}/live$`));
+  expect(backend.bodiesOf('POST', '/api/v1/live-sessions')).toEqual([start]);
+  await expect(page.getByRole('heading', { level: 1, name: start.gameName })).toBeVisible();
 }
 
 test.describe('from the library to a started game, on the phone (#5315)', () => {
@@ -603,28 +707,10 @@ test.describe('from the library to a started game, on the phone (#5315)', () => 
     await card.click();
     await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
-    expect([...new Set(paths)]).toEqual([`/library/${GAME_ID}`]);
+    expect(paths).toEqual([`/library/${GAME_ID}`]);
 
     await page.getByRole('button', { name: 'Gioca adesso' }).click();
-    await seatAndStart(page, 'Punti vittoria');
-
-    await expect(page).toHaveURL(new RegExp(`/sessions/${SESSION_ID}/live$`));
-    // One request, with the whole table and the scoring of the game's toolkit.
-    expect(backend.bodiesOf('POST', '/api/v1/live-sessions')).toEqual([
-      {
-        gameName: 'Catan',
-        gameId: GAME_ID,
-        initialPlayers: [
-          { displayName: USER_NAME, userId: USER_ID },
-          { displayName: COMPANION.displayName, userId: COMPANION.userId },
-          { displayName: GUEST_NAME },
-        ],
-        startImmediately: true,
-        scoringDimensions: ['Punti vittoria'],
-        dimensionUnits: { 'Punti vittoria': 'PV' },
-      },
-    ]);
-    await expectLivePage(page, 'Catan');
+    await playFromTheSheet(page, backend, 'catalog');
   });
 
   test('a private game without a PDF: the same sheet, the game by its private id, scored in «Punti»', async ({
@@ -643,30 +729,73 @@ test.describe('from the library to a started game, on the phone (#5315)', () => 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Tombola di famiglia' })
     ).toBeVisible();
-    expect([...new Set(paths)]).toEqual([`/library/private/${PRIVATE_GAME_ID}`]);
+    expect(paths).toEqual([`/library/private/${PRIVATE_GAME_ID}`]);
     // No PDF, and the game starts all the same.
     await expect(page.getByRole('status').filter({ hasText: 'Regole da caricare' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Gioca adesso' }).click();
-    await seatAndStart(page, 'Punti');
+    await playFromTheSheet(page, backend, 'private');
+  });
+});
 
-    await expect(page).toHaveURL(new RegExp(`/sessions/${SESSION_ID}/live$`));
-    // The private game goes by its own id, never as `gameId` (the column of the catalog games), and without a toolkit
-    // the scoring is the default one.
-    expect(backend.bodiesOf('POST', '/api/v1/live-sessions')).toEqual([
-      {
-        gameName: 'Tombola di famiglia',
-        privateGameId: PRIVATE_GAME_ID,
-        initialPlayers: [
-          { displayName: USER_NAME, userId: USER_ID },
-          { displayName: COMPANION.displayName, userId: COMPANION.userId },
-          { displayName: GUEST_NAME },
-        ],
-        startImmediately: true,
-        scoringDimensions: ['Punti'],
-        dimensionUnits: { Punti: 'pts' },
-      },
-    ]);
-    await expectLivePage(page, 'Tombola di famiglia');
+test.describe('the old addresses lead to the same start (#5315, «Link vecchi»)', () => {
+  test('/sessions/new?gameId= of a catalog game: the page of the game with the sheet open, then the same start', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog');
+    await backend.install(page);
+    await page.goto(`/sessions/new?gameId=${GAME_ID}`);
+
+    // `/library/[id]?play=1` opened the sheet, and `play` left the address.
+    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
+    await playFromTheSheet(page, backend, 'catalog');
+  });
+
+  test('/sessions/new?gameId= of a private game: through /library/[id] to its own page, the sheet open', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('private');
+    await backend.install(page);
+    const paths = recordPaths(page);
+    await page.goto(`/sessions/new?gameId=${PRIVATE_GAME_ID}`);
+
+    // `/library/[id]` passes the private id on to `/library/private/[id]` with its `?play=1`, which opens the sheet
+    // there and leaves the address.
+    await expect(page).toHaveURL(new RegExp(`/library/private/${PRIVATE_GAME_ID}$`));
+    expect(paths).toContain(`/library/${PRIVATE_GAME_ID}`);
+    await playFromTheSheet(page, backend, 'private');
+  });
+
+  test('/games/[id] of a game in the library: the page of the game', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog');
+    await backend.install(page);
+    const paths = recordPaths(page);
+    await page.goto(`/games/${GAME_ID}`);
+
+    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
+    await expect(page.getByRole('button', { name: 'Gioca adesso' })).toBeVisible();
+    expect(paths).toEqual([`/games/${GAME_ID}`, `/library/${GAME_ID}`]);
+  });
+
+  test('/library/[id] of a catalog game out of the library: the catalog page, and it stays there', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog', { inLibrary: false });
+    await backend.install(page);
+    const paths = recordPaths(page);
+    await page.goto(`/library/${GAME_ID}`);
+
+    await expect(page).toHaveURL(new RegExp(`/games/${GAME_ID}$`));
+    // `/games/[id]` sends the games of the library to `/library/[id]` (C5), and `/library/[id]` sends the others here:
+    // if either decided wrong, the two pages would send the user to each other, and the page would never stop asking.
+    expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
+    expect(paths).toEqual([`/library/${GAME_ID}`, `/games/${GAME_ID}`]);
+    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
   });
 });

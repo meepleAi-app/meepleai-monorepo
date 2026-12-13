@@ -34,14 +34,15 @@ namespace Api.Tests.BoundedContexts.SharedGameCatalog.Application.Handlers;
 ///   • Authentication: 2 distinct users (uq_toolkits_game_owner requires distinct OwnerUserIds).
 ///   • SharedGameCatalog: 1 SharedGame aggregate transitioned Draft → PendingApproval → Published.
 ///   • GameManagement: 1 GameEntity (ApprovalStatus=Approved=2, SharedGameId link).
-///   • GameToolkit: 2 non-default Toolkits (CreateDefault + Override per user).
+///   • GameToolkit: 2 non-default Toolkits (CreateDefault + Override per user): personal dashboards,
+///     which the public detail neither lists nor counts since #5323.
 ///   • KnowledgeBase: 1 AgentDefinition (RagAgent + Default config, _gameId shadow set)
 ///                    + 1 PdfDocument + 1 VectorDocument (IndexingStatus=completed).
 ///
 /// Asserts the projection contract from the spec:
-///   • ToolkitsCount=2, AgentsCount=1, KbsCount=1, HasKnowledgeBase=true
+///   • ToolkitsCount=0 (#5323), AgentsCount=1, KbsCount=1, HasKnowledgeBase=true
 ///   • IsTopRated=true (AverageRating=7.5m ≥ default threshold 4.0m)
-///   • Nested previews populated (Toolkits/Agents/Kbs arrays HaveCount(N))
+///   • Nested previews populated (Agents/Kbs arrays HaveCount(N)), Toolkits empty (#5323)
 ///   • HybridCache cache-hit on second invocation (DTO equivalence preserved).
 /// </summary>
 [Collection("Integration-GroupC")]
@@ -221,7 +222,8 @@ public sealed class GetSharedGameByIdQueryHandlerCrossBcTests : IAsyncLifetime
         firstResult.AverageRating.Should().Be(7.5m);
 
         // Aggregate counts (one per BC fan-out)
-        firstResult.ToolkitsCount.Should().Be(2, "two non-default toolkits with distinct owners are linked via approved game");
+        firstResult.ToolkitsCount.Should().Be(0, "#5323: the two non-default toolkits are personal dashboards");
+        firstResult.ContributorsCount.Should().Be(0, "#5323: a dashboard's owner is not a contributor of the game");
         firstResult.AgentsCount.Should().Be(1, "one AgentDefinition has _gameId set to the approved GameEntity.Id");
         firstResult.KbsCount.Should().Be(1, "one public PDF of the game with a searchable index");
         firstResult.HasKnowledgeBase.Should().BeTrue();
@@ -230,7 +232,7 @@ public sealed class GetSharedGameByIdQueryHandlerCrossBcTests : IAsyncLifetime
         firstResult.IsTopRated.Should().BeTrue();
 
         // Nested top-N previews
-        firstResult.Toolkits.Should().HaveCount(2);
+        firstResult.Toolkits.Should().BeEmpty("#5323: a personal dashboard is not listed in the public detail");
         firstResult.Agents.Should().HaveCount(1);
         firstResult.Kbs.Should().HaveCount(1);
         firstResult.Kbs[0].Language.Should().Be("en", "language is projected from PdfDocument navigation");

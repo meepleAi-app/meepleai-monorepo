@@ -1,4 +1,3 @@
-using Api.BoundedContexts.GameToolkit.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Enums;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
@@ -25,11 +24,10 @@ namespace Api.Tests.BoundedContexts.SharedGameCatalog.Application.Queries;
 
 /// <summary>
 /// Unit tests for the Issue #593 (Wave A.3a) chip filters added to
-/// <see cref="SearchSharedGamesQueryHandler"/>: <c>HasToolkit</c>,
-/// <c>HasAgent</c>, <c>IsTopRated</c>. Each filter is exercised in its
-/// true / false / null branches plus the relevant cross-BC boundary
-/// conditions (ApprovalStatus, IsDefault toolkit exclusion, configurable
-/// rating threshold).
+/// <see cref="SearchSharedGamesQueryHandler"/>: <c>HasAgent</c>, <c>IsTopRated</c>
+/// (<c>HasToolkit</c> since #5323: see the note where its tests were). Each filter
+/// is exercised in its true / false / null branches plus the relevant cross-BC
+/// boundary conditions (ApprovalStatus, configurable rating threshold).
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "SharedGameCatalog")]
@@ -86,15 +84,6 @@ public sealed class SearchSharedGamesQuery_FilterTests
         Status = 1,
         CreatedAt = DateTime.UtcNow,
     };
-
-    /// <summary>
-    /// Creates a non-default Toolkit linked to the supplied game (BR-02
-    /// pattern: <c>CreateDefault</c> followed by <c>Override</c>).
-    /// </summary>
-    private static Toolkit CreateNonDefaultToolkit(Guid gameId)
-        => Toolkit.CreateDefault(gameId).Override(Guid.NewGuid());
-
-    private static Toolkit CreateDefaultToolkit(Guid gameId) => Toolkit.CreateDefault(gameId);
 
     /// <summary>
     /// Constructs an <see cref="AgentDefinition"/> via its internal ctor so
@@ -172,110 +161,8 @@ public sealed class SearchSharedGamesQuery_FilterTests
             HasAgent: hasAgent,
             IsTopRated: isTopRated);
 
-    // ---------------------------------------------------------------
-    // HasToolkit
-    // ---------------------------------------------------------------
-
-    [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitTrue_ReturnsOnlyGamesWithNonDefaultToolkit()
-    {
-        // Arrange
-        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
-        var withToolkit = CreateSharedGame("With Toolkit");
-        var withoutToolkit = CreateSharedGame("No Toolkit");
-        db.SharedGames.AddRange(withToolkit, withoutToolkit);
-
-        var game = CreateGame(withToolkit.Id);
-        db.SharedGames.Add(game);
-        db.Toolkits.Add(CreateNonDefaultToolkit(game.Id));
-
-        await db.SaveChangesAsync();
-        var handler = new SearchSharedGamesQueryHandler(db, _blobStorageMock.Object, CreateHybridCache(), CreateConfiguration(), _logger.Object, _titleResolverMock.Object);
-
-        // Act
-        var result = await handler.Handle(BuildQuery(hasToolkit: true), CancellationToken.None);
-
-        // Assert
-        result.Total.Should().Be(1);
-        result.Items.Should().ContainSingle().Which.Title.Should().Be("With Toolkit");
-    }
-
-    [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitTrue_ExcludesGamesWithOnlyDefaultToolkit()
-    {
-        // BR-02: "with-toolkit" chip means at least one *non-default* (user
-        // override) toolkit. Default toolkits are auto-created and don't
-        // signal real customization, so they don't count.
-        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
-        var sg = CreateSharedGame("Default Only");
-        db.SharedGames.Add(sg);
-        var game = CreateGame(sg.Id);
-        db.SharedGames.Add(game);
-        db.Toolkits.Add(CreateDefaultToolkit(game.Id));
-        await db.SaveChangesAsync();
-
-        var handler = new SearchSharedGamesQueryHandler(db, _blobStorageMock.Object, CreateHybridCache(), CreateConfiguration(), _logger.Object, _titleResolverMock.Object);
-
-        var result = await handler.Handle(BuildQuery(hasToolkit: true), CancellationToken.None);
-
-        result.Total.Should().Be(0);
-    }
-
-    [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitTrue_ExcludesToolkitsAttachedToUnapprovedGames()
-    {
-        // Cross-BC join requires Game.ApprovalStatus == Approved (2).
-        // A toolkit on a Draft game shouldn't bubble its SharedGame up.
-        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
-        var sg = CreateSharedGame("Draft Game Toolkit");
-        db.SharedGames.Add(sg);
-        var game = CreateGame(sg.Id, approvalStatus: DraftStatus);
-        db.SharedGames.Add(game);
-        db.Toolkits.Add(CreateNonDefaultToolkit(game.Id));
-        await db.SaveChangesAsync();
-
-        var handler = new SearchSharedGamesQueryHandler(db, _blobStorageMock.Object, CreateHybridCache(), CreateConfiguration(), _logger.Object, _titleResolverMock.Object);
-
-        var result = await handler.Handle(BuildQuery(hasToolkit: true), CancellationToken.None);
-
-        result.Total.Should().Be(0);
-    }
-
-    [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitFalse_ReturnsOnlyGamesWithoutNonDefaultToolkit()
-    {
-        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
-        var withToolkit = CreateSharedGame("With Toolkit");
-        var withoutToolkit = CreateSharedGame("No Toolkit");
-        db.SharedGames.AddRange(withToolkit, withoutToolkit);
-        var game = CreateGame(withToolkit.Id);
-        db.SharedGames.Add(game);
-        db.Toolkits.Add(CreateNonDefaultToolkit(game.Id));
-        await db.SaveChangesAsync();
-
-        var handler = new SearchSharedGamesQueryHandler(db, _blobStorageMock.Object, CreateHybridCache(), CreateConfiguration(), _logger.Object, _titleResolverMock.Object);
-
-        var result = await handler.Handle(BuildQuery(hasToolkit: false), CancellationToken.None);
-
-        result.Total.Should().Be(1);
-        result.Items.Should().ContainSingle().Which.Title.Should().Be("No Toolkit");
-    }
-
-    [Fact(Skip = "LIMITE: EF Core InMemory non traduce cross-BC nested sub-queries (ctxGames.Any inside Select projection); follow-up converts to Testcontainers integration test — tracked in Wave A.3a spec §10.")]
-    public async Task Handle_HasToolkitNull_DoesNotApplyFilter()
-    {
-        await using var db = TestDbContextFactory.CreateInMemoryDbContext();
-        db.SharedGames.AddRange(
-            CreateSharedGame("Game A"),
-            CreateSharedGame("Game B"));
-        await db.SaveChangesAsync();
-
-        var handler = new SearchSharedGamesQueryHandler(db, _blobStorageMock.Object, CreateHybridCache(), CreateConfiguration(), _logger.Object, _titleResolverMock.Object);
-
-        var result = await handler.Handle(BuildQuery(hasToolkit: null), CancellationToken.None);
-
-        result.Total.Should().Be(2);
-    }
+    // HasToolkit: #5323, the chip finds no game (a personal dashboard is not a public toolkit). Covered on
+    // Postgres by SharedGameCatalogEndpointsIntegrationTests.PublicNames; the InMemory tests here were skipped.
 
     // ---------------------------------------------------------------
     // HasAgent

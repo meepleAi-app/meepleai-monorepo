@@ -42,6 +42,40 @@ internal static class PlayerDisplayNames
         return LooksLikeAnEmailAddress(name) ? fallback : name;
     }
 
+    /// <summary>
+    /// The name to show anyone, an anonymous visitor included (#5323): <see cref="ForOthers"/>, and not the part of
+    /// the account's address before the «@» either.
+    /// </summary>
+    /// <remarks>
+    /// An accepted invitation stores that part as the name (<c>AcceptInvitationCommandHandler</c>: cleaned of the
+    /// characters outside <c>[a-zA-Z0-9._-]</c>, cut at 50). Among the players of a night it is a known face; on a
+    /// public page it is the address without its domain. A user who chose exactly that name loses it in public too:
+    /// the two cannot be told apart.
+    /// </remarks>
+    public static string ForPublic(string? displayName, string? email, string fallback)
+    {
+        var name = ForOthers(displayName, email, fallback);
+        var address = email?.Trim();
+        var at = address?.IndexOf('@', StringComparison.Ordinal) ?? -1;
+        if (at <= 0)
+            return name;
+
+        var localPart = address![..at];
+        var asInvited = new string(localPart
+            .Where(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-')
+            .ToArray());
+        if (asInvited.Length > InvitedNameLimit)
+            asInvited = asInvited[..InvitedNameLimit];
+
+        return string.Equals(name, localPart, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(name, asInvited, StringComparison.OrdinalIgnoreCase)
+                ? fallback
+                : name;
+    }
+
+    /// <summary>Where <c>AcceptInvitationCommandHandler</c> cuts the name it derives from the address.</summary>
+    private const int InvitedNameLimit = 50;
+
     /// <summary><see cref="ForOthers"/>, cut to the limit of a seat (<see cref="PlayerNameLimit"/>).</summary>
     public static string ForTheTable(string? displayName, string? email, string fallback) =>
         PlayerNameLimit.Clamp(ForOthers(displayName, email, fallback));

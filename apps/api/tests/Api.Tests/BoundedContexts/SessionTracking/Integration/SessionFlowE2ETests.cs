@@ -77,6 +77,10 @@ public sealed class SessionFlowE2ETests : IAsyncLifetime
         _isolatedDbConnectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
 
         var services = IntegrationServiceCollectionBuilder.CreateBase(_isolatedDbConnectionString);
+        // #5315: a session created on an existing night asks GameManagement who sits at its table
+        // (IsGameNightParticipantQuery), which reads the night through its repository.
+        services.AddScoped<Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent.IGameNightEventRepository,
+            Api.BoundedContexts.GameManagement.Infrastructure.Persistence.GameNightEventRepository>();
         _serviceProvider = services.BuildServiceProvider();
         _dbContext = _serviceProvider.GetRequiredService<MeepleAiDbContext>();
 
@@ -232,9 +236,11 @@ public sealed class SessionFlowE2ETests : IAsyncLifetime
         // tracked Session aggregate (same pattern used in CreateSessionCommandAdHocTests).
         var gameId2 = await _fixture.SeedAnotherLibraryGameAsync(_dbContext!, userId);
 
-        await using var freshScope = IntegrationServiceCollectionBuilder
-            .CreateBase(_isolatedDbConnectionString)
-            .BuildServiceProvider();
+        var freshServices = IntegrationServiceCollectionBuilder.CreateBase(_isolatedDbConnectionString);
+        // #5315: attaching to the night asks GameManagement who sits at its table, through its repository.
+        freshServices.AddScoped<Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent.IGameNightEventRepository,
+            Api.BoundedContexts.GameManagement.Infrastructure.Persistence.GameNightEventRepository>();
+        await using var freshScope = freshServices.BuildServiceProvider();
         var freshDb = freshScope.GetRequiredService<MeepleAiDbContext>();
         var (
             freshCreateHandler,

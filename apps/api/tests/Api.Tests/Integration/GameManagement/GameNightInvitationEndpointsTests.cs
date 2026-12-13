@@ -89,7 +89,7 @@ public sealed class GameNightInvitationHostFixture(SharedTestcontainersFixture s
 [Collection("Integration-GroupC")]
 [Trait("Category", TestCategories.Integration)]
 [Trait("BoundedContext", "GameManagement")]
-public sealed class GameNightInvitationEndpointsTests
+public sealed partial class GameNightInvitationEndpointsTests
     : IClassFixture<GameNightInvitationHostFixture>, IAsyncLifetime
 {
     private readonly GameNightInvitationHostFixture _hostFixture;

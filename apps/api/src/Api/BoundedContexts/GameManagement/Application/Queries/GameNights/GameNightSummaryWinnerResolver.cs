@@ -23,14 +23,37 @@ internal static class GameNightSummaryWinnerResolver
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-        return session =>
+        return Resolve(participants);
+    }
+
+    /// <summary>
+    /// <see cref="BuildAsync"/> for the anonymous shared summary (#5323): a winner whose seat name is not fit for
+    /// anyone to read (<see cref="GameNightSummaryPublicSeats"/>) resolves to null, not to a neutral name, because
+    /// the MVP groups the winners by name and would merge different people under one «Giocatore».
+    /// </summary>
+    public static async Task<Func<GameNightSession, string?>> BuildForPublicAsync(
+        MeepleAiDbContext db, GameNightEvent night, CancellationToken cancellationToken)
+    {
+        var sessionIds = night.Sessions.Select(s => s.SessionId).ToList();
+        var seats = await GameNightSummaryPublicSeats
+            .ReadAsync(db, sessionIds, cancellationToken)
+            .ConfigureAwait(false);
+
+        return Resolve(seats
+            .Select(s => new ParticipantRef(s.Id, s.SessionId, NullIfEmpty(s.PublicName(string.Empty))))
+            .ToList());
+    }
+
+    private static Func<GameNightSession, string?> Resolve(List<ParticipantRef> participants) =>
+        session =>
             session.WinnerId is { } winnerId
                 ? participants
                     .Where(p => p.SessionId == session.SessionId && p.Id == winnerId)
                     .Select(p => p.DisplayName)
                     .FirstOrDefault()
                 : null;
-    }
 
-    private sealed record ParticipantRef(Guid Id, Guid SessionId, string DisplayName);
+    private static string? NullIfEmpty(string name) => name.Length == 0 ? null : name;
+
+    private sealed record ParticipantRef(Guid Id, Guid SessionId, string? DisplayName);
 }

@@ -10,7 +10,6 @@ using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.GameManagement.Application.Queries.Leaderboard;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
-using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
 using Api.Extensions;
 using Api.Infrastructure.Entities;

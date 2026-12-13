@@ -14,7 +14,10 @@ using Api.Tests.Integration.GameManagement;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -205,6 +208,32 @@ public sealed class CreateSessionAttachToGameNightAccessIntegrationTests
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         (await db.SessionTrackingSessions.AsNoTracking().CountAsync(s => s.UserId == _organizer.Id))
             .Should().Be(0);
+    }
+
+    /// <summary>
+    /// The refusals of the attach path are part of the contract the OpenAPI document publishes: a client generated
+    /// from it, or a reader of the Scalar page, must see the 403 of a caller who does not sit at the night, beside the
+    /// 404 of a night that does not exist and the 409 of a night that takes no games.
+    /// </summary>
+    [Fact(DisplayName = "The endpoint declares the refusals of the attach path: 403, 404 and 409")]
+    public void TheEndpoint_DeclaresTheRefusalsOfTheAttachPath()
+    {
+        var endpoints = _host.Factory.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(e => string.Equals(e.RoutePattern.RawText, "/api/v1/game-sessions", StringComparison.Ordinal)
+                && e.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods.Contains("POST") == true)
+            .ToList();
+
+        endpoints.Should().ContainSingle("POST /api/v1/game-sessions must exist: a renamed route would skip this check");
+        endpoints[0].Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+            .Select(m => m.StatusCode)
+            .Should().Contain(new[]
+            {
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status409Conflict,
+            });
     }
 
     private async Task AssertAttachesAsync((Guid Id, string Token) caller)

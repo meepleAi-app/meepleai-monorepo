@@ -191,7 +191,7 @@ export function RulesDocumentsSection({
 }: RulesDocumentsSectionProps): JSX.Element {
   const manageLink = game.links.documents ? (
     <Link href={game.links.documents} className={SECTION_ACTION_CLASS}>
-      Gestisci ›
+      Gestisci <span aria-hidden="true">›</span>
     </Link>
   ) : null;
 

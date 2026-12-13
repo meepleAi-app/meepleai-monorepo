@@ -217,3 +217,14 @@ export function buildCreateSessionRequest(
 export function isSessionQuotaError(error: unknown): boolean {
   return error instanceof ApiError && error.code === QUOTA_EXCEEDED_CODE;
 }
+
+/**
+ * Il codice di un posto il cui account non c'è più (`CreateLiveSessionCommandHandler`, 422): un compagno ha cancellato
+ * l'account mentre la lista dei compagni era in cache.
+ */
+export const PLAYER_NOT_FOUND_CODE = 'player_not_found';
+
+/** Un giocatore del tavolo senza più un account, riconosciuto dal codice della risposta. */
+export function isPlayerGoneError(error: unknown): boolean {
+  return error instanceof ApiError && error.code === PLAYER_NOT_FOUND_CODE;
+}

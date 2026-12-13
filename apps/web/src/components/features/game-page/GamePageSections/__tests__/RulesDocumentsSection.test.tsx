@@ -133,7 +133,7 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
 
   it('«Gestisci ›» porta alla pagina dei documenti del gioco', () => {
     renderSection();
-    expect(within(section()).getByRole('link', { name: /Gestisci/ })).toHaveAttribute(
+    expect(within(section()).getByRole('link', { name: 'Gestisci' })).toHaveAttribute(
       'href',
       `/library/${GAME_ID}/kb`
     );

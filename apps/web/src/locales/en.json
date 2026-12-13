@@ -808,6 +808,7 @@
     "indexed": "Knowledge Base ready",
     "failed": "Indexing failed",
     "openGame": "Go to the game",
+    "openGameNamed": "Go to the game {name}",
     "retry": "Retry"
   },
   "notificationCenter": {

@@ -26,10 +26,15 @@ const MESSAGES = {
   'kbStatus.processing': 'Elaborazione in corso',
   'kbStatus.indexed': 'Knowledge Base pronta',
   'kbStatus.openGame': 'Vai al gioco',
+  'kbStatus.openGameNamed': 'Vai al gioco {name}',
 };
 
 function renderBadge() {
-  return renderWithIntl(<KbStatusBadge gameId={PRIVATE_GAME_ID} />, {}, MESSAGES);
+  return renderWithIntl(
+    <KbStatusBadge game={{ id: PRIVATE_GAME_ID, title: 'Il gioco di Marco' }} />,
+    {},
+    MESSAGES
+  );
 }
 
 beforeEach(() => {
@@ -42,8 +47,9 @@ describe('KbStatusBadge', () => {
 
     renderBadge();
 
-    // It says where it goes: there is no agent to create (#4138), and the page is the game's.
-    expect(screen.getByRole('link', { name: 'Vai al gioco' })).toHaveAttribute(
+    // It says where it goes: there is no agent to create (#4138), and the page is the game's. Its name says which game:
+    // every ready card of the list has one, next to the card itself.
+    expect(screen.getByRole('link', { name: 'Vai al gioco Il gioco di Marco' })).toHaveAttribute(
       'href',
       `/library/private/${PRIVATE_GAME_ID}`
     );

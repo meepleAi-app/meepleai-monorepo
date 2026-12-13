@@ -32,6 +32,8 @@ import { useParams, useSelectedLayoutSegment } from 'next/navigation';
 import { useLibraryGameDetail } from '@/hooks/queries/useLibrary';
 import { useTranslation } from '@/hooks/useTranslation';
 
+import { libraryGameRoute } from './_lib/library-game-route';
+
 // Exported for unit testing the 3-state document.title resolution (#1816 P2-2)
 // without forcing tests through the Suspense boundary.
 export function LibraryGameHeader() {
@@ -40,22 +42,26 @@ export function LibraryGameHeader() {
   // #5315: the chat of the game (`/agent`) is a page of its own, and says so in its title (WCAG 2.4.2).
   const segment = useSelectedLayoutSegment();
 
-  const { data: gameDetail, isLoading, isError } = useLibraryGameDetail(gameId);
+  const { data: gameDetail, isError } = useLibraryGameDetail(gameId);
 
-  // State resolution for browser document.title (a11y + SEO).
+  // State resolution for browser document.title (a11y + SEO). #5315: from the rule the page follows
+  // (`libraryGameRoute`), so that the title says what the page says: a catalog answer the library could not confirm is
+  // a failed read there, not the game. `isFresh`: the layout only names, it never sends the user anywhere, so an answer
+  // from the cache is decided as the page will decide it once read again.
+  const route = libraryGameRoute(gameId, { data: gameDetail, isError, isFresh: true });
   let documentTitle: string;
-  if (isLoading) {
+  if (route.kind === 'loading') {
     documentTitle = t('pages.library.gameDetail.documentTitle.loading');
-  } else if (gameDetail?.gameTitle) {
+  } else if (route.kind === 'error') {
+    // #5315: a read that failed is not «not found» — the page says the game did not load.
+    documentTitle = t('pages.library.gameDetail.documentTitle.error');
+  } else if (route.kind !== 'not-found' && gameDetail?.gameTitle) {
     documentTitle = t(
       segment === 'agent'
         ? 'pages.library.gameDetail.documentTitle.chatFormat'
         : 'pages.library.gameDetail.documentTitle.format',
       { gameName: gameDetail.gameTitle }
     );
-  } else if (isError) {
-    // #5315: a read that failed is not «not found» — the page says the game did not load.
-    documentTitle = t('pages.library.gameDetail.documentTitle.error');
   } else {
     documentTitle = t('pages.library.gameDetail.documentTitle.notFound');
   }

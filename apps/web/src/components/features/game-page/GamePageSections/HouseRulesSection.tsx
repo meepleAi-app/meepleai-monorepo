@@ -27,13 +27,14 @@ import {
 
 import { GamePageSection, SectionError, SectionLoading } from './GamePageSection';
 
-/** Le parole di `pages.gameDetail.houseRules` (it.json), quelle di `/games/[id]`. */
+/** Le parole di `pages.gameDetail.houseRules` (it.json), quelle di `/games/[id]`; più il nome della casella in modifica. */
 const LABELS: GameDetailHouseRulesListLabels = {
   title: 'Regole della casa',
   addCta: 'Aggiungi regola',
   addPlaceholder: 'Scrivi una regola della casa...',
   addSubmit: 'Aggiungi',
   editLabel: 'Modifica',
+  editInputLabel: 'Testo della regola',
   editSubmit: 'Salva',
   cancel: 'Annulla',
   deleteLabel: 'Elimina',

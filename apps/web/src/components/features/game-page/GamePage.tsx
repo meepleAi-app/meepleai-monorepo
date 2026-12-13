@@ -35,12 +35,13 @@ import { toast } from '@/components/layout/Toast';
 import { OwnershipDeclarationDialog } from '@/components/library/OwnershipDeclarationDialog';
 import { GameTintScope } from '@/components/ui/game-tint';
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
-import { useDocumentsByGame } from '@/hooks/queries/useDocumentsByGame';
+import { documentsByGameKeys, useDocumentsByGame } from '@/hooks/queries/useDocumentsByGame';
 import { useGamePlaySummary } from '@/hooks/queries/useGamePlaySummary';
 import { useGameQuestions } from '@/hooks/queries/useGameQuestions';
 import { useGameRulesStatus } from '@/hooks/queries/useGameRulesStatus';
 import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { useChatPanel } from '@/hooks/useChatPanel';
+import type { GamePlayActiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { OwnershipResult } from '@/lib/api/schemas/ownership.schemas';
 import type { PageRulesStatus } from '@/lib/games/game-rules-status';
 import { cn } from '@/lib/utils';
@@ -48,7 +49,7 @@ import { cn } from '@/lib/utils';
 import { askRulesAction, pageRulesStatus, type GamePageModel } from './game-page-model';
 import { GameBand } from './GameBand';
 import { ActiveGameSection } from './GamePageSections/ActiveGameSection';
-import { sectionData } from './GamePageSections/GamePageSection';
+import { sectionData, type SectionData } from './GamePageSections/GamePageSection';
 import { HouseRulesSection } from './GamePageSections/HouseRulesSection';
 import { InfoSection } from './GamePageSections/InfoSection';
 import { LastPlayedSection } from './GamePageSections/LastPlayedSection';
@@ -117,8 +118,24 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
   const rules = useGameRulesStatus(model.id);
   const summary = useGamePlaySummary({ kind: model.kind, id: model.id });
   const questions = useGameQuestions(model.id);
-  // The list follows a PDF in processing until it is done, as the rules pill of the band does.
-  const documents = useDocumentsByGame({ gameId: model.id, pollWhileProcessing: true });
+  // The list is read again on every mount (a PDF uploaded or deleted on /library/[id]/kb), and polls while the band
+  // says the rules are in preparation: the band reads what the answers read, so a PDF they do not read (another user's,
+  // shown after a declaration) does not keep the list polling once the band has stopped.
+  const rulesProcessing = rules.status === 'processing';
+  const documents = useDocumentsByGame({
+    gameId: model.id,
+    pollWhileProcessing: rulesProcessing,
+    refetchOnMount: true,
+  });
+
+  // Once the band stops saying «in preparazione», the list is read at once: its last poll may predate the change.
+  const wasRulesProcessing = useRef(rulesProcessing);
+  useEffect(() => {
+    if (wasRulesProcessing.current && !rulesProcessing) {
+      void queryClient.invalidateQueries({ queryKey: documentsByGameKeys.byGame(model.id) });
+    }
+    wasRulesProcessing.current = rulesProcessing;
+  }, [rulesProcessing, queryClient, model.id]);
 
   const [sheetOpen, setSheetOpen] = useState(sheetOpenOnMount);
   const [notice, setNotice] = useState<AskNotice | null>(null);
@@ -188,16 +205,20 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
     askOnceSettled();
   }, [askPending, rules.isLoading]);
 
-  // #4155: the same words as /games/[id] after a declaration. The rules status is read again (the 404 becomes the
-  // state of the game's rules), and so is the library detail, which carries hasRagAccess.
+  // #4155: the words of /games/[id] after a declaration, except one. `kbCardCount` counts the manuals the answers
+  // read, so a 0 is also a manual still being read, taken out of the answers, or someone else's: the toast does not
+  // say that no manual was uploaded, and leaves the state to the band and the documents below. The rules status is
+  // read again (the 404 becomes the state of the game's rules), and so are the library detail, which carries
+  // hasRagAccess, and the documents, which the ownership lets the user open.
   const handleOwnershipDeclared = (result: OwnershipResult) => {
     toast.success(
       result.kbCardCount === 0
-        ? `Possesso dichiarato. Per ${model.title} non c'è ancora un manuale caricato: finché non ne viene caricato uno, le risposte non potranno citare il regolamento.`
+        ? `Possesso dichiarato. Per ${model.title} l'assistente non può ancora consultare un manuale: lo stato delle regole è qui sotto.`
         : `Possesso dichiarato: l'assistente può consultare il manuale di ${model.title}.`
     );
     rules.refetch();
     void queryClient.invalidateQueries({ queryKey: libraryKeys.gameDetail(model.id) });
+    void queryClient.invalidateQueries({ queryKey: documentsByGameKeys.byGame(model.id) });
   };
 
   // A notice says what the rules are now: once they change (the PDF arrived, it is ready) it goes away.
@@ -205,7 +226,7 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
 
   const uploadAction = model.links.upload ? (
     <Link href={model.links.upload} className={NOTICE_ACTION_CLASS}>
-      Carica il PDF ›
+      Carica il PDF <span aria-hidden="true">›</span>
     </Link>
   ) : (
     // The private game uploads in its documents section: the same button, so the same copyright declaration first.
@@ -214,12 +235,20 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
       className={NOTICE_ACTION_CLASS}
       onClick={() => uploadButtonRef.current?.click()}
     >
-      Carica il PDF ›
+      Carica il PDF <span aria-hidden="true">›</span>
     </button>
   );
 
   const summaryData = sectionData(summary);
-  const active = summary.data?.active;
+  // The game in progress comes only from a read made with the page open, and that succeeded: the cache may name a game
+  // completed on the live page since, and a failed reread leaves it unknown. «Riprendi» to a closed table, or the
+  // scorer of a finished game, would follow. «Ultima partita» shows the cached summary meanwhile: it is not an action.
+  const activeData: SectionData<GamePlayActiveSessionDto | null> = summary.isError
+    ? { status: 'error' }
+    : summary.isFetchedAfterMount && summary.data
+      ? { status: 'ready', data: summary.data.active }
+      : { status: 'loading' };
+  const active = activeData.status === 'ready' ? activeData.data : null;
 
   return (
     <GameTintScope tint={model.tint} className="pb-10">
@@ -279,14 +308,7 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
             uploadButtonRef={uploadButtonRef}
           />
           {model.kind === 'catalog' ? <HouseRulesSection gameId={model.id} /> : null}
-          <ToolsSection
-            game={model}
-            active={
-              summaryData.status === 'ready'
-                ? { status: 'ready', data: summaryData.data.active }
-                : summaryData
-            }
-          />
+          <ToolsSection game={model} active={activeData} />
           <InfoSection game={model} />
         </div>
       </div>

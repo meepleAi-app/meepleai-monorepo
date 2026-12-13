@@ -67,7 +67,7 @@ describe('QuestionsSection', () => {
         questions={{
           status: 'ready',
           data: [
-            { threadId: 'thread-1', question: 'Oggi?', askedAt: '2026-12-12T09:00:00Z' },
+            { threadId: 'thread-1', question: 'Oggi?', askedAt: '2026-12-12T12:00:00Z' },
             { threadId: 'thread-2', question: 'Due giorni fa?', askedAt: '2026-12-10T12:00:00Z' },
             { threadId: 'thread-3', question: 'Otto giorni fa?', askedAt: '2026-12-04T12:00:00Z' },
             { threadId: 'thread-4', question: 'Il mese scorso?', askedAt: '2026-11-28T12:00:00Z' },

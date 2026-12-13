@@ -124,7 +124,7 @@ describe('HouseRulesSection', () => {
     await screen.findByText(RULE.description);
 
     fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
-    fireEvent.change(within(section()).getByDisplayValue(RULE.description), {
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Testo della regola' }), {
       target: { value: 'Il cibo avanzato vale 1 punto ogni 2.' },
     });
     fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));

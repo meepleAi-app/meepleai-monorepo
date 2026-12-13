@@ -392,7 +392,7 @@ export default function PrivateGamesClient() {
                   onClick={() => router.push(`/library/private/${game.id}`)}
                 />
                 {/* KB indexing badge — overlays bottom of card (Issue #4946) */}
-                <KbStatusBadge gameId={game.id} />
+                <KbStatusBadge game={game} />
               </div>
             ))}
           </div>

@@ -16,6 +16,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { NotFoundError, ServerError } from '@/lib/api/core/errors';
@@ -418,7 +419,7 @@ describe('GamePage — «Chiedi alle regole»', () => {
     fireEvent.click(askButton());
 
     const notice = noticeRegion('Per fare domande servono le regole');
-    expect(within(notice).getByRole('link', { name: /Carica il PDF/ })).toHaveAttribute(
+    expect(within(notice).getByRole('link', { name: 'Carica il PDF' })).toHaveAttribute(
       'href',
       `/library/${GAME_ID}/kb`
     );
@@ -436,7 +437,7 @@ describe('GamePage — «Chiedi alle regole»', () => {
 
     const notice = noticeRegion('Per fare domande servono le regole');
     expect(within(notice).queryByRole('link')).not.toBeInTheDocument();
-    fireEvent.click(within(notice).getByRole('button', { name: /Carica il PDF/ }));
+    fireEvent.click(within(notice).getByRole('button', { name: 'Carica il PDF' }));
     // The upload of the documents section: first the copyright declaration, then the file.
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Confermo e carico');
     expect(push).not.toHaveBeenCalled();
@@ -489,10 +490,14 @@ describe('GamePage — «Chiedi alle regole»', () => {
     );
     // The library detail carries the ownership (`hasRagAccess`): the route that built the model reads it again.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: libraryKeys.gameDetail(GAME_ID) });
+    // The documents the user may open change with the ownership: the list is read again too.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: documentsByGameKeys.byGame(GAME_ID) });
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('regole bloccate senza manuale caricato: lo dice', async () => {
+  // `kbCardCount` counts the PDFs the answers read: 0 also when a manual is there but is still being read, is out of
+  // the answers, or is someone else's. The toast does not say there is no manual; the page below says the state.
+  it('regole bloccate e nessun manuale per le risposte: non afferma che il manuale manchi', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockRejectedValueOnce(locked()).mockResolvedValue(MISSING);
     m.declareOwnership.mockResolvedValue(ownership(0));
@@ -505,7 +510,7 @@ describe('GamePage — «Chiedi alle regole»', () => {
 
     await waitFor(() =>
       expect(m.toastSuccess).toHaveBeenCalledWith(
-        "Possesso dichiarato. Per Wingspan non c'è ancora un manuale caricato: finché non ne viene caricato uno, le risposte non potranno citare il regolamento."
+        "Possesso dichiarato. Per Wingspan l'assistente non può ancora consultare un manuale: lo stato delle regole è qui sotto."
       )
     );
   });
@@ -659,7 +664,7 @@ describe('GamePage — dati nelle sezioni', () => {
     expect(within(questions).queryByRole('link', { name: /Nuova/ })).not.toBeInTheDocument();
   });
 
-  it('l’elenco dei documenti si rilegge finché un PDF è in lavorazione', async () => {
+  it('l’elenco dei documenti si rilegge finché la fascia dice che un PDF è in lavorazione', async () => {
     const m = await mocks();
     const embedding = {
       id: '66666666-6666-4666-8666-666666666666',
@@ -672,6 +677,7 @@ describe('GamePage — dati nelle sezioni', () => {
       pageCount: 24,
       processingState: 'Embedding',
     };
+    m.getEmbeddingStatus.mockResolvedValue(PROCESSING);
     m.getDocumentsByGame
       .mockResolvedValueOnce([embedding])
       .mockResolvedValue([{ ...embedding, processingState: 'Ready' }]);
@@ -679,7 +685,7 @@ describe('GamePage — dati nelle sezioni', () => {
     const documents = screen.getByRole('region', { name: 'Regole e documenti' });
     expect(await within(documents).findByText('24 pagine · in lavorazione')).toBeInTheDocument();
 
-    // useDocumentsByGame reads again every 3 s while a document is in processing.
+    // useDocumentsByGame reads again every 3 s while a document is in processing and the band says so.
     expect(
       await within(documents).findByText('24 pagine · pronto', undefined, { timeout: 5000 })
     ).toBeInTheDocument();
@@ -703,5 +709,170 @@ describe('GamePage — dati nelle sezioni', () => {
     renderPage();
     const last = screen.getByRole('region', { name: 'Ultima partita' });
     expect(await within(last).findByText('Tu, Giulia · hai vinto tu')).toBeInTheDocument();
+  });
+});
+
+describe('GamePage — ciò che la pagina rilegge quando si riapre', () => {
+  function renderWith(queryClient: ReturnType<typeof makeQueryClient>, model = CATALOG) {
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <GamePage model={model} />
+      </QueryClientProvider>
+    );
+  }
+
+  function clientWithoutRetry() {
+    const queryClient = makeQueryClient();
+    const defaults = queryClient.getDefaultOptions();
+    queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
+    return queryClient;
+  }
+
+  // The catalog game uploads (and deletes) its PDFs on /library/[id]/kb, a sibling page: the game page unmounts and
+  // mounts again. The app does not read again on mount by default (`refetchOnMount: false`).
+  it('tornando dalla pagina dei documenti l’elenco si rilegge: il PDF caricato là c’è', async () => {
+    const m = await mocks();
+    const queryClient = clientWithoutRetry();
+    const first = renderWith(queryClient);
+    const documents = await screen.findByRole('region', { name: 'Regole e documenti' });
+    expect(await within(documents).findByText('Nessun regolamento')).toBeInTheDocument();
+    first.unmount();
+
+    m.getDocumentsByGame.mockResolvedValue([
+      {
+        id: '77777777-7777-4777-8777-777777777777',
+        gameId: GAME_ID,
+        fileName: 'Regolamento.pdf',
+        filePath: 'pdfs/regolamento.pdf',
+        fileSizeBytes: 1024,
+        uploadedAt: '2026-12-01T10:00:00Z',
+        processedAt: null,
+        pageCount: 24,
+        processingState: 'Embedding',
+      },
+    ]);
+    renderWith(queryClient);
+
+    const again = await screen.findByRole('region', { name: 'Regole e documenti' });
+    expect(await within(again).findByText('Regolamento.pdf')).toBeInTheDocument();
+    expect(within(again).queryByText('Nessun regolamento')).not.toBeInTheDocument();
+  });
+
+  // A PDF that the answers do not read (another user's, after a declaration) can stay in a state that is not final:
+  // the band has stopped asking, and so does the list.
+  it('l’elenco non si rilegge a intervalli quando la fascia non dice «in preparazione»', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockResolvedValue(MISSING);
+    m.getDocumentsByGame.mockResolvedValue([
+      {
+        id: '88888888-8888-4888-8888-888888888888',
+        gameId: GAME_ID,
+        fileName: 'Di un altro.pdf',
+        filePath: 'pdfs/altro.pdf',
+        fileSizeBytes: 1024,
+        uploadedAt: '2026-12-01T10:00:00Z',
+        processedAt: null,
+        pageCount: 12,
+        processingState: 'Pending',
+      },
+    ]);
+    renderPage();
+    await screen.findByText('Regole da caricare');
+    const documents = screen.getByRole('region', { name: 'Regole e documenti' });
+    expect(await within(documents).findByText('Di un altro.pdf')).toBeInTheDocument();
+
+    // The list polls every 3 s while it polls at all: past that, still one read.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 3_500));
+    });
+    expect(m.getDocumentsByGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('quando la fascia smette di dire «in preparazione» l’elenco si rilegge subito', async () => {
+    const m = await mocks();
+    m.getEmbeddingStatus.mockResolvedValue(PROCESSING);
+    const embedding = {
+      id: '66666666-6666-4666-8666-666666666666',
+      gameId: GAME_ID,
+      fileName: 'Regolamento.pdf',
+      filePath: 'pdfs/regolamento.pdf',
+      fileSizeBytes: 1024,
+      uploadedAt: '2026-12-01T10:00:00Z',
+      processedAt: null,
+      pageCount: 24,
+      processingState: 'Embedding',
+    };
+    m.getDocumentsByGame
+      .mockResolvedValueOnce([embedding])
+      .mockResolvedValue([{ ...embedding, processingState: 'Ready' }]);
+    const { queryClient } = renderPage();
+    await screen.findByText('Regole in preparazione');
+    const documents = screen.getByRole('region', { name: 'Regole e documenti' });
+    expect(await within(documents).findByText('24 pagine · in lavorazione')).toBeInTheDocument();
+
+    // What the polling of the rules status brings once the PDF is indexed: before the list's own next poll.
+    act(() => {
+      queryClient.setQueryData(gameRulesStatusKeys.byGame(GAME_ID), READY);
+    });
+
+    expect(await within(documents).findByText('24 pagine · pronto')).toBeInTheDocument();
+  });
+
+  // The summary in the cache may name a game that was completed on the live page meanwhile.
+  it('«Partita in corso» e il segnapunti aspettano la lettura fatta con la pagina aperta, non la cache', async () => {
+    const m = await mocks();
+    const queryClient = clientWithoutRetry();
+    const first = renderWith(queryClient);
+    expect(await screen.findByRole('region', { name: 'Partita in corso' })).toBeInTheDocument();
+    first.unmount();
+
+    const summary = deferred<GamePlaySummaryDto>();
+    m.getGamePlaySummary.mockReturnValue(summary.promise);
+    renderWith(queryClient);
+
+    await screen.findByRole('region', { name: 'Ultima partita' });
+    expect(screen.queryByRole('region', { name: 'Partita in corso' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: /Segnapunti della partita in corso/ })
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      summary.resolve({ active: null, lastCompleted: null });
+    });
+
+    expect(screen.queryByRole('region', { name: 'Partita in corso' })).not.toBeInTheDocument();
+    expect(
+      await within(screen.getByRole('region', { name: 'Strumenti' })).findByText(
+        /Gli strumenti si usano durante una partita/
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('una rilettura fallita non annuncia la partita in corso rimasta in cache', async () => {
+    const m = await mocks();
+    const queryClient = clientWithoutRetry();
+    const first = renderWith(queryClient);
+    expect(await screen.findByRole('region', { name: 'Partita in corso' })).toBeInTheDocument();
+    first.unmount();
+
+    m.getGamePlaySummary.mockRejectedValue(
+      new ServerError({
+        message: 'Internal server error',
+        endpoint: '/api/v1/live-sessions/game-summary',
+      })
+    );
+    renderWith(queryClient);
+
+    const tools = await screen.findByRole('region', { name: 'Strumenti' });
+    expect(
+      await within(tools).findByText(
+        'Non è stato possibile leggere la partita in corso.',
+        undefined,
+        {
+          timeout: 4000,
+        }
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Partita in corso' })).not.toBeInTheDocument();
   });
 });

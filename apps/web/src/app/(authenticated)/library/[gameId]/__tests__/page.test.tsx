@@ -331,7 +331,7 @@ describe('/library/[gameId] — un gioco del catalogo nella libreria', () => {
     renderPage();
 
     await screen.findByRole('heading', { level: 1, name: 'Wingspan' });
-    expect(screen.getByRole('link', { name: /Vedi nel catalogo/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Vedi nel catalogo' })).toHaveAttribute(
       'href',
       `/games/${ID}?vista=catalogo`
     );

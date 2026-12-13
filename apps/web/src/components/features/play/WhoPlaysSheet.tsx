@@ -33,14 +33,16 @@ import {
 } from 'react';
 
 import * as Dialog from '@radix-ui/react-dialog';
+import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { SafeImg } from '@/components/ui/data-display/safe-img';
 import { GameTintScope } from '@/components/ui/game-tint';
 import { Button } from '@/components/ui/primitives/button';
+import { sessionsKeys } from '@/hooks/queries/useActiveSessions';
 import { useGameToolkitScoring } from '@/hooks/queries/useGameToolkitScoring';
-import { useRecentCompanions } from '@/hooks/queries/useRecentCompanions';
+import { recentCompanionsKeys, useRecentCompanions } from '@/hooks/queries/useRecentCompanions';
 import { useSelfPlayer } from '@/hooks/useSelfPlayer';
 import { trackSessionCreated } from '@/lib/analytics/flywheel-events';
 import { api } from '@/lib/api';
@@ -57,6 +59,7 @@ import {
   checkScoring,
   companionKey,
   hostSeat,
+  isPlayerGoneError,
   isSessionQuotaError,
   removeSeat,
   scoringFromToolkits,
@@ -100,8 +103,13 @@ const SEAT_ERROR_TEXT: Record<SeatError, string> = {
 
 const GENERIC_START_ERROR = 'Non è stato possibile iniziare la partita. Riprova.';
 
+/** The server refused a seat whose account was deleted: retrying as is would fail again. */
+const PLAYER_GONE_START_ERROR =
+  'Uno dei giocatori non ha più un account: toglilo dal tavolo e riprova.';
+
 type StartError =
   | { readonly kind: 'quota'; readonly quota: SessionQuotaResponse | null }
+  | { readonly kind: 'player-gone' }
   | { readonly kind: 'generic' };
 
 /** The request that starts the game, at most one at a time: `begin` is false while one is out. */
@@ -187,7 +195,9 @@ export function WhoPlaysSheet({
             game={game}
             companions={companions.data}
             toolkitScoring={toolkits.data ? scoringFromToolkits(game.kind, toolkits.data) : null}
-            scoringLoading={toolkits.isPending}
+            // The toolkit is read again at every opening: until that read is in, the template read before may be the
+            // one about to be replaced, and the game does not start with it.
+            scoringLoading={toolkits.isPending || toolkits.isFetching}
             isStarting={isStarting}
             startGuard={startGuard}
           />
@@ -215,6 +225,7 @@ function WhoPlaysBody({
   startGuard,
 }: WhoPlaysBodyProps): JSX.Element {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const self = useSelfPlayer();
   // Already resolved by the page that opens the sheet (the band shows the same one).
   const { title } = game;
@@ -290,15 +301,24 @@ function WhoPlaysBody({
         buildCreateSessionRequest(game, seats, scoring)
       );
     } catch (error) {
+      const playerGone = isPlayerGoneError(error);
+      // The companions in the cache named an account deleted since: the list is read again.
+      if (playerGone) void queryClient.invalidateQueries({ queryKey: recentCompanionsKeys.all });
       const next: StartError = isSessionQuotaError(error)
         ? { kind: 'quota', quota: await readQuota(self.userId) }
-        : { kind: 'generic' };
+        : playerGone
+          ? { kind: 'player-gone' }
+          : { kind: 'generic' };
       startGuard.end();
       if (!mountedRef.current) return;
       setStartError(next);
       return;
     }
-    // The game exists and has started: go to it. The guard stays up, nothing else is sent from here.
+    // The game exists and has started. The active games (the «back to the game» button of every page) and the
+    // companions (this sheet, opened again) are read again, then the game opens. The guard stays up: nothing else is
+    // sent from here.
+    void queryClient.invalidateQueries({ queryKey: sessionsKeys.active() });
+    void queryClient.invalidateQueries({ queryKey: recentCompanionsKeys.all });
     router.push(`/sessions/${sessionId}/live`);
     // Step 5 of the flywheel: the desktop wizard counted it, and this sheet replaces it. Outside the path that decides
     // the outcome: a tracker that fails must not turn a game that started into an error, and a second tap into a
@@ -471,13 +491,13 @@ async function readQuota(userId: string): Promise<SessionQuotaResponse | null> {
 }
 
 function StartErrorAlert({ error }: { readonly error: StartError }): JSX.Element {
-  if (error.kind === 'generic') {
+  if (error.kind === 'generic' || error.kind === 'player-gone') {
     return (
       <div
         role="alert"
         className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm"
       >
-        {GENERIC_START_ERROR}
+        {error.kind === 'player-gone' ? PLAYER_GONE_START_ERROR : GENERIC_START_ERROR}
       </div>
     );
   }

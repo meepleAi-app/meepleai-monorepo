@@ -114,6 +114,11 @@ export default function GameSpecificSessionPage() {
   // Get game template
   const template = gameName ? getGameTemplateByName(gameName) : null;
 
+  // #5315: the server records a score only on a dimension of the session's scoring config (LiveGameSession.RecordScore):
+  // those are the categories, with one always chosen. The template found by the game's name, or the scores already
+  // there, named categories the session may not have, and «score» without one was refused on every game.
+  const scoringDimensions = activeSession?.scoringConfig?.enabledDimensions ?? [];
+
   // Initialize SSE
   const { isConnected, error: sseError } = useSessionSync({
     sessionId,
@@ -278,7 +283,10 @@ export default function GameSpecificSessionPage() {
           <ScoreInput
             participants={participants}
             rounds={template?.rounds || derivedScoreboard.rounds}
-            categories={template?.categories || derivedScoreboard.categories}
+            categories={
+              scoringDimensions.length > 0 ? scoringDimensions : derivedScoreboard.categories
+            }
+            requireCategory={scoringDimensions.length > 0}
             onSubmit={handleScoreSubmit}
             syncStatus={syncStatus}
           />

@@ -15,6 +15,10 @@
  * - Il titolo del documento dice ciò che dice la pagina, con le parole di `/library/[gameId]` (WCAG 2.4.2: lo legge
  *   l'annunciatore di rotta), e torna quello di prima quando la pagina se ne va. Qui e non in un layout: sotto c'è
  *   `/toolkit/configure`, che ha il suo.
+ * - Il librogame (`isLibroGame`) non monta la pagina del gioco: va alla sua vista su `/library/[gameId]`, come da
+ *   `/games/[id]` (C5). Non è un ciclo: `/library/[gameId]` tiene il librogame da qualunque fonte.
+ * - «Non trovato», «non si è caricato» e la rottura della pagina tornano all'elenco dei giochi privati, non all'hub di
+ *   `/library`, che non li elenca.
  */
 
 'use client';
@@ -29,9 +33,11 @@ import { GamePageSkeleton } from '@/components/features/game-page/GamePageSkelet
 import {
   LibraryGameError,
   LibraryGameNotFound,
+  PRIVATE_GAMES_BACK,
 } from '@/components/features/game-page/LibraryGameStates';
 import { usePrivateGame } from '@/hooks/queries/useLibrary';
 import { useTranslation } from '@/hooks/useTranslation';
+import { isLibroGame } from '@/lib/games/is-libro-game';
 
 const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
 
@@ -65,8 +71,15 @@ export default function PrivateGamePage(): JSX.Element {
     if (verify && !isFetching) void refetch();
   }, [verify, isFetching, refetch]);
 
+  // A gamebook keeps its own view on /library/[gameId], from any source (`libraryGameRoute`), as /games/[id] already
+  // sends it there: the game page is not mounted for it. No cycle: /library/[gameId] never sends a gamebook here.
+  const libro = game ? isLibroGame({ gameTitle: game.title }) : false;
+  useEffect(() => {
+    if (libro) router.replace(`/library/${id}`);
+  }, [libro, id, router]);
+
   // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now.
-  const shown = Boolean(game);
+  const shown = Boolean(game) && !libro;
   const query = searchParams?.toString() ?? '';
   useEffect(() => {
     if (!shown || !play) return;
@@ -89,8 +102,11 @@ export default function PrivateGamePage(): JSX.Element {
     };
   }, [documentTitle]);
 
+  if (libro) return <GamePageSkeleton />;
   if (game) return <GamePage model={gamePageModelFromPrivate(game)} sheetOpenOnMount={play} />;
-  if (state === 'error') return <LibraryGameError onRetry={() => void refetch()} />;
-  if (state === 'notFound') return <LibraryGameNotFound />;
+  if (state === 'error') {
+    return <LibraryGameError onRetry={() => void refetch()} back={PRIVATE_GAMES_BACK} />;
+  }
+  if (state === 'notFound') return <LibraryGameNotFound back={PRIVATE_GAMES_BACK} />;
   return <GamePageSkeleton />;
 }

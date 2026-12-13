@@ -57,7 +57,7 @@ export function InfoSection({ game }: InfoSectionProps): JSX.Element {
                 href={game.links.catalog}
                 className="flex-1 rounded-sm font-extrabold text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                Vedi nel catalogo ›
+                Vedi nel catalogo <span aria-hidden="true">›</span>
               </Link>
             ) : (
               <span className="flex-1" />

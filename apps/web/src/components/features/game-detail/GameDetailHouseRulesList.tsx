@@ -13,7 +13,7 @@
 
 'use client';
 
-import { useId, useState, type ReactElement } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 
 import clsx from 'clsx';
 
@@ -26,6 +26,8 @@ export interface GameDetailHouseRulesListLabels {
   readonly addPlaceholder: string;
   readonly addSubmit: string;
   readonly editLabel: string;
+  /** #5315: il nome della casella di una regola in modifica. Assente: `editLabel`. */
+  readonly editInputLabel?: string;
   readonly editSubmit: string;
   readonly cancel: string;
   readonly deleteLabel: string;
@@ -60,6 +62,16 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
   const [editValue, setEditValue] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // #5315: Save and Cancel unmount the buttons that held the focus. It goes back to the ✏️ of the rule that was edited,
+  // once that row is drawn again, instead of falling on the page body.
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  const [focusEditOf, setFocusEditOf] = useState<string | null>(null);
+  useEffect(() => {
+    if (focusEditOf === null) return;
+    editButtons.current.get(focusEditOf)?.focus();
+    setFocusEditOf(null);
+  }, [focusEditOf]);
+
   const trimmedAdd = addValue.trim();
   const canSubmitAdd = trimmedAdd.length > 0;
   const trimmedEdit = editValue.trim();
@@ -80,11 +92,13 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
   function handleSubmitEdit(): void {
     if (editingId == null || !canSubmitEdit) return;
     onUpdate(editingId, trimmedEdit);
+    setFocusEditOf(editingId);
     setEditingId(null);
     setEditValue('');
   }
 
   function handleCancelEdit(): void {
+    setFocusEditOf(editingId);
     setEditingId(null);
     setEditValue('');
   }
@@ -185,6 +199,7 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                       onChange={e => setEditValue(e.target.value)}
                       maxLength={2000}
                       autoFocus
+                      aria-label={labels.editInputLabel ?? labels.editLabel}
                       data-slot="game-detail-house-rules-edit-input"
                       className="min-h-[56px] resize-y rounded-md border border-input bg-background p-2 font-mono text-[12px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
@@ -215,6 +230,10 @@ export function GameDetailHouseRulesList(props: GameDetailHouseRulesListProps): 
                     <div className="flex flex-shrink-0 items-center gap-1.5">
                       <button
                         type="button"
+                        ref={button => {
+                          if (button) editButtons.current.set(rule.id, button);
+                          else editButtons.current.delete(rule.id);
+                        }}
                         onClick={() => handleStartEdit(rule)}
                         aria-label={labels.editLabel}
                         data-slot="game-detail-house-rules-edit-cta"

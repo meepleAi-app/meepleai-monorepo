@@ -68,7 +68,7 @@ describe('InfoSection', () => {
 
   it('«Vedi nel catalogo ›» porta alla pagina del catalogo', () => {
     renderSection();
-    expect(within(section()).getByRole('link', { name: /Vedi nel catalogo/ })).toHaveAttribute(
+    expect(within(section()).getByRole('link', { name: 'Vedi nel catalogo' })).toHaveAttribute(
       'href',
       `/games/${GAME_ID}?vista=catalogo`
     );

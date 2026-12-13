@@ -36,5 +36,9 @@ export function useGameToolkitScoring(
         ? api.gameToolkit.getToolkitScoringByPrivateGame(game.id)
         : api.gameToolkit.getToolkitScoringByGame(game.id),
     enabled: enabled && !!game.id,
+    // Read every time the sheet opens: the scoring template changes on another page (the private game's toolkit
+    // configuration, an AI suggestion), and the sheet would start the game with the one it read before.
+    staleTime: 0,
+    refetchOnMount: true,
   });
 }

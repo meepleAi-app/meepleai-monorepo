@@ -213,7 +213,7 @@ describe('/library/[gameId]/agent — la chat del gioco', () => {
     renderPage();
 
     expect(await screen.findByText('Per fare domande servono le regole')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Carica il PDF/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Carica il PDF' })).toHaveAttribute(
       'href',
       `/library/${ID}/kb`
     );
@@ -226,7 +226,7 @@ describe('/library/[gameId]/agent — la chat del gioco', () => {
     renderPage();
 
     expect(await screen.findByText('Dichiara di avere il gioco')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Vai alla pagina del gioco/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Vai alla pagina del gioco' })).toHaveAttribute(
       'href',
       `/library/${ID}`
     );

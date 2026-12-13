@@ -66,6 +66,20 @@ describe('LibraryGameHeader — #5315', () => {
     expect(document.title).toBe('Ask the rules · Catan · MeepleAI');
   });
 
+  // The library read failed and the catalog answered: the page says the game did not load (libraryGameRoute), and so
+  // does the title, not the name of a game the page does not show.
+  it('a catalog answer that the library could not confirm is a failed read: the title says so', () => {
+    mockUseLibraryGameDetail.mockReturnValue({
+      data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Game failed to load — MeepleAI');
+  });
+
   it('the other pages under the game keep the title of the game', () => {
     (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
@@ -116,6 +130,7 @@ describe('LibraryGameHeader — document.title 3-state machine', () => {
         gameId: 'shared-catan-uuid',
         gameTitle: 'Catan',
         userId: '',
+        source: 'catalog',
       },
       isLoading: false,
     });

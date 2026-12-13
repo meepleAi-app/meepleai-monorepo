@@ -295,6 +295,21 @@ describe('/library/private/[id] — ?play=1', () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  // The gamebook keeps its own view on /library/[gameId] from any source (libraryGameRoute), as /games/[id] already
+  // sends it there (C5): the private page does not mount the game page for it. No cycle: /library/[gameId] keeps it.
+  // Arrived with ?play=1 (/sessions/new?gameId= of a private gamebook): one replace, to the gamebook, not a second one
+  // that only takes `play` out of the private address.
+  it('a private gamebook goes to its own view on /library/[id], and the game page is not mounted', async () => {
+    search.params = new URLSearchParams('play=1');
+    (await getPrivateGame()).mockResolvedValue({ ...PRIVATE_GAME, title: 'Nanolith' });
+    renderPage();
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith(`/library/${ID}`));
+    expect(router.replace).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('heading', { level: 1, name: 'Nanolith' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Gioca adesso/ })).not.toBeInTheDocument();
+  });
+
   it('on a game that is not there the address stays as it is', async () => {
     search.params = new URLSearchParams('play=1');
     (await getPrivateGame()).mockRejectedValue(
@@ -308,7 +323,8 @@ describe('/library/private/[id] — ?play=1', () => {
 });
 
 describe('/library/private/[id] — un gioco che non si mostra', () => {
-  it('a 404 says «not found», with the way back to the library', async () => {
+  // The hub of /library does not list private games: the way back is their own list.
+  it('a 404 says «not found», with the way back to the private games', async () => {
     (await getPrivateGame()).mockRejectedValue(
       new NotFoundError({ message: 'HTTP 404', endpoint: ENDPOINT })
     );
@@ -317,10 +333,11 @@ describe('/library/private/[id] — un gioco che non si mostra', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Gioco non trovato' })
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Torna alla libreria/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Torna ai giochi privati/ })).toHaveAttribute(
       'href',
-      '/library'
+      '/library/private'
     );
+    expect(screen.queryByRole('link', { name: /Torna alla libreria/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Riprova' })).not.toBeInTheDocument();
   });
 
@@ -345,6 +362,10 @@ describe('/library/private/[id] — un gioco che non si mostra', () => {
       await screen.findByRole('heading', { level: 1, name: 'Il gioco non si è caricato' })
     ).toBeInTheDocument();
     expect(screen.queryByText('Gioco non trovato')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Torna ai giochi privati/ })).toHaveAttribute(
+      'href',
+      '/library/private'
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Riprova' }));
     expect(await title()).toBeInTheDocument();

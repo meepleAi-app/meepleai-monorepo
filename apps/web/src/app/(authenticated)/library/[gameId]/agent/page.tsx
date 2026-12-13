@@ -101,7 +101,7 @@ function RulesChat({ detail }: { readonly detail: LibraryGameDetail }): JSX.Elem
             title="Per fare domande servono le regole"
             action={
               <Link href={`/library/${model.id}/kb`} className={NOTICE_LINK}>
-                Carica il PDF ›
+                Carica il PDF <span aria-hidden="true">›</span>
               </Link>
             }
           >
@@ -115,7 +115,7 @@ function RulesChat({ detail }: { readonly detail: LibraryGameDetail }): JSX.Elem
             title="Dichiara di avere il gioco"
             action={
               <Link href={gamePage} className={NOTICE_LINK}>
-                Vai alla pagina del gioco ›
+                Vai alla pagina del gioco <span aria-hidden="true">›</span>
               </Link>
             }
           >

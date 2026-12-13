@@ -14,16 +14,16 @@ import PrivateGameError from '../error';
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn() } }));
 
 describe('/library/private/[id] — error boundary', () => {
-  it('says the page stopped, in the h1 of the page, with the way back to the library', () => {
+  it('says the page stopped, in the h1 of the page, with the way back to the private games', () => {
     render(<PrivateGameError error={new Error('boom')} reset={vi.fn()} />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Qualcosa non ha funzionato' })
     ).toBeInTheDocument();
     expect(screen.queryByText(/non si è caricato/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Torna alla libreria/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Torna ai giochi privati/ })).toHaveAttribute(
       'href',
-      '/library'
+      '/library/private'
     );
   });
 

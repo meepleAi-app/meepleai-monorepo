@@ -877,6 +877,7 @@
     "indexed": "Knowledge Base pronta",
     "failed": "Indicizzazione fallita",
     "openGame": "Vai al gioco",
+    "openGameNamed": "Vai al gioco {name}",
     "retry": "Riprova"
   },
   "notificationCenter": {

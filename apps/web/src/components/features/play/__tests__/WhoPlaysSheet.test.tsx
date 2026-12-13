@@ -16,6 +16,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { sessionsKeys } from '@/hooks/queries/useActiveSessions';
+import { recentCompanionsKeys } from '@/hooks/queries/useRecentCompanions';
 import { ApiError } from '@/lib/api/core/errors';
 import type { RecentCompanionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { ToolkitScoringDto } from '@/lib/api/schemas/toolkit.schemas';
@@ -98,7 +100,14 @@ function renderSheet(game: WhoPlaysGame = CATALOG, initiallyOpen = true) {
     </QueryClientProvider>
   );
   const view = render(ui(initiallyOpen));
-  return { onOpenChange, rerender: (open: boolean) => view.rerender(ui(open)) };
+  return {
+    onOpenChange,
+    queryClient,
+    rerender: (open: boolean) => view.rerender(ui(open)),
+    unmount: () => view.unmount(),
+    // A new mount, open, on the same cache: the game page opened again with `?play=1`.
+    remountOpen: () => render(ui(true)),
+  };
 }
 
 /** Il pulsante «Inizia la partita», premibile: l'utente e il punteggio di default sono arrivati. */
@@ -308,6 +317,49 @@ describe('WhoPlaysSheet — il punteggio (#5315)', () => {
     const scoring = await screen.findByRole('button', { name: /Punteggio.*Uccelli, Uova/ });
     expect(scoring).toHaveAttribute('aria-expanded', 'false');
     expect(m.byGame).toHaveBeenCalledWith('game-1');
+  });
+
+  // The private game's toolkit is configured on its own page (an AI suggestion sets the scoring template): the sheet
+  // reopened afterwards proposes the new template, not the one it read before.
+  it('reopened, it reads the toolkit again, and starts only with what it read now', async () => {
+    const m = await mocks();
+    const view = renderSheet();
+    expect(await screen.findByRole('button', { name: /Punteggio.*Punti/ })).toBeInTheDocument();
+    view.rerender(false);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    const toolkits = deferred<ToolkitScoringDto[]>();
+    m.byGame.mockReturnValue(toolkits.promise);
+    view.rerender(true);
+
+    // The template read before is not offered while the new read is out.
+    await waitFor(() => expect(m.byGame).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole('button', { name: /Inizia la partita/ })).toBeDisabled();
+    await act(async () => toolkits.resolve(WINGSPAN_TOOLKITS));
+
+    expect(
+      await screen.findByRole('button', { name: /Punteggio.*Uccelli, Uova/ })
+    ).toBeInTheDocument();
+    fireEvent.click(await startButton());
+    await waitFor(() => expect(m.createSession).toHaveBeenCalledTimes(1));
+    expect(m.createSession.mock.calls[0]![0]).toMatchObject({
+      scoringDimensions: ['Uccelli', 'Uova'],
+    });
+  });
+
+  it('mounted open on a template in the cache (the page opened with ?play=1), it reads the toolkit again', async () => {
+    const m = await mocks();
+    const view = renderSheet();
+    expect(await screen.findByRole('button', { name: /Punteggio.*Punti/ })).toBeInTheDocument();
+    view.unmount();
+
+    m.byGame.mockResolvedValue(WINGSPAN_TOOLKITS);
+    view.remountOpen();
+
+    expect(
+      await screen.findByRole('button', { name: /Punteggio.*Uccelli, Uova/ })
+    ).toBeInTheDocument();
+    expect(m.byGame).toHaveBeenCalledTimes(2);
   });
 
   it('closed, without a toolkit it shows «Punti»', async () => {
@@ -640,6 +692,39 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
     await act(async () => pending.reject(new Error('boom')));
     expect(screen.getByRole('button', { name: 'Togli Paolo dal tavolo' })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Punteggio/ })).toBeEnabled();
+  });
+
+  // The active games are read by the «back to the game» button of every page, and the companions by this sheet when
+  // it opens again: neither would show the new game until a window focus.
+  it('a game that started: the active games and the recent companions are read again', async () => {
+    const { queryClient } = renderSheet();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    fireEvent.click(await startButton());
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/sessions/live-1/live'));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionsKeys.active() });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: recentCompanionsKeys.all });
+  });
+
+  // A companion deleted their account while the list was in the cache: the server refuses the seat (422).
+  it('a seat whose account is gone: it says so, reads the companions again, and does not leave', async () => {
+    const m = await mocks();
+    m.createSession.mockRejectedValue(
+      new ApiError({ message: 'x', statusCode: 422, code: 'player_not_found' })
+    );
+    renderSheet();
+    await startButton();
+    fireEvent.click(await screen.findByRole('button', { name: /Marco/, pressed: false }));
+    expect(m.getRecentCompanions).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(await startButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Uno dei giocatori non ha più un account: toglilo dal tavolo e riprova.'
+    );
+    await waitFor(() => expect(m.getRecentCompanions).toHaveBeenCalledTimes(2));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('the quota refused with one game in progress: the singular', async () => {

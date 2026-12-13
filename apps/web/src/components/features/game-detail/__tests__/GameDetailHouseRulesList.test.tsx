@@ -159,6 +159,48 @@ describe('GameDetailHouseRulesList (Issue #1464)', () => {
     expect(onUpdate).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', 'New');
   });
 
+  // #5315: the list is a section of the game page. The box of a rule being edited has a name (WCAG 4.1.2), and Save or
+  // Cancel, which unmount the buttons that had the focus, give it back to the ✏️ of that rule, not to the page body.
+  it('names the edit box, and Cancel or Save gives the focus back to the ✏️ of the rule', () => {
+    const rules = [
+      rule({ id: '11111111-1111-1111-1111-111111111111', description: 'Prima' }),
+      rule({ id: '22222222-2222-2222-2222-222222222222', description: 'Seconda' }),
+    ];
+    render(
+      <GameDetailHouseRulesList
+        rules={rules}
+        labels={{ ...labels, editInputLabel: 'Testo della regola' }}
+        onAdd={noop}
+        onUpdate={noop}
+        onDelete={noop}
+      />
+    );
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Modifica' })[1]!);
+    expect(screen.getByRole('textbox', { name: 'Testo della regola' })).toHaveValue('Seconda');
+    fireEvent.click(screen.getByRole('button', { name: 'Annulla' }));
+    expect(screen.getAllByRole('button', { name: 'Modifica' })[1]).toHaveFocus();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Modifica' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiorna' }));
+    expect(screen.getAllByRole('button', { name: 'Modifica' })[0]).toHaveFocus();
+  });
+
+  it('without a name of its own the edit box takes the name of the edit action', () => {
+    render(
+      <GameDetailHouseRulesList
+        rules={[rule({ id: '11111111-1111-1111-1111-111111111111', description: 'Old' })]}
+        labels={labels}
+        onAdd={noop}
+        onUpdate={noop}
+        onDelete={noop}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Modifica' }));
+    expect(screen.getByRole('textbox', { name: 'Modifica' })).toHaveValue('Old');
+  });
+
   it('opens delete confirm and calls onDelete on confirm', () => {
     const onDelete = vi.fn();
     const rules = [rule({ id: 'aaaa1111-1111-1111-1111-111111111111', description: 'X' })];

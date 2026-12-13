@@ -1,9 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * HouseRulesSection — «Regole della casa» della pagina di un gioco del catalogo (#5315), portate da `/games/[id]`: lo
- * stesso elenco (`GameDetailHouseRulesList`) sulla stessa memoria del gioco (`useGameMemory`). Mockup:
- * page-game-and-who-plays.html, state-01-default.
+ * HouseRulesSection — «Regole della casa» della pagina di un gioco del catalogo (#5315), portate da `/games/[id]`: le
+ * stesse azioni (`useHouseRulesEditor`, quello di `GameDetailHouseRulesList`) sulla stessa memoria del gioco
+ * (`useGameMemory`), disegnate come le altre sezioni della pagina. Mockup: page-game-and-who-plays.html,
+ * state-01-default e state-03-dark («Aggiungi ›» accanto al titolo, una scheda con una regola per riga).
  *
  * Un gioco senza memoria risponde 404 (`GET /agent-memory/games/{id}/memory`): per la pagina non è un guasto, è un
  * elenco vuoto, come su `/games/[id]`.
@@ -180,6 +181,152 @@ describe('HouseRulesSection', () => {
     renderSection();
     expect(section()).toHaveAttribute('aria-busy', 'true');
     expect(within(section()).queryByText(/Nessuna regola della casa/)).not.toBeInTheDocument();
+  });
+
+  it('è una sezione come le altre della pagina: niente scheda arrotondata sua né testo in monospace', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockRejectedValue(
+      new NotFoundError({ message: 'HTTP 404', endpoint: `/games/${GAME_ID}/memory` })
+    );
+    renderSection();
+    const empty = await screen.findByText(
+      'Nessuna regola della casa. Aggiungine una per personalizzare le regole del gioco.'
+    );
+    // The empty text is the muted sentence of a section card, as «Non hai ancora fatto domande su questo gioco.».
+    expect(empty).toHaveClass('text-muted-foreground');
+    expect(empty).not.toHaveClass('font-mono');
+    expect(section()).not.toHaveClass('rounded-2xl');
+    expect(section().querySelector('.font-mono')).toBeNull();
+  });
+
+  it('«Aggiungi ›» sta accanto al titolo come «Nuova ›» e «Gestisci ›», col nome «Aggiungi regola»', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    renderSection();
+    const add = await screen.findByRole('button', { name: 'Aggiungi regola' });
+    expect(add).toHaveTextContent(/^Aggiungi\s*regola\s*›$/);
+    expect(within(add).getByText('›')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('la casella della regola nuova ha un nome, non solo il segnaposto', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    expect(
+      within(section()).getByRole('textbox', { name: 'Nuova regola della casa' })
+    ).toHaveAttribute('placeholder', 'Scrivi una regola della casa...');
+  });
+
+  it('Annulla e Aggiungi tolgono il modulo e riportano il fuoco su «Aggiungi regola»', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.addHouseRule.mockResolvedValue(undefined);
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.click(within(section()).getByRole('button', { name: 'Annulla' }));
+    expect(within(section()).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(section()).getByRole('button', { name: 'Aggiungi regola' })).toHaveFocus();
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'Si pesca una carta in più al primo turno.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+    expect(within(section()).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(section()).getByRole('button', { name: 'Aggiungi regola' })).toHaveFocus();
+  });
+
+  it('una regola vuota o di soli spazi non si aggiunge', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    const add = within(section()).getByRole('button', { name: 'Aggiungi' });
+    expect(add).toBeDisabled();
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: '   ' },
+    });
+    expect(add).toBeDisabled();
+    fireEvent.click(add);
+    expect(memory.addHouseRule).not.toHaveBeenCalled();
+  });
+
+  it('con il modulo aperto e nessuna regola non resta un elenco vuoto', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockRejectedValue(
+      new NotFoundError({ message: 'HTTP 404', endpoint: `/games/${GAME_ID}/memory` })
+    );
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    expect(within(section()).queryByRole('list')).not.toBeInTheDocument();
+    expect(within(section()).queryByText(/Nessuna regola della casa/)).not.toBeInTheDocument();
+  });
+
+  it('una regola per riga; Modifica ed Elimina dicono di quale regola sono', async () => {
+    const memory = await memoryApi();
+    const second = {
+      ...RULE,
+      id: '88888888-8888-4888-8888-888888888888',
+      description: 'Il primo giocatore pesca una carta in meno.',
+    };
+    memory.getGameMemory.mockResolvedValue({ ...MEMORY, houseRules: [RULE, second] });
+    renderSection();
+    await screen.findByText(second.description);
+
+    const rows = within(within(section()).getByRole('list')).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[1]).getByRole('button', { name: 'Modifica' })).toHaveAccessibleDescription(
+      second.description
+    );
+    expect(within(rows[1]).getByRole('button', { name: 'Elimina' })).toHaveAccessibleDescription(
+      second.description
+    );
+    expect(within(rows[0]).getByRole('button', { name: 'Modifica' })).toHaveAccessibleDescription(
+      RULE.description
+    );
+  });
+
+  it('Annulla e Salva della modifica riportano il fuoco sulla Modifica di quella regola', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.updateHouseRule.mockResolvedValue(undefined);
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
+    expect(within(section()).getByRole('textbox', { name: 'Testo della regola' })).toHaveValue(
+      RULE.description
+    );
+    fireEvent.click(within(section()).getByRole('button', { name: 'Annulla' }));
+    expect(within(section()).getByRole('button', { name: 'Modifica' })).toHaveFocus();
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Testo della regola' }), {
+      target: { value: '  ' },
+    });
+    expect(within(section()).getByRole('button', { name: 'Salva' })).toBeDisabled();
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Testo della regola' }), {
+      target: { value: 'Il cibo avanzato vale 1 punto ogni 2.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));
+    expect(within(section()).getByRole('button', { name: 'Modifica' })).toHaveFocus();
+  });
+
+  it('la conferma annullata non elimina la regola', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Elimina' }));
+    const confirm = await screen.findByRole('dialog', { name: 'Eliminare la regola?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Annulla' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Eliminare la regola?' })).not.toBeInTheDocument()
+    );
+    expect(memory.removeHouseRule).not.toHaveBeenCalled();
   });
 
   it('un guasto lo dice', async () => {

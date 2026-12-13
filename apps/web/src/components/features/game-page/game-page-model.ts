@@ -18,6 +18,7 @@
 import { catalogViewHref } from '@/app/(authenticated)/games/[id]/_lib/game-detail-route';
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { PrivateGameDto } from '@/lib/api/schemas/private-games.schemas';
+import { decodeHtmlEntities } from '@/lib/format/html-entities';
 import type { GameRulesStatus, PageRulesStatus } from '@/lib/games/game-rules-status';
 import type { GameTint } from '@/lib/games/game-tint';
 
@@ -62,6 +63,7 @@ export interface GamePageModel {
   readonly coverUrl: string | null;
   /** La riga della fascia: «1–5 giocatori · 70 min», o «gioco privato · …». */
   readonly meta: string;
+  /** La descrizione come testo, con le entità HTML già decodificate; null: il gioco non ne ha una. */
   readonly description: string | null;
   /** Giocatori, durata, età, anno: solo quelli che il gioco ha. */
   readonly specs: readonly GamePageSpec[];
@@ -133,6 +135,15 @@ function present(value: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
+/**
+ * La descrizione come testo: quella del catalogo arriva dall'import BGG con le entità HTML ancora scritte
+ * (`Alliance&rsquo;s`), e chi la mostra riceve i caratteri, mai l'HTML. Decodificata prima di togliere gli spazi, così
+ * una descrizione di soli `&nbsp;` non è una descrizione.
+ */
+function descriptionText(value: string | null | undefined): string | null {
+  return present(value == null ? value : decodeHtmlEntities(value));
+}
+
 /** «1–5», «4», «da 2», «fino a 6»: il numero dei giocatori senza la parola. */
 function playersRange(min: number | null, max: number | null): string | null {
   if (min != null && max != null) return min === max ? `${min}` : `${min}–${max}`;
@@ -187,7 +198,7 @@ export function gamePageModelFromLibrary(detail: LibraryGameDetail): GamePageMod
       playersLabel(detail.minPlayers, detail.maxPlayers),
       minutesLabel(detail.playingTimeMinutes),
     ]),
-    description: present(detail.description),
+    description: descriptionText(detail.description),
     specs: specsOf({
       minPlayers: detail.minPlayers,
       maxPlayers: detail.maxPlayers,
@@ -220,7 +231,7 @@ export function gamePageModelFromPrivate(game: PrivateGameDto): GamePageModel {
       playersLabel(game.minPlayers, game.maxPlayers),
       minutesLabel(game.playingTimeMinutes),
     ]),
-    description: present(game.description),
+    description: descriptionText(game.description),
     specs: specsOf({
       minPlayers: game.minPlayers,
       maxPlayers: game.maxPlayers,

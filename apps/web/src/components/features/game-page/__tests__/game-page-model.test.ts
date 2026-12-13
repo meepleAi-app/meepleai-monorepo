@@ -146,6 +146,23 @@ describe('gamePageModelFromLibrary — un gioco del catalogo nella libreria', ()
     expect(gamePageModelFromLibrary(libraryDetail({ description: '   ' })).description).toBeNull();
   });
 
+  it('la descrizione del catalogo arriva con le entità HTML dell’import: il modello dà il testo, decodificato una volta', () => {
+    expect(
+      gamePageModelFromLibrary(
+        libraryDetail({
+          description:
+            'the Alliance&rsquo;s hopes &mdash; Tom &amp;amp; Jerry, &#8220;Root&#x201D;',
+        })
+      ).description
+    ).toBe('the Alliance’s hopes — Tom &amp; Jerry, “Root”');
+  });
+
+  it('una descrizione di soli spazi indivisibili scritti come entità non è una descrizione', () => {
+    expect(
+      gamePageModelFromLibrary(libraryDetail({ description: ' &nbsp; ' })).description
+    ).toBeNull();
+  });
+
   it('i link della pagina portano alle rotte del gioco del catalogo', () => {
     expect(gamePageModelFromLibrary(libraryDetail()).links).toEqual({
       chat: `/library/${GAME_ID}/agent`,
@@ -209,6 +226,13 @@ describe('gamePageModelFromPrivate — un gioco privato', () => {
         { label: 'Anno', value: '2024' },
       ],
     });
+  });
+
+  it('anche la descrizione del gioco privato passa decodificata: il modello dà testo a ogni consumatore', () => {
+    expect(
+      gamePageModelFromPrivate(privateGame({ description: 'Carte &amp; dadi &ndash; 2&times;' }))
+        .description
+    ).toBe('Carte & dadi – 2×');
   });
 
   it('niente chat né caricamento su un’altra pagina: il pannello della chat e il caricamento in linea', () => {

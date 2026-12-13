@@ -122,6 +122,49 @@ describe('LastPlayedSection', () => {
     expect(within(section()).getByText('Venerdì 28 novembre 2025')).toBeInTheDocument();
   });
 
+  it('una partita chiusa sotto il minuto non dice «0 min»: resta solo il giorno', () => {
+    // The server rounds the duration to the minute (`GetGamePlaySummaryQueryHandler.DurationMinutes`): a game closed
+    // after a few seconds arrives as 0.
+    render(
+      <LastPlayedSection
+        lastCompleted={{ status: 'ready', data: completed({ durationMinutes: 0 }) }}
+        currentUserId={ME}
+      />
+    );
+    expect(within(section()).getByText('Mercoledì 2 dicembre')).toBeInTheDocument();
+    expect(within(section()).queryByText(/min/)).not.toBeInTheDocument();
+  });
+
+  it('una durata che non è un tempo (negativa) non si scrive', () => {
+    render(
+      <LastPlayedSection
+        lastCompleted={{ status: 'ready', data: completed({ durationMinutes: -3 }) }}
+        currentUserId={ME}
+      />
+    );
+    expect(within(section()).getByText('Mercoledì 2 dicembre')).toBeInTheDocument();
+  });
+
+  it('esattamente un minuto si scrive: «· 1 min»', () => {
+    render(
+      <LastPlayedSection
+        lastCompleted={{ status: 'ready', data: completed({ durationMinutes: 1 }) }}
+        currentUserId={ME}
+      />
+    );
+    expect(within(section()).getByText('Mercoledì 2 dicembre · 1 min')).toBeInTheDocument();
+  });
+
+  it('senza durata (nessuna ora d’inizio) resta solo il giorno, anche nell’anno in corso', () => {
+    render(
+      <LastPlayedSection
+        lastCompleted={{ status: 'ready', data: completed({ durationMinutes: null }) }}
+        currentUserId={ME}
+      />
+    );
+    expect(within(section()).getByText('Mercoledì 2 dicembre')).toBeInTheDocument();
+  });
+
   it('vuota: «Non ci hai ancora giocato.»', () => {
     render(
       <LastPlayedSection lastCompleted={{ status: 'ready', data: null }} currentUserId={ME} />

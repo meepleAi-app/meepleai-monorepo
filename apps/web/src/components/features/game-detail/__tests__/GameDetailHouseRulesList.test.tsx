@@ -51,7 +51,7 @@ describe('GameDetailHouseRulesList (Issue #1464)', () => {
     expect(screen.getByText('No backseat gaming')).toBeInTheDocument();
   });
 
-  // #5315: a section with a title is a region with that name, as the other sections of the game page are.
+  // #5315: a section with a title is a region with that name.
   it('is a region named by its title', () => {
     render(
       <GameDetailHouseRulesList
@@ -68,9 +68,9 @@ describe('GameDetailHouseRulesList (Issue #1464)', () => {
     );
   });
 
-  // #5315: the title is an h3 under the tabs of /games/[id]; the game page asks for an h2.
-  it('titles itself with an h3 unless asked for another level', () => {
-    const { unmount } = render(
+  // The title is an h3 under the tabs of /games/[id]. The game page draws its own section (`HouseRulesSection`, #5315).
+  it('titles itself with an h3', () => {
+    render(
       <GameDetailHouseRulesList
         rules={[]}
         labels={labels}
@@ -80,19 +80,6 @@ describe('GameDetailHouseRulesList (Issue #1464)', () => {
       />
     );
     expect(screen.getByRole('heading', { level: 3, name: 'House rules' })).toBeInTheDocument();
-    unmount();
-    render(
-      <GameDetailHouseRulesList
-        titleAs="h2"
-        rules={[]}
-        labels={labels}
-        onAdd={noop}
-        onUpdate={noop}
-        onDelete={noop}
-      />
-    );
-    expect(screen.getByRole('heading', { level: 2, name: 'House rules' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
   });
 
   it('shows empty state when no rules and form closed', () => {

@@ -7,7 +7,7 @@
  */
 
 import { renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDocumentTitle } from '../useDocumentTitle';
 
@@ -99,6 +99,25 @@ describe('useDocumentTitle (#5315)', () => {
 
     expect(metadata!.textContent).toBe('MeepleAI');
     expect(later.textContent).toBe(METADATA);
+  });
+
+  // Every page visit would otherwise leave an observer behind, called on every change of <head> for the life of the tab.
+  it('stops watching <head> when the page goes', () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+    try {
+      const first = renderHook(() => useDocumentTitle('Catan · MeepleAI'));
+      const second = renderHook(() => useDocumentTitle('Chiedi alle regole · Catan · MeepleAI'));
+      expect(observe).toHaveBeenCalled();
+
+      second.unmount();
+      first.unmount();
+
+      expect(new Set(disconnect.mock.contexts)).toEqual(new Set(observe.mock.contexts));
+    } finally {
+      observe.mockRestore();
+      disconnect.mockRestore();
+    }
   });
 
   it('two at once: the last one is in the tab, and the other comes back when it goes', async () => {

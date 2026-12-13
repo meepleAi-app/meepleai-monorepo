@@ -24,13 +24,15 @@ interface Claim {
 
 /** The titles of the mounted pages, oldest first: the last one is in the tab. */
 const claims: Claim[] = [];
-/** The `<title>` of the hook, first in `<head>` while a page claims the tab. */
+/** The `<title>` of the hook: first in `<head>` while a page claims the tab, out of the document otherwise. */
 let element: HTMLTitleElement | null = null;
-let observer: MutationObserver | null = null;
 
 function showLastClaim(): void {
   const claim = claims.at(-1);
-  if (!claim) return;
+  if (!claim) {
+    element?.remove();
+    return;
+  }
   element ??= document.createElement('title');
   if (element.textContent !== claim.title) element.textContent = claim.title;
   const first = document.head.querySelector('title');
@@ -42,20 +44,13 @@ export function useDocumentTitle(title: string): void {
     const claim: Claim = { title };
     claims.push(claim);
     showLastClaim();
-    if (!observer) {
-      observer = new MutationObserver(showLastClaim);
-      observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    }
+    // Each mounted page watches `<head>`, and puts back the same title: the last claim's.
+    const observer = new MutationObserver(showLastClaim);
+    observer.observe(document.head, { childList: true, subtree: true });
     return () => {
+      observer.disconnect();
       claims.splice(claims.indexOf(claim), 1);
-      if (claims.length > 0) {
-        showLastClaim();
-        return;
-      }
-      observer?.disconnect();
-      observer = null;
-      element?.remove();
-      element = null;
+      showLastClaim();
     };
   }, [title]);
 }

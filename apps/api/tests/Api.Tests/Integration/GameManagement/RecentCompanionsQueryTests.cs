@@ -90,6 +90,45 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
             "un profilo senza nome non dice chi è: resta l'etichetta, che in una partita del chiamante ha scritto lui");
     }
 
+    [Fact(DisplayName = "Un compagno col nome del profilo oltre i 50 caratteri lo ha accorciato al limite di un posto (#5315)")]
+    public async Task Companions_ProfileNameLongerThanASeat_IsCutToTheSeatLimit()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        // 60 caratteri: il profilo ne accetta 100 (la colonna 128), un posto 50 (PlayerNameLimit, #5150).
+        var profileName = "Giulia Bianchi " + new string('x', 45);
+        var friendId = await SeedUserAsync(profileName);
+
+        await SeedLiveSessionAsync(callerId, DaysAgo(1),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Host), new Seat(friendId, "Giulia"));
+
+        var companions = await GetCompanionsOkAsync(token);
+
+        companions.Select(c => (c.UserId, c.DisplayName)).Should().Equal(
+            [((Guid?)friendId, profileName[..50])],
+            "il foglio fa sedere un compagno col nome che riceve, e oltre i 50 caratteri lo rifiuta: niente tocco");
+    }
+
+    [Theory(DisplayName = "Un compagno col nome del profilo che mostra un indirizzo email: l'etichetta del posto (#5315)")]
+    [InlineData("Marta ({email})")]
+    [InlineData("{email}")]
+    [InlineData("dj@home.tv")]
+    public async Task Companions_ProfileNameThatShowsAnAddress_FallsBackToTheSeatLabel(string profileTemplate)
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        // Il profilo rifiuta una «@» nel nome, OAuth e un admin no (PlayerDisplayNames, #4780).
+        var email = $"marta-{Guid.NewGuid():N}@test.local";
+        var friendId = await SeedUserAsync(profileTemplate.Replace("{email}", email, StringComparison.Ordinal), email);
+
+        await SeedLiveSessionAsync(callerId, DaysAgo(1),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Host), new Seat(friendId, "Marta"));
+
+        var companions = await GetCompanionsOkAsync(token);
+
+        companions.Select(c => (c.UserId, c.DisplayName)).Should().Equal(
+            [((Guid?)friendId, "Marta")],
+            "il nome che gli altri giocatori vedono non è mai l'indirizzo di un account, né qualcosa con la sua forma");
+    }
+
     [Fact(DisplayName = "Le partite create da un altro non portano compagni, anche col chiamante seduto (#5315)")]
     public async Task Companions_LeaveOutGamesCreatedByOthers_EvenWithTheCallerSeated()
     {
@@ -272,8 +311,8 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
         return await TestSessionHelper.CreateUserSessionAsync(db, callerId, Ct);
     }
 
-    /// <summary>Un utente col nome <paramref name="displayName"/> nel profilo.</summary>
-    private async Task<Guid> SeedUserAsync(string displayName = "Recent Companions Test User")
+    /// <summary>Un utente col nome <paramref name="displayName"/> nel profilo, e l'indirizzo <paramref name="email"/>.</summary>
+    private async Task<Guid> SeedUserAsync(string displayName = "Recent Companions Test User", string? email = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -282,7 +321,7 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
         db.Users.Add(new UserEntity
         {
             Id = userId,
-            Email = $"recent-companions-{userId:N}@test.local",
+            Email = email ?? $"recent-companions-{userId:N}@test.local",
             DisplayName = displayName,
             PasswordHash = "not-a-real-hash",
             Role = "user",

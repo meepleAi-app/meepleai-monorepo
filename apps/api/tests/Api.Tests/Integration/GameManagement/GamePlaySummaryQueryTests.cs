@@ -168,6 +168,60 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             "un profilo senza nome non dice chi è: resta l'etichetta, che in una partita del chiamante ha scritto lui");
     }
 
+    [Fact(DisplayName = "Ultima partita: un nome del profilo oltre i 50 caratteri è accorciato al limite di un posto (#5315)")]
+    public async Task Summary_LastCompleted_ProfileNameLongerThanASeat_IsCutToTheSeatLimit()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        // 60 caratteri: il profilo ne accetta 100 (la colonna 128), un posto 50 (PlayerNameLimit, #5150).
+        var profileName = "Giulia Bianchi " + new string('x', 45);
+        var friendId = await SeedUserAsync(profileName);
+        var gameId = await SeedSharedGameAsync();
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddMinutes(30),
+            Seats = [new Seat(callerId, "Aaron"), new Seat(friendId, "Giulia")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Players.Should().Equal(
+            [
+                new PlayerBody(callerId, "Aaron", IsWinner: false),
+                new PlayerBody(friendId, profileName[..50], IsWinner: false),
+            ],
+            "il nome di un giocatore al tavolo ha al più 50 caratteri, come il posto che occupa");
+    }
+
+    [Theory(DisplayName = "Ultima partita: un nome del profilo che mostra un indirizzo email lascia l'etichetta (#5315)")]
+    [InlineData("Marta ({email})")]
+    [InlineData("{email}")]
+    [InlineData("dj@home.tv")]
+    public async Task Summary_LastCompleted_ProfileNameThatShowsAnAddress_HasTheSeatLabel(string profileTemplate)
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        // Il profilo rifiuta una «@» nel nome, OAuth e un admin no (PlayerDisplayNames, #4780).
+        var email = $"marta-{Guid.NewGuid():N}@test.local";
+        var friendId = await SeedUserAsync(profileTemplate.Replace("{email}", email, StringComparison.Ordinal), email);
+        var gameId = await SeedSharedGameAsync();
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddMinutes(30),
+            Seats = [new Seat(callerId, "Aaron"), new Seat(friendId, "Marta")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Players.Should().Equal(
+            [new PlayerBody(callerId, "Aaron", IsWinner: false), new PlayerBody(friendId, "Marta", IsWinner: false)],
+            "il nome che gli altri giocatori vedono non è mai l'indirizzo di un account, né qualcosa con la sua forma");
+    }
+
     [Fact(DisplayName = "Partita in corso: la più recente creata dal chiamante, non quelle in cui siede (#5315)")]
     public async Task Summary_Active_IsTheMostRecentUnfinishedGameTheCallerCreated()
     {
@@ -499,8 +553,8 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         return await TestSessionHelper.CreateUserSessionAsync(db, callerId, Ct);
     }
 
-    /// <summary>Un utente col nome <paramref name="displayName"/> nel profilo.</summary>
-    private async Task<Guid> SeedUserAsync(string displayName = "Game Play Summary Test User")
+    /// <summary>Un utente col nome <paramref name="displayName"/> nel profilo, e l'indirizzo <paramref name="email"/>.</summary>
+    private async Task<Guid> SeedUserAsync(string displayName = "Game Play Summary Test User", string? email = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -509,7 +563,7 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
         db.Users.Add(new UserEntity
         {
             Id = userId,
-            Email = $"game-play-summary-{userId:N}@test.local",
+            Email = email ?? $"game-play-summary-{userId:N}@test.local",
             DisplayName = displayName,
             PasswordHash = "not-a-real-hash",
             Role = "user",

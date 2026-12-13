@@ -88,6 +88,7 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
                         p.UserId,
                         p.DisplayName,
                         p.User != null ? p.User.DisplayName : null,
+                        p.User != null ? p.User.Email : null,
                         p.JoinedAt,
                         p.CurrentRank))
                     .ToList(),
@@ -116,7 +117,7 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
         return InSeatOrder(seats, turnOrderJson)
             .Select(seat => new CompletedSessionPlayerDto(
                 seat.UserId,
-                LiveSessionParticipation.SeatName(seat.ProfileName, seat.SeatLabel),
+                LiveSessionParticipation.SeatName(seat.ProfileName, seat.Email, seat.SeatLabel),
                 seat == winner))
             .ToList();
     }
@@ -190,7 +191,16 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
             ? (int)Math.Round((completedAt - start).TotalMinutes)
             : null;
 
-    /// <summary>Un posto: <see cref="ProfileName"/> è il nome del profilo di un account, null per un ospite.</summary>
+    /// <summary>
+    /// Un posto: <see cref="ProfileName"/> ed <see cref="Email"/> sono il nome del profilo e l'indirizzo di un account,
+    /// null per un ospite.
+    /// </summary>
     private sealed record Seat(
-        Guid PlayerId, Guid? UserId, string SeatLabel, string? ProfileName, DateTime JoinedAt, int CurrentRank);
+        Guid PlayerId,
+        Guid? UserId,
+        string SeatLabel,
+        string? ProfileName,
+        string? Email,
+        DateTime JoinedAt,
+        int CurrentRank);
 }

@@ -40,7 +40,8 @@ internal sealed class GetRecentCompanionsQueryHandler
         var since = _timeProvider.GetUtcNow().UtcDateTime - Window;
 
         // Gli altri posti di quelle partite: chi giocava (attivo, non spettatore), escluso l'utente stesso. Per un
-        // account anche il nome del profilo (un join su users), che prende il posto dell'etichetta.
+        // account anche il nome del profilo e l'indirizzo (un join su users): il nome prende il posto dell'etichetta,
+        // l'indirizzo dice se quel nome si può mostrare.
         var rows = await _db.LiveGameSessions
             .AsNoTracking()
             .CreatedBy(userId)
@@ -54,6 +55,7 @@ internal sealed class GetRecentCompanionsQueryHandler
                     p.UserId,
                     SeatLabel = p.DisplayName,
                     ProfileName = p.User != null ? p.User.DisplayName : null,
+                    Email = p.User != null ? p.User.Email : null,
                     PlayedAt = s.StartedAt ?? s.CreatedAt,
                 }))
             .ToListAsync(cancellationToken)
@@ -62,7 +64,7 @@ internal sealed class GetRecentCompanionsQueryHandler
         var seats = rows.Select(row => new
         {
             row.UserId,
-            DisplayName = LiveSessionParticipation.SeatName(row.ProfileName, row.SeatLabel),
+            DisplayName = LiveSessionParticipation.SeatName(row.ProfileName, row.Email, row.SeatLabel),
             row.PlayedAt,
         });
 

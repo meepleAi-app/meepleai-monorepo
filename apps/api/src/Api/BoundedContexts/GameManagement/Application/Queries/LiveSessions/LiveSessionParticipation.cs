@@ -1,5 +1,6 @@
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Infrastructure.Entities.GameManagement;
+using Api.SharedKernel.Domain.Validation;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 
@@ -22,6 +23,13 @@ internal static class LiveSessionParticipation
     /// riempire i suoi compagni di nomi scelti da altri e prendersi il suo «Riprendi». Restano fuori, per ora, anche
     /// le partite ospitate da altri in cui l'utente ha giocato davvero (per esempio quelle delle serate): entreranno
     /// con gli inviti della tappa 5 di #5297.
+    /// <para>
+    /// Un'eccezione: la partita nata dal go-live di una bozza (<c>GoLiveSessionCommandHandler</c>) ha per creatore
+    /// l'organizzatore della serata, ma i posti vengono dai partecipanti della sessione di tracciamento, che li scrive
+    /// chi ha pianificato la bozza (anche un altro utente, su una serata altrui) e chi vi entra col codice. Lì i posti
+    /// non li ha scelti il creatore. Oggi l'app web non chiama il go-live; cosa farne prima che la tappa 5 lo esponga
+    /// è una decisione aperta (rilievo della revisione di F1).
+    /// </para>
     /// </summary>
     public static IQueryable<LiveGameSessionEntity> CreatedBy(
         this IQueryable<LiveGameSessionEntity> sessions, Guid userId) =>
@@ -29,10 +37,18 @@ internal static class LiveSessionParticipation
 
     /// <summary>
     /// Il nome di chi siede: per un account quello del suo profilo (<paramref name="profileName"/>, null per un
-    /// ospite), non l'etichetta del posto, che sceglie chi lo scrive e può imitare il nome di un altro account. Un
-    /// profilo senza nome ripiega sull'etichetta (<paramref name="seatLabel"/>): nelle partite dell'utente l'ha
-    /// scritta lui, o chi lui ha fatto sedere.
+    /// ospite) come lo vedono gli altri giocatori (<see cref="PlayerDisplayNames.ForTheTable"/>, come le serate con
+    /// <c>GameNightUserNames</c>): mai l'indirizzo <paramref name="email"/> dell'account né un nome con la forma di un
+    /// indirizzo, e al più <see cref="PlayerNameLimit.MaxLength"/> caratteri, perché il foglio «Chi gioca?» fa sedere
+    /// un compagno col nome che riceve. Un profilo senza un nome usabile, e un ospite, ripiegano sull'etichetta del
+    /// posto (<paramref name="seatLabel"/>).
+    /// <para>
+    /// Il nome del profilo lo sceglie il padrone dell'account e non è unico: due compagni possono chiamarsi uguale, e
+    /// un compagno può prendere il nome di un altro rinominandosi. Non lo rende più sicuro dell'etichetta, che sceglie
+    /// chi scrive il posto (anche chi entra col codice); lo rende quello che l'account dice di sé, aggiornato. Come
+    /// distinguere nel foglio due compagni con lo stesso nome è una decisione aperta (rilievo della revisione di F1).
+    /// </para>
     /// </summary>
-    public static string SeatName(string? profileName, string seatLabel) =>
-        string.IsNullOrWhiteSpace(profileName) ? seatLabel : profileName;
+    public static string SeatName(string? profileName, string? email, string seatLabel) =>
+        PlayerDisplayNames.ForTheTable(profileName, email, seatLabel);
 }

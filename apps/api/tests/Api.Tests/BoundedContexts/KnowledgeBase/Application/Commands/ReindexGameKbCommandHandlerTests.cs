@@ -116,6 +116,25 @@ public sealed class ReindexGameKbCommandHandlerTests : IDisposable
         ShouldHaveQueuedNothing();
     }
 
+    [Fact]
+    public async Task AClientGoneOnceTheJobIsSaved_StillHandsItToTheWorker()
+    {
+        // The request's token fires right after the row is committed (a closed tab, a proxy timeout). Written to the queue
+        // with that token, the job stayed queued with no one to run it, and held the game's one active reindex until a
+        // restart (review of #5332).
+        var gameId = SeedCatalogGame(publicPdfs: 1);
+        using var request = new CancellationTokenSource();
+        _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => request.Cancel())
+            .ReturnsAsync(1);
+
+        var result = await Sut().Handle(new ReindexGameKbCommand(gameId, _userId, "Editor"), request.Token);
+
+        result.Status.Should().Be("queued");
+        _channel.Reader.TryRead(out var queued).Should().BeTrue("the saved job must reach the worker");
+        queued!.JobId.Should().Be(result.JobId);
+    }
+
     private void ShouldHaveQueuedNothing()
     {
         _jobs.Verify(r => r.AddAsync(It.IsAny<KbReindexJob>(), It.IsAny<CancellationToken>()), Times.Never);

@@ -32,6 +32,13 @@ internal sealed class KbReindexProcessorService : BackgroundService
     /// <summary>What a job queued or running before this process started carries when it is closed (#5332).</summary>
     internal const string InterruptedFailureText = "KB reindex interrupted by a restart: queue it again";
 
+    /// <summary>
+    /// #5332: the waits between the attempts to mark a failed job failed. A job left queued or running holds the one
+    /// active reindex of its game until a restart, so one database blip must not leave it so.
+    /// </summary>
+    internal static readonly IReadOnlyList<TimeSpan> MarkFailedRetryDelays =
+        [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15)];
+
     private readonly KbReindexChannel _channel;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<KbReindexProcessorService> _logger;
@@ -195,23 +202,46 @@ internal sealed class KbReindexProcessorService : BackgroundService
 
     private async Task TryMarkJobFailedAsync(Guid jobId, string reason, CancellationToken ct)
     {
-        try
+        for (var attempt = 0; attempt <= MarkFailedRetryDelays.Count; attempt++)
         {
-            using var scope = _scopeFactory.CreateScope();
-            var jobRepository = scope.ServiceProvider.GetRequiredService<IKbReindexJobRepository>();
-            var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-            var job = await jobRepository.GetByIdAsync(jobId, ct).ConfigureAwait(false);
-            if (job is null) return;
-            if (job.Status is "completed" or "failed") return;
-            job.MarkFailed(reason);
-            await jobRepository.UpdateAsync(job, ct).ConfigureAwait(false);
-            await unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
-        }
+            if (attempt > 0)
+            {
+                try
+                {
+                    await Task.Delay(MarkFailedRetryDelays[attempt - 1], ct).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+            }
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var jobRepository = scope.ServiceProvider.GetRequiredService<IKbReindexJobRepository>();
+                var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+                var job = await jobRepository.GetByIdAsync(jobId, ct).ConfigureAwait(false);
+                if (job is null) return;
+                if (job.Status is "completed" or "failed") return;
+                job.MarkFailed(reason);
+                await jobRepository.UpdateAsync(job, ct).ConfigureAwait(false);
+                await unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
 #pragma warning disable CA1031
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to mark KbReindex job {JobId} as failed", jobId);
-        }
+            catch (Exception ex)
+            {
+                if (attempt < MarkFailedRetryDelays.Count)
+                    _logger.LogWarning(ex, "Failed to mark KbReindex job {JobId} as failed; trying again", jobId);
+                else
+                    _logger.LogError(ex, "Failed to mark KbReindex job {JobId} as failed; a restart closes it", jobId);
+            }
 #pragma warning restore CA1031
+        }
     }
 }

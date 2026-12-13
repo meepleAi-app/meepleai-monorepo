@@ -97,10 +97,13 @@ internal sealed class ReindexGameKbCommandHandler : ICommandHandler<ReindexGameK
         await _jobRepository.AddAsync(job, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        // 4. Hand off to the background worker.
-        await _channel.Writer
-            .WriteAsync(new KbReindexJobRequest(job.Id, command.GameId, command.UserId), cancellationToken)
-            .ConfigureAwait(false);
+        // 4. Hand off to the background worker. Not with the request's token: the row is committed, and a client gone
+        // now (a closed tab, a proxy timeout) left a queued job no one would run, holding the game's one active reindex
+        // until a restart (#5332). The channel is unbounded and never completed, so TryWrite takes it.
+        if (!_channel.Writer.TryWrite(new KbReindexJobRequest(job.Id, command.GameId, command.UserId)))
+        {
+            throw new InvalidOperationException($"The reindex queue refused job {job.Id}");
+        }
 
         _logger.LogInformation(
             "ReindexGameKb: Enqueued job {JobId} for game {GameId} ({Count} PDFs, user {UserId})",

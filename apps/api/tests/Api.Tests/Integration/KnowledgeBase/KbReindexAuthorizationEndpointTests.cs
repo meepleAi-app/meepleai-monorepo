@@ -120,6 +120,7 @@ public sealed class KbReindexAuthorizationEndpointTests : IClassFixture<KbReinde
     [InlineData("user")]
     [InlineData("editor")]
     [InlineData("admin")]
+    [InlineData("superadmin")]
     public async Task NobodyButItsOwner_ReindexesAPrivateGame(string role)
     {
         var (ownerId, _) = await SessionAsync("user");
@@ -156,6 +157,42 @@ public sealed class KbReindexAuthorizationEndpointTests : IClassFixture<KbReinde
         (await JobsOfAsync(game.Id)).Should().ContainSingle();
     }
 
+    [Fact]
+    public async Task AReindexOfTheGameAlreadyRunning_IsAConflict()
+    {
+        // The worker picks a queued job up at once: a second click usually meets a running one.
+        var game = await CatalogGameAsync();
+        await WithDbAsync(async db =>
+        {
+            db.KbReindexJobs.Add(new KbReindexJobEntity
+            {
+                Id = Guid.NewGuid(), GameId = game.Id, UserId = Guid.NewGuid(), Status = "running", TotalPdfs = 2,
+                CreatedAt = DateTime.UtcNow.AddMinutes(-1), StartedAt = DateTime.UtcNow.AddMinutes(-1),
+            });
+            await db.SaveChangesAsync(Ct);
+        });
+        var (_, token) = await SessionAsync("editor");
+
+        var response = await ReindexAsync(game.Id, token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await JobsOfAsync(game.Id)).Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task AnAdminImpersonatingAUser_ActsWithTheAdminsRole_AsTheHubSays()
+    {
+        // Who acts (EffectiveActor) decides the staff rule, on the route and in the KB status alike.
+        var game = await CatalogGameAsync();
+        var (subjectId, _) = await SessionAsync("user");
+        var (adminId, _) = await SessionAsync("admin");
+        string token = string.Empty;
+        await WithDbAsync(async db => token = await TestSessionHelper.CreateImpersonationSessionAsync(db, subjectId, adminId, Ct));
+
+        (await CanReindexAsync(game.Id, token)).Should().BeTrue();
+        (await ReindexAsync(game.Id, token)).StatusCode.Should().Be(HttpStatusCode.Accepted);
+    }
+
     [Theory]
     [InlineData("user", false)]
     [InlineData("creator", false)]
@@ -176,8 +213,11 @@ public sealed class KbReindexAuthorizationEndpointTests : IClassFixture<KbReinde
         var privateGameId = await PrivateGameAsync(ownerId);
         var (_, adminToken) = await SessionAsync("admin");
 
+        var (_, superAdminToken) = await SessionAsync("superadmin");
+
         (await CanReindexAsync(privateGameId, ownerToken)).Should().BeTrue();
         (await CanReindexAsync(privateGameId, adminToken)).Should().BeFalse();
+        (await CanReindexAsync(privateGameId, superAdminToken)).Should().BeFalse();
     }
 
     // --- Helpers -------------------------------------------------------------------------------------------------------

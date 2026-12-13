@@ -103,40 +103,10 @@ public class RagAccessServiceTests
 
     #region GetAccessibleKbCardsAsync Tests
 
-    [Fact]
-    public async Task GetAccessibleKbCardsAsync_WithAccess_ReturnsCompletedVectorDocumentIds()
-    {
-        // Arrange
-        var db = CreateDbWithSharedGame(isRagPublic: true);
-        var completedDocId = Guid.NewGuid();
-        var pendingDocId = Guid.NewGuid();
-
-        db.VectorDocuments.AddRange(
-            new VectorDocumentEntity
-            {
-                Id = completedDocId,
-                SharedGameId = GameId,
-                PdfDocumentId = Guid.NewGuid(),
-                IndexingStatus = "completed"
-            },
-            new VectorDocumentEntity
-            {
-                Id = pendingDocId,
-                SharedGameId = GameId,
-                PdfDocumentId = Guid.NewGuid(),
-                IndexingStatus = "pending"
-            });
-        await db.SaveChangesAsync();
-        var service = new RagAccessService(db);
-
-        // Act
-        var result = await service.GetAccessibleKbCardsAsync(UserId, GameId, UserRole.User);
-
-        // Assert
-        result.Should().ContainSingle();
-        result.Should().Contain(completedDocId);
-        result.Should().NotContain(pendingDocId);
-    }
+    // #5288: which vector_documents are cards (visibility, game scope, searchable index) is asserted on Postgres in
+    // RagAccessServiceKbCardsIntegrationTests: the rule is a pair of subqueries EF inlines, and the rows these tests
+    // seeded — vector_documents with no PDF, a private game's id in GameId (an FK to shared_games) — cannot exist there.
+    // The access gate, which returns before any query, stays here.
 
     [Fact]
     public async Task GetAccessibleKbCardsAsync_WithoutAccess_ReturnsEmptyList()
@@ -221,27 +191,10 @@ public class RagAccessServiceTests
         result.Should().BeTrue();
     }
 
-    // The KB-card listing already matched on VectorDocument.GameId, so the only
-    // thing that kept a private corpus unreachable was the access check. This
-    // asserts the whole path, not just the predicate.
-    [Fact]
-    public async Task GetAccessibleKbCardsAsync_OwnerOfPrivateGame_ReturnsItsCompletedDocuments()
-    {
-        var db = CreateDbWithPrivateGame(ownerId: UserId);
-        var docId = Guid.NewGuid();
-        db.VectorDocuments.Add(new VectorDocumentEntity
-        {
-            Id = docId,
-            GameId = PrivateGameId,
-            IndexingStatus = "completed"
-        });
-        await db.SaveChangesAsync();
-        var service = new RagAccessService(db);
-
-        var result = await service.GetAccessibleKbCardsAsync(UserId, PrivateGameId, UserRole.User);
-
-        result.Should().ContainSingle().Which.Should().Be(docId);
-    }
+    // The KB cards of a private game's owner (#4137) are asserted on Postgres in
+    // RagAccessServiceKbCardsIntegrationTests.MyPrivateGamesIndexedPdf_IsACard (#5288): the vector_document seeded here
+    // carried the private game's id in GameId, which on Postgres is an FK to shared_games, so the listing matched a row
+    // that cannot exist — and missed the real one, which carries it in PrivateGameId (#4244).
 
     #endregion
 

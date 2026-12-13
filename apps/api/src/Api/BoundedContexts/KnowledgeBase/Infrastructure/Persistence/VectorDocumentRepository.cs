@@ -48,11 +48,12 @@ internal class VectorDocumentRepository : RepositoryBase, IVectorDocumentReposit
         Guid gameId,
         CancellationToken cancellationToken = default)
     {
-        // #4244: shared games only, on purpose. This method does not check who is asking and is
-        // reached from routes that check no ownership (GET /games/{id}/knowledge-base among them):
-        // matching PrivateGameId here would tell anyone who knows the id whether a private game
-        // is indexed, and how much. The documents of a private game are read with
-        // GetByPrivateGameIdAsync, by callers that have passed the RAG access check.
+        // #4244: shared games only, on purpose. This method does not check who is asking and may be
+        // reached from routes that check no ownership (GET /games/{id}/knowledge-base was one until
+        // #5288, which reads the user's KB instead): matching PrivateGameId here would tell anyone
+        // who knows the id whether a private game is indexed, and how much. The documents of a
+        // private game are read with GetByPrivateGameIdAsync, by callers that have passed the RAG
+        // access check.
         var entities = await DbContext.VectorDocuments
             .AsNoTracking()
             .Where(vd => vd.GameId == gameId)

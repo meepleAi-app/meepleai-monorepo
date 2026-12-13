@@ -35,12 +35,7 @@ public sealed class UserLibraryEntryGameIdQueryArchitectureTests
     /// column. Adding an entry means "I checked: this <c>.GameId</c> is not
     /// <c>UserLibraryEntryEntity.GameId</c>". The key is the path under <c>apps/api/src/Api</c>.
     /// </summary>
-    private static readonly Dictionary<string, string> OtherEntitiesGameId = new(StringComparer.Ordinal)
-    {
-        ["BoundedContexts/UserLibrary/Infrastructure/Persistence/UserGamebookViewRepository.cs"] =
-            "`.Count(t => t.GameId == priv.Id)` reads TextChunkEntity.GameId, a mapped column of "
-            + "another table; the library entry itself is read through SharedGameId/PrivateGameId",
-    };
+    private static readonly Dictionary<string, string> OtherEntitiesGameId = new(StringComparer.Ordinal);
 
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(5);
 

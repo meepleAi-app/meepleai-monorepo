@@ -9,7 +9,12 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetUserGameKbSta
 /// and lifetime/last-7-days cost aggregates to power the KB Hub presentational components
 /// that #1481 (PR #1528) wired only partially.
 /// </summary>
-internal sealed record GetUserGameKbStatusQuery(Guid GameId)
+/// <param name="GameId">The catalog game. A private game's id reveals nothing: the route checks no ownership (#4244).</param>
+/// <param name="UserId">
+/// Who asks (#5288): the KB is the PDFs the answers read for them — the public ones and theirs (#5281, ADR-101) — as for
+/// the session gate (<c>GetKbReadinessQuery</c>), so the badge cannot say "KB available" when the session would refuse.
+/// </param>
+internal sealed record GetUserGameKbStatusQuery(Guid GameId, Guid UserId)
     : IQuery<UserGameKbStatusDto>;
 
 /// <summary>
@@ -19,8 +24,12 @@ internal sealed record GetUserGameKbStatusQuery(Guid GameId)
 /// rename pre-existing fields):
 /// - <see cref="ChunksCount"/> / <see cref="EmbeddingsCount"/>: 0 when KB is not yet indexed.
 ///   Embeddings derive 1:1 from chunks via pgvector (every text chunk gets one embedding row).
-/// - <see cref="LastReindexAt"/>: <c>null</c> when no VectorDocument has ever been indexed
-///   for this game; otherwise <c>MAX(VectorDocument.IndexedAt)</c>.
+/// - <see cref="LastReindexAt"/>: <c>null</c> when the requester has no searchable index for
+///   this game; otherwise <c>MAX(VectorDocument.IndexedAt)</c> over those indexes.
+/// - #5288: <see cref="IsIndexed"/>, <see cref="DocumentCount"/>, <see cref="ChunksCount"/>,
+///   <see cref="EmbeddingsCount"/> and <see cref="LastReindexAt"/> describe the requester's searchable
+///   indexes only — the PDFs the answers read for them (visible, active, completed, at least one chunk),
+///   the set of the session gate.
 /// - <see cref="RaptorLastRebuildAt"/>: <c>null</c> when RAPTOR tree has never been built;
 ///   otherwise <c>MAX(RaptorSummary.CreatedAt)</c> across all tree levels for the game.
 /// - <see cref="LifetimeCostUsd"/>: <c>0.00m</c> placeholder. Per-game cost attribution does

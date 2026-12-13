@@ -51,6 +51,11 @@ internal static class PlayerDisplayNames
     /// characters outside <c>[a-zA-Z0-9._-]</c>, cut at 50). Among the players of a night it is a known face; on a
     /// public page it is the address without its domain. A user who chose exactly that name loses it in public too:
     /// the two cannot be told apart.
+    /// <para>
+    /// A seat name is compared without the « (2)», « (3)»… that <c>RosterDisplayNames.Unique</c> adds to a name
+    /// already taken at the table: two invited users with the same part before the «@» on different domains sit as
+    /// «marta.rossi» and «marta.rossi (2)», and the second is the address without its domain as much as the first.
+    /// </para>
     /// </remarks>
     public static string ForPublic(string? displayName, string? email, string fallback)
     {
@@ -67,14 +72,29 @@ internal static class PlayerDisplayNames
         if (asInvited.Length > InvitedNameLimit)
             asInvited = asInvited[..InvitedNameLimit];
 
-        return string.Equals(name, localPart, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, asInvited, StringComparison.OrdinalIgnoreCase)
+        var seated = WithoutSeatSuffix(name);
+        return string.Equals(seated, localPart, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(seated, asInvited, StringComparison.OrdinalIgnoreCase)
                 ? fallback
                 : name;
     }
 
     /// <summary>Where <c>AcceptInvitationCommandHandler</c> cuts the name it derives from the address.</summary>
     private const int InvitedNameLimit = 50;
+
+    /// <summary><paramref name="name"/> without a trailing « (n)», n made of digits only; as it is otherwise.</summary>
+    private static string WithoutSeatSuffix(string name)
+    {
+        if (!name.EndsWith(')'))
+            return name;
+
+        var open = name.LastIndexOf(" (", StringComparison.Ordinal);
+        if (open <= 0)
+            return name;
+
+        var digits = name.AsSpan(open + 2, name.Length - open - 3);
+        return !digits.IsEmpty && !digits.ContainsAnyExceptInRange('0', '9') ? name[..open] : name;
+    }
 
     /// <summary><see cref="ForOthers"/>, cut to the limit of a seat (<see cref="PlayerNameLimit"/>).</summary>
     public static string ForTheTable(string? displayName, string? email, string fallback) =>

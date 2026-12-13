@@ -61,6 +61,23 @@ public sealed class PlayerDisplayNamesTests
     }
 
     [Theory]
+    [Trait("Issue", "5323")]
+    [InlineData("marta.rossi (2)", Fallback)]
+    [InlineData("Marta.Rossi (12)", Fallback)]
+    [InlineData("marta.rossi (2) ", Fallback)]
+    [InlineData("Marta Rossi (2)", "Marta Rossi (2)")]
+    [InlineData("marta.rossi (x)", "marta.rossi (x)")]
+    [InlineData("marta.rossi ()", "marta.rossi ()")]
+    [InlineData("marta.rossi(2)", "marta.rossi(2)")]
+    [InlineData("(2)", "(2)")]
+    public void ForPublic_SeesThroughTheSuffixThatMakesASeatNameUnique(string name, string shown)
+    {
+        // #5323: RosterDisplayNames.Unique seats a second «marta.rossi» (same local part, another domain) as
+        // «marta.rossi (2)»; on a public page that is still the address without its domain.
+        PlayerDisplayNames.ForPublic(name, "marta.rossi@example.com", Fallback).Should().Be(shown);
+    }
+
+    [Theory]
     [InlineData("marta@example.com", Fallback)]
     [InlineData("DJ@Home.TV", Fallback)]
     [InlineData("Marta Rossi", "Marta Rossi")]

@@ -6,12 +6,15 @@ using Api.BoundedContexts.SessionTracking.Application.Queries;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Domain.ValueObjects;
+using Api.Infrastructure;
 using Api.Middleware.Exceptions;
+using Api.SharedKernel.Domain.Validation;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.SharedKernel.Services;
 
 using MediatR;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Api.BoundedContexts.SessionTracking.Application.Commands;
@@ -23,13 +26,16 @@ namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionByInviteQuery, SessionInviteResponse>
 {
     private readonly ISessionRepository _sessionRepository;
+    private readonly MeepleAiDbContext _db;
     private readonly ILogger<GetSessionByInviteQueryHandler> _logger;
 
     public GetSessionByInviteQueryHandler(
         ISessionRepository sessionRepository,
+        MeepleAiDbContext db,
         ILogger<GetSessionByInviteQueryHandler> logger)
     {
         _sessionRepository = sessionRepository;
+        _db = db;
         _logger = logger;
     }
 
@@ -58,6 +64,21 @@ public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionB
 
         var owner = session.Participants.FirstOrDefault(p => p.IsOwner);
 
+        // #5323: the token is the only credential of this preview, so anyone holding it reads the owner's seat name.
+        // That snapshot was written through ForOthers, so it can still be the part of the address before the «@»
+        // that an accepted invitation stores as the name; a typed one can be the address. Judge it with ForPublic
+        // against the owner's address. Without the users row there is nothing to compare: the neutral name, to be safe.
+        var ownerUserId = owner?.UserId ?? session.UserId;
+        var ownerEmail = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.Id == ownerUserId)
+            .Select(u => u.Email)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var ownerDisplayName = ownerEmail is null
+            ? PlayerDisplayNames.Organizer
+            : PlayerDisplayNames.ForPublic(owner?.DisplayName, ownerEmail, PlayerDisplayNames.Organizer);
+
         _logger.LogInformation(
             "Retrieved session {SessionId} by invite token (canJoin: {CanJoin})",
             session.Id,
@@ -73,7 +94,7 @@ public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionB
             Location: session.Location,
             Status: session.Status.ToString(),
             ParticipantCount: session.Participants.Count,
-            OwnerDisplayName: owner?.DisplayName ?? "Unknown",
+            OwnerDisplayName: ownerDisplayName,
             CanJoin: canJoin,
             ReasonCannotJoin: reasonCannotJoin
         );

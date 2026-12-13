@@ -40,6 +40,8 @@ public sealed class PlayerDisplayNamesTests
     [InlineData("marta.rossi", "marta.rossi@example.com", Fallback)]
     [InlineData(" Marta.Rossi ", "marta.rossi@example.com", Fallback)]
     [InlineData("marta.rossipromo", "marta.rossi+promo@example.com", Fallback)]
+    [InlineData("marta.rossi+promo", "marta.rossi+promo@example.com", Fallback)]
+    [InlineData("anna_b-cnews", "anna_b-c+news@example.com", Fallback)]
     [InlineData("Marta Rossi", "marta.rossi@example.com", "Marta Rossi")]
     [InlineData("marta", "marta.rossi@example.com", "marta")]
     [InlineData("marta.rossi", null, "marta.rossi")]

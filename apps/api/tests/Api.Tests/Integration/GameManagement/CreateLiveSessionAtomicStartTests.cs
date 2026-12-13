@@ -222,6 +222,34 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
         (await CountLiveSessionsAsync(userId)).Should().Be(0);
     }
 
+    [Fact(DisplayName = "Un posto per un account che non c'è più: 422 player_not_found e nessuna partita (#5315)")]
+    public async Task Create_WithASeatForAnAccountThatIsGone_Returns422_AndWritesNothing()
+    {
+        var (userId, token) = await CreateCallerAsync();
+        var gameId = await SeedSharedGameAsync();
+
+        // Un compagno che ha cancellato il suo account mentre il foglio teneva ancora la lista in cache.
+        var response = await PostAsync(token, new
+        {
+            gameName = "Catan",
+            gameId,
+            initialPlayers = new object[]
+            {
+                new { displayName = "Aaron", userId },
+                new { displayName = "Giulia", userId = Guid.NewGuid() },
+            },
+            startImmediately = true,
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync(Ct));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        body.GetProperty("error").GetString().Should().Be("player_not_found",
+            "il foglio riconosce il caso da questo codice e rilegge i compagni");
+
+        (await CountLiveSessionsAsync(userId)).Should().Be(0);
+        (await CountCompanionSessionsAsync(userId)).Should().Be(0, "il companion era nello stesso salvataggio");
+    }
+
     // ── Helpers ────────────────────────────────────────────────────────────
 
     private async Task<HttpResponseMessage> PostAsync(string token, object body)

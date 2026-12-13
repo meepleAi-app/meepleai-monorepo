@@ -133,6 +133,23 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
         companions.Select(c => c.DisplayName).Should().Equal("Recente");
     }
 
+    [Fact(DisplayName = "Una partita di un altro in cui il chiamante guardava soltanto non porta compagni (#5315)")]
+    public async Task Companions_LeaveOutGamesWhereTheCallerWasOnlyASpectator()
+    {
+        var (callerId, token) = await CreateCallerAsync();
+        var strangerId = await SeedUserAsync();
+
+        // Il chiamante siede col suo account, ma da spettatore: non ha giocato quella partita.
+        await SeedLiveSessionAsync(strangerId, DaysAgo(1),
+            new Seat(strangerId, "Sara", Role: PlayerRole.Host),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Spectator),
+            new Seat(null, "Ospite di Sara"));
+
+        var companions = await GetCompanionsOkAsync(token);
+
+        companions.Should().BeEmpty("chi guarda non gioca: le persone di quella partita non sono suoi compagni");
+    }
+
     // ── Contratto HTTP (letto come lo leggerà il frontend) ─────────────────────────
 
     private sealed record CompanionBody(Guid? UserId, string DisplayName, DateTime LastPlayedAt);

@@ -12,7 +12,9 @@ using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 
@@ -154,7 +156,17 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
         }
 
         await _sessionRepository.AddAsync(session, cancellationToken).ConfigureAwait(false);
-        await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (IsSeatOfAnAccountThatIsGone(ex))
+        {
+            // #5315: a seat for an account deleted in the meantime (the sheet's list of companions is a cache).
+            // Nothing was written: one SaveChanges is one transaction, and the sheet's start runs in another.
+            throw new UnprocessableEntityException(
+                PlayerNotFoundErrorCode, "A player of the roster no longer has an account.");
+        }
 
         if (startAs is { } starter)
         {
@@ -167,6 +179,24 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
 
         return session.Id;
     }
+
+    /// <summary>
+    /// #5315: the error code of a roster seat whose account no longer exists. The sheet recognizes it and reads its
+    /// list of recent companions again.
+    /// </summary>
+    internal const string PlayerNotFoundErrorCode = "player_not_found";
+
+    /// <summary>The foreign key of <c>session_players.user_id</c> to <c>users</c> (InitialCreate).</summary>
+    private const string SeatUserForeignKey = "FK_session_players_users_user_id";
+
+    /// <summary>
+    /// A seat's account was deleted after the client read it, and the seat's foreign key refuses the insert. Users
+    /// are deleted for real (<c>DeleteOwnAccountCommandHandler</c>): there is no soft delete to read first.
+    /// </summary>
+    private static bool IsSeatOfAnAccountThatIsGone(DbUpdateException ex) =>
+        ex.InnerException is PostgresException pg
+        && string.Equals(pg.SqlState, PostgresErrorCodes.ForeignKeyViolation, StringComparison.Ordinal)
+        && string.Equals(pg.ConstraintName, SeatUserForeignKey, StringComparison.Ordinal);
 
     /// <summary>
     /// #5315: il gioco privato deve essere del chiamante. <c>GetPrivateGameQuery</c> risponde 403 per il gioco di

@@ -105,6 +105,9 @@ namespace Api.Infrastructure.Migrations
                 name: "PrivateGameId",
                 table: "GameSessions");
 
+            // #5315: a GameSession of a game on a private game has no shared game (GameId null). The default below is
+            // not a shared game either, so the foreign key to shared_games rejects it and the whole Down rolls back:
+            // delete or archive those rows ("GameId" IS NULL) before rolling this back. Their history is lost with them.
             migrationBuilder.AlterColumn<Guid>(
                 name: "GameId",
                 table: "GameSessions",

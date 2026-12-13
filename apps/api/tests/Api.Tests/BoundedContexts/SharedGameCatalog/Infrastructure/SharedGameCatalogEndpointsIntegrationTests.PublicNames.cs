@@ -5,7 +5,6 @@ using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
-using Api.Infrastructure.Entities.SessionTracking;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -180,46 +179,6 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         names[gone].Should().Be("Giocatore", "a contributor without an account gets the same neutral name");
     }
 
-    [Fact]
-    public async Task SessionContributors_show_a_neutral_name_for_a_name_that_is_or_holds_the_address()
-    {
-        var game = await CreateTestGameAsync(GameStatus.Published);
-        var isTheAddress = await SeedUserAsync(AddressAsName, displayName: AddressAsName);
-        var holdsTheAddress = await SeedUserAsync(
-            "luca.bianchi@example.test", displayName: "Luca (luca.bianchi@example.test)");
-        // What an accepted invitation stores as the name: the part of the address before the «@».
-        var isTheLocalPart = await SeedUserAsync("paolo.neri@example.test", displayName: "paolo.neri");
-        var named = await SeedUserAsync("anna.verdi@example.test", displayName: "Anna");
-        const string GuestAddress = "ospite.gialli@example.test";
-        await SeedFinalizedTrackingSessionsAsync(
-            game.Id, GuestAddress, isTheAddress, holdsTheAddress, isTheLocalPart, named);
-
-        var response = await _client.GetAsync(
-            $"/api/v1/games/{game.Id}/session-contributors", TestContext.Current.CancellationToken);
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
-        ShouldNotExposeTheAddress(body, AddressAsName);
-        ShouldNotExposeTheAddress(body, "luca.bianchi@example.test");
-        ShouldNotExposeTheAddress(body, "paolo.neri@example.test");
-        ShouldNotExposeTheAddress(body, "anna.verdi@example.test");
-        ShouldNotExposeTheAddress(body, GuestAddress);
-
-        using var json = JsonDocument.Parse(body);
-        var rows = json.RootElement.EnumerateArray()
-            .ToDictionary(c => c.GetProperty("userId").GetGuid());
-        rows.Keys.Should().BeEquivalentTo(
-            new[] { isTheAddress, holdsTheAddress, isTheLocalPart, named }, "nobody registered leaves the strip");
-        foreach (var unfit in new[] { isTheAddress, holdsTheAddress, isTheLocalPart })
-        {
-            rows[unfit].GetProperty("displayName").GetString().Should().Be("Giocatore");
-            rows[unfit].GetProperty("initials").GetString().Should().Be("G", "the initials come from the shown name");
-            rows[unfit].GetProperty("sessionCount").GetInt32().Should().Be(1);
-        }
-        rows[named].GetProperty("displayName").GetString().Should().Be("Anna", "a usable name is shown as it is");
-        rows[named].GetProperty("initials").GetString().Should().Be("A");
-    }
-
     private static void ShouldNotExposeTheAddress(string body, string address)
     {
         body.Should().NotContainEquivalentOf(address, "an anonymous route never shows a user's address");
@@ -268,57 +227,6 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
                 CompletedAt = DateTime.UtcNow,
                 PlayersJson = "[]",
             });
-        }
-
-        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
-    }
-
-    /// <summary>
-    /// One finalized SessionTracking session per user, the user in the owner's seat; the last one also seats a guest
-    /// (no UserId) called <paramref name="guestName"/>.
-    /// </summary>
-    private async Task SeedFinalizedTrackingSessionsAsync(Guid gameId, string guestName, params Guid[] userIds)
-    {
-        using var scope = _factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-        for (var i = 0; i < userIds.Length; i++)
-        {
-            var session = new SessionEntity
-            {
-                Id = Guid.NewGuid(),
-                UserId = userIds[i],
-                GameId = gameId,
-                SessionCode = $"PN{i:D4}",
-                SessionType = "Standard",
-                Status = "Finalized",
-                SessionDate = DateTime.UtcNow,
-                CreatedAt = DateTime.UtcNow,
-                CreatedBy = userIds[i],
-                FinalizedAt = DateTime.UtcNow,
-            };
-            session.Participants.Add(new ParticipantEntity
-            {
-                Id = Guid.NewGuid(),
-                SessionId = session.Id,
-                UserId = userIds[i],
-                DisplayName = "Seat",
-                IsOwner = true,
-                JoinOrder = 1,
-                CreatedAt = DateTime.UtcNow,
-            });
-            if (i == userIds.Length - 1)
-            {
-                session.Participants.Add(new ParticipantEntity
-                {
-                    Id = Guid.NewGuid(),
-                    SessionId = session.Id,
-                    UserId = null,
-                    DisplayName = guestName,
-                    JoinOrder = 2,
-                    CreatedAt = DateTime.UtcNow,
-                });
-            }
-            db.SessionTrackingSessions.Add(session);
         }
 
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);

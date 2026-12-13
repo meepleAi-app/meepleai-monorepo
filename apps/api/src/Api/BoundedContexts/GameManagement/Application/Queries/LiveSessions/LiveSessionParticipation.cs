@@ -16,12 +16,15 @@ internal static class LiveSessionParticipation
     public const string SpectatorRole = nameof(PlayerRole.Spectator);
 
     /// <summary>
-    /// Le partite di <paramref name="userId"/>: quelle che ha creato e quelle in cui siede col suo account. È la
-    /// regola di <c>LiveGameSession.IsAuthorizedParticipant</c>, il cancello della pagina live, scritta come
-    /// predicato SQL: un giocatore tolto dalla partita (<c>IsActive</c> falso) non ci siede più, e la pagina live
-    /// non gliela aprirebbe.
+    /// Le partite giocate da <paramref name="userId"/>: quelle che ha creato e quelle in cui siede col suo account
+    /// come giocatore. Parte dalla regola di <c>LiveGameSession.IsAuthorizedParticipant</c>, il cancello della pagina
+    /// live, scritta come predicato SQL: un giocatore tolto dalla partita (<c>IsActive</c> falso) non ci siede più, e
+    /// la pagina live non gliela aprirebbe. A differenza del cancello lascia fuori lo spettatore: la pagina live gli
+    /// si apre, ma quella partita non l'ha giocata, quindi non è la sua «Ultima partita» e chi c'era non è un suo
+    /// compagno.
     /// </summary>
     public static IQueryable<LiveGameSessionEntity> PlayedBy(
         this IQueryable<LiveGameSessionEntity> sessions, Guid userId) =>
-        sessions.Where(s => s.CreatedByUserId == userId || s.Players.Any(p => p.IsActive && p.UserId == userId));
+        sessions.Where(s => s.CreatedByUserId == userId
+            || s.Players.Any(p => p.IsActive && p.UserId == userId && p.Role != SpectatorRole));
 }

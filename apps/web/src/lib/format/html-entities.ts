@@ -8,7 +8,9 @@
  *
  * - Un solo passaggio: `&amp;amp;` diventa `&amp;`, non `&`. Ciò che una decodifica produce non si decodifica di nuovo.
  * - Le entità numeriche, decimali (`&#8217;`) ed esadecimali (`&#x2019;`, `&#X2019;`), quando nominano un carattere;
- *   `&#0;`, un surrogato o un numero oltre U+10FFFF restano come sono.
+ *   `&#0;`, un surrogato o un numero oltre U+10FFFF restano come sono. Da 128 a 159 sono, come per il browser, i
+ *   caratteri che Windows-1252 dà a quei numeri (`&#146;` è ’, `&#150;` è –), non i controlli C1 invisibili: è ciò che
+ *   scrivono i testi incollati da Windows. I cinque che Windows-1252 non usa restano i controlli che nominano.
  * - Le entità con nome di HTML 4 che si trovano nei testi: quelle di XML, tutto Latin-1 (accenti, `&frac12;`,
  *   `&times;`), la punteggiatura tipografica (virgolette, trattini, `&hellip;`, `&bull;`) e qualche simbolo. Un nome
  *   fuori dall'elenco, o senza il punto e virgola, resta com'è: meglio un'entità visibile che un carattere inventato.
@@ -66,11 +68,26 @@ const NAMED: ReadonlyMap<string, string> = new Map<string, string>([
 
 const ENTITY = /&(?:#(\d+)|#[xX]([0-9a-fA-F]+)|([A-Za-z][A-Za-z0-9]*));/g;
 
+const C1_FIRST = 0x80;
+
+/**
+ * I caratteri dei numeri da 0x80 a 0x9F, nell'ordine: quelli che ne fa il browser (HTML, «numeric character reference
+ * end state», la tabella di Windows-1252); i cinque che la tabella non cambia restano il loro numero.
+ */
+// prettier-ignore
+const C1_AS_WINDOWS_1252 = [
+  0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021,
+  0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
+  0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+  0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178,
+] as const;
+
 /** Il carattere di un'entità numerica; null se il numero non nomina un carattere. */
 function fromCodePoint(codePoint: number): string | null {
   const isCharacter =
     codePoint > 0 && codePoint <= 0x10ffff && (codePoint < 0xd800 || codePoint > 0xdfff);
-  return isCharacter ? String.fromCodePoint(codePoint) : null;
+  if (!isCharacter) return null;
+  return String.fromCodePoint(C1_AS_WINDOWS_1252[codePoint - C1_FIRST] ?? codePoint);
 }
 
 export function decodeHtmlEntities(text: string): string {

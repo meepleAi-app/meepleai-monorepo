@@ -37,6 +37,12 @@ export interface ConfirmModalProps {
   readonly onConfirm: () => void;
   /** Invoked when user cancels or the dialog requests close (Esc / overlay click). */
   readonly onCancel: () => void;
+  /**
+   * Where the focus goes once the dialog has closed (Radix `onCloseAutoFocus`). Without it the focus falls on the body:
+   * Radix gives it back only to a `DialogTrigger`, and the dialog has none. Call `event.preventDefault()`, then focus
+   * the target.
+   */
+  readonly onCloseAutoFocus?: (event: Event) => void;
 }
 
 export function ConfirmModal(props: ConfirmModalProps): ReactElement {
@@ -49,11 +55,16 @@ export function ConfirmModal(props: ConfirmModalProps): ReactElement {
     variant = 'default',
     onConfirm,
     onCancel,
+    onCloseAutoFocus,
   } = props;
 
   return (
     <Dialog open={open} onOpenChange={(isOpen: boolean) => !isOpen && onCancel()}>
-      <DialogContent data-slot="confirm-modal" className="max-w-md">
+      <DialogContent
+        data-slot="confirm-modal"
+        className="max-w-md"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{message}</DialogDescription>

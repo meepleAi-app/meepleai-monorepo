@@ -35,6 +35,20 @@ import { useTranslation } from '@/hooks/useTranslation';
 
 import { libraryGameRoute } from './_lib/library-game-route';
 
+const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
+
+/**
+ * #5315: the title of a page of the game that says which page it is: the chat, the documents, the scoresheet. Next's
+ * route announcer says the title of the page it arrives on, and nothing when that title is the one of the page it
+ * left: from the game page to its documents and back a screen reader heard nothing. The other pages under the game
+ * have the title of the game page.
+ */
+const PAGE_TITLE_FORMAT: ReadonlyMap<string, string> = new Map([
+  ['agent', `${DOCUMENT_TITLE}.chatFormat`],
+  ['kb', `${DOCUMENT_TITLE}.kbFormat`],
+  ['toolkit', `${DOCUMENT_TITLE}.toolkitFormat`],
+]);
+
 // Exported for unit testing the 3-state document.title resolution (#1816 P2-2)
 // without forcing tests through the Suspense boundary.
 export function LibraryGameHeader() {
@@ -62,12 +76,8 @@ export function LibraryGameHeader() {
     // #5315: a read that failed is not «not found» — the page says the game did not load.
     documentTitle = t('pages.library.gameDetail.documentTitle.error');
   } else if (route?.kind !== 'not-found' && gameDetail?.gameTitle) {
-    documentTitle = t(
-      segment === 'agent'
-        ? 'pages.library.gameDetail.documentTitle.chatFormat'
-        : 'pages.library.gameDetail.documentTitle.format',
-      { gameName: gameDetail.gameTitle }
-    );
+    const format = PAGE_TITLE_FORMAT.get(segment ?? '') ?? `${DOCUMENT_TITLE}.format`;
+    documentTitle = t(format, { gameName: gameDetail.gameTitle });
   } else {
     documentTitle = t('pages.library.gameDetail.documentTitle.notFound');
   }

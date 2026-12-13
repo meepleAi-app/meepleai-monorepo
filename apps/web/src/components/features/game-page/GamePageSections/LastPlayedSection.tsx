@@ -30,9 +30,9 @@ export interface LastPlayedSectionProps {
 }
 
 /**
- * La durata più breve che la sezione scrive. Il server la arrotonda al minuto (`GetGamePlaySummaryQueryHandler`): una
- * partita chiusa dopo pochi secondi arriva come 0, e «0 min» non dice niente. Fra 30 e 59 secondi l'arrotondamento dà
- * già 1: la pagina non vede i secondi.
+ * La durata più breve che la sezione scrive. Il server la arrotonda al minuto (`GetGamePlaySummaryQueryHandler`,
+ * `Math.Round`, che a metà va al pari): una partita chiusa dopo pochi secondi arriva come 0, e «0 min» non dice niente.
+ * Da poco più di 30 secondi l'arrotondamento dà già 1 (30 secondi esatti danno 0): la pagina non vede i secondi.
  */
 const SHORTEST_DURATION_MINUTES = 1;
 

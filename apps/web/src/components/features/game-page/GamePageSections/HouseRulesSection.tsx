@@ -2,10 +2,10 @@
 
 /**
  * #5315 (tappa 2 di #5297): «Regole della casa» della pagina di un gioco del catalogo (mockup
- * `page-game-and-who-plays.html`, state-01-default e state-03-dark), portate da `/games/[id]` (decisione 12 del piano):
- * le stesse azioni (`useHouseRulesEditor`, lo stato di `GameDetailHouseRulesList`) sulla stessa memoria del gioco
- * (`useGameMemory` di `lib/domain-hooks`), con le stesse parole. Un gioco privato non ne ha: la pagina non monta la
- * sezione.
+ * `page-game-and-who-plays.html`, state-01-default: telefono chiaro, scuro e desktop), portate da `/games/[id]`
+ * (decisione 12 del piano): le stesse azioni (`useHouseRulesEditor`, lo stato di `GameDetailHouseRulesList`) sulla
+ * stessa memoria del gioco (`useGameMemory` di `lib/domain-hooks`), con le stesse parole. Un gioco privato non ne ha:
+ * la pagina non monta la sezione.
  *
  * La resa è quella delle altre sezioni della pagina, non la scheda di `/games/[id]`: il titolo di secondo livello con
  * «Aggiungi ›» accanto, come «Nuova ›» e «Gestisci ›»; poi una scheda con una regola per riga, ciascuna con Modifica ed
@@ -15,6 +15,10 @@
  * Un gioco senza memoria risponde 404: `useGameMemory` lo dà come `null`, un elenco vuoto, non un guasto. Così la prima
  * regola, che crea la memoria, la fa rileggere senza riportare la sezione allo stato di lettura: l'elenco resta montato
  * e il fuoco resta su «Aggiungi ›».
+ *
+ * Il fuoco dopo la conferma dell'eliminazione: annullata, sull'Elimina di quella regola; confermata, sulla Modifica
+ * della regola vicina, o su «Aggiungi ›» se non ne resta nessuna (`useHouseRulesEditor`). Una scrittura che il server
+ * rifiuta lo dice (un avviso); la regola nuova rifiutata torna nel modulo col suo testo.
  */
 
 import { useId, type JSX } from 'react';
@@ -22,6 +26,7 @@ import { useId, type JSX } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
 
 import { useHouseRulesEditor } from '@/components/features/game-detail/useHouseRulesEditor';
+import { toast } from '@/components/layout/Toast';
 import { ConfirmModal } from '@/components/ui/dialogs/confirm-modal';
 import { Button } from '@/components/ui/primitives/button';
 import { Textarea } from '@/components/ui/primitives/textarea';
@@ -60,6 +65,9 @@ const LABELS = {
   deleteConfirm: 'Elimina',
   empty: 'Nessuna regola della casa. Aggiungine una per personalizzare le regole del gioco.',
   error: 'Non è stato possibile leggere le regole della casa.',
+  addRefused: 'Non è stato possibile aggiungere la regola. Riprova.',
+  updateRefused: 'Non è stato possibile salvare la regola. Riprova.',
+  deleteRefused: 'Non è stato possibile eliminare la regola. Riprova.',
 } as const;
 
 /** Il testo di una regola: va a capo e spezza le parole lunghe, come in una scheda di sezione. */
@@ -93,16 +101,28 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): JSX.Eleme
   return (
     <HouseRulesList
       rules={memory.data?.houseRules ?? []}
-      onAdd={description => addHouseRule.mutate(description)}
-      onUpdate={(ruleId, description) => updateHouseRule.mutate({ ruleId, description })}
-      onDelete={ruleId => removeHouseRule.mutate(ruleId)}
+      onAdd={description =>
+        addHouseRule.mutateAsync(description, {
+          onError: () => toast.error(LABELS.addRefused),
+        })
+      }
+      onUpdate={(ruleId, description) =>
+        updateHouseRule.mutate(
+          { ruleId, description },
+          { onError: () => toast.error(LABELS.updateRefused) }
+        )
+      }
+      onDelete={ruleId =>
+        removeHouseRule.mutate(ruleId, { onError: () => toast.error(LABELS.deleteRefused) })
+      }
     />
   );
 }
 
 interface HouseRulesListProps {
   readonly rules: ReadonlyArray<HouseRuleDto>;
-  readonly onAdd: (description: string) => void;
+  /** La promessa della scrittura: rifiutata, la regola torna nel modulo. */
+  readonly onAdd: (description: string) => Promise<unknown>;
   readonly onUpdate: (ruleId: string, description: string) => void;
   readonly onDelete: (ruleId: string) => void;
 }
@@ -197,6 +217,7 @@ function HouseRulesList({ rules, onAdd, onUpdate, onDelete }: HouseRulesListProp
                     </button>
                     <button
                       type="button"
+                      ref={editor.deleteButtonRef(rule.id)}
                       onClick={() => editor.askDelete(rule.id)}
                       aria-label={LABELS.deleteLabel}
                       aria-describedby={ruleTextId(rule.id)}
@@ -225,6 +246,7 @@ function HouseRulesList({ rules, onAdd, onUpdate, onDelete }: HouseRulesListProp
         variant="destructive"
         onConfirm={editor.confirmDelete}
         onCancel={editor.cancelDelete}
+        onCloseAutoFocus={editor.onConfirmDeleteCloseAutoFocus}
       />
     </GamePageSection>
   );

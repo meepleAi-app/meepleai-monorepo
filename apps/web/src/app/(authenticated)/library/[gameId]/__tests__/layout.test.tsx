@@ -97,9 +97,12 @@ describe('LibraryGameHeader — #5315', () => {
 
   // The documents (`/kb`) and the scoresheet (`/toolkit/[sessionId]`) do not follow libraryGameRoute: they show the
   // game from the same answer, so the title names it, as before #5315.
-  it.each(['kb', 'toolkit'])(
+  it.each([
+    ['kb', 'Knowledge Base · Catan · MeepleAI'],
+    ['toolkit', 'Scoresheet · Catan · MeepleAI'],
+  ])(
     'the page /%s shows the game from a catalog answer the library could not confirm: the title names it',
-    segment => {
+    (segment, title) => {
       (useSelectedLayoutSegment as Mock).mockReturnValue(segment);
       mockUseLibraryGameDetail.mockReturnValue({
         data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
@@ -109,7 +112,7 @@ describe('LibraryGameHeader — #5315', () => {
 
       renderWithIntl(<LibraryGameHeader />);
 
-      expect(document.title).toBe('Catan · MeepleAI');
+      expect(document.title).toBe(title);
     }
   );
 
@@ -124,7 +127,7 @@ describe('LibraryGameHeader — #5315', () => {
 
     renderWithIntl(<LibraryGameHeader />);
 
-    expect(document.title).toBe('Catan · MeepleAI');
+    expect(document.title).toBe('Knowledge Base · Catan · MeepleAI');
   });
 
   it('under the other pages the first read in progress says the game is loading', () => {
@@ -145,8 +148,23 @@ describe('LibraryGameHeader — #5315', () => {
     expect(document.title).toBe('Game failed to load — MeepleAI');
   });
 
+  // Next's route announcer says the title of the page it arrives on, and nothing when the title is the same as the
+  // page it left: from the game page to its documents and back, a screen reader heard nothing. The pages under the game
+  // that the game page opens say which page of the game they are, as the chat does.
+  it.each([
+    ['kb', 'Knowledge Base · Catan · MeepleAI'],
+    ['toolkit', 'Scoresheet · Catan · MeepleAI'],
+  ])('the page /%s says which page of the game it is', (segment, title) => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue(segment);
+    mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe(title);
+  });
+
   it('the other pages under the game keep the title of the game', () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    (useSelectedLayoutSegment as Mock).mockReturnValue('play');
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
 
     renderWithIntl(<LibraryGameHeader />);

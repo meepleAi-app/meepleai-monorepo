@@ -6,7 +6,8 @@
  * the first one. These tests do what React does (`head.insertBefore(title, head.querySelector('head > title'))`).
  */
 
-import { renderHook, waitFor } from '@testing-library/react';
+import { cleanup, render, renderHook, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useDocumentTitle } from '../useDocumentTitle';
@@ -31,6 +32,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // React takes its own `<title>`s away when it unmounts: they must still be in <head> then.
+  cleanup();
   for (const title of document.head.querySelectorAll('title')) title.remove();
 });
 
@@ -137,5 +140,66 @@ describe('useDocumentTitle (#5315)', () => {
     // Both gone: the tab shows the title Next put last.
     first.unmount();
     expect(document.title).toBe(METADATA);
+  });
+
+  // A `<title>` React mounts while it hydrates takes the first `<title>` of the document, unless React put it there or
+  // it has `itemprop` (react-dom, commit of a hoistable `<title>`). The hook's `<title>` was taken that way on a page
+  // loaded directly: React wrote the title of the metadata into it, and took it out of the document with the metadata
+  // of the next route («Gestisci»: the announcer read the title of the metadata).
+  it("React does not take the hook's <title> for one of its own", () => {
+    renderHook(() => useDocumentTitle('Catan · MeepleAI'));
+    for (const title of document.head.querySelectorAll('title')) {
+      if (title.textContent !== 'Catan · MeepleAI') title.remove();
+    }
+    const metadata = render(<title>{METADATA}</title>, { hydrate: true });
+
+    const texts = [...document.head.querySelectorAll('title')].map(title => title.textContent);
+    expect(texts).toContain(METADATA);
+    expect(texts).toContain('Catan · MeepleAI');
+
+    metadata.unmount();
+    expect(document.title).toBe('Catan · MeepleAI');
+  });
+});
+
+/**
+ * Next's route announcer (`AppRouterAnnouncer`) reads `document.title` in an effect on the route tree, mounted after
+ * the page: in the commit of the navigation, after the effects of the page and before any MutationObserver callback.
+ * In the same commit Next can mount the `<title>` of the new route's metadata, and React puts it first. The title the
+ * announcer reads is the one a screen reader says.
+ */
+describe('useDocumentTitle — the title the route announcer reads (#5315)', () => {
+  function Announcer({ tree, reads }: { readonly tree: string; readonly reads: string[] }) {
+    useEffect(() => {
+      reads.push(document.title);
+    }, [tree, reads]);
+    return null;
+  }
+
+  function GameLayout({ segment }: { readonly segment: string }) {
+    useDocumentTitle('Root · MeepleAI');
+    return <div data-segment={segment} />;
+  }
+
+  function App({ route, reads }: { readonly route: string; readonly reads: string[] }) {
+    return (
+      <>
+        <GameLayout segment={route} />
+        <title key={route}>{METADATA}</title>
+        <Announcer tree={route} reads={reads} />
+      </>
+    );
+  }
+
+  // The game page and its documents (`/kb`), and back: the hook's title does not change, the metadata's is mounted
+  // again with the route. The announcer read «MeepleAI - AI-Powered Board Game Rules Assistant».
+  it("reads the hook's title in the commit of a navigation that mounts the metadata's again", () => {
+    const reads: string[] = [];
+    const { rerender } = render(<App route="game" reads={reads} />);
+
+    rerender(<App route="kb" reads={reads} />);
+    rerender(<App route="game" reads={reads} />);
+
+    expect(reads).toEqual(['Root · MeepleAI', 'Root · MeepleAI', 'Root · MeepleAI']);
   });
 });

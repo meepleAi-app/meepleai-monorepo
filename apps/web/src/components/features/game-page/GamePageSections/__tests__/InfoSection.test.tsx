@@ -119,4 +119,23 @@ describe('InfoSection', () => {
       within(section()).queryByText('Nessuna informazione su questo gioco.')
     ).not.toBeInTheDocument();
   });
+
+  // The model decodes the entities of the description (`&lt;img src=x&gt;` becomes `<img src=x>`): what comes out is
+  // text, and must stay text. Read as markup it would be an element of the page, with its handlers.
+  it('una descrizione con un tag lo mostra come testo, senza farne un elemento', () => {
+    const { container } = render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <InfoSection
+          game={{
+            ...CATALOG,
+            description: '<img src=x onerror="alert(1)"> <b>grassetto</b> &lt;i&gt;',
+          }}
+        />
+      </QueryClientProvider>
+    );
+    expect(
+      within(section()).getByText('<img src=x onerror="alert(1)"> <b>grassetto</b> &lt;i&gt;')
+    ).toBeVisible();
+    expect(container.querySelector('img, b, i')).toBeNull();
+  });
 });

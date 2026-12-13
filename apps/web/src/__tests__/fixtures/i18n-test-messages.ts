@@ -303,6 +303,8 @@ export const libraryGameDetailHeaderMessages = {
   'pages.library.gameDetail.documentTitle.loading': 'Loading game — MeepleAI',
   'pages.library.gameDetail.documentTitle.notFound': 'Game not found — MeepleAI',
   'pages.library.gameDetail.documentTitle.chatFormat': 'Ask the rules · {gameName} · MeepleAI',
+  'pages.library.gameDetail.documentTitle.kbFormat': 'Knowledge Base · {gameName} · MeepleAI',
+  'pages.library.gameDetail.documentTitle.toolkitFormat': 'Scoresheet · {gameName} · MeepleAI',
   'pages.library.gameDetail.documentTitle.error': 'Game failed to load — MeepleAI',
 } as const;
 

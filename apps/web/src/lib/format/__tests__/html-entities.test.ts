@@ -64,6 +64,30 @@ describe('decodeHtmlEntities', () => {
     );
   });
 
+  // A browser reads &#128;–&#159; as the characters Windows-1252 gives those numbers (HTML, numeric character reference
+  // end state), not as the invisible C1 controls: texts pasted from Windows carry &#146; for ’ and &#150; for –.
+  it('i numeri da 128 a 159 sono i caratteri che ne fa il browser, quelli di Windows-1252', () => {
+    // prettier-ignore
+    const browser = [
+      0x20ac, 0x81, 0x201a, 0x192, 0x201e, 0x2026, 0x2020, 0x2021,
+      0x2c6, 0x2030, 0x160, 0x2039, 0x152, 0x8d, 0x17d, 0x8f,
+      0x90, 0x2018, 0x2019, 0x201c, 0x201d, 0x2022, 0x2013, 0x2014,
+      0x2dc, 0x2122, 0x161, 0x203a, 0x153, 0x9d, 0x17e, 0x178,
+    ];
+    const numbers = browser.map((_, index) => 0x80 + index);
+    expect(decodeHtmlEntities(numbers.map(n => `&#${n};`).join(' '))).toBe(
+      browser.map(codePoint => String.fromCodePoint(codePoint)).join(' ')
+    );
+    expect(decodeHtmlEntities(numbers.map(n => `&#x${n.toString(16)};`).join(' '))).toBe(
+      browser.map(codePoint => String.fromCodePoint(codePoint)).join(' ')
+    );
+    expect(decodeHtmlEntities('Alliance&#146;s &#150; 5&#128;')).toBe('Alliance’s – 5€');
+    // The two numbers around the range are the characters they name.
+    expect(decodeHtmlEntities('&#127;&#160;')).toBe(
+      `${String.fromCodePoint(0x7f)}${String.fromCodePoint(0xa0)}`
+    );
+  });
+
   it('lascia com’è un’entità numerica che non è un carattere', () => {
     expect(decodeHtmlEntities('&#0; &#xD800; &#x110000; &#99999999999;')).toBe(
       '&#0; &#xD800; &#x110000; &#99999999999;'

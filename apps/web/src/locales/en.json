@@ -2245,6 +2245,8 @@
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
           "chatFormat": "Ask the rules · {gameName} · MeepleAI",
+          "kbFormat": "Knowledge Base · {gameName} · MeepleAI",
+          "toolkitFormat": "Scoresheet · {gameName} · MeepleAI",
           "loading": "Loading game — MeepleAI",
           "error": "Game failed to load — MeepleAI",
           "notFound": "Game not found — MeepleAI"

@@ -2265,6 +2265,8 @@
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
           "chatFormat": "Chiedi alle regole · {gameName} · MeepleAI",
+          "kbFormat": "Knowledge Base · {gameName} · MeepleAI",
+          "toolkitFormat": "Segnapunti · {gameName} · MeepleAI",
           "loading": "Caricamento gioco — MeepleAI",
           "error": "Il gioco non si è caricato — MeepleAI",
           "notFound": "Gioco non trovato — MeepleAI"

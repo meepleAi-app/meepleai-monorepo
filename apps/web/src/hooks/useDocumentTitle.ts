@@ -13,10 +13,20 @@
  * the front whenever a `<title>` arrives before it, for as long as the page is mounted. When the page goes, its
  * `<title>` goes, and the tab shows the one Next keeps for the route.
  *
+ * Next's route announcer (`AppRouterAnnouncer`) reads `document.title` in an effect of the commit of a navigation,
+ * after the effects of the page and before any MutationObserver callback: what it reads is what a screen reader says.
+ * Two things kept it from reading the hook's title.
+ * - React reuses the first `<title>` of the document for one it mounts while it hydrates, if React did not put it there
+ *   and it has no `itemprop`: it wrote the generic title into the hook's, and took it out of the document with the
+ *   metadata of the next route. The hook's `<title>` carries an `itemprop`, so React leaves it alone (with no
+ *   `itemscope` around it, it is a property of nothing).
+ * - In the same commit Next can mount the `<title>` of the new route, first. The page is rendered again by that
+ *   navigation, so after every render of the page, in its layout effects, the hook's `<title>` goes back to the front.
+ *
  * One title at a time is in the tab: the last one put there. When it goes, the one before it comes back.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 
 interface Claim {
   readonly title: string;
@@ -33,13 +43,20 @@ function showLastClaim(): void {
     element?.remove();
     return;
   }
-  element ??= document.createElement('title');
+  if (!element) {
+    element = document.createElement('title');
+    element.setAttribute('itemprop', 'name');
+  }
   if (element.textContent !== claim.title) element.textContent = claim.title;
   const first = document.head.querySelector('title');
   if (first !== element) document.head.insertBefore(element, first);
 }
 
 export function useDocumentTitle(title: string): void {
+  // No dependencies: after every render, a `<title>` mounted by the same commit goes behind the hook's.
+  useLayoutEffect(() => {
+    showLastClaim();
+  });
   useEffect(() => {
     const claim: Claim = { title };
     claims.push(claim);

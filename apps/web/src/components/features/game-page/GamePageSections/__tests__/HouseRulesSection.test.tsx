@@ -4,7 +4,8 @@
  * HouseRulesSection — «Regole della casa» della pagina di un gioco del catalogo (#5315), portate da `/games/[id]`: le
  * stesse azioni (`useHouseRulesEditor`, quello di `GameDetailHouseRulesList`) sulla stessa memoria del gioco
  * (`useGameMemory`), disegnate come le altre sezioni della pagina. Mockup: page-game-and-who-plays.html,
- * state-01-default e state-03-dark («Aggiungi ›» accanto al titolo, una scheda con una regola per riga).
+ * state-01-default, sul telefono chiaro e scuro e sul desktop («Aggiungi ›» accanto al titolo, una scheda con una
+ * regola per riga).
  *
  * Un gioco senza memoria risponde 404 (`GET /agent-memory/games/{id}/memory`): per la pagina non è un guasto, è un
  * elenco vuoto, come su `/games/[id]`.
@@ -18,7 +19,13 @@ import type { GameMemoryDto } from '@/lib/api/clients/agentMemoryClient';
 import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
+import { toast } from '@/components/layout/Toast';
+
 import { HouseRulesSection } from '../HouseRulesSection';
+
+vi.mock('@/components/layout/Toast', () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
+}));
 
 vi.mock('@/lib/api', () => ({
   api: {
@@ -80,6 +87,30 @@ function section(): HTMLElement {
 }
 
 const RULE = MEMORY.houseRules[0];
+
+const SECOND = {
+  ...RULE,
+  id: '88888888-8888-4888-8888-888888888888',
+  description: 'Il primo giocatore pesca una carta in meno.',
+};
+
+const REFUSED = () =>
+  new ServerError({ message: 'Internal server error', endpoint: `/games/${GAME_ID}/memory` });
+
+/** Elimina della regola che dice `description`, confermato nel dialogo; la memoria si rilegge con `after`. */
+async function deleteRule(description: string): Promise<void> {
+  const row = within(within(section()).getByRole('list'))
+    .getAllByRole('listitem')
+    .find(item => within(item).queryByText(description));
+  const trash = within(row!).getByRole('button', { name: 'Elimina' });
+  trash.focus();
+  fireEvent.click(trash);
+  const confirm = await screen.findByRole('dialog', { name: 'Eliminare la regola?' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Elimina' }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Eliminare la regola?' })).not.toBeInTheDocument()
+  );
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -405,5 +436,183 @@ describe('HouseRulesSection', () => {
     renderSection();
     await screen.findByText('Non è stato possibile leggere le regole della casa.');
     expect(section()).not.toHaveAttribute('aria-busy');
+  });
+
+  // The trash of the deleted rule had the focus, given back by the dialog, and goes with its row: the focus fell on
+  // <body>. It goes to the Modifica of the rule next to it, or to «Aggiungi ›» when no rule is left.
+  it('dopo l’eliminazione il fuoco va sulla Modifica della regola che segue', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory
+      .mockResolvedValueOnce({ ...MEMORY, houseRules: [RULE, SECOND] })
+      .mockResolvedValue({ ...MEMORY, houseRules: [SECOND] });
+    memory.removeHouseRule.mockResolvedValue(undefined);
+    renderSection();
+    await screen.findByText(SECOND.description);
+
+    await deleteRule(RULE.description);
+
+    await waitFor(() => expect(screen.queryByText(RULE.description)).not.toBeInTheDocument());
+    const edit = within(section()).getByRole('button', { name: 'Modifica' });
+    expect(edit).toHaveAccessibleDescription(SECOND.description);
+    expect(edit).toHaveFocus();
+  });
+
+  it('eliminata l’ultima regola dell’elenco, il fuoco va sulla Modifica di quella prima', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory
+      .mockResolvedValueOnce({ ...MEMORY, houseRules: [RULE, SECOND] })
+      .mockResolvedValue({ ...MEMORY, houseRules: [RULE] });
+    memory.removeHouseRule.mockResolvedValue(undefined);
+    renderSection();
+    await screen.findByText(SECOND.description);
+
+    await deleteRule(SECOND.description);
+
+    await waitFor(() => expect(screen.queryByText(SECOND.description)).not.toBeInTheDocument());
+    const edit = within(section()).getByRole('button', { name: 'Modifica' });
+    expect(edit).toHaveAccessibleDescription(RULE.description);
+    expect(edit).toHaveFocus();
+  });
+
+  it('eliminata l’unica regola, il fuoco va su «Aggiungi regola»', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory
+      .mockResolvedValueOnce(MEMORY)
+      .mockResolvedValue({ ...MEMORY, houseRules: [] });
+    memory.removeHouseRule.mockResolvedValue(undefined);
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    await deleteRule(RULE.description);
+
+    await screen.findByText(/Nessuna regola della casa/);
+    await waitFor(() =>
+      expect(within(section()).getByRole('button', { name: 'Aggiungi regola' })).toHaveFocus()
+    );
+  });
+
+  it('la conferma annullata riporta il fuoco sull’Elimina di quella regola', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue({ ...MEMORY, houseRules: [RULE, SECOND] });
+    renderSection();
+    await screen.findByText(SECOND.description);
+
+    const trash = within(within(section()).getByRole('list')).getAllByRole('button', {
+      name: 'Elimina',
+    })[0];
+    trash.focus();
+    fireEvent.click(trash);
+    const confirm = await screen.findByRole('dialog', { name: 'Eliminare la regola?' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Annulla' }));
+
+    await waitFor(() => expect(trash).toHaveFocus());
+  });
+
+  // A write the server refused said nothing: the form closed at once and its text was lost.
+  it('una regola nuova che il server rifiuta lo dice, e torna nel modulo col suo testo', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.addHouseRule.mockRejectedValue(REFUSED());
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'Si pesca una carta in più al primo turno.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+
+    expect(
+      await within(section()).findByRole('textbox', { name: 'Nuova regola della casa' })
+    ).toHaveValue('Si pesca una carta in più al primo turno.');
+    expect(toast.error).toHaveBeenCalledWith(
+      'Non è stato possibile aggiungere la regola. Riprova.'
+    );
+  });
+
+  it('una regola nuova rifiutata non prende il posto di quella che si sta già scrivendo', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    let refuse: (error: Error) => void = () => {};
+    memory.addHouseRule.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject;
+        })
+    );
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'La prima regola.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+    await waitFor(() => expect(memory.addHouseRule).toHaveBeenCalled());
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'La seconda, a metà' },
+    });
+
+    refuse(REFUSED());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Non è stato possibile aggiungere la regola. Riprova.'
+      )
+    );
+    expect(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' })).toHaveValue(
+      'La seconda, a metà'
+    );
+  });
+
+  it('una modifica che il server rifiuta lo dice', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.updateHouseRule.mockRejectedValue(REFUSED());
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    fireEvent.click(within(section()).getByRole('button', { name: 'Modifica' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Testo della regola' }), {
+      target: { value: 'Il cibo avanzato vale 1 punto ogni 2.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Salva' }));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Non è stato possibile salvare la regola. Riprova.')
+    );
+  });
+
+  it('un’eliminazione che il server rifiuta lo dice', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.removeHouseRule.mockRejectedValue(REFUSED());
+    renderSection();
+    await screen.findByText(RULE.description);
+
+    await deleteRule(RULE.description);
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Non è stato possibile eliminare la regola. Riprova.'
+      )
+    );
+    expect(within(section()).getByText(RULE.description)).toBeInTheDocument();
+  });
+
+  it('una scrittura riuscita non dice niente di sbagliato', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    memory.addHouseRule.mockResolvedValue(undefined);
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'Si pesca una carta in più al primo turno.' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+
+    await waitFor(() => expect(memory.getGameMemory).toHaveBeenCalledTimes(2));
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(within(section()).queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

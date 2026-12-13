@@ -864,8 +864,80 @@ public sealed class UserLibraryEndpointsIntegrationTests : IClassFixture<UserLib
     }
 
     // ========================================
+    // OWNER'S NAME ON THE PUBLIC PAGE (#5323)
+    // ========================================
+    //
+    // GET /library/shared/{token} is anonymous: the token is the only credential. The owner's name goes to
+    // anyone holding the link, so it is never the address, nor the part before the «@», which an accepted
+    // invitation stores as the name. The database is shared by the class and users.Email is unique: every
+    // test makes its own address.
+
+    [Theory]
+    [InlineData("{email}")]          // the address itself
+    [InlineData("Marta ({email})")]  // a name holding the address
+    [InlineData("{local}")]          // the part before the «@», as an accepted invitation stores it
+    [InlineData("{LOCAL}")]          // the same, in another case
+    [InlineData("")]                 // a blank name: the old fallback was the part before the «@»
+    public async Task GetSharedLibrary_OwnerNameUnfitForThePublic_ShowsANeutralNameAndNoAddress(string nameTemplate)
+    {
+        var local = $"marta.rossi.{Guid.NewGuid():N}";
+        var email = $"{local}@example.test";
+        var name = nameTemplate
+            .Replace("{email}", email, StringComparison.Ordinal)
+            .Replace("{local}", local, StringComparison.Ordinal)
+            .Replace("{LOCAL}", local.ToUpperInvariant(), StringComparison.Ordinal);
+        var shareToken = await CreateShareLinkOfOwnerAsync(email, name);
+
+        using var response = await _client.GetAsync($"/api/v1/library/shared/{shareToken}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        body.Should().NotContainEquivalentOf(email, "an anonymous route never shows the owner's address");
+        body.Should().NotContainEquivalentOf(local, "nor the part of it before the @");
+        JsonDocument.Parse(body).RootElement.GetProperty("ownerDisplayName").GetString()
+            .Should().Be("Giocatore", "the library is still the owner's: only the name becomes neutral");
+    }
+
+    [Fact]
+    public async Task GetSharedLibrary_OwnerNameFitForThePublic_IsShownAsItIs()
+    {
+        var local = $"anna.verdi.{Guid.NewGuid():N}";
+        var email = $"{local}@example.test";
+        var shareToken = await CreateShareLinkOfOwnerAsync(email, "Anna");
+
+        using var response = await _client.GetAsync($"/api/v1/library/shared/{shareToken}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        body.Should().NotContainEquivalentOf(local);
+        JsonDocument.Parse(body).RootElement.GetProperty("ownerDisplayName").GetString()
+            .Should().Be("Anna", "a name fit to show stays as it is");
+    }
+
+    // ========================================
     // AIUTI DEI TEST SUL LINK DI CONDIVISIONE
     // ========================================
+
+    /// <summary>
+    /// An owner with the chosen address and name, and a share link created through the endpoint. The row is
+    /// changed before the first authenticated request, so no session reads the generated values.
+    /// </summary>
+    private async Task<string> CreateShareLinkOfOwnerAsync(string email, string displayName)
+    {
+        var (userId, token) = await CreateOwnerAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var updated = await db.Users
+                .Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(u => u.Email, email)
+                    .SetProperty(u => u.DisplayName, displayName));
+            updated.Should().Be(1, "setup: the owner of this test gets the chosen address and name");
+        }
+
+        return await CreateShareLinkAsync(token);
+    }
 
     private async Task<string> CreateUserSessionTokenAsync() => (await CreateOwnerAsync()).Token;
 

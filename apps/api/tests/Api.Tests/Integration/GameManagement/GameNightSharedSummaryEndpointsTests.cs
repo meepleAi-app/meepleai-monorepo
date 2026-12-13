@@ -1,0 +1,337 @@
+using System.Net;
+using System.Text.Json;
+using Api.Infrastructure;
+using Api.Infrastructure.Entities;
+using Api.Infrastructure.Entities.GameManagement;
+using Api.Infrastructure.Entities.SessionTracking;
+using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Tests.Constants;
+using Api.Tests.Infrastructure;
+using Api.Tests.TestHelpers;
+using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace Api.Tests.Integration.GameManagement;
+
+/// <summary>La fixture di <see cref="GameNightSharedSummaryEndpointsTests"/>: host per classe, database fresco per test.</summary>
+public sealed class GameNightSharedSummaryHostFixture(SharedTestcontainersFixture shared)
+    : SharedHostPerTestDatabaseFixture(shared, "gn_shared_summary");
+
+/// <summary>
+/// #5323: the shared summary of a night (<c>GET /api/v1/game-nights/shared/{token}/summary</c>) is anonymous, the
+/// token being its only credential. The names in it are seat names, written through <c>ForOthers</c> when the night
+/// started: they keep the part of the address before the «@» that an accepted invitation stores as the name, and a
+/// typed seat name can be the address itself. On this route they go through <c>ForPublic</c>, judged against the
+/// address of the linked user; the participants' own summary keeps them.
+/// </summary>
+[Collection("Integration-GroupC")]
+[Trait("Category", TestCategories.Integration)]
+[Trait("BoundedContext", "GameManagement")]
+[Trait("Issue", "5323")]
+public sealed class GameNightSharedSummaryEndpointsTests
+    : IClassFixture<GameNightSharedSummaryHostFixture>, IAsyncLifetime
+{
+    // The seat names and the addresses of the users they are linked to (one per user: users.Email is unique).
+    private const string MartaAddress = "marta.rossi@example.test";      // her seat is the address
+    private const string LucaAddress = "luca.bianchi@example.test";      // his seat holds the address
+    private const string PaoloAddress = "paolo.neri@example.test";       // his seat is the part before the @
+    private const string OtherPaoloAddress = "paolo.neri@altro.test";    // seated as «paolo.neri (2)»
+    private const string GuestAddress = "ospite.gialli@example.test";    // a guest (no account) typed it as the name
+    private const string AnnaAddress = "anna.verdi@example.test";        // her seat is «Anna», fit to show
+
+    private readonly GameNightSharedSummaryHostFixture _hostFixture;
+    private WebApplicationFactory<Program> _factory = null!;
+    private HttpClient _client = null!;
+
+    public GameNightSharedSummaryEndpointsTests(GameNightSharedSummaryHostFixture hostFixture)
+    {
+        _hostFixture = hostFixture;
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask InitializeAsync()
+    {
+        await _hostFixture.BeginTestAsync();
+        _factory = _hostFixture.Factory;
+        _client = _hostFixture.Client;
+    }
+
+    // Host, client e database appartengono alla fixture.
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    [Fact]
+    public async Task SharedSummary_shows_no_address_nor_its_part_before_the_at_and_keeps_ranks_and_the_fit_name()
+    {
+        var night = await SeedNightAsync(organizerId: null);
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{night.ShareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        foreach (var address in new[]
+                 { MartaAddress, LucaAddress, PaoloAddress, OtherPaoloAddress, GuestAddress, AnnaAddress })
+        {
+            ShouldNotExposeTheAddress(body, address);
+        }
+
+        using var json = JsonDocument.Parse(body);
+        var games = json.RootElement.GetProperty("games").EnumerateArray()
+            .ToDictionary(g => g.GetProperty("sessionId").GetGuid());
+
+        // The winner of a game has no name when the name is not fit to show: the MVP groups by name, and «Giocatore»
+        // would merge different people. The winner's id and the count of winners stay true.
+        var first = games[night.Sessions[0]];
+        first.GetProperty("winnerName").ValueKind.Should().Be(JsonValueKind.Null, "the winner's seat is the local part");
+        first.GetProperty("winnerId").GetGuid().Should().Be(night.Winners[0]);
+        TopPlayers(first).Should().Equal(("Giocatore", 1), ("Giocatore", 2), ("Anna", 3));
+
+        var second = games[night.Sessions[1]];
+        second.GetProperty("winnerName").ValueKind.Should().Be(JsonValueKind.Null, "the winner's seat is the address");
+        TopPlayers(second).Should().Equal(
+            new[] { ("Giocatore", 1), ("Giocatore", 2), ("Anna", 3) },
+            "nobody leaves the leaderboard, a guest with an address as the name included: only the name is neutral");
+
+        var third = games[night.Sessions[2]];
+        third.GetProperty("winnerName").GetString().Should().Be("Anna", "a usable name is shown as it is");
+        TopPlayers(third).Should().Equal(
+            new[] { ("Anna", 1), ("Giocatore", 2) },
+            "«paolo.neri (2)» is the part before the @ of the second paolo.neri, with the seat suffix");
+
+        json.RootElement.GetProperty("kpis").GetProperty("winnersCount").GetInt32().Should().Be(3);
+        var mvp = json.RootElement.GetProperty("mvp");
+        mvp.GetProperty("playerName").GetString().Should().Be(
+            "Anna", "two wins of two different people are not one «Giocatore» with two wins");
+        mvp.GetProperty("wins").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SharedSummary_names_no_mvp_rather_than_the_runner_up_when_the_one_with_most_wins_is_hidden()
+    {
+        string shareToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var paolo = AddUser(db, PaoloAddress, "paolo.neri");
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var gameId = AddGame(db, anna);
+
+            // «paolo.neri» (the part before the @) wins two games, «Anna» one; a guest the host named with an
+            // address inside a longer name sits third in the first game.
+            var first = AddTrackingSession(db, gameId, anna, "GNM001",
+                (paolo, "paolo.neri", 1), (anna, "Anna", 2), (null, $"Ospite ({GuestAddress})", 3));
+            var second = AddTrackingSession(db, gameId, anna, "GNM002", (anna, "Anna", 1), (paolo, "paolo.neri", 2));
+            var third = AddTrackingSession(db, gameId, anna, "GNM003", (paolo, "paolo.neri", 1), (anna, "Anna", 2));
+            (_, shareToken) = AddSharedNight(db, anna, gameId, first, second, third);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{shareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        ShouldNotExposeTheAddress(body, PaoloAddress);
+        ShouldNotExposeTheAddress(body, GuestAddress);
+
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.GetProperty("kpis").GetProperty("winnersCount").GetInt32().Should().Be(3);
+        json.RootElement.GetProperty("mvp").ValueKind.Should().Be(
+            JsonValueKind.Null,
+            "the most wins are «paolo.neri»'s, who has no public name: «Anna, 1 win» would crown the runner-up");
+        var firstGame = json.RootElement.GetProperty("games").EnumerateArray().First();
+        TopPlayers(firstGame).Should().Equal(("Giocatore", 1), ("Anna", 2), ("Giocatore", 3));
+    }
+
+    [Fact]
+    public async Task ParticipantSummary_keeps_the_seat_names_as_the_players_of_the_night_know_them()
+    {
+        Guid organizerId;
+        string sessionToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            (organizerId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+        }
+        var night = await SeedNightAsync(organizerId);
+
+        var request = TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/game-nights/{night.Id}/summary", sessionToken);
+        var response = await _client.SendAsync(request, Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        var first = json.RootElement.GetProperty("games").EnumerateArray()
+            .Single(g => g.GetProperty("sessionId").GetGuid() == night.Sessions[0]);
+        first.GetProperty("winnerName").GetString().Should().Be(
+            "paolo.neri", "among the players of the night the seat keeps its name: #5323 filters the public route only");
+        TopPlayers(first).Should().Contain(("paolo.neri", 1));
+    }
+
+    /// <summary>The top players of a game as (name, rank); every seeded seat has a rank.</summary>
+    private static List<(string Name, int Rank)> TopPlayers(JsonElement game) =>
+        game.GetProperty("topPlayers").EnumerateArray()
+            .Select(p => (p.GetProperty("playerName").GetString()!, p.GetProperty("rank").GetInt32()))
+            .ToList();
+
+    private static void ShouldNotExposeTheAddress(string body, string address)
+    {
+        body.Should().NotContainEquivalentOf(address, "an anonymous route never shows a user's address");
+        var localPart = address[..address.IndexOf('@', StringComparison.Ordinal)];
+        body.Should().NotContainEquivalentOf(localPart, "nor the part of it before the @");
+    }
+
+    private sealed record SeededNight(Guid Id, string ShareToken, IReadOnlyList<Guid> Sessions, IReadOnlyList<Guid> Winners);
+
+    /// <summary>
+    /// A completed, shared night of three games. Game 1: «paolo.neri» (the local part, as an accepted invitation
+    /// stores it) wins over «Luca (luca.bianchi@…)» and «Anna». Game 2: the address as a seat name wins over a guest
+    /// whose typed name is an address, and «Anna». Game 3: «Anna» wins over «paolo.neri (2)», the second user whose
+    /// address starts with paolo.neri.
+    /// </summary>
+    private async Task<SeededNight> SeedNightAsync(Guid? organizerId)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var marta = AddUser(db, MartaAddress, MartaAddress);
+        var luca = AddUser(db, LucaAddress, $"Luca ({LucaAddress})");
+        var paolo = AddUser(db, PaoloAddress, "paolo.neri");
+        var otherPaolo = AddUser(db, OtherPaoloAddress, "paolo.neri");
+        var anna = AddUser(db, AnnaAddress, "Anna");
+
+        var gameId = AddGame(db, anna);
+
+        var (session1, winner1) = AddTrackingSession(db, gameId, anna, "GNS001",
+            (paolo, "paolo.neri", 1), (luca, $"Luca ({LucaAddress})", 2), (anna, "Anna", 3));
+        var (session2, winner2) = AddTrackingSession(db, gameId, anna, "GNS002",
+            (marta, MartaAddress, 1), (null, GuestAddress, 2), (anna, "Anna", 3));
+        var (session3, winner3) = AddTrackingSession(db, gameId, anna, "GNS003",
+            (anna, "Anna", 1), (otherPaolo, "paolo.neri (2)", 2));
+
+        var (eventId, shareToken) = AddSharedNight(
+            db, organizerId ?? anna, gameId, (session1, winner1), (session2, winner2), (session3, winner3));
+
+        await db.SaveChangesAsync(Ct);
+        return new SeededNight(
+            eventId, shareToken, new[] { session1, session2, session3 }, new[] { winner1, winner2, winner3 });
+    }
+
+    /// <summary>A completed, shared night of <paramref name="games"/>, in this order; returns its id and token.</summary>
+    private static (Guid Id, string ShareToken) AddSharedNight(
+        MeepleAiDbContext db, Guid organizerId, Guid gameId, params (Guid SessionId, Guid WinnerId)[] games)
+    {
+        var eventId = Guid.NewGuid();
+        var shareToken = $"share{Guid.NewGuid():N}";
+        var night = new GameNightEventEntity
+        {
+            Id = eventId,
+            OrganizerId = organizerId,
+            Title = "Serata condivisa",
+            ScheduledAt = DateTimeOffset.UtcNow.AddDays(-1),
+            GameIdsJson = JsonSerializer.Serialize(new List<Guid> { gameId }),
+            Status = "Completed",
+            ShareToken = shareToken,
+            IsShared = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+        var order = 0;
+        foreach (var (sessionId, winnerId) in games)
+        {
+            order++;
+            night.Sessions.Add(new GameNightSessionEntity
+            {
+                Id = Guid.NewGuid(),
+                GameNightEventId = eventId,
+                SessionId = sessionId,
+                GameId = gameId,
+                GameTitle = "Brass",
+                PlayOrder = order,
+                Status = "Completed",
+                WinnerId = winnerId,
+                StartedAt = DateTimeOffset.UtcNow.AddHours(-4 + order),
+                CompletedAt = DateTimeOffset.UtcNow.AddHours(-3 + order),
+            });
+        }
+        db.GameNightEvents.Add(night);
+        return (eventId, shareToken);
+    }
+
+    private static Guid AddGame(MeepleAiDbContext db, Guid createdBy)
+    {
+        var gameId = Guid.NewGuid();
+        db.SharedGames.Add(new SharedGameEntity
+        {
+            Id = gameId,
+            Title = "Brass",
+            YearPublished = 2018,
+            MinPlayers = 2,
+            MaxPlayers = 4,
+            PlayingTimeMinutes = 120,
+            MinAge = 14,
+            ImageUrl = string.Empty,
+            ThumbnailUrl = string.Empty,
+            Description = string.Empty,
+            CreatedBy = createdBy,
+            CreatedAt = DateTime.UtcNow,
+        });
+        return gameId;
+    }
+
+    private static Guid AddUser(MeepleAiDbContext db, string email, string displayName)
+    {
+        var user = new UserEntity
+        {
+            Id = Guid.NewGuid(),
+            Email = email,
+            DisplayName = displayName,
+            Role = "user",
+            CreatedAt = DateTime.UtcNow,
+        };
+        db.Users.Add(user);
+        return user.Id;
+    }
+
+    /// <summary>A finalized tracking session with its seats; returns its id and the id of the seat ranked first.</summary>
+    private static (Guid SessionId, Guid WinnerId) AddTrackingSession(
+        MeepleAiDbContext db, Guid gameId, Guid ownerId, string code,
+        params (Guid? UserId, string SeatName, int Rank)[] seats)
+    {
+        var session = new SessionEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = ownerId,
+            GameId = gameId,
+            SessionCode = code,
+            SessionType = "Standard",
+            Status = "Finalized",
+            SessionDate = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = ownerId,
+            FinalizedAt = DateTime.UtcNow,
+        };
+        var winnerId = Guid.Empty;
+        for (var i = 0; i < seats.Length; i++)
+        {
+            var participant = new ParticipantEntity
+            {
+                Id = Guid.NewGuid(),
+                SessionId = session.Id,
+                UserId = seats[i].UserId,
+                DisplayName = seats[i].SeatName,
+                IsOwner = seats[i].UserId == ownerId,
+                JoinOrder = i + 1,
+                FinalRank = seats[i].Rank,
+                CreatedAt = DateTime.UtcNow,
+            };
+            if (seats[i].Rank == 1)
+                winnerId = participant.Id;
+            session.Participants.Add(participant);
+        }
+        db.SessionTrackingSessions.Add(session);
+        return (session.Id, winnerId);
+    }
+}

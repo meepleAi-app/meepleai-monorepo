@@ -3,6 +3,8 @@ using Api.BoundedContexts.SessionTracking.Application.Queries;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Enums;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
+using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
@@ -13,6 +15,68 @@ using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.SessionTracking.Application.Handlers;
+
+#region GetSessionByInviteQueryHandler Tests
+
+/// <summary>
+/// #5323: the invite preview is anonymous and names the owner's seat through <c>ForPublic</c>, judged against the
+/// owner's address. The cases with a users row are covered over HTTP on Postgres
+/// (<c>SessionPublicNamesEndpointsIntegrationTests</c>); the missing row cannot be seeded there, the foreign keys
+/// being <c>Restrict</c>.
+/// </summary>
+[Trait("Category", TestCategories.Unit)]
+[Trait("BoundedContext", "SessionTracking")]
+[Trait("Issue", "5323")]
+public sealed class GetSessionByInviteQueryHandlerTests : IDisposable
+{
+    private readonly MeepleAiDbContext _db = TestDbContextFactory.CreateInMemoryDbContext();
+    private readonly Mock<ISessionRepository> _mockSessionRepo = new();
+
+    public void Dispose() => _db.Dispose();
+
+    private async Task<SessionInviteResponse> PreviewAsync(Guid ownerId, string ownerSeat)
+    {
+        var session = Session.Create(ownerId, Guid.NewGuid(), SessionType.GameSpecific, ownerDisplayName: ownerSeat);
+        var token = session.GenerateInviteToken(24);
+        _mockSessionRepo
+            .Setup(r => r.GetByInviteTokenAsync(token, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(session);
+
+        var handler = new GetSessionByInviteQueryHandler(
+            _mockSessionRepo.Object, _db, new Mock<ILogger<GetSessionByInviteQueryHandler>>().Object);
+        return await handler.Handle(new GetSessionByInviteQuery(token), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task Handle_OwnerWithoutUsersRow_ShowsTheNeutralNameEvenForAFitSeat()
+    {
+        var result = await PreviewAsync(Guid.NewGuid(), "Anna");
+
+        result.OwnerDisplayName.Should().Be(
+            "Organizzatore", "without the owner's address the part before the @ cannot be ruled out");
+    }
+
+    [Fact]
+    public async Task Handle_OwnerWithUsersRow_KeepsAFitSeat()
+    {
+        var ownerId = Guid.NewGuid();
+        _db.Users.Add(new UserEntity
+        {
+            Id = ownerId,
+            Email = "anna.verdi@example.test",
+            DisplayName = "Anna",
+            Role = "user",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await PreviewAsync(ownerId, "Anna");
+
+        result.OwnerDisplayName.Should().Be("Anna");
+    }
+}
+
+#endregion
 
 #region GenerateInviteTokenCommandHandler Tests
 

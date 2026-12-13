@@ -94,7 +94,8 @@ public class GetGameSessionContributorsQueryHandlerIntegrationTests : IAsyncLife
     {
         // Arrange
         var gameId = SeedSharedGame(_dbContext!, "Pandemic");
-        var alice = SeedUser(_dbContext!, "alice@example.com", "Alice");
+        // #5323: a name fit to show in public; "Alice" for alice@example.com is the part before the «@».
+        var alice = SeedUser(_dbContext!, "alice@example.com", "Alice Adams");
 
         // Finalized session — counts.
         SeedFinalizedSession(_dbContext!, gameId, alice.Id, "Alice");
@@ -140,9 +141,10 @@ public class GetGameSessionContributorsQueryHandlerIntegrationTests : IAsyncLife
         // Arrange
         var gameA = SeedSharedGame(_dbContext!, "Carcassonne");
         var gameB = SeedSharedGame(_dbContext!, "Splendor");
-        var alice = SeedUser(_dbContext!, "alice@example.com", "Alice");
-        var bob = SeedUser(_dbContext!, "bob@example.com", "Bob");
-        var carol = SeedUser(_dbContext!, "carol@example.com", "Carol");
+        // #5323: names fit to show in public; "Alice" for alice@example.com is the part before the «@».
+        var alice = SeedUser(_dbContext!, "alice@example.com", "Alice Adams");
+        var bob = SeedUser(_dbContext!, "bob@example.com", "Bob Bishop");
+        var carol = SeedUser(_dbContext!, "carol@example.com", "Carol Cipriani");
 
         SeedFinalizedSession(_dbContext!, gameA, alice.Id, "Alice");
         SeedFinalizedSession(_dbContext!, gameA, bob.Id, "Bob");

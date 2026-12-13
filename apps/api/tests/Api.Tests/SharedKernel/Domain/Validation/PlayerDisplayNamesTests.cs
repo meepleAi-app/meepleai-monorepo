@@ -61,6 +61,76 @@ public sealed class PlayerDisplayNamesTests
     }
 
     [Theory]
+    [Trait("Issue", "5323")]
+    [InlineData("marta.rossi (2)", Fallback)]
+    [InlineData("Marta.Rossi (12)", Fallback)]
+    [InlineData("marta.rossi (2) ", Fallback)]
+    [InlineData("Marta Rossi (2)", "Marta Rossi (2)")]
+    [InlineData("marta.rossi (x)", "marta.rossi (x)")]
+    [InlineData("marta.rossi ()", "marta.rossi ()")]
+    [InlineData("marta.rossi(2)", "marta.rossi(2)")]
+    [InlineData("(2)", "(2)")]
+    public void ForPublic_SeesThroughTheSuffixThatMakesASeatNameUnique(string name, string shown)
+    {
+        // #5323: RosterDisplayNames.Unique seats a second «marta.rossi» (same local part, another domain) as
+        // «marta.rossi (2)»; on a public page that is still the address without its domain.
+        PlayerDisplayNames.ForPublic(name, "marta.rossi@example.com", Fallback).Should().Be(shown);
+    }
+
+    [Theory]
+    [Trait("Issue", "5323")]
+    [InlineData("Luca (luca@example.com)", null, Fallback)]
+    [InlineData("Luca luca@example.com", null, Fallback)]
+    [InlineData("Luca <luca@example.com>", null, Fallback)]
+    [InlineData("Luca, luca@example.com; Anna", null, Fallback)]
+    [InlineData("«luca@example.com»", null, Fallback)]
+    [InlineData("mailto:luca@example.com", null, Fallback)]
+    [InlineData("anna@example.com/luca@example.com", null, Fallback)]
+    [InlineData("ospite@casa@example.com", null, Fallback)]
+    [InlineData("Marta (vecchio@example.com)", "marta.rossi@example.com", Fallback)]
+    [InlineData("Luca @ casa.it", null, "Luca @ casa.it")]
+    [InlineData("Luca (@luca.it)", null, "Luca (@luca.it)")]
+    [InlineData("Luca (luca@.casa)", null, "Luca (luca@.casa)")]
+    [InlineData("marta@work (2)", null, "marta@work (2)")]
+    [InlineData("Luca (2)", null, "Luca (2)")]
+    public void ForPublic_DropsANameThatHoldsAnAddressAnywhere(string name, string? email, string shown)
+    {
+        // #5323: a guest has no account to compare with, and the host types the guest's name: on a public page an
+        // address inside it goes as much as the whole name being one.
+        PlayerDisplayNames.ForPublic(name, email, Fallback).Should().Be(shown);
+    }
+
+    public static TheoryData<string, string, string> LocalPartsCutBySeats()
+    {
+        var sixty = new string('a', 60);
+        var withPlus = new string('b', 30) + "+" + new string('c', 30);
+        return new TheoryData<string, string, string>
+        {
+            // The table cut the invited name to 46 to add « (2)», to 45 for « (10)».
+            { new string('a', 46) + " (2)", $"{sixty}@example.com", Fallback },
+            { new string('a', 45) + " (10)", $"{sixty}@altro.com", Fallback },
+            // The cut fell inside a character outside the basic plane: Clamp dropped its first half, one less.
+            { new string('a', 45) + " (2)", $"{new string('a', 45)}\U0001F3B2{new string('a', 14)}@example.com", Fallback },
+            // The raw part before the «@», chosen as the name, cut at the limit of a seat.
+            { withPlus[..50], $"{withPlus}@example.com", Fallback },
+            // A short name that is only the start of the part before the «@» is a name of its own.
+            { new string('a', 20) + " (2)", $"{sixty}@example.com", new string('a', 20) + " (2)" },
+            // A full seat that is not the start of it stays.
+            { new string('a', 45) + "b (2)", $"{sixty}@example.com", new string('a', 45) + "b (2)" },
+        };
+    }
+
+    [Theory]
+    [Trait("Issue", "5323")]
+    [MemberData(nameof(LocalPartsCutBySeats))]
+    public void ForPublic_DropsThePartBeforeTheAtCutToFitASeat(string name, string email, string shown)
+    {
+        // #5323: RosterDisplayNames.Unique cuts a name to the limit of a seat minus its « (n)», and a seat takes at
+        // most PlayerNameLimit.MaxLength characters: what is left is still the part of the address before the «@».
+        PlayerDisplayNames.ForPublic(name, email, Fallback).Should().Be(shown);
+    }
+
+    [Theory]
     [InlineData("marta@example.com", Fallback)]
     [InlineData("DJ@Home.TV", Fallback)]
     [InlineData("Marta Rossi", "Marta Rossi")]

@@ -17,6 +17,8 @@ public sealed record PublicLiveSessionDto(
 
 /// <summary>
 /// Public scoreboard player projection — exposes the session-scoped player Id only, never the linked UserId.
+/// <c>DisplayName</c> is the seat name only when <c>PlayerDisplayNames.ForPublic</c> finds it fit, «Giocatore»
+/// otherwise: never the linked user's address nor its part before the «@» (#5323).
 /// </summary>
 public sealed record PublicLiveSessionPlayerDto(
     Guid Id,

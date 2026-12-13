@@ -28,6 +28,8 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         var game = await CreateTestGameAsync(GameStatus.Published);
         var owner = await SeedUserAsync(AddressAsName, displayName: AddressAsName);
         await SeedPersonalDashboardAsync(game.Id, owner);
+        // A second dashboard made now: two new ones were the threshold of «new this week» (>= 2) before #5323.
+        await SeedPersonalDashboardAsync(game.Id, await SeedUserAsync("other@example.test", displayName: "Other"));
 
         var response = await _client.GetAsync($"/api/v1/shared-games/{game.Id}", TestContext.Current.CancellationToken);
         var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
@@ -41,6 +43,7 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         detail.GetProperty("toolkits").GetArrayLength().Should().Be(0, "a personal dashboard is not a public toolkit");
         detail.GetProperty("toolkitsCount").GetInt32().Should().Be(0);
         detail.GetProperty("contributorsCount").GetInt32().Should().Be(0, "a dashboard's owner is not a contributor");
+        detail.GetProperty("isNew").GetBoolean().Should().BeFalse("new personal dashboards are no new catalog content");
     }
 
     [Fact]
@@ -49,6 +52,7 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         var game = await CreateTestGameAsync(GameStatus.Published);
         var owner = await SeedUserAsync(AddressAsName, displayName: AddressAsName);
         await SeedPersonalDashboardAsync(game.Id, owner);
+        await SeedPersonalDashboardAsync(game.Id, await SeedUserAsync("other@example.test", displayName: "Other"));
 
         var withChip = await _client.GetAsync(
             $"/api/v1/shared-games?search={Uri.EscapeDataString(game.Title)}&hasToolkit=true",
@@ -68,6 +72,22 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
             .Single(i => i.GetProperty("id").GetGuid() == game.Id);
         card.GetProperty("toolkitsCount").GetInt32().Should().Be(0);
         card.GetProperty("contributorsCount").GetInt32().Should().Be(0);
+        card.GetProperty("newThisWeekCount").GetInt32().Should().Be(0, "two new dashboards are no new catalog content");
+
+        var newChip = await _client.GetAsync(
+            $"/api/v1/shared-games?search={Uri.EscapeDataString(game.Title)}&isNew=true",
+            TestContext.Current.CancellationToken);
+        var newChipBody = await newChip.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        newChip.StatusCode.Should().Be(HttpStatusCode.OK, newChipBody);
+        newChipBody.Should().NotContain(game.Id.ToString(), "the «new» chip does not count personal dashboards");
+
+        // The «Contrib» sort is a constant now (#5329 gives the count a source): it still has to run.
+        var byContributors = await _client.GetAsync(
+            $"/api/v1/shared-games?search={Uri.EscapeDataString(game.Title)}&sortBy=Contrib&sortDescending=true",
+            TestContext.Current.CancellationToken);
+        var byContributorsBody = await byContributors.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        byContributors.StatusCode.Should().Be(HttpStatusCode.OK, byContributorsBody);
+        byContributorsBody.Should().Contain(game.Id.ToString());
     }
 
     [Fact]
@@ -77,9 +97,11 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         var isTheAddress = await SeedUserAsync(AddressAsName, displayName: AddressAsName);
         var holdsTheAddress = await SeedUserAsync(
             "luca.bianchi@example.test", displayName: "Luca (luca.bianchi@example.test)");
+        // What an accepted invitation stores as the name: the part of the address before the «@».
+        var isTheLocalPart = await SeedUserAsync("paolo.neri@example.test", displayName: "paolo.neri");
         var named = await SeedUserAsync("anna.verdi@example.test", displayName: "Anna");
         var gone = Guid.NewGuid(); // a contributor whose account no longer exists (users rows are hard-deleted)
-        await SeedContributorsAsync(game.Id, isTheAddress, holdsTheAddress, named, gone);
+        await SeedContributorsAsync(game.Id, isTheAddress, holdsTheAddress, isTheLocalPart, named, gone);
 
         var response = await _client.GetAsync(
             $"/api/v1/shared-games/{game.Id}/contributors", TestContext.Current.CancellationToken);
@@ -88,6 +110,7 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         ShouldNotExposeTheAddress(body, AddressAsName);
         ShouldNotExposeTheAddress(body, "luca.bianchi@example.test");
+        ShouldNotExposeTheAddress(body, "paolo.neri@example.test");
         ShouldNotExposeTheAddress(body, "anna.verdi@example.test");
 
         using var json = JsonDocument.Parse(body);
@@ -95,8 +118,30 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
             .ToDictionary(c => c.GetProperty("userId").GetGuid(), c => c.GetProperty("userName").GetString());
         names[isTheAddress].Should().Be("Giocatore");
         names[holdsTheAddress].Should().Be("Giocatore");
+        names[isTheLocalPart].Should().Be("Giocatore", "the part before the @ is the address without its domain");
         names[named].Should().Be("Anna", "a usable name is shown as it is");
         names[gone].Should().Be("Giocatore", "a contributor without an account gets the same neutral name");
+    }
+
+    [Fact]
+    public async Task TopContributors_leave_out_a_name_that_is_the_address_or_its_part_before_the_at()
+    {
+        var game = await CreateTestGameAsync(GameStatus.Published);
+        var named = await SeedUserAsync("anna.verdi@example.test", displayName: "Anna");
+        var isTheAddress = await SeedUserAsync(AddressAsName, displayName: AddressAsName);
+        var isTheLocalPart = await SeedUserAsync("paolo.neri@example.test", displayName: "paolo.neri");
+        await SeedCompletedSessionsAsync(game.Id, named, isTheAddress, isTheLocalPart);
+
+        // The key is per limit and the host's cache outlives a test: a limit no other test asks for.
+        var response = await _client.GetAsync(
+            "/api/v1/shared-games/top-contributors?limit=19", TestContext.Current.CancellationToken);
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        ShouldNotExposeTheAddress(body, AddressAsName);
+        ShouldNotExposeTheAddress(body, "paolo.neri@example.test");
+        body.Should().Contain(named.ToString(), "a user with a name fit to show stays on the leaderboard");
+        body.Should().NotContain(isTheAddress.ToString()).And.NotContain(isTheLocalPart.ToString());
     }
 
     private static void ShouldNotExposeTheAddress(string body, string address)
@@ -128,6 +173,27 @@ public sealed partial class SharedGameCatalogEndpointsIntegrationTests
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
         db.Toolkits.Add(Toolkit.CreateDefault(gameId).Override(ownerId));
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task SeedCompletedSessionsAsync(Guid gameId, params Guid[] userIds)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        foreach (var userId in userIds)
+        {
+            db.GameSessions.Add(new GameSessionEntity
+            {
+                Id = Guid.NewGuid(),
+                GameId = gameId,
+                CreatedByUserId = userId,
+                Status = "Completed",
+                StartedAt = DateTime.UtcNow.AddHours(-1),
+                CompletedAt = DateTime.UtcNow,
+                PlayersJson = "[]",
+            });
+        }
+
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 

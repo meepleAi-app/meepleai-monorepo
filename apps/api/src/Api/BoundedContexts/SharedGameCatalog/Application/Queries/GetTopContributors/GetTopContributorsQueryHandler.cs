@@ -125,7 +125,7 @@ internal sealed class GetTopContributorsQueryHandler
         // Step 3: union userIds, compute scores, rank with deterministic tie-break.
         // Spec §7.2: ties broken by UserId ASC for stable pagination.
         // Over-fetch a buffer (limit * 2 + 10) to compensate for users filtered out
-        // by privacy guards (suspended / non-Active / no DisplayName) in step 4.
+        // by privacy guards (suspended / non-Active / no name fit to show) in step 4.
         var overFetch = Math.Max(limit * 2, limit + 10);
 
         var ranked = sessionMap.Keys
@@ -153,8 +153,10 @@ internal sealed class GetTopContributorsQueryHandler
         // deleted users per Epic 4068), and require a name fit to show (spec section
         // 5.4: no email-derived identifier on a public leaderboard). Since #5160
         // every user has a DisplayName, so the old `DisplayName != null` let
-        // everyone through; #5323: a name that is, or holds, the user's address is
-        // not fit, and PlayerDisplayNames.ForOthers says which (empty = not fit).
+        // everyone through; #5323: a name that is, or holds, the user's address, or
+        // is the part of it before the «@», is not fit: PlayerDisplayNames.ForPublic
+        // says which (empty = not fit). Such a user leaves the leaderboard rather
+        // than standing in it as «Giocatore».
         var candidateIds = ranked.Select(r => r.UserId).ToList();
         var users = await _context.Users
             .AsNoTracking()
@@ -169,7 +171,7 @@ internal sealed class GetTopContributorsQueryHandler
             .Select(u => new
             {
                 u.Id,
-                Name = PlayerDisplayNames.ForOthers(u.DisplayName, u.Email, string.Empty),
+                Name = PlayerDisplayNames.ForPublic(u.DisplayName, u.Email, string.Empty),
                 u.AvatarUrl,
             })
             .Where(u => u.Name.Length > 0)

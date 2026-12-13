@@ -20,7 +20,7 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Queries;
 /// <summary>
 /// Handler for getting a shared game by ID.
 /// Uses HybridCache (see <see cref="DetailCacheL1Expiration"/> / <see cref="DetailCacheL2Expiration"/>) for performance.
-/// Tagged with <c>shared-game:{id}</c> so cross-BC event handlers (toolkit/agent/KB
+/// Tagged with <c>shared-game:{id}</c> so cross-BC event handlers (agent/KB
 /// changes) can invalidate a single detail entry surgically rather than flushing
 /// the whole search namespace. Issue #2371 Phase 2, extended #2373 Phase 4, #603 Wave A.4.
 /// </summary>
@@ -231,7 +231,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         // === A.4 (Issue #603) cross-BC projections ===
         // Capture DbContext sets once so the LINQ tree closes over stable locals.
-        // Soft-delete note: Toolkit / AgentDefinition / VectorDocument do NOT have
+        // Soft-delete note: AgentDefinition / VectorDocument do NOT have
         // IsDeleted columns (mirrors A.3a §6 comment in SearchSharedGamesQueryHandler).
         var ctxGames = _context.SharedGames;
         var ctxAgents = _context.AgentDefinitions;
@@ -316,8 +316,8 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         // Aggregate counts — same projection logic as SearchSharedGamesQueryHandler
         // §6.1 but scoped to a single SharedGame (no per-row sub-query, single aggregation
-        // round-trip). Combined into one EF query so all four counts hit DB in parallel
-        // sub-selects rather than four separate round-trips.
+        // round-trip). Combined into one EF query so the three counts hit DB in parallel
+        // sub-selects rather than three separate round-trips.
         var aggregates = await _context.SharedGames
             .AsNoTracking()
             .Where(g => g.Id == gameId)

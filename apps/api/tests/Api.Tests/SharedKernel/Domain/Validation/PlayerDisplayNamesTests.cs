@@ -34,6 +34,31 @@ public sealed class PlayerDisplayNamesTests
     }
 
     [Theory]
+    [Trait("Issue", "5323")]
+    [InlineData(null, "marta.rossi@example.com", Fallback)]
+    [InlineData("marta.rossi@example.com", "marta.rossi@example.com", Fallback)]
+    [InlineData("marta.rossi", "marta.rossi@example.com", Fallback)]
+    [InlineData(" Marta.Rossi ", "marta.rossi@example.com", Fallback)]
+    [InlineData("marta.rossipromo", "marta.rossi+promo@example.com", Fallback)]
+    [InlineData("Marta Rossi", "marta.rossi@example.com", "Marta Rossi")]
+    [InlineData("marta", "marta.rossi@example.com", "marta")]
+    [InlineData("marta.rossi", null, "marta.rossi")]
+    public void ForPublic_AlsoDropsThePartOfTheAddressBeforeTheAt(string? name, string? email, string shown)
+    {
+        // #5323: an accepted invitation stores the part before the «@» as the name; a public page must not show it.
+        PlayerDisplayNames.ForPublic(name, email, Fallback).Should().Be(shown);
+    }
+
+    [Fact]
+    [Trait("Issue", "5323")]
+    public void ForPublic_DropsTheInvitedNameCutAtFifty()
+    {
+        var localPart = new string('a', 60);
+
+        PlayerDisplayNames.ForPublic(new string('a', 50), $"{localPart}@example.com", Fallback).Should().Be(Fallback);
+    }
+
+    [Theory]
     [InlineData("marta@example.com", Fallback)]
     [InlineData("DJ@Home.TV", Fallback)]
     [InlineData("Marta Rossi", "Marta Rossi")]

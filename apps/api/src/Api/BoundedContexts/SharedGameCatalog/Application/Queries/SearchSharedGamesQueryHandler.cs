@@ -214,10 +214,10 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         // and the post-filter aggregate projection can close over the same locals
         // without duplicate evaluations.
         // ----------------------------------------------------------------------
-        // Soft-delete note (Spec §8 risk): Toolkit, AgentDefinition, and
-        // VectorDocument do NOT carry IsDeleted/DeletedAt columns on their
-        // domain entities — the project-wide soft-delete pattern (and matching
-        // EF Core HasQueryFilter) is not configured for these three types.
+        // Soft-delete note (Spec §8 risk): AgentDefinition and VectorDocument
+        // do NOT carry IsDeleted/DeletedAt columns on their domain entities —
+        // the project-wide soft-delete pattern (and matching EF Core
+        // HasQueryFilter) is not configured for these types.
         // No explicit `.Where(!e.IsDeleted)` guard is therefore added here.
         // If/when soft-delete is introduced (out of scope per spec §10 "no EF
         // migration in A.3a"), the filter blocks below and the projection

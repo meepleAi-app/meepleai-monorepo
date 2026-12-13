@@ -100,9 +100,10 @@ internal sealed class GetGameContributorsQueryHandler
                 .FirstOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            // #5323: an anonymous route. A name that is (or holds) the user's address, or an account that no
-            // longer exists, is shown as the same neutral name the game nights and sessions use.
-            var userName = PlayerDisplayNames.ForOthers(user?.DisplayName, user?.Email, PlayerDisplayNames.Player);
+            // #5323: an anonymous route. A name that is, or holds, the user's address or the part of it before the
+            // «@» (what an accepted invitation stores), or an account that no longer exists, is shown as the
+            // neutral name the game nights and sessions use.
+            var userName = PlayerDisplayNames.ForPublic(user?.DisplayName, user?.Email, PlayerDisplayNames.Player);
 
             // Fetch top 3 badges for this contributor
             var topBadges = await _userBadgeRepository

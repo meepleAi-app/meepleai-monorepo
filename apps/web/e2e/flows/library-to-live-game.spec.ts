@@ -77,6 +77,11 @@ type Scenario = 'catalog' | 'private';
 interface FakeBackendOptions {
   /** The catalog game is in the library of the user (default). Out of it, the library answers 404 for it. */
   readonly inLibrary?: boolean;
+  /**
+   * Other catalog games in the library, added after Catan, so that the library lists them first and Catan's card is
+   * reached by scrolling the list. Never opened: no route of the fake serves their pages.
+   */
+  readonly otherGames?: number;
 }
 
 /**
@@ -122,12 +127,14 @@ class FakeBackend {
   private lastRequestAt = Date.now();
 
   private readonly inLibrary: boolean;
+  private readonly otherGames: number;
 
   constructor(
     private readonly scenario: Scenario,
     options: FakeBackendOptions = {}
   ) {
     this.inLibrary = options.inLibrary ?? true;
+    this.otherGames = options.otherGames ?? 0;
   }
 
   /**
@@ -275,7 +282,10 @@ class FakeBackend {
     if (this.scenario === 'catalog') {
       // ── The library: one catalog game, Catan, or nothing; nothing in its other sources ──
       if (at('GET', '/api/v1/library')) {
-        const items = this.inLibrary ? [this.libraryEntry()] : [];
+        const items = [
+          ...Array.from({ length: this.otherGames }, (_, index) => this.otherLibraryEntry(index)),
+          ...(this.inLibrary ? [this.libraryEntry()] : []),
+        ];
         return json(200, {
           items,
           page: 1,
@@ -456,6 +466,26 @@ class FakeBackend {
       averageRating: null,
       timesPlayed: 0,
       lastPlayed: null,
+    };
+  }
+
+  /** Another catalog game of the library (`otherGames`), added `index + 1` minutes after Catan. */
+  private otherLibraryEntry(index: number) {
+    const n = String(index + 1).padStart(12, '0');
+    return {
+      ...this.libraryEntry(),
+      id: `7c6b5a4d-3e2f-4a1b-8c9d-${n}`,
+      gameId: `8d7c6b5a-4e3f-4b2a-9c8d-${n}`,
+      gameTitle: `Gioco ${index + 1}`,
+      gamePublisher: null,
+      gameYearPublished: null,
+      addedAt: new Date(Date.parse(NOW) + (index + 1) * 60_000).toISOString(),
+      hasKb: false,
+      kbCardCount: 0,
+      kbIndexedCount: 0,
+      ownershipDeclaredAt: null,
+      hasRagAccess: false,
+      agentIsOwned: false,
     };
   }
 
@@ -797,5 +827,40 @@ test.describe('the old addresses lead to the same start (#5315, «Link vecchi»)
     expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
     expect(paths).toEqual([`/library/${GAME_ID}`, `/games/${GAME_ID}`]);
     await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+  });
+});
+
+test.describe('the page of the game opens from its top (#5315)', () => {
+  // Next brings a new page to the top with one write of `scrollTop`; with `html { scroll-behavior: smooth }` and no
+  // `data-scroll-behavior="smooth"` on <html> that write only started an animation, and Next fell back to
+  // `scrollIntoView()` on the first element of the page: the band ended 56 px up, under the sticky top bar. A card at
+  // the top of the list hid it (nothing to scroll back); a card far down the list showed it.
+  test('a card far down the library: the page starts at its top, the band not under the top bar', async ({
+    page,
+    fakeBackend,
+  }) => {
+    const backend = fakeBackend('catalog', { otherGames: 16 });
+    await backend.install(page);
+    await page.goto('/library');
+
+    const card = page.locator('[data-slot="library-grid-card"]', { hasText: 'Catan' });
+    await card.scrollIntoViewIfNeeded();
+    // The case under test: the list is scrolled down to reach the card.
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+    await card.click();
+    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+    // Once the page has made its requests, any scroll it started has ended.
+    expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
+
+    const start = await page.evaluate(() => {
+      const band = document.querySelector('header[aria-label="Catan"]');
+      if (!band) return null;
+      const rect = band.getBoundingClientRect();
+      // What the user sees at the top edge of the band: the band itself, or what covers it.
+      const seen = document.elementFromPoint(rect.left + rect.width / 2, Math.max(rect.top, 0) + 1);
+      return { scrollY: window.scrollY, bandTopSeen: band.contains(seen) };
+    });
+    expect(start).toEqual({ scrollY: 0, bandTopSeen: true });
   });
 });

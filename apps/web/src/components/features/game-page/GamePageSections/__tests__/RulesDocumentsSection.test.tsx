@@ -131,113 +131,78 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
     expect(within(section()).queryByRole('link', { name: 'Carica PDF' })).not.toBeInTheDocument();
   });
 
-  // #5315, decisione del 2026-12-13: l'etichetta di un PDF indicizzato segue le risposte di chi guarda, come la fascia.
-  // Chi ha dichiarato il possesso vede il PDF privato di un altro (lo può scaricare), che le sue risposte non leggono.
-  it('un PDF indicizzato che le tue risposte non leggono non dice «pronto»', () => {
+  // #5315, decisioni del 2026-12-13: l'etichetta segue le risposte di chi guarda, come la fascia, a tre valori
+  // (`viewerAnswers`). Chi ha dichiarato il possesso vede anche il PDF privato di un altro (lo può scaricare), che le sue
+  // risposte non leggeranno mai.
+  const EVERY_STATE = ['Ready', 'Pending', 'Extracting', 'Embedding', 'Failed'] as const;
+
+  function labelsOf(viewerAnswers: PdfDocumentDto['viewerAnswers']): string[] {
     renderSection({
       documents: {
         status: 'ready',
-        data: [
-          pdf({ readByViewerAnswers: true }),
+        data: EVERY_STATE.map((processingState, index) =>
           pdf({
-            id: '77777777-7777-4777-8777-777777777777',
-            fileName: 'Di un altro.pdf',
-            readByViewerAnswers: false,
-          }),
-          pdf({
-            id: '99999999-9999-4999-8999-999999999999',
-            fileName: 'Senza dato.pdf',
-            pageCount: 8,
-          }),
-        ],
+            id: `6666666${index}-6666-4666-8666-666666666666`,
+            fileName: `${processingState}.pdf`,
+            pageCount: null,
+            processingState,
+            viewerAnswers,
+          })
+        ),
       },
     });
-    expect(
-      within(section())
-        .getAllByRole('listitem')
-        .map(item => item.textContent)
-    ).toEqual([
-      'Regolamento (IT).pdf24 pagine · pronto',
-      'Di un altro.pdf24 pagine · non usato per le tue risposte',
-      // A list read before the field existed keeps today's rule.
-      'Senza dato.pdf8 pagine · pronto',
+    return within(section())
+      .getAllByRole('listitem')
+      .map(item => item.textContent ?? '');
+  }
+
+  // Una rielaborazione in coda rimette il PDF in `Pending`, una fallita lo lascia `Failed`, e intanto il suo indice di
+  // prima resta cercabile: le risposte lo leggono, la fascia dice «Regole pronte», e l'elenco non dice altro.
+  it('un PDF che le tue risposte leggono è «pronto» in ogni stato di elaborazione', () => {
+    expect(labelsOf('Read')).toEqual([
+      'Ready.pdfpronto',
+      'Pending.pdfpronto',
+      'Extracting.pdfpronto',
+      'Embedding.pdfpronto',
+      'Failed.pdfpronto',
     ]);
   });
 
-  it('gli stati che non sono «pronto» restano come sono, anche se le tue risposte non leggono il PDF', () => {
-    renderSection({
-      documents: {
-        status: 'ready',
-        data: [
-          pdf({ processingState: 'Embedding', readByViewerAnswers: false }),
-          pdf({
-            id: '88888888-8888-4888-8888-888888888888',
-            fileName: 'Errata.pdf',
-            pageCount: 2,
-            processingState: 'Failed',
-            readByViewerAnswers: false,
-          }),
-          pdf({
-            id: '99999999-9999-4999-8999-999999999999',
-            fileName: 'In coda.pdf',
-            pageCount: 6,
-            processingState: 'Pending',
-            readByViewerAnswers: false,
-          }),
-        ],
-      },
-    });
-    expect(
-      within(section())
-        .getAllByRole('listitem')
-        .map(item => item.textContent)
-    ).toEqual([
-      'Regolamento (IT).pdf24 pagine · in lavorazione',
-      'Errata.pdf2 pagine · non riuscito',
-      'In coda.pdf6 pagine · in lavorazione',
+  // Le risposte lo leggeranno appena l'elaborazione o l'indicizzazione arriva in fondo: l'etichetta è quella dello stato,
+  // e mai «pronto». Un PDF `Ready` senza un indice cercabile non blocca le domande né è fallito (`DocumentReadiness`): è
+  // «in attesa» del suo indice.
+  it('un PDF che le tue risposte leggeranno dice lo stato di elaborazione, e mai «pronto»', () => {
+    expect(labelsOf('NotYet')).toEqual([
+      'Ready.pdfin attesa',
+      'Pending.pdfin lavorazione',
+      'Extracting.pdfin lavorazione',
+      'Embedding.pdfin lavorazione',
+      'Failed.pdfnon riuscito',
     ]);
   });
 
-  // #5315, revisione di F2: il dato vale nei due versi. Una rielaborazione in coda rimette il PDF in `Pending`, una
-  // fallita lo lascia `Failed`, e intanto il suo indice di prima resta cercabile: le risposte lo leggono, la fascia dice
-  // «Regole pronte», e l'elenco non può dire «in lavorazione» o «non riuscito».
-  it('un PDF che le tue risposte leggono è «pronto» mentre si rielabora e dopo una rielaborazione non riuscita', () => {
-    renderSection({
-      documents: {
-        status: 'ready',
-        data: [
-          pdf({ processingState: 'Pending', readByViewerAnswers: true }),
-          pdf({
-            id: '77777777-7777-4777-8777-777777777777',
-            fileName: 'In rielaborazione.pdf',
-            pageCount: 6,
-            processingState: 'Extracting',
-            readByViewerAnswers: true,
-          }),
-          pdf({
-            id: '88888888-8888-4888-8888-888888888888',
-            fileName: 'Errata.pdf',
-            pageCount: 2,
-            processingState: 'Failed',
-            readByViewerAnswers: true,
-          }),
-        ],
-      },
-    });
-    expect(
-      within(section())
-        .getAllByRole('listitem')
-        .map(item => item.textContent)
-    ).toEqual([
-      'Regolamento (IT).pdf24 pagine · pronto',
-      'In rielaborazione.pdf6 pagine · pronto',
-      'Errata.pdf2 pagine · pronto',
+  // Nessuna elaborazione lo farà leggere: il PDF privato di un altro, uno tolto dalle risposte, un gioco su cui non puoi
+  // fare domande senza dichiarare il possesso. Lo stato di elaborazione non cambia niente, e l'etichetta non lo segue.
+  it('un PDF che le tue risposte non leggeranno mai dice «non usato per le tue risposte» in ogni stato', () => {
+    expect(labelsOf('Never')).toEqual(
+      EVERY_STATE.map(state => `${state}.pdfnon usato per le tue risposte`)
+    );
+  });
+
+  // Una risposta senza il dato (un'altra rotta, o il backend di prima): l'etichetta dello stato di elaborazione.
+  it('senza il dato resta l’etichetta dello stato di elaborazione', () => {
+    expect(labelsOf(undefined)).toEqual([
+      'Ready.pdfpronto',
+      'Pending.pdfin lavorazione',
+      'Extracting.pdfin lavorazione',
+      'Embedding.pdfin lavorazione',
+      'Failed.pdfnon riuscito',
     ]);
   });
 
   it('con l’elenco pieno «Carica PDF» c’è quando la fascia dice «Regole da caricare»', () => {
     renderSection({
-      documents: { status: 'ready', data: [pdf({ readByViewerAnswers: false })] },
+      documents: { status: 'ready', data: [pdf({ viewerAnswers: 'Never' })] },
       rulesStatus: 'missing',
     });
     expect(within(section()).getByRole('link', { name: 'Carica PDF' })).toHaveAttribute(

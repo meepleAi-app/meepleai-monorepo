@@ -6,13 +6,18 @@
  * un gioco privato risponde solo al proprietario), ciascuno con le pagine e lo stato.
  *
  * L'elenco è ciò che l'utente può scaricare, più largo di ciò che le sue risposte leggono: chi ha dichiarato il possesso
- * vede anche i PDF privati degli altri, l'admin tutti. Per questo (decisione dell'utente del 2026-12-13) lo stato di un
- * PDF segue le risposte di chi guarda, come la fascia, nei due versi. Se lo leggono (`readByViewerAnswers` vero) è
- * «pronto» qualunque sia lo stato di elaborazione: una rielaborazione in coda o fallita lascia cercabile l'indice di
- * prima. Se non lo leggono (falso), un PDF pronto è «non usato per le tue risposte»; gli altri stati restano, e qui il
- * dato ha un limite: dice cosa fanno le risposte adesso, non cosa faranno. Il PDF privato di un altro in lavorazione dice
- * «in lavorazione», come uno proprio che le risposte leggeranno a lavorazione finita. Senza il dato (una risposta di
- * prima) resta lo stato di elaborazione.
+ * vede anche i PDF privati degli altri, l'admin tutti. Per questo (decisioni dell'utente del 2026-12-13) lo stato di un
+ * PDF segue le risposte di chi guarda, come la fascia, con i tre valori di `viewerAnswers`:
+ *
+ * - `Read`, le leggono adesso: «pronto», qualunque sia lo stato di elaborazione (una rielaborazione in coda o fallita
+ *   lascia cercabile l'indice di prima).
+ * - `NotYet`, le leggeranno quando l'elaborazione o l'indicizzazione arriva in fondo: l'etichetta dello stato di
+ *   elaborazione, mai «pronto». Un PDF `Ready` senza un indice cercabile non blocca le domande e non è fallito
+ *   (`DocumentReadiness`): è «in attesa» del suo indice.
+ * - `Never`, nessuna elaborazione lo farà leggere (di un altro, tolto dalle risposte, un gioco su cui non puoi fare
+ *   domande senza dichiarare il possesso): «non usato per le tue risposte», in ogni stato di elaborazione.
+ *
+ * Senza il dato (un'altra rotta, o il backend di prima) resta l'etichetta dello stato di elaborazione.
  *
  * - Gioco del catalogo: «Gestisci ›» e il caricamento stanno sulla pagina dei documenti (`/library/[id]/kb`). «Carica PDF»
  *   compare quando l'elenco è vuoto o la fascia dice «Regole da caricare»: un elenco di PDF che le risposte non leggono
@@ -78,17 +83,28 @@ const STATUS_LABEL: Record<KbDisplayStatus, string> = {
   none: 'in attesa',
 };
 
-/** Un PDF pronto che le risposte di chi guarda non leggono: di un altro, tolto dalle risposte, con l'indice vuoto. */
-const NOT_READ_BY_YOUR_ANSWERS = 'non usato per le tue risposte';
+/** Un PDF che le risposte di chi guarda non leggeranno mai, così come stanno le cose (`viewerAnswers` `Never`). */
+const NEVER_READ_BY_YOUR_ANSWERS = 'non usato per le tue risposte';
 
 function statusLabel(doc: PdfDocumentDto): string {
-  // Read by the viewer's answers: ready, whatever the processing state. A queued reindex puts the PDF back to `Pending`
-  // and a failed one leaves it `Failed`, while its previous index stays searchable and the band says the rules are ready.
-  if (doc.readByViewerAnswers === true) return STATUS_LABEL.indexed;
   const status = mapProcessingStateToDisplayStatus(doc.processingState);
-  return status === 'indexed' && doc.readByViewerAnswers === false
-    ? NOT_READ_BY_YOUR_ANSWERS
-    : STATUS_LABEL[status];
+  switch (doc.viewerAnswers) {
+    // Read by the viewer's answers: ready, whatever the processing state. A queued reindex puts the PDF back to `Pending`
+    // and a failed one leaves it `Failed`, while its previous index stays searchable and the band says the rules are
+    // ready.
+    case 'Read':
+      return STATUS_LABEL.indexed;
+    // No processing makes the answers read it: the processing state says nothing the viewer can wait for.
+    case 'Never':
+      return NEVER_READ_BY_YOUR_ANSWERS;
+    // Read once the processing or the indexing gets there: its state, never «pronto». A `Ready` PDF without a searchable
+    // index is waiting for it.
+    case 'NotYet':
+      return status === 'indexed' ? STATUS_LABEL.none : STATUS_LABEL[status];
+    // Not known (another route, or the backend before #5315): the processing state.
+    default:
+      return STATUS_LABEL[status];
+  }
 }
 
 function DocumentList({ documents }: { readonly documents: readonly PdfDocumentDto[] }) {

@@ -710,7 +710,7 @@ describe('GamePage — dati nelle sezioni', () => {
         processedAt: '2026-12-01T10:05:00Z',
         pageCount: 12,
         processingState: 'Ready',
-        readByViewerAnswers: false,
+        viewerAnswers: 'Never',
       },
     ]);
     renderPage();
@@ -738,7 +738,7 @@ describe('GamePage — dati nelle sezioni', () => {
         processedAt: '2026-12-01T10:05:00Z',
         pageCount: 24,
         processingState: 'Ready',
-        readByViewerAnswers: true,
+        viewerAnswers: 'Read',
       },
     ]);
     renderPage();

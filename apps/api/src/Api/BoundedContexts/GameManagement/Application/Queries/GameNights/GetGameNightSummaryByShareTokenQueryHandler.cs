@@ -15,7 +15,8 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// #5323: anyone holding the token reads the names, so the seat names go through
 /// <see cref="GameNightSummaryPublicSeats"/>: one that is, or holds, the linked user's address or is the part of it
 /// before the «@» (what an accepted invitation stores as the name) leaves the winner without a name and shows the
-/// leaderboard row as «Giocatore». Ranks and the count of winners stay true, and the MVP is never a neutral name.
+/// leaderboard row as «Giocatore». Ranks and the count of winners stay true. The MVP is never a neutral name, and
+/// never someone with fewer wins than a hidden winner: <see cref="GameNightSummaryWinnerResolver.PublicMvp"/>.
 /// </para>
 /// </summary>
 internal sealed class GetGameNightSummaryByShareTokenQueryHandler
@@ -39,14 +40,21 @@ internal sealed class GetGameNightSummaryByShareTokenQueryHandler
         var gameNight = await _repository.GetByShareTokenAsync(query.ShareToken, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("SharedGameNight", query.ShareToken);
 
-        var winnerName = await GameNightSummaryWinnerResolver
-            .BuildForPublicAsync(_db, gameNight, cancellationToken).ConfigureAwait(false);
+        var seats = await GameNightSummaryPublicSeats
+            .ReadAsync(_db, gameNight.Sessions.Select(s => s.SessionId).ToList(), cancellationToken)
+            .ConfigureAwait(false);
         var eventCounts = await GameNightSummaryEventCounts
             .BuildAsync(_db, gameNight.Id, cancellationToken).ConfigureAwait(false);
-        var leaderboard = await GameNightSummaryLeaderboard
-            .BuildForPublicAsync(_db, gameNight, cancellationToken).ConfigureAwait(false);
 
-        return GameNightSummaryMapper.Map(
-            gameNight, winnerName, eventCounts, leaderboard, isViewerOrganizer: false);
+        var summary = GameNightSummaryMapper.Map(
+            gameNight,
+            GameNightSummaryWinnerResolver.ForPublic(seats),
+            eventCounts,
+            GameNightSummaryLeaderboard.ForPublic(seats),
+            isViewerOrganizer: false);
+
+        // The mapper counts the MVP on the names it is given, and here a hidden winner has none: its wins would go
+        // uncounted and the next winner would take its place.
+        return summary with { Mvp = GameNightSummaryWinnerResolver.PublicMvp(gameNight, seats) };
     }
 }

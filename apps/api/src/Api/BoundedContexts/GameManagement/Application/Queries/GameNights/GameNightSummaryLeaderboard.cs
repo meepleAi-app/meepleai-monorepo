@@ -37,13 +37,10 @@ internal static class GameNightSummaryLeaderboard
     /// (<see cref="GameNightSummaryPublicSeats"/>) is shown as <see cref="PlayerDisplayNames.Player"/>. The row and
     /// its rank stay.
     /// </summary>
-    public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<GameNightRecapPlayerDto>>> BuildForPublicAsync(
-        MeepleAiDbContext db, GameNightEvent night, CancellationToken cancellationToken)
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<GameNightRecapPlayerDto>> ForPublic(
+        IReadOnlyList<GameNightSummaryPublicSeats.Seat> seats)
     {
-        var sessionIds = night.Sessions.Select(s => s.SessionId).ToList();
-        var seats = await GameNightSummaryPublicSeats
-            .ReadAsync(db, sessionIds, cancellationToken)
-            .ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(seats);
 
         return TopPerSession(seats
             .Select(s => new RankedSeat(s.SessionId, s.PublicName(PlayerDisplayNames.Player), s.FinalRank))

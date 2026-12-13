@@ -57,15 +57,24 @@ internal class GetPlayRecordByShareTokenQueryHandler : IQueryHandler<GetPlayReco
         return dto with
         {
             Players = dto.Players
-                .Select(p => p with
-                {
-                    DisplayName = PlayerDisplayNames.ForPublic(
-                        p.DisplayName,
-                        p.UserId is { } userId ? linkedEmails.GetValueOrDefault(userId) : null,
-                        PlayerDisplayNames.Player),
-                })
+                .Select(p => p with { DisplayName = PublicName(p, linkedEmails) })
                 .ToList(),
         };
+    }
+
+    /// <summary>
+    /// The player's name as an anonymous visitor may see it. A linked id without a users row (a read racing the
+    /// deletion of the user, since <c>record_players.UserId</c> is ON DELETE SET NULL) has nothing to compare with, so
+    /// it stays neutral, as on the live session's public lobby.
+    /// </summary>
+    private static string PublicName(SessionPlayerDto player, IReadOnlyDictionary<Guid, string> linkedEmails)
+    {
+        if (player.UserId is not { } userId)
+            return PlayerDisplayNames.ForPublic(player.DisplayName, email: null, PlayerDisplayNames.Player);
+
+        return linkedEmails.TryGetValue(userId, out var email)
+            ? PlayerDisplayNames.ForPublic(player.DisplayName, email, PlayerDisplayNames.Player)
+            : PlayerDisplayNames.Player;
     }
 
     /// <summary>The addresses of the users the players are linked to, by user id, in one query.</summary>

@@ -55,11 +55,21 @@ internal static class PlayerDisplayNames
     /// A seat name is compared without the « (2)», « (3)»… that <c>RosterDisplayNames.Unique</c> adds to a name
     /// already taken at the table: two invited users with the same part before the «@» on different domains sit as
     /// «marta.rossi» and «marta.rossi (2)», and the second is the address without its domain as much as the first.
+    /// To make room for that suffix the table cuts the name (<see cref="PlayerNameLimit"/>): a seat name that fills
+    /// the limit and is the start of the part before the «@» is that part, cut.
+    /// </para>
+    /// <para>
+    /// An address anywhere in the name goes too, the account's or not: <c>Luca (luca@example.com)</c>. A guest has no
+    /// account to compare with, and the host types the guest's name; <see cref="ForOthers"/> judges only the shape of
+    /// the whole name, and among the players of a night that stays the rule.
     /// </para>
     /// </remarks>
     public static string ForPublic(string? displayName, string? email, string fallback)
     {
         var name = ForOthers(displayName, email, fallback);
+        if (HoldsAnAddress(name))
+            return fallback;
+
         var address = email?.Trim();
         var at = address?.IndexOf('@', StringComparison.Ordinal) ?? -1;
         if (at <= 0)
@@ -73,14 +83,49 @@ internal static class PlayerDisplayNames
             asInvited = asInvited[..InvitedNameLimit];
 
         var seated = WithoutSeatSuffix(name);
-        return string.Equals(seated, localPart, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(seated, asInvited, StringComparison.OrdinalIgnoreCase)
-                ? fallback
-                : name;
+        return IsTheLocalPart(name, seated, localPart) || IsTheLocalPart(name, seated, asInvited) ? fallback : name;
     }
 
     /// <summary>Where <c>AcceptInvitationCommandHandler</c> cuts the name it derives from the address.</summary>
     private const int InvitedNameLimit = 50;
+
+    /// <summary>
+    /// <paramref name="seated"/> (<paramref name="name"/> without its seat suffix) is <paramref name="localPart"/>, or
+    /// its start when <paramref name="name"/> fills the limit of a seat: one less when the cut dropped half a character.
+    /// </summary>
+    private static bool IsTheLocalPart(string name, string seated, string localPart) =>
+        string.Equals(seated, localPart, StringComparison.OrdinalIgnoreCase)
+        || (name.Length >= PlayerNameLimit.MaxLength - 1
+            && localPart.Length > seated.Length
+            && localPart.StartsWith(seated, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// An «@» with something before it and, after it, a dot that is not its first character, before the next space,
+    /// bracket or separator: an address, alone or inside a longer name.
+    /// </summary>
+    private static bool HoldsAnAddress(string name)
+    {
+        for (var at = name.IndexOf('@', StringComparison.Ordinal); at >= 0;
+             at = name.IndexOf('@', at + 1))
+        {
+            if (at == 0 || IsOutsideAnAddress(name[at - 1]))
+                continue;
+
+            var end = at + 1;
+            while (end < name.Length && !IsOutsideAnAddress(name[end]))
+                end++;
+
+            if (name.AsSpan(at + 1, end - at - 1).IndexOf('.') > 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsOutsideAnAddress(char c) =>
+        char.IsWhiteSpace(c)
+        || c is '(' or ')' or '[' or ']' or '{' or '}' or '<' or '>' or ',' or ';' or ':' or '"' or '\''
+            or '«' or '»' or '/' or '\\' or '|';
 
     /// <summary><paramref name="name"/> without a trailing « (n)», n made of digits only; as it is otherwise.</summary>
     private static string WithoutSeatSuffix(string name)

@@ -268,15 +268,17 @@ public sealed class GetShareableSessionQueryHandler : IRequestHandler<GetShareab
 
         // #5323: this route is anonymous. A seat name is a snapshot written through ForOthers, so it can still be the
         // part of the address before the «@» that an accepted invitation stores as the name, and a typed one can be
-        // the address itself: judge it with ForPublic against the linked user's address. A guest, or a linked user
-        // whose row is gone, has none and is judged by shape. Nobody leaves the list: ranks and scores stay true.
+        // the address itself: judge it with ForPublic against the linked user's address. A guest has none and is
+        // judged by shape. A linked seat always has a users row (the foreign key is Restrict); one without would have
+        // nothing to compare with and stays neutral. Nobody leaves the list: ranks and scores stay true.
         var linkedEmails = await ReadLinkedEmailsAsync(session.Participants, cancellationToken).ConfigureAwait(false);
 
         var participants = participantScores.Select((ps, index) => new ShareableParticipantDto(
-            DisplayName: PlayerDisplayNames.ForPublic(
-                ps.Participant.DisplayName,
-                ps.Participant.UserId is { } userId ? linkedEmails.GetValueOrDefault(userId) : null,
-                PlayerDisplayNames.Player),
+            DisplayName: ps.Participant.UserId is not { } userId
+                ? PlayerDisplayNames.ForPublic(ps.Participant.DisplayName, email: null, PlayerDisplayNames.Player)
+                : linkedEmails.TryGetValue(userId, out var email)
+                    ? PlayerDisplayNames.ForPublic(ps.Participant.DisplayName, email, PlayerDisplayNames.Player)
+                    : PlayerDisplayNames.Player,
             FinalRank: ps.Participant.FinalRank ?? (index + 1),
             TotalScore: ps.TotalScore,
             IsWinner: ps.Participant.Id == winnerId && ps.TotalScore > 0

@@ -95,9 +95,11 @@ public sealed class GetPublicLiveSessionByCodeQueryHandlerTests : IDisposable
     }
 
     [Fact]
-    public async Task Handle_LinkedSeatWhoseUserIsGone_ShowsTheNeutralName()
+    public async Task Handle_LinkedSeatWithoutAUsersRow_ShowsTheNeutralName()
     {
-        // No users row for this id: nothing to compare the seat with, so the lobby stays neutral (#5323).
+        // No users row for this id: nothing to compare the seat with, so the lobby stays neutral (#5323). On Postgres
+        // only a read racing the deletion of the user sees this: session_players.UserId is ON DELETE SET NULL, and a
+        // deleted user's seat comes back as a guest's, judged by shape. The in-memory database has no foreign key.
         var session = SessionWith((Guid.NewGuid(), "paolo.neri"));
 
         var result = await Sut().Handle(

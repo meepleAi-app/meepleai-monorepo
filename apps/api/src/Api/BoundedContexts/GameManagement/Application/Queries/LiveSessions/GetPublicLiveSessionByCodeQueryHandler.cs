@@ -63,8 +63,9 @@ internal sealed class GetPublicLiveSessionByCodeQueryHandler
     }
 
     /// <summary>
-    /// The seat name as an anonymous visitor may see it. A guest has no address and is judged by shape; a linked
-    /// seat whose users row is gone has nothing to compare with, so it stays neutral.
+    /// The seat name as an anonymous visitor may see it. A guest has no address and is judged by shape, and so is the
+    /// seat of a deleted user: <c>session_players.UserId</c> is ON DELETE SET NULL. A linked id without a users row
+    /// (a read racing the deletion) has nothing to compare with, so it stays neutral.
     /// </summary>
     private static string PublicName(LiveSessionPlayer seat, IReadOnlyDictionary<Guid, string> linkedEmails)
     {

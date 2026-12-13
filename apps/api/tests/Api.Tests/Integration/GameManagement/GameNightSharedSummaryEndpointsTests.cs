@@ -108,6 +108,43 @@ public sealed class GameNightSharedSummaryEndpointsTests
     }
 
     [Fact]
+    public async Task SharedSummary_names_no_mvp_rather_than_the_runner_up_when_the_one_with_most_wins_is_hidden()
+    {
+        string shareToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var paolo = AddUser(db, PaoloAddress, "paolo.neri");
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var gameId = AddGame(db, anna);
+
+            // «paolo.neri» (the part before the @) wins two games, «Anna» one; a guest the host named with an
+            // address inside a longer name sits third in the first game.
+            var first = AddTrackingSession(db, gameId, anna, "GNM001",
+                (paolo, "paolo.neri", 1), (anna, "Anna", 2), (null, $"Ospite ({GuestAddress})", 3));
+            var second = AddTrackingSession(db, gameId, anna, "GNM002", (anna, "Anna", 1), (paolo, "paolo.neri", 2));
+            var third = AddTrackingSession(db, gameId, anna, "GNM003", (paolo, "paolo.neri", 1), (anna, "Anna", 2));
+            (_, shareToken) = AddSharedNight(db, anna, gameId, first, second, third);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{shareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        ShouldNotExposeTheAddress(body, PaoloAddress);
+        ShouldNotExposeTheAddress(body, GuestAddress);
+
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.GetProperty("kpis").GetProperty("winnersCount").GetInt32().Should().Be(3);
+        json.RootElement.GetProperty("mvp").ValueKind.Should().Be(
+            JsonValueKind.Null,
+            "the most wins are «paolo.neri»'s, who has no public name: «Anna, 1 win» would crown the runner-up");
+        var firstGame = json.RootElement.GetProperty("games").EnumerateArray().First();
+        TopPlayers(firstGame).Should().Equal(("Giocatore", 1), ("Anna", 2), ("Giocatore", 3));
+    }
+
+    [Fact]
     public async Task ParticipantSummary_keeps_the_seat_names_as_the_players_of_the_night_know_them()
     {
         Guid organizerId;
@@ -165,22 +202,7 @@ public sealed class GameNightSharedSummaryEndpointsTests
         var otherPaolo = AddUser(db, OtherPaoloAddress, "paolo.neri");
         var anna = AddUser(db, AnnaAddress, "Anna");
 
-        var gameId = Guid.NewGuid();
-        db.SharedGames.Add(new SharedGameEntity
-        {
-            Id = gameId,
-            Title = "Brass",
-            YearPublished = 2018,
-            MinPlayers = 2,
-            MaxPlayers = 4,
-            PlayingTimeMinutes = 120,
-            MinAge = 14,
-            ImageUrl = string.Empty,
-            ThumbnailUrl = string.Empty,
-            Description = string.Empty,
-            CreatedBy = anna,
-            CreatedAt = DateTime.UtcNow,
-        });
+        var gameId = AddGame(db, anna);
 
         var (session1, winner1) = AddTrackingSession(db, gameId, anna, "GNS001",
             (paolo, "paolo.neri", 1), (luca, $"Luca ({LucaAddress})", 2), (anna, "Anna", 3));
@@ -189,12 +211,24 @@ public sealed class GameNightSharedSummaryEndpointsTests
         var (session3, winner3) = AddTrackingSession(db, gameId, anna, "GNS003",
             (anna, "Anna", 1), (otherPaolo, "paolo.neri (2)", 2));
 
+        var (eventId, shareToken) = AddSharedNight(
+            db, organizerId ?? anna, gameId, (session1, winner1), (session2, winner2), (session3, winner3));
+
+        await db.SaveChangesAsync(Ct);
+        return new SeededNight(
+            eventId, shareToken, new[] { session1, session2, session3 }, new[] { winner1, winner2, winner3 });
+    }
+
+    /// <summary>A completed, shared night of <paramref name="games"/>, in this order; returns its id and token.</summary>
+    private static (Guid Id, string ShareToken) AddSharedNight(
+        MeepleAiDbContext db, Guid organizerId, Guid gameId, params (Guid SessionId, Guid WinnerId)[] games)
+    {
         var eventId = Guid.NewGuid();
         var shareToken = $"share{Guid.NewGuid():N}";
         var night = new GameNightEventEntity
         {
             Id = eventId,
-            OrganizerId = organizerId ?? anna,
+            OrganizerId = organizerId,
             Title = "Serata condivisa",
             ScheduledAt = DateTimeOffset.UtcNow.AddDays(-1),
             GameIdsJson = JsonSerializer.Serialize(new List<Guid> { gameId }),
@@ -205,7 +239,7 @@ public sealed class GameNightSharedSummaryEndpointsTests
             UpdatedAt = DateTimeOffset.UtcNow,
         };
         var order = 0;
-        foreach (var (sessionId, winnerId) in new[] { (session1, winner1), (session2, winner2), (session3, winner3) })
+        foreach (var (sessionId, winnerId) in games)
         {
             order++;
             night.Sessions.Add(new GameNightSessionEntity
@@ -223,10 +257,28 @@ public sealed class GameNightSharedSummaryEndpointsTests
             });
         }
         db.GameNightEvents.Add(night);
+        return (eventId, shareToken);
+    }
 
-        await db.SaveChangesAsync(Ct);
-        return new SeededNight(
-            eventId, shareToken, new[] { session1, session2, session3 }, new[] { winner1, winner2, winner3 });
+    private static Guid AddGame(MeepleAiDbContext db, Guid createdBy)
+    {
+        var gameId = Guid.NewGuid();
+        db.SharedGames.Add(new SharedGameEntity
+        {
+            Id = gameId,
+            Title = "Brass",
+            YearPublished = 2018,
+            MinPlayers = 2,
+            MaxPlayers = 4,
+            PlayingTimeMinutes = 120,
+            MinAge = 14,
+            ImageUrl = string.Empty,
+            ThumbnailUrl = string.Empty,
+            Description = string.Empty,
+            CreatedBy = createdBy,
+            CreatedAt = DateTime.UtcNow,
+        });
+        return gameId;
     }
 
     private static Guid AddUser(MeepleAiDbContext db, string email, string displayName)

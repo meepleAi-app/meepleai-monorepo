@@ -80,6 +80,70 @@ describe('LibraryGameHeader — #5315', () => {
     expect(document.title).toBe('Game failed to load — MeepleAI');
   });
 
+  // `/agent` decides from libraryGameRoute too, and shows the same failed read.
+  it('the chat of the game: a catalog answer the library could not confirm is a failed read there too', () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('agent');
+    mockUseLibraryGameDetail.mockReturnValue({
+      data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Game failed to load — MeepleAI');
+  });
+
+  // The documents (`/kb`) and the scoresheet (`/toolkit/[sessionId]`) do not follow libraryGameRoute: they show the
+  // game from the same answer, so the title names it, as before #5315.
+  it.each(['kb', 'toolkit'])(
+    'the page /%s shows the game from a catalog answer the library could not confirm: the title names it',
+    segment => {
+      (useSelectedLayoutSegment as Mock).mockReturnValue(segment);
+      mockUseLibraryGameDetail.mockReturnValue({
+        data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
+        isLoading: false,
+        isError: false,
+      });
+
+      renderWithIntl(<LibraryGameHeader />);
+
+      expect(document.title).toBe('Catan · MeepleAI');
+    }
+  );
+
+  // React Query keeps the last answer when a rereading fails: the page still shows the game, and so does the title.
+  it('under the other pages a rereading that failed keeps the title of the game shown', () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    mockUseLibraryGameDetail.mockReturnValue({
+      data: { libraryEntryId: 'entry-1', gameTitle: 'Catan', source: 'library' },
+      isLoading: false,
+      isError: true,
+    });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Catan · MeepleAI');
+  });
+
+  it('under the other pages the first read in progress says the game is loading', () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    mockUseLibraryGameDetail.mockReturnValue({ data: undefined, isLoading: true, isError: false });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Loading game — MeepleAI');
+  });
+
+  it('under the other pages a failed read with no answer still says the game did not load', () => {
+    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    mockUseLibraryGameDetail.mockReturnValue({ data: undefined, isLoading: false, isError: true });
+
+    renderWithIntl(<LibraryGameHeader />);
+
+    expect(document.title).toBe('Game failed to load — MeepleAI');
+  });
+
   it('the other pages under the game keep the title of the game', () => {
     (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });

@@ -496,7 +496,8 @@ describe('GamePage — «Chiedi alle regole»', () => {
   });
 
   // `kbCardCount` counts the PDFs the answers read: 0 also when a manual is there but is still being read, is out of
-  // the answers, or is someone else's. The toast does not say there is no manual; the page below says the state.
+  // the answers, or is someone else's. The toast does not say there is no manual, and points nowhere: it shows at the
+  // bottom of the screen (Sonner's default), the state of the rules is in the band at the top of the page.
   it('regole bloccate e nessun manuale per le risposte: non afferma che il manuale manchi', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockRejectedValueOnce(locked()).mockResolvedValue(MISSING);
@@ -510,7 +511,7 @@ describe('GamePage — «Chiedi alle regole»', () => {
 
     await waitFor(() =>
       expect(m.toastSuccess).toHaveBeenCalledWith(
-        "Possesso dichiarato. Per Wingspan l'assistente non può ancora consultare un manuale: lo stato delle regole è qui sotto."
+        "Possesso dichiarato. Per Wingspan l'assistente non può ancora consultare un manuale."
       )
     );
   });

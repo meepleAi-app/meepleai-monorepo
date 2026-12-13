@@ -42,20 +42,25 @@ export function LibraryGameHeader() {
   // #5315: the chat of the game (`/agent`) is a page of its own, and says so in its title (WCAG 2.4.2).
   const segment = useSelectedLayoutSegment();
 
-  const { data: gameDetail, isError } = useLibraryGameDetail(gameId);
+  const { data: gameDetail, isLoading, isError } = useLibraryGameDetail(gameId);
 
-  // State resolution for browser document.title (a11y + SEO). #5315: from the rule the page follows
-  // (`libraryGameRoute`), so that the title says what the page says: a catalog answer the library could not confirm is
-  // a failed read there, not the game. `isFresh`: the layout only names, it never sends the user anywhere, so an answer
-  // from the cache is decided as the page will decide it once read again.
-  const route = libraryGameRoute(gameId, { data: gameDetail, isError, isFresh: true });
+  // State resolution for browser document.title (a11y + SEO), so that the title says what the page says. #5315: the
+  // game page and its chat (`/agent`) follow `libraryGameRoute`, where a catalog answer the library could not confirm
+  // is a failed read, not the game. `isFresh`: the layout only names, it never sends the user anywhere, so an answer
+  // from the cache is decided as the page will decide it once read again. The other pages under the game (the
+  // documents, the scoresheet) show the game from any answer: their title names it, and says «did not load» only when
+  // there is no answer at all.
+  const followsRoute = segment === null || segment === 'agent';
+  const route = followsRoute
+    ? libraryGameRoute(gameId, { data: gameDetail, isError, isFresh: true })
+    : null;
   let documentTitle: string;
-  if (route.kind === 'loading') {
+  if (route ? route.kind === 'loading' : isLoading) {
     documentTitle = t('pages.library.gameDetail.documentTitle.loading');
-  } else if (route.kind === 'error') {
+  } else if (route ? route.kind === 'error' : isError && !gameDetail?.gameTitle) {
     // #5315: a read that failed is not «not found» — the page says the game did not load.
     documentTitle = t('pages.library.gameDetail.documentTitle.error');
-  } else if (route.kind !== 'not-found' && gameDetail?.gameTitle) {
+  } else if (route?.kind !== 'not-found' && gameDetail?.gameTitle) {
     documentTitle = t(
       segment === 'agent'
         ? 'pages.library.gameDetail.documentTitle.chatFormat'

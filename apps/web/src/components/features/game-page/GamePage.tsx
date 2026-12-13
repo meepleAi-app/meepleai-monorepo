@@ -207,13 +207,14 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
 
   // #4155: the words of /games/[id] after a declaration, except one. `kbCardCount` counts the manuals the answers
   // read, so a 0 is also a manual still being read, taken out of the answers, or someone else's: the toast does not
-  // say that no manual was uploaded, and leaves the state to the band and the documents below. The rules status is
+  // say that no manual was uploaded, and leaves the state to the band and the documents. It points nowhere: it shows
+  // at the bottom of the screen (Sonner's default position), the band is at the top of the page. The rules status is
   // read again (the 404 becomes the state of the game's rules), and so are the library detail, which carries
   // hasRagAccess, and the documents, which the ownership lets the user open.
   const handleOwnershipDeclared = (result: OwnershipResult) => {
     toast.success(
       result.kbCardCount === 0
-        ? `Possesso dichiarato. Per ${model.title} l'assistente non può ancora consultare un manuale: lo stato delle regole è qui sotto.`
+        ? `Possesso dichiarato. Per ${model.title} l'assistente non può ancora consultare un manuale.`
         : `Possesso dichiarato: l'assistente può consultare il manuale di ${model.title}.`
     );
     rules.refetch();

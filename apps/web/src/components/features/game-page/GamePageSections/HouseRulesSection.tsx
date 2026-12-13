@@ -12,7 +12,9 @@
  * Elimina, che dicono di quale regola sono (`aria-describedby`); vuota, la frase in grigio di ogni sezione vuota. Il
  * modulo della regola nuova è una scheda sopra l'elenco; Aggiungi e Annulla riportano il fuoco su «Aggiungi ›».
  *
- * Un gioco senza memoria risponde 404: è un elenco vuoto, come su `/games/[id]`, non un guasto.
+ * Un gioco senza memoria risponde 404: `useGameMemory` lo dà come `null`, un elenco vuoto, non un guasto. Così la prima
+ * regola, che crea la memoria, la fa rileggere senza riportare la sezione allo stato di lettura: l'elenco resta montato
+ * e il fuoco resta su «Aggiungi ›».
  */
 
 import { useId, type JSX } from 'react';
@@ -24,7 +26,6 @@ import { ConfirmModal } from '@/components/ui/dialogs/confirm-modal';
 import { Button } from '@/components/ui/primitives/button';
 import { Textarea } from '@/components/ui/primitives/textarea';
 import type { HouseRuleDto } from '@/lib/api/clients/agentMemoryClient';
-import { isNotFoundError } from '@/lib/api/core/errors';
 import {
   useAddHouseRule,
   useGameMemory,
@@ -81,9 +82,7 @@ export function HouseRulesSection({ gameId }: HouseRulesSectionProps): JSX.Eleme
   const updateHouseRule = useUpdateHouseRule(gameId);
   const removeHouseRule = useRemoveHouseRule(gameId);
 
-  const noMemoryYet = isNotFoundError(memory.error);
-
-  if (memory.data === undefined && !noMemoryYet) {
+  if (memory.data === undefined) {
     return (
       <GamePageSection title={TITLE} busy={!memory.isError}>
         {memory.isError ? <SectionError>{LABELS.error}</SectionError> : <SectionLoading />}

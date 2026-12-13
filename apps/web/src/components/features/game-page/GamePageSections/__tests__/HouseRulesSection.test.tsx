@@ -175,6 +175,37 @@ describe('HouseRulesSection', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('la prima regola di un gioco senza memoria: mentre la memoria si rilegge la sezione resta, col fuoco su «Aggiungi regola»', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockRejectedValueOnce(
+      new NotFoundError({ message: 'HTTP 404', endpoint: `/games/${GAME_ID}/memory` })
+    );
+    let answerRefetch: (value: GameMemoryDto) => void = () => {};
+    memory.getGameMemory.mockImplementationOnce(
+      () =>
+        new Promise<GameMemoryDto>(resolve => {
+          answerRefetch = resolve;
+        })
+    );
+    memory.addHouseRule.mockResolvedValue(undefined);
+    renderSection();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: RULE.description },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi' }));
+
+    // The rule created the memory: the page reads it again, and the section does not go back to «reading».
+    await waitFor(() => expect(memory.getGameMemory).toHaveBeenCalledTimes(2));
+    expect(section()).not.toHaveAttribute('aria-busy');
+    expect(within(section()).getByRole('button', { name: 'Aggiungi regola' })).toHaveFocus();
+
+    answerRefetch(MEMORY);
+    expect(await within(section()).findByText(RULE.description)).toBeInTheDocument();
+    expect(within(section()).getByRole('button', { name: 'Aggiungi regola' })).toHaveFocus();
+  });
+
   it('mentre legge non dice che è vuota', async () => {
     const memory = await memoryApi();
     memory.getGameMemory.mockReturnValue(new Promise(() => {}));

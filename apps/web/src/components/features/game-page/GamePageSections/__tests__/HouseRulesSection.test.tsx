@@ -238,6 +238,21 @@ describe('HouseRulesSection', () => {
     expect(within(section()).getByRole('button', { name: 'Aggiungi regola' })).toHaveFocus();
   });
 
+  it('Annulla svuota la casella: riaperta, la regola nuova riparte vuota', async () => {
+    const memory = await memoryApi();
+    memory.getGameMemory.mockResolvedValue(MEMORY);
+    renderSection();
+    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi regola' }));
+    fireEvent.change(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' }), {
+      target: { value: 'Una regola lasciata a metà' },
+    });
+    fireEvent.click(within(section()).getByRole('button', { name: 'Annulla' }));
+    fireEvent.click(within(section()).getByRole('button', { name: 'Aggiungi regola' }));
+    expect(within(section()).getByRole('textbox', { name: 'Nuova regola della casa' })).toHaveValue(
+      ''
+    );
+  });
+
   it('una regola vuota o di soli spazi non si aggiunge', async () => {
     const memory = await memoryApi();
     memory.getGameMemory.mockResolvedValue(MEMORY);
@@ -286,6 +301,28 @@ describe('HouseRulesSection', () => {
     expect(within(rows[0]).getByRole('button', { name: 'Modifica' })).toHaveAccessibleDescription(
       RULE.description
     );
+  });
+
+  it('Modifica apre solo la sua regola: le altre restano testo', async () => {
+    const memory = await memoryApi();
+    const second = {
+      ...RULE,
+      id: '88888888-8888-4888-8888-888888888888',
+      description: 'Il primo giocatore pesca una carta in meno.',
+    };
+    memory.getGameMemory.mockResolvedValue({ ...MEMORY, houseRules: [RULE, second] });
+    renderSection();
+    await screen.findByText(second.description);
+
+    const rows = within(within(section()).getByRole('list')).getAllByRole('listitem');
+    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Modifica' }));
+
+    expect(within(section()).getAllByRole('textbox')).toHaveLength(1);
+    expect(within(rows[1]).getByRole('textbox', { name: 'Testo della regola' })).toHaveValue(
+      second.description
+    );
+    expect(within(rows[0]).getByText(RULE.description)).toBeInTheDocument();
+    expect(within(rows[0]).getByRole('button', { name: 'Modifica' })).toBeInTheDocument();
   });
 
   it('Annulla e Salva della modifica riportano il fuoco sulla Modifica di quella regola', async () => {

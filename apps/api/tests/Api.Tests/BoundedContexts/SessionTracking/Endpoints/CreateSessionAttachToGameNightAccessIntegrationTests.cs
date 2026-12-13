@@ -142,6 +142,20 @@ public sealed class CreateSessionAttachToGameNightAccessIntegrationTests
         await AssertNightUntouchedAsync(_stranger.Id);
     }
 
+    /// <summary>
+    /// The body is the client's: whatever user id it names — at the top, or on the owner participant — the rule
+    /// is asked about the authenticated caller, never about an id the caller chose.
+    /// </summary>
+    [Fact(DisplayName = "A stranger who writes the organizer's id in the body is still a stranger: 403, night untouched")]
+    public async Task Stranger_WithTheOrganizersIdInTheBody_Gets403_AndTheNightIsUntouched()
+    {
+        var response = await PostDraftAsync(_stranger.Token, _nightId, claimedUserId: _organizer.Id);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden,
+            "the table is judged on who is logged in, not on the user id the body names");
+        await AssertNightUntouchedAsync(_stranger.Id);
+    }
+
     [Fact(DisplayName = "The organizer attaches a draft: the game joins the night's list and a link is written")]
     public async Task Organizer_AttachesADraft()
     {
@@ -234,13 +248,14 @@ public sealed class CreateSessionAttachToGameNightAccessIntegrationTests
             .Should().Be(0, "nothing is written in the night's diary");
     }
 
-    private async Task<HttpResponseMessage> PostDraftAsync(string token, Guid nightId)
+    private async Task<HttpResponseMessage> PostDraftAsync(string token, Guid nightId, Guid? claimedUserId = null)
     {
         var body = new
         {
+            userId = claimedUserId,
             gameId = _gameToAdd,
             sessionType = "Generic",
-            participants = new[] { new { displayName = "Chi crea", isOwner = true } },
+            participants = new[] { new { displayName = "Chi crea", isOwner = true, userId = claimedUserId } },
             gameNightEventId = nightId,
         };
 

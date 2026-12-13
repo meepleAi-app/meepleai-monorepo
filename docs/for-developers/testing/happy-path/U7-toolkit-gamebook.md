@@ -240,9 +240,9 @@ Scenario U7-11 [Smoke]: /library/[gameId]/toolkit reindirizza alla pagina del gi
 Scenario U7-12 [Flow]: Gioco una sessione toolkit (game-specific): scoreboard + registro punteggio
   Given ho appena avviato una partita di Azul dal foglio «Chi gioca?» (U6-02)
     And dalla pagina del gioco /library/{azulId} apro «Strumenti» → «Segnapunti della partita in corso» e sono su /library/{azulId}/toolkit/{sessionId}
-    And la sessione è InProgress con ≥1 partecipante e il template Azul carica round/categorie
+    And la sessione è InProgress con ≥1 partecipante, e lo ScoreInput propone come categorie le dimensioni di punteggio della partita (quelle del foglio, «Punti» se il gioco non ha un toolkit), con la prima già scelta
   When la pagina carica la sessione (useSessionStore.loadSession) e apre la connessione SSE
-    And inserisco un punteggio dal ScoreInput sticky (partecipante + round + categoria + valore)
+    And inserisco un punteggio dal ScoreInput sticky (partecipante + round + dimensione + valore)
   Then vedo il SessionHeader con nome sessione e azioni Pause/Finalize
     And la lista partecipanti (MeepleParticipantCard) e lo Scoreboard
     And dopo il submit il punteggio compare nello Scoreboard (o via SSE) con toast di conferma

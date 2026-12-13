@@ -214,6 +214,50 @@ public class GetSharedLibraryQueryHandlerTests
         _mockShareLinkRepository.Verify(r => r.TryRecordAccessAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never());
     }
 
+    #endregion
+
+    #region Owner's Name On The Public Page (#5323)
+
+    // The route is anonymous: the owner's name is never the address, nor the part before the «@», which an
+    // accepted invitation stores as the name.
+
+    [Theory]
+    [InlineData("marta.rossi@example.com", "Giocatore")]          // the address itself
+    [InlineData("Marta (marta.rossi@example.com)", "Giocatore")]  // a name holding the address
+    [InlineData("marta.rossi", "Giocatore")]                      // the part before the «@»
+    [InlineData("Marta.Rossi", "Giocatore")]                      // the same, in another case
+    [InlineData("", "Giocatore")]                                 // blank: the old fallback was the part before the «@»
+    [InlineData("Marta", "Marta")]                                // a name fit to show
+    public async Task Handle_OwnerName_IsTheNameFitForThePublic(string displayName, string expected)
+    {
+        var shareLink = LibraryShareLink.Create(Guid.NewGuid(), LibrarySharePrivacyLevel.Public, true, null);
+        _mockShareLinkRepository
+            .Setup(r => r.GetByShareTokenAsync(shareLink.ShareToken, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(shareLink);
+        _mockShareLinkRepository
+            .Setup(r => r.TryRecordAccessAsync(shareLink.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var libraryRepository = new Mock<IUserLibraryRepository>();
+        libraryRepository
+            .Setup(r => r.GetUserLibraryPaginatedAsync(
+                shareLink.UserId, null, null, null, null, It.IsAny<string?>(), It.IsAny<bool>(),
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(((IReadOnlyList<UserLibraryEntry>)Array.Empty<UserLibraryEntry>(), 0));
+        using var db = CreateDbContext();
+        db.Users.Add(new UserEntity { Id = shareLink.UserId, Email = "marta.rossi@example.com", DisplayName = displayName });
+        await db.SaveChangesAsync();
+
+        var result = await CreateHandler(libraryRepository.Object, db)
+            .Handle(new GetSharedLibraryQuery(shareLink.ShareToken), CancellationToken.None);
+
+        result.Should().NotBeNull();
+        result!.OwnerDisplayName.Should().Be(expected);
+    }
+
+    #endregion
+
+    #region Helpers
+
     private GetSharedLibraryQueryHandler CreateHandler(IUserLibraryRepository libraryRepository, MeepleAiDbContext db) =>
         new(_mockShareLinkRepository.Object, libraryRepository, db, NullLogger<GetSharedLibraryQueryHandler>.Instance);
 

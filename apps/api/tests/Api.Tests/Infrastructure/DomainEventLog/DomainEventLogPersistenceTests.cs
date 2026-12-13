@@ -1,3 +1,4 @@
+using Api.BoundedContexts.KnowledgeBase.Domain.Events;
 using Api.Infrastructure;
 using Api.Infrastructure.DomainEventLog;
 using Api.Infrastructure.Entities.DomainEventLog;
@@ -31,13 +32,28 @@ public sealed class DomainEventLogPersistenceTests
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// A stub event that IS registered for log persistence (added via
-    /// <see cref="RegisterStubAlias"/>).
+    /// The alias of a real registered event, <see cref="ChatSessionCreatedEvent"/>, which carries both
+    /// <c>AggregateId</c> and <c>UserId</c>. Until #5327 these tests registered a stub alias by swapping the
+    /// registry's static field through reflection (the registry shipped empty in #661 PR-A): the tests running
+    /// beside them saw the stub and failed. The registry cannot be changed at runtime any more.
     /// </summary>
-    private sealed record StubLoggedEvent(Guid UserId, Guid AggregateId) : IDomainEvent
+    private const string RegisteredAlias = "chat.session.created";
+
+    private static ChatSessionCreatedEvent NewRegisteredEvent()
     {
-        public Guid EventId { get; init; } = Guid.NewGuid();
-        public DateTime OccurredAt { get; init; } = DateTime.UtcNow;
+        var ev = new ChatSessionCreatedEvent(
+            sessionId: Guid.NewGuid(),
+            userId: Guid.NewGuid(),
+            gameId: Guid.NewGuid(),
+            gameName: "Azul",
+            agentId: null,
+            agentName: null);
+
+        EventTypeRegistry.TryResolve(ev).Should().Be(
+            RegisteredAlias,
+            "setup: these tests need an event registered for log persistence; if {0} left the registry, pick another",
+            nameof(ChatSessionCreatedEvent));
+        return ev;
     }
 
     /// <summary>
@@ -48,38 +64,6 @@ public sealed class DomainEventLogPersistenceTests
     {
         public Guid EventId { get; init; } = Guid.NewGuid();
         public DateTime OccurredAt { get; init; } = DateTime.UtcNow;
-    }
-
-    /// <summary>
-    /// Register a temporary alias for StubLoggedEvent before each test. The
-    /// registry's AliasByType is internal-mutable for this purpose — see
-    /// EventTypeRegistry.cs.
-    /// </summary>
-    private static IDisposable RegisterStubAlias()
-    {
-        // The registry's backing field is private + mutable; tests reach into
-        // it via reflection to add ad-hoc test aliases without polluting the
-        // production registration.
-        var field = typeof(EventTypeRegistry).GetField(
-            "_aliasByType",
-            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("_aliasByType field not found");
-
-        var original = (Dictionary<Type, string>)field.GetValue(null)!;
-        var augmented = new Dictionary<Type, string>(original)
-        {
-            [typeof(StubLoggedEvent)] = "test.stub.logged",
-        };
-        field.SetValue(null, augmented);
-
-        return new Restore(() => field.SetValue(null, original));
-    }
-
-    private sealed class Restore : IDisposable
-    {
-        private readonly Action _action;
-        public Restore(Action action) => _action = action;
-        public void Dispose() => _action();
     }
 
     private static MeepleAiDbContext CreateInMemoryContext(
@@ -101,8 +85,6 @@ public sealed class DomainEventLogPersistenceTests
     [Fact]
     public async Task SaveChangesAsync_RegisteredEvent_PersistsLogRowAndDispatchesViaMediatR()
     {
-        using var _aliasScope = RegisterStubAlias();
-
         var collector = new DomainEventCollector();
         var mediator = new Mock<IMediator>();
         mediator.Setup(m => m.Publish(It.IsAny<IDomainEvent>(), It.IsAny<CancellationToken>()))
@@ -112,7 +94,7 @@ public sealed class DomainEventLogPersistenceTests
 
         // Arrange — manually add a domain event to the collector (simulates a
         // repository call before SaveChangesAsync).
-        var ev = new StubLoggedEvent(Guid.NewGuid(), Guid.NewGuid());
+        var ev = NewRegisteredEvent();
         var aggregate = new StubAggregate(ev);
         collector.CollectEventsFrom(aggregate);
 
@@ -122,7 +104,7 @@ public sealed class DomainEventLogPersistenceTests
         // Assert — log row exists with the registered alias.
         var logRow = dbContext.DomainEventLogs.SingleOrDefault();
         logRow.Should().NotBeNull();
-        logRow!.EventType.Should().Be("test.stub.logged");
+        logRow!.EventType.Should().Be(RegisteredAlias);
         logRow.EventId.Should().Be(ev.EventId);
         logRow.UserId.Should().Be(ev.UserId);
         logRow.AggregateId.Should().Be(ev.AggregateId);
@@ -189,8 +171,6 @@ public sealed class DomainEventLogPersistenceTests
     [Fact]
     public async Task SaveChangesAsync_MediatorPublishFails_LogsErrorAndDoesNotThrow()
     {
-        using var _aliasScope = RegisterStubAlias();
-
         var collector = new DomainEventCollector();
         var mediator = new Mock<IMediator>();
         mediator.Setup(m => m.Publish(It.IsAny<IDomainEvent>(), It.IsAny<CancellationToken>()))
@@ -199,7 +179,7 @@ public sealed class DomainEventLogPersistenceTests
         var logger = new Mock<ILogger<MeepleAiDbContext>>();
         using var dbContext = CreateInMemoryContext(collector, mediator.Object, logger.Object);
 
-        var ev = new StubLoggedEvent(Guid.NewGuid(), Guid.NewGuid());
+        var ev = NewRegisteredEvent();
         collector.CollectEventsFrom(new StubAggregate(ev));
 
         // Act — must NOT throw despite the mediator failure.

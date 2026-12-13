@@ -71,6 +71,38 @@ public sealed class EventTypeRegistryTests
     }
 
     /// <summary>
+    /// Issue #5327 — the registry is process-wide state that every test reads (the outbox
+    /// resolver, the log mapper, the stats handler). A test that swapped in an augmented copy
+    /// made the tests running beside it fail; nothing may change it at runtime. The field is
+    /// <c>static readonly</c>, so <see cref="FieldInfo.SetValue(object, object)"/> throws
+    /// (.NET Core 3+), and the map it holds is read-only.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5327")]
+    public void TheRegistryCannotBeChangedAtRuntime()
+    {
+        var fields = typeof(EventTypeRegistry)
+            .GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(f => !f.IsLiteral)
+            .ToList();
+        fields.Should().NotBeEmpty("the registry keeps its aliases in a static field");
+
+        foreach (var field in fields)
+        {
+            field.IsInitOnly.Should().BeTrue("{0} must be static readonly: nothing may swap it at runtime", field.Name);
+
+            // Writing back the same value: harmless if the write went through, and it must not.
+            var current = field.GetValue(null);
+            Action write = () => field.SetValue(null, current);
+            write.Should().Throw<FieldAccessException>(
+                "the runtime refuses a reflection write to a static readonly field, so no test can re-register");
+        }
+
+        EventTypeRegistry.AliasByType.Should().BeAssignableTo<ICollection<KeyValuePair<Type, string>>>()
+            .Which.IsReadOnly.Should().BeTrue("the map behind AliasByType must not take new entries either");
+    }
+
+    /// <summary>
     /// TryResolve returns null for unregistered events — that's the opt-in
     /// contract. Verified with a stub event that's never going to be registered.
     /// </summary>

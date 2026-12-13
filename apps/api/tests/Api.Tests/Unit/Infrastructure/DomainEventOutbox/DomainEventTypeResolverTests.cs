@@ -36,17 +36,21 @@ public sealed class DomainEventTypeResolverTests
     [Fact]
     public void Resolves_unregistered_event_by_clr_fullname()
     {
-        // PdfStateChangedEvent is intentionally NOT in the registry (decision B3 #1590).
-        // It's a perfect candidate for FullName fallback.
-        var pdfStateChangedType = typeof(IDomainEvent).Assembly
-            .GetType("Api.BoundedContexts.DocumentProcessing.Domain.Events.PdfStateChangedEvent");
+        // Any concrete event of the Api assembly the registry does not list. This test named
+        // PdfStateChangedEvent until #5327, but #2245 had registered it, so it resolved a registered
+        // event by FullName and no longer covered the fallback it is named after.
+        var unregisteredType = typeof(IDomainEvent).Assembly.GetTypes()
+            .Where(t => typeof(IDomainEvent).IsAssignableFrom(t))
+            .Where(t => t is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false })
+            .Where(t => !EventTypeRegistry.AliasByType.ContainsKey(t))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .FirstOrDefault();
 
-        pdfStateChangedType.Should().NotBeNull(
-            "the test assumes PdfStateChangedEvent exists in the assembly");
+        unregisteredType.Should().NotBeNull("setup: the Api assembly has events the registry does not list");
 
-        var resolved = Resolver.Resolve(pdfStateChangedType!.FullName!);
+        var resolved = Resolver.Resolve(unregisteredType!.FullName!);
 
-        resolved.Should().Be(pdfStateChangedType);
+        resolved.Should().Be(unregisteredType);
     }
 
     [Fact]

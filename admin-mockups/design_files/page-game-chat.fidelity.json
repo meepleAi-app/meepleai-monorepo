@@ -1,0 +1,46 @@
+{
+  "_comment": "Tappa 3 di #5297 (#5367): la chat del gioco (una per gioco, telefono e desktop, con la pagina del manuale aperta dai riferimenti), l'elenco «Le tue conversazioni» e l'etichetta del PDF con l'indice vuoto (#5363). Approvato dall'utente il 2026-12-14, con tre scelte: niente «Vedi i piani» nell'avviso della quota; «Ferma» non salva la risposta e rimette la domanda nel campo; l'etichetta di #5363 è «nessun testo letto». Gli stati dello schema coprono le sezioni del mockup così: default = state-01-default, state-03-thread-controls, state-05-manual-page, state-09-private, state-10-conversations e state-12-documents-empty-index; empty = state-02-new-conversation (conversazione nuova), state-06-rules-not-ready (regole non pronte) e state-11-conversations-empty (elenco vuoto); loading = state-05-manual-page (la pagina del manuale in caricamento); sse = state-04-answer-streaming (risposta in arrivo); error = state-05-manual-page (la pagina che non si apre) e state-08-refusal (risposta non trovata, rinuncia del modello, risposta interrotta, «Continua» rifiutato); quota-hard = state-07-quota (quota delle domande esaurita). Per la PR d'implementazione: in MOCKUPS_INDEX.md la riga di questo mockup passa a rotte fra backtick (/library/[gameId]/agent, /library/private/[id]/agent, /chat), insieme alle annotazioni @mockup e alle storie che mockup-annotations:audit e lint:storybook-states chiederanno; nella stessa PR si marcano obsoleti sp4-game-chat-tab e sp4-citation-pdf-viewer, con la rotta segnaposto knowledge-base/[id]/pdf, e si abbassa il tetto di lint:bgg-mockups in ci.yml delle righe che sp4-game-chat-tab porta con sé.",
+  "mockup": {
+    "source": "admin-mockups/design_files/page-game-chat.html",
+    "states": [
+      "default",
+      "empty",
+      "loading",
+      "sse",
+      "error",
+      "quota-hard"
+    ]
+  },
+  "acceptance": {
+    "visual_diff_max_px": 5,
+    "color_delta_e_max": 3,
+    "tokens_used": "canonical_only",
+    "legacy_token_names_forbidden": true,
+    "states_covered": [
+      "default",
+      "empty",
+      "loading",
+      "sse",
+      "error",
+      "quota-hard"
+    ],
+    "a11y_axe": "AA",
+    "a11y_violations_max": 0,
+    "responsive_breakpoints": [
+      375,
+      768,
+      1024,
+      1440
+    ],
+    "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-14, #5367)",
+    "designer_approved_on": "2026-12-14",
+    "story_path": "",
+    "fixtures_path": "",
+    "design_intent": "current",
+    "viewports": [
+      "mobile",
+      "desktop"
+    ],
+    "obsolete_tracking_issue": ""
+  }
+}

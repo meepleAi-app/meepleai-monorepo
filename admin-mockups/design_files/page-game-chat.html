@@ -1,0 +1,1621 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MeepleAI — La chat del gioco e «Le tue conversazioni» (tappa 3, #5367)</title>
+<!--
+  Mockup: page-game-chat
+  Scope:  tappa 3 di #5297 («si parte dal gioco»), issue #5367. Una sola chat per gioco, a /library/[gameId]/agent e,
+          per un gioco privato, a /library/private/[id]/agent: si apre già sul gioco, senza selettore di gioco né di
+          agente, uguale su telefono e desktop. La pagina del manuale aperta da un riferimento (telefono a tutto schermo,
+          desktop accanto alla risposta). L'elenco «Le tue conversazioni» su /chat. L'etichetta propria del PDF con
+          l'indice vuoto in «Regole e documenti» della pagina del gioco (#5363).
+  Spec:   docs/for-developers/specs/2026-12-09-ui-si-parte-dal-gioco-design.md § «Chiedi alle regole: una chat per
+          gioco», § «Stile»; decisioni dell'utente del 2026-12-14 nella issue #5367.
+  Stati:  state-01-default              — conversazione con risposte e riferimenti (telefono chiaro e scuro; desktop)
+          state-02-new-conversation     — conversazione nuova con le domande suggerite (telefono; desktop)
+          state-03-thread-controls      — menu della conversazione, stile di risposta, rinomina, dettatura (telefono;
+                                          desktop con la rinomina in una finestra)
+          state-04-answer-streaming     — risposta in arrivo: prima la ricerca nel manuale, poi il testo; i riferimenti
+                                          a risposta finita
+          state-05-manual-page          — pagina del manuale aperta (telefono a tutto schermo; desktop affiancata), in
+                                          caricamento e quando non si può aprire
+          state-06-rules-not-ready      — regole non pronte: in lavorazione, nessun manuale, possesso non dichiarato,
+                                          gioco nella lista dei desideri
+          state-07-quota                — quota delle domande esaurita
+          state-08-refusal              — rinunce e risposte interrotte: risposta non trovata nel manuale (NO_RESULTS),
+                                          risposta interrotta, risposta tagliata con «Continua» e «Continua» rifiutato
+          state-09-private              — gioco privato (Terracotta): solo modelli e frasi fisse, riferimento senza pagina
+          state-10-conversations        — «Le tue conversazioni» piena (telefono, menu della riga, cancellazione; desktop)
+          state-11-conversations-empty  — «Le tue conversazioni» vuota (telefono; desktop)
+          state-12-documents-empty-index — #5363: il PDF pronto con l'indice vuoto in «Regole e documenti»
+  Regole: il colore del gioco sta solo nella testata compatta (miniatura e tinta) e nel pulsante primario (invio,
+          azioni principali della chat), più la miniatura delle righe di «Le tue conversazioni»; il resto usa i token
+          del tema. Testo della testata senza opacità. Controlli nuovi con bersaglio di almeno 44 px. Testi
+          d'esempio: giochi, persone e regole inventati.
+  Riferimenti: ogni risposta porta «<nome del PDF> · p. N», o il solo nome quando il documento non garantisce la
+          pagina (#4819: il server manda la pagina null; si apre dalla prima).
+          - Il nome è il fileName del PDF, cercato con l'id che porta il riferimento fra i PDF del gioco
+            (GET /api/v1/games/{id}/pdfs, la fonte di «Regole e documenti» della tappa 2) o salvato col riferimento:
+            per il catalogo un nome curato come «Regolamento (IT)», per un gioco privato il file come è stato caricato
+            («regole-draghi.pdf»). Lo stream non porta il titolo. Se l'id non si risolve (PDF tolto, id dell'indice al
+            posto di quello del PDF, citazione di una scheda meccanica) il riferimento dice «Manuale · p. N».
+          - «p. N» è la pagina del PDF, quella che il visore mostra come «pagina 14 di 20»: può non coincidere con il
+            numero stampato sul libretto (copertina, indice), e la pagina disegnata lo mostra.
+          - Si mostrano a risposta finita: quelli che la risposta usa (evento InlineCitation, che arriva dopo il
+            Complete); senza quelli, i passaggi recuperati (evento Citations) senza doppioni per PDF e pagina, al
+            massimo tre. Durante lo streaming non ci sono: l'evento Citations porta tutti i passaggi recuperati, non
+            quelli usati. L'insieme mostrato è quello che si salva con la risposta e che resta riaprendo il thread.
+          - Una rinuncia non mostra riferimenti, anche quando lo stream li ha mandati.
+          - Un tocco apre la pagina; un riferimento salvato può non aprirsi più (403/404): il visore lo dice.
+  Copyright: nessun testo letterale del manuale nella chat (niente citazioni, niente frammenti). La pagina aperta è il
+          PDF reso (canvas); qui è un disegno astratto con testo inventato, e resta bianca anche in tema scuro.
+  Quota:  nessun «Passa a Premium» né promessa d'acquisto (#5286): l'avviso dice cosa è successo e quando si riprova,
+          senza rimandi ai piani (decisione dell'utente del 2026-12-14).
+  Testi:  quelli già nel codice si riprendono alla lettera: le regole non pronte da GamePage.tsx, le descrizioni
+          degli stili da ANSWER_INTENT_DESCRIPTIONS (lib/chat/answer-intent.ts), le frasi degli errori e di «Continua»
+          da qaStreamErrors.ts e ContinueButton.tsx.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="tokens.css"/>
+
+<style>
+  /* Il PDF reso è un canvas: non segue il tema, resta carta bianca anche in scuro. */
+  :root { --paper: #ffffff; --ink: #3a332b; --ink-soft: #d9d3c9; }
+
+  body { background: var(--bg); color: var(--text); font-family: var(--f-body); margin: 0; }
+  .stage-top { position: relative; top: 0; z-index: var(--z-sticky); background: var(--glass-bg); border-bottom: 1px solid var(--border); padding: var(--s-4) var(--s-6); display: flex; align-items: center; gap: var(--s-4); flex-wrap: wrap; }
+  .stage-top h1 { font-size: var(--fs-lg); font-weight: 800; margin: 0; }
+  .stage-top .spacer { flex: 1; }
+  .stage-top .ref-id { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-sec); }
+  .theme-toggle { min-height: 44px; padding: 0 var(--s-4); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); font: inherit; font-weight: 800; font-size: var(--fs-sm); }
+  .stage { padding: var(--s-7) var(--s-6); max-width: 1500px; margin: 0 auto; }
+  .state-section { margin-bottom: var(--s-10); }
+  .state-section .label { display: inline-block; padding: var(--s-1) var(--s-3); background: var(--bg-muted); color: var(--text-sec); border-radius: var(--r-pill); font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--s-2); }
+  .state-section h2 { font-size: var(--fs-2xl); font-weight: 800; margin: 0 0 var(--s-2); }
+  .state-section .desc { color: var(--text-sec); margin: 0 0 var(--s-6); font-size: var(--fs-md); max-width: 860px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s-7); align-items: flex-start; }
+  .caption { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-sec); margin-bottom: var(--s-2); }
+  .dark-wrap { background: var(--bg); color: var(--text); padding: var(--s-4); border-radius: var(--r-xl); }
+  .desk-scroll { max-width: 100%; overflow-x: auto; margin-top: var(--s-7); }
+  @media (max-width: 600px) {
+    .stage { padding: var(--s-5) var(--s-3); }
+    .dark-wrap { padding: var(--s-2); }
+  }
+
+  /* Telefono (390 × 844, ridotto) */
+  .phone { width: 320px; border: 7px solid #1d1a17; border-radius: 30px; overflow: hidden; background: var(--bg); color: var(--text); box-shadow: var(--shadow-md); position: relative; }
+  /* La barra di stato del telefono prende il colore di quello che sta sotto (la testata nella tinta, o il tema). */
+  .screen { height: 692px; display: flex; flex-direction: column; background: var(--bg); position: relative; overflow: hidden; border-top: 22px solid var(--sb, var(--bg)); }
+  .screen[data-tint] { --sb: var(--tint-bg); }
+  .screen.on-viewer { --sb: var(--bg-card); }
+
+  /* Pulsanti a icona: 44 × 44 */
+  .ib { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 0; background: transparent; color: inherit; font: inherit; font-size: 20px; font-weight: 800; flex-shrink: 0; padding: 0; }
+  .ib.back { font-size: 32px; line-height: 1; padding-bottom: 4px; }
+
+  /* La testata compatta: miniatura e tinta del gioco */
+  .ghead { display: flex; align-items: center; gap: var(--s-1); padding: 6px; min-height: 56px; background: var(--tint-bg); color: var(--tint-fg); flex-shrink: 0; }
+  .mini { width: 34px; height: 34px; border-radius: var(--r-md); background: var(--cover, var(--tint-chip-bg)); border: 2px solid var(--tint-ring); display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0; }
+  .gt { flex: 1; min-width: 0; padding-left: var(--s-2); }
+  .gt b { display: block; font-size: var(--fs-md); font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gt span { display: block; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Il thread */
+  .thread { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--s-3); padding: var(--s-3); }
+  .thread.top { justify-content: flex-start; }
+  /* Un thread lungo è scorso in fondo: quello che sta sopra sfuma sotto la testata. */
+  .thread:not(.top) { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 36px); mask-image: linear-gradient(to bottom, transparent 0, #000 36px); }
+  .me { align-self: flex-end; max-width: 86%; background: var(--bg-muted); color: var(--text); border-radius: 16px 16px 4px 16px; padding: var(--s-2) var(--s-3); font-size: var(--fs-base); line-height: 1.4; flex-shrink: 0; }
+  .ai { background: var(--bg-card); border: 1px solid var(--border); border-radius: 4px 16px 16px 16px; padding: var(--s-3); font-size: var(--fs-base); line-height: 1.5; flex-shrink: 0; }
+  .ai p { margin: 0 0 var(--s-2); }
+  .ai p:last-child { margin-bottom: 0; }
+  .ai.miss { border-style: dashed; border-color: var(--border-strong); }
+  .ai .lead { display: flex; gap: var(--s-2); align-items: flex-start; }
+  .caret { display: inline-block; width: 2px; height: 1.05em; background: var(--text); vertical-align: -2px; margin-left: 1px; }
+  .src-label { font-size: var(--fs-sm); font-weight: 800; color: var(--text-sec); margin: var(--s-3) 0 var(--s-1); }
+  .refs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ref { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 800; text-align: left; }
+  .ref .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ref .pg { color: var(--text-sec); white-space: nowrap; }
+  .ref[aria-pressed="true"] { border-color: var(--text); background: var(--bg-muted); }
+  .acts { display: flex; align-items: center; gap: 2px; margin: var(--s-1) 0 -6px -6px; }
+  .acts .ib { font-size: 17px; color: var(--text-sec); }
+  .acts .ib[aria-pressed="true"] { background: var(--bg-muted); color: var(--text); }
+  .acts .done { font-size: var(--fs-sm); font-weight: 700; color: var(--text-sec); margin-left: var(--s-1); }
+  .status { display: flex; align-items: center; gap: var(--s-2); font-size: var(--fs-sm); font-weight: 700; color: var(--text-sec); }
+  .dots { display: inline-flex; gap: 3px; }
+  .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-sec); display: block; }
+  .skel { height: 10px; border-radius: 5px; background: var(--bg-muted); margin-top: var(--s-2); }
+
+  /* Domande suggerite e follow-up */
+  .fu-label { font-size: var(--fs-sm); font-weight: 800; color: var(--text-sec); flex-shrink: 0; }
+  .fu { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; margin-top: -6px; }
+  .chipq { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 700; text-align: left; }
+  .welcome { text-align: center; padding: var(--s-2) var(--s-2) var(--s-1); }
+  /* La copertina, o il segnaposto neutro: la tinta resta nella testata. */
+  .welcome .big-mini { width: 60px; height: 60px; margin: 0 auto var(--s-3); border-radius: var(--r-lg); background: var(--cover, var(--bg-muted)); border: 1px solid var(--border-strong); display: flex; align-items: center; justify-content: center; font-size: 28px; }
+  .welcome b { display: block; font-size: var(--fs-lg); font-weight: 800; line-height: 1.25; }
+  .welcome p { margin: var(--s-1) 0 0; color: var(--text-sec); font-size: var(--fs-base); }
+  .sugg { display: flex; flex-direction: column; gap: 6px; }
+  .sq { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: var(--s-2) var(--s-3); border-radius: var(--r-lg); border: 1px solid var(--border); background: var(--bg-card); color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: 700; text-align: left; width: 100%; line-height: 1.3; }
+  .sq .grow { flex: 1; }
+  .sq .go { color: var(--text-sec); font-weight: 800; }
+
+  /* Il campo della domanda */
+  .composer { flex-shrink: 0; padding: var(--s-2); border-top: 1px solid var(--border); background: var(--bg-card); }
+  /* Il contorno del campo è l'unico segno del campo: almeno 3:1 sul fondo (WCAG 1.4.11). */
+  .cbox { border: 1px solid var(--text-sec); border-radius: 20px; background: var(--bg); padding: 2px 4px 4px; }
+  .cin { min-height: 44px; display: flex; align-items: center; padding: 0 var(--s-2); font-size: var(--fs-base); color: var(--text-sec); }
+  .cin.typed { color: var(--text); }
+  .crow { display: flex; align-items: center; gap: var(--s-1); }
+  .grow { flex: 1; }
+  .style-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-pill); border: 0; background: transparent; color: var(--text-sec); font: inherit; font-size: var(--fs-sm); font-weight: 700; }
+  .style-pill b { color: var(--text); font-weight: 800; }
+  .style-pill[aria-expanded="true"] { background: var(--bg-muted); }
+  .mic { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); display: inline-flex; align-items: center; justify-content: center; font-size: 17px; padding: 0; }
+  .mic.on { background: var(--text); color: var(--bg); border-color: var(--text); font-size: 15px; }
+  .send { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--tint-cta-bg); color: var(--tint-cta-fg); font: inherit; font-size: 20px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 0 var(--tint-cta-shadow); padding: 0; }
+  .send[disabled], .mic[disabled], .style-pill[disabled] { opacity: .5; box-shadow: none; }
+  .listen { display: flex; align-items: center; gap: var(--s-2); min-height: 44px; padding: 0 var(--s-2); font-size: var(--fs-base); color: var(--text); }
+  .wave { display: inline-flex; align-items: center; gap: 2px; }
+  .wave i { width: 3px; border-radius: 2px; background: var(--text-sec); display: block; }
+
+  /* Avvisi */
+  .notice { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-3); border-radius: var(--r-lg); border: 1px solid var(--border-strong); background: var(--bg-muted); color: var(--text); font-size: var(--fs-base); line-height: 1.45; flex-shrink: 0; }
+  .notice b { display: block; }
+  .notice .muted { color: var(--text-sec); }
+  .notice.warn { background: hsl(var(--c-warning) / .12); border-color: hsl(var(--c-warning) / .5); }
+  .tlink { color: var(--text); font-weight: 800; text-decoration: underline; text-underline-offset: 2px; display: inline-flex; align-items: center; min-height: 44px; }
+
+  /* Pulsanti di testo */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-5); border-radius: var(--r-xl); font: inherit; font-weight: 800; font-size: var(--fs-md); border: 2px solid transparent; width: 100%; max-width: 260px; }
+  .btn.tint { background: var(--tint-cta-bg); color: var(--tint-cta-fg); box-shadow: 0 3px 0 var(--tint-cta-shadow); }
+  .btn.ghost { background: transparent; color: var(--text); border-color: var(--border-strong); }
+  .btn.strong { background: var(--text); color: var(--bg); }
+  .btn.danger { background: hsl(var(--c-danger) / .14); color: var(--text); border-color: hsl(var(--c-danger) / .7); }
+  .btn.sm { min-height: 44px; width: auto; font-size: var(--fs-base); padding: 0 var(--s-4); }
+  .btns { display: flex; gap: var(--s-2); margin-top: var(--s-4); }
+  .btns .btn { max-width: none; flex: 1; }
+
+  /* Regole non pronte */
+  .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: var(--s-6) var(--s-5); gap: var(--s-2); }
+  .gate .ico { width: 64px; height: 64px; border-radius: 50%; background: var(--bg-muted); display: flex; align-items: center; justify-content: center; font-size: 28px; margin-bottom: var(--s-2); }
+  .gate b { font-size: var(--fs-lg); font-weight: 800; }
+  .gate p { margin: 0 0 var(--s-3); color: var(--text-sec); font-size: var(--fs-base); max-width: 260px; }
+
+  /* Menu e fogli */
+  .scrim { position: absolute; inset: 0; background: rgba(20, 15, 10, .45); z-index: 2; }
+  .screen .scrim { top: -22px; }
+  .pop { position: absolute; background: var(--bg-card); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: var(--s-1); width: 236px; z-index: 3; }
+  .pop .pt { font-size: var(--fs-sm); font-weight: 800; color: var(--text-sec); padding: var(--s-2) var(--s-3) var(--s-1); }
+  .mi { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-md); width: 100%; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-base); font-weight: 700; text-align: left; }
+  .mi .ic { width: 20px; text-align: center; flex-shrink: 0; }
+  .mi .tx { flex: 1; }
+  .mi .tx small { display: block; font-size: var(--fs-sm); color: var(--text-sec); font-weight: 600; line-height: 1.3; }
+  .mi.radio { padding-top: var(--s-2); padding-bottom: var(--s-2); }
+  .mi[aria-checked="true"] { background: var(--bg-muted); }
+  .mi .ck { font-weight: 800; }
+  .pop hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-1) 0; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg-card); color: var(--text); border-radius: 22px 22px 0 0; padding: var(--s-2) var(--s-4) var(--s-5); box-shadow: var(--shadow-drawer); z-index: 3; }
+  .sheet .grab { width: 42px; height: 5px; border-radius: 3px; background: var(--border-strong); margin: 0 auto var(--s-3); }
+  .sheet h4 { margin: 0; font-size: var(--fs-lg); font-weight: 800; line-height: 1.25; }
+  .sheet p { margin: var(--s-2) 0 0; color: var(--text-sec); font-size: var(--fs-base); }
+  .field { margin-top: var(--s-3); min-height: 44px; display: flex; align-items: center; border: 2px solid var(--text); border-radius: var(--r-lg); padding: 0 var(--s-3); font-size: var(--fs-base); background: var(--bg); }
+
+  /* La pagina del manuale */
+  .viewer { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg-sunken); z-index: 4; }
+  .vhead { display: flex; align-items: center; gap: var(--s-1); padding: 6px; min-height: 56px; background: var(--bg-card); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .vhead .t { flex: 1; min-width: 0; padding-left: var(--s-1); }
+  .vhead .t b { display: block; font-weight: 800; font-size: var(--fs-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vhead .t span { display: block; font-size: var(--fs-sm); color: var(--text-sec); font-weight: 700; }
+  .vcanvas { flex: 1; min-height: 0; overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding: var(--s-4) var(--s-3); }
+  .vbar { display: flex; align-items: center; justify-content: space-between; gap: var(--s-1); padding: 6px var(--s-2); background: var(--bg-card); border-top: 1px solid var(--border); flex-shrink: 0; }
+  .vbar .pgn { font-weight: 800; font-size: var(--fs-sm); min-width: 56px; text-align: center; }
+  .vbar .sep { width: 1px; align-self: stretch; background: var(--border); margin: 6px 0; }
+  .vbtn { width: 44px; height: 44px; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--bg); color: var(--text); font: inherit; font-weight: 800; font-size: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+  .paper { background: var(--paper); color: var(--ink); width: 100%; max-width: 284px; aspect-ratio: 1 / 1.414; box-shadow: 0 6px 18px rgba(0, 0, 0, .28); border-radius: 2px; padding: 9% 9% 6%; display: flex; flex-direction: column; gap: 5px; }
+  .paper .rh { font-size: 7px; font-weight: 800; letter-spacing: .12em; }
+  .paper .h { font-size: 12px; font-weight: 800; margin-top: 6px; }
+  .paper .h2 { font-size: 9px; font-weight: 800; margin-top: 4px; }
+  .paper .ln { height: 4px; border-radius: 2px; background: var(--ink-soft); }
+  .paper .fig { height: 20%; border: 1px solid var(--ink-soft); border-radius: 4px; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 20px; margin: 4px 0; }
+  .paper .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .paper .cols > div { display: flex; flex-direction: column; gap: 5px; }
+  .paper .pn { margin-top: auto; text-align: center; font-size: 7px; font-weight: 800; }
+
+  /* Desktop */
+  .desk { width: 1200px; height: 760px; border: 1px solid var(--border-strong); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-md); background: var(--bg); color: var(--text); position: relative; display: flex; flex-direction: column; }
+  .desk.auto { height: auto; min-height: 560px; }
+  .desk .nav { display: flex; align-items: center; gap: var(--s-5); padding: var(--s-3) var(--s-6); border-bottom: 1px solid var(--border); background: var(--bg-card); font-weight: 700; font-size: var(--fs-sm); flex-shrink: 0; }
+  .desk .nav .brand { font-weight: 800; }
+  .desk .nav .on { color: hsl(var(--c-game)); }
+  .desk .ghead { padding: 8px var(--s-5); }
+  .dmain { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .dmain.split { grid-template-columns: minmax(0, 1fr) 500px; }
+  .dchat { display: flex; flex-direction: column; min-height: 0; }
+  .dchat .thread { padding: var(--s-5) max(var(--s-6), calc(50% - 370px)); }
+  .dchat .composer { padding: var(--s-3) max(var(--s-6), calc(50% - 370px)); }
+  .dchat .sugg { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+  .pdfpanel { display: flex; flex-direction: column; min-height: 0; background: var(--bg-sunken); border-left: 1px solid var(--border-strong); position: relative; }
+  /* Su desktop la pagina entra intera nel pannello (adattata all'altezza); lo zoom la ingrandisce e la fa scorrere. */
+  .pdfpanel .paper { max-width: 350px; }
+  /* Il pannello da solo, per gli stati del visore su desktop. */
+  .dpanel { width: 500px; height: 640px; border: 1px solid var(--border-strong); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-md); display: flex; background: var(--bg); color: var(--text); }
+  .dpanel .pdfpanel { flex: 1; border-left: 0; }
+  /* La pagina in caricamento: la forma della pagina, senza contenuto. */
+  .paper.ghost { background: var(--bg-card); box-shadow: none; border: 1px solid var(--border); align-items: center; justify-content: center; gap: var(--s-2); }
+  .paper.ghost .status { flex-direction: column; text-align: center; }
+  /* Finestre al centro, su desktop */
+  .desk .scrim { border-radius: 0; }
+  .dialog { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 440px; background: var(--bg-card); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-xl); padding: var(--s-5); box-shadow: var(--shadow-lg); z-index: 3; }
+  .dialog h4 { margin: 0; font-size: var(--fs-lg); font-weight: 800; }
+  .dialog p { margin: var(--s-2) 0 0; color: var(--text-sec); font-size: var(--fs-base); }
+  .dialog .btns { justify-content: flex-end; }
+  .dialog .btns .btn { flex: 0 0 auto; }
+  /* Il visore che non si apre */
+  .viewer .gate p, .dpanel .gate p { max-width: 280px; }
+
+  /* Le tue conversazioni */
+  .ltitle { padding: var(--s-5) var(--s-4) var(--s-1); flex-shrink: 0; }
+  /* Su telefono «‹» riporta da dove si è arrivati (la chat del gioco, da «Tutte le conversazioni»). */
+  .lbar { display: flex; align-items: center; padding: 6px 6px 0; flex-shrink: 0; }
+  .lbar + .ltitle { padding-top: 0; }
+  .ltitle h3 { font-size: var(--fs-2xl); font-weight: 800; margin: 0; }
+  .ltitle p { margin: var(--s-1) 0 0; color: var(--text-sec); font-size: var(--fs-sm); }
+  .grp { font-size: var(--fs-sm); font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--text-sec); padding: var(--s-4) var(--s-4) var(--s-1); }
+  .conv { display: flex; align-items: center; gap: var(--s-1); padding: 6px var(--s-1) 6px var(--s-4); min-height: 64px; border-bottom: 1px solid var(--border-light); position: relative; }
+  .conv .cl { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-3); min-height: 52px; color: inherit; }
+  .conv .cm { width: 42px; height: 42px; border-radius: var(--r-md); background: var(--cover, var(--tint-bg)); border: 2px solid var(--tint-bg); display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+  .conv .cx { flex: 1; min-width: 0; color: var(--text); }
+  /* Il titolo su due righe al massimo: senza rinomina è la prima domanda, e la parte che la distingue sta in fondo. */
+  .conv .cx b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--fs-base); font-weight: 800; line-height: 1.3; }
+  .conv .cx span { display: block; font-size: var(--fs-sm); color: var(--text-sec); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .conv .ib { color: var(--text-sec); }
+  .conv.hl { background: var(--bg-muted); }
+  .dlist { width: 100%; max-width: 760px; margin: 0 auto; padding-bottom: var(--s-6); }
+  .dlist .ltitle { padding-left: var(--s-4); }
+  .empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s-2); padding: var(--s-9) var(--s-5); }
+  .empty .ico { width: 72px; height: 72px; border-radius: 50%; background: var(--bg-muted); display: flex; align-items: center; justify-content: center; font-size: 32px; margin-bottom: var(--s-2); }
+  .empty b { font-size: var(--fs-lg); font-weight: 800; }
+  .empty p { margin: 0 0 var(--s-3); color: var(--text-sec); font-size: var(--fs-base); max-width: 300px; }
+
+  /* #5363: il riquadro di «Regole e documenti» (dalla tappa 2) */
+  .box { width: 320px; border: 1px solid var(--border-strong); border-radius: var(--r-xl); overflow: hidden; background: var(--bg); box-shadow: var(--shadow-md); }
+  .band-s { background: var(--tint-bg); color: var(--tint-fg); padding: var(--s-3) var(--s-4); display: flex; align-items: center; gap: var(--s-3); }
+  .band-s .mini { width: 44px; height: 44px; font-size: 20px; }
+  .band-s b { display: block; font-weight: 800; font-size: var(--fs-lg); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; padding: 3px var(--s-2); border-radius: var(--r-pill); background: var(--tint-chip-bg); font-size: var(--fs-sm); font-weight: 700; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; border: 1.5px solid var(--tint-fg); }
+  .sec { margin: var(--s-4); }
+  .sec h3 { font-size: var(--fs-md); font-weight: 800; margin: 0 0 var(--s-2); display: flex; align-items: center; gap: var(--s-2); }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-3); font-size: var(--fs-sm); }
+  .card .line { display: flex; align-items: center; gap: var(--s-2); }
+  .card .line .grow { flex: 1; min-width: 0; }
+  .card .line + .line { margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border-light); }
+  .card b { display: block; }
+  .card .muted { color: var(--text-sec); }
+  .card .flag { color: var(--text); font-weight: 800; }
+  .sec h3 .more { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 var(--s-2); font-size: var(--fs-sm); font-weight: 800; color: var(--text); text-decoration: none; }
+  .pill-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-pill); font: inherit; font-weight: 800; font-size: var(--fs-sm); border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); white-space: nowrap; }
+  .labels { border-collapse: collapse; font-size: var(--fs-sm); background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); }
+  .labels th, .labels td { text-align: left; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border-light); vertical-align: top; }
+  .labels th { font-size: var(--fs-xs); color: var(--text-sec); }
+  .labels tr.new td { background: var(--bg-muted); font-weight: 700; }
+  .labels code { font-family: var(--f-mono); font-size: var(--fs-xs); }
+</style>
+</head>
+<body>
+
+<div class="stage-top">
+  <h1>La chat del gioco e «Le tue conversazioni»</h1>
+  <span class="spacer"></span>
+  <span class="ref-id">tappa 3 · #5367 · epic #5297</span>
+  <button type="button" class="theme-toggle" onclick="var r=document.documentElement;r.setAttribute('data-theme', r.getAttribute('data-theme')==='dark'?'light':'dark');">Cambia tema</button>
+</div>
+
+<main class="stage">
+
+  <!-- ═════════════════ STATO 1 ═════════════════ -->
+  <section class="state-section" id="state-01-default">
+    <span class="label">state-01-default</span>
+    <h2>La conversazione</h2>
+    <p class="desc">La chat si apre già sul gioco, con l'ultima conversazione. In alto una testata compatta nella tinta del gioco, con la miniatura, il nome e il titolo della conversazione; il resto usa i colori del tema. Ogni risposta dice dove guardare nel manuale, «nome del PDF · p. N»: un tocco apre la pagina. I riferimenti sono quelli che la risposta usa, e si salvano con lei. Sotto ogni risposta, utile o non utile; dopo l'ultima, due o tre domande che il server propone a partire dalla risposta (l'evento dei follow-up, che oggi nessuno mostra). Nel campo della domanda: lo stile di risposta della conversazione, il microfono e l'invio, nel colore del pulsante primario del gioco. Su desktop è la stessa chat, in una colonna centrale.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro · Porto Ventoso (Petrolio)</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Quante carte merce posso tenere a fine round?</div>
+            <div class="ai">
+              <p>Al massimo cinque. A fine round scarti quelle in più e scegli tu quali tenere. Le merci già caricate nella stiva non contano: restano sulla nave.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 9</span></button></div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="true">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button><span class="done">Grazie!</span></div>
+            </div>
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs">
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button>
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Appendice carte</span><span class="pg">· p. 3</span></button>
+              </div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+            <div class="fu-label">Puoi anche chiedere</div>
+            <div class="fu">
+              <button type="button" class="chipq">Chi è il primo giocatore?</button>
+              <button type="button" class="chipq">Quando finisce il round?</button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · scuro · la testata resta nella tinta</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs">
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button>
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Appendice carte</span><span class="pg">· p. 3</span></button>
+              </div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+            <div class="fu-label">Puoi anche chiedere</div>
+            <div class="fu">
+              <button type="button" class="chipq">Chi è il primo giocatore?</button>
+              <button type="button" class="chipq">Come conta la stiva a fine partita?</button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin typed">E se il faro è stato distrutto?</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda">↑</button>
+            </div>
+          </div></div>
+        </div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, la conversazione">
+    <div class="caption">desktop · chiaro · 1280 · la stessa chat in una colonna centrale</div>
+    <div class="desk" style="height: 800px;">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="on">Giochi</span><span>Serate</span><span>Tu</span></div>
+      <div class="ghead" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+        <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+        <span class="mini" aria-hidden="true">⚓</span>
+        <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+        <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+      </div>
+      <div class="dmain" data-tint="Petrolio">
+        <div class="dchat">
+          <div class="thread">
+            <div class="me">Quante carte merce posso tenere a fine round?</div>
+            <div class="ai">
+              <p>Al massimo cinque. A fine round scarti quelle in più e scegli tu quali tenere.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 9</span></button></div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="true">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button><span class="done">Grazie!</span></div>
+            </div>
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs">
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button>
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Appendice carte</span><span class="pg">· p. 3</span></button>
+              </div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+            <div class="fu-label">Puoi anche chiedere</div>
+            <div class="fu">
+              <button type="button" class="chipq">Chi è il primo giocatore?</button>
+              <button type="button" class="chipq">Quando finisce il round?</button>
+              <button type="button" class="chipq">Come conta la stiva a fine partita?</button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 2 ═════════════════ -->
+  <section class="state-section" id="state-02-new-conversation">
+    <span class="label">state-02-new-conversation</span>
+    <h2>Una conversazione nuova</h2>
+    <p class="desc">La prima volta, o dopo «Nuova conversazione», la chat propone alcune domande, al massimo cinque, le stesse su telefono e su desktop. In quest'ordine: quelle ricavate dal manuale (le domande del job notturno, solo per i giochi del catalogo già indicizzati), poi i modelli con il nome del gioco, poi le frasi fisse. Un tocco invia la domanda così com'è. Chi preferisce scrive nel campo in basso: l'invio resta spento finché il campo è vuoto. Nella pagina del gioco cambia anche «Le tue domande» della tappa 2: un tocco su una domanda apre la sua conversazione, e «Nuova ›» diventa «Nuova conversazione».</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro · tre dal manuale, un modello, una frase fissa</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Nuova conversazione</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread top">
+            <div class="welcome">
+              <div class="big-mini" aria-hidden="true">⚓</div>
+              <b>Cosa vuoi sapere su Porto Ventoso?</b>
+              <p>Rispondo leggendo il manuale, e ti dico in che pagina guardare.</p>
+            </div>
+            <div class="fu-label">Prova a chiedere</div>
+            <div class="sugg">
+              <button type="button" class="sq"><span class="grow">Cosa succede quando una nave torna in porto?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Come si guadagnano le lanterne?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Quando si attiva il faro?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Come si prepara una partita a Porto Ventoso?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Spiegami un turno in breve</span><span class="go" aria-hidden="true">›</span></button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, la conversazione nuova">
+    <div class="caption">desktop · chiaro · 1280 · le stesse cinque domande, su due colonne</div>
+    <div class="desk">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="on">Giochi</span><span>Serate</span><span>Tu</span></div>
+      <div class="ghead" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+        <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+        <span class="mini" aria-hidden="true">⚓</span>
+        <span class="gt"><b>Porto Ventoso</b><span>Nuova conversazione</span></span>
+        <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+      </div>
+      <div class="dmain" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+        <div class="dchat">
+          <div class="thread top">
+            <div class="welcome" style="padding-top: var(--s-8);">
+              <div class="big-mini" aria-hidden="true">⚓</div>
+              <b>Cosa vuoi sapere su Porto Ventoso?</b>
+              <p>Rispondo leggendo il manuale, e ti dico in che pagina guardare.</p>
+            </div>
+            <div class="fu-label">Prova a chiedere</div>
+            <div class="sugg">
+              <button type="button" class="sq"><span class="grow">Cosa succede quando una nave torna in porto?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Come si guadagnano le lanterne?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Quando si attiva il faro?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Come si prepara una partita a Porto Ventoso?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Spiegami un turno in breve</span><span class="go" aria-hidden="true">›</span></button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 3 ═════════════════ -->
+  <section class="state-section" id="state-03-thread-controls">
+    <span class="label">state-03-thread-controls</span>
+    <h2>Il menu, lo stile, la rinomina e la voce</h2>
+    <p class="desc">Il menu «⋯» della testata: «Nuova conversazione» ne apre una pulita, «Rinomina» e «Cancella» agiscono su questa, «Tutte le conversazioni» porta all'elenco. Lo stile di risposta (Auto, Tutor, Risposta secca) si sceglie dal controllo piccolo nel campo e vale per questa conversazione. Il microfono detta la domanda nel campo: si legge prima di inviarla. Le stesse funzioni ci sono su desktop: il menu si apre sotto «⋯», e la rinomina e la conferma della cancellazione sono finestre al centro invece di fogli dal basso. Dopo «Cancella» la chat si apre su una conversazione nuova, come in state-02; la conferma usa le parole di state-10.</p>
+    <div class="row">
+      <div>
+        <div class="caption">menu della conversazione</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione" aria-expanded="true">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Quante carte merce posso tenere a fine round?</div>
+            <div class="ai"><p>Al massimo cinque. A fine round scarti quelle in più e scegli tu quali tenere.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 9</span></button></div></div>
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div>
+            </div>
+          </div>
+          <div class="pop" style="top: 52px; right: 8px;">
+            <button type="button" class="mi"><span class="ic" aria-hidden="true">＋</span><span class="tx">Nuova conversazione</span></button>
+            <button type="button" class="mi"><span class="ic" aria-hidden="true">✎</span><span class="tx">Rinomina</span></button>
+            <button type="button" class="mi"><span class="ic" aria-hidden="true">🗑</span><span class="tx">Cancella</span></button>
+            <hr/>
+            <button type="button" class="mi"><span class="ic" aria-hidden="true">☰</span><span class="tx">Tutte le conversazioni</span></button>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">stile di risposta · per conversazione</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Quante carte merce posso tenere a fine round?</div>
+            <div class="ai"><p>Al massimo cinque. A fine round scarti quelle in più e scegli tu quali tenere.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 9</span></button></div></div>
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+            </div>
+          </div>
+          <div class="pop" style="bottom: 104px; left: 10px; width: 270px;" role="radiogroup" aria-label="Stile delle risposte">
+            <div class="pt">Stile delle risposte · vale per questa conversazione</div>
+            <button type="button" class="mi radio" role="radio" aria-checked="true"><span class="tx">Auto<small>La risposta di sempre</small></span><span class="ck" aria-hidden="true">✓</span></button>
+            <button type="button" class="mi radio" role="radio" aria-checked="false"><span class="tx">Tutor<small>Spiega la regola passo passo, con un esempio</small></span></button>
+            <button type="button" class="mi radio" role="radio" aria-checked="false"><span class="tx">Risposta secca<small>Una sola frase, con la pagina del manuale. Se il manuale non risponde, lo dice e basta</small></span></button>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="true">Stile: <b>Auto</b> ▴</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">rinomina · dal menu</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro si attiva già nel turno in cui lo costruisco?</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+          </div>
+          <div class="composer"><div class="cbox"><div class="cin">Chiedi una regola…</div><div class="crow"><span class="grow"></span></div></div></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Rinomina la conversazione</h4>
+            <p>Senza un titolo, vale la prima domanda.</p>
+            <div class="field">Il faro e la stiva<span class="caret" aria-hidden="true"></span></div>
+            <div class="btns">
+              <button type="button" class="btn ghost sm">Annulla</button>
+              <button type="button" class="btn tint sm">Salva</button>
+            </div>
+          </div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">dettatura in corso</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Quante carte merce posso tenere a fine round?</div>
+            <div class="ai"><p>Al massimo cinque. A fine round scarti quelle in più e scegli tu quali tenere.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 9</span></button></div></div>
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="listen">
+              <span class="wave" aria-hidden="true"><i style="height:8px"></i><i style="height:16px"></i><i style="height:11px"></i><i style="height:20px"></i><i style="height:9px"></i></span>
+              <span>si può scambiare con la ban<span class="caret" aria-hidden="true"></span></span>
+            </div>
+            <div class="crow">
+              <span class="style-pill" style="padding-left: var(--s-2);">Ti ascolto…</span>
+              <span class="grow"></span>
+              <button type="button" class="mic on" aria-label="Ferma la dettatura">■</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, la rinomina della conversazione">
+    <div class="caption">desktop · chiaro · 1280 · la rinomina in una finestra al centro</div>
+    <div class="desk" style="height: 560px;">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="on">Giochi</span><span>Serate</span><span>Tu</span></div>
+      <div class="ghead" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+        <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+        <span class="mini" aria-hidden="true">⚓</span>
+        <span class="gt"><b>Porto Ventoso</b><span>Il faro si attiva già nel turno in cui lo costruisco?</span></span>
+        <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+      </div>
+      <div class="dmain" data-tint="Petrolio">
+        <div class="dchat">
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox"><div class="cin">Chiedi una regola…</div><div class="crow"><span class="grow"></span></div></div></div>
+        </div>
+      </div>
+      <div class="scrim"></div>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="rename-desk-title">
+        <h4 id="rename-desk-title">Rinomina la conversazione</h4>
+        <p>Senza un titolo, vale la prima domanda.</p>
+        <div class="field">Il faro e la stiva<span class="caret" aria-hidden="true"></span></div>
+        <div class="btns">
+          <button type="button" class="btn ghost sm">Annulla</button>
+          <button type="button" class="btn tint sm" data-tint="Petrolio">Salva</button>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 4 ═════════════════ -->
+  <section class="state-section" id="state-04-answer-streaming">
+    <span class="label">state-04-answer-streaming</span>
+    <h2>La risposta in arrivo</h2>
+    <p class="desc">Appena inviata, la domanda resta nel thread e la risposta dice cosa sta facendo: prima cerca nel manuale («Cerco nel manuale…» è l'evento di stato del server), poi scrive. Finché la risposta scrive, l'invio diventa «Ferma» e il campo aspetta. Una risposta fermata non si salva: sparisce, e la domanda torna nel campo, da rimandare o cambiare (decisione dell'utente del 2026-12-14). I riferimenti, utile o non utile e le domande che seguono compaiono a risposta finita: i riferimenti sono quelli che la risposta usa, e il server li dice solo dopo l'ultima parola (prima manda tutti i passaggi che ha trovato, anche quelli che la risposta non usa).</p>
+    <div class="row">
+      <div>
+        <div class="caption">cerca nel manuale</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div>
+            </div>
+            <div class="me">Si possono scambiare merci con la banca?</div>
+            <div class="ai" aria-live="polite">
+              <div class="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Cerco nel manuale…</div>
+              <div class="skel" style="width: 92%;"></div>
+              <div class="skel" style="width: 70%;"></div>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Aspetta la risposta…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" disabled>Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda" disabled>🎤</button>
+              <button type="button" class="mic on" aria-label="Ferma la risposta">■</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">scrive · i riferimenti arrivano a risposta finita</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai"><p>No. Il faro si attiva dal turno dopo, e poi una volta per round.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div></div>
+            <div class="me">Si possono scambiare merci con la banca?</div>
+            <div class="ai" aria-live="polite">
+              <p>Sì, ma solo nel tuo turno e una volta per round. Dai alla banca due merci uguali e ne prendi una a scelta<span class="caret" aria-hidden="true"></span></p>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Aspetta la risposta…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" disabled>Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda" disabled>🎤</button>
+              <button type="button" class="mic on" aria-label="Ferma la risposta">■</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 5 ═════════════════ -->
+  <section class="state-section" id="state-05-manual-page">
+    <span class="label">state-05-manual-page</span>
+    <h2>La pagina del manuale</h2>
+    <p class="desc">Un tocco su un riferimento apre quella pagina del PDF, resa così com'è: a tutto schermo su telefono, in un pannello accanto alla risposta su desktop. Pagina precedente e successiva, zoom, chiudi: la stessa barra su telefono e su desktop, dove la pagina entra intera nel pannello. Nella chat non c'è mai testo copiato dal manuale: la pagina si guarda qui. Si apre per ogni riferimento, anche riaprendo una conversazione vecchia. «p. 14» è la pagina 14 del PDF: sul libretto stampato può avere un altro numero (qui 12, per copertina e indice). Il visore scarica il PDF intero, quindi prima mostra la forma della pagina; un riferimento salvato può non aprirsi più (PDF tolto, o non più leggibile da chi guarda), e allora il visore lo dice. La pagina disegnata è astratta, con testo inventato; resta bianca anche in tema scuro, come il PDF.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro · a tutto schermo</div>
+        <div class="phone"><div class="screen on-viewer">
+          <div class="viewer">
+            <div class="vhead">
+              <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+              <span class="t"><b>Regolamento (IT)</b><span>Porto Ventoso · pagina 14 di 20</span></span>
+            </div>
+            <div class="vcanvas">
+              <div class="paper" role="img" aria-label="Pagina 14 del Regolamento (IT), resa dal PDF">
+                <div class="rh">PORTO VENTOSO · REGOLAMENTO</div>
+                <div class="h">7 · Il faro</div>
+                <div class="ln"></div><div class="ln" style="width:94%"></div><div class="ln" style="width:97%"></div><div class="ln" style="width:60%"></div>
+                <div class="fig"><span>⚓</span><span>🏮</span></div>
+                <div class="cols">
+                  <div><div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln"></div><div class="ln" style="width:70%"></div></div>
+                  <div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:55%"></div></div>
+                </div>
+                <div class="h2">Ordine di attivazione</div>
+                <div class="ln"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:80%"></div>
+                <div class="h2">Due fari nello stesso round</div>
+                <div class="ln"></div><div class="ln" style="width:96%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:45%"></div>
+                <div class="pn">12</div>
+              </div>
+            </div>
+            <div class="vbar">
+              <button type="button" class="vbtn" aria-label="Pagina precedente">‹</button>
+              <span class="pgn">14 / 20</span>
+              <button type="button" class="vbtn" aria-label="Pagina successiva">›</button>
+              <span class="sep" aria-hidden="true"></span>
+              <button type="button" class="vbtn" aria-label="Riduci">−</button>
+              <button type="button" class="vbtn" aria-label="Ingrandisci">+</button>
+            </div>
+          </div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · scuro · la pagina resta carta bianca</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="screen on-viewer">
+          <div class="viewer">
+            <div class="vhead">
+              <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+              <span class="t"><b>Appendice carte</b><span>Porto Ventoso · pagina 3 di 8</span></span>
+            </div>
+            <div class="vcanvas">
+              <div class="paper" role="img" aria-label="Pagina 3 dell'Appendice carte, resa dal PDF">
+                <div class="rh">PORTO VENTOSO · APPENDICE</div>
+                <div class="h">Carte edificio</div>
+                <div class="cols">
+                  <div><div class="fig" style="height:auto; aspect-ratio: 3/4;">🏮</div><div class="ln"></div><div class="ln" style="width:70%"></div></div>
+                  <div><div class="fig" style="height:auto; aspect-ratio: 3/4;">⚓</div><div class="ln"></div><div class="ln" style="width:80%"></div></div>
+                </div>
+                <div class="cols">
+                  <div><div class="fig" style="height:auto; aspect-ratio: 3/4;">⛵</div><div class="ln"></div><div class="ln" style="width:60%"></div></div>
+                  <div><div class="fig" style="height:auto; aspect-ratio: 3/4;">📦</div><div class="ln"></div><div class="ln" style="width:75%"></div></div>
+                </div>
+                <div class="pn">A3</div>
+              </div>
+            </div>
+            <div class="vbar">
+              <button type="button" class="vbtn" aria-label="Pagina precedente">‹</button>
+              <span class="pgn">3 / 8</span>
+              <button type="button" class="vbtn" aria-label="Pagina successiva">›</button>
+              <span class="sep" aria-hidden="true"></span>
+              <button type="button" class="vbtn" aria-label="Riduci">−</button>
+              <button type="button" class="vbtn" aria-label="Ingrandisci">+</button>
+            </div>
+          </div>
+        </div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, la pagina del manuale accanto alla risposta">
+    <div class="caption">desktop · chiaro · 1280 · la pagina accanto alla risposta</div>
+    <div class="desk">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="on">Giochi</span><span>Serate</span><span>Tu</span></div>
+      <div class="ghead" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+        <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+        <span class="mini" aria-hidden="true">⚓</span>
+        <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+        <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+      </div>
+      <div class="dmain split" data-tint="Petrolio">
+        <div class="dchat">
+          <div class="thread">
+            <div class="me">Quante carte merce posso tenere a fine round?</div>
+            <div class="ai">
+              <p>Al massimo cinque. A fine round scarti quelle in più e scegli tu quali tenere. Le merci già caricate nella stiva non contano: restano sulla nave.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref" aria-pressed="false"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 9</span></button></div>
+            </div>
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round. Se due fari si attivano insieme, l'ordine lo decide il primo giocatore.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs">
+                <button type="button" class="ref" aria-pressed="true"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button>
+                <button type="button" class="ref" aria-pressed="false"><span aria-hidden="true">📄</span><span class="nm">Appendice carte</span><span class="pg">· p. 3</span></button>
+              </div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div>
+        <div class="pdfpanel">
+          <div class="vhead">
+            <span class="t" style="padding-left: var(--s-3);"><b>Regolamento (IT)</b><span>pagina 14 di 20</span></span>
+            <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+          </div>
+          <div class="vcanvas">
+            <div class="paper" role="img" aria-label="Pagina 14 del Regolamento (IT), resa dal PDF">
+              <div class="rh">PORTO VENTOSO · REGOLAMENTO</div>
+              <div class="h">7 · Il faro</div>
+              <div class="ln"></div><div class="ln" style="width:94%"></div><div class="ln" style="width:97%"></div><div class="ln" style="width:60%"></div>
+              <div class="fig"><span>⚓</span><span>🏮</span></div>
+              <div class="cols">
+                <div><div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln"></div><div class="ln" style="width:70%"></div></div>
+                <div><div class="ln"></div><div class="ln" style="width:85%"></div><div class="ln"></div><div class="ln" style="width:55%"></div></div>
+              </div>
+              <div class="h2">Ordine di attivazione</div>
+              <div class="ln"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:80%"></div>
+              <div class="h2">Due fari nello stesso round</div>
+              <div class="ln"></div><div class="ln" style="width:96%"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:45%"></div>
+              <div class="pn">12</div>
+            </div>
+          </div>
+          <div class="vbar">
+            <button type="button" class="vbtn" aria-label="Pagina precedente">‹</button>
+            <span class="pgn">14 / 20</span>
+            <button type="button" class="vbtn" aria-label="Pagina successiva">›</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="vbtn" aria-label="Riduci">−</button>
+            <button type="button" class="vbtn" aria-label="Ingrandisci">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+
+    <h3 style="margin: var(--s-8) 0 var(--s-2); font-size: var(--fs-lg); font-weight: 800;">Mentre si carica, e quando non si apre</h3>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · scuro · un riferimento senza nome</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Quanto vale una lanterna a fine partita?</div>
+            <div class="ai">
+              <p>Due punti, tre se è accanto al faro. Le lanterne spente non valgono niente.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs">
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 18</span></button>
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Manuale</span><span class="pg">· p. 12</span></button>
+              </div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · chiaro · la pagina in caricamento</div>
+        <div class="phone"><div class="screen on-viewer">
+          <div class="viewer">
+            <div class="vhead">
+              <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+              <span class="t"><b>Regolamento (IT)</b><span>Porto Ventoso · pagina 18</span></span>
+            </div>
+            <div class="vcanvas">
+              <div class="paper ghost" aria-busy="true">
+                <div class="status" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Apro la pagina…</div>
+              </div>
+            </div>
+            <div class="vbar">
+              <button type="button" class="vbtn" aria-label="Pagina precedente" disabled>‹</button>
+              <span class="pgn">18 / …</span>
+              <button type="button" class="vbtn" aria-label="Pagina successiva" disabled>›</button>
+              <span class="sep" aria-hidden="true"></span>
+              <button type="button" class="vbtn" aria-label="Riduci" disabled>−</button>
+              <button type="button" class="vbtn" aria-label="Ingrandisci" disabled>+</button>
+            </div>
+          </div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · chiaro · non si apre (da «Manuale · p. 12»)</div>
+        <div class="phone"><div class="screen on-viewer">
+          <div class="viewer">
+            <div class="vhead">
+              <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+              <span class="t"><b>Manuale</b><span>Porto Ventoso · pagina 12</span></span>
+            </div>
+            <div class="gate" role="alert">
+              <div class="ico" aria-hidden="true">📄</div>
+              <b>Questa pagina non si può aprire</b>
+              <p>Il documento è stato tolto, o non è più disponibile per te. La risposta resta nella conversazione.</p>
+              <button type="button" class="btn strong">Chiudi</button>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, il pannello della pagina in caricamento e in errore">
+    <div class="caption">desktop · chiaro · il pannello accanto alla risposta, mostrato da solo: in caricamento, e con la rete che non risponde</div>
+    <div class="row" style="flex-wrap: nowrap;">
+      <div class="dpanel">
+        <div class="pdfpanel">
+          <div class="vhead">
+            <span class="t" style="padding-left: var(--s-3);"><b>Regolamento (IT)</b><span>pagina 18</span></span>
+            <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+          </div>
+          <div class="vcanvas">
+            <div class="paper ghost" aria-busy="true">
+              <div class="status" role="status"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>Apro la pagina…</div>
+            </div>
+          </div>
+          <div class="vbar">
+            <button type="button" class="vbtn" aria-label="Pagina precedente" disabled>‹</button>
+            <span class="pgn">18 / …</span>
+            <button type="button" class="vbtn" aria-label="Pagina successiva" disabled>›</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" class="vbtn" aria-label="Riduci" disabled>−</button>
+            <button type="button" class="vbtn" aria-label="Ingrandisci" disabled>+</button>
+          </div>
+        </div>
+      </div>
+      <div class="dpanel">
+        <div class="pdfpanel">
+          <div class="vhead">
+            <span class="t" style="padding-left: var(--s-3);"><b>Regolamento (IT)</b><span>pagina 18</span></span>
+            <button type="button" class="ib" aria-label="Chiudi la pagina">✕</button>
+          </div>
+          <div class="gate" role="alert">
+            <div class="ico" aria-hidden="true">📡</div>
+            <b>Non riesco a scaricare la pagina</b>
+            <p>La connessione si è interrotta. Riprova, o chiudi e torna alla risposta.</p>
+            <button type="button" class="btn strong">↻ Riprova</button>
+            <button type="button" class="btn ghost">Chiudi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 6 ═════════════════ -->
+  <section class="state-section" id="state-06-rules-not-ready">
+    <span class="label">state-06-rules-not-ready</span>
+    <h2>Quando le regole non sono pronte</h2>
+    <p class="desc">La chat legge lo stato delle regole quando si apre e non si apre su un rifiuto: dice perché e cosa fare, con le stesse parole della pagina del gioco (GamePage.tsx; per il possesso, la tappa 2). Mentre le regole sono in preparazione lo stato si rilegge da solo, e quando sono pronte al posto dell'avviso compare la chat: l'avviso non promette una notifica, che arriva solo a chi ha caricato il PDF. Senza manuale porta a «Carica PDF»; con il possesso non dichiarato chiede di dichiararlo; per un gioco nella lista dei desideri, dove il possesso non si può dichiarare, dice solo il perché. Il campo della domanda non c'è finché le regole non sono pronte; il menu «⋯» resta, con «Tutte le conversazioni».</p>
+    <div class="row">
+      <div>
+        <div class="caption">manuale in lavorazione · Torre di Sale (Grafite)</div>
+        <div class="phone"><div class="screen" data-tint="Grafite" style="--cover: linear-gradient(135deg,#7d8590,#33363b);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Torre di Sale">‹</button>
+            <span class="mini" aria-hidden="true">🧂</span>
+            <span class="gt"><b>Torre di Sale</b><span>Regole in preparazione</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="gate" role="status">
+            <div class="ico" aria-hidden="true">⏳</div>
+            <b>Le regole sono in preparazione</b>
+            <p>Il PDF è arrivato e lo stiamo leggendo: quando è pronto potrai fare domande sulle regole.</p>
+            <button type="button" class="btn ghost">Torna al gioco</button>
+          </div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">nessun manuale · Mercanti di Spezie (Bordeaux)</div>
+        <div class="phone"><div class="screen" data-tint="Bordeaux" style="--cover: linear-gradient(135deg,#b4506a,#6b1f2f);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Mercanti di Spezie">‹</button>
+            <span class="mini" aria-hidden="true">🌶️</span>
+            <span class="gt"><b>Mercanti di Spezie</b><span>Regole da caricare</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="gate">
+            <div class="ico" aria-hidden="true">📄</div>
+            <b>Per fare domande servono le regole</b>
+            <p>Carica il PDF del regolamento: quando l'abbiamo letto potrai fare domande.</p>
+            <button type="button" class="btn tint">Carica PDF</button>
+            <button type="button" class="btn ghost">Torna al gioco</button>
+          </div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">possesso non dichiarato · Giardino d'Inverno (Sabbia)</div>
+        <div class="phone"><div class="screen" data-tint="Sabbia" style="--cover: linear-gradient(135deg,#f6efe0,#d9c7a2);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Giardino d'Inverno">‹</button>
+            <span class="mini" aria-hidden="true">❄️</span>
+            <span class="gt"><b>Giardino d'Inverno</b><span>Dichiara di avere il gioco</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="gate">
+            <div class="ico" aria-hidden="true">🔒</div>
+            <b>Le regole sono di chi ha il gioco</b>
+            <p>Conferma di possedere una copia di Giardino d'Inverno per fare domande sul regolamento.</p>
+            <button type="button" class="btn tint">Ho il gioco</button>
+            <button type="button" class="btn ghost">Torna al gioco</button>
+          </div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">nella lista dei desideri · Cielo di Carta (Notte)</div>
+        <div class="phone"><div class="screen" data-tint="Notte" style="--cover: linear-gradient(135deg,#4f7fb3,#1f3a5f);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Cielo di Carta">‹</button>
+            <span class="mini" aria-hidden="true">🪁</span>
+            <span class="gt"><b>Cielo di Carta</b><span>Solo per chi ha il gioco</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="gate">
+            <div class="ico" aria-hidden="true">🔒</div>
+            <b>Le regole sono di chi ha il gioco</b>
+            <p>Questo gioco è nella tua lista dei desideri: quando sarà tuo, dichiara di possederlo per fare domande sulle regole.</p>
+            <button type="button" class="btn ghost">Torna al gioco</button>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 7 ═════════════════ -->
+  <section class="state-section" id="state-07-quota">
+    <span class="label">state-07-quota</span>
+    <h2>La quota delle domande è finita</h2>
+    <p class="desc">Il server ferma la domanda prima di cercarla. La chat lo dice al posto della risposta: quante domande sono state usate e a che ora (nel fuso di chi legge) riparte il conteggio. Non è un errore, quindi niente rosso, e niente rimandi ai piani né offerte di acquisto (#5286; decisione dell'utente del 2026-12-14). Il campo resta spento fino all'ora indicata.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai">
+              <p>No. Il faro si attiva dal turno dopo, e poi una volta per round.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div>
+            </div>
+            <div class="me">Si possono scambiare merci con la banca?</div>
+            <div class="notice" role="status">
+              <span aria-hidden="true">⏳</span>
+              <span><b>Per oggi le domande sono finite</b><span class="muted">Hai usato 20 domande su 20 del tuo piano. Il conteggio riparte alle 01:00.</span></span>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Puoi chiedere di nuovo dalle 01:00</div>
+            <div class="crow">
+              <button type="button" class="style-pill" disabled>Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda" disabled>🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">telefono · scuro</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai"><p>No. Il faro si attiva dal turno dopo, e poi una volta per round.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div></div>
+            <div class="me">Si possono scambiare merci con la banca?</div>
+            <div class="notice" role="status">
+              <span aria-hidden="true">⏳</span>
+              <span><b>Per oggi le domande sono finite</b><span class="muted">Hai usato 20 domande su 20 del tuo piano. Il conteggio riparte alle 01:00.</span></span>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Puoi chiedere di nuovo dalle 01:00</div>
+            <div class="crow">
+              <button type="button" class="style-pill" disabled>Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda" disabled>🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 8 ═════════════════ -->
+  <section class="state-section" id="state-08-refusal">
+    <span class="label">state-08-refusal</span>
+    <h2>Rinunce e risposte interrotte</h2>
+    <p class="desc" style="margin-bottom: var(--s-2);">Ogni caso ha il suo messaggio, in italiano e mai il testo grezzo del server; gli altri codici (servizio in pausa, troppe risposte aperte) usano le frasi che esistono già in qaStreamErrors.ts. Una rinuncia non mostra riferimenti, anche quando lo stream li ha mandati.</p>
+    <ul class="desc" style="padding-left: var(--s-5);">
+      <li><b>Non trovo la risposta</b> (NO_RESULTS): il server non chiama il modello e chiude lo stream con un errore, quindi non c'è un testo che nomini la domanda, non c'è un messaggio salvato da valutare e non ci sono follow-up. La frase è fissa, col solo nome del gioco. Sotto, «Il manuale parla di» propone le domande del job notturno (le stesse di state-02): solo per i giochi del catalogo indicizzati; senza quelle la fila non c'è, quindi mai per un gioco privato.</li>
+      <li><b>La rinuncia del modello</b> («Questa informazione non è disponibile nel regolamento fornito»): la risposta arriva per intero e si salva. È lo stesso riquadro tratteggiato con il testo del modello, senza riferimenti, con utile o non utile e con i follow-up del server.</li>
+      <li><b>Risposta interrotta</b> (AI_STREAM_INTERRUPTED, o la rete): quello che è arrivato resta a schermo, segnato come incompleto, senza riferimenti e senza salvarlo; «Riprova» rifà la domanda. Non consuma quota.</li>
+      <li><b>Risposta tagliata</b> (#4389): il server la ferma per lunghezza e manda «Continua»; la risposta è finita, quindi ha riferimenti e valutazione. «Continua la risposta» la prosegue nello stesso riquadro, una volta sola, senza consumare quota. Se il server rifiuta la continuazione (CONTINUATION_INVALID) il pulsante sparisce e resta la frase di qaStreamErrors; se la richiesta non parte proprio, il pulsante resta con «Non è stato possibile continuare la risposta. Riprova.».</li>
+    </ul>
+    <div class="row">
+      <div>
+        <div class="caption">non trovo la risposta nel manuale</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva subito?</div>
+            <div class="ai"><p>No. Il faro si attiva dal turno dopo.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div></div>
+            <div class="me">Quanti punti vale il pappagallo?</div>
+            <div class="ai miss">
+              <div class="lead"><span aria-hidden="true">🔍</span><p><b>Non l'ho trovato nel manuale di Porto Ventoso.</b> Prova con altre parole, o con il nome che usa il gioco.</p></div>
+            </div>
+            <div class="fu-label">Il manuale parla di</div>
+            <div class="fu">
+              <button type="button" class="chipq">Quanti punti valgono le merci?</button>
+              <button type="button" class="chipq">Come si guadagnano le lanterne?</button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">risposta interrotta</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Il faro si attiva già nel turno in cui lo costruisco?</div>
+            <div class="ai"><p>No. Il faro si attiva dal turno dopo, e poi una volta per round.</p><div class="src-label">Nel manuale</div><div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 14</span></button></div></div>
+            <div class="me">Come funziona l'asta del porto?</div>
+            <div class="ai">
+              <p>All'inizio del round il primo giocatore mette all'asta una carta porto. Ognuno, in ordine di turno, può rilanciare o passare…</p>
+            </div>
+            <div class="notice warn" role="status">
+              <span aria-hidden="true">⚠️</span>
+              <span><b>Risposta incompleta</b><span class="muted">La risposta si è interrotta prima della fine, quindi non è completa. Riprova a chiedere.</span><br/><button type="button" class="btn ghost sm" style="margin-top: var(--s-2);">↻ Riprova</button></span>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">risposta tagliata · «Continua la risposta»</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Come si prepara una partita a quattro?</div>
+            <div class="ai">
+              <p>Metti il porto al centro e mescola le carte merce. Ognuno prende una nave, due lanterne e tre carte merce. Il molo si apre con quattro carte porto scoperte; il primo giocatore è chi è salito su una barca più di recente. Poi si piazzano i fari:</p>
+              <button type="button" class="btn ghost sm" style="margin-bottom: var(--s-1);">Continua la risposta <span aria-hidden="true">→</span></button>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 4</span></button></div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">«Continua» rifiutato (CONTINUATION_INVALID)</div>
+        <div class="phone"><div class="screen" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Porto Ventoso">‹</button>
+            <span class="mini" aria-hidden="true">⚓</span>
+            <span class="gt"><b>Porto Ventoso</b><span>Il faro e la stiva</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread">
+            <div class="me">Come si prepara una partita a quattro?</div>
+            <div class="ai">
+              <p>Metti il porto al centro e mescola le carte merce. Ognuno prende una nave, due lanterne e tre carte merce. Il molo si apre con quattro carte porto scoperte; il primo giocatore è chi è salito su una barca più di recente. Poi si piazzano i fari:</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs"><button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">Regolamento (IT)</span><span class="pg">· p. 4</span></button></div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+            <div class="notice" role="status">
+              <span aria-hidden="true">✂️</span>
+              <span><b>La risposta resta tagliata</b><span class="muted">Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.</span></span>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 9 ═════════════════ -->
+  <section class="state-section" id="state-09-private">
+    <span class="label">state-09-private</span>
+    <h2>Un gioco privato</h2>
+    <p class="desc">La stessa chat, sulla rotta del gioco privato. La tinta è Terracotta e la miniatura è il segnaposto col dado, perché il gioco non ha copertina. Le domande suggerite sono solo i modelli col nome del gioco e le frasi fisse: per i giochi privati non ce ne sono ricavate dal manuale. I riferimenti portano il nome del file come è stato caricato; quando il documento non garantisce la pagina (#4819), il riferimento ha solo il nome e apre il PDF dalla prima pagina.</p>
+    <div class="row">
+      <div>
+        <div class="caption">conversazione nuova · Draghi di Cartone (Terracotta)</div>
+        <div class="phone"><div class="screen" data-tint="Terracotta">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Draghi di Cartone">‹</button>
+            <span class="mini" aria-hidden="true">🎲</span>
+            <span class="gt"><b>Draghi di Cartone</b><span>Nuova conversazione</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread top">
+            <div class="welcome">
+              <div class="big-mini" aria-hidden="true">🎲</div>
+              <b>Cosa vuoi sapere su Draghi di Cartone?</b>
+              <p>Rispondo leggendo il PDF che hai caricato, e ti dico dove guardare.</p>
+            </div>
+            <div class="fu-label">Prova a chiedere</div>
+            <div class="sugg">
+              <button type="button" class="sq"><span class="grow">Come si prepara una partita a Draghi di Cartone?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Come si vince a Draghi di Cartone?</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Spiegami un turno in breve</span><span class="go" aria-hidden="true">›</span></button>
+              <button type="button" class="sq"><span class="grow">Cosa succede in caso di pareggio?</span><span class="go" aria-hidden="true">›</span></button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Auto</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">risposta · un riferimento senza pagina</div>
+        <div class="phone"><div class="screen" data-tint="Terracotta">
+          <div class="ghead">
+            <button type="button" class="ib back" aria-label="Torna a Draghi di Cartone">‹</button>
+            <span class="mini" aria-hidden="true">🎲</span>
+            <span class="gt"><b>Draghi di Cartone</b><span>Il drago rosso può volare due volte nello stesso turno?</span></span>
+            <button type="button" class="ib" aria-label="Menu della conversazione">⋯</button>
+          </div>
+          <div class="thread top">
+            <div class="me">Il drago rosso può volare due volte nello stesso turno?</div>
+            <div class="ai">
+              <p>Sì, se scarta una carta vento. Senza la carta vola una volta sola, come gli altri draghi.</p>
+              <div class="src-label">Nel manuale</div>
+              <div class="refs">
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">regole-draghi.pdf</span><span class="pg">· p. 3</span></button>
+                <button type="button" class="ref"><span aria-hidden="true">📄</span><span class="nm">carte-vento.pdf</span></button>
+              </div>
+              <div class="acts"><button type="button" class="ib" aria-label="Risposta utile" aria-pressed="false">👍</button><button type="button" class="ib" aria-label="Risposta non utile" aria-pressed="false">👎</button></div>
+            </div>
+            <div class="fu-label">Puoi anche chiedere</div>
+            <div class="fu">
+              <button type="button" class="chipq">Quante carte vento ci sono?</button>
+              <button type="button" class="chipq">Chi gioca per primo?</button>
+            </div>
+          </div>
+          <div class="composer"><div class="cbox">
+            <div class="cin">Chiedi una regola…</div>
+            <div class="crow">
+              <button type="button" class="style-pill" aria-expanded="false">Stile: <b>Tutor</b> ▾</button>
+              <span class="grow"></span>
+              <button type="button" class="mic" aria-label="Detta la domanda">🎤</button>
+              <button type="button" class="send" aria-label="Invia la domanda" disabled>↑</button>
+            </div>
+          </div></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 10 ═════════════════ -->
+  <section class="state-section" id="state-10-conversations">
+    <span class="label">state-10-conversations</span>
+    <h2>«Le tue conversazioni»</h2>
+    <p class="desc">/chat diventa l'elenco delle conversazioni, lette dai thread veri, dalla più recente. Ogni riga ha la miniatura nella tinta del gioco, il titolo (quello dato con «Rinomina», altrimenti la prima domanda), il nome del gioco e la data. Un tocco riapre quella conversazione nella chat del gioco. Il menu della riga rinomina e cancella; la cancellazione chiede conferma. Non c'è un «Nuova conversazione» qui: una conversazione si inizia dal gioco. Una conversazione senza messaggi (aperta e lasciata) non compare. Serve un endpoint nuovo: oggi nessuna lista per utente porta il gioco (/chat-threads/my no, /knowledge-base/my-chats dà il nome vuoto), e ogni riga vuole titolo, tinta e copertina del gioco, del catalogo o privato. Su telefono «‹» riporta da dove si è arrivati, di solito la chat da «Tutte le conversazioni»; su desktop resta accesa «Tu», dove la tappa 4 porta l'elenco.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro</div>
+        <div class="phone"><div class="screen">
+          <div class="lbar"><button type="button" class="ib back" aria-label="Indietro">‹</button></div>
+          <div class="ltitle"><h3>Le tue conversazioni</h3><p>Le domande sulle regole, gioco per gioco.</p></div>
+          <div class="grp">Oggi</div>
+          <div class="conv" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">⚓</span><span class="cx"><b>Il faro e la stiva</b><span>Porto Ventoso · 14:20</span></span></a><button type="button" class="ib" aria-label="Menu di «Il faro e la stiva»">⋯</button></div>
+          <div class="conv" data-tint="Viola" style="--cover: linear-gradient(135deg,#9a72c4,#4b2a6b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🌾</span><span class="cx"><b>Quando si raccoglie la lavanda secca?</b><span>Campi di Lavanda · 10:05</span></span></a><button type="button" class="ib" aria-label="Menu di «Quando si raccoglie la lavanda secca?»">⋯</button></div>
+          <div class="grp">Ultimi 7 giorni</div>
+          <div class="conv" data-tint="Terracotta"><a class="cl" href="#state-09-private"><span class="cm" aria-hidden="true">🎲</span><span class="cx"><b>Il drago rosso può volare due volte nello stesso turno?</b><span>Draghi di Cartone · ieri</span></span></a><button type="button" class="ib" aria-label="Menu di «Il drago rosso può volare due volte nello stesso turno?»">⋯</button></div>
+          <div class="conv" data-tint="Grafite" style="--cover: linear-gradient(135deg,#7d8590,#33363b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🧂</span><span class="cx"><b>Come si piazza il primo muro?</b><span>Torre di Sale · sabato</span></span></a><button type="button" class="ib" aria-label="Menu di «Come si piazza il primo muro?»">⋯</button></div>
+          <div class="conv" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">⚓</span><span class="cx"><b>Partita a due</b><span>Porto Ventoso · giovedì</span></span></a><button type="button" class="ib" aria-label="Menu di «Partita a due»">⋯</button></div>
+          <div class="grp">Prima</div>
+          <div class="conv" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🌲</span><span class="cx"><b>Gli animali notturni contano a fine partita?</b><span>Foresta Antica · 28 nov</span></span></a><button type="button" class="ib" aria-label="Menu di «Gli animali notturni contano a fine partita?»">⋯</button></div>
+          <div class="conv" data-tint="Sabbia" style="--cover: linear-gradient(135deg,#f6efe0,#d9c7a2);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">❄️</span><span class="cx"><b>Quante carte si pescano all'inizio?</b><span>Giardino d'Inverno · 12 nov</span></span></a><button type="button" class="ib" aria-label="Menu di «Quante carte si pescano all'inizio?»">⋯</button></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · scuro · menu della riga</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="screen">
+          <div class="lbar"><button type="button" class="ib back" aria-label="Indietro">‹</button></div>
+          <div class="ltitle"><h3>Le tue conversazioni</h3><p>Le domande sulle regole, gioco per gioco.</p></div>
+          <div class="grp">Oggi</div>
+          <div class="conv hl" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">⚓</span><span class="cx"><b>Il faro e la stiva</b><span>Porto Ventoso · 14:20</span></span></a><button type="button" class="ib" aria-label="Menu di «Il faro e la stiva»" aria-expanded="true">⋯</button></div>
+          <div class="conv" data-tint="Viola" style="--cover: linear-gradient(135deg,#9a72c4,#4b2a6b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🌾</span><span class="cx"><b>Quando si raccoglie la lavanda secca?</b><span>Campi di Lavanda · 10:05</span></span></a><button type="button" class="ib" aria-label="Menu di «Quando si raccoglie la lavanda secca?»">⋯</button></div>
+          <div class="grp">Ultimi 7 giorni</div>
+          <div class="conv" data-tint="Terracotta"><a class="cl" href="#state-09-private"><span class="cm" aria-hidden="true">🎲</span><span class="cx"><b>Il drago rosso può volare due volte nello stesso turno?</b><span>Draghi di Cartone · ieri</span></span></a><button type="button" class="ib" aria-label="Menu di «Il drago rosso può volare due volte nello stesso turno?»">⋯</button></div>
+          <div class="conv" data-tint="Grafite" style="--cover: linear-gradient(135deg,#7d8590,#33363b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🧂</span><span class="cx"><b>Come si piazza il primo muro?</b><span>Torre di Sale · sabato</span></span></a><button type="button" class="ib" aria-label="Menu di «Come si piazza il primo muro?»">⋯</button></div>
+          <div class="pop" style="top: 196px; right: 50px; width: 200px;">
+            <button type="button" class="mi"><span class="ic" aria-hidden="true">✎</span><span class="tx">Rinomina</span></button>
+            <button type="button" class="mi"><span class="ic" aria-hidden="true">🗑</span><span class="tx">Cancella</span></button>
+          </div>
+        </div></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · chiaro · conferma della cancellazione</div>
+        <div class="phone"><div class="screen">
+          <div class="lbar"><button type="button" class="ib back" aria-label="Indietro">‹</button></div>
+          <div class="ltitle"><h3>Le tue conversazioni</h3><p>Le domande sulle regole, gioco per gioco.</p></div>
+          <div class="grp">Oggi</div>
+          <div class="conv" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">⚓</span><span class="cx"><b>Il faro e la stiva</b><span>Porto Ventoso · 14:20</span></span></a><button type="button" class="ib" aria-label="Menu di «Il faro e la stiva»">⋯</button></div>
+          <div class="conv" data-tint="Viola" style="--cover: linear-gradient(135deg,#9a72c4,#4b2a6b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🌾</span><span class="cx"><b>Quando si raccoglie la lavanda secca?</b><span>Campi di Lavanda · 10:05</span></span></a><button type="button" class="ib" aria-label="Menu di «Quando si raccoglie la lavanda secca?»">⋯</button></div>
+          <div class="scrim"></div>
+          <div class="sheet">
+            <div class="grab"></div>
+            <h4>Cancellare «Il faro e la stiva»?</h4>
+            <p>La conversazione su Porto Ventoso sparisce, con tutte le risposte. Non si può annullare.</p>
+            <div class="btns">
+              <button type="button" class="btn ghost sm">Annulla</button>
+              <button type="button" class="btn danger sm">Cancella</button>
+            </div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, le tue conversazioni">
+    <div class="caption">desktop · chiaro · 1280 · lo stesso elenco in una colonna</div>
+    <div class="desk auto">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span>Giochi</span><span>Serate</span><span class="on">Tu</span></div>
+      <div class="dlist">
+        <div class="ltitle"><h3>Le tue conversazioni</h3><p>Le domande sulle regole, gioco per gioco.</p></div>
+        <div class="grp">Oggi</div>
+        <div class="conv" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">⚓</span><span class="cx"><b>Il faro e la stiva</b><span>Porto Ventoso · 14:20</span></span></a><button type="button" class="ib" aria-label="Menu di «Il faro e la stiva»">⋯</button></div>
+        <div class="conv" data-tint="Viola" style="--cover: linear-gradient(135deg,#9a72c4,#4b2a6b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🌾</span><span class="cx"><b>Quando si raccoglie la lavanda secca?</b><span>Campi di Lavanda · 10:05</span></span></a><button type="button" class="ib" aria-label="Menu di «Quando si raccoglie la lavanda secca?»">⋯</button></div>
+        <div class="grp">Ultimi 7 giorni</div>
+        <div class="conv" data-tint="Terracotta"><a class="cl" href="#state-09-private"><span class="cm" aria-hidden="true">🎲</span><span class="cx"><b>Il drago rosso può volare due volte nello stesso turno?</b><span>Draghi di Cartone · ieri</span></span></a><button type="button" class="ib" aria-label="Menu di «Il drago rosso può volare due volte nello stesso turno?»">⋯</button></div>
+        <div class="conv" data-tint="Grafite" style="--cover: linear-gradient(135deg,#7d8590,#33363b);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🧂</span><span class="cx"><b>Come si piazza il primo muro?</b><span>Torre di Sale · sabato</span></span></a><button type="button" class="ib" aria-label="Menu di «Come si piazza il primo muro?»">⋯</button></div>
+        <div class="conv" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#43a8a1,#0f5e63);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">⚓</span><span class="cx"><b>Partita a due</b><span>Porto Ventoso · giovedì</span></span></a><button type="button" class="ib" aria-label="Menu di «Partita a due»">⋯</button></div>
+        <div class="grp">Prima</div>
+        <div class="conv" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🌲</span><span class="cx"><b>Gli animali notturni contano a fine partita?</b><span>Foresta Antica · 28 nov</span></span></a><button type="button" class="ib" aria-label="Menu di «Gli animali notturni contano a fine partita?»">⋯</button></div>
+        <div class="conv" data-tint="Notte" style="--cover: linear-gradient(135deg,#4f7fb3,#1f3a5f);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">🏮</span><span class="cx"><b>Si può passare il turno?</b><span>Lanterne di Seta · 21 nov</span></span></a><button type="button" class="ib" aria-label="Menu di «Si può passare il turno?»">⋯</button></div>
+        <div class="conv" data-tint="Sabbia" style="--cover: linear-gradient(135deg,#f6efe0,#d9c7a2);"><a class="cl" href="#state-01-default"><span class="cm" aria-hidden="true">❄️</span><span class="cx"><b>Quante carte si pescano all'inizio?</b><span>Giardino d'Inverno · 12 nov</span></span></a><button type="button" class="ib" aria-label="Menu di «Quante carte si pescano all'inizio?»">⋯</button></div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 11 ═════════════════ -->
+  <section class="state-section" id="state-11-conversations-empty">
+    <span class="label">state-11-conversations-empty</span>
+    <h2>«Le tue conversazioni» vuota</h2>
+    <p class="desc">Chi non ha ancora fatto domande trova una frase che spiega da dove si parte, e un pulsante che porta alla libreria.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro</div>
+        <div class="phone"><div class="screen">
+          <div class="lbar"><button type="button" class="ib back" aria-label="Indietro">‹</button></div>
+          <div class="ltitle"><h3>Le tue conversazioni</h3><p>Le domande sulle regole, gioco per gioco.</p></div>
+          <div class="empty">
+            <div class="ico" aria-hidden="true">💬</div>
+            <b>Nessuna conversazione, per ora</b>
+            <p>Apri un gioco della tua libreria e tocca «Chiedi alle regole»: le domande che fai finiscono qui.</p>
+            <a class="btn strong" href="#state-11-conversations-empty">Vai alla libreria</a>
+          </div>
+        </div></div>
+      </div>
+    </div>
+
+    <div class="desk-scroll" tabindex="0" role="region" aria-label="desktop, le tue conversazioni vuota">
+    <div class="caption">desktop · chiaro · 1280</div>
+    <div class="desk auto">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span>Giochi</span><span>Serate</span><span class="on">Tu</span></div>
+      <div class="dlist">
+        <div class="ltitle"><h3>Le tue conversazioni</h3><p>Le domande sulle regole, gioco per gioco.</p></div>
+        <div class="empty">
+          <div class="ico" aria-hidden="true">💬</div>
+          <b>Nessuna conversazione, per ora</b>
+          <p>Apri un gioco della tua libreria e tocca «Chiedi alle regole»: le domande che fai finiscono qui.</p>
+          <a class="btn strong" href="#state-11-conversations-empty">Vai alla libreria</a>
+        </div>
+      </div>
+    </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 12 ═════════════════ -->
+  <section class="state-section" id="state-12-documents-empty-index">
+    <span class="label">state-12-documents-empty-index</span>
+    <h2>Il PDF con l'indice vuoto (#5363)</h2>
+    <p class="desc">Nella pagina del gioco, «Regole e documenti». Un PDF pronto il cui indice è vuoto, o non è mai stato costruito, oggi dice «in attesa» mentre la fascia dice «Regole da caricare»: promette un'attesa che non finisce da sola. Con un quarto valore di <code>viewerAnswers</code> (proposta: <code>NoText</code>) prende un'etichetta sua, che descrive senza dare ordini: «nessun testo letto». Vale anche per un PDF che chi guarda non ha caricato e non può sostituire (quello pubblico del catalogo, o di un admin), e per una scansione senza testo, che ricaricata così com'è darebbe di nuovo un indice vuoto: per questo non dice «ricaricalo». L'azione resta «Carica PDF», accanto, come vuole la fascia; per il catalogo c'è anche «Gestisci ›», come nella tappa 2.</p>
+    <div class="row">
+      <div>
+        <div class="caption">pagina del gioco · sezione «Regole e documenti»</div>
+        <div class="box" data-tint="Bordeaux" style="--cover: linear-gradient(135deg,#b4506a,#6b1f2f);">
+          <div class="band-s">
+            <span class="mini" aria-hidden="true">🌶️</span>
+            <span><b>Mercanti di Spezie</b><span class="chip"><span class="dot"></span>Regole da caricare</span></span>
+          </div>
+          <div class="sec">
+            <h3>Regole e documenti <a class="more" href="#state-12-documents-empty-index">Gestisci <span aria-hidden="true">›</span></a></h3>
+            <div class="card">
+              <div class="line"><span aria-hidden="true">📄</span><span class="grow"><b>Regolamento (IT)</b><span class="muted">24 pagine · </span><span class="flag">nessun testo letto</span></span></div>
+              <div class="line"><span class="grow muted">Il PDF c'è, ma non ne abbiamo ricavato testo: le risposte non lo leggono.</span><button type="button" class="pill-btn">Carica PDF</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="caption">le etichette di un PDF, per chi guarda</div>
+        <table class="labels">
+          <thead><tr><th><code>viewerAnswers</code></th><th>etichetta</th></tr></thead>
+          <tbody>
+            <tr><td><code>Read</code></td><td>pronto</td></tr>
+            <tr><td><code>NotYet</code></td><td>in lavorazione · non riuscito · in attesa</td></tr>
+            <tr class="new"><td><code>NoText</code> (nuovo)</td><td>nessun testo letto</td></tr>
+            <tr><td><code>Never</code></td><td>non usato per le tue risposte</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</main>
+</body>
+</html>

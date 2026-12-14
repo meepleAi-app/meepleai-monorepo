@@ -166,6 +166,7 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 
 | File | Type | Mapped routes |
 |------|------|---------------|
+| `page-game-chat.html` | page-mock | La chat del gioco, una per gioco e uguale su telefono e desktop: domande suggerite, riferimenti «nome del PDF · p. N» che aprono la pagina del manuale (a tutto schermo su telefono, accanto alla risposta su desktop), stile di risposta per conversazione, regole non pronte, quota e rifiuti, gioco privato. Più l'elenco «Le tue conversazioni» e l'etichetta del PDF con l'indice vuoto (#5363). Tappa 3 di #5297 (#5367), in attesa di approvazione. Sostituisce la chat a pagina intera, la scheda «Agente», il pannello laterale e la lista delle chat di oggi. |
 
 ## Nanolith — Runthrough storyboard (Aaron Iter 1)
 

@@ -404,4 +404,50 @@ public class SearchUsersQueryHandlerTests
         _userProfileRepositoryMock.Verify(
             r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_KeepsAskingWhileTheHiddenMatchesFillThePage()
+    {
+        var firstHidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        var secondHidden = new UserProfileBuilder().WithEmail("mario.neri@altrove.it").WithDisplayName("mario.neri").Build();
+        var visible = new UserProfileBuilder().WithEmail("martina@altrove.it").WithDisplayName("Martina Neri").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { firstHidden });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { firstHidden, secondHidden });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { firstHidden, secondHidden, visible });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 1), TestContext.Current.CancellationToken);
+
+        result.Select(r => r.Id).Should().Equal(visible.Id.ToString());
+        _userProfileRepositoryMock.Verify(
+            r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_ReturnsNoMoreThanTheLimit_WhenARoundBringsMore()
+    {
+        var hidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        var first = new UserProfileBuilder().WithEmail("martina@altrove.it").WithDisplayName("Martina Neri").Build();
+        var second = new UserProfileBuilder().WithEmail("marco@altrove.it").WithDisplayName("Marco Bianchi").Build();
+        var third = new UserProfileBuilder().WithEmail("marisa@altrove.it").WithDisplayName("Marisa Verdi").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden, first });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden, first, second, third });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 2), TestContext.Current.CancellationToken);
+
+        result.Select(r => r.Id).Should().Equal(first.Id.ToString(), second.Id.ToString());
+    }
 }

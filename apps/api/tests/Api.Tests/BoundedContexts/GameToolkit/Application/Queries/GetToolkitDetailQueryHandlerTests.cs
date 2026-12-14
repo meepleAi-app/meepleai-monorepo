@@ -403,6 +403,50 @@ public class GetToolkitDetailQueryHandlerTests
         AnotherUsersName.ShouldShowOnlyAChosenName(response, name, shown);
     }
 
+    [Theory]
+    [Trait("Issue", "5333")]
+    [InlineData(AnotherUsersName.Email, PlayerDisplayNames.Player)]
+    [InlineData(AnotherUsersName.LocalPart, AnotherUsersName.LocalPart)]
+    [InlineData(AnotherUsersName.ChosenName, AnotherUsersName.ChosenName)]
+    public async Task AuthorName_ReadByTheAuthor_IsTheirOwnName_NeverTheirAddress(string name, string expected)
+    {
+        // Their own name is no stranger's: the part of their own address before the «@» stays, the address does not.
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        context.Set<UserEntity>().Add(new UserEntity
+        {
+            Id = AuthorId,
+            Email = AnotherUsersName.Email,
+            DisplayName = name,
+            Role = "user",
+            CreatedAt = DateTime.UtcNow,
+        });
+        var toolkit = SeedToolkit(context, t => t.Description = null);
+        await context.SaveChangesAsync();
+
+        var response = await CreateHandler(context).Handle(new GetToolkitDetailQuery(toolkit.Id, AuthorId), default);
+
+        response!.Toolkit.AuthorName.Should().Be(expected);
+        AnotherUsersName.BodyOf(response).Should().NotContainEquivalentOf(AnotherUsersName.Email);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task TheCacheKey_IsNotTheOneWrittenBefore5333()
+    {
+        // An entry written with the author's raw name must not be served.
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        SeedAuthor(context);
+        var toolkit = SeedToolkit(context);
+        await context.SaveChangesAsync();
+        var viewerId = Guid.NewGuid();
+        var cache = new KeyRecordingHybridCache();
+        var handler = new GetToolkitDetailQueryHandler(context, cache, NullLogger<GetToolkitDetailQueryHandler>.Instance);
+
+        await handler.Handle(new GetToolkitDetailQuery(toolkit.Id, viewerId), default);
+
+        cache.Keys.Should().ContainSingle().Which.Should().NotBe($"toolkits:{toolkit.Id:N}:detail:{viewerId:N}");
+    }
+
     [Fact]
     [Trait("Issue", "5333")]
     public async Task AuthorName_WhenTheAccountIsGone_IsTheNeutralName()

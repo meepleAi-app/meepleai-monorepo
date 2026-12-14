@@ -366,4 +366,23 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
 
         result.Select(r => r.Id).Should().Equal(pending.Id);
     }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_ACancelledNight_CountsOnlyWhoAcceptedIt()
+    {
+        // A draft can be cancelled without ever being published: its invitees were never told.
+        var organizer = await SeedUserAsync();
+        var neverTold = await SeedUserAsync(displayName: "Mai avvisato");
+        var undecided = await SeedUserAsync(displayName: "Forse");
+        var accepted = await SeedUserAsync(displayName: "Ci sarò");
+        var cancelled = await SeedGameNightAsync(organizer.Id, status: "Cancelled");
+        await SeedRsvpAsync(cancelled.Id, neverTold.Id);
+        await SeedRsvpAsync(cancelled.Id, undecided.Id, status: "Maybe");
+        await SeedRsvpAsync(cancelled.Id, accepted.Id, status: "Accepted");
+
+        var result = await _sut.Handle(new GetRegularsQuery(organizer.Id), CancellationToken.None);
+
+        result.Select(r => r.Id).Should().Equal(accepted.Id);
+    }
 }

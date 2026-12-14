@@ -131,7 +131,7 @@ internal sealed class GetKbDocumentByIdHandler : IQueryHandler<GetKbDocumentById
 
         // Uploader join. #5333: a public PDF is read by any signed-in user (ADR-101), a stranger with
         // invitation-only registration: the uploader's name never is, or holds, their address, nor is the part of
-        // it before the «@».
+        // it before the «@». The uploader reading their own document is no stranger.
         var uploader = await _dbContext.Set<UserEntity>()
             .AsNoTracking()
             .Where(u => u.Id == data.pdf.UploadedByUserId)
@@ -139,7 +139,10 @@ internal sealed class GetKbDocumentByIdHandler : IQueryHandler<GetKbDocumentById
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var uploaderName = PlayerDisplayNames.ForPublic(uploader?.DisplayName, uploader?.Email, PlayerDisplayNames.Player);
+        var readByTheUploader = query.RequestingUserId != Guid.Empty && data.pdf.UploadedByUserId == query.RequestingUserId;
+        var uploaderName = readByTheUploader
+            ? PlayerDisplayNames.ForOthers(uploader?.DisplayName, uploader?.Email, PlayerDisplayNames.Player)
+            : PlayerDisplayNames.ForPublic(uploader?.DisplayName, uploader?.Email, PlayerDisplayNames.Player);
 
         // Game name join — prefer SharedGameId (post-ingest canonical) over the
         // VectorDocument-derived GameId (legacy join). Falls back to null when

@@ -26,7 +26,8 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// and a draft invites them without telling them (<c>PreInvite</c>): once its hour passed, the list returned the
 /// whole address of whoever the organizer picked. So the drafts are left out, the address is masked as
 /// <c>/users/search</c> masks it (#4727), and the name goes through <see cref="PlayerDisplayNames.ForPublic"/>,
-/// falling back to the masked address. The pending invitees of a published night stay.
+/// falling back to the masked address. The pending invitees of a published night stay. A cancelled night counts
+/// only who accepted it: a draft can be cancelled without ever being published, and its invitees were never told.
 /// </para>
 /// </summary>
 internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, IReadOnlyList<RegularDto>>
@@ -38,6 +39,8 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
     private static readonly TimeSpan RegularsWindow = TimeSpan.FromDays(365);
 
     private const string DeclinedRsvp = "Declined";
+    private const string AcceptedRsvp = nameof(RsvpStatus.Accepted);
+    private const string CancelledStatus = nameof(GameNightStatus.Cancelled);
     // nameof, not a literal: a rename of the enum member must not bring the drafts back in silence.
     private const string DraftStatus = nameof(GameNightStatus.Draft);
 
@@ -72,7 +75,7 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
                 && gn.Status != DraftStatus
                 && gn.ScheduledAt > cutoff
                 && gn.ScheduledAt <= now)
-            .Select(gn => new { gn.Id, gn.ScheduledAt })
+            .Select(gn => new { gn.Id, gn.ScheduledAt, Cancelled = gn.Status == CancelledStatus })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -83,11 +86,13 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
 
         var nightIds = nights.Select(n => n.Id).ToList();
         var scheduledAtByNight = nights.ToDictionary(n => n.Id, n => n.ScheduledAt);
+        var cancelledNightIds = nights.Where(n => n.Cancelled).Select(n => n.Id).ToList();
 
         var rsvpSeats = await _context.GameNightRsvps
             .AsNoTracking()
             .Where(rsvp => nightIds.Contains(rsvp.EventId)
                 && rsvp.Status != DeclinedRsvp
+                && (rsvp.Status == AcceptedRsvp || !cancelledNightIds.Contains(rsvp.EventId))
                 && rsvp.UserId != query.UserId)
             .Select(rsvp => new { rsvp.UserId, NightId = rsvp.EventId })
             .ToListAsync(cancellationToken)

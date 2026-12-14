@@ -3,13 +3,11 @@ using Api.BoundedContexts.GameToolkit.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameToolkit;
-using Api.Services;
 using Api.SharedKernel.Domain.Validation;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.GameToolkit.Application.Queries;
@@ -58,24 +56,21 @@ public class GetRecommendedToolkitsQueryHandlerTests
         response.Items.Should().ContainSingle().Which.AuthorName.Should().Be(PlayerDisplayNames.Player);
     }
 
-    private static GetRecommendedToolkitsQueryHandler CreateHandler(MeepleAiDbContext context)
+    [Fact]
+    public async Task TheCacheKey_IsNotTheOneWrittenBefore5333()
     {
-        var cache = new Mock<IHybridCacheService>();
-        cache
-            .Setup(c => c.GetOrCreateAsync(
-                It.IsAny<string>(),
-                It.IsAny<Func<CancellationToken, Task<RecommendedToolkitsResponse>>>(),
-                It.IsAny<string[]?>(),
-                It.IsAny<TimeSpan?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns<string, Func<CancellationToken, Task<RecommendedToolkitsResponse>>, string[]?, TimeSpan?, CancellationToken>(
-                (_, factory, _, _, ct) => factory(ct));
+        // An entry written with the author's raw name must not be served.
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        var cache = new KeyRecordingHybridCache();
 
-        return new GetRecommendedToolkitsQueryHandler(
-            context,
-            cache.Object,
-            NullLogger<GetRecommendedToolkitsQueryHandler>.Instance);
+        await CreateHandler(context, cache).Handle(new GetRecommendedToolkitsQuery(), default);
+
+        cache.Keys.Should().ContainSingle().Which.Should().NotBe("discover:recommendedToolkits");
     }
+
+    private static GetRecommendedToolkitsQueryHandler CreateHandler(
+        MeepleAiDbContext context, KeyRecordingHybridCache? cache = null) =>
+        new(context, cache ?? new KeyRecordingHybridCache(), NullLogger<GetRecommendedToolkitsQueryHandler>.Instance);
 
     private static void SeedPublishedToolkit(MeepleAiDbContext context, Guid authorId)
     {

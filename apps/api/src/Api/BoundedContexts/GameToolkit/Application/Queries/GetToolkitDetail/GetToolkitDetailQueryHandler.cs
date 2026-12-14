@@ -131,8 +131,10 @@ internal sealed class GetToolkitDetailQueryHandler
 
         // #5333: any signed-in user reads a published toolkit, and with invitation-only registration that is a
         // stranger: the author's name never is, or holds, their address, nor is the part of it before the «@».
-        // The synthetic description below carries the same name.
-        var authorName = PlayerDisplayNames.ForPublic(author?.DisplayName, author?.Email, PlayerDisplayNames.Player);
+        // The synthetic description below carries the same name. The author reading their own toolkit is no stranger.
+        var authorName = isOwner
+            ? PlayerDisplayNames.ForOthers(author?.DisplayName, author?.Email, PlayerDisplayNames.Player)
+            : PlayerDisplayNames.ForPublic(author?.DisplayName, author?.Email, PlayerDisplayNames.Player);
 
         var (toolsCount, kbDocsCount) = ComputeToolAndKbCounts(entity);
 

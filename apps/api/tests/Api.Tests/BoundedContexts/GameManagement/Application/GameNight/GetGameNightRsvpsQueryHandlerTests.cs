@@ -208,18 +208,40 @@ public class GetGameNightRsvpsQueryHandlerTests : IDisposable
         result.Should().ContainSingle().Which.UserName.Should().Be(PlayerDisplayNames.Player);
     }
 
-    [Fact]
+    [Theory]
     [Trait("Issue", "5333")]
-    public async Task Handle_AnInviteeWhoDeclined_IsNamedAsAPlayer()
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_AnInviteeWhoDidNotAccept_IsNamedAsAStranger(bool saidMaybe)
     {
+        // Declining, or saying maybe, is no joining: the invitation is still the organizer's alone.
         var organizerId = Guid.NewGuid();
         var martaId = Guid.NewGuid();
         var evt = PublishedEventWith(organizerId, martaId);
-        evt.GetRsvp(martaId)!.Decline();
+        if (saidMaybe)
+            evt.GetRsvp(martaId)!.SetMaybe();
+        else
+            evt.GetRsvp(martaId)!.Decline();
         await SeedMartaAsync(martaId, AnotherUsersName.LocalPart);
 
         var result = await _handler.Handle(
             new GetGameNightRsvpsQuery(evt.Id, organizerId), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.UserName.Should().Be(PlayerDisplayNames.Player);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_AnInviteeReadingTheRoster_SeesTheirOwnName()
+    {
+        // Their own name is no stranger's: the part of their own address before the «@» stays, answered or not.
+        var organizerId = Guid.NewGuid();
+        var martaId = Guid.NewGuid();
+        var evt = DraftWith(organizerId, martaId);
+        await SeedMartaAsync(martaId, AnotherUsersName.LocalPart);
+
+        var result = await _handler.Handle(
+            new GetGameNightRsvpsQuery(evt.Id, martaId), TestContext.Current.CancellationToken);
 
         result.Should().ContainSingle().Which.UserName.Should().Be(AnotherUsersName.LocalPart);
     }

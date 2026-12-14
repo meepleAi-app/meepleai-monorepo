@@ -1,12 +1,10 @@
 using Api.BoundedContexts.Administration.Application.Queries.GetTopUserContributors;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
-using Api.Services;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
-using Moq;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.Administration.Application.Queries;
@@ -64,22 +62,19 @@ public class GetTopUserContributorsQueryHandlerTests
         return id;
     }
 
-    private static GetTopUserContributorsQueryHandler CreateHandler(MeepleAiDbContext context)
+    [Fact]
+    public async Task TheCacheKey_IsNotTheOneWrittenBefore5333()
     {
-        var cache = new Mock<IHybridCacheService>();
-        cache
-            .Setup(c => c.GetOrCreateAsync(
-                It.IsAny<string>(),
-                It.IsAny<Func<CancellationToken, Task<TopUserContributorsResponse>>>(),
-                It.IsAny<string[]?>(),
-                It.IsAny<TimeSpan?>(),
-                It.IsAny<CancellationToken>()))
-            .Returns<string, Func<CancellationToken, Task<TopUserContributorsResponse>>, string[]?, TimeSpan?, CancellationToken>(
-                (_, factory, _, _, ct) => factory(ct));
+        // An entry listing a hidden name must not be served.
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        var cache = new KeyRecordingHybridCache();
 
-        return new GetTopUserContributorsQueryHandler(
-            context,
-            cache.Object,
-            NullLogger<GetTopUserContributorsQueryHandler>.Instance);
+        await CreateHandler(context, cache).Handle(new GetTopUserContributorsQuery(), default);
+
+        cache.Keys.Should().ContainSingle().Which.Should().NotBe("discover:topUserContributors");
     }
+
+    private static GetTopUserContributorsQueryHandler CreateHandler(
+        MeepleAiDbContext context, KeyRecordingHybridCache? cache = null) =>
+        new(context, cache ?? new KeyRecordingHybridCache(), NullLogger<GetTopUserContributorsQueryHandler>.Instance);
 }

@@ -199,6 +199,54 @@ public sealed class GetKbDocumentByIdHandlerTests
         AnotherUsersName.ShouldShowOnlyAChosenName(dto, name, shown);
     }
 
+    [Theory]
+    [Trait("Issue", "5333")]
+    [InlineData(AnotherUsersName.Email, PlayerDisplayNames.Player)]
+    [InlineData(AnotherUsersName.LocalPart, AnotherUsersName.LocalPart)]
+    [InlineData(AnotherUsersName.ChosenName, AnotherUsersName.ChosenName)]
+    public async Task Handle_UploaderName_ReadByTheUploader_IsTheirOwnName_NeverTheirAddress(string name, string expected)
+    {
+        // Their own name is no stranger's: the part of their own address before the «@» stays, the address does not.
+        var docId = Guid.NewGuid();
+        var uploaderId = Guid.NewGuid();
+        var pdf = SeedPdf(id: docId, processingState: "Ready");
+        pdf.UploadedByUserId = uploaderId;
+        _dbContext.PdfDocuments.Add(pdf);
+        _dbContext.Users.Add(new UserEntity
+        {
+            Id = uploaderId,
+            Email = AnotherUsersName.Email,
+            DisplayName = name,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var dto = await _handler.Handle(
+            new GetKbDocumentByIdQuery(docId, uploaderId, UserIsAdmin: false),
+            CancellationToken.None);
+
+        dto.UploaderName.Should().Be(expected);
+        AnotherUsersName.BodyOf(dto).Should().NotContainEquivalentOf(AnotherUsersName.Email);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_TheCacheKey_IsNotTheOneWrittenBefore5333()
+    {
+        // An entry written with the uploader's raw name must not be served.
+        var docId = Guid.NewGuid();
+        var pdf = SeedPdf(id: docId, processingState: "Ready");
+        _dbContext.PdfDocuments.Add(pdf);
+        SeedUploader(pdf.UploadedByUserId);
+        await _dbContext.SaveChangesAsync();
+        var cache = new KeyRecordingHybridCache();
+        var handler = new GetKbDocumentByIdHandler(_dbContext, _sharedGameRepository, cache, _logger);
+
+        await handler.Handle(new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false), CancellationToken.None);
+
+        cache.Keys.Should().ContainSingle().Which.Should().NotBe($"kb:doc:{docId:N}:{pdf.UploadedByUserId:N}:u");
+    }
+
     [Fact]
     [Trait("Issue", "5333")]
     public async Task Handle_UploaderWithoutName_IsTheNeutralName_NotTheirAddress()

@@ -17,9 +17,11 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// Issue #43: Enriches DTO with UserName via batch user lookup, uses NotFoundException.
 /// <para>
 /// #5333: an invitation is a relation the organizer makes alone, with any user id: a draft does not even tell the
-/// invitee (<c>PreInvite</c>), and a draft can be cancelled without ever being published. Until they answer, an
-/// invitee is named by <see cref="PlayerDisplayNames.ForPublic"/>, as the regulars are, whatever the night's state;
-/// once they answered, by <see cref="PlayerDisplayNames.ForOthers"/>, like every player of a night.
+/// invitee (<c>PreInvite</c>), and a draft can be cancelled without ever being published. Until they accept, an
+/// invitee is named by <see cref="PlayerDisplayNames.ForPublic"/>, as the regulars are, whatever the night's state:
+/// who has not answered, who declined and who said maybe did not join the night. Once they accepted, they are named
+/// by <see cref="PlayerDisplayNames.ForOthers"/>, like every player of a night. The caller's own name is no
+/// stranger's, and stays as for a player.
 /// </para>
 /// </summary>
 internal sealed class GetGameNightRsvpsQueryHandler : IQueryHandler<GetGameNightRsvpsQuery, IReadOnlyList<GameNightRsvpDto>>
@@ -51,9 +53,12 @@ internal sealed class GetGameNightRsvpsQueryHandler : IQueryHandler<GetGameNight
             throw new ForbiddenException("Only the organizer or an invited player can view this game night's RSVPs.");
 
         var userIds = gameNight.Rsvps.Select(r => r.UserId).Distinct().ToList();
-        var notAnswered = gameNight.Rsvps.Where(r => r.Status == RsvpStatus.Pending).Select(r => r.UserId).ToHashSet();
+        var notJoined = gameNight.Rsvps
+            .Where(r => r.Status != RsvpStatus.Accepted && r.UserId != query.CallerUserId)
+            .Select(r => r.UserId)
+            .ToHashSet();
         var userNames = await GameNightUserNames
-            .LoadAsync(_context, userIds, PlayerDisplayNames.Player, notAnswered, cancellationToken)
+            .LoadAsync(_context, userIds, PlayerDisplayNames.Player, notJoined, cancellationToken)
             .ConfigureAwait(false);
 
         return gameNight.Rsvps.Select(r => GameNightMapperHelper.MapToRsvpDto(

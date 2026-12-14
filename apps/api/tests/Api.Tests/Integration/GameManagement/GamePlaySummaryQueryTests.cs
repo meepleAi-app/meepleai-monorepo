@@ -222,6 +222,32 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
             "il nome che gli altri giocatori vedono non è mai l'indirizzo di un account, né qualcosa con la sua forma");
     }
 
+    [Fact(DisplayName = "Ultima partita: un nome del profilo uguale alla parte dell'indirizzo prima della «@» lascia l'etichetta (#5338)")]
+    [Trait("Issue", "5338")]
+    public async Task Summary_LastCompleted_ProfileNameThatIsThePartBeforeTheAt_HasTheSeatLabel()
+    {
+        // #5338: i posti li scrive chi crea la partita, collegando qualunque account: il nome del profilo non deve
+        // dirgli la parte dell'indirizzo prima della «@».
+        var (callerId, token) = await CreateCallerAsync();
+        var local = $"marta.rossi.{Guid.NewGuid():N}"[..30];
+        var friendId = await SeedUserAsync(local, $"{local}@test.local");
+        var gameId = await SeedSharedGameAsync();
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameId,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddMinutes(30),
+            Seats = [new Seat(callerId, "Aaron"), new Seat(friendId, "Marta")],
+        });
+
+        var summary = await GetSummaryOkAsync(token, $"gameId={gameId}");
+
+        summary.LastCompleted.Should().NotBeNull();
+        summary.LastCompleted!.Players.Should().Equal(
+            [new PlayerBody(callerId, "Aaron", IsWinner: false), new PlayerBody(friendId, "Marta", IsWinner: false)],
+            "la parte dell'indirizzo prima della «@» non arriva a chi ha collegato l'account");
+    }
+
     [Fact(DisplayName = "Partita in corso: la più recente creata dal chiamante, non quelle in cui siede (#5315)")]
     public async Task Summary_Active_IsTheMostRecentUnfinishedGameTheCallerCreated()
     {

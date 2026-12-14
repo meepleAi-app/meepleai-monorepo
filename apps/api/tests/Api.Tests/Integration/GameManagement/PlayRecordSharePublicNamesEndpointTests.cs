@@ -153,6 +153,53 @@ public sealed class PlayRecordSharePublicNamesEndpointTests
             .Should().Equal(new[] { seatIds["paolo.neri"] }, "the winner keys on the player's id, not on the name");
     }
 
+    /// <summary>
+    /// #5338: a player linked to an account carries the name whoever seated them wrote — the creator of the record, or
+    /// the host of the live game the record was closed from. Judged against the account's address, that name made the
+    /// page an oracle on the part before the «@». A linked player shows the account's profile name instead.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task SharedRecord_names_a_linked_player_by_the_profile_whatever_the_seat_says()
+    {
+        Guid annaId, martaId, paoloId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            annaId = AddUser(db, AnnaAddress, "Anna");
+            martaId = AddUser(db, MartaAddress, "Marta");          // a name fit to show
+            paoloId = AddUser(db, PaoloAddress, "paolo.neri");     // the part before the @
+            await db.SaveChangesAsync(Ct);
+        }
+
+        (string Marta, string Paolo)[] seatNames =
+        [
+            ("marta.rossi", "paolo.neri"),                                               // the part before the @
+            ("Il Capitano", "La Vedetta"),                                               // any name
+            ("m (" + new string('7', 46) + ")", "p (" + new string('7', 46) + ")"),      // a probe for its start
+        ];
+        foreach (var (marta, paolo) in seatNames)
+        {
+            var recordId = await SendAsync(new CreatePlayRecordCommand(
+                annaId, null, "Brass", DateTime.UtcNow.AddHours(-2), PlayRecordVisibility.Private));
+            await SendAsync(new AddPlayerToRecordCommand(recordId, annaId, martaId, marta));
+            await SendAsync(new AddPlayerToRecordCommand(recordId, annaId, paoloId, paolo));
+            var token = (await SendAsync(new GeneratePlayRecordShareTokenCommand(recordId, annaId))).ShareToken;
+
+            var response = await _client.GetAsync($"/api/v1/play-records/shared/{token}", Ct);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+            using var json = JsonDocument.Parse(body);
+            json.RootElement.GetProperty("players").EnumerateArray()
+                .ToDictionary(p => p.GetProperty("userId").GetGuid(), p => p.GetProperty("displayName").GetString())
+                .Should().BeEquivalentTo(
+                    new Dictionary<Guid, string?> { [martaId] = "Marta", [paoloId] = "Giocatore" },
+                    $"the seats say «{marta}» and «{paolo}», and a stranger reads the profiles");
+            body.Should().NotContain(marta).And.NotContain(paolo);
+        }
+    }
+
     [Fact]
     public async Task Unknown_token_is_404_to_an_anonymous_caller()
     {

@@ -37,11 +37,17 @@ internal static class LiveSessionParticipation
 
     /// <summary>
     /// Il nome di chi siede: per un account quello del suo profilo (<paramref name="profileName"/>, null per un
-    /// ospite) come lo vedono gli altri giocatori (<see cref="PlayerDisplayNames.ForTheTable"/>, come le serate con
-    /// <c>GameNightUserNames</c>): mai l'indirizzo <paramref name="email"/> dell'account né un nome con la forma di un
-    /// indirizzo, e al più <see cref="PlayerNameLimit.MaxLength"/> caratteri, perché il foglio «Chi gioca?» fa sedere
-    /// un compagno col nome che riceve. Un profilo senza un nome usabile, e un ospite, ripiegano sull'etichetta del
-    /// posto (<paramref name="seatLabel"/>).
+    /// ospite) come lo vede chiunque (<see cref="PlayerDisplayNames.ForPublic"/>): mai l'indirizzo
+    /// <paramref name="email"/> dell'account, né un nome con la forma di un indirizzo, né la parte dell'indirizzo prima
+    /// della «@», e al più <see cref="PlayerNameLimit.MaxLength"/> caratteri, perché il foglio «Chi gioca?» fa sedere un
+    /// compagno col nome che riceve. Un profilo senza un nome usabile, e un ospite, ripiegano sull'etichetta del posto
+    /// (<paramref name="seatLabel"/>), che ha scritto chi legge.
+    /// <para>
+    /// #5338: non la regola dei giocatori di una serata (<see cref="PlayerDisplayNames.ForTheTable"/>), che tiene la
+    /// parte prima della «@». I posti di queste partite li scrive chi le crea, collegando qualunque account (nessuno
+    /// controlla chi sia), quindi chi legge è di fatto chiunque: con quella regola bastava far sedere un id per leggere
+    /// la parte dell'indirizzo prima della «@» del suo padrone, se l'aveva come nome.
+    /// </para>
     /// <para>
     /// Il nome del profilo lo sceglie il padrone dell'account e non è unico: due compagni possono chiamarsi uguale, e
     /// un compagno può prendere il nome di un altro rinominandosi. Non lo rende più sicuro dell'etichetta, che sceglie
@@ -50,5 +56,5 @@ internal static class LiveSessionParticipation
     /// </para>
     /// </summary>
     public static string SeatName(string? profileName, string? email, string seatLabel) =>
-        PlayerDisplayNames.ForTheTable(profileName, email, seatLabel);
+        PlayerNameLimit.Clamp(PlayerDisplayNames.ForPublic(profileName, email, seatLabel));
 }

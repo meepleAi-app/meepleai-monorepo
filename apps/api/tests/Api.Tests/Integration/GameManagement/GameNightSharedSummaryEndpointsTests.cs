@@ -144,6 +144,55 @@ public sealed class GameNightSharedSummaryEndpointsTests
         TopPlayers(firstGame).Should().Equal(("Giocatore", 1), ("Anna", 2), ("Giocatore", 3));
     }
 
+    /// <summary>
+    /// #5338: a seat linked to an account can carry a name the account's owner never chose — written by a host who
+    /// added a player at the live table of the night, whom the tracking session follows. Judged against the account's
+    /// address, that name made the page an oracle on the part before the «@». A linked seat shows the account's profile
+    /// name instead, as the winner of a game and in its leaderboard.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task SharedSummary_names_a_linked_seat_by_the_profile_whatever_the_seat_says()
+    {
+        var probe = "m (" + new string('7', 46) + ")";
+        Guid[] sessions;
+        string shareToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var marta = AddUser(db, MartaAddress, "Marta");          // a name fit to show
+            var paolo = AddUser(db, PaoloAddress, "paolo.neri");     // the part before the @
+            var gameId = AddGame(db, anna);
+
+            // Marta wins each game under a different seat name; Paolo, second, too.
+            var first = AddTrackingSession(db, gameId, anna, "GNP001", (marta, "marta.rossi", 1), (paolo, "paolo.neri", 2));
+            var second = AddTrackingSession(db, gameId, anna, "GNP002", (marta, "Il Capitano", 1), (paolo, "La Vedetta", 2));
+            var third = AddTrackingSession(db, gameId, anna, "GNP003",
+                (marta, probe, 1), (paolo, "p (" + new string('7', 46) + ")", 2));
+            (_, shareToken) = AddSharedNight(db, anna, gameId, first, second, third);
+            sessions = [first.SessionId, second.SessionId, third.SessionId];
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{shareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        var games = json.RootElement.GetProperty("games").EnumerateArray()
+            .ToDictionary(g => g.GetProperty("sessionId").GetGuid());
+        foreach (var sessionId in sessions)
+        {
+            games[sessionId].GetProperty("winnerName").GetString().Should().Be("Marta");
+            TopPlayers(games[sessionId]).Should().Equal(("Marta", 1), ("Giocatore", 2));
+        }
+        foreach (var seatName in new[] { "marta.rossi", "Il Capitano", "La Vedetta", probe })
+        {
+            body.Should().NotContain(seatName, "the name on the seat is not what a stranger reads");
+        }
+    }
+
     [Fact]
     public async Task ParticipantSummary_keeps_the_seat_names_as_the_players_of_the_night_know_them()
     {

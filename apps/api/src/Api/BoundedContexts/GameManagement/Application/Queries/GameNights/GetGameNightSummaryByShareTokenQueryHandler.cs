@@ -12,11 +12,12 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// unknown token resolves to null → 404. The projected summary never re-exposes the token
 /// (<c>isViewerOrganizer: false</c>).
 /// <para>
-/// #5323: anyone holding the token reads the names, so the seat names go through
-/// <see cref="GameNightSummaryPublicSeats"/>: one that is, or holds, the linked user's address or is the part of it
-/// before the «@» (what an accepted invitation stores as the name) leaves the winner without a name and shows the
-/// leaderboard row as «Giocatore». Ranks and the count of winners stay true. The MVP is never a neutral name, and
-/// never someone with fewer wins than a hidden winner: <see cref="GameNightSummaryWinnerResolver.PublicMvp"/>.
+/// #5323, #5338: anyone holding the token reads the names, so the seats are named through
+/// <see cref="GameNightSummaryPublicSeats"/>: a seat linked to an account by the account's profile, a guest by its own
+/// name. A name that is, or holds, an address, or is the part of the account's address before the «@» (what an
+/// accepted invitation stores as the name), leaves the winner without a name and shows the leaderboard row as
+/// «Giocatore». Ranks and the count of winners stay true. The MVP is never a neutral name, and never someone with fewer
+/// wins than a hidden winner: <see cref="GameNightSummaryWinnerResolver.PublicMvp"/>.
 /// </para>
 /// </summary>
 internal sealed class GetGameNightSummaryByShareTokenQueryHandler

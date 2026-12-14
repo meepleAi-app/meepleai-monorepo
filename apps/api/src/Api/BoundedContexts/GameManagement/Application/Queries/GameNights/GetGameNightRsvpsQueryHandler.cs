@@ -16,9 +16,10 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// Issue #46: GameNight API endpoints.
 /// Issue #43: Enriches DTO with UserName via batch user lookup, uses NotFoundException.
 /// <para>
-/// #5333: a draft invites any user id without telling them (<c>PreInvite</c>), a relation the organizer makes alone.
-/// Until they answer, such an invitee is named by <see cref="PlayerDisplayNames.ForPublic"/>, as the regulars are;
-/// once they accepted, by <see cref="PlayerDisplayNames.ForOthers"/>, like every player of a night.
+/// #5333: an invitation is a relation the organizer makes alone, with any user id: a draft does not even tell the
+/// invitee (<c>PreInvite</c>), and a draft can be cancelled without ever being published. Until they answer, an
+/// invitee is named by <see cref="PlayerDisplayNames.ForPublic"/>, as the regulars are, whatever the night's state;
+/// once they answered, by <see cref="PlayerDisplayNames.ForOthers"/>, like every player of a night.
 /// </para>
 /// </summary>
 internal sealed class GetGameNightRsvpsQueryHandler : IQueryHandler<GetGameNightRsvpsQuery, IReadOnlyList<GameNightRsvpDto>>
@@ -50,11 +51,9 @@ internal sealed class GetGameNightRsvpsQueryHandler : IQueryHandler<GetGameNight
             throw new ForbiddenException("Only the organizer or an invited player can view this game night's RSVPs.");
 
         var userIds = gameNight.Rsvps.Select(r => r.UserId).Distinct().ToList();
-        var notToldYet = gameNight.Status == GameNightStatus.Draft
-            ? gameNight.Rsvps.Where(r => r.Status == RsvpStatus.Pending).Select(r => r.UserId).ToHashSet()
-            : [];
+        var notAnswered = gameNight.Rsvps.Where(r => r.Status == RsvpStatus.Pending).Select(r => r.UserId).ToHashSet();
         var userNames = await GameNightUserNames
-            .LoadAsync(_context, userIds, PlayerDisplayNames.Player, notToldYet, cancellationToken)
+            .LoadAsync(_context, userIds, PlayerDisplayNames.Player, notAnswered, cancellationToken)
             .ConfigureAwait(false);
 
         return gameNight.Rsvps.Select(r => GameNightMapperHelper.MapToRsvpDto(

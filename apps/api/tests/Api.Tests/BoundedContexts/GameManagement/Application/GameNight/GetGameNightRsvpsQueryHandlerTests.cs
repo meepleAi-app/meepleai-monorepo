@@ -180,14 +180,42 @@ public class GetGameNightRsvpsQueryHandlerTests : IDisposable
         result.Should().ContainSingle().Which.UserName.Should().Be(AnotherUsersName.LocalPart);
     }
 
+    [Theory]
+    [Trait("Issue", "5333")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Handle_AnInviteeWhoHasNotAnswered_IsNamedAsAStranger_WhateverTheNight(bool aDraftCancelled)
+    {
+        // A published night told them, a draft cancelled never did: either way the invitation is the organizer's alone.
+        var organizerId = Guid.NewGuid();
+        var martaId = Guid.NewGuid();
+        GameNightEvent evt;
+        if (aDraftCancelled)
+        {
+            evt = DraftWith(organizerId, martaId);
+            evt.Cancel();
+        }
+        else
+        {
+            evt = PublishedEventWith(organizerId, martaId);
+        }
+
+        await SeedMartaAsync(martaId, AnotherUsersName.LocalPart);
+
+        var result = await _handler.Handle(
+            new GetGameNightRsvpsQuery(evt.Id, organizerId), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.UserName.Should().Be(PlayerDisplayNames.Player);
+    }
+
     [Fact]
     [Trait("Issue", "5333")]
-    public async Task Handle_AnInviteeOfAPublishedNight_IsNamedAsAPlayer_EvenBeforeAnswering()
+    public async Task Handle_AnInviteeWhoDeclined_IsNamedAsAPlayer()
     {
-        // A published night told them they were invited.
         var organizerId = Guid.NewGuid();
         var martaId = Guid.NewGuid();
         var evt = PublishedEventWith(organizerId, martaId);
+        evt.GetRsvp(martaId)!.Decline();
         await SeedMartaAsync(martaId, AnotherUsersName.LocalPart);
 
         var result = await _handler.Handle(

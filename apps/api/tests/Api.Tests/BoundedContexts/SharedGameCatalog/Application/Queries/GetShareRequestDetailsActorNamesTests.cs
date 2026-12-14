@@ -65,8 +65,9 @@ public sealed class GetShareRequestDetailsActorNamesTests : IDisposable
     {
         var requestId = SeedRequestInReview(AnotherUsersName.LocalPart, proposerName: "Giulia");
 
+        // Read by another admin: the one who reviews is not the reader.
         var details = await Handler().Handle(
-            new GetShareRequestDetailsQuery(requestId, _adminId), TestContext.Current.CancellationToken);
+            new GetShareRequestDetailsQuery(requestId, Guid.NewGuid()), TestContext.Current.CancellationToken);
 
         details.LockStatus.LockedByAdminName.Should().Be(AnotherUsersName.LocalPart);
         details.History.Should().Contain(h => h.ActorId == _adminId && h.ActorName == AnotherUsersName.LocalPart);

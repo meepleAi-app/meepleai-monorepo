@@ -366,4 +366,42 @@ public class SearchUsersQueryHandlerTests
         result.Should().ContainSingle().Which.DisplayName.Should().Be(shown ? name : PlayerDisplayNames.Player);
         AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
     }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_AHiddenMatch_TakesNoPlaceOfTheLimit()
+    {
+        // Dropped after the limit, a hidden match that sorts first lowered the count of the visible users: probed term
+        // after term, the count spelled the hidden name.
+        var hidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        var visible = new UserProfileBuilder().WithEmail("martina@altrove.it").WithDisplayName("Martina Neri").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden, visible });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 1), TestContext.Current.CancellationToken);
+
+        result.Select(r => r.Id).Should().Equal(visible.Id.ToString());
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_StopsAskingWhenTheMatchesRunOut()
+    {
+        var hidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 2), TestContext.Current.CancellationToken);
+
+        result.Should().BeEmpty();
+        _userProfileRepositoryMock.Verify(
+            r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

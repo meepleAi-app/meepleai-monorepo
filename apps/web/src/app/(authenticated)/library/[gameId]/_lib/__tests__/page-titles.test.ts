@@ -38,11 +38,15 @@ function gamePages(): { readonly place: string; readonly source: string }[] {
   return pages;
 }
 
-/** Il nome della costante che la pagina mette come titolo nei suoi metadata, o null se non ne ha. */
+/**
+ * Il nome della costante che la pagina mette come titolo nei suoi metadata, o null se il titolo non è una costante sola
+ * (`title: PLAY_TITLE.toUpperCase()` non è `PLAY_TITLE`).
+ */
 function metadataTitleConstant(source: string): string | null {
-  const match = /export\s+const\s+metadata\b[^=]*=\s*\{[^}]*\btitle\s*:\s*([A-Za-z_$][\w$]*)/s.exec(
-    source
-  );
+  const match =
+    /export\s+const\s+metadata\b[^=]*=\s*\{[^}]*\btitle\s*:\s*([A-Za-z_$][\w$]*)\s*[,}]/s.exec(
+      source
+    );
   return match ? match[1]! : null;
 }
 

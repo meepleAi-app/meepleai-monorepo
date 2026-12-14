@@ -106,11 +106,11 @@ describe('LibraryGameHeader — #5315', () => {
   // game from the same answer, so the title names it, as before #5315.
   it.each([
     ['kb', 'Knowledge Base · Catan · MeepleAI'],
-    ['toolkit', 'Scoresheet · Catan · MeepleAI'],
+    ['toolkit/session-1', 'Scoresheet · Catan · MeepleAI'],
   ])(
     'the page /%s shows the game from a catalog answer the library could not confirm: the title names it',
-    (segment, title) => {
-      setSegments(segment);
+    (place, title) => {
+      setSegments(...place.split('/'));
       mockUseLibraryGameDetail.mockReturnValue({
         data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
         isLoading: false,
@@ -160,9 +160,9 @@ describe('LibraryGameHeader — #5315', () => {
   // that the game page opens say which page of the game they are, as the chat does.
   it.each([
     ['kb', 'Knowledge Base · Catan · MeepleAI'],
-    ['toolkit', 'Scoresheet · Catan · MeepleAI'],
-  ])('the page /%s says which page of the game it is', (segment, title) => {
-    setSegments(segment);
+    ['toolkit/session-1', 'Scoresheet · Catan · MeepleAI'],
+  ])('the page /%s says which page of the game it is', (place, title) => {
+    setSegments(...place.split('/'));
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
 
     renderWithIntl(<LibraryGameHeader />);

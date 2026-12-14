@@ -136,7 +136,7 @@ function present(value: string | null | undefined): string | null {
 }
 
 /**
- * La descrizione come testo: quella del catalogo arriva dall'import BGG con le entità HTML ancora scritte
+ * La descrizione come testo: quella del catalogo arriva dall'importazione esterna con le entità HTML ancora scritte
  * (`Alliance&rsquo;s`), e chi la mostra riceve i caratteri, mai l'HTML. Decodificata prima di togliere gli spazi, così
  * una descrizione di soli `&nbsp;` non è una descrizione.
  */

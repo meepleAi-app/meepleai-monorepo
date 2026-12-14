@@ -1,8 +1,8 @@
 /**
  * decodeHtmlEntities — #5315.
  *
- * Le descrizioni del catalogo arrivano dall'import BGG con le entità HTML ancora scritte (`Alliance&rsquo;s`,
- * `&mdash;`): il parser XML ne ha tolto un livello, ma BGG le scriveva due volte. La pagina mostra testo, quindi le
+ * Le descrizioni del catalogo arrivano dall'importazione esterna con le entità HTML ancora scritte (`Alliance&rsquo;s`,
+ * `&mdash;`): il parser XML ne ha tolto un livello, ma la fonte le scriveva due volte. La pagina mostra testo, quindi le
  * entità si decodificano qui, senza passare dal DOM: niente `dangerouslySetInnerHTML`, e la funzione gira uguale sul
  * server e nel browser.
  *

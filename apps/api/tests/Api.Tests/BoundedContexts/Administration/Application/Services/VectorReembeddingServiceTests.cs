@@ -22,6 +22,8 @@ namespace Api.Tests.BoundedContexts.Administration.Application.Services;
 /// del servizio di embedding a metà lasciava il documento <c>completed</c> senza un solo embedding. Ora genera tutti
 /// i nuovi embedding per primi e poi li scambia con i vecchi in un'unica operazione atomica
 /// (<c>ReplaceByVectorDocumentIdAsync</c>): finché non è pronto il nuovo insieme, il vecchio resta intatto.
+/// #5331: rielabora solo gli indici <c>completed</c>, e non ne cambia lo stato; un indice che smette di esserlo mentre
+/// il batch ne calcola gli embedding resta fuori.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "Administration")]
@@ -31,7 +33,8 @@ public sealed class VectorReembeddingServiceTests : IDisposable
     private const string OldModel = "old-model";
     private const string NewModel = "new-model";
 
-    private readonly MeepleAiDbContext _db = TestDbContextFactory.CreateInMemoryDbContext();
+    private readonly string _dbName = Guid.NewGuid().ToString();
+    private readonly MeepleAiDbContext _db;
     private readonly Mock<IEmbeddingService> _embeddings = new();
     private readonly Mock<IVectorStoreAdapter> _store = new();
     private readonly Mock<IBatchJobRepository> _jobs = new();
@@ -43,6 +46,7 @@ public sealed class VectorReembeddingServiceTests : IDisposable
 
     public VectorReembeddingServiceTests()
     {
+        _db = TestDbContextFactory.CreateInMemoryDbContext(_dbName);
         _embeddings.Setup(e => e.GetModelName()).Returns(NewModel);
         _embeddings.Setup(e => e.GetEmbeddingDimensions()).Returns(4);
         _store.Setup(s => s.EnsureCollectionExistsAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -96,10 +100,23 @@ public sealed class VectorReembeddingServiceTests : IDisposable
         return ids;
     }
 
-    private void EmbeddingsSucceed() =>
+    private void EmbeddingsSucceed(Action? meanwhile = null) =>
         _embeddings.Setup(e => e.GenerateEmbeddingsAsync(It.IsAny<List<string>>(), It.IsAny<CancellationToken>()))
+            .Callback(() => meanwhile?.Invoke())
             .ReturnsAsync((List<string> texts, CancellationToken _) =>
                 EmbeddingResult.CreateSuccess(texts.Select(_ => new[] { 0.1f, 0.2f, 0.3f, 0.4f }).ToList()));
+
+    /// <summary>Another writer (a reindex, a delete) changes the row in the database while the batch is working.</summary>
+    private void ElsewhereOnTheRow(Action<MeepleAiDbContext, VectorDocumentEntity> change)
+    {
+        using var other = TestDbContextFactory.CreateInMemoryDbContext(_dbName);
+        var row = other.Set<VectorDocumentEntity>().AsTracking().Single(v => v.Id == _vectorDocumentId);
+        change(other, row);
+        other.SaveChanges();
+    }
+
+    private void VerifyNothingSwapped() =>
+        _store.Verify(s => s.ReplaceByVectorDocumentIdAsync(It.IsAny<Guid>(), It.IsAny<List<Embedding>>(), It.IsAny<CancellationToken>()), Times.Never);
 
     private async Task<VectorDocumentEntity> ReloadDocAsync() =>
         await _db.Set<VectorDocumentEntity>().AsNoTracking().SingleAsync(v => v.Id == _vectorDocumentId, TestContext.Current.CancellationToken);
@@ -114,9 +131,8 @@ public sealed class VectorReembeddingServiceTests : IDisposable
     [Fact]
     public async Task OnSuccess_SwapsAllTheNewEmbeddingsInOneAtomicReplace_AndUpdatesTheDocument()
     {
-        // tre lotti da dieci: l'insieme si scambia una volta sola, non per lotto. Il documento parte da failed, con un
-        // errore, per vedere che alla fine è completed e senza errore.
-        var chunkIds = Seed(chunks: 25, status: "failed", error: "old failure");
+        // tre lotti da dieci: l'insieme si scambia una volta sola, non per lotto.
+        var chunkIds = Seed(chunks: 25);
         EmbeddingsSucceed();
 
         await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
@@ -153,39 +169,84 @@ public sealed class VectorReembeddingServiceTests : IDisposable
         doc.FirstIndexedAt.Should().Be(firstIndex, "a re-embedding is not a new KB");
     }
 
-    [Theory]
-    [Trait("Issue", "5324")]
-    [InlineData("processing")] // IndexPdfCommandHandler sets a completed row back to processing before a reindex
-    [InlineData("failed")]     // a reindex that failed leaves it failed, with its old dates
-    public async Task OnSuccess_AReindexInFlightOrFailed_KeepsItsFirstIndexDate(string status)
+    [Fact]
+    [Trait("Issue", "5331")]
+    public async Task OnSuccess_ACompletedIndexWithoutAFirstDate_DoesNotBecomeNew()
     {
-        // #5324: the re-embedding runs on every row whatever its status, and completes this one. It was completed
-        // before, so it is no new KB: the date keys on the column, not on the status.
-        var firstIndex = new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Utc);
-        Seed(chunks: 3, status: status, firstIndexedAt: firstIndex);
+        // A row older than the #5324 backfill can be completed with no first date. The re-embedding is no new KB, so
+        // it does not give it one: dated now, an old KB would count as «new this week».
+        Seed(chunks: 3, firstIndexedAt: null);
         EmbeddingsSucceed();
 
         await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
 
         var doc = await ReloadDocAsync();
-        doc.IndexingStatus.Should().Be("completed");
+        doc.EmbeddingModel.Should().Be(NewModel, "the re-embedding did run");
+        doc.FirstIndexedAt.Should().BeNull();
+    }
+
+    [Theory]
+    [Trait("Issue", "5331")]
+    [InlineData("failed", "old failure", false)] // its first indexing failed after the chunks were written
+    [InlineData("failed", "old failure", true)]  // a reindex that failed: out of the search until it is retried
+    [InlineData("processing", null, true)]       // IndexPdfCommandHandler sets a completed row back to processing
+    [InlineData("processing", null, false)]      // a first indexing in flight
+    [InlineData("pending", null, false)]         // a status no writer uses any more (#4725), still in old rows
+    public async Task AnIndexThatIsNotCompleted_IsLeftAsItWas(string status, string? error, bool completedBefore)
+    {
+        // The search reads only a completed index, and the pipeline writes the embeddings of the others with the current
+        // model when it resumes or finishes them. Completed here, a failed index would be searchable without the
+        // pipeline: no indexed event, so no catalog KB flag, and its PDF still Failed.
+        DateTime? firstIndex = completedBefore ? new DateTime(2025, 6, 1, 8, 0, 0, DateTimeKind.Utc) : null;
+        Seed(chunks: 3, status: status, error: error, firstIndexedAt: firstIndex);
+        EmbeddingsSucceed();
+
+        await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
+
+        _embeddings.Verify(e => e.GenerateEmbeddingsAsync(It.IsAny<List<string>>(), It.IsAny<CancellationToken>()), Times.Never,
+            "no embedding is paid for an index the batch leaves alone");
+        VerifyNothingSwapped();
+        VerifyOldEmbeddingsUntouched();
+        var doc = await ReloadDocAsync();
+        doc.IndexingStatus.Should().Be(status);
+        doc.IndexingError.Should().Be(error);
+        doc.EmbeddingModel.Should().Be(OldModel);
+        doc.EmbeddingDimensions.Should().Be(2);
+        doc.IndexedAt.Should().Be(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         doc.FirstIndexedAt.Should().Be(firstIndex);
+        _log.Entries.Should().Contain(l => l.Contains("leaves out 1 vector documents", StringComparison.Ordinal),
+            "the log says how many the batch left to the pipeline");
     }
 
     [Fact]
-    [Trait("Issue", "5324")]
-    public async Task OnSuccess_AnIndexThatNeverCompleted_GetsItsFirstIndexDate()
+    [Trait("Issue", "5331")]
+    public async Task AnIndexThatAReindexTakesOverWhileItsEmbeddingsAreComputed_IsNotSwapped()
     {
-        // #5324: its first indexing failed after the chunks were written, and the re-embedding is what makes it
-        // searchable for the first time. Left without a first date, the KB would be counted and never be new.
-        Seed(chunks: 3, status: "failed", error: "old failure", firstIndexedAt: null);
-        EmbeddingsSucceed();
+        // The batch can run for hours, and the status it read at the start gets old: a reindex started meanwhile owns
+        // the row, and its pipeline writes the embeddings.
+        Seed(chunks: 3);
+        EmbeddingsSucceed(meanwhile: () => ElsewhereOnTheRow((_, row) => row.IndexingStatus = "processing"));
 
         await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
 
+        VerifyNothingSwapped();
         var doc = await ReloadDocAsync();
-        doc.IndexingStatus.Should().Be("completed");
-        doc.FirstIndexedAt.Should().NotBeNull().And.Be(doc.IndexedAt, "this completion is its first");
+        doc.IndexingStatus.Should().Be("processing", "the reindex owns the row");
+        doc.EmbeddingModel.Should().Be(OldModel);
+        doc.IndexedAt.Should().Be(new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    [Trait("Issue", "5331")]
+    public async Task AnIndexDeletedWhileItsEmbeddingsAreComputed_IsNotSwapped()
+    {
+        Seed(chunks: 3);
+        EmbeddingsSucceed(meanwhile: () => ElsewhereOnTheRow((other, row) => other.Remove(row)));
+
+        await CreateSut().ExecuteAsync(NewJob(), TestContext.Current.CancellationToken);
+
+        VerifyNothingSwapped();
+        _log.Entries.Should().NotContain(l => l.StartsWith("Error:", StringComparison.Ordinal), "a deleted index is no failure");
     }
 
     [Fact]

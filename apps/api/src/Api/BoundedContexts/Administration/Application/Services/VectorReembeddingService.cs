@@ -5,16 +5,23 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.Administration.Application.Services;
 
 /// <summary>
-/// Re-embeds all vector documents using the current embedding provider (mxbai-embed-large).
+/// Re-embeds the completed vector documents using the current embedding provider (mxbai-embed-large).
 /// Used for model migration: e5-large → mxbai-embed-large.
 /// Reads text from TextChunks table, generates new embeddings, writes to pgvector.
 /// </summary>
+/// <remarks>
+/// #5331: only a <c>completed</c> index, and its status is left as it is. The search reads only those
+/// (<see cref="KbIndex"/>); a failed or processing index gets its embeddings from the
+/// pipeline, with the current model, when it is retried or finishes. Completed here, it was searchable without the
+/// pipeline (no indexed event, so no catalog KB flag, and its PDF still Failed), and a processing one raced it.
+/// </remarks>
 internal sealed class VectorReembeddingService
 {
     private readonly MeepleAiDbContext _dbContext;
@@ -38,23 +45,34 @@ internal sealed class VectorReembeddingService
     }
 
     /// <summary>
-    /// Re-embeds all vector documents, updating the batch job with progress.
+    /// Re-embeds the completed vector documents, updating the batch job with progress.
     /// </summary>
     public async Task ExecuteAsync(BatchJob job, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(job);
 
-        // Get all vector documents ordered by game for efficient processing. AsTracking is required: the context
-        // defaults to NoTracking (PERF-06), and without it the metadata written at the end of ReembedDocumentAsync
-        // (model, dimensions, IndexedAt) was never saved, so every document kept describing the old model.
+        // The completed vector documents (#5331), ordered by game for efficient processing. AsTracking is required:
+        // the context defaults to NoTracking (PERF-06), and without it the metadata written at the end of
+        // ReembedDocumentAsync (model, dimensions, IndexedAt) was never saved, so every document kept describing the
+        // old model.
         var vectorDocs = await _dbContext.Set<VectorDocumentEntity>()
             .AsTracking()
+            .Where(vd => vd.IndexingStatus == KbIndex.CompletedStatus)
             .OrderBy(vd => vd.GameId)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 
+        var notCompleted = await _dbContext.Set<VectorDocumentEntity>()
+            .CountAsync(vd => vd.IndexingStatus != KbIndex.CompletedStatus, cancellationToken).ConfigureAwait(false);
+        if (notCompleted > 0)
+        {
+            _logger.LogInformation(
+                "Re-embedding leaves out {NotCompleted} vector documents that are not completed: the pipeline embeds them",
+                notCompleted);
+        }
+
         if (vectorDocs.Count == 0)
         {
-            _logger.LogInformation("No vector documents found for re-embedding");
+            _logger.LogInformation("No completed vector documents found for re-embedding");
             return;
         }
 
@@ -70,6 +88,7 @@ internal sealed class VectorReembeddingService
 
         var totalProcessed = 0;
         var totalEmbeddings = 0;
+        var leftToThePipeline = 0;
         var errors = new List<string>();
 
         for (var i = 0; i < vectorDocs.Count; i++)
@@ -80,12 +99,19 @@ internal sealed class VectorReembeddingService
             try
             {
                 var embeddingCount = await ReembedDocumentAsync(doc, cancellationToken).ConfigureAwait(false);
-                totalEmbeddings += embeddingCount;
-                totalProcessed++;
+                if (embeddingCount is not { } count)
+                {
+                    leftToThePipeline++;
+                }
+                else
+                {
+                    totalEmbeddings += count;
+                    totalProcessed++;
 
-                _logger.LogInformation(
-                    "Re-embedded document {DocId} ({Index}/{Total}): {ChunkCount} embeddings",
-                    doc.Id, i + 1, vectorDocs.Count, embeddingCount);
+                    _logger.LogInformation(
+                        "Re-embedded document {DocId} ({Index}/{Total}): {ChunkCount} embeddings",
+                        doc.Id, i + 1, vectorDocs.Count, count);
+                }
             }
             catch (Exception ex)
             {
@@ -101,6 +127,11 @@ internal sealed class VectorReembeddingService
         }
 
         var summary = $"Re-embedded {totalProcessed}/{vectorDocs.Count} documents, {totalEmbeddings} total embeddings using {_embeddingService.GetModelName()}";
+        if (leftToThePipeline > 0)
+        {
+            summary += $". {leftToThePipeline} no longer completed when their turn came, left to their pipeline";
+        }
+
         if (errors.Count > 0)
         {
             summary += $". {errors.Count} errors.";
@@ -109,7 +140,8 @@ internal sealed class VectorReembeddingService
         _logger.LogInformation("Re-embedding complete: {Summary}", summary);
     }
 
-    private async Task<int> ReembedDocumentAsync(
+    /// <returns>The embeddings written, or <c>null</c> when the document was no longer completed (#5331).</returns>
+    private async Task<int?> ReembedDocumentAsync(
         VectorDocumentEntity doc,
         CancellationToken cancellationToken)
     {
@@ -165,21 +197,30 @@ internal sealed class VectorReembeddingService
             }
         }
 
+        // #5331: the status read when the batch started gets old, and the batch can run for hours. A reindex started
+        // since then owns the row (its pipeline writes the embeddings), and a deleted one has nothing to swap: read it
+        // again from the database, the change tracker still holds the old value.
+        var status = await _dbContext.Set<VectorDocumentEntity>()
+            .Where(vd => vd.Id == doc.Id)
+            .Select(vd => vd.IndexingStatus)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (!string.Equals(status, KbIndex.CompletedStatus, StringComparison.Ordinal))
+        {
+            _logger.LogInformation(
+                "Vector document {DocId} is no longer completed ({Status}): left to its pipeline", doc.Id, status ?? "deleted");
+            return null;
+        }
+
         // Swap the old embeddings for the new set in one transaction: if the insert fails the old ones stay (the
         // table only: see IVectorStoreAdapter.ReplaceByVectorDocumentIdAsync). Never empty here: every text chunk
         // yielded an embedding, or the batch loop threw.
         await _vectorStore.ReplaceByVectorDocumentIdAsync(doc.Id, embeddings, cancellationToken).ConfigureAwait(false);
 
-        // Update VectorDocumentEntity metadata
+        // Update VectorDocumentEntity metadata. Not the status (#5331: it was completed and stays so) nor the first
+        // date (#5324: a re-embedding is not a new KB).
         doc.EmbeddingModel = _embeddingService.GetModelName();
         doc.EmbeddingDimensions = _embeddingService.GetEmbeddingDimensions();
         doc.IndexedAt = DateTime.UtcNow;
-        // #5324: a re-embedding is not a new KB, and an index already completed keeps its first date. A row that
-        // never completed (its first indexing failed with the chunks written) becomes searchable here for the
-        // first time, and this is its first completion.
-        doc.FirstIndexedAt ??= doc.IndexedAt;
-        doc.IndexingStatus = "completed";
-        doc.IndexingError = null;
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return embeddings.Count;

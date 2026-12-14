@@ -14,7 +14,7 @@ using Pgvector;
 namespace Api.Infrastructure.Migrations
 {
     [DbContext(typeof(MeepleAiDbContext))]
-    [Migration("20261210142203_AddPrivateGameToSessions")]
+    [Migration("20261214023601_AddPrivateGameToSessions")]
     partial class AddPrivateGameToSessions
     {
         /// <inheritdoc />
@@ -16529,6 +16529,10 @@ namespace Api.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime?>("FirstIndexedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_indexed_at");
 
                     b.Property<Guid?>("GameId")
                         .HasMaxLength(64)

@@ -1,3 +1,4 @@
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
@@ -39,6 +40,14 @@ internal class UpdateUserProfileCommandHandler : ICommandHandler<UpdateUserProfi
         if (!string.IsNullOrWhiteSpace(command.DisplayName))
         {
             var trimmedDisplayName = command.DisplayName!.Trim();
+            // #5333: no name with an «@», which shows an address to other users. Here and not in
+            // UpdateUserProfileCommandValidator: this command returns nothing, and ValidationBehavior is registered for
+            // IRequest<TResponse> only, so that validator does not run.
+            if (!DisplayNameWithoutAddress.Holds(trimmedDisplayName))
+            {
+                throw new ValidationException(nameof(command.DisplayName), DisplayNameWithoutAddress.Message);
+            }
+
             if (!string.IsNullOrWhiteSpace(trimmedDisplayName))
             {
                 user.UpdateDisplayName(trimmedDisplayName);

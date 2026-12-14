@@ -2,6 +2,7 @@ using System.Threading;
 using Api.BoundedContexts.Authentication.Application.Commands;
 using Api.BoundedContexts.Authentication.Application.Commands.OAuth;
 using Api.BoundedContexts.Authentication.Application.DTOs;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Domain.Events;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
@@ -262,6 +263,69 @@ public sealed class HandleOAuthCallback_DomainAggregateTests : IDisposable
             "C3+I8: OAuth callback must persist new users with null PasswordHash. " +
             "A non-null value indicates the legacy GenerateRandomPasswordHash path " +
             "is still in effect.");
+    }
+
+    // -------------------------------------------------------------------------
+    // #5333: no new name holds an «@»
+    // -------------------------------------------------------------------------
+
+    [Theory]
+    [Trait("Issue", "5333")]
+    [InlineData("marta.rossi@vecchio.it")]
+    [InlineData("Marta (marta.rossi@vecchio.it)")]
+    [InlineData("DJ@Home.TV")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task OAuthCallback_NewUser_WhoseProviderNameIsAnAddressOrNothing_GetsAGeneratedName(string? providerName)
+    {
+        var stored = await NewUserNameAfterCallbackAsync("oauth-5333@test.local", providerName);
+
+        GeneratedDisplayName.IsGenerated(stored).Should().BeTrue($"«{stored}» would show an address, or nothing, to others");
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task OAuthCallback_NewUser_KeepsTheProviderName_WhenItHoldsNoAt()
+    {
+        // Only the «@» goes: not the profile's ASCII pattern, which would refuse a name like this one.
+        var stored = await NewUserNameAfterCallbackAsync("oauth-5333-jose@test.local", "José Ñúñez");
+
+        stored.Should().Be("José Ñúñez");
+    }
+
+    private async Task<string?> NewUserNameAfterCallbackAsync(string email, string? providerName)
+    {
+        var command = CreateTestCommand("google");
+        var tokenResponse = CreateTokenResponse();
+        SetupSuccessfulOAuthFlow(command, tokenResponse, new OAuthUserInfo("provider_user_5333", email, providerName));
+        _encryptionServiceMock
+            .Setup(e => e.EncryptAsync(It.IsAny<string>(), It.IsAny<string>()))
+            .ReturnsAsync("encrypted_token");
+        _mediatorMock
+            .Setup(m => m.Send(It.IsAny<CreateSessionCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreateSessionResponse(
+                User: new Api.BoundedContexts.Authentication.Application.DTOs.UserDto(
+                    Id: Guid.NewGuid(),
+                    Email: email,
+                    DisplayName: "irrelevant",
+                    Role: "User",
+                    Tier: "free",
+                    CreatedAt: DateTime.UtcNow,
+                    IsTwoFactorEnabled: false,
+                    TwoFactorEnabledAt: null,
+                    Level: 1,
+                    ExperiencePoints: 0),
+                SessionToken: "session_token",
+                ExpiresAt: DateTime.UtcNow.AddHours(24)));
+
+        var result = await _handler.Handle(command, TestCancellationToken);
+
+        result.IsNewUser.Should().BeTrue();
+        return await _dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Email == email)
+            .Select(u => u.DisplayName)
+            .SingleAsync(TestCancellationToken);
     }
 
     // -------------------------------------------------------------------------

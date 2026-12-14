@@ -7,9 +7,10 @@ namespace Api.BoundedContexts.Authentication.Domain.Constants;
 /// from the profile.
 /// </summary>
 /// <remarks>
-/// The name is made in two places (the register endpoint and the OAuth callback) and recognized in a third (the
-/// words of the account emails, which must not greet a person with «Hello Player-1a2b3c4»). All three go through
-/// here, so that «generated» is said once, by the code that generates, and not guessed by whoever reads the name.
+/// The name is made wherever nobody chose one (the register endpoint, the OAuth callback, the invitations: #5173,
+/// #5333) and recognized by the words of the account emails, which must not greet a person with «Hello
+/// Player-1a2b3c4». All of them go through here, so that «generated» is said once, by the code that generates, and not
+/// guessed by whoever reads the name.
 /// A person who types exactly this shape for themselves is greeted without a name, which costs nothing.
 /// </remarks>
 internal static class GeneratedDisplayName

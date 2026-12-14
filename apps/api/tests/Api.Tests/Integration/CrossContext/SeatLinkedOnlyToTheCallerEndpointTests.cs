@@ -96,6 +96,7 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
             participants = new object[]
             {
                 new { displayName = "Host", isOwner = true },
+                new { displayName = "Ospite" },
                 new { displayName = "Marta", userId = linked },
             },
         });
@@ -120,6 +121,20 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
         (await ReadAsync(db => db.SessionTrackingParticipants.Where(p => p.SessionId == sessionId && !p.IsOwner)
                 .Select(p => new { p.UserId, p.DisplayName }).ToListAsync()))
             .Should().BeEquivalentTo(new[] { new { UserId = (Guid?)null, DisplayName = "Ospite" }, new { UserId = (Guid?)hostId, DisplayName = "Io" } });
+    }
+
+    [Fact(DisplayName = "#5338: the owner's seat of a new game session is the caller, whatever account its entry names")]
+    public async Task GameSession_TheOwnersSeatIsTheCaller_WhateverAccountItsEntryNames()
+    {
+        var (hostId, host) = await NewUserAsync();
+        var (victimId, _) = await NewUserAsync();
+
+        var sessionId = await CreateGameSessionAsync(host, await KbReadyGameAsync(hostId),
+            new object[] { new { displayName = "Host", isOwner = true, userId = victimId } });
+
+        (await ReadAsync(db => db.SessionTrackingParticipants.Where(p => p.SessionId == sessionId)
+                .Select(p => p.UserId).ToListAsync()))
+            .Should().Equal((Guid?)hostId);
     }
 
     // ---- POST /game-sessions/{sessionId}/participants ----
@@ -175,7 +190,11 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
         {
             gameId,
             title = "La campagna",
-            participants = new[] { new { userId = (Guid?)linked, displayName = "Marta", isOwner = false } },
+            participants = new[]
+            {
+                new { userId = (Guid?)null, displayName = "Ospite", isOwner = false },
+                new { userId = (Guid?)linked, displayName = "Marta", isOwner = false },
+            },
         });
 
         await ShouldBeRefusedAsync(response);
@@ -205,6 +224,25 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
                 .Where(p => p.Session!.UserId == hostId && !p.IsOwner)
                 .Select(p => new { p.UserId, p.DisplayName }).ToListAsync()))
             .Should().BeEquivalentTo(new[] { new { UserId = (Guid?)null, DisplayName = "Ospite" }, new { UserId = (Guid?)hostId, DisplayName = "Io" } });
+    }
+
+    [Fact(DisplayName = "#5338: the owner's seat of a new campaign is the caller, whatever account its entry names")]
+    public async Task Campaign_TheOwnersSeatIsTheCaller_WhateverAccountItsEntryNames()
+    {
+        var (hostId, host) = await NewUserAsync();
+        var (victimId, _) = await NewUserAsync();
+
+        var response = await SendAsync(host, HttpMethod.Post, "/api/v1/gamebook/campaigns", new
+        {
+            gameId = await GameAsync(),
+            title = "La campagna",
+            participants = new[] { new { userId = (Guid?)victimId, displayName = "Marta", isOwner = true } },
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        (await ReadAsync(db => db.SessionTrackingParticipants.Where(p => p.Session!.UserId == hostId)
+                .Select(p => p.UserId).ToListAsync()))
+            .Should().Equal((Guid?)hostId);
     }
 
     // ---- GET /live-sessions/{sessionId}/participants ----

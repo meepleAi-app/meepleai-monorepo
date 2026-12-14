@@ -46,7 +46,7 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
 
 1. **[a, deciso] D10: le domande «del job notturno» non vengono dal manuale.**
    - Cosa scrive il job: per ogni gioco del catalogo indicizzato, cinque modelli fissi col solo titolo, senza leggere il manuale (`KbSuggestedQuestionsJob.cs:12-18,143-158`). Sono «Come si svolge un turno in X?», «Quali sono le regole di base di X?», «Come si vince a X?», «Quanti giocatori possono giocare a X?», «Quanto dura una partita a X?».
-   - Il contrasto col mockup: le chiama «ricavate dal manuale» (state-02) e le mette sotto «Il manuale parla di» (state-08). «Quanti giocatori» e «Quanto dura» stanno nei metadati più che nel regolamento, quindi invitano una rinuncia.
+   - Il contrasto col mockup di prima di `1f241ed5a2`: le chiamava «ricavate dal manuale» (state-02) e le metteva sotto «Il manuale parla di» (state-08). «Quanti giocatori» e «Quanto dura» stanno nei metadati più che nel regolamento, quindi invitano una rinuncia.
    - La prima stesura del piano applicava D10 con due correttivi (al più tre domande dal job, niente doppioni coi modelli del client); superata dalla decisione qui sotto.
    - **Deciso dall'utente (2026-12-14):** il job non è una fonte. All'avvio, per ogni gioco del catalogo o privato, tre modelli col nome del gioco e due frasi fisse; dopo NO_RESULTS, «Prova a chiedere» con le prime due. Le domande ricavate davvero dal manuale sono #5376. Il mockup è aggiornato (state-02, state-08, state-09).
 2. **D6: il proxy Next non passa l'annullamento all'API.**
@@ -57,11 +57,11 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
    - Lo stato 01 mostra una conversazione riaperta con «utile» premuto e «Grazie!» (`page-game-chat.html:343`).
    - Nessuna lettura restituisce la valutazione, e ogni POST aggiunge una riga: l'indice su `message_id` non è unico (`KbUserFeedbackConfiguration.cs:25`), e i conteggi admin (`CountOutcomesByVersionAsync`) contano anche i doppi.
    - Il piano tiene il comportamento di oggi, cioè lo stato locale (`ChatMessageList.tsx:101-128`). Una valutazione per messaggio, sostituibile ed esposta nel DTO, è un dato nuovo.
-   - **Deciso dall'utente (2026-12-14):** riaprendo la conversazione la valutazione non resta, come oggi. Le righe doppie e le statistiche admin sono #5377. Il mockup lo dice in state-01.
+   - **Deciso dall'utente (2026-12-14):** riaprendo la conversazione la valutazione non resta, come oggi. La lettura, con le parole dell'opzione scelta («Riaprendo, pollici non premuti e niente follow-up»): riaprendo, «utile» e «non utile» ci sono sotto ogni risposta salvata, e nessuno è premuto; i follow-up non ci sono (punto 11). C16 lo fissa con un test. Le righe doppie e le statistiche admin sono #5377. Il mockup lo dice in state-01.
 4. **[a, deciso] D17 (#5363): `NoText` è più largo della decisione.**
    - Decisione e mockup (:1586) nominano l'indice vuoto e quello mai costruito.
    - B1 mette in `NoText` altri due casi, che non avanzano da soli: un indice `pending` orfano (#4725, `GetGamesWithKbQueryHandler.cs:140-141`) e uno `failed` su un PDF `Ready` (`IndexPdfCommandHandler.cs:710`). Segue la divisione di `KbStatusOf` (`GetGamesWithKbQueryHandler.cs:147-162`).
-   - Per la lettura letterale si tolgono due righe della teoria, e la condizione diventa «nessun `vector_document`, o `completed` con zero chunk».
+   - L'alternativa, scartata: per la lettura letterale si toglievano due righe della teoria, e la condizione diventava «nessun `vector_document`, o `completed` con zero chunk».
    - **Deciso dall'utente (2026-12-14):** tutti e quattro i casi vanno in `NoText`, come scrive B1.
 5. **D4: «niente thread vuoti» vale per l'elenco, non per il database.**
    - Il thread si scrive alla POST (`CreateChatThreadCommandHandler.cs:63-82`). Un primo invio che finisce in errore, in quota o con «Ferma» lascia quindi un thread vuoto.
@@ -89,6 +89,10 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
 12. **D6: un «Ferma» nell'istante del salvataggio può salvare.**
     - Il server controlla l'annullamento e poi salva (A6). Un «Ferma» che arriva fra il controllo e il commit salva uno scambio che il client ha appena tolto, rimettendo la domanda nel campo.
     - Il client dopo «Ferma» non rilegge il thread (C12), quindi la discrepanza resta fino alla riapertura. Il limite è accettato.
+13. **La prova sul telefono vero, che il disegno chiede (§ «Come si verifica una tappa»), non si fa in questa tappa.**
+    - Il disegno vuole lo stack locale su un telefono Android vero, con `adb reverse` sulle porte 3000, 8080 e 9000, e le schermate prese dal telefono.
+    - Decisione dell'utente del 2026-12-09, scritta nella DoD di #5297 e in #5304: le tappe si provano in locale nel browser del PC, a 390×844 e a desktop, in chiaro e in scuro, con le schermate nella PR. Il telefono torna con #5304.
+    - D17 segue questa decisione; la PR la riporta con il rimando.
 
 ## Decisioni
 
@@ -152,7 +156,7 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
 18. **D18 — Verifica:**
     - TDD per ogni compito, e mutanti sui pezzi nuovi;
     - Playwright a viewport mobile (D15) e axe (D16), in locale;
-    - lo stack -sim a 390×844 e 1280×860, chiaro e scuro (D17);
+    - lo stack -sim a 390×844 e 1280×860, chiaro e scuro, nel browser del PC e non sul telefono (D17, «Da verificare» 13);
     - i gate statici di Dev Fast verdi.
 19. **D19 — Una PR sola.** I componenti sostituiti spariscono: `git grep` → 0, dichiarato nella PR (D12).
 
@@ -187,8 +191,11 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
 - **K10 — L'elenco ha la forma di A9 (`game.isPrivate`, `game.title`).** D8 la riceveva come `kind` e `name`; lo schema zod di D3 la porta a `ChatGameRef`.
   - Il filtro `gameId` di A9 cade (YAGNI): la riapertura dell'ultimo thread usa `GET /chat-threads?gameId=`, la stessa cache di «Le tue domande» (`useGameQuestions.ts:38,82`).
   - Quell'elenco oggi non passa da zod (`chatClient.ts:141-146`). C3 lo fa validare con `ChatThreadDtoSchema`, così un thread arrivato di lì ha `backendMessageId` e i riferimenti filtrati, come uno letto per id. L'id di un messaggio, nel client, è `backendMessageId` (`chat.schemas.ts:52-55`).
-- **K11 — Due funzioni si chiamavano `conversationTitle`.** Quella della riga dell'elenco resta `conversationTitle` (D3); quella della testata della chat diventa `threadHeaderTitle` (C11).
-- **K12 — Testid.** C tiene i testid di oggi sui componenti nuovi (`message-input`, `send-message-button`, `chat-bubble`, `game-chat-header`, `continue-button`), così nessun file e2e cresce fra un commit e l'altro. Gli spec portati o nuovi cercano per ruolo e nome (D4, D15).
+- **K11 — Il titolo di una conversazione ha una funzione sola, `conversationTitle` (C2, `lib/chat/conversation-title.ts`).**
+  - La regola: il titolo dato con Rinomina, altrimenti la prima domanda, altrimenti «Nuova conversazione».
+  - La chiamano la testata della chat (`threadHeaderTitle`, C11, con la prima domanda visibile o quella in attesa), la riga dell'elenco (D3) e la voce dell'hub (D9).
+  - Le stesure la scrivevano due volte, con lo stesso nome; ora la regola si prova una volta sola, in C2.
+- **I componenti nuovi non hanno testid, salvo `game-chat` (C19) e `game-chat-rules-gate` (C18), che legge C20.** I test e gli spec cercano per ruolo e nome (D4, D15). Fino a D5 e D6 i testid della chat di oggi li dichiarano ancora i componenti vecchi, e D4 toglie dagli e2e ogni ricerca che li usa prima che spariscano.
 - **K13 — Domande all'avvio:** superato dalla decisione dell'utente del 2026-12-14 («Da verificare» 1): tre modelli e due frasi fisse per ogni gioco, come il mockup aggiornato (state-02, state-09).
 - **K14 — Le righe dell'elenco sono `MeepleCard` (vincolo del disegno), non una riga scritta a mano.**
   - Le stesure: C-21 chiedeva `MeepleCard`; D8 proponeva `ConversationRow` con `GameTintScope`.
@@ -221,7 +228,7 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
   - `AnswerReference` porta una pagina minore di 1 a null; un `PdfId` vuoto è un errore.
   - `RecordExchange` data la domanda con l'istante in cui è stata fatta (`askedAt`), che «Le tue domande» mostra. Su un thread chiuso dà `ConflictException`.
   - `ContinueAnswer` riusa `ReplaceAssistantAnswer` (#5231).
-- A-8. **Il registro rilegge il thread al salvataggio** e riapplica `ChatThreadHistoryPolicy` e il controllo del thread chiuso.
+- A-8. **Il registro rilegge il thread al salvataggio** e riapplica `ChatThreadHistoryPolicy` e il controllo del thread chiuso. In più vuole il thread sullo stesso gioco e non dell'assistente in partita: `WhyNot` lascia passare un thread senza gioco (`ChatThreadHistoryPolicy.cs:44-48`), e quelli dell'assistente in partita non hanno gioco (`AssistantTurnRunner.cs:182-184`).
   - L'annullamento risale. Ogni altro errore va in `LogError` e dà un Complete senza `answerMessageId`: un errore dopo i token farebbe sparire una risposta già letta (`AiEndpoints.cs:221-234`).
   - Un thread cancellato durante lo stream vale «non salvare» e non si ricrea.
 - A-9. **«Continua» prolunga il messaggio che il gettone nomina.** `ContinuationGrant` porta già il thread (`IContinuationTokenStore.cs:44-49`), e ora anche `AnswerMessageId`. Il client non sceglie il messaggio. Il testo intero è `ContinuationJoiner.Whole`, quello che le viste calcolavano a schermo (`persistAssistantAnswer.ts:52-64`).
@@ -329,7 +336,7 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
   - Nessuna chiave `text` nelle citazioni dello stream della chat.
   - I riferimenti salvati sono solo `{pdfId, page}`.
   - Nessun testo del manuale nel DOM della chat.
-- **Il contratto SSE cambia solo per aggiunta.**
+- **Il contratto SSE cambia solo per aggiunta, salvo l'evento Citations della chat, che perde `text` e `Quote` (D5, A8).**
   - Nessun evento nuovo, e lo stesso ordine: Complete, InlineCitation, ContinuationAvailable, follow-up.
   - Il Complete aggiunge `references` e `answerMessageId`; l'Error della quota aggiunge `resetsAt`.
   - Ogni altro evento resta byte-identico.
@@ -452,9 +459,9 @@ ContinueAnswer_OfAMessageNotInTheThread_IsNotFound         // Throw<NotFoundExce
   - In `MessagesJson` la chiave `References` manca quando è vuota (A-6).
   - `QaStreamTestKit` (`internal static`): le costanti `Question`, `SetupChunkText`, `SetupChunkPage` (3), `ScoringChunkText`, `ScoringChunkPage` (7), e i metodi:
 ```csharp
-(Guid UserId, string Token, Guid GameId) SeedAskerWithOwnedGameAsync(IServiceProvider services, CancellationToken ct);
-Guid SeedRulebookAsync(IServiceProvider services, Guid gameId, Guid askerId, bool uploadedByAsker, CancellationToken ct);
-List<JsonElement> StreamQaAsync(HttpClient client, string token, object body, bool followUps, CancellationToken ct);
+Task<(Guid UserId, string Token, Guid GameId)> SeedAskerWithOwnedGameAsync(IServiceProvider services, CancellationToken ct);
+Task<Guid> SeedRulebookAsync(IServiceProvider services, Guid gameId, Guid askerId, bool uploadedByAsker, CancellationToken ct);
+Task<List<JsonElement>> StreamQaAsync(HttpClient client, string token, object body, bool followUps, CancellationToken ct);
 // più Answer, AnswerEndingWith, TypeOf, TypesOf, KeysOf
 ```
 
@@ -555,7 +562,7 @@ Whole_WithoutARewrite_AppendsAfterThePartial   // "First you" + [" shuffle the d
 - Test: `apps/api/tests/Api.Tests/BoundedContexts/KnowledgeBase/Application/Services/Answering/ChatAnswerRecorderTests.cs`
 
 **Interfaces:**
-- Consumes: `IChatThreadRepository`, `IUnitOfWork`, `ChatThreadHistoryPolicy.WhyNot`, A1.
+- Consumes: `IChatThreadRepository`, `IUnitOfWork`, `ChatThreadHistoryPolicy.WhyNot`, `ChatThread.GameId` e `ChatThread.LiveSessionId`, A1.
 - Produces:
 ```csharp
 internal interface IChatAnswerRecorder
@@ -578,11 +585,14 @@ internal sealed record RecordedAnswer(Guid AnswerMessageId, IReadOnlyList<Answer
 RecordAnswerAsync_OnTheAskersThread_SavesQuestionAndAnswer   // AnswerMessageId == saved.Messages[1].Id; 2 messaggi; UpdateAsync e SaveChangesAsync Once
 RecordAnswerAsync_OnAThreadOfAnotherUser_SavesNothing        // null; UpdateAsync Never
 RecordAnswerAsync_OnAThreadOfAnotherGame_SavesNothing        // null; UpdateAsync Never
+RecordAnswerAsync_OnAThreadWithoutAGame_SavesNothing         // thread con gameId null (WhyNot lo lascerebbe passare) → null; UpdateAsync Never
+RecordAnswerAsync_OnAnInGameAssistantThread_SavesNothing     // thread con LiveSessionId, anche sullo stesso gioco → null; UpdateAsync Never
 RecordAnswerAsync_OnAClosedThread_SavesNothing               // null; UpdateAsync Never
 RecordAnswerAsync_OnAThreadThatIsGone_SavesNothing           // GetByIdAsync → null; null
 RecordAnswerAsync_WhenTheSaveFails_ReturnsNull               // SaveChangesAsync → DbUpdateException; null, nessuna eccezione
 RecordAnswerAsync_WhenCancelled_Throws                       // SaveChangesAsync → OperationCanceledException; ThrowAsync<OperationCanceledException>()
-RecordContinuationAsync_ReplacesTheAnswer_AndAddsTheNewReferences // Content == WholeAnswer; References vecchi ∪ nuovi; conteggio invariato
+RecordContinuationAsync_ReplacesTheAnswer_AndAddsTheNewReferences // Content == WholeAnswer; References del messaggio vecchi ∪ nuovi; conteggio invariato;
+                                                                  // result.References == vecchi ∪ nuovi, in ordine (il Complete della continuazione li porta così)
 RecordContinuationAsync_OfAMessageThatIsNotAnAnswerOfTheThread_SavesNothing // id di una domanda, o assente → null; UpdateAsync Never
 ```
 - [ ] **Esecuzione che fallisce:** `dotnet test apps/api/tests/Api.Tests/Api.Tests.csproj --filter "FullyQualifiedName~ChatAnswerRecorderTests"`. Atteso: `CS0246` su `IChatAnswerRecorder`.
@@ -590,15 +600,21 @@ RecordContinuationAsync_OfAMessageThatIsNotAnAnswerOfTheThread_SavesNothing // i
   - Risultato null, con un log `Information`, quando:
     - il thread non c'è;
     - `WhyNot(thread, userId, gameId)` non è null;
+    - `thread.GameId != gameId` (un thread senza gioco compreso);
+    - `thread.LiveSessionId is not null` (il thread dell'assistente in partita);
     - il thread è chiuso;
     - nel caso della continuazione, il messaggio non è una risposta viva del thread.
   - Altrimenti: metodo di dominio, `UpdateAsync`, `SaveChangesAsync(ct)`.
   - `OperationCanceledException` risale; ogni altra eccezione va in `LogError` e dà null.
+  - `RecordedAnswer.References` è l'insieme salvato sul messaggio: per una continuazione, i vecchi più i nuovi.
 - [ ] **Esecuzione che passa:** stesso comando, verde.
 - [ ] **Commit:** `feat(kb): il registro di domanda e risposta nel thread (#5367)`
 - [ ] **Mutanti:**
   - senza il controllo della policy → rosso `…AnotherUser…`;
-  - senza il controllo del thread chiuso → rosso `…ClosedThread…`.
+  - senza il controllo del gioco del thread → rosso `…WithoutAGame…`;
+  - senza il controllo di `LiveSessionId` → rosso `…InGameAssistantThread…`;
+  - senza il controllo del thread chiuso → rosso `…ClosedThread…`;
+  - una continuazione che restituisce solo i riferimenti nuovi → rosso `RecordContinuationAsync_ReplacesTheAnswer_AndAddsTheNewReferences`.
 
 ### Task A6: Il server salva domanda e risposta della chat
 
@@ -670,7 +686,7 @@ AQuestionStoppedByTheQuota_IsNotSavedInTheThread            // AlreadyAnsweredTo
   - `ReferencesForAsync(answer, inline, passages, userId, ct)`: `CandidatePdfIds`, poi `GetByIdsAsync` se l'insieme non è vuoto, poi il filtro `PdfVisibility.IsVisibleTo(p.IsPublic, p.UploadedByUserId, PdfViewer.Of(userId))`, poi `AnswerReferences.Select`.
   - Si salva solo con `query.ThreadId` presente, `query.Continuation is null`, `answer.Length > 0` e `!cancellationToken.IsCancellationRequested`.
   - La nota di `QaCacheKey` (`:875-878`) si aggiorna (A-16).
-- [ ] **Esecuzione che passa:** stesso comando, verde; poi `dotnet test apps/api/tests/Api.Tests/Api.Tests.csproj --filter "Category=Unit&BoundedContext=KnowledgeBase"`, verde.
+- [ ] **Esecuzione che passa:** stesso comando, verde; poi `dotnet test apps/api/tests/Api.Tests/Api.Tests.csproj --filter "FullyQualifiedName~StreamQaSseContractCharacterizationTests"` (il compito ne cambia `ScriptedLlmService`), verde; poi `dotnet test apps/api/tests/Api.Tests/Api.Tests.csproj --filter "Category=Unit&BoundedContext=KnowledgeBase"`, verde.
 - [ ] **Commit:** `feat(kb): il server salva domanda e risposta della chat (#5367)`
 - [ ] **Mutanti:**
   - senza la guardia dell'annullamento sul percorso dalla cache → rosso `Handle_ACachedAnswerStoppedAtItsLastWord_IsNotRecorded`;
@@ -689,7 +705,7 @@ AQuestionStoppedByTheQuota_IsNotSavedInTheThread            // AlreadyAnsweredTo
 - Consumes: A4 (`ContinuationJoiner.Whole`), A5, A6.
 - Produces:
   - Il messaggio da prolungare viene dal gettone. Il client manda `{ gameId, query: "", continuationToken }`, e il suo `chatId` non conta.
-  - Il Complete della continuazione porta lo stesso `answerMessageId` della risposta tagliata e i riferimenti uniti.
+  - Il Complete della continuazione porta lo stesso `answerMessageId` della risposta tagliata e i riferimenti uniti: quelli della risposta tagliata, poi i nuovi, senza doppioni (`RecordedAnswer.References` di A5).
 
 - [ ] **Test che falliscono.**
 ```csharp
@@ -706,6 +722,9 @@ Continua_WithAnotherThreadAsChatId_ExtendsTheThreadOfTheToken
   // due thread del chiamante sullo stesso gioco; gettone emesso nel primo (risposta M); continuazione con chatId del secondo
   // → complete.answerMessageId == M; il primo ha content "Each player draws five cards."; il secondo resta com'era
 Continua_OfAnAnswerAskedOutsideAThread_SavesNothing      // prima domanda senza chatId → messageCount 0, niente answerMessageId
+Continua_CarriesTheOldAndTheNewReferences
+  // la risposta tagliata consegna SetupChunkText (complete.references [{p:3}]); la continuazione consegna ScoringChunkText
+  // → complete.references == [{p:3},{p:7}], in quest'ordine; messages[1].references uguale
 ```
   Il test esistente di `StreamQaQueryHandlerContinuationTests.cs:48` resta verde: il doppio, per default, non salva.
 - [ ] **Esecuzione che fallisce:** `dotnet test apps/api/tests/Api.Tests/Api.Tests.csproj --filter "FullyQualifiedName~StreamQaQueryHandlerTests|FullyQualifiedName~RedisContinuationTokenStoreTests|FullyQualifiedName~ChatThreadAnswersEndpointTests"`. Atteso: `ContinuationGrant` non ha `AnswerMessageId`.
@@ -716,7 +735,9 @@ Continua_OfAnAnswerAskedOutsideAThread_SavesNothing      // prima domanda senza 
   - `AiEndpoints` passa i due id dal gettone riscattato.
 - [ ] **Esecuzione che passa:** stesso comando, verde.
 - [ ] **Commit:** `feat(kb): Continua prolunga la risposta salvata nel thread (#5367)`
-- [ ] **Mutante:** il ramo della continuazione prende il thread da `query.ThreadId` invece che dal gettone → rosso `Continua_WithAnotherThreadAsChatId_ExtendsTheThreadOfTheToken`.
+- [ ] **Mutanti:**
+  - il ramo della continuazione prende il thread da `query.ThreadId` invece che dal gettone → rosso `Continua_WithAnotherThreadAsChatId_ExtendsTheThreadOfTheToken`;
+  - il Complete della continuazione con i soli riferimenti nuovi (`references` invece di `recorded?.References`) → rosso `Continua_CarriesTheOldAndTheNewReferences`.
 
 ### Task A8: Lo stream della chat non manda il testo del manuale (D5)
 
@@ -837,7 +858,7 @@ internal static class QaFollowUps
     internal static Task<string?> GameTitleAsync(IMediator mediator, Guid gameId, Guid userId, CancellationToken ct);
 }
 // QaStreamTestKit
-(Guid UserId, string Token, Guid PrivateGameId) SeedAskerWithPrivateGameAsync(IServiceProvider services, CancellationToken ct);
+Task<(Guid UserId, string Token, Guid PrivateGameId)> SeedAskerWithPrivateGameAsync(IServiceProvider services, CancellationToken ct);
 ```
   L'evento 8 porta al più tre domande, anche per un gioco privato del chiamante.
 
@@ -1066,8 +1087,8 @@ expect(threadSelectionFromParams(null)).toEqual({ kind: 'latest' });
 ### Task C2: Rinomina e cancella una conversazione, condivisi da chat ed elenco
 
 **Files:**
-- Create: `apps/web/src/hooks/queries/chatThreadKeys.ts`, `apps/web/src/hooks/queries/useConversationMutations.ts`, `apps/web/src/components/features/conversations/ConversationRenameDialog.tsx`, `apps/web/src/components/features/conversations/ConversationDeleteDialog.tsx`
-- Test: `apps/web/src/hooks/queries/__tests__/useConversationMutations.test.tsx`, `apps/web/src/components/features/conversations/__tests__/ConversationRenameDialog.test.tsx`, `apps/web/src/components/features/conversations/__tests__/ConversationDeleteDialog.test.tsx`
+- Create: `apps/web/src/lib/chat/conversation-title.ts` (K11), `apps/web/src/hooks/queries/chatThreadKeys.ts`, `apps/web/src/hooks/queries/useConversationMutations.ts`, `apps/web/src/components/features/conversations/ConversationRenameDialog.tsx`, `apps/web/src/components/features/conversations/ConversationDeleteDialog.tsx`
+- Test: `apps/web/src/lib/chat/__tests__/conversation-title.test.ts`, `apps/web/src/hooks/queries/__tests__/useConversationMutations.test.tsx`, `apps/web/src/components/features/conversations/__tests__/ConversationRenameDialog.test.tsx`, `apps/web/src/components/features/conversations/__tests__/ConversationDeleteDialog.test.tsx`
 
 **Interfaces:**
 - Consumes: `api.chat.updateThreadTitle`, `api.chat.deleteThread` (`chatClient.ts:183-193`); `gameChatThreadsKey` (`useGameQuestions.ts:38`); `GameTintScope`; `Btn`.
@@ -1075,11 +1096,16 @@ expect(threadSelectionFromParams(null)).toEqual({ kind: 'latest' });
 ```ts
 export const chatThreadKeys = { all: ['chat-threads'] as const, detail: (id: string) => ['chat-threads', 'detail', id] as const };
 export const conversationsKeys = { all: ['chat-conversations'] as const, list: () => ['chat-conversations', 'list'] as const };
-export function titleToSave(input: string, firstQuestion: string): string;
-export function useRenameConversation(): UseMutationResult<ChatThreadDto, Error, { threadId: string; title: string; firstQuestion: string }>;
+// lib/chat/conversation-title.ts (K11)
+export const NEW_CONVERSATION_TITLE = 'Nuova conversazione';
+export function conversationTitle(c: { readonly title: string | null; readonly firstQuestion: string | null }): string;
+  // il titolo dato con Rinomina, altrimenti la prima domanda, altrimenti NEW_CONVERSATION_TITLE; i valori di soli spazi non contano
+// useConversationMutations.ts
+export function titleToSave(input: string, firstQuestion: string | null): string; // '' solo se input e prima domanda sono vuoti
+export function useRenameConversation(): UseMutationResult<ChatThreadDto, Error, { threadId: string; title: string; firstQuestion: string | null }>;
 export function useDeleteConversation(): UseMutationResult<void, Error, { threadId: string }>;
 export interface ConversationRenameDialogProps { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly threadId: string;
-  readonly currentTitle: string; readonly firstQuestion: string; readonly tint?: GameTint | null; readonly onRenamed?: (title: string) => void }
+  readonly currentTitle: string; readonly firstQuestion: string | null; readonly tint?: GameTint | null; readonly onRenamed?: (title: string) => void }
 export interface ConversationDeleteDialogProps { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly threadId: string;
   readonly title: string; readonly gameName: string; readonly onDeleted?: () => void }
 ```
@@ -1089,6 +1115,11 @@ export interface ConversationDeleteDialogProps { readonly open: boolean; readonl
 expect(titleToSave('  Il faro  ', 'q')).toBe('Il faro');
 expect(titleToSave('   ', ' Quante carte? ')).toBe('Quante carte?');
 expect(titleToSave('x'.repeat(250), 'q')).toHaveLength(200);
+expect(titleToSave('  ', null)).toBe('');
+// conversation-title.test.ts
+expect(conversationTitle({ title: 'Il faro e la stiva', firstQuestion: 'Q' })).toBe('Il faro e la stiva');
+expect(conversationTitle({ title: '   ', firstQuestion: ' Quante carte? ' })).toBe('Quante carte?');
+expect(conversationTitle({ title: null, firstQuestion: null })).toBe('Nuova conversazione');
 it('rinomina: PATCH col titolo da salvare, il dettaglio in cache, poi invalida elenco e «Le tue domande»')
    // updateThreadTitle('t1','Il faro'); getQueryData(chatThreadKeys.detail('t1')).title === 'Il faro';
    // invalidateQueries({queryKey:['chat-conversations']}) e ({queryKey:['game-chat-threads']})
@@ -1096,18 +1127,20 @@ it('cancella: DELETE, il dettaglio tolto dalla cache, le stesse due invalidazion
 it('«Rinomina la conversazione» con «Senza un titolo, vale la prima domanda.»')
 it('il campo parte dal titolo di oggi; «Salva» manda il titolo, chiude, onRenamed("Il faro")')
 it('«Salva» spento finché il titolo da salvare è quello di oggi, e durante la richiesta')
+it('senza titolo e senza prima domanda «Salva» resta spento')                // firstQuestion null, campo vuoto → disabled; nessuna PATCH
 it('«Annulla» chiude senza richieste')
 it('errore: role=alert «Non è stato possibile salvare il titolo. Riprova.», il dialogo resta aperto')
 it('«Cancellare «Il faro e la stiva»?» e «La conversazione su Porto Ventoso sparisce, con tutte le risposte. Non si può annullare.»')
 it('«Cancella» manda una DELETE, chiude, onDeleted; «Annulla» non manda niente')
 it('errore: role=alert «Non è stato possibile cancellare la conversazione. Riprova.», resta aperto')
 ```
-- [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/hooks/queries/__tests__/useConversationMutations.test.tsx src/components/features/conversations`. Atteso: rosso.
+- [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/lib/chat/__tests__/conversation-title.test.ts src/hooks/queries/__tests__/useConversationMutations.test.tsx src/components/features/conversations`. Atteso: rosso.
 - [ ] **Implementazione.**
   - Un solo Radix Dialog per finestra: dal basso su telefono, al centro da `lg`, un montaggio a ogni larghezza, come `WhoPlaysSheet.tsx:15,168-207`.
   - I testi vengono dal mockup (:644-652, :716-724, :1508-1520).
   - «Cancella» è distruttivo; «Salva» prende la tinta solo se arriva `tint`.
-  - Il PATCH non parte mai con un titolo vuoto (`ChatThread.cs:261-264`).
+  - Il PATCH non parte mai con un titolo vuoto (`ChatThread.cs:261-264`): con `titleToSave` vuoto «Salva» resta spento.
+  - `conversationTitle` è una funzione pura, senza dipendenze dal client.
 - [ ] **Esecuzione che passa:** stesso comando, verde.
 - [ ] **Commit:** `feat(web): rinomina e cancella una conversazione (#5367)`
 
@@ -1141,7 +1174,7 @@ it('getThreadsByGame valida i thread: l’id del messaggio è backendMessageId, 
 ```
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/lib/api/schemas/__tests__/chat-thread-message-references.test.ts src/lib/api/clients/__tests__/chatClient-threads.test.ts`. Atteso: i casi dello schema e di `getThreadsByGame` rossi; il caso di `createThread` rosso in `pnpm typecheck`.
 - [ ] **Implementazione:** `references` è un array opzionale, o `null`, di elementi qualunque, che a parse finito diventa la lista dei soli elementi validi. Un riferimento rotto non fa fallire il thread.
-- [ ] **Esecuzione che passa:** stesso comando, più `pnpm exec vitest run src/hooks/queries/__tests__/useGameQuestions.test.tsx src/components/features/game-page` (l'altro lettore dell'elenco); `pnpm typecheck`.
+- [ ] **Esecuzione che passa:** stesso comando, più `pnpm exec vitest run src/hooks/queries src/components/features/game-page src/components/library`, cioè gli altri lettori dell'elenco: `useGameQuestions`, e `useGameChat` e `ChatDrawerSheet` che restano vivi fino a D6 e D10. Dopo questo compito i messaggi validati non hanno più `id`, ma `backendMessageId`. Un rosso nei test di `useGameChat` o di `ChatDrawerSheet` si corregge nel test, perché il componente se ne va. Poi `pnpm typecheck`.
 - [ ] **Commit:** `feat(web): riferimenti al manuale nei messaggi del thread (#5367)`
 
 ### Task C4: Il client dello stream: parser fissato e decodifica degli eventi
@@ -1204,7 +1237,7 @@ expect(qaCompleteOf({})).toEqual({ answerMessageId: null, references: [] });
 
 **Interfaces:**
 - Produces: in `MESSAGES`, cinque voci nuove:
-  - `NO_RESULTS`: «Non l'ho trovato nel manuale. Prova con altre parole, o con il nome che usa il gioco.»
+  - `NO_RESULTS`: «Non l'ho trovato nel manuale. Prova con altre parole, o con il nome che usa il gioco.», composta con `NO_RESULTS_HINT` (la KB globale la legge così; la chat del gioco usa `noResultsLead` col titolo, C16)
   - `INVALID_QUERY`: «Scrivi una domanda di almeno tre caratteri.» (`QueryValidator.MinQueryLength = 3`)
   - `DOCUMENT_PROCESSING`: «Le regole sono in preparazione: quando sono pronte potrai fare domande.»
   - `DOCUMENTS_FAILED`: «Il PDF delle regole non è stato letto: caricalo di nuovo per fare domande.»
@@ -1213,6 +1246,8 @@ expect(qaCompleteOf({})).toEqual({ answerMessageId: null, references: [] });
   Più:
 ```ts
 export const NO_RESULTS = 'NO_RESULTS';
+export const NO_RESULTS_HINT = 'Prova con altre parole, o con il nome che usa il gioco.';
+export function noResultsLead(gameTitle: string): string; // «Non l'ho trovato nel manuale di {gameTitle}.» (mockup :1258)
 export const QA_GENERIC_FAILURE_MESSAGE = 'Non sono riuscito a rispondere. Riprova tra poco.';
 export const ACCESS_CHANGED_CODES: readonly string[]; // RAG_OWNERSHIP_REQUIRED, DOCUMENT_PROCESSING, DOCUMENTS_FAILED
 export function isAccessChangedCode(code: string | null | undefined): boolean;
@@ -1222,10 +1257,12 @@ export function isAccessChangedCode(code: string | null | undefined): boolean;
 ```ts
 it.each(CINQUE_CODICI)('%s ha la sua frase', (code, phrase) => expect(qaStreamKnownErrorMessage(code)).toBe(phrase));
 it('INTERNAL_ERROR non ha una frase: la chat usa quella generica')   // toBeUndefined()
+it('NO_RESULTS col nome del gioco: la prima frase, poi il suggerimento') // noResultsLead('Porto Ventoso') === 'Non l’ho trovato nel manuale di Porto Ventoso.';
+                                                                     // qaStreamKnownErrorMessage('NO_RESULTS') === `Non l'ho trovato nel manuale. ${NO_RESULTS_HINT}`
 it('i codici che cambiano l’accesso')                                 // DOCUMENT_PROCESSING true; NO_RESULTS false; null false
 ```
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/components/chat-unified/__tests__/qaStreamErrors.test.ts`. Atteso: FAIL.
-- [ ] **Implementazione:** le voci e le esportazioni. `qaStreamErrorMessage` resta per la KB globale.
+- [ ] **Implementazione:** le voci e le esportazioni. `qaStreamErrorMessage` resta per la KB globale. Il suggerimento di NO_RESULTS sta solo in `NO_RESULTS_HINT`: la voce di `MESSAGES` lo compone, e C16 lo rende dopo `noResultsLead`.
 - [ ] **Esecuzione che passa:** `pnpm exec vitest run src/components/chat-unified src/components/features/kb-globale src/hooks/__tests__/useKbAskStream.test.ts src/hooks/__tests__/useAgentChatStream.test.ts src/lib/api/schemas/__tests__/kb-ask.schemas.test.ts`. La cartella `chat-unified` intera comprende l'«invariant 4b» corretto sopra e `ChatThreadView.ownership.test.tsx`, che manda `RAG_OWNERSHIP_REQUIRED`.
 - [ ] **Commit:** `feat(web): frasi italiane per i rifiuti della chat (#5367)`
 
@@ -1312,7 +1349,7 @@ it('un guasto vero resta 502 con il log')       // fetch rigetta con TypeError �
 **Interfaces:**
 - Consumes:
   - C4 (decodificatori e `qaCompleteOf`);
-  - C5 (`qaStreamKnownErrorMessage`, `QA_GENERIC_FAILURE_MESSAGE`, `CONTINUATION_INVALID`);
+  - C5 (`qaStreamKnownErrorMessage`, `QA_GENERIC_FAILURE_MESSAGE`, `CONTINUATION_INVALID`), più `QA_CONTINUATION_FAILED_MESSAGE` e `QA_TOO_MANY_REQUESTS_MESSAGE`, che `qaStreamErrors.ts` ha già (`:34`, `:60`);
   - C6 (`readTierLimit`, `TIER_LIMIT_EXCEEDED`);
   - `withoutReplacedLine` (`chat-unified/continuationReplace.ts`) e `QaTooManyRequestsError`.
 - Produces:
@@ -1322,6 +1359,7 @@ export interface ChatTurn {
   readonly kind: 'question' | 'continuation';
   readonly question: string;                    // '' per una continuazione
   readonly baseMessageId: string | null;        // continuazione: la risposta salvata che prosegue
+  readonly baseAnswer: string;                  // continuazione: il testo salvato da cui parte; '' per una domanda
   readonly answer: string;
   readonly phase: ChatTurnPhase;
   readonly answerMessageId: string | null;      // dal Complete (K1)
@@ -1352,21 +1390,29 @@ it('i follow-up si leggono, al più tre')
 it('ContinuationAvailable tiene il gettone')
 it('ContinuationReplace toglie la riga incompleta')              // 'a\nb' + { replace: 'b' } → 'a\n'
 it('TIER_LIMIT_EXCEEDED: fase quota, con usate, massimo e resetsAt')
-it('NO_RESULTS: fase no-results')
+it('NO_RESULTS: fase no-results, senza frase')                    // errorMessage null: la frase col titolo la compone C16
 it('un errore dopo del testo: interrupted, con la frase di AI_STREAM_INTERRUPTED')
 it('un errore senza testo: failed, con la frase del codice o quella generica, mai il testo del server') // INTERNAL_ERROR → QA_GENERIC_FAILURE_MESSAGE
 it('un errore dopo Complete non tocca la risposta')
 it('lo stream chiuso senza Complete: interrupted con del testo, failed senza')
 it('un guasto di trasporto: il 429 ha la sua frase; dopo Complete il turno è done')
-it('una continuazione parte dal testo salvato e gli accoda i token')
-it('CONTINUATION_INVALID su una continuazione: failed, con la sua frase e senza gettone')
+it('una continuazione parte dal testo salvato e gli accoda i token') // baseAnswer === answer all'inizio
+it('CONTINUATION_INVALID su una continuazione: failed, con la sua frase e senza gettone') // anche se answer, che è il testo salvato, non è vuoto
+it('una continuazione interrotta dopo token nuovi: interrupted')      // answer più lungo di baseAnswer
+it('una continuazione che non parte: failed con «Non è stato possibile continuare la risposta. Riprova.»; il 429 con la sua frase')
+   // failTransport prima del primo token: QA_CONTINUATION_FAILED_MESSAGE; QaTooManyRequestsError: QA_TOO_MANY_REQUESTS_MESSAGE
 ```
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/components/features/game-chat/__tests__/game-chat-turn.test.ts`. Atteso: FAIL.
-- [ ] **Implementazione:** funzioni pure. Gli eventi 0, 1 e 28, e i tipi non elencati, lasciano il turno com'è. Un `Error` sceglie la fase in quest'ordine:
-  1. `TIER_LIMIT_EXCEEDED` → `quota`;
-  2. `NO_RESULTS` → `no-results`;
-  3. con del testo → `interrupted`;
-  4. altrimenti `failed`.
+- [ ] **Implementazione:** funzioni pure. Gli eventi 0, 1 e 28, e i tipi non elencati, lasciano il turno com'è.
+  - «Del testo» vuol dire testo arrivato in questo turno: `answer.length > baseAnswer.length`. Una continuazione parte col testo salvato, che non conta.
+  - Un `Error` sceglie la fase in quest'ordine:
+    0. su una continuazione, `CONTINUATION_INVALID` → `failed`, con `qaStreamKnownErrorMessage(CONTINUATION_INVALID)` e il gettone a null;
+    1. `TIER_LIMIT_EXCEEDED` → `quota`;
+    2. `NO_RESULTS` → `no-results`, con `errorMessage` null;
+    3. con del testo → `interrupted`;
+    4. altrimenti `failed`.
+  - `closeStream` senza Complete segue la stessa regola del testo.
+  - `failTransport` su una continuazione senza testo nuovo dà `failed` con `QA_CONTINUATION_FAILED_MESSAGE`, o con `QA_TOO_MANY_REQUESTS_MESSAGE` per il 429.
 - [ ] **Esecuzione che passa:** stesso comando, verde.
 - [ ] **Commit:** `feat(web): il turno della chat come macchina a stati (#5367)`
 
@@ -1380,7 +1426,6 @@ it('CONTINUATION_INVALID su una continuazione: failed, con la sua frase e senza 
 - Consumes: il titolo del gioco (`GamePageModel.title`); nessuna lettura dal server (A-12).
 - Produces:
 ```ts
-export const STARTING_QUESTIONS_MAX = 5;
 export const QUESTION_TEMPLATES: readonly string[]; // ['Come si prepara una partita a {game}?', 'Come si vince a {game}?', 'Quando finisce una partita a {game}?']
 export const FIXED_QUESTIONS: readonly string[];    // ['Spiegami un turno in breve', 'Cosa succede in caso di pareggio?']
 export function startingQuestions(gameTitle: string): string[];
@@ -1392,15 +1437,14 @@ export function noResultsQuestions(gameTitle: string): string[]; // le prime due
 it('catalogo e privato: tre modelli col nome del gioco, poi due frasi fisse (mockup state-02, state-09)')
    // 'Porto Ventoso' → ['Come si prepara una partita a Porto Ventoso?', 'Come si vince a Porto Ventoso?',
    //   'Quando finisce una partita a Porto Ventoso?', 'Spiegami un turno in breve', 'Cosa succede in caso di pareggio?']
-it('al più STARTING_QUESTIONS_MAX domande')
 it('un titolo con $& entra com’è')               // 'A$&B' → 'Come si prepara una partita a A$&B?'
 it('un titolo vuoto o di soli spazi diventa «questo gioco»')
 it('dopo NO_RESULTS, «Prova a chiedere»: le prime due domande d’avvio (mockup state-08)')
    // 'Porto Ventoso' → ['Come si prepara una partita a Porto Ventoso?', 'Come si vince a Porto Ventoso?']
-it('nessuna frase fissa contiene «Edge case»')
 ```
+  Il primo test fissa le cinque domande: il «al più cinque» di D10 e l'assenza di «Edge case raro» sono proprietà delle due costanti, e non servono test a parte, che non potrebbero diventare rossi da soli.
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/components/features/game-chat/__tests__/starting-questions.test.ts`. Atteso: FAIL, il modulo non esiste.
-- [ ] **Implementazione:** i modelli con il titolo, poi le frasi fisse, tagliati a `STARTING_QUESTIONS_MAX`. Il nome del gioco entra con una funzione di sostituzione (`agent-welcome.ts:62-64`), non con una stringa, così `$&` resta com'è.
+- [ ] **Implementazione:** i modelli con il titolo, poi le frasi fisse, senza tagli: tre più due fanno le cinque di D10. Il nome del gioco entra con una funzione di sostituzione (`agent-welcome.ts:62-64`), non con una stringa, così `$&` resta com'è.
 - [ ] **Esecuzione che passa:** stesso comando, verde.
 - [ ] **Commit:** `feat(web): domande suggerite all'avvio della chat (#5367)`
 
@@ -1413,7 +1457,7 @@ it('nessuna frase fissa contiene «Edge case»')
 **Interfaces:**
 - Consumes:
   - `api.chat.getThreadsByGame` (validato da C3), `getThreadById`, `switchThreadAgent` (`chatClient.ts:141-200`);
-  - `gameChatThreadsKey`; C2 (`chatThreadKeys`, `conversationsKeys`); C1 (`ThreadSelection`); `isNotFoundError` e `ForbiddenError` (`lib/api/core/errors.ts:77,283`).
+  - `gameChatThreadsKey`; C2 (`chatThreadKeys`, `conversationsKeys`, `conversationTitle`); C1 (`ThreadSelection`); `isNotFoundError` e `ForbiddenError` (`lib/api/core/errors.ts:77,283`).
 - Produces:
 ```ts
 export interface UseGameChatThreadResult {
@@ -1428,7 +1472,8 @@ export function useGameChatThread(gameId: string, selection: ThreadSelection): U
 export function useSwitchChatThreadStyle(): UseMutationResult<ChatThreadDto, Error, { threadId: string; gameId: string; intent: AnswerIntent }>;
 // thread-view.ts
 export function visibleMessages(thread: ChatThreadDto | null): ChatThreadMessageDto[];  // senza isDeleted
-export function threadHeaderTitle(thread: ChatThreadDto | null, pendingQuestion: string | null): string; // K11
+export function threadHeaderTitle(thread: ChatThreadDto | null, pendingQuestion: string | null): string;
+  // K11: conversationTitle({ title: thread?.title ?? null, firstQuestion: prima domanda visibile ?? pendingQuestion })
 export function lastAssistantMessage(thread: ChatThreadDto | null): ChatThreadMessageDto | null;
 export function referenceNames(documents: readonly PdfDocumentDto[] | undefined): ReadonlyMap<string, string>; // id → fileName
 ```
@@ -1444,7 +1489,7 @@ it('un 403 (thread di un altro) → missing, non isError; nessun nuovo tentativo
 it('un 500 → isError; retry rilegge')
 it('new → thread null, nessuna richiesta')
 it('lo stile manda il PATCH dell’intento, aggiorna il dettaglio, invalida «Le tue domande» e l’elenco') // switchThreadAgent('t1', 'secca')
-it('threadHeaderTitle: il titolo, poi la prima domanda, poi «Nuova conversazione»') // anche con un titolo di soli spazi
+it('threadHeaderTitle: la prima domanda visibile, e senza messaggi la domanda in attesa') // la regola del titolo è di conversationTitle (C2)
 it('referenceNames: dall’id del PDF al suo fileName')
 ```
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/hooks/queries/__tests__/useGameChatThread.test.tsx src/hooks/queries/__tests__/useSwitchChatThreadStyle.test.tsx src/components/features/game-chat/__tests__/thread-view.test.ts`. Atteso: FAIL.
@@ -1511,6 +1556,7 @@ it('Continua chiede col gettone e col thread, a domanda vuota')
    // continuable { messageId: answerMessageId del Complete, token: 'tok' }; request { gameId, query: '', chatId: 't1', continuationToken: 'tok' }
 it('senza answerMessageId non c’è Continua (C-11)')
 it('CONTINUATION_INVALID toglie Continua')
+it('Continua non partito: Continua resta')                         // fail(TypeError) prima del primo token → turn failed; continuable invariato
 it('Riprova rifà la stessa domanda')
 it('reset annulla lo stream e azzera turno, seguito e Continua')
 it('lo smontaggio annulla la richiesta in corso')
@@ -1519,6 +1565,7 @@ it('lo smontaggio annulla la richiesta in corso')
 - [ ] **Implementazione.**
   - Un `AbortController` per richiesta. `stop` agisce solo con `isAnswering`.
   - Una continuazione fermata toglie il turno, quindi a schermo torna la risposta salvata, e toglie `continuable`: il server ha già speso il gettone.
+  - Una continuazione che non parte (guasto di trasporto prima del primo token) tiene `continuable`: il gettone non è stato riscattato. `CONTINUATION_INVALID` lo toglie.
   - Un'eccezione a segnale annullato non tocca lo stato.
   - A stream chiuso, `reloadThread`.
   - Una creazione del thread fallita dà un turno `failed` con `QA_GENERIC_FAILURE_MESSAGE`.
@@ -1587,7 +1634,7 @@ export interface ManualPageTarget { readonly pdfId: string; readonly page: numbe
 export const MANUAL_ZOOM_STEPS: readonly number[];  // [1, 1.5, 2, 3]
 export function fitPageScale(container: { width: number; height: number }, page: { width: number; height: number }): number;
 export interface ManualPageViewerProps { readonly target: ManualPageTarget; readonly gameTitle: string | null; readonly headingId: string; readonly onClose: () => void }
-export function ManualPageViewer(props: ManualPageViewerProps): JSX.Element;   // data-testid="manual-page-viewer"
+export function ManualPageViewer(props: ManualPageViewerProps): JSX.Element;
 export const MANUAL_PANEL_DESKTOP_QUERY = '(min-width: 1024px)';
 export interface ManualPagePanelProps { readonly target: ManualPageTarget | null; readonly gameTitle: string; readonly onClose: () => void }
 export function ManualPagePanel(props: ManualPagePanelProps): JSX.Element | null;
@@ -1647,7 +1694,7 @@ export interface ChatComposerProps {
   readonly state: ComposerState; readonly quotaResetsAt: string | null;   // ora locale, «01:00»
   readonly intent: AnswerIntent; readonly onIntentChange: (intent: AnswerIntent) => void; readonly intentPending: boolean;
 }
-export function ChatComposer(props: ChatComposerProps): JSX.Element; // textarea data-testid="message-input"; invio data-testid="send-message-button" (K12)
+export function ChatComposer(props: ChatComposerProps): JSX.Element; // textarea «La tua domanda»; invio «Invia la domanda»; nessun testid
 export interface AnswerStylePickerProps { readonly value: AnswerIntent; readonly onChange: (intent: AnswerIntent) => void; readonly disabled: boolean }
 export function AnswerStylePicker(props: AnswerStylePickerProps): JSX.Element;
 ```
@@ -1685,14 +1732,14 @@ it('size touch è un bersaglio da 44 px')                        // h-11 w-11
 
 **Interfaces:**
 - Consumes:
-  - C3, C6 (`TierLimitNotice`), C9, C10, C11, C12, C14 (`ManualPageTarget`);
+  - C3, C5 (`noResultsLead`, `NO_RESULTS_HINT`), C6 (`TierLimitNotice`), C9, C10, C11, C12, C14 (`ManualPageTarget`);
   - `AssistantMarkdown` (`chat/shared/AssistantMarkdown.tsx:53`);
   - `api.knowledgeBase.submitKbFeedback(gameId, { chatSessionId, messageId, outcome })` (`knowledgeBaseClient.ts:158`).
 - Produces:
 ```ts
 export function manualReferenceLabel(name: string | null, page: number | null): string; // K8: nome accessibile = testo visibile
 export interface ManualReferenceButtonProps { readonly reference: ManualReference; readonly name: string | null; readonly pressed: boolean;
-  readonly onOpen: (target: ManualPageTarget, opener: HTMLButtonElement) => void }   // data-testid="manual-reference"
+  readonly onOpen: (target: ManualPageTarget, opener: HTMLButtonElement) => void }
 export interface AnswerRatingProps { readonly gameId: string; readonly threadId: string; readonly messageId: string }
 export interface AnswerBubbleProps {
   readonly content: string; readonly references: readonly ManualReference[];
@@ -1701,7 +1748,7 @@ export interface AnswerBubbleProps {
   readonly onOpenReference: (target: ManualPageTarget, opener: HTMLButtonElement) => void;
   readonly gameId: string; readonly writing: boolean;
   readonly finished: boolean;   // salvata, o turno done: solo allora, senza riferimenti, è tratteggiata (C-7)
-  readonly continuation: { readonly onContinue: () => void; readonly disabled: boolean } | null;  // data-testid="continue-button"
+  readonly continuation: { readonly onContinue: () => void; readonly disabled: boolean } | null;  // pulsante «Continua la risposta»
   readonly notice: ReactNode | null;
 }
 export interface ChatTranscriptProps {
@@ -1713,16 +1760,21 @@ export interface ChatTranscriptProps {
   readonly onOpenReference: (target: ManualPageTarget, opener: HTMLButtonElement) => void;
   readonly onAsk: (question: string) => void;
 }
-// risposta: <article aria-label="Risposta" data-testid="chat-bubble" data-role="agent">; domanda: <article aria-label="Domanda" data-role="user">
+// risposta: <article aria-label="Risposta" data-role="agent">; domanda: <article aria-label="Domanda" data-role="user">; nessun testid
 ```
 
-- [ ] **Decisioni già prese:** i punti 3 e 11 del «Da verificare» sono decisi (2026-12-14): valutazione e follow-up vivono nella sessione, non si rileggono dal thread.
+- [ ] **Decisioni già prese:** i punti 3 e 11 del «Da verificare» sono decisi (2026-12-14): valutazione e follow-up vivono nella sessione, non si rileggono dal thread. Riaprendo, «utile» e «non utile» ci sono sotto ogni risposta salvata e nessuno è premuto; i follow-up non ci sono.
 - [ ] **Test che falliscono** (testi degli stati 01, 02, 04, 07, 08 e 09):
 ```ts
 it('«Regolamento (IT) · p. 9» è anche il nome del pulsante')
 it('un id che non si risolve dice «Manuale»; senza pagina solo il nome') // «Manuale · p. 12»; «carte-vento.pdf»; nessuno dei due → «Manuale»
 it('il tocco apre la pagina con l’id e la pagina del riferimento')       // onOpen({ pdfId, page: 9, name: 'Regolamento (IT)' }, bottone)
-it('utile: manda il feedback del messaggio salvato e dice «Grazie!»')    // submitKbFeedback('g1', { chatSessionId: 't1', messageId: 'm2', outcome: 'helpful' }); aria-pressed
+it('utile: manda il feedback del messaggio salvato e dice «Grazie!»')
+   // getByRole('button', { name: 'Risposta utile' }) → submitKbFeedback('g1', { chatSessionId: 't1', messageId: 'm2', outcome: 'helpful' });
+   // aria-pressed true; c'è anche getByRole('button', { name: 'Risposta non utile' }), aria-pressed false (mockup :343)
+it('riaprendo, utile e non utile ci sono e nessuno è premuto')
+   // thread salvato con una risposta, nessun turno → «Risposta utile» e «Risposta non utile» con aria-pressed false; niente «Grazie!»;
+   // niente «Puoi anche chiedere» («Da verificare» 3 e 11)
 it('se il feedback fallisce nessuna voce resta premuta e niente «Grazie!»')
 it('una risposta finita senza riferimenti è tratteggiata')               // salvata, o turno done: data-grounded="false" (C-7)
 it('mentre scrive la risposta non è tratteggiata')                        // turno writing senza riferimenti: data-grounded non vale "false"
@@ -1733,7 +1785,8 @@ it('un Complete senza answerMessageId: riferimenti sì, valutazione no')
 it('il seguito «Puoi anche chiedere» solo a stream chiuso, dopo l’ultima risposta')
 it('conversazione vuota: «Cosa vuoi sapere su Porto Ventoso?», «Rispondo leggendo il manuale, e ti dico in che pagina guardare.», «Prova a chiedere»; un tocco invia così com’è')
 it('gioco privato: «Rispondo leggendo il PDF che hai caricato, e ti dico dove guardare.»')
-it('NO_RESULTS: «Non l’ho trovato nel manuale di Porto Ventoso.», «Prova a chiedere» con le prime due domande d’avvio')
+it('NO_RESULTS: «Non l’ho trovato nel manuale di Porto Ventoso.», il suggerimento, «Prova a chiedere» con le prime due domande d’avvio')
+   // la prima frase è noResultsLead(game.title), in grassetto; poi NO_RESULTS_HINT (mockup :1258)
 it('quota: la domanda resta, sotto l’avviso della quota, senza link')
 it('interrotta: il testo arrivato, «Risposta incompleta», «Riprova» rifà la domanda')
 it('fallita senza testo: la frase e «Riprova»')
@@ -1748,6 +1801,8 @@ it('un turno che il thread riletto contiene già non si vede due volte')  // per
   - La risposta in corso ha `aria-live="polite"`, più `aria-busy` mentre scrive.
   - Le domande suggerite compaiono con zero messaggi e nessun turno, e i loro pulsanti sono spenti con `busy` o con la quota.
   - Un secondo tocco sulla stessa valutazione non rimanda.
+  - NO_RESULTS si rende con `<b>{noResultsLead(game.title)}</b> {NO_RESULTS_HINT}`: la frase non si riscrive qui.
+  - Una continuazione rifiutata mostra la frase del turno (`CONTINUATION_INVALID`) sotto la risposta salvata, senza «Continua»; una che non parte mostra `QA_CONTINUATION_FAILED_MESSAGE` e tiene «Continua» (C9, C12).
 - [ ] **Esecuzione che passa:** stesso comando, verde.
 - [ ] **Commit:** `feat(web): risposte con riferimenti, valutazione e seguito (#5367)`
 
@@ -1761,7 +1816,7 @@ it('un turno che il thread riletto contiene già non si vede due volte')  // per
 - Consumes: C1 (`gamePageHref`), `GameTintScope`, `SafeImg`, `DropdownMenu`. Le finestre sono di C2, e le monta C19.
 - Produces:
 ```ts
-export interface ChatTopBarProps { readonly game: Pick<GamePageModel, 'kind' | 'id' | 'title' | 'tint' | 'coverUrl'>; readonly subtitle: string; readonly menu: ReactNode } // data-testid="game-chat-header"
+export interface ChatTopBarProps { readonly game: Pick<GamePageModel, 'kind' | 'id' | 'title' | 'tint' | 'coverUrl'>; readonly subtitle: string; readonly menu: ReactNode } // h1 col titolo del gioco; nessun testid
 export interface ThreadMenuActions { readonly onNew: () => void; readonly onRename: () => void; readonly onDelete: () => void; readonly canEditThread: boolean; readonly disabled: boolean }
 export interface ThreadMenuProps { readonly actions: ThreadMenuActions | null }  // null: solo «Tutte le conversazioni»
 ```
@@ -1787,7 +1842,7 @@ it('con actions null resta solo Tutte le conversazioni')
 - Test: `GC/__tests__/RulesGate.test.tsx`
 
 **Interfaces:**
-- Consumes: `AskRulesAction` (`game-page-model.ts:98`); `OwnershipDeclarationDialog` (`components/library/OwnershipDeclarationDialog.tsx:30-38`).
+- Consumes: `AskRulesAction` (`game-page-model.ts:98`); `OwnershipDeclarationDialog` (`components/library/OwnershipDeclarationDialog.tsx:30-38`); C1 (`gamePageHref`: per un gioco privato `links.upload` è null, `game-page-model.ts:244`, e «Carica PDF» porta alla pagina del gioco).
 - Produces:
 ```ts
 export function rulesGateSubtitle(action: Exclude<AskRulesAction, 'chat'>): string;
@@ -1833,14 +1888,14 @@ export interface GameChatPageProps { readonly model: GamePageModel; readonly sel
 ```ts
 // GameChat
 it('si apre sull’ultima conversazione con messaggi, senza creare thread')
-it('riaprendo una conversazione non c’è «Puoi anche chiedere»: i follow-up non si salvano') // «Da verificare» 11; se si decide di salvarli, l'opposto
+it('riaprendo una conversazione non c’è «Puoi anche chiedere»: i follow-up non si salvano') // «Da verificare» 11
 it('?thread= apre quella conversazione')
 it('?thread= di un altro gioco apre l’ultima e consuma l’indirizzo')   // onAddressConsumed 1 volta
 it('dal primo invio alla risposta: thread creato una volta, riferimenti dopo il Complete')
    // tocco su una domanda suggerita → createThread 1 volta; token → testo; Complete con references → «Regolamento (IT) · p. 9»;
    // end → thread riletto: una sola risposta a schermo
 it('nessun testo del manuale arriva a schermo')                       // evento 1 con text 'TESTO LETTERALE' → queryByText(/TESTO LETTERALE/) null
-it('Ferma: la risposta e la domanda spariscono, la domanda torna nel campo (D6)') // getByTestId('message-input') toHaveValue('Q')
+it('Ferma: la risposta e la domanda spariscono, la domanda torna nel campo (D6)') // getByRole('textbox', { name: 'La tua domanda' }) toHaveValue('Q')
 it('la quota: avviso senza link e campo spento fino all’ora di ripartenza')
 it('NO_RESULTS col nome del gioco; un errore sconosciuto non mostra mai il testo del server')
 it('un riferimento apre la pagina; chiusa, il fuoco torna al riferimento')
@@ -1887,7 +1942,8 @@ Niente cancellazioni qui. GameChatTab e soci restano senza importatori fino a D6
 
 - [ ] **Test che falliscono:**
 ```ts
-it('un gioco della libreria monta la chat del gioco')                 // getByTestId('game-chat') o il gate
+it('un gioco della libreria monta la chat del gioco')                 // regole pronte → getByTestId('game-chat')
+it('regole non pronte: monta il cancello delle regole')               // in lavorazione → getByTestId('game-chat-rules-gate')
 it('il librogame monta la chat e non torna alla sua vista')           // router.replace non chiamato (C-12)
 it('un id privato va alla sua chat, col thread')                      // ?thread=t1 → replace('/library/private/p1/agent?thread=t1')
 it('un id privato con ?new=1 va alla sua chat nuova')                 // → '/library/private/p1/agent?new=1'
@@ -1991,7 +2047,7 @@ it('sets href on each item when gameId provided')            // chat → '/libra
 - Test: `src/lib/api/schemas/__tests__/chat-conversations.schemas.test.ts`, `src/lib/chat/__tests__/conversation-groups.test.ts`, `src/hooks/queries/__tests__/useMyConversations.test.tsx`, `src/components/features/conversations/__tests__/ConversationsPage.test.tsx`, `src/components/ui/data-display/meeple-card/variants/__tests__/ListCard.test.tsx` (gli altri due alberi dei test di MeepleCard si leggono con `git grep -l "ListCard" -- 'src/**/__tests__/**' '__tests__/**'`)
 
 **Interfaces:**
-- Consumes: A9 (`GET /api/v1/chat-threads/conversations`, K10); C1; C2 (finestre e `conversationsKeys`).
+- Consumes: A9 (`GET /api/v1/chat-threads/conversations`, K10); C1; C2 (finestre, `conversationsKeys` e `conversationTitle`, K11). Alle finestre passa `firstQuestion` com'è, anche null.
 - Produces:
 ```ts
 export type ConversationSummary = { readonly id: string; readonly title: string | null; readonly firstQuestion: string | null; readonly lastMessageAt: string;
@@ -2006,8 +2062,7 @@ export const CONVERSATION_GROUP_LABEL: Record<ConversationGroupId, string>; // O
 export function conversationGroupOf(iso: string, now: Date): ConversationGroupId;
 export function groupConversations<T extends { lastMessageAt: string }>(items: readonly T[], now: Date): Array<{ id: ConversationGroupId; label: string; items: T[] }>;
 export function conversationWhen(iso: string, now: Date): string;
-export function conversationTitle(c: { title: string | null; firstQuestion: string | null }): string; // K11
-export function ConversationsPage(): JSX.Element;
+export function ConversationsPage(): JSX.Element; // il titolo della riga è conversationTitle (C2)
 ```
 
 - [ ] **Decisione già presa:** il punto 10b del «Da verificare» è deciso (2026-12-14): `MeepleCard` `list` con la copertina.
@@ -2020,12 +2075,13 @@ it('sette giorni fa: earlier')
 it('un istante nel futuro (orologi sfasati): today')
 it('raggruppa mantenendo l’ordine del server e salta i gruppi vuoti')
 it('when: oggi «14:20»; ieri «ieri»; 2–6 giorni il giorno della settimana; poi «21 nov», con l’anno se diverso «28 nov 2025»')
-it('titolo: quello dato con Rinomina, altrimenti la prima domanda, altrimenti «Nuova conversazione»')
 it('schema: isPrivate diventa kind; una tinta sconosciuta vale null; senza isPrivate si rifiuta')
 it('useMyConversations: GET dell’endpoint, una volta, con la chiave conversationsKeys.list()')
 it('ListCard con href è un link; con actionsSlot il menu sta fuori dalla radice')   // nessun nested-interactive
 it('titolo «Le tue conversazioni» e «Le domande sulle regole, gioco per gioco.»')
 it('righe MeepleCard chat list nei gruppi; titolo, «<gioco> · <quando>», link a gameChatHref(game,{thread:id})')
+   // una riga senza titolo mostra la prima domanda (conversationTitle di C2; la regola si prova lì)
+it('«Rinomina» di una riga senza prima domanda apre la finestra con firstQuestion null')
 it('riga di un gioco privato: link alla rotta privata; senza copertina 🎲')
 it('menu della riga «Menu di «<titolo>»» con «Rinomina» e «Cancella»; «Cancella» apre la conferma di C2')
 it('vuota: «Nessuna conversazione, per ora», «Apri un gioco della tua libreria e tocca «Chiedi alle regole»: le domande che fai finiscono qui.», «Vai alla libreria» → /library')
@@ -2038,7 +2094,7 @@ it('«Indietro» solo sotto lg: router.back() se c’è storia, altrimenti /libr
   - Le righe sono `MeepleCard entity="chat" variant="list"`, con `imageUrl` la copertina, `coverEmoji` 🎲, `href` e `actionsSlot`.
   - I testi vengono dal mockup (:1458-1580). Qui non c'è nessun «Nuova conversazione» (:1460).
   - `conversationWhen` usa `formatShortDay` (`lib/format/short-day.ts:14-21`) da sette giorni in su.
-- [ ] **Esecuzione che passa:** stesso comando; una volta anche con `TZ=Asia/Tokyo pnpm exec vitest run src/lib/chat`.
+- [ ] **Esecuzione che passa:** stesso comando, più le cartelle dei test di `ListCard` negli altri due alberi, quelle che dà `git grep -l "ListCard" -- 'src/**/__tests__/**' '__tests__/**'`; una volta anche con `TZ=Asia/Tokyo pnpm exec vitest run src/lib/chat`.
 - [ ] **Commit:** `feat(web): «Le tue conversazioni» lette dai thread (#5367)`
 
 ### Task D4: Spazzata e2e prima delle cancellazioni
@@ -2071,17 +2127,19 @@ Ogni file trovato ha una decisione qui sotto. Un file che i comandi trovano e qu
   - `e2e/smoke-real-llm/game-night-happy-path.spec.ts`, `e2e/smoke-real-llm/rag-ownership-journey.spec.ts`;
   - `e2e/flows/admin-embedding-flow.spec.ts` (`:408-411`), `e2e/flows/admin-user-onboarding.spec.ts`;
   - `e2e/demo-runthrough/nanolith-flow.spec.ts`, `e2e/gamebook-multi-config.spec.ts`;
-  - `e2e/journeys/pre-game.spec.ts` (`:200-203,296`), `e2e/library/game-detail.spec.ts` (`:123-141`; h1 = titolo del gioco, K7);
-  - `e2e/demo/alpha-happy-path.spec.ts` (`:253-260`): `/chat/new?game=` arriva alla chat del gioco col rimando di D5; via l'attesa di «Preparazione…» di `NewChatView`.
+  - `e2e/journeys/pre-game.spec.ts` (`:200-203,296`), `e2e/library/game-detail.spec.ts` (`:123-141`; h1 = titolo del gioco, K7).
 - Modify. Specs dove la chat è un passo:
-  - `e2e/authenticated.spec.ts` (`:52-60`: `/chat` mostra «Le tue conversazioni»);
-  - `e2e/session-expiration.spec.ts` (`:175`): l'heading atteso su `/chat` è «Le tue conversazioni», non «MeepleAI Chat»;
-  - `e2e/admin-first-time-setup/04-bounded-contexts-access.spec.ts`: in «Chat Threads» (`:152-160`) `/chat` si riconosce dal titolo «Le tue conversazioni»; via «should verify RAG agent is operational» (`:184-215`), che su `/chat/${threadId}` usa l'aiutante del wizard admin `sendTestQuestion` (`utils/admin-setup-helpers.ts:177`). L'agente vero lo provano gli spec `smoke-real-llm` portati;
+  - `e2e/authenticated.spec.ts` (`:52-60`): via il solo controllo su `message-input`. L'asserzione su «Le tue conversazioni» la scrive D5, che crea la pagina;
+  - `e2e/admin-first-time-setup/04-bounded-contexts-access.spec.ts`: via «should verify RAG agent is operational» (`:184-215`), che su `/chat/${threadId}` usa l'aiutante del wizard admin `sendTestQuestion` (`utils/admin-setup-helpers.ts:177`). L'agente vero lo provano gli spec `smoke-real-llm` portati. «Chat Threads» (`:152-160`) lo corregge D5;
+  - `e2e/keyboard-shortcuts.spec.ts`: via il test saltato «Ctrl/Cmd+Enter should send message in chat» (`:94-111`), che cerca il campo della chat su `/chat`: il soggetto sparisce in D5 (D-10). Il resto del file resta;
   - `e2e/audit/wave-ui-flussi.spec.ts`: via il test «la chat si apre da zero» (`:308`), il cui gesto, «Nuova chat» su `/chat`, non c'è più (mockup :1460). Il percorso nuovo lo prova D15;
   - `e2e/week3-critical-paths.spec.ts` (via il blocco «RAG Workflows»);
   - `e2e/fixtures/robust-selectors.ts`, `e2e/pages/index.ts`, `e2e/types/pom-interfaces.ts`, `e2e/README.md`.
-- Restano: `/chat` è ancora una pagina protetta con controlli, e `/chat/new` un rimando protetto. Così per `keyboard-shortcuts.spec.ts` (Ctrl/Cmd+N resta su `/chat`, D-5), `responsive-layout.spec.ts`, `performance.spec.ts`, `share-links.spec.ts:92`, `smoke.spec.ts:37` e `visual-debug-demo.spec.ts`.
-- Falso positivo del vecchio comando dei testid: `e2e/chess-registration.spec.ts` (`chess-message-input`). Il confine di parola del comando sopra lo esclude.
+- Restano: `/chat` è ancora una pagina protetta con controlli, e `/chat/new` un rimando protetto. Così per gli altri test di `keyboard-shortcuts.spec.ts` (Ctrl/Cmd+N resta su `/chat`, D-5), `responsive-layout.spec.ts`, `performance.spec.ts`, `share-links.spec.ts:92`, `smoke.spec.ts:37` e `visual-debug-demo.spec.ts`.
+- Li corregge D5, che crea `/chat` e `/chat/new` (asseriscono quello che D5 produce): `e2e/authenticated.spec.ts` (l'asserzione), `e2e/session-expiration.spec.ts`, `e2e/admin-first-time-setup/04-bounded-contexts-access.spec.ts` («Chat Threads») ed `e2e/demo/alpha-happy-path.spec.ts`.
+- Falsi positivi:
+  - del vecchio comando dei testid, `e2e/chess-registration.spec.ts` (`chess-message-input`), che il confine di parola del comando sopra esclude;
+  - del comando delle rotte, `e2e/admin/rag-pipeline.spec.ts` (`:227`, `goto('/admin/agents/chat-history')`) ed `e2e/pages/base/BasePage.ts` (`:26`, `page.goto('/chat')` in un commento). Restano.
 - Modify: `orphan-testids-baseline.json`, `blind-tests-baseline.json`. Solo righe che scendono o spariscono.
 
 **Interfaces:**
@@ -2099,7 +2157,7 @@ Ogni file trovato ha una decisione qui sotto. Un file che i comandi trovano e qu
   - `GameChatPage.goto()` va a `/library/{id}/agent` o a `/library/private/{id}/agent`; via il ramo del pannello (`:36-50`).
   - `rag-ownership-journey` va da `/chat/{threadId}` a `/library/{id}/agent?thread={threadId}` e asserisce «Le regole sono di chi ha il gioco».
 - [ ] **Esecuzione che passa:**
-  - il comando dei testid non dà file; quello delle rotte dà solo file che qui sopra si correggono o restano;
+  - il comando dei testid non dà file; quello delle rotte dà solo file che qui sopra si correggono, restano o sono falsi positivi, più quelli che corregge D5 (elencati sopra);
   - `pnpm lint:orphan-specs`, `pnpm lint:orphan-testids` e `pnpm lint:blind-tests` verdi, con solo «cleared» o «improved»;
   - `--update` delle due baseline, e il loro `git diff` ha solo righe tolte o abbassate;
   - `pnpm typecheck`.
@@ -2125,6 +2183,11 @@ Ogni file trovato ha una decisione qui sotto. Un file che i comandi trovano e qu
 
   `VoiceMicButton` resta: lo usa C15.
 - Modify: `src/lib/routing/protected-routes.ts` (commento `:19`), `.bundle-budgets.json` (`/chat/[threadId]` → `/library/[gameId]/agent`, `:22-25`)
+- Modify, gli e2e che asseriscono le pagine di questo compito (stanno qui e non in D4, che viene prima che le pagine esistano):
+  - `e2e/authenticated.spec.ts` (`:52-60`): `/chat` mostra «Le tue conversazioni»;
+  - `e2e/session-expiration.spec.ts` (`:175`): l'heading atteso su `/chat` è «Le tue conversazioni», non «MeepleAI Chat»;
+  - `e2e/admin-first-time-setup/04-bounded-contexts-access.spec.ts`: in «Chat Threads» (`:152-160`) `/chat` si riconosce dal titolo «Le tue conversazioni»;
+  - `e2e/demo/alpha-happy-path.spec.ts` (`:253-260`): `/chat/new?game=` arriva alla chat del gioco col rimando di questo compito; via l'attesa di «Preparazione…» di `NewChatView`.
 
 **Interfaces:**
 - Consumes:
@@ -2244,8 +2307,8 @@ it('mentre legge: lo stato di caricamento con aria-busy')
 - Test: `src/lib/library/__tests__/hybrid-hub.mappers.test.ts`, `src/hooks/queries/__tests__/useHybridHubItems.test.tsx`, `src/hooks/queries/__tests__/panel-queries-enabled.test.tsx` (via il blocco `useRecentChatSessions`, `:31,58-70`)
 
 **Interfaces:**
-- Consumes: C1, D3.
-- Produces: `export function conversationToHubItem(c: ConversationSummary): ChatHubItem`.
+- Consumes: C1, C2 (`conversationTitle`, K11), D3.
+- Produces: `export function conversationToHubItem(c: ConversationSummary): ChatHubItem`. Il titolo è `conversationTitle(c)`.
 
 - [ ] **Decisione già presa:** il punto 8 del «Da verificare» è deciso (2026-12-14): la scheda chat dell'hub passa ai thread.
 - [ ] **Test che falliscono:**
@@ -2277,9 +2340,11 @@ it('un errore dell’elenco svuota solo la fonte chat')
   - `src/lib/session-live/map-citation-to-chat-citation.ts` + test.
 - Delete **per simbolo**, in `src/components/chat/shared/`. `AssistantMarkdown` resta, perché lo usa C16 con un import diretto.
   - Il comando di D5 qui non basta: non vede gli import dal barile (`from '@/components/chat/shared'`), e il barile `index.ts` importa ogni modulo. Per ogni simbolo esportato da `index.ts`, i consumatori si cercano per nome: `git grep -nw <Simbolo> -- src | grep -v components/chat/shared`.
-  - Alla stesura gli importatori del barile erano tutti fra i file cancellati in D5, D6 e D7 (`ChatThreadView`, `ChatMobile`, `ChatMessageList`, `CitationSheet`, `ChatEntryOrchestrator`, `chat/panel/*` e i loro test). Si cancellano i moduli senza consumatori (`messages.ts`, `pendingFirstMessage.ts`, `useChatScroll.ts`, `useThreadMessages.ts`, `types.ts`), i loro test e le loro righe del barile; un barile vuoto si cancella.
-  - Se `types.ts` se ne va, se ne vanno anche `types.test-d.ts` e `tsconfig.test-types.json`, che esistono solo per lui.
-- Delete: `src/hooks/queries/useAgentData.ts` e `src/hooks/queries/__tests__/useAgentData.test.tsx`, se dopo D8 e questo compito `git grep -nwE "useAgentThreads|useGameThreads|useAgentKbDocs|agentDataKeys|mapThreads|mapKbDocs" -- src e2e | grep -v useAgentData` dà solo il barile `src/hooks/queries/index.ts:47-53`. L'orfano nasce in questa PR (i suoi consumatori sono `game-table/*` e le due entità di D8), e i tipi che riesporta restano in `extra-meeple-card/types.ts`.
+  - Alla stesura gli importatori del barile erano tutti fra i file cancellati in D5, D6 e D7 (`ChatThreadView`, `ChatMobile`, `ChatMessageList`, `CitationSheet`, `ChatEntryOrchestrator`, `chat/panel/*` e i loro test). Si cancellano `messages.ts`, `pendingFirstMessage.ts`, `useChatScroll.ts`, `useThreadMessages.ts` e `types.ts`, i loro test e le loro righe del barile; il barile, vuoto, si cancella.
+  - Con `types.ts` se ne vanno anche `types.test-d.ts` e `tsconfig.test-types.json`, che esistono solo per lui.
+  - **Precondizione:** per ogni simbolo di quei moduli, `git grep -nw <Simbolo> -- src | grep -v components/chat/shared` dà solo file già cancellati. Se dà altro, ci si ferma e si aggiorna D12, che vuole `ChatCitationCard` (in `types.ts`) a zero.
+- Delete: `src/hooks/queries/useAgentData.ts` e `src/hooks/queries/__tests__/useAgentData.test.tsx`. L'orfano nasce in questa PR (i suoi consumatori sono `game-table/*` e le due entità di D8), e i tipi che riesporta restano in `extra-meeple-card/types.ts`.
+  - **Precondizione:** dopo D8 e le cancellazioni di questo compito, `git grep -nwE "useAgentThreads|useGameThreads|useAgentKbDocs|agentDataKeys|mapThreads|mapKbDocs" -- src e2e | grep -v useAgentData` dà solo il barile `src/hooks/queries/index.ts:47-53`. Se dà altro, ci si ferma e si aggiorna D12, che vuole il file cancellato.
 - Modify:
   - `src/components/library/index.ts` (`:36-42`), `src/components/game-detail/index.ts` (`:5-11`), `src/hooks/queries/index.ts` (`:47-53`);
   - `src/components/library/MeepleUserLibraryCard.tsx`, `MeepleLibraryGameCard.tsx`, `src/components/catalog/MeepleGameCatalogCard.tsx`: via il foglio e `onChatClick`/`onChatPlus`; resta l'href della connessione (D2);
@@ -2364,7 +2429,7 @@ git ls-files "apps/web/src/app/(chat)" apps/web/src/app/api/chat-proxy apps/web/
 - Modify:
   - `admin-mockups/design_files/sp4-game-chat-tab.fidelity.json` e `sp4-citation-pdf-viewer.fidelity.json`: `design_intent: "forward-refactor-obsolete"`, `design_intent_tracking_issue: "5367"`, `design_intent_notes`, `obsolete_tracking_issue: "#5367"`, come `sp4-game-detail-tab-chat.fidelity.json:28-35`;
   - `admin-mockups/MOCKUPS_INDEX.md`: `:73-74` obsoleti dal #5367; la riga di `page-game-chat.html` (`:169`) con le rotte fra backtick (`/library/[gameId]/agent`, `/library/private/[id]/agent`, `/chat`), senza «in attesa di approvazione»; la riga di `primitive-nav-chat-panel.html` (`:179`), che descrive il pannello come vivo «via `useChatPanel`»: pannello tolto in #5367, mockup già obsoleto;
-  - i documenti che nominano la rotta segnaposto cancellata qui sotto, nello stesso commit: `docs/for-developers/frontend/site-map.md` (`:2573`, `:2590-2591`, `:2639-2640`, `:2744`), `docs/for-developers/frontend/mockup-designer-review-queue.md:76`, `docs/for-developers/user-use-cases.md:142`, `docs/for-developers/testing/happy-path/U3-library-kb.md` (`:43`, `:293-304`, `:486`) e `_coverage-map.md:69`. Restano gli audit datati, `RESULTS.md` (l'esito di un giro) e `route-gap-analysis.md`: sono storia;
+  - i documenti che nominano la rotta segnaposto cancellata qui sotto, nello stesso commit: `docs/for-developers/frontend/site-map.md` (`:2573`, `:2590-2591`, `:2639-2640`, `:2744`), `docs/for-developers/frontend/mockup-designer-review-queue.md:76`, `docs/for-developers/user-use-cases.md:142`, `docs/for-developers/testing/happy-path/U3-library-kb.md` (`:43`, `:293-304`, `:486`) e `_coverage-map.md:69`. Restano gli audit datati, `RESULTS.md` (l'esito di un giro) e `route-gap-analysis.md`: sono storia. I numeri di riga sono quelli della stesura, prima di D13, che modifica gli stessi `site-map.md` e `mockup-designer-review-queue.md`: le sedi si trovano col `git grep` del passo «I riferimenti che restano»;
   - `admin-mockups/design_files/page-game-chat.fidelity.json` (`story_path`);
   - `.github/workflows/ci.yml:453`: `--max-baseline` alla misura nuova, con la riga di commento datata come `:444-451`.
 - Delete: `src/app/(authenticated)/knowledge-base/[id]/pdf/page.tsx`, il segnaposto di `sp4-citation-pdf-viewer`: `git grep "knowledge-base/\${.*}/pdf"` → 0.
@@ -2395,7 +2460,7 @@ git ls-files "apps/web/src/app/(chat)" apps/web/src/app/api/chat-proxy apps/web/
   - gli aiutanti SSE di `chat-answer-intent.spec.ts`, cancellato in D4, che si rilegge con `git show main-dev:apps/web/e2e/chat-answer-intent.spec.ts`.
 
 **Interfaces:**
-- Consumes: i nomi accessibili di D4; le forme JSON e SSE di A e B. Lo stream usa gli eventi `STATE_UPDATE 0`, `CITATIONS 1` (senza `text`), `TOKEN 7`, `COMPLETE 4` (con `references` e `answerMessageId`), `INLINE_CITATION 28` e `FOLLOW_UP 8`.
+- Consumes: i nomi accessibili di D4; le forme JSON e SSE di A e B. Lo stream usa gli eventi `STATE_UPDATE 0`, `CITATIONS 1` (senza `text`), `TOKEN 7`, `COMPLETE 4` (con `references` e `answerMessageId`), `INLINE_CITATION 28`, `CONTINUATION_AVAILABLE 29` (lo scenario `continuation-invalid`, prima del rifiuto) e `FOLLOW_UP 8`.
 - Produces:
 ```ts
 export interface RecordedRequest { readonly method: string; readonly path: string; readonly body: unknown }
@@ -2503,6 +2568,10 @@ for (const theme of ['light', 'dark'] as const) {
   - `QuestionsSection` senza `?thread=` → D1;
   - `conversationToHubItem` con href `/chat/<id>` → D9;
   - `titleToSave` che manda `''` → C2.
+- [ ] **Niente telefono vero** («Da verificare» 13).
+  - Il disegno (§ «Come si verifica una tappa») chiede un telefono Android con `adb reverse`.
+  - Per decisione dell'utente del 2026-12-09, scritta nella DoD di #5297 e in #5304, le tappe si provano in locale nel browser del PC, a 390×844 e a desktop, in chiaro e in scuro, con le schermate nella PR. Il telefono torna con #5304.
+  - La PR lo dice, con quel rimando.
 - [ ] **Prova in locale con immagini costruite dall'albero committato** (D-16):
   - `SHA=$(git rev-parse --short HEAD)`;
   - `git archive --format=tar HEAD | docker build -t meepleai-api:sim-$SHA -f apps/api/src/Api/Dockerfile -`;

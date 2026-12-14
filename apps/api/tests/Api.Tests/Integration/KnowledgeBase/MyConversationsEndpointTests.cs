@@ -4,7 +4,6 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
-using Api.DevTools.MockImpls;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
@@ -29,9 +28,8 @@ namespace Api.Tests.Integration.KnowledgeBase;
 /// </summary>
 /// <remarks>
 /// Lo storage locale dei test non firma nessun indirizzo, quindi ogni copertina del catalogo sarebbe null e il
-/// confronto con quella attesa passerebbe per niente. Il doppio firma ogni chiave, e questi test non gli fanno
-/// salvare niente, quindi non porta stato da un test all'altro: la copertina attesa è un indirizzo vero, e dice
-/// quale livello ha vinto.
+/// confronto con quella attesa passerebbe per niente. Il doppio firma ogni chiave, e non ha stato da portare da un
+/// test all'altro: la copertina attesa è un indirizzo vero, e dice quale livello ha vinto.
 /// </remarks>
 public sealed class MyConversationsHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "chat_conversations")
@@ -40,8 +38,56 @@ public sealed class MyConversationsHostFixture(SharedTestcontainersFixture share
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IBlobStorageService>();
-            services.AddSingleton<IBlobStorageService, MockBlobStorageService>();
+            services.AddSingleton<IBlobStorageService, SigningOnlyBlobStorage>();
         }));
+
+    /// <summary>
+    /// Firma ogni chiave con un indirizzo che la contiene, sempre lo stesso per la stessa chiave, e non sa fare altro.
+    /// </summary>
+    /// <remarks>
+    /// Sta qui e non in <c>Api.DevTools</c>: quella cartella non si compila in Release, e la CI compila i test in
+    /// Release. Il gestore e <see cref="CoverUrlResolver"/> chiedono allo storage solo di firmare; ogni altra chiamata
+    /// lancia, così un uso nuovo sul percorso di questi test si vede invece di avere una risposta inventata.
+    /// </remarks>
+    private sealed class SigningOnlyBlobStorage : IBlobStorageService
+    {
+        public Task<string?> GetPresignedUrlForRawKeyAsync(string rawKey, int? expirySeconds = null) =>
+            Task.FromResult<string?>($"https://storage.example.test/{rawKey}?expiry={expirySeconds}");
+
+        public Task<BlobStorageResult> StoreAsync(
+            Stream stream, string fileName, BlobCategory category, string resourceKey, CancellationToken ct = default) =>
+            throw Unused();
+
+        public Task<Stream?> RetrieveAsync(
+            string fileId, BlobCategory category, string resourceKey, CancellationToken ct = default) =>
+            throw Unused();
+
+        public Task<bool> DeleteAsync(
+            string fileId, BlobCategory category, string resourceKey, CancellationToken ct = default) =>
+            throw Unused();
+
+        public Task<bool> ExistsAsync(
+            string fileId, BlobCategory category, string resourceKey, CancellationToken cancellationToken = default) =>
+            throw Unused();
+
+        public string GetStoragePath(string fileId, BlobCategory category, string resourceKey, string fileName) =>
+            throw Unused();
+
+        public Task<string?> GetPresignedDownloadUrlAsync(
+            string fileId, BlobCategory category, string resourceKey, int? expirySeconds = null) =>
+            throw Unused();
+
+        public Task<bool> DeleteRawKeyAsync(string rawKey, CancellationToken ct = default) => throw Unused();
+
+        public Task<bool> StoreRawKeyAsync(
+            string rawKey, Stream stream, string contentType, CancellationToken ct = default) =>
+            throw Unused();
+
+        public Task<Stream?> RetrieveRawKeyAsync(string rawKey, CancellationToken ct = default) => throw Unused();
+
+        private static NotSupportedException Unused() =>
+            new("Questi test chiedono allo storage solo di firmare una chiave.");
+    }
 }
 
 /// <summary>

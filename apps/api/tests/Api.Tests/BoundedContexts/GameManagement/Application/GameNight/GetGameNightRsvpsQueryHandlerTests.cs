@@ -3,7 +3,9 @@ using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
 using Api.Infrastructure;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Domain.Validation;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -117,5 +119,80 @@ public class GetGameNightRsvpsQueryHandlerTests : IDisposable
             new GetGameNightRsvpsQuery(evt.Id, invitedUserId), TestContext.Current.CancellationToken);
 
         result.Should().ContainSingle();
+    }
+
+    // #5333: a draft invites any user id without telling them (PreInvite), a relation the organizer makes alone.
+
+    private GameNightEvent DraftWith(Guid organizerId, Guid invitedUserId)
+    {
+        var evt = GameNightEvent.Create(
+            organizerId, "Serata in bozza", DateTimeOffset.UtcNow.AddHours(1), gameIds: [Guid.NewGuid()]);
+        evt.PreInvite([invitedUserId]);
+        _repo.Setup(r => r.GetByIdAsync(evt.Id, It.IsAny<CancellationToken>())).ReturnsAsync(evt);
+        return evt;
+    }
+
+    private async Task SeedMartaAsync(Guid id, string name)
+    {
+        _db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = AnotherUsersName.Email,
+            DisplayName = name,
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task Handle_AnInviteeOfADraftWhoHasNotAnswered_IsNamedAsAStranger(string name, bool shown)
+    {
+        var organizerId = Guid.NewGuid();
+        var martaId = Guid.NewGuid();
+        var evt = DraftWith(organizerId, martaId);
+        await SeedMartaAsync(martaId, name);
+
+        var result = await _handler.Handle(
+            new GetGameNightRsvpsQuery(evt.Id, organizerId), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.UserName.Should().Be(shown ? name : PlayerDisplayNames.Player);
+        AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_AnInviteeOfADraftWhoAccepted_IsNamedAsAPlayer()
+    {
+        // The part before the «@» that they chose stays, as for every player of a night (#4780).
+        var organizerId = Guid.NewGuid();
+        var martaId = Guid.NewGuid();
+        var evt = DraftWith(organizerId, martaId);
+        evt.GetRsvp(martaId)!.Accept();
+        await SeedMartaAsync(martaId, AnotherUsersName.LocalPart);
+
+        var result = await _handler.Handle(
+            new GetGameNightRsvpsQuery(evt.Id, organizerId), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.UserName.Should().Be(AnotherUsersName.LocalPart);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_AnInviteeOfAPublishedNight_IsNamedAsAPlayer_EvenBeforeAnswering()
+    {
+        // A published night told them they were invited.
+        var organizerId = Guid.NewGuid();
+        var martaId = Guid.NewGuid();
+        var evt = PublishedEventWith(organizerId, martaId);
+        await SeedMartaAsync(martaId, AnotherUsersName.LocalPart);
+
+        var result = await _handler.Handle(
+            new GetGameNightRsvpsQuery(evt.Id, organizerId), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.UserName.Should().Be(AnotherUsersName.LocalPart);
     }
 }

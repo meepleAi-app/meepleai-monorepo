@@ -5,6 +5,7 @@ using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
@@ -28,7 +29,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbDocumentByI
 /// </para>
 ///
 /// <para>
-/// <b>Caching</b>: 1h HybridCache keyed by <c>kb:doc:{docId}:{viewerId}</c>.
+/// <b>Caching</b>: 1h HybridCache keyed by <c>kb:doc:v2:{docId}:{viewerId}</c>; #5333 moved it to <c>v2</c>, so an
+/// entry written with the uploader's raw name is not served.
 /// Per-viewer because the access-control gate may produce 403 for one viewer
 /// but 200 for another. Tags <c>["kb", "kbDoc:{id}"]</c> for invalidation when
 /// chunks are re-indexed.
@@ -69,7 +71,7 @@ internal sealed class GetKbDocumentByIdHandler : IQueryHandler<GetKbDocumentById
 
         _logger.LogDebug("Fetching KB document {DocId} (admin={IsAdmin})", query.DocumentId, query.UserIsAdmin);
 
-        var cacheKey = $"kb:doc:{query.DocumentId:N}:{query.RequestingUserId:N}:{(query.UserIsAdmin ? "a" : "u")}";
+        var cacheKey = $"kb:doc:v2:{query.DocumentId:N}:{query.RequestingUserId:N}:{(query.UserIsAdmin ? "a" : "u")}";
 
         // Wrap in container so HybridCache's class constraint is satisfied for
         // the value channel — the wrapper carries either the DTO or a flag for
@@ -127,7 +129,9 @@ internal sealed class GetKbDocumentByIdHandler : IQueryHandler<GetKbDocumentById
             throw new ForbiddenException($"Access denied to document {query.DocumentId}");
         }
 
-        // Uploader join — DisplayName preferred, email fallback when missing.
+        // Uploader join. #5333: a public PDF is read by any signed-in user (ADR-101), a stranger with
+        // invitation-only registration: the uploader's name never is, or holds, their address, nor is the part of
+        // it before the «@».
         var uploader = await _dbContext.Set<UserEntity>()
             .AsNoTracking()
             .Where(u => u.Id == data.pdf.UploadedByUserId)
@@ -135,11 +139,7 @@ internal sealed class GetKbDocumentByIdHandler : IQueryHandler<GetKbDocumentById
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var uploaderName = !string.IsNullOrWhiteSpace(uploader?.DisplayName)
-            ? uploader!.DisplayName!
-            : !string.IsNullOrWhiteSpace(uploader?.Email)
-                ? uploader.Email
-                : "Unknown uploader";
+        var uploaderName = PlayerDisplayNames.ForPublic(uploader?.DisplayName, uploader?.Email, PlayerDisplayNames.Player);
 
         // Game name join — prefer SharedGameId (post-ingest canonical) over the
         // VectorDocument-derived GameId (legacy join). Falls back to null when

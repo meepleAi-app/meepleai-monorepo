@@ -5,6 +5,7 @@ using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Infrastructure.Entities.GameToolkit;
 using Api.Services;
+using Api.SharedKernel.Domain.Validation;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -374,5 +375,44 @@ public class GetToolkitDetailQueryHandlerTests
         response.Toolkit.CurrentVersion.Should().Be("1.2.3");
         response.Toolkit.Description.Should().Be("A bird-themed toolkit.");
         response.Toolkit.SizeBytes.Should().Be(5L); // "agent" → 5 UTF-8 bytes
+    }
+
+    // ── #5333: the author's name, read by a stranger ────────────────────────
+
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task AuthorName_ReadByAnotherUser_IsNeverTheirAddress(string name, bool shown)
+    {
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        context.Set<UserEntity>().Add(new UserEntity
+        {
+            Id = AuthorId,
+            Email = AnotherUsersName.Email,
+            DisplayName = name,
+            Role = "user",
+            CreatedAt = DateTime.UtcNow,
+        });
+        // Without a description, the synthetic one carries the author's name too.
+        var toolkit = SeedToolkit(context, t => t.Description = null);
+        await context.SaveChangesAsync();
+
+        var response = await CreateHandler(context).Handle(new GetToolkitDetailQuery(toolkit.Id, Guid.NewGuid()), default);
+
+        response!.Toolkit.AuthorName.Should().Be(shown ? name : PlayerDisplayNames.Player);
+        AnotherUsersName.ShouldShowOnlyAChosenName(response, name, shown);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task AuthorName_WhenTheAccountIsGone_IsTheNeutralName()
+    {
+        using var context = TestDbContextFactory.CreateInMemoryDbContext();
+        var toolkit = SeedToolkit(context);
+        await context.SaveChangesAsync();
+
+        var response = await CreateHandler(context).Handle(new GetToolkitDetailQuery(toolkit.Id, Guid.NewGuid()), default);
+
+        response!.Toolkit.AuthorName.Should().Be(PlayerDisplayNames.Player);
     }
 }

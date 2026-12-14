@@ -301,13 +301,8 @@ public sealed class PublicBaseUrlLinkGeneratorsTests
     private static async Task<string> ProduceSessionShareLinkAsync(IConfiguration configuration)
     {
         var (repo, session, ownerId) = AnOwnedSession();
-        var scores = new Mock<IScoreEntryRepository>();
-        scores
-            .Setup(r => r.GetBySessionIdAsync(session.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Enumerable.Empty<ScoreEntry>());
         var handler = new GenerateSessionShareLinkQueryHandler(
             repo.Object,
-            scores.Object,
             PublicBaseUrlTestSupport.ProviderFor(configuration),
             NullLogger<GenerateSessionShareLinkQueryHandler>.Instance);
 

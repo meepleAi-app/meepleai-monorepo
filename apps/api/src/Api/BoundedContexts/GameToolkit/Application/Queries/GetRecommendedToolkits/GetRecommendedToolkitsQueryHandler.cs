@@ -2,6 +2,7 @@ using Api.BoundedContexts.GameToolkit.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Services;
+using Api.SharedKernel.Domain.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -39,7 +40,8 @@ namespace Api.BoundedContexts.GameToolkit.Application.Queries.GetRecommendedTool
 /// </para>
 ///
 /// <para>
-/// <b>Cache</b>: 30min HybridCache keyed by <c>discover:recommendedToolkits</c>
+/// <b>Cache</b>: 30min HybridCache keyed by <c>discover:recommendedToolkits:v2</c> (#5333: <c>v2</c>, so an entry written
+/// with an author's raw name is not served)
 /// (PR #732 §3.2 caching matrix). Bulk-fetches author display names for the
 /// trimmed slice (no N+1) using <c>UserEntity</c> lookup.
 /// </para>
@@ -47,7 +49,7 @@ namespace Api.BoundedContexts.GameToolkit.Application.Queries.GetRecommendedTool
 internal sealed class GetRecommendedToolkitsQueryHandler
     : IRequestHandler<GetRecommendedToolkitsQuery, RecommendedToolkitsResponse>
 {
-    private const string CacheKey = "discover:recommendedToolkits";
+    private const string CacheKey = "discover:recommendedToolkits:v2";
     private const int MaxCacheLimit = 50;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(30);
 
@@ -135,18 +137,11 @@ internal sealed class GetRecommendedToolkitsQueryHandler
 
         var items = rows.Select(r =>
         {
-            string authorName;
-            if (authorMap.TryGetValue(r.CreatedByUserId, out var author))
-            {
-                authorName = !string.IsNullOrWhiteSpace(author.DisplayName)
-                    ? author.DisplayName!
-                    : (string.IsNullOrWhiteSpace(author.Email) ? "Unknown author" : author.Email);
-            }
-            else
-            {
-                // Defensive: author row was deleted (account removal).
-                authorName = "Unknown author";
-            }
+            // #5333: any signed-in user reads this list: an author's name never is, or holds, their address, nor
+            // is the part of it before the «@». An author whose row is gone (account removal) has no name either.
+            var authorName = authorMap.TryGetValue(r.CreatedByUserId, out var author)
+                ? PlayerDisplayNames.ForPublic(author.DisplayName, author.Email, PlayerDisplayNames.Player)
+                : PlayerDisplayNames.Player;
 
             return new RecommendedToolkitDto(
                 Id: r.Id,

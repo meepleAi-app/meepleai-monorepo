@@ -44,7 +44,8 @@ public sealed class GetRegularsEmailGuestsTests : IDisposable
         var user = new UserEntity
         {
             Id = Guid.NewGuid(),
-            Email = email ?? $"{name.ToLowerInvariant()}@example.com",
+            // #5333: the name is not the part of the address before the «@», which the regulars hide.
+            Email = email ?? $"{name.ToLowerInvariant()}.gioca@example.com",
             DisplayName = name,
             PasswordHash = "x",
             Role = "user",

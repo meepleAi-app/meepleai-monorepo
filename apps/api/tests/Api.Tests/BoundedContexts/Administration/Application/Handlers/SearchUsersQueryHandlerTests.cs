@@ -6,7 +6,9 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
 using FluentAssertions;
+using Api.SharedKernel.Domain.Validation;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 
 namespace Api.Tests.BoundedContexts.Administration.Application.Handlers;
 
@@ -244,17 +246,17 @@ public class SearchUsersQueryHandlerTests
     [Fact]
     public async Task Handle_WholeEmail_LooksUpThatAddressAndNeverSearchesNames()
     {
-        var carla = new UserProfileBuilder().WithEmail("carla@example.com").WithDisplayName("Carla").Build();
+        var carla = new UserProfileBuilder().WithEmail("carla.verdi@example.com").WithDisplayName("Carla").Build();
         _userProfileRepositoryMock
-            .Setup(r => r.GetByEmailAsync("carla@example.com", It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetByEmailAsync("carla.verdi@example.com", It.IsAny<CancellationToken>()))
             .ReturnsAsync(carla);
 
         var result = await _handler.Handle(
-            new SearchUsersQuery(SearchQuery: "carla@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
+            new SearchUsersQuery(SearchQuery: "carla.verdi@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
 
         result.Should().ContainSingle();
         result[0].DisplayName.Should().Be("Carla");
-        result[0].Email.Should().Be("c***a@example.com");
+        result[0].Email.Should().Be("c***i@example.com");
         _userProfileRepositoryMock.Verify(
             r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -290,9 +292,10 @@ public class SearchUsersQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_UserWithoutDisplayName_IsShownByTheMaskedAddressNotAnEmptyName()
+    public async Task Handle_UserWithoutDisplayName_IsShownByTheNeutralNameNotAnEmptyName()
     {
         // The client schema requires a non-empty name; an exact-email hit on such a user used to fail the whole parse.
+        // #5333: the neutral name, not the masked address, which AddPlayerDialog would copy into a seat.
         _userProfileRepositoryMock
             .Setup(r => r.GetByEmailAsync("senza.nome@example.com", It.IsAny<CancellationToken>()))
             .ReturnsAsync(new UserProfileBuilder().WithEmail("senza.nome@example.com").WithDisplayName(null).Build());
@@ -300,8 +303,7 @@ public class SearchUsersQueryHandlerTests
         var result = await _handler.Handle(
             new SearchUsersQuery(SearchQuery: "senza.nome@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
 
-        result[0].DisplayName.Should().Be("s***e@example.com");
-        result[0].DisplayName.Should().NotBeNullOrWhiteSpace();
+        result[0].DisplayName.Should().Be(PlayerDisplayNames.Player);
     }
 
     [Fact]
@@ -323,5 +325,45 @@ public class SearchUsersQueryHandlerTests
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Never);
+    }
+
+    // ---- #5333: a name is never the address, nor the part of it before the «@» ----
+
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_ReturnsOnlyTheUsersWhoseNameIsFitToShow(string name, bool shown)
+    {
+        // Found by a part of a hidden name, a user would say what the name is: the address, or the part before the «@».
+        var marta = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(name).Build();
+        var luca = new UserProfileBuilder().WithEmail("luca@altrove.it").WithDisplayName("Marta e Luca").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { marta, luca });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 10), TestContext.Current.CancellationToken);
+
+        var expected = shown
+            ? new[] { (marta.Id.ToString(), name), (luca.Id.ToString(), "Marta e Luca") }
+            : new[] { (luca.Id.ToString(), "Marta e Luca") };
+        result.Select(r => (r.Id, r.DisplayName)).Should().Equal(expected);
+        AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
+    }
+
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task Handle_WholeEmail_ReturnsTheUser_UnderTheNeutralNameWhenTheirsIsHidden(string name, bool shown)
+    {
+        _userProfileRepositoryMock
+            .Setup(r => r.GetByEmailAsync(AnotherUsersName.Email, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(name).Build());
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: AnotherUsersName.Email, MaxResults: 10), TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.DisplayName.Should().Be(shown ? name : PlayerDisplayNames.Player);
+        AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
     }
 }

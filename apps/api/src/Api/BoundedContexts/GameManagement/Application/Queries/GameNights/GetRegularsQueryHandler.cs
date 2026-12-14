@@ -1,7 +1,10 @@
 using Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 using Api.BoundedContexts.GameManagement.Application.Services;
+using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Infrastructure;
+using Api.Infrastructure.Security;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
@@ -18,6 +21,13 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// lists and the detail gate (<see cref="GameNightInvitationQueries.AcceptedGuestSeatsAsync"/>); a night
 /// where the same person has both an RSVP row and an accepted invitation counts once.
 /// </para>
+/// <para>
+/// #5333: a night's invitees are a relation the organizer makes alone. <c>POST /game-nights</c> takes any user ids,
+/// and a draft invites them without telling them (<c>PreInvite</c>): once its hour passed, the list returned the
+/// whole address of whoever the organizer picked. So the drafts are left out, the address is masked as
+/// <c>/users/search</c> masks it (#4727), and the name goes through <see cref="PlayerDisplayNames.ForPublic"/>,
+/// falling back to the masked address. The pending invitees of a published night stay.
+/// </para>
 /// </summary>
 internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, IReadOnlyList<RegularDto>>
 {
@@ -28,6 +38,8 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
     private static readonly TimeSpan RegularsWindow = TimeSpan.FromDays(365);
 
     private const string DeclinedRsvp = "Declined";
+    // nameof, not a literal: a rename of the enum member must not bring the drafts back in silence.
+    private const string DraftStatus = nameof(GameNightStatus.Draft);
 
     private readonly MeepleAiDbContext _context;
 
@@ -57,6 +69,7 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
         var nights = await _context.GameNightEvents
             .AsNoTracking()
             .Where(gn => gn.OrganizerId == query.UserId
+                && gn.Status != DraftStatus
                 && gn.ScheduledAt > cutoff
                 && gn.ScheduledAt <= now)
             .Select(gn => new { gn.Id, gn.ScheduledAt })
@@ -113,10 +126,11 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
             .Select(group =>
             {
                 var user = userById[group.Key];
+                var maskedEmail = DataMasking.MaskEmail(user.Email);
                 return new RegularDto(
                     Id: user.Id,
-                    DisplayName: user.DisplayName ?? user.Email,
-                    Email: user.Email,
+                    DisplayName: PlayerDisplayNames.ForPublic(user.DisplayName, user.Email, maskedEmail),
+                    Email: maskedEmail,
                     EventCount: group.Count(),
                     LastInvitedAt: group.Max(s => scheduledAtByNight[s.NightId]));
             })

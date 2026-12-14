@@ -5,6 +5,7 @@ using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -63,7 +64,8 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
 
     private async Task<GameNightEventEntity> SeedGameNightAsync(
         Guid organizerId,
-        DateTimeOffset? scheduledAt = null)
+        DateTimeOffset? scheduledAt = null,
+        string status = "Published")
     {
         // Past by default so the regulars handler's "past + window" filter
         // (PR #1294 review fix) admits the seeded events unless a test explicitly
@@ -76,7 +78,8 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
             Title = "Test Night",
             ScheduledAt = effective,
             GameIdsJson = "[]",
-            Status = "Draft",
+            // #5333: a draft's invitees are not regulars, so the default is a night that was published.
+            Status = status,
             CreatedAt = effective,
         };
         _dbContext.GameNightEvents.Add(gn);
@@ -307,7 +310,7 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
     public async Task Handle_PopulatesDtoFieldsFromUser()
     {
         var organizer = await SeedUserAsync();
-        var alice = await SeedUserAsync(displayName: "Alice", email: "alice@example.com");
+        var alice = await SeedUserAsync(displayName: "Alice", email: "alice.verdi@example.com");
         // PR #1294 review fix: LastInvitedAt is sourced from GameNight.ScheduledAt
         // (event-occurrence semantic), not GameNightRsvp.CreatedAt (invitation-creation).
         var gn = await SeedGameNightAsync(organizer.Id, scheduledAt: DateTimeOffset.UtcNow.AddDays(-7));
@@ -319,8 +322,48 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
         var dto = result[0];
         dto.Id.Should().Be(alice.Id);
         dto.DisplayName.Should().Be("Alice");
-        dto.Email.Should().Be("alice@example.com");
+        dto.Email.Should().Be("a***i@example.com", "#5333: the address is masked as /users/search masks it");
         dto.EventCount.Should().Be(1);
         dto.LastInvitedAt.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(-7), TimeSpan.FromMinutes(1));
+    }
+
+    // ────────────────────────────────────────────────────────────────────────
+    // #5333: invitees are a relation the organizer makes alone
+    // ────────────────────────────────────────────────────────────────────────
+
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task Handle_ARegular_IsShownOnlyByAChosenName_OrByTheMaskedAddress(string name, bool shown)
+    {
+        var organizer = await SeedUserAsync();
+        var marta = await SeedUserAsync(displayName: name, email: AnotherUsersName.Email);
+        var gn = await SeedGameNightAsync(organizer.Id);
+        await SeedRsvpAsync(gn.Id, marta.Id);
+
+        var result = await _sut.Handle(new GetRegularsQuery(organizer.Id), CancellationToken.None);
+
+        var dto = result.Should().ContainSingle().Which;
+        dto.Email.Should().Be("m***i@vecchio.it");
+        dto.DisplayName.Should().Be(shown ? name : "m***i@vecchio.it");
+        AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_ExcludesTheInviteesOfADraft()
+    {
+        // A draft invites any user id without telling them (PreInvite): once its hour passed, it made them regulars.
+        var organizer = await SeedUserAsync();
+        var invited = await SeedUserAsync(displayName: "Mai avvisato");
+        var pending = await SeedUserAsync(displayName: "In attesa");
+        var draft = await SeedGameNightAsync(organizer.Id, status: "Draft");
+        await SeedRsvpAsync(draft.Id, invited.Id);
+        var published = await SeedGameNightAsync(organizer.Id);
+        await SeedRsvpAsync(published.Id, pending.Id);
+
+        var result = await _sut.Handle(new GetRegularsQuery(organizer.Id), CancellationToken.None);
+
+        result.Select(r => r.Id).Should().Equal(pending.Id);
     }
 }

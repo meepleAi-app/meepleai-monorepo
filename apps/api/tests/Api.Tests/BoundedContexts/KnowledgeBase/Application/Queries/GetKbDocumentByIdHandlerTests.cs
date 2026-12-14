@@ -5,6 +5,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Middleware.Exceptions;
 using Api.Services;
+using Api.SharedKernel.Domain.Validation;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -170,8 +171,37 @@ public sealed class GetKbDocumentByIdHandlerTests
         dto.GameName.Should().BeNull();
     }
 
+    // #5333: a public PDF is read by any signed-in user, a stranger with invitation-only registration.
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task Handle_UploaderName_ReadByAnotherUser_IsNeverTheirAddress(string name, bool shown)
+    {
+        var docId = Guid.NewGuid();
+        var uploaderId = Guid.NewGuid();
+        var pdf = SeedPdf(id: docId, processingState: "Ready");
+        pdf.UploadedByUserId = uploaderId;
+        _dbContext.PdfDocuments.Add(pdf);
+        _dbContext.Users.Add(new UserEntity
+        {
+            Id = uploaderId,
+            Email = AnotherUsersName.Email,
+            DisplayName = name,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _dbContext.SaveChangesAsync();
+
+        var dto = await _handler.Handle(
+            new GetKbDocumentByIdQuery(docId, Guid.NewGuid(), UserIsAdmin: false),
+            CancellationToken.None);
+
+        dto.UploaderName.Should().Be(shown ? name : PlayerDisplayNames.Player);
+        AnotherUsersName.ShouldShowOnlyAChosenName(dto, name, shown);
+    }
+
     [Fact]
-    public async Task Handle_UploaderMissingDisplayName_FallsBackToEmail()
+    [Trait("Issue", "5333")]
+    public async Task Handle_UploaderWithoutName_IsTheNeutralName_NotTheirAddress()
     {
         var docId = Guid.NewGuid();
         var uploaderId = Guid.NewGuid();
@@ -188,10 +218,10 @@ public sealed class GetKbDocumentByIdHandlerTests
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, uploaderId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, Guid.NewGuid(), UserIsAdmin: false),
             CancellationToken.None);
 
-        dto.UploaderName.Should().Be("marco@example.test");
+        dto.UploaderName.Should().Be(PlayerDisplayNames.Player);
     }
 
     [Fact]

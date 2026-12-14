@@ -38,7 +38,7 @@ internal static class SessionInviteEndpoints
             .Produces(404)
             .WithTags("SessionInvites")
             .WithSummary("Get session participants")
-            .WithDescription("List all participants (active and left) in a session.");
+            .WithDescription("List all participants (active and left) in a session. #5338: only for its creator, an account seated at it and still at the table, or someone who joined it; 404 for anyone else.");
 
         group.MapPut("/live-sessions/{sessionId}/participants/{participantId}/agent-access", HandleToggleAgentAccess)
             .RequireAuthenticatedUser()
@@ -120,10 +120,12 @@ internal static class SessionInviteEndpoints
 
     private static async Task<IResult> HandleGetParticipants(
         Guid sessionId,
+        HttpContext httpContext,
         [FromServices] IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var result = await mediator.Send(new GetSessionParticipantsQuery(sessionId), cancellationToken).ConfigureAwait(false);
+        var query = new GetSessionParticipantsQuery(sessionId, httpContext.User.GetUserId());
+        var result = await mediator.Send(query, cancellationToken).ConfigureAwait(false);
         return Results.Ok(result);
     }
 

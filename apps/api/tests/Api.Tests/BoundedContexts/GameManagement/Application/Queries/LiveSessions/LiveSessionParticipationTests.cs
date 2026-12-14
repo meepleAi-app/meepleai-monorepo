@@ -32,6 +32,14 @@ public sealed class LiveSessionParticipationTests
     }
 
     [Fact]
+    public void SeatName_TheSeatLabelItFallsBackOn_IsCutToTheLimitOfASeat()
+    {
+        // Il foglio «Chi gioca?» fa sedere un compagno col nome che riceve, e oltre i 50 caratteri lo rifiuta.
+        LiveSessionParticipation.SeatName("marta.rossi", "marta.rossi@test.local", new string('L', 80))
+            .Should().Be(new string('L', 50));
+    }
+
+    [Fact]
     public void SeatName_AFitProfile_IsShown_CutToTheLimitOfASeat()
     {
         LiveSessionParticipation.SeatName("Giulia Bianchi", "giulia@test.local", "Giulia").Should().Be("Giulia Bianchi");

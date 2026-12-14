@@ -323,18 +323,15 @@ public sealed class GetShareableSessionQueryHandler : IRequestHandler<GetShareab
 public sealed class GenerateSessionShareLinkQueryHandler : IRequestHandler<GenerateSessionShareLinkQuery, SessionShareLinkResponse>
 {
     private readonly ISessionRepository _sessionRepository;
-    private readonly IScoreEntryRepository _scoreEntryRepository;
     private readonly IPublicBaseUrlProvider _publicBaseUrl;
     private readonly ILogger<GenerateSessionShareLinkQueryHandler> _logger;
 
     public GenerateSessionShareLinkQueryHandler(
         ISessionRepository sessionRepository,
-        IScoreEntryRepository scoreEntryRepository,
         IPublicBaseUrlProvider publicBaseUrl,
         ILogger<GenerateSessionShareLinkQueryHandler> logger)
     {
         _sessionRepository = sessionRepository;
-        _scoreEntryRepository = scoreEntryRepository;
         _publicBaseUrl = publicBaseUrl;
         _logger = logger;
     }
@@ -356,25 +353,15 @@ public sealed class GenerateSessionShareLinkQueryHandler : IRequestHandler<Gener
         var baseUrl = _publicBaseUrl.GetBaseUrl();
         var shareUrl = $"{baseUrl}/sessions/share/{session.Id}";
 
-        // Get winner for description
-        var scores = await _scoreEntryRepository.GetBySessionIdAsync(request.SessionId, cancellationToken).ConfigureAwait(false);
-        var winnerParticipant = session.Participants
-            .Select(p => new
-            {
-                Participant = p,
-                Score = scores.Where(s => s.ParticipantId == p.Id).Sum(s => s.ScoreValue)
-            })
-            .OrderByDescending(x => x.Score)
-            .FirstOrDefault();
-
         // The title ends up in the Open Graph tags of a link made to be pasted into social media: it must
         // not carry the session code, which is the credential for joining (#4883).
         var title = $"MeepleAI Session - {session.SessionDate:MMMM d, yyyy}";
+        // #5333: the description names nobody. It is made for social media, and a seat's name is whatever whoever
+        // seated the player wrote: it named the winner with it, unfiltered. A session with a winner gets the same
+        // neutral text as one without.
         var description = session.Participants.Count == 1
             ? $"Solo session on {session.SessionDate:MMMM d, yyyy}"
-            : winnerParticipant?.Score > 0
-                ? $"{winnerParticipant.Participant.DisplayName} won with {winnerParticipant.Score:N0} points!"
-                : $"Game session with {session.Participants.Count} players on {session.SessionDate:MMMM d, yyyy}";
+            : $"Game session with {session.Participants.Count} players on {session.SessionDate:MMMM d, yyyy}";
 
         var ogMetadata = new OpenGraphMetadata(
             Title: title,

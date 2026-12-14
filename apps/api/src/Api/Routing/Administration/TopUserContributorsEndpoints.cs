@@ -31,7 +31,8 @@ internal static class TopUserContributorsEndpoints
                 + "Schema reality v1 carryover (Gate B): only the KB uploads "
                 + "metric is real; FAQs + AgentsCreated are stubbed to 0 until "
                 + "creator FK columns land. Privacy guards: skips suspended + "
-                + "non-Active accounts and users without a DisplayName. Cache: "
+                + "non-Active accounts and users whose name is not fit to show "
+                + "(an address, or the part of it before the @: #5333). Cache: "
                 + "1h HybridCache (V2 deferred: materialized view daily refresh). "
                 + "Powers the SP4 /discover \"Top contributors\" rail. "
                 + "Wave 3 Phase 4a (Issue #805 / PR #732 §4.3.6).")

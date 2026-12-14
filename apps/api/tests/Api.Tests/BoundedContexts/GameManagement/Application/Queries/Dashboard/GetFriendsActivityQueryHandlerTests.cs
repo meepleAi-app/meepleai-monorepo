@@ -4,6 +4,7 @@ using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.SharedKernel.Application.Services;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -292,16 +293,24 @@ public sealed class GetFriendsActivityQueryHandlerTests : IDisposable
         result.Should().BeEmpty();
     }
 
-    [Fact]
-    public async Task Handle_FriendWithoutDisplayName_FallsBackToEmailLocalPart()
+    // #5333: a friend's name goes through ForOthers. The address goes, written whole or inside the name; the part
+    // before the «@» that the friend chose stays (#4780); a missing name is the neutral one, no longer made up from
+    // the address.
+    [Theory]
+    [Trait("Issue", "5333")]
+    [InlineData("bob.rossi@example.com", "Giocatore")]
+    [InlineData("Bob (bob.rossi@example.com)", "Giocatore")]
+    [InlineData("bob.rossi", "bob.rossi")]
+    [InlineData("Bob", "Bob")]
+    [InlineData(null, "Giocatore")]
+    public async Task Handle_AFriendsName_IsNeverTheirAddress(string? displayName, string shown)
     {
-        // Arrange: friend has null DisplayName but Email="bob@example.com" → "bob".
         var user = await SeedUserAsync("Alice");
         var friend = new UserEntity
         {
             Id = Guid.NewGuid(),
-            Email = "bob@example.com",
-            DisplayName = null,
+            Email = "bob.rossi@example.com",
+            DisplayName = displayName,
             PasswordHash = "x",
             Role = "user",
             CreatedAt = DateTime.UtcNow,
@@ -309,18 +318,13 @@ public sealed class GetFriendsActivityQueryHandlerTests : IDisposable
         _dbContext.Users.Add(friend);
         await _dbContext.SaveChangesAsync();
 
-        var night = await SeedNightAsync(friend.Id, "Bob's Night");
+        var night = await SeedNightAsync(friend.Id, "Serata di Bob");
         await SeedRsvpAsync(night.Id, user.Id);
 
-        var query = new GetFriendsActivityQuery(user.Id);
+        var result = await _sut.Handle(new GetFriendsActivityQuery(user.Id), CancellationToken.None);
 
-        // Act
-        var result = await _sut.Handle(query, CancellationToken.None);
-
-        // Assert
-        result.Should().HaveCount(1);
-        result[0].Name.Should().Be("bob");
-        result[0].Avatar.Should().BeEmpty();
+        result.Should().ContainSingle().Which.Name.Should().Be(shown);
+        AnotherUsersName.BodyOf(result).Should().NotContainEquivalentOf("bob.rossi@example.com");
     }
 
     [Fact]

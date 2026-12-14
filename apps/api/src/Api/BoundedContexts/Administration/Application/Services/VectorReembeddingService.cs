@@ -118,6 +118,10 @@ internal sealed class VectorReembeddingService
                 var errorMsg = $"Document {doc.Id}: {ex.Message}";
                 errors.Add(errorMsg);
                 _logger.LogError(ex, "Failed to re-embed document {DocId}", doc.Id);
+
+                // #5331: the job repository saves this same context (one scope) right below. An update that failed
+                // here (the row was deleted after the last check) would go again with it, and throw out of the batch.
+                _dbContext.Entry(doc).State = EntityState.Detached;
             }
 
             // Update progress
@@ -129,7 +133,7 @@ internal sealed class VectorReembeddingService
         var summary = $"Re-embedded {totalProcessed}/{vectorDocs.Count} documents, {totalEmbeddings} total embeddings using {_embeddingService.GetModelName()}";
         if (leftToThePipeline > 0)
         {
-            summary += $". {leftToThePipeline} no longer completed when their turn came, left to their pipeline";
+            summary += $". {leftToThePipeline} left to their pipeline: no longer completed, or their chunks changed";
         }
 
         if (errors.Count > 0)
@@ -145,6 +149,13 @@ internal sealed class VectorReembeddingService
         VectorDocumentEntity doc,
         CancellationToken cancellationToken)
     {
+        // #5331: the status read when the batch started gets old, and the batch can run for hours. A document that is
+        // no longer completed when its turn comes is not paid for.
+        if (!await IsStillCompletedAsync(doc, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
         // Get text chunks from the TextChunks table (stored during PDF upload)
         var textChunks = await _dbContext.TextChunks
             .Where(tc => tc.PdfDocumentId == doc.PdfDocumentId)
@@ -197,17 +208,24 @@ internal sealed class VectorReembeddingService
             }
         }
 
-        // #5331: the status read when the batch started gets old, and the batch can run for hours. A reindex started
-        // since then owns the row (its pipeline writes the embeddings), and a deleted one has nothing to swap: read it
-        // again from the database, the change tracker still holds the old value.
-        var status = await _dbContext.Set<VectorDocumentEntity>()
-            .Where(vd => vd.Id == doc.Id)
-            .Select(vd => vd.IndexingStatus)
-            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
-        if (!string.Equals(status, KbIndex.CompletedStatus, StringComparison.Ordinal))
+        // #5331: and again before the swap, since computing the embeddings takes minutes. A reindex started meanwhile
+        // owns the row, and its pipeline writes the embeddings: IndexPdfCommandHandler marks it processing, the queued
+        // pipeline leaves it completed and replaces its chunks (new ids) and their embeddings in one transaction. So the
+        // chunks read above must still be the document's, all of them and no other, or the swap would put embeddings of
+        // chunks that are gone over the pipeline's.
+        if (!await IsStillCompletedAsync(doc, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var currentChunkIds = await _dbContext.TextChunks
+            .Where(tc => tc.PdfDocumentId == doc.PdfDocumentId)
+            .Select(tc => tc.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        if (!textChunks.Select(tc => tc.Id).ToHashSet().SetEquals(currentChunkIds))
         {
             _logger.LogInformation(
-                "Vector document {DocId} is no longer completed ({Status}): left to its pipeline", doc.Id, status ?? "deleted");
+                "The chunks of vector document {DocId} changed while its embeddings were computed: left to its pipeline", doc.Id);
             return null;
         }
 
@@ -224,5 +242,25 @@ internal sealed class VectorReembeddingService
         await _dbContext.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return embeddings.Count;
+    }
+
+    /// <summary>
+    /// Whether the document is still a completed index, read from the database: the change tracker still holds the value
+    /// loaded when the batch started. A deleted document is not.
+    /// </summary>
+    private async Task<bool> IsStillCompletedAsync(VectorDocumentEntity doc, CancellationToken cancellationToken)
+    {
+        var status = await _dbContext.Set<VectorDocumentEntity>()
+            .Where(vd => vd.Id == doc.Id)
+            .Select(vd => vd.IndexingStatus)
+            .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        if (string.Equals(status, KbIndex.CompletedStatus, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        _logger.LogInformation(
+            "Vector document {DocId} is no longer completed ({Status}): left to its pipeline", doc.Id, status ?? "deleted");
+        return false;
     }
 }

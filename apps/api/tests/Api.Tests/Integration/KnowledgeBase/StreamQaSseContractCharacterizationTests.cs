@@ -300,18 +300,47 @@ public sealed class StreamQaSseContractCharacterizationTests
             .GetProperty("data").GetProperty("citations").EnumerateArray().ToList();
 }
 
-/// <summary>Un LLM a copione: lo stream restituisce i chunk di <see cref="Script"/>, e conta le chiamate.</summary>
+/// <summary>
+/// Un LLM a copione: lo stream restituisce i chunk di <see cref="Script"/>, conta le chiamate e tiene il prompt utente
+/// di ciascuna.
+/// </summary>
 internal sealed class ScriptedLlmService : ILlmService
 {
+    private readonly object _promptsLock = new();
+    private readonly List<string> _userPrompts = [];
     private int _streamCalls;
 
     public IReadOnlyList<StreamChunk> Script { get; set; } = [];
 
     public int StreamCalls => Volatile.Read(ref _streamCalls);
 
+    /// <summary>
+    /// #5367: atteso prima di ogni chunk, con l'indice del chunk e l'annullamento della richiesta. Serve a fermare lo
+    /// stream a metà: un'attesa sull'annullamento finisce quando il client se ne va.
+    /// </summary>
+    public Func<int, CancellationToken, Task>? BeforeChunk { get; set; }
+
+    /// <summary>#5367: il <c>userPrompt</c> di ogni chiamata a <see cref="GenerateCompletionStreamAsync"/>, in ordine.</summary>
+    public IReadOnlyList<string> UserPrompts
+    {
+        get
+        {
+            lock (_promptsLock)
+            {
+                return [.. _userPrompts];
+            }
+        }
+    }
+
     public void Reset()
     {
         Script = [];
+        BeforeChunk = null;
+        lock (_promptsLock)
+        {
+            _userPrompts.Clear();
+        }
+
         Interlocked.Exchange(ref _streamCalls, 0);
     }
 
@@ -321,11 +350,23 @@ internal sealed class ScriptedLlmService : ILlmService
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         Interlocked.Increment(ref _streamCalls);
+        lock (_promptsLock)
+        {
+            _userPrompts.Add(userPrompt);
+        }
+
+        var index = 0;
         foreach (var chunk in Script)
         {
             ct.ThrowIfCancellationRequested();
+            if (BeforeChunk is { } beforeChunk)
+            {
+                await beforeChunk(index, ct);
+            }
+
             await Task.Yield();
             yield return chunk;
+            index++;
         }
     }
 

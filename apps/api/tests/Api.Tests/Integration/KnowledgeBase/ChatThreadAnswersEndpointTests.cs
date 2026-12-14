@@ -1,10 +1,13 @@
 using System.Net;
 using System.Text.Json;
+using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Models;
+using Api.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
@@ -18,8 +21,8 @@ namespace Api.Tests.Integration.KnowledgeBase;
 
 /// <summary>
 /// #5367 (D1, D2): the answers of the game chat are saved in the thread, and the server gives them back with where
-/// in the manual they come from. This class starts with what is stored and read back; the saving from the stream
-/// belongs to the tasks that follow, which add their tests here.
+/// in the manual they come from. First what is stored and read back; then what the stream saves, and when it saves
+/// nothing.
 /// </summary>
 /// <remarks>
 /// It shares the host of <see cref="StreamQaSseContractCharacterizationTests"/>: the same asker, the same game and
@@ -189,6 +192,175 @@ public sealed class ChatThreadAnswersEndpointTests
             .Should().Equal(0, 1, 0, 0);
     }
 
+    // ─── What the stream saves (#5367, A6) ─────────────────────────────────────
+
+    [Fact]
+    public async Task AnAnswerInTheAskersThread_IsSavedWithItsQuestion_AndTheReferencesItUses()
+    {
+        var pdfId = await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = Answer(SetupChunkText);
+
+        var complete = CompleteOf(await StreamQaAsync(Question, threadId));
+
+        // The answer quotes the setup passage: the reference is the one it uses, not every passage it was given.
+        ReferencesOf(complete).Should().Equal((pdfId, (int?)SetupChunkPage));
+        var thread = await GetThreadAsync(threadId);
+        thread.GetProperty("messageCount").GetInt32().Should().Be(2);
+        var messages = MessagesOf(thread);
+        messages[0].GetProperty("role").GetString().Should().Be("user");
+        messages[0].GetProperty("content").GetString().Should().Be(Question);
+        messages[1].GetProperty("role").GetString().Should().Be("assistant");
+        messages[1].GetProperty("content").GetString().Should().Be(SetupChunkText);
+        ReferencesOf(messages[1]).Should().Equal((pdfId, (int?)SetupChunkPage));
+        complete.GetProperty("answerMessageId").GetGuid().Should().Be(messages[1].GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task AnAnswerWithoutInlineCitations_IsSavedWithTheFirstPassages()
+    {
+        var pdfId = await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = Answer("Five.");
+
+        var complete = CompleteOf(await StreamQaAsync(Question, threadId));
+
+        ReferencesOf(complete).Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
+        var answer = MessagesOf(await GetThreadAsync(threadId))[1];
+        answer.GetProperty("content").GetString().Should().Be("Five.");
+        ReferencesOf(answer).Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
+    }
+
+    [Fact]
+    public async Task ARefusal_IsSaved_WithoutReferences()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        var refusal = RulebookRefusal.TextFor("en");
+        _hostFixture.Llm.Script = Answer(refusal);
+
+        var complete = CompleteOf(await StreamQaAsync(Question, threadId));
+
+        ReferencesOf(complete).Should().BeEmpty("a refusal says nothing about the manual");
+        var messages = MessagesOf(await GetThreadAsync(threadId));
+        messages.Should().HaveCount(2, "a refusal is an answer, and it is saved");
+        messages[1].GetProperty("content").GetString().Should().Be(refusal);
+        ReferencesOf(messages[1]).Should().BeEmpty();
+        complete.GetProperty("answerMessageId").GetGuid().Should().Be(messages[1].GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task AGatewayRefusal_SavesNothing()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script =
+        [
+            new StreamChunk(null, ErrorCode: "LLM_BUDGET_EXHAUSTED", ErrorMessage: "Daily AI budget reached."),
+        ];
+
+        var events = await StreamQaAsync(Question, threadId);
+
+        events[^1].GetProperty("data").GetProperty("errorCode").GetString().Should().Be("LLM_BUDGET_EXHAUSTED");
+        (await GetThreadAsync(threadId)).GetProperty("messageCount").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AStoppedAnswer_IsNotSaved()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = Answer("Each", " player", " draws");
+        // The model stops after the first word and goes on only when the request is cancelled.
+        _hostFixture.Llm.BeforeChunk = (index, ct) => index == 1 ? Task.Delay(TimeSpan.FromSeconds(30), ct) : Task.CompletedTask;
+
+        using (var request = TestSessionHelper.CreateAuthenticatedRequest(
+                   HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", _token,
+                   new { gameId = _gameId.ToString(), query = Question, chatId = threadId }))
+        using (var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, Ct))
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+            await ReadUntilTheFirstTokenAsync(response);
+        }
+
+        // «Ferma»: the browser drops the request. The endpoint writes its log row only once the stream has ended.
+        (await WaitForRequestLogAsync(_userId, "Cancelled", TimeSpan.FromSeconds(15)))
+            .Should().BeTrue("the stream must have ended as cancelled before the thread is read");
+        (await GetThreadAsync(threadId)).GetProperty("messageCount").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AThreadOfAnotherUser_IsNeitherReadNorWritten()
+    {
+        await SeedRulebookAsync();
+        string strangerToken;
+        using (var scope = _hostFixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            (_, strangerToken) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+        }
+
+        var theirs = await CreateThreadAsync(strangerToken);
+        _hostFixture.Llm.Script = Answer("Five.");
+
+        var complete = CompleteOf(await StreamQaAsync(Question, theirs));
+
+        complete.TryGetProperty("answerMessageId", out _).Should().BeFalse("nothing was saved");
+        (await GetThreadAsync(theirs, strangerToken)).GetProperty("messageCount").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AReplayFromTheCache_IsSavedToo()
+    {
+        var pdfId = await SeedRulebookAsync();
+        var first = await CreateThreadAsync(_token);
+        var second = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = Answer("Five.");
+
+        await StreamQaAsync(Question, first);
+        var replay = await StreamQaAsync(Question, second);
+
+        // A first question has no history: its key is the same in any thread, and the second comes from the cache.
+        _hostFixture.Llm.StreamCalls.Should().Be(1, "the second answer comes from the cache");
+        replay[0].GetProperty("data").GetProperty("message").GetString().Should().Be("Retrieved from cache");
+        var complete = CompleteOf(replay);
+        ReferencesOf(complete).Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
+        var messages = MessagesOf(await GetThreadAsync(second));
+        messages.Should().HaveCount(2);
+        messages[1].GetProperty("content").GetString().Should().Be("Five.");
+        ReferencesOf(messages[1]).Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
+        complete.GetProperty("answerMessageId").GetGuid().Should().Be(messages[1].GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task TheSecondQuestionOfAThread_SeesTheFirstExchangeOnce()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        const string firstAnswer = "Five cards each.";
+        const string secondQuestion = "How many victory points is the longest road card worth?";
+        _hostFixture.Llm.Script = Answer("Five cards", " each.");
+
+        var firstReferences = ReferencesOf(CompleteOf(await StreamQaAsync(Question, threadId)));
+        await StreamQaAsync(secondQuestion, threadId);
+
+        // The question being asked is not in the thread yet, so it enters the prompt once, as the question; the
+        // exchange before it enters once, as the history.
+        var prompts = _hostFixture.Llm.UserPrompts;
+        prompts.Should().HaveCount(2);
+        OccurrencesOf(Question, prompts[1]).Should().Be(1, prompts[1]);
+        OccurrencesOf(firstAnswer, prompts[1]).Should().Be(1, prompts[1]);
+        OccurrencesOf(secondQuestion, prompts[1]).Should().Be(1, prompts[1]);
+
+        // The thread was read with the first exchange, given the second and written again: the first answer keeps
+        // the references it was saved with.
+        firstReferences.Should().NotBeEmpty();
+        var messages = MessagesOf(await GetThreadAsync(threadId));
+        messages.Select(m => m.GetProperty("content").GetString())
+            .Should().Equal(Question, firstAnswer, secondQuestion, firstAnswer);
+        ReferencesOf(messages[1]).Should().Equal(firstReferences);
+    }
+
     // ─── Aiutanti ───────────────────────────────────────────────────────────────
 
     /// <summary>A thread of the asker on the game, filled by <paramref name="fill"/> and saved the way a handler does.</summary>
@@ -237,10 +409,10 @@ public sealed class ChatThreadAnswersEndpointTests
     }
 
     /// <summary>The thread as the browser reads it, <c>GET /api/v1/chat-threads/{id}</c>.</summary>
-    private async Task<JsonElement> GetThreadAsync(Guid id)
+    private async Task<JsonElement> GetThreadAsync(Guid id, string? token = null)
     {
         var response = await _client.SendAsync(
-            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, $"/api/v1/chat-threads/{id}", _token), Ct);
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, $"/api/v1/chat-threads/{id}", token ?? _token), Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
 
@@ -250,4 +422,101 @@ public sealed class ChatThreadAnswersEndpointTests
 
     private static List<JsonElement> MessagesOf(JsonElement thread) =>
         thread.GetProperty("messages").EnumerateArray().ToList();
+
+    /// <summary>The rulebook of the game, public, uploaded by someone else (<see cref="QaStreamTestKit.SeedRulebookAsync"/>).</summary>
+    private Task<Guid> SeedRulebookAsync() =>
+        QaStreamTestKit.SeedRulebookAsync(_hostFixture.Factory.Services, _gameId, _userId, uploadedByAsker: false, Ct);
+
+    /// <summary>A thread on the game, as the chat creates it at the first question: <c>POST /api/v1/chat-threads</c>.</summary>
+    private async Task<Guid> CreateThreadAsync(string token)
+    {
+        var response = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Post, "/api/v1/chat-threads", token, new { gameId = _gameId }),
+            Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, body);
+
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    /// <summary>A question to the game chat, in the thread <paramref name="chatId"/>, read to the end of the stream.</summary>
+    private Task<List<JsonElement>> StreamQaAsync(string query, Guid chatId) =>
+        QaStreamTestKit.StreamQaAsync(
+            _client, _token, new { gameId = _gameId.ToString(), query, chatId }, followUps: false, Ct);
+
+    private static JsonElement CompleteOf(IEnumerable<JsonElement> events) =>
+        events.Single(e => TypeOf(e) == (int)StreamingEventType.Complete).GetProperty("data");
+
+    /// <summary>The references of a Complete event or of a message of the thread, as (PDF, page).</summary>
+    private static List<(Guid PdfId, int? Page)> ReferencesOf(JsonElement owner) =>
+        owner.GetProperty("references").EnumerateArray()
+            .Select(r => (
+                r.GetProperty("pdfId").GetGuid(),
+                r.GetProperty("page").ValueKind == JsonValueKind.Null ? (int?)null : r.GetProperty("page").GetInt32()))
+            .ToList();
+
+    private static int OccurrencesOf(string text, string prompt)
+    {
+        var count = 0;
+        for (var at = prompt.IndexOf(text, StringComparison.Ordinal); at >= 0;
+             at = prompt.IndexOf(text, at + text.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    /// <summary>Reads the open stream until its first Token event, as a reader who stops right after it.</summary>
+    private static async Task ReadUntilTheFirstTokenAsync(HttpResponseMessage response)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(15));
+        await using var body = await response.Content.ReadAsStreamAsync(limit.Token);
+        using var reader = new StreamReader(body);
+        while (await reader.ReadLineAsync(limit.Token) is { } line)
+        {
+            if (!line.StartsWith("data:", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            using var evt = JsonDocument.Parse(line["data:".Length..].Trim());
+            if (TypeOf(evt.RootElement) == (int)StreamingEventType.Token)
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException("The stream ended before its first token.");
+    }
+
+    /// <summary>
+    /// Whether the endpoint has written the request log row of <paramref name="userId"/> with <paramref name="status"/>
+    /// within <paramref name="limit"/>. The row is the observable end of a stream: the test waits for it, not for
+    /// a fixed time.
+    /// </summary>
+    private async Task<bool> WaitForRequestLogAsync(Guid userId, string status, TimeSpan limit)
+    {
+        var deadline = DateTime.UtcNow + limit;
+        while (true)
+        {
+            using (var scope = _hostFixture.Factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+                if (await db.AiRequestLogs.AsNoTracking().AnyAsync(l => l.UserId == userId && l.Status == status, Ct))
+                {
+                    return true;
+                }
+            }
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                return false;
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+        }
+    }
 }

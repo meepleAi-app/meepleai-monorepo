@@ -177,7 +177,25 @@ internal record StreamingComplete(
     // plan. Wire value is the enum NAME string ("Grounded"/"Partial"/"Ungrounded"), NOT the
     // GroundingStatus enum — SSE serializes C# enums numerically, so a string keeps this
     // path wire-consistent with the REST path's JsonStringEnumConverter output.
-    string GroundingStatus = "Ungrounded");
+    string GroundingStatus = "Ungrounded")
+{
+    /// <summary>
+    /// #5367 (D1): l'id del messaggio con cui la risposta è stata salvata nel thread della chat del gioco, quello che
+    /// la valutazione nomina. Manca se la risposta non è stata salvata, e su ogni altro produttore.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AnswerMessageId { get; init; }
+
+    /// <summary>
+    /// #5367 (D2, D3): dove nel manuale, solo PDF e pagina. Sulla chat del gioco c'è sempre, vuoto per una rinuncia; se
+    /// la risposta è stata salvata, è l'insieme salvato. Manca su ogni altro produttore.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StreamingAnswerReference>? References { get; init; }
+}
+
+/// <summary>#5367 (D2): un riferimento al manuale nel Complete: il PDF e la pagina, o null se la pagina non si sa.</summary>
+internal sealed record StreamingAnswerReference(Guid PdfId, int? Page);
 
 internal record CitationDto(
     string DocumentId,

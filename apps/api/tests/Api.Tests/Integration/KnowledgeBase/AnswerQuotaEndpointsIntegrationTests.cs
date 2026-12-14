@@ -298,6 +298,23 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         (await QuestionsCountedTodayAsync(adminId)).Should().Be(0);
     }
 
+    /// <summary>
+    /// #5367 (D1): una domanda fermata dalla quota non ha avuto risposta, e il thread in cui è stata fatta non la riceve.
+    /// La chat la rimette nel campo, e un salvataggio la mostrerebbe due volte riaprendo la conversazione.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5367")]
+    public async Task AQuestionStoppedByTheQuota_IsNotSavedInTheThread()
+    {
+        var threadId = await CreateThreadAsync();
+        await AlreadyAnsweredTodayAsync(QuestionsADay);
+
+        var events = await AskAsync(Question, chatId: threadId);
+
+        ErrorCodeOf(events.Should().ContainSingle().Which).Should().Be("TIER_LIMIT_EXCEEDED");
+        (await MessageCountAsync(threadId)).Should().Be(0);
+    }
+
     // ─── #4389, fase 3: «Continua» non consuma la quota ─────────────────────────
     //
     // Per l'utente è una risposta sola, tagliata da noi (MaxResponseTokens sta nel profilo): la domanda
@@ -448,7 +465,7 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
 
     private async Task<List<JsonElement>> AskAsync(
         string query, Guid? gameId = null, string? token = null,
-        string? continuationToken = null, string? responseStyle = null)
+        string? continuationToken = null, string? responseStyle = null, Guid? chatId = null)
     {
         var payload = new Dictionary<string, object?>
         {
@@ -457,6 +474,7 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         };
         if (continuationToken is not null) payload["continuationToken"] = continuationToken;
         if (responseStyle is not null) payload["responseStyle"] = responseStyle;
+        if (chatId is not null) payload["chatId"] = chatId;
         var response = await _client.SendAsync(
             TestSessionHelper.CreateAuthenticatedRequest(
                 HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token, payload),
@@ -465,6 +483,29 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         // Lo stream scrive gli header prima di iterare: anche la quota viaggia dentro un 200.
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         return EventsOf(body);
+    }
+
+    /// <summary>#5367: un thread di chi chiede sul gioco, come lo crea la chat alla prima domanda.</summary>
+    private async Task<Guid> CreateThreadAsync()
+    {
+        var response = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Post, "/api/v1/chat-threads", _token, new { gameId = _gameId }),
+            Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, body);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    /// <summary>#5367: quanti messaggi ha il thread, letto come lo legge il browser.</summary>
+    private async Task<int> MessageCountAsync(Guid threadId)
+    {
+        var response = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, $"/api/v1/chat-threads/{threadId}", _token), Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("messageCount").GetInt32();
     }
 
     private async Task<List<JsonElement>> AskLibraryAsync()

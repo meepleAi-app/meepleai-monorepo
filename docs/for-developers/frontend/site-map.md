@@ -1242,7 +1242,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **EmptyState vs HubDefault+RaptorPanel** — `isEmpty = pdfs.length===0` → `EmptyState`; altrimenti `HubDefault + RaptorPanel` — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
 - **Badge "Indicizzazione in corso" (indexingPending)** — `pdfs.length>0 && status.isIndexed===false` → passato a `HubDefault` — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
 - **RaptorPanel** — `tier='free'` fisso → `lockedBadge` + `upgradeCta` (gate Pro applicato dal backend) — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
-- **ReindexModal** — `open=reindexOpen`; phase `confirm→running→done`; su errore toast + chiude + reset — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
+- **ReindexModal** — `open=reindexOpen`; phase `confirm→running→done`; su errore toast + chiude + reset. Il CTA «Re-index all» che la apre c'è solo con `canReindex` dallo stato KB (#5332: proprietario di un gioco privato, staff su un gioco del catalogo) — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
 - **DeleteDialog** — `open=!!deletePdfTarget`; su success chiude, su errore resta aperto (toast) per retry — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
 - **ActionsMenu PDF** — montato quando `actionsMenuPdf!=null`; solo azione `delete` cablata (open/reindex/cost/move deferite) — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`
 - **PdfRow status badge (`mapProcessingStateToPdfStatus`)** — `Ready→ready`, `Failed→failed`, resto/unknown→`indexing` — `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx`

@@ -30,20 +30,33 @@ internal sealed class KbReindexJobRepository : IKbReindexJobRepository
         return entity is null ? null : MapToDomain(entity);
     }
 
-    public async Task<KbReindexJob?> GetActiveByGameAndUserAsync(
-        Guid gameId,
-        Guid userId,
-        CancellationToken cancellationToken = default)
+    public async Task<KbReindexJob?> GetActiveByGameAsync(Guid gameId, CancellationToken cancellationToken = default)
     {
         var entity = await _db.KbReindexJobs
             .AsNoTracking()
             .Where(j => j.GameId == gameId
-                     && j.UserId == userId
                      && (j.Status == KbReindexJobStatus.Queued || j.Status == KbReindexJobStatus.Running))
             .OrderByDescending(j => j.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
         return entity is null ? null : MapToDomain(entity);
+    }
+
+    public async Task<int> FailInterruptedAsync(DateTime createdBefore, string reason, CancellationToken cancellationToken = default)
+    {
+        var interrupted = await _db.KbReindexJobs
+            .AsNoTracking()
+            .Where(j => (j.Status == KbReindexJobStatus.Queued || j.Status == KbReindexJobStatus.Running)
+                     && j.CreatedAt < createdBefore)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        foreach (var entity in interrupted)
+        {
+            var job = MapToDomain(entity);
+            job.MarkFailed(reason);
+            await UpdateAsync(job, cancellationToken).ConfigureAwait(false);
+        }
+        return interrupted.Count;
     }
 
     public async Task AddAsync(KbReindexJob job, CancellationToken cancellationToken = default)

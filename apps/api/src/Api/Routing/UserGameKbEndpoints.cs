@@ -25,7 +25,11 @@ internal static class UserGameKbEndpoints
             if (!authenticated) return error!;
 
             // #5288: the KB of whoever asks, the PDFs the answers read for them (#5281), like the session gate.
-            var dto = await mediator.Send(new GetUserGameKbStatusQuery(gameId, session.Principal!.Subject.Id), ct)
+            // #5332: and whether they may rebuild it, by who acts, as the reindex route decides.
+            var dto = await mediator.Send(
+                    new GetUserGameKbStatusQuery(
+                        gameId, session.Principal!.Subject.Id, session.Principal!.EffectiveActor.Role),
+                    ct)
                 .ConfigureAwait(false);
             return Results.Ok(dto);
         })

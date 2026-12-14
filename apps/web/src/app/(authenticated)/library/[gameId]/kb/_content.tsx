@@ -389,10 +389,16 @@ export function KbHubContent({ gameId }: KbHubContentProps): ReactElement {
             pdfs={mapPdfs(pdfs)}
             labels={hubLabels}
             onUpload={handleUpload}
-            onReindexAll={() => {
-              setReindexPhase('confirm');
-              setReindexOpen(true);
-            }}
+            // #5332: only who may rebuild the KB sees the CTA (the owner of a private game, the staff on a
+            // catalog game). The server decides, the same rule as the route; anyone else got a 403 toast.
+            onReindexAll={
+              status?.canReindex
+                ? () => {
+                    setReindexPhase('confirm');
+                    setReindexOpen(true);
+                  }
+                : undefined
+            }
             onPdfAction={handlePdfActionTrigger}
             indexingPending={indexingPending}
           />

@@ -13,10 +13,17 @@ public interface IKbReindexJobRepository
     Task<KbReindexJob?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns the existing active job (status = queued|running) for the given (GameId, UserId),
-    /// or null. Used to enforce the concurrency invariant in AC-6 (at most one active per pair).
+    /// Returns the active job (status = queued|running) of the game, whoever queued it, or null. #5332: one reindex of a
+    /// game at a time — it was one per (GameId, UserId), and N users queued N rebuilds of the same game.
     /// </summary>
-    Task<KbReindexJob?> GetActiveByGameAndUserAsync(Guid gameId, Guid userId, CancellationToken cancellationToken = default);
+    Task<KbReindexJob?> GetActiveByGameAsync(Guid gameId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #5332: stages as failed, with <paramref name="reason"/>, every job still queued or running that was created before
+    /// <paramref name="createdBefore"/>, and returns how many. The work queue is in memory, so after a restart such a job
+    /// has no one left to run it; kept active, it would refuse every reindex of its game for good.
+    /// </summary>
+    Task<int> FailInterruptedAsync(DateTime createdBefore, string reason, CancellationToken cancellationToken = default);
 
     /// <summary>Stages an Add operation on the change-tracker.</summary>
     Task AddAsync(KbReindexJob job, CancellationToken cancellationToken = default);

@@ -71,7 +71,8 @@ export interface HubDefaultProps {
   readonly pdfs: ReadonlyArray<KbPdf>;
   readonly labels: HubDefaultLabels;
   readonly onUpload: () => void;
-  readonly onReindexAll: () => void;
+  // #5332: absent when the viewer may not rebuild the KB (the server says so): the CTA is not rendered.
+  readonly onReindexAll?: () => void;
   readonly onPdfAction: (pdfId: string) => void;
   // Deferred (P83):
   readonly chunks?: number;
@@ -180,14 +181,16 @@ export function HubDefault(props: HubDefaultProps): ReactElement {
             >
               {labels.uploadCta}
             </button>
-            <button
-              type="button"
-              onClick={onReindexAll}
-              data-slot="kb-hub-default-reindex-cta"
-              className="rounded-md bg-entity-kb px-3.5 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-entity-kb/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
-            >
-              {labels.reindexAllCta}
-            </button>
+            {onReindexAll && (
+              <button
+                type="button"
+                onClick={onReindexAll}
+                data-slot="kb-hub-default-reindex-cta"
+                className="rounded-md bg-entity-kb px-3.5 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-entity-kb/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
+              >
+                {labels.reindexAllCta}
+              </button>
+            )}
           </div>
         </div>
 

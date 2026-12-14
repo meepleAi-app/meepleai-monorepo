@@ -537,6 +537,35 @@ describe('KbHubContent orchestrator (Issue #1481)', () => {
     });
   });
 
+  // #5332: the server says who may rebuild the KB (the owner of a private game, the staff on a catalog game);
+  // anyone else used to see the CTA and get a 403 toast.
+  it.each([
+    ['says no', false],
+    ['says nothing', undefined],
+  ])('hides the reindex-all CTA when the server %s', (_label, canReindex) => {
+    mockUseUserKbStatus.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        gameId: GAME_ID,
+        isIndexed: true,
+        documentCount: 1,
+        coverageScore: 50,
+        coverageLevel: 'Basic',
+        suggestedQuestions: [],
+        canReindex,
+      },
+    });
+    mockUseGamePdfs.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: [pdfFixture()],
+    });
+    renderWithIntl(<KbHubContent gameId={GAME_ID} />);
+    expect(screen.getByText('Rulebook v2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Re-index all' })).not.toBeInTheDocument();
+  });
+
   it('opens reindex modal when reindex-all CTA clicked', () => {
     mockUseUserKbStatus.mockReturnValue({
       isLoading: false,
@@ -548,6 +577,7 @@ describe('KbHubContent orchestrator (Issue #1481)', () => {
         coverageScore: 50,
         coverageLevel: 'Basic',
         suggestedQuestions: [],
+        canReindex: true,
       },
     });
     mockUseGamePdfs.mockReturnValue({

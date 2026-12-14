@@ -14,7 +14,10 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetUserGameKbSta
 /// Who asks (#5288): the KB is the PDFs the answers read for them — the public ones and theirs (#5281, ADR-101) — as for
 /// the session gate (<c>GetKbReadinessQuery</c>), so the badge cannot say "KB available" when the session would refuse.
 /// </param>
-internal sealed record GetUserGameKbStatusQuery(Guid GameId, Guid UserId)
+/// <param name="UserRole">
+/// #5332: the role of who acts (the session's effective actor), for <see cref="UserGameKbStatusDto.CanReindex"/>.
+/// </param>
+internal sealed record GetUserGameKbStatusQuery(Guid GameId, Guid UserId, string? UserRole = null)
     : IQuery<UserGameKbStatusDto>;
 
 /// <summary>
@@ -40,6 +43,9 @@ internal sealed record GetUserGameKbStatusQuery(Guid GameId, Guid UserId)
 ///   this game (same root cause as <see cref="LifetimeCostUsd"/>). Per spec, <c>[]</c> means
 ///   "no data ever" while <c>[0,0,0,0,0,0,0]</c> would mean "KB used but zero cost in last 7
 ///   days" — we cannot currently distinguish, so we return <c>[]</c>.
+/// - #5332: <see cref="CanReindex"/> says whether the requester may rebuild this KB, by the rule of
+///   <c>POST /games/{id}/kb/reindex</c> (<c>KbReindexScope.MayReindexAsync</c>): the hub shows «Re-index all» only to
+///   them, and does not copy the rule.
 /// </summary>
 internal sealed record UserGameKbStatusDto(
     Guid GameId,
@@ -53,4 +59,5 @@ internal sealed record UserGameKbStatusDto(
     DateTime? LastReindexAt,
     DateTime? RaptorLastRebuildAt,
     decimal LifetimeCostUsd,
-    IReadOnlyList<decimal> CostHistoryLast7Days);
+    IReadOnlyList<decimal> CostHistoryLast7Days,
+    bool CanReindex = false);

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Api.BoundedContexts.SystemConfiguration.Domain.Repositories;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -161,6 +162,8 @@ internal sealed class GetUserGameKbStatusQueryHandler
             LastReindexAt: lastReindexAt,
             RaptorLastRebuildAt: raptorLastRebuildAt,
             LifetimeCostUsd: lifetimeCostUsd,
-            CostHistoryLast7Days: costHistoryLast7Days);
+            CostHistoryLast7Days: costHistoryLast7Days,
+            CanReindex: await KbReindexScope.MayReindexAsync(
+                _db, query.GameId, query.UserId, query.UserRole, cancellationToken).ConfigureAwait(false));
     }
 }

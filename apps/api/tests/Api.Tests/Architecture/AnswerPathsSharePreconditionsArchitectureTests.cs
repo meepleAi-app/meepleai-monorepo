@@ -77,7 +77,6 @@ public sealed class AnswerPathsSharePreconditionsArchitectureTests
         ["Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKnowledgeBaseStatusQueryHandler"] = NotAnAnswer,
         ["Api.BoundedContexts.KnowledgeBase.Application.Commands.CreateChatSessionCommandHandler"] = NotAnAnswer,
         ["Api.BoundedContexts.KnowledgeBase.Application.Commands.RebuildRaptorCommandHandler"] = NotAnAnswer,
-        ["Api.BoundedContexts.KnowledgeBase.Application.Commands.ReindexGameKbCommandHandler"] = NotAnAnswer,
         ["Api.BoundedContexts.GameToolkit.Application.Commands.GenerateToolkitFromKbHandler"] = NotAnAnswer,
         ["Api.BoundedContexts.UserLibrary.Application.Commands.DeclareOwnershipCommandHandler"] = NotAnAnswer,
         ["Api.BoundedContexts.UserLibrary.Application.Queries.GetGameDetailQueryHandler"] = NotAnAnswer,

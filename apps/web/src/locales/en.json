@@ -807,7 +807,8 @@
     "processing": "Processing",
     "indexed": "Knowledge Base ready",
     "failed": "Indexing failed",
-    "createAgent": "Create agent",
+    "openGame": "Go to the game",
+    "openGameNamed": "Go to the game {name}",
     "retry": "Retry"
   },
   "notificationCenter": {
@@ -2243,7 +2244,11 @@
         },
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
+          "chatFormat": "Ask the rules · {gameName} · MeepleAI",
+          "kbFormat": "Knowledge Base · {gameName} · MeepleAI",
+          "toolkitFormat": "Scoresheet · {gameName} · MeepleAI",
           "loading": "Loading game — MeepleAI",
+          "error": "Game failed to load — MeepleAI",
           "notFound": "Game not found — MeepleAI"
         }
       },
@@ -3385,17 +3390,16 @@
         "leaderboardPlays": "Plays",
         "leaderboardAvg": "Avg score",
         "leaderboardWins": "Wins",
-        "leaderboardEmpty": "No leaderboard data yet.",
-        "communityGateTitle": "Your stats",
-        "communityGateDescription": "Add this game to your library to unlock your play stats.",
-        "communityGateCta": "Add to library"
+        "leaderboardEmpty": "No leaderboard data yet."
       },
       "chat": {
         "title": "Chat with the assistant",
-        "empty": "No messages yet. Ask a question about the game's rules.",
+        "empty": "Questions about the rules are asked in the game's chat.",
         "openCta": "Open chat",
         "userPrefix": "You",
-        "assistantPrefix": "Assistant"
+        "assistantPrefix": "Assistant",
+        "communityGateTitle": "Ask the rules",
+        "communityGateDescription": "Questions about the rules are asked from the game page, which opens once the game is in your library."
       },
       "houseRules": {
         "title": "House rules",

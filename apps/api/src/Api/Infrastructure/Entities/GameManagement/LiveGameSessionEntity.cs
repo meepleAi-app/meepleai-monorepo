@@ -18,6 +18,10 @@ public class LiveGameSessionEntity
     public Guid? GameId { get; set; }
     public string GameName { get; set; } = default!;
     public SharedGameEntity? Game { get; set; }
+
+    // #5315: gioco privato (private_games), esclusivo con GameId (check ck_live_game_sessions_single_game_source).
+    public Guid? PrivateGameId { get; set; }
+
     public Guid? ToolkitId { get; set; }
 
     // Ownership & Permissions

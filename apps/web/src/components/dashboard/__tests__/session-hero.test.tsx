@@ -114,6 +114,49 @@ describe('DashboardSessionHero', () => {
     expect(screen.getByText('Sessione in corso')).toBeInTheDocument();
   });
 
+  // #5315: una partita su un gioco privato arriva con `gameId: null`. Il gioco non è nel
+  // catalogo: chiederlo voleva dire `GET /api/v1/games/null`.
+  it('#5315: on a private game (gameId null) asks no catalog game and keeps the generic title', async () => {
+    const { useGame } = await import('@/hooks/queries/useGames');
+    (useActiveSessions as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: {
+        sessions: [{ ...mockActiveSession, gameId: null }],
+        total: 1,
+        page: 1,
+        pageSize: 1,
+      },
+      isLoading: false,
+    });
+
+    render(<DashboardSessionHero />);
+
+    const calls = (useGame as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [, enabled] of calls) expect(enabled).toBe(false);
+    expect(screen.getByText('Sessione in corso')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Riprendi/ })).toHaveAttribute(
+      'href',
+      '/sessions/live-1'
+    );
+  });
+
+  it('#5315: on a catalog game it still asks the game', async () => {
+    const { useGame } = await import('@/hooks/queries/useGames');
+    (useActiveSessions as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { sessions: [mockActiveSession], total: 1, page: 1, pageSize: 1 },
+      isLoading: false,
+    });
+
+    render(<DashboardSessionHero />);
+
+    const calls = (useGame as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls.length).toBeGreaterThan(0);
+    for (const [id, enabled] of calls) {
+      expect(id).toBe('game-1');
+      expect(enabled ?? true).toBe(true);
+    }
+  });
+
   it('renders nothing when no active sessions and no last session', () => {
     (useActiveSessions as ReturnType<typeof vi.fn>).mockReturnValue({
       data: { sessions: [], total: 0, page: 1, pageSize: 1 },

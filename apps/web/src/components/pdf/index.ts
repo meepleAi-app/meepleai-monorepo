@@ -7,8 +7,6 @@ export const PdfPreview = dynamic(
   { ssr: false }
 );
 export type { PdfPreviewProps } from './PdfPreview';
-export { PdfProcessingProgressBar } from './PdfProcessingProgressBar';
-export type { PdfProcessingProgressBarProps } from './PdfProcessingProgressBar';
 export { PdfUploadForm } from './PdfUploadForm';
 
 // ============================================================================

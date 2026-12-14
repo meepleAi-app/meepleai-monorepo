@@ -876,7 +876,8 @@
     "processing": "Elaborazione in corso",
     "indexed": "Knowledge Base pronta",
     "failed": "Indicizzazione fallita",
-    "createAgent": "Crea agente",
+    "openGame": "Vai al gioco",
+    "openGameNamed": "Vai al gioco {name}",
     "retry": "Riprova"
   },
   "notificationCenter": {
@@ -2263,7 +2264,11 @@
         },
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
+          "chatFormat": "Chiedi alle regole · {gameName} · MeepleAI",
+          "kbFormat": "Knowledge Base · {gameName} · MeepleAI",
+          "toolkitFormat": "Segnapunti · {gameName} · MeepleAI",
           "loading": "Caricamento gioco — MeepleAI",
+          "error": "Il gioco non si è caricato — MeepleAI",
           "notFound": "Gioco non trovato — MeepleAI"
         }
       },
@@ -3297,7 +3302,7 @@
         "ctaEdit": "Modifica",
         "ctaShare": "Condividi",
         "ctaShareAriaLabel": "Condividi questo gioco",
-        "ctaAddToLibrary": "+ Aggiungi a libreria",
+        "ctaAddToLibrary": "+ Aggiungi alla libreria",
         "ctaSimilar": "Vedi simili",
         "favoriteAriaLabel": "Preferito"
       },
@@ -3405,17 +3410,16 @@
         "leaderboardPlays": "Partite",
         "leaderboardAvg": "Punteggio medio",
         "leaderboardWins": "Vittorie",
-        "leaderboardEmpty": "Ancora nessun dato in classifica.",
-        "communityGateTitle": "Le tue statistiche",
-        "communityGateDescription": "Aggiungi questo gioco alla tua libreria per sbloccare le tue statistiche di gioco.",
-        "communityGateCta": "Aggiungi alla libreria"
+        "leaderboardEmpty": "Ancora nessun dato in classifica."
       },
       "chat": {
         "title": "Chat con l'assistente",
-        "empty": "Nessun messaggio. Fai una domanda sulle regole del gioco.",
+        "empty": "Le domande sulle regole si fanno nella chat del gioco.",
         "openCta": "Apri la chat",
         "userPrefix": "Tu",
-        "assistantPrefix": "Assistente"
+        "assistantPrefix": "Assistente",
+        "communityGateTitle": "Chiedi alle regole",
+        "communityGateDescription": "Le domande sulle regole si fanno dalla pagina del gioco, che si apre quando il gioco è nella tua libreria."
       },
       "houseRules": {
         "title": "Regole della casa",

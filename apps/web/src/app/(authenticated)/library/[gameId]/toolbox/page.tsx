@@ -1,14 +1,10 @@
 /**
- * Legacy toolbox page redirect — S4 (library-to-game epic)
+ * Legacy toolbox address — #5315 (tappa 2 di #5297).
  *
- * This route used to render a standalone toolbox view. It's now superseded
- * by the "Toolbox" tab of the unified game detail page. We perform a
- * server-side 307 redirect so bookmarks and shared URLs keep working.
+ * This route used to open the "Toolkit" tab of the tabbed game page (`?tab=toolbox`), which is gone. It now goes to
+ * the game page, where «Strumenti» opens the tools of the game in progress. Server-side 307, so bookmarks keep working.
  *
- * Note: the /library/[gameId]/toolkit route is NOT redirected — it's a
- * different feature (session template + live session launcher).
- *
- * Reference: docs/superpowers/specs/2026-04-09-library-to-game-epic-design.md §4.4 CR-I4
+ * Note: `/library/[gameId]/toolkit/[sessionId]` is a different route (the toolkit of a live game) and stays.
  */
 
 import { redirect } from 'next/navigation';
@@ -19,5 +15,5 @@ export default async function ToolboxLegacyRedirect({
   params: Promise<{ gameId: string }>;
 }) {
   const { gameId } = await params;
-  redirect(`/library/${gameId}?tab=toolbox`);
+  redirect(`/library/${gameId}`);
 }

@@ -8,7 +8,8 @@ namespace Api.BoundedContexts.GameManagement.Application.DTOs;
 /// </summary>
 internal record GameSessionDto(
     Guid Id,
-    Guid GameId,
+    // #5315: null when the session is played on a private game (GameSession.PrivateGameId).
+    Guid? GameId,
     string Status,
     DateTime StartedAt,
     DateTime? CompletedAt,

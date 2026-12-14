@@ -50,7 +50,9 @@ const meta: Meta<typeof GameDetailView> = {
     },
     nextjs: {
       appDirectory: true,
-      navigation: { pathname: `/games/${GAME_ID}`, query: {} },
+      // #5315: the fixture is a game in the library, which `/games/[id]` sends to its own page; `?vista=catalogo`
+      // («Vedi nel catalogo ›» of the game page) keeps the catalog page.
+      navigation: { pathname: `/games/${GAME_ID}`, query: { vista: 'catalogo' } },
     },
   },
   // Code-reviewer I1: argTypes populated for designer review (variant × tab axis from mockup JSX twin).

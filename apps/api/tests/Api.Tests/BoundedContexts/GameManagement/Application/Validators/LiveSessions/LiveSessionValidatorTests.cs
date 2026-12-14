@@ -273,6 +273,139 @@ public sealed class LiveSessionValidatorTests
         result.ShouldNotHaveAnyValidationErrors();
     }
 
+    // #5315: la partita su un gioco privato e il roster del foglio «Chi gioca?», mandati dalla richiesta HTTP.
+
+    private static List<LiveSessionInitialPlayer> Roster(int count) =>
+        Enumerable.Range(1, count).Select(i => new LiveSessionInitialPlayer(null, $"Giocatore {i}")).ToList();
+
+    [Fact]
+    public async Task CreateSession_GameIdAndPrivateGameIdTogether_ShouldFail()
+    {
+        var command = ValidCreateCommand() with { PrivateGameId = Guid.NewGuid() };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.PrivateGameId)
+            .WithErrorMessage("A session is played on a catalog game or on a private game, not both");
+    }
+
+    [Fact]
+    public async Task CreateSession_PrivateGameIdWithoutGameId_ShouldPass()
+    {
+        var command = ValidCreateCommand() with { GameId = null, PrivateGameId = Guid.NewGuid() };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public async Task CreateSession_EmptyPrivateGameId_ShouldFail()
+    {
+        var command = ValidCreateCommand() with { GameId = null, PrivateGameId = Guid.Empty };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.PrivateGameId)
+            .WithErrorMessage("Private game ID cannot be empty");
+    }
+
+    [Fact]
+    public async Task CreateSession_ElevenInitialPlayers_ShouldFail()
+    {
+        var command = ValidCreateCommand() with { InitialPlayers = Roster(11) };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.InitialPlayers)
+            .WithErrorMessage("At most 10 players can be seated");
+    }
+
+    [Fact]
+    public async Task CreateSession_TenInitialPlayers_ShouldPass()
+    {
+        var command = ValidCreateCommand() with { InitialPlayers = Roster(10) };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task CreateSession_InitialPlayerWithBlankName_ShouldFail(string name)
+    {
+        var command = ValidCreateCommand() with
+        {
+            InitialPlayers = [new LiveSessionInitialPlayer(null, "Aaron"), new LiveSessionInitialPlayer(null, name)]
+        };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldHaveValidationErrorFor("InitialPlayers[1].DisplayName")
+            .WithErrorMessage("Player name is required");
+    }
+
+    [Fact]
+    public async Task CreateSession_InitialPlayerNameOf51Characters_ShouldFail()
+    {
+        var command = ValidCreateCommand() with
+        {
+            InitialPlayers = [new LiveSessionInitialPlayer(null, new string('a', 51))]
+        };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldHaveValidationErrorFor("InitialPlayers[0].DisplayName")
+            .WithErrorMessage("Player name cannot exceed 50 characters");
+    }
+
+    [Fact]
+    public async Task CreateSession_InitialPlayerNameOf50Characters_ShouldPass()
+    {
+        // Gli spazi attorno non contano: il dominio li toglie prima di misurare il nome.
+        var command = ValidCreateCommand() with
+        {
+            InitialPlayers = [new LiveSessionInitialPlayer(null, $"  {new string('a', 50)}  ")]
+        };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public async Task CreateSession_InitialPlayerWithEmptyUserId_ShouldFail()
+    {
+        var command = ValidCreateCommand() with
+        {
+            InitialPlayers = [new LiveSessionInitialPlayer(Guid.Empty, "Aaron")]
+        };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldHaveValidationErrorFor("InitialPlayers[0].UserId")
+            .WithErrorMessage("Player user ID cannot be empty");
+    }
+
+    [Fact]
+    public async Task CreateSession_NightRosterLongerThanThePalette_ShouldPass()
+    {
+        // #4752: il roster di una serata lo compone il server e il gestore lo tronca alla tavolozza invece di
+        // rifiutare l'avvio; i limiti del foglio non valgono per chi adotta la sessione di tracciamento.
+        var command = ValidCreateCommand() with
+        {
+            ExistingTrackingSessionId = Guid.NewGuid(),
+            InitialPlayers = Roster(11),
+            StartImmediately = true
+        };
+
+        var result = await _createSessionValidator.TestValidateAsync(command);
+
+        result.ShouldNotHaveAnyValidationErrors();
+    }
+
     #endregion
 
     // ──────────────────────────────────────────────────────────────────

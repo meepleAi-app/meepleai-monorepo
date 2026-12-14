@@ -10,7 +10,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import { NotFoundError } from '@/lib/api/core/errors';
+import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 
 import { useEmbeddingStatus } from '../useEmbeddingStatus';
 
@@ -51,6 +51,27 @@ describe('useEmbeddingStatus — stato non trovato e cambio di gioco (#5248)', (
     // The retries were 1.5 s apart: none is scheduled for a 404.
     await new Promise(resolve => setTimeout(resolve, 1700));
     expect(status).toHaveBeenCalledTimes(1);
+  });
+
+  it('#5315: a fault of the server (500) is not «not found»: it is asked again', async () => {
+    const status = await getEmbeddingStatus();
+    status
+      .mockRejectedValueOnce(
+        new ServerError({
+          message: 'Internal server error',
+          endpoint: '/api/v1/knowledge-base/x/status',
+        })
+      )
+      .mockResolvedValue(COMPLETED);
+
+    const { result } = renderHook(() => useEmbeddingStatus('azul', { pollingInterval: 60_000 }));
+
+    // A 404 is not retried, and the next poll is a minute away: only the retry of a fault,
+    // 1.5 s later, reads the status.
+    await waitFor(() => expect(result.current.data?.status).toBe('Completed'), { timeout: 3000 });
+    expect(status).toHaveBeenCalledTimes(2);
+    expect(result.current.isNotFound).toBe(false);
+    expect(result.current.error).toBeNull();
   });
 
   it('a status the server found is not «not found»', async () => {

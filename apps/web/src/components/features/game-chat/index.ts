@@ -50,12 +50,6 @@ export type { ChatInputBarProps } from '@/components/features/game-chat/ChatInpu
 export { GameChatHeader } from '@/components/features/game-chat/GameChatHeader';
 export type { GameChatHeaderProps } from '@/components/features/game-chat/GameChatHeader';
 
-export { GameChatSidebar } from '@/components/features/game-chat/GameChatSidebar';
-export type {
-  GameChatSidebarProps,
-  ChatHistoryItem,
-} from '@/components/features/game-chat/GameChatSidebar';
-
 export { GameChatTab } from '@/components/features/game-chat/GameChatTab';
 export type { GameChatTabProps } from '@/components/features/game-chat/GameChatTab';
 

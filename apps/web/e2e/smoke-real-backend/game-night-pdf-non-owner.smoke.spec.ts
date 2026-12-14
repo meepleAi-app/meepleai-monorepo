@@ -31,7 +31,7 @@ test.describe('SMOKE — game-chat PDF non-owner upsell (G4)', () => {
     // Mock 1 indexed doc with id 053edd. The citation below uses id 0001
     // (different) → useCanViewPdf cerca doc 0001 nei kbDocs returned (053edd)
     // → not found → canView=false → CitationOwnershipUpsell mostrato.
-    // Same single mock satisfies both: GameAiChatTab gate (kbDocs > 0) + non-owner state.
+    // Same single mock satisfies both: the chat page gate (rules ready) + non-owner state.
     await mockHasIndexedDocument(page, gameId);
     await mockQaStreamV2(page, {
       tokens: ['Risposta con citazione.'],

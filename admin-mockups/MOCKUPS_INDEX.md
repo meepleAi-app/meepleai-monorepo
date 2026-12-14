@@ -70,12 +70,12 @@
 
 | File | Type | Mapped routes |
 |------|------|---------------|
-| `sp4-citation-pdf-viewer.html` | component-mock | Citation overlay used by game-chat tabs (`GameChatTab.tsx` → `CitationModal.tsx`), mounted in `/games/[id]` and `/library/[gameId]` (`?tab=aiChat`). NOT `/chat/[threadId]` — that route renders `PageViewerPanel.tsx`, a plain extracted-text side panel with no Snippet/PDF tabs or ownership gating. `/chat/[threadId]` full-screen has no page-mock (known gap, issue #491, see `docs/for-developers/audits/2026-05-22-mockup-gaps.md`). |
+| `sp4-citation-pdf-viewer.html` | component-mock | Citation overlay used by game-chat tabs (`GameChatTab.tsx` → `CitationModal.tsx`), mounted in `/games/[id]` and `/library/[gameId]/agent` (the chat of the game; `/library/[gameId]?tab=aiChat` redirects there since #5315). NOT `/chat/[threadId]` — that route renders `PageViewerPanel.tsx`, a plain extracted-text side panel with no Snippet/PDF tabs or ownership gating. `/chat/[threadId]` full-screen has no page-mock (known gap, issue #491, see `docs/for-developers/audits/2026-05-22-mockup-gaps.md`). |
 | `sp4-game-chat-tab.html` | component-mock | Chat tab embedded in `/library/[gameId]/agent`, `/games/[id]` |
 | `sp4-game-detail-tab-rules.html` | sub-tab placeholder (#2148) | `/games/[id]/rules` — AI placeholder, designer review required |
 | `sp4-game-detail-tab-reviews.html` | sub-tab placeholder (#2148) | `/games/[id]/reviews` — friend-first M1 variant, designer review required |
 | `sp4-game-detail-tab-strategies.html` | sub-tab placeholder (#2148) | `/games/[id]/strategies` — AI placeholder, designer review required |
-| `sp4-game-detail-tab-chat.html` | sub-tab placeholder (#2148) | `/games/[id]/chat` — standalone (was partial via composite), designer review required |
+| `sp4-game-detail-tab-chat.html` | sub-tab placeholder (#2148) | `/games/[id]/chat` — standalone placeholder, **`forward-refactor-obsolete` since #5315**: `/games/[id]` sends a game in the library to its game page, `/library/[gameId]`, whose chat is `/library/[gameId]/agent`. Its chat tab offers «Aggiungi alla libreria» to whoever does not have the game, and links the chat of the game page with `?vista=catalogo`. Not to be built. |
 | `sp4-game-detail-tab-faqs.html` | sub-tab placeholder (#2148) | `/games/[id]/faqs` — game-scoped variant of public FAQ, designer review required |
 | `sp4-library-wishlist.html` | page-mock | `/library/wishlist` — personal wishlist (priority Alta/Media/Bassa, target price, notes); filters + sort + add/edit dialog. Issue #1491 |
 | `sp4-parts-common.jsx` | component-mock | Shared mockup runtime — `window.MAI` (entity helpers, StateBlock/Shimmer/SseBanner, fake dataset). Re-derived for sessions consolidation (2026-05-31). Replace with codebase modules at integration time. |
@@ -173,6 +173,7 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 |------|------|---------------|
 | `librogame-game-night-storyboard.html` | dev-fixture | Meta-storyboard: embeds the `librogame-runthrough-*` mockups via `<iframe>` as a pre-implementation validation timeline (was `nanolith-game-night-storyboard.html` pre-rename #871, sync inline 2026-06-08 #2025). Not a page render-surface — route `/game-nights/[id]` is covered by `game-night-detail-rsvp.stories.tsx`. Scoped out of `lint:storybook-states` per #2970 (Option B). |
 | `primitive-game-band.html` | component-mock | Fascia del gioco nelle otto tinte, pulsanti grandi «Gioca adesso» / «Chiedi alle regole» e card admin «Tinta» (tappa 1 di #5297, #5305). La fascia si monta sulla pagina del gioco nella tappa 2. |
+| `page-game-and-who-plays.html` | page-mock | Pagina del gioco (catalogo e privato) con la fascia nella tinta del gioco e le sezioni sotto, e il foglio unico «Chi gioca?» per avviare una partita (tappa 2 di #5297, #5315). Sostituisce la pagina a schede e i percorsi di avvio di oggi. |
 | `primitive-nav-bottom-mobile.html` | component-mock | Mobile bottom-nav primitive (global, was `nanolith-nav-bottom-mobile.html` pre-#2152) |
 | `primitive-nav-chat-panel.html` | component-mock | Chat slide-over panel (used globally via `useChatPanel`, was `nanolith-nav-chat-panel.html` pre-#2152) |
 | `primitive-nav-topbar.html` | component-mock | Top-bar primitive (global, was `nanolith-nav-topbar.html` pre-#2152) |

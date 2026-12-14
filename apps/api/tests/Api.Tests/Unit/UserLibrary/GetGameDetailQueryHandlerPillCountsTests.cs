@@ -19,8 +19,8 @@ namespace Api.Tests.Unit.UserLibrary;
 
 /// <summary>
 /// Issue #2034: <see cref="GetGameDetailQueryHandler"/> must surface ChatThreadCount
-/// (the caller's own chat threads for the game) so the ConnectionBar pill can render
-/// a solid count instead of the hardcoded zero in <c>GameDetailDesktop.tsx</c>.
+/// (the caller's own chat threads for the game), the count the ConnectionBar pill of the
+/// tabbed game page rendered. That page went with #5315, and no screen reads the count now.
 /// Issue #4138 removed AgentCount (AgentDefinitions linked to the SharedGame) with the
 /// agent pip it fed.
 /// </summary>

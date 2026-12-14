@@ -39,17 +39,19 @@ internal static class LiveSessionEndpoints
         group.MapPost("/live-sessions", HandleCreateSession)
             .RequireAuthenticatedUser()
             .Produces<Guid>(201)
-            .Produces(400)
+            .Produces(400)  // QuotaExceededException with startImmediately: 400 with error "quota_exceeded" (#5315)
             .Produces(401)
+            .Produces(404)  // #5315: a private game that is not the caller's (or does not exist)
+            .Produces(422)  // FluentValidation: gameId with privateGameId, more than 10 players, a bad name
             .WithTags("LiveSessions")
             .WithSummary("Create a live game session")
-            .WithDescription("Creates a new live game session with optional game link and scoring config.");
+            .WithDescription("Creates a new live game session with optional game link (catalog gameId or the caller's privateGameId) and scoring config. #5315: with initialPlayers and startImmediately the game is created, seated and started in one transaction — a refused start (quota) leaves nothing behind.");
 
         group.MapPost("/live-sessions/{sessionId}/start", HandleStartSession)
             .RequireAuthenticatedUser()
             .RequireLiveSessionParticipant()
             .Produces(204)
-            .Produces(400)  // QuotaExceededException (DomainException → 400 via middleware) or zero active players
+            .Produces(400)  // QuotaExceededException (400, error "quota_exceeded", #5315) or zero active players
             .Produces(403)  // Non-creator caller (#2608: only the creator may start; maps to ForbiddenException → 403)
             .Produces(404)
             .Produces(409)  // DbUpdateConcurrencyException (xmin race — concurrent start)
@@ -308,6 +310,26 @@ internal static class LiveSessionEndpoints
             .WithSummary("Get user's active sessions")
             .WithDescription("Retrieves all active (non-completed) sessions for the authenticated user.");
 
+        // #5315: la pagina del gioco e il foglio «Chi gioca?». Sono letture dell'utente, non di una partita: come
+        // /live-sessions/active, basta l'autenticazione, e ciascuna legge solo le partite del chiamante.
+        group.MapGet("/live-sessions/game-summary", HandleGetGamePlaySummary)
+            .RequireAuthenticatedUser()
+            .Produces<GamePlaySummaryDto>(200)
+            .Produces(401)
+            .Produces(404)  // a private game that is not the caller's (or does not exist)
+            .Produces(422)  // FluentValidation: neither gameId nor privateGameId, or both
+            .WithTags("LiveSessions")
+            .WithSummary("Get the caller's unfinished and last completed game on a game")
+            .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi», with playerCount: the seated players, without spectators or removed players) and the last completed one (date, duration, and players in seat order, without spectators or removed players, each with userId — null for a guest — and isWinner, true only for the sole player in first place) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts only the sessions the caller created: a game created by someone else is not the caller's even if they sit in it with their account (decision of 2026-12-13). A player with an account has their profile name as other players see it (never the account's e-mail address nor a name shaped like one, at most 50 characters), the seat label when the profile has no usable one. Issue #5315.");
+
+        group.MapGet("/live-sessions/recent-companions", HandleGetRecentCompanions)
+            .RequireAuthenticatedUser()
+            .Produces<IReadOnlyList<RecentCompanionDto>>(200)
+            .Produces(401)
+            .WithTags("LiveSessions")
+            .WithSummary("Get the people the caller played with recently")
+            .WithDescription("For the «Chi gioca?» sheet: the other players of the live sessions of the last 90 days the caller created (not the ones created by someone else, even with the caller seated: decision of 2026-12-13), accounts grouped by userId with their profile name as other players see it (never the account's e-mail address nor a name shaped like one, at most 50 characters like a seat; the seat label when the profile has no usable one) and guests by normalized name, most recent first, at most 8. Issue #5315.");
+
         group.MapGet("/live-sessions/code/{code}", HandleGetSessionByCode)
             .RequireAuthenticatedUser()
             // #4912: same bucket as GET /game-sessions/code/{code} — a guessed code is a guessed code.
@@ -427,6 +449,8 @@ internal static class LiveSessionEndpoints
     {
         var userId = httpContext.User.GetUserId();
 
+        // #5315: il foglio «Chi gioca?» crea, fa sedere e avvia in una richiesta sola (il gestore lo fa in una
+        // transazione). Un elemento nullo del roster diventa un nome vuoto, che il validatore rifiuta con un 422.
         var command = new CreateLiveSessionCommand(
             userId,
             request.GameName,
@@ -435,7 +459,12 @@ internal static class LiveSessionEndpoints
             request.GroupId,
             request.ScoringDimensions,
             request.DimensionUnits,
-            request.AgentMode);
+            request.AgentMode,
+            InitialPlayers: request.InitialPlayers?
+                .Select(p => new LiveSessionInitialPlayer(p?.UserId, p?.DisplayName ?? string.Empty))
+                .ToList(),
+            StartImmediately: request.StartImmediately,
+            PrivateGameId: request.PrivateGameId);
 
         var sessionId = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
         return Results.Created($"/api/v1/live-sessions/{sessionId}", sessionId);
@@ -819,6 +848,35 @@ internal static class LiveSessionEndpoints
         return Results.Ok(result);
     }
 
+    /// <summary>
+    /// GET /api/v1/live-sessions/game-summary?gameId=|privateGameId= — #5315. 422 senza nessuno dei due o con
+    /// entrambi (validatore); 404 per il gioco privato di un altro utente.
+    /// </summary>
+    private static async Task<IResult> HandleGetGamePlaySummary(
+        [FromQuery] Guid? gameId,
+        [FromQuery] Guid? privateGameId,
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var userId = httpContext.User.GetUserId();
+        var result = await mediator
+            .Send(new GetGamePlaySummaryQuery(userId, gameId, privateGameId), cancellationToken)
+            .ConfigureAwait(false);
+        return Results.Ok(result);
+    }
+
+    /// <summary>GET /api/v1/live-sessions/recent-companions — #5315.</summary>
+    private static async Task<IResult> HandleGetRecentCompanions(
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var userId = httpContext.User.GetUserId();
+        var result = await mediator.Send(new GetRecentCompanionsQuery(userId), cancellationToken).ConfigureAwait(false);
+        return Results.Ok(result);
+    }
+
     private static async Task<IResult> HandleGetSessionScores(
         Guid sessionId,
         [FromServices] IMediator mediator,
@@ -1054,7 +1112,13 @@ internal static class LiveSessionEndpoints
         Guid? GroupId = null,
         List<string>? ScoringDimensions = null,
         Dictionary<string, string>? DimensionUnits = null,
-        AgentSessionMode AgentMode = AgentSessionMode.None);
+        AgentSessionMode AgentMode = AgentSessionMode.None,
+        Guid? PrivateGameId = null,
+        List<InitialPlayerRequest>? InitialPlayers = null,
+        bool StartImmediately = false);
+
+    /// <summary>#5315: un giocatore del foglio «Chi gioca?»; senza <c>UserId</c> è un ospite senza account.</summary>
+    private sealed record InitialPlayerRequest(string DisplayName, Guid? UserId = null);
 
     private sealed record AddPlayerRequest(
         string DisplayName,

@@ -76,8 +76,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // SSR theme hint (DS-1): `data-theme="light"` matches the mockup default.
   // next-themes will rewrite this attribute client-side based on user
   // preference / localStorage. The hint prevents FOUC on first paint.
+  //
+  // `data-scroll-behavior="smooth"` (#5315): globals.css makes <html> scroll smoothly, and Next 16 turns that off for
+  // the scroll to the top of a new page only when <html> says so. Without it that scroll is animated, Next finds the
+  // page still down and falls back to `scrollIntoView()` on its first element, the one under the sticky top bar: a
+  // page opened from far down a list started with its top under the bar.
   return (
-    <html lang="it" data-theme="light" suppressHydrationWarning>
+    <html lang="it" data-theme="light" data-scroll-behavior="smooth" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <AppProviders>{children}</AppProviders>
       </body>

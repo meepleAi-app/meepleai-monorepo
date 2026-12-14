@@ -37,12 +37,10 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/shared-games/[id]` contributors section | `GameContributorDto` | player | `MeepleContributorCard` | list |
 | resume-session entry point (`/sessions/[id]/scoreboard`, not yet route-wired) | ad hoc props (session id/name/players) | session | `MeepleResumeSessionCard` | list |
 | `/library/[gameId]/toolkit/[sessionId]` scoreboard | `Participant` | player | `MeepleParticipantCard` | compact · grid |
-| `/library/private/[id]` (via `PrivateGameHub`) | `PausedSession` | session | `MeeplePausedSessionCard` | list |
 | `/game-nights` (via `GameNightList`) | `GameNightSummary` | event | `MeepleGameNightCard` | grid |
 | `/game-nights/[id]` planning layout — dealt-card hand | `GameNightGame` | game | `MeepleDealtGameCard` | compact |
 | `/game-nights/[id]` planning layout — AI suggestions panel (Draft state) | ad hoc `Suggestion[]` props | agent | `MeepleAISuggestionCard` | featured |
 | game-detail chat panel (`AgentChatPanel`) PDF citations (test-only, no confirmed route) | ad hoc `PdfReference` props | kb | `MeeplePdfReferenceCard` | list |
-| `/library/[gameId]` mobile hero (`game-detail-mobile.tsx`) | `LibraryGameDetail` | game | `FocusedGameCard` | hero |
 | `/admin/knowledge-base/vectors` | `VectorGameBreakdown` | kb | `VectorGameCard` | grid |
 
 > **Excluded — not an adapter**: `apps/web/src/components/admin/ui-library/scenes/EntityCardsScene.tsx`

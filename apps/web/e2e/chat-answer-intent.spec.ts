@@ -191,7 +191,7 @@ class FakeBackend {
       });
     }
 
-    // The page of the game (step 8): the game is in the library and has an indexed rulebook, so the chat tab mounts
+    // The chat of the game (step 8): the game is in the library and its rules are ready, so the chat page mounts
     // the game chat. No game books.
     if (at('GET', `/api/v1/library/games/${GAME_ID}`)) {
       return json(200, {
@@ -221,6 +221,17 @@ class FakeBackend {
         winRate: null,
         avgDuration: null,
         hasRagAccess: true,
+      });
+    }
+    // The rules status the chat page reads before opening the chat (#5315): ready.
+    if (at('GET', `/api/v1/knowledge-base/${GAME_ID}/status`)) {
+      return json(200, {
+        status: 'Completed',
+        progress: 100,
+        totalChunks: 12,
+        processedChunks: 12,
+        indexedDocumentCount: 1,
+        readinessErrorCode: null,
       });
     }
     if (at('GET', `/api/v1/knowledge-base/${GAME_ID}/documents`)) {
@@ -267,11 +278,7 @@ class FakeBackend {
     if (at('GET', `/api/v1/private-games/${GAME_ID}`)) {
       return json(404, { error: 'not a private game' });
     }
-    if (
-      at('GET', '/api/v1/gamebooks') ||
-      at('GET', '/api/v1/gamebook/books') ||
-      at('GET', `/api/v1/games/${GAME_ID}/session-contributors`)
-    ) {
+    if (at('GET', '/api/v1/gamebooks') || at('GET', '/api/v1/gamebook/books')) {
       return json(200, []);
     }
 
@@ -520,14 +527,14 @@ test.describe('the answer intent, on the phone (#5000)', () => {
       { role: 'assistant', content: 'Due carte a testa.', timestamp: NOW },
     ]);
     await backend.install(page);
-    // #4992: the deep link opens the drawer on the chat, below lg.
+    // #5315: the old deep link of the notifications lands on the chat of the game, a page of its own.
     await page.goto(`/library/${GAME_ID}?tab=aiChat`);
+    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}/agent$`));
 
-    // The desktop layout of the page is mounted too, hidden by CSS: the visible header is the drawer's.
     const header = page.locator('[data-testid="game-chat-header"]:visible');
     await expect(header).toBeVisible();
-    // No «Arbitro» anywhere in the page, hidden layouts included: before #4999 the switch sat in the desktop
-    // sidebar, mounted under the drawer.
+    // No «Arbitro» anywhere in the page, hidden elements included: before #4999 the switch sat in the desktop
+    // sidebar of the chat.
     await expect(page.getByText(/arbitro/i)).toHaveCount(0);
     await expect(header).toHaveAttribute('data-intent', 'secca');
     await expect(header).toContainText('Risposta secca');

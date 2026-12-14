@@ -1,4 +1,5 @@
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Entities.UserLibrary;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -12,17 +13,36 @@ internal class GameSessionEntityConfiguration : IEntityTypeConfiguration<GameSes
 {
     public void Configure(EntityTypeBuilder<GameSessionEntity> builder)
     {
-        builder.ToTable("GameSessions");
+        builder.ToTable("GameSessions", t =>
+        {
+            // #5315: a catalog game or a private game, never both. "At most one" rather than "exactly one",
+            // which the domain enforces on new sessions: PrivateGameId is ON DELETE SET NULL, and a private game
+            // is also hard-deleted (PrivateGameRepository.DeleteAsync, the cascade from a deleted user). With
+            // "exactly one" that SET NULL would violate the check and the delete of the game would fail.
+            t.HasCheckConstraint(
+                "CK_GameSessions_SingleGameSource",
+                "\"GameId\" IS NULL OR \"PrivateGameId\" IS NULL");
+        });
 
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).IsRequired();
 
-        // Foreign key to Game
-        builder.Property(e => e.GameId).IsRequired();
+        // Foreign key to Game. #5315: nullable, a session on a private game has PrivateGameId instead.
+        builder.Property(e => e.GameId).IsRequired(false);
         builder.HasOne(e => e.Game)
             .WithMany()
             .HasForeignKey(e => e.GameId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Foreign key to PrivateGame (#5315): private-game sessions count in the quota and the history like
+        // the others. SET NULL, like live_game_sessions.private_game_id: the history row outlives the game.
+        builder.Property(e => e.PrivateGameId).IsRequired(false);
+        builder.HasOne<PrivateGameEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.PrivateGameId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Foreign key to User (creator) - Issue #3070: Session quota enforcement
         builder.Property(e => e.CreatedByUserId)
@@ -60,6 +80,11 @@ internal class GameSessionEntityConfiguration : IEntityTypeConfiguration<GameSes
         // Index on GameId for querying sessions by game
         builder.HasIndex(e => e.GameId)
             .HasDatabaseName("IX_GameSessions_GameId");
+
+        // #5315: sessions by private game. Partial: the column is null for every catalog session.
+        builder.HasIndex(e => e.PrivateGameId)
+            .HasDatabaseName("IX_GameSessions_PrivateGameId")
+            .HasFilter("\"PrivateGameId\" IS NOT NULL");
 
         // Composite index on Status + StartedAt for filtering active/recent sessions
         builder.HasIndex(e => new { e.Status, e.StartedAt })

@@ -28,7 +28,7 @@ test.describe('SMOKE — game-chat out of context', () => {
     const { cookieHeader } = await smokeLogin(request);
     await applySessionToPage(page, cookieHeader);
     const gameId = await seedGameForChat(request, cookieHeader);
-    // Mock at least 1 indexed PDF so GameAiChatTab renders GameChatTabV2.
+    // Mock the rules as ready, with 1 indexed PDF, so the chat page of the game opens the chat.
     await mockHasIndexedDocument(page, gameId);
     await mockNoChatHistory(page, gameId);
     await mockQaStreamV2(page, {

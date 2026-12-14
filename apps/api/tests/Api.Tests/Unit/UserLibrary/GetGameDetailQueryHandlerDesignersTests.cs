@@ -158,8 +158,7 @@ public sealed class GetGameDetailQueryHandlerDesignersTests
         // Act
         var result = await handler.Handle(query, CancellationToken.None);
 
-        // Assert: empty (NOT null) — the handler always emits a list for consistency
-        // with the FE consumer (GameDetailDesktop.tsx reads game?.designers?.[0]?.name).
+        // Assert: empty (NOT null) — the handler always emits a list.
         result.Should().NotBeNull();
         result.Designers.Should().NotBeNull();
         result.Designers!.Should().BeEmpty();

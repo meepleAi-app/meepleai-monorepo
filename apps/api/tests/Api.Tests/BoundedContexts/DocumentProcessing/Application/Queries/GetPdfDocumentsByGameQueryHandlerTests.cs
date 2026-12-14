@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
 using Api.Tests.BoundedContexts.DocumentProcessing.TestHelpers;
 using Api.Tests.Constants;
@@ -25,7 +26,8 @@ public class GetPdfDocumentsByGameQueryHandlerTests
     {
         _documentRepositoryMock = new Mock<IPdfDocumentRepository>();
         _handler = new GetPdfDocumentsByGameQueryHandler(
-            _documentRepositoryMock.Object, Mock.Of<IPrivateGameRepository>(), Mock.Of<IUserLibraryRepository>());
+            _documentRepositoryMock.Object, Mock.Of<IPrivateGameRepository>(), Mock.Of<IUserLibraryRepository>(),
+            Mock.Of<IRagAccessService>());
     }
     [Fact]
     public async Task Handle_WithMultipleDocuments_ReturnsAllMappedDtos()

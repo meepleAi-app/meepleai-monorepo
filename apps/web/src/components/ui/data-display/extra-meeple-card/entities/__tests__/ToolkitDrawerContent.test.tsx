@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ToolkitDrawerContent } from '../ToolkitDrawerContent';
@@ -73,20 +73,16 @@ describe('ToolkitDrawerContent', () => {
     expect(screen.getByTestId('drawer-error-state')).toBeInTheDocument();
   });
 
-  it('shows Usa in sessione when published', () => {
+  // #5315: «Usa in sessione» went to `/sessions/new?toolkitId=`, which never used the toolkit and now lands on the
+  // library. A published toolkit offers what its drawer can keep: edit (its owner) and open.
+  it('a published toolkit offers no action that promises to use it in a game', () => {
     render(<ToolkitDrawerContent entityId="t1" />);
-    expect(screen.getByText('Usa in sessione')).toBeInTheDocument();
-  });
-
-  it('hides Usa in sessione when not published', () => {
-    vi.mocked(useToolkitDetail).mockReturnValue({
-      data: { ...mockData, isPublished: false },
-      loading: false,
-      error: null,
-      retry: vi.fn(),
-    });
-    render(<ToolkitDrawerContent entityId="t1" />);
-    expect(screen.queryByText('Usa in sessione')).not.toBeInTheDocument();
+    const footer = screen.getByTestId('drawer-action-footer');
+    expect(
+      within(footer)
+        .getAllByRole('button')
+        .map(b => b.textContent)
+    ).toEqual(['Modifica', 'Apri']);
   });
 
   it('shows storico items', async () => {

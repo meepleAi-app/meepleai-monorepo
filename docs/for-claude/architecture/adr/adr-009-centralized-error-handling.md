@@ -128,6 +128,7 @@ Features:
 | HttpException | Custom | Custom |
 | NotFoundException | 404 | not_found |
 | ValidationException | 400 | validation_error |
+| QuotaExceededException | 400 | quota_exceeded |
 | DomainException | 400 | domain_error |
 | ArgumentException | 400 | bad_request |
 | AccessDeniedException | 403 | forbidden |
@@ -137,6 +138,8 @@ Features:
 | Unknown exceptions | 500 | internal_server_error |
 
 > **2026-11-20, #5082.** A permission the code refuses throws `AccessDeniedException` (`Api.Middleware.Exceptions`): 403 with the generic message "Access denied", the detail only in the log. `UnauthorizedAccessException` used to be the 403, but the file system throws it too, so a disk the API could not write read as "you are not allowed" and was logged as a client error. It is now a 500. `ForbiddenException` stays the 403 that sends its own message to the client.
+
+> **2026-12-12, #5315.** `QuotaExceededException` is a `DomainException` and keeps its 400, but with its own code, `quota_exceeded`, matched before `DomainException`. The "Chi gioca?" sheet recognises an exhausted quota by this code, not by the message, which is the server's and in English. Today only the session quota throws it (`StartLiveSessionCommand`), so the body of a refused `POST /api/v1/live-sessions` and `POST /api/v1/live-sessions/{id}/start` changed from `domain_error` to `quota_exceeded`; the night handlers that catch it themselves are not affected.
 
 ### 4. Endpoint Cleanup
 

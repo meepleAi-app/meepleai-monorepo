@@ -47,8 +47,14 @@ internal class GetGameSessionByIdQueryHandler : IQueryHandler<GetGameSessionById
         // Not found rather than forbidden, so the answer does not confirm that the id exists.
         if (session.CreatedByUserId != query.RequesterId) return null;
 
-        var coreData = await _gameCoreData
-            .GetCoreDataAsync(GameRef.Shared(session.GameId), cancellationToken).ConfigureAwait(false);
+        // #5315: la sessione è su un gioco del catalogo o su un gioco privato (di chi chiede, appena verificato).
+        // Nessuno dei due: il gioco privato è stato cancellato (ON DELETE SET NULL), e il nome non c'è più.
+        GameRef? gameRef = session.GameId is Guid sharedGameId ? GameRef.Shared(sharedGameId)
+            : session.PrivateGameId is Guid privateGameId ? GameRef.Private(privateGameId)
+            : null;
+        var coreData = gameRef is null
+            ? null
+            : await _gameCoreData.GetCoreDataAsync(gameRef, cancellationToken).ConfigureAwait(false);
         var gameName = coreData?.Title;
         var gameSlug = gameName is null ? null : Slugifier.Slugify(gameName);
 

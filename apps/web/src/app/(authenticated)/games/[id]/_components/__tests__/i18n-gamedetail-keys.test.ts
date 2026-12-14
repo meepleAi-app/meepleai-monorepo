@@ -21,12 +21,18 @@ const STATS_KEYS = [
   'leaderboardAvg',
   'leaderboardWins',
   'leaderboardEmpty',
-  'communityGateTitle',
-  'communityGateDescription',
-  'communityGateCta',
 ];
 
-const CHAT_KEYS = ['title', 'empty', 'openCta', 'userPrefix', 'assistantPrefix'];
+// #5315 — the chat tab offers «Aggiungi alla libreria» to whoever does not have the game (communityGate*).
+const CHAT_KEYS = [
+  'title',
+  'empty',
+  'openCta',
+  'userPrefix',
+  'assistantPrefix',
+  'communityGateTitle',
+  'communityGateDescription',
+];
 
 const HOUSE_RULES_KEYS = [
   'title',

@@ -11,7 +11,6 @@ import { useSessionStore } from '../session-store';
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 
 // Mock the api module
-const mockCreateSession = vi.fn();
 const mockGetSession = vi.fn();
 const mockGetByCode = vi.fn();
 const mockPauseSession = vi.fn();
@@ -21,18 +20,15 @@ const mockCompleteSession = vi.fn();
 vi.mock('@/lib/api', () => ({
   api: {
     liveSessions: {
-      createSession: (...args: unknown[]) => mockCreateSession(...args),
       getSession: (...args: unknown[]) => mockGetSession(...args),
       getByCode: (...args: unknown[]) => mockGetByCode(...args),
       pauseSession: (...args: unknown[]) => mockPauseSession(...args),
       resumeSession: (...args: unknown[]) => mockResumeSession(...args),
       completeSession: (...args: unknown[]) => mockCompleteSession(...args),
       getActive: vi.fn().mockResolvedValue([]),
-      addPlayer: vi.fn(),
       removePlayer: vi.fn(),
       recordScore: vi.fn(),
       getScores: vi.fn().mockResolvedValue([]),
-      startSession: vi.fn(),
     },
   },
 }));
@@ -69,44 +65,6 @@ describe('session-store', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  describe('createSession', () => {
-    it('should create a session successfully', async () => {
-      const mockSession = makeMockSession({ id: 'session-1' });
-
-      mockCreateSession.mockResolvedValueOnce('session-1');
-      mockGetSession.mockResolvedValueOnce(mockSession);
-
-      const { result } = renderHook(() => useSessionStore());
-
-      await act(async () => {
-        await result.current.createSession({
-          maxPlayers: 4,
-        });
-      });
-
-      expect(result.current.activeSession).toEqual(mockSession);
-      expect(result.current.isLoading).toBe(false);
-      expect(result.current.error).toBeNull();
-    });
-
-    it('should handle creation errors', async () => {
-      mockCreateSession.mockRejectedValueOnce(new Error('Failed to create'));
-
-      const { result } = renderHook(() => useSessionStore());
-
-      await expect(async () => {
-        await act(async () => {
-          await result.current.createSession({
-            maxPlayers: 2,
-          });
-        });
-      }).rejects.toThrow();
-
-      expect(result.current.error).toBeTruthy();
-      expect(result.current.isLoading).toBe(false);
-    });
   });
 
   describe('joinSession', () => {

@@ -1,7 +1,7 @@
 /**
  * GameDetailCommunityGate Storybook Stories (Issue #1465)
  *
- * Empty-state for the community variant of /games/[id], shown inside locked tabs.
+ * Empty-state for the community variant of /games/[id], shown in its chat tab (#5315).
  * Covers the default game gate (📘) and a discover/community variant (🌐).
  * Dark theme handled globally via the preview decorator.
  */
@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Pure presentational empty-state for community-variant locked tabs. The caller (#1466) renders it inside locked tab content and wires onAdd to the add-to-library mutation. i18n caller-side. DS-15 compliant.',
+          'Pure presentational empty-state for the community variant of /games/[id]. The caller renders it in the chat tab (#5315) and wires onAdd to the add-to-library mutation. i18n caller-side. DS-15 compliant.',
       },
     },
     chromatic: { viewports: [375, 768, 1024] },
@@ -43,7 +43,7 @@ export const Default: Story = {
     title: 'Aggiungi alla tua libreria',
     description:
       'Aggiungi questo gioco per registrare le sessioni, sbloccare le statistiche e la classifica giocatori.',
-    ctaLabel: '+ Aggiungi a libreria',
+    ctaLabel: '+ Aggiungi alla libreria',
     onAdd: () => {},
   },
 };
@@ -55,7 +55,7 @@ export const DiscoverCommunity: Story = {
     title: 'Gioco della community',
     description:
       'Questo gioco non è ancora nella tua libreria. Aggiungilo per accedere a tutte le funzioni della pagina.',
-    ctaLabel: '+ Aggiungi a libreria',
+    ctaLabel: '+ Aggiungi alla libreria',
     onAdd: () => {},
   },
 };

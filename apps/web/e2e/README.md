@@ -309,9 +309,10 @@ behavior. Move the assertion to a unit test.
 PR #283 added `game-night-soft-filter.spec.ts` (4 tests for the F1 PDF-aware
 soft filter). PR #297 attempted to fix its local execution. A multi-expert
 spec panel review (2026-04-09) concluded that the test duplicated 15
-existing unit tests (`GameKbBadge.test.tsx` × 3, `GameKbWarning.test.tsx` × 4,
-`GameNightWizard.test.tsx` × 8) without adding signal, while requiring all
-6 mock layers above. The file was deleted; PR #297 was closed.
+existing unit tests (3 on the KB badge, 4 on the KB warning, 8 on the quick-start
+wizard) without adding signal, while requiring all 6 mock layers above. The file
+was deleted; PR #297 was closed. (#5315 later retired the quick-start wizard and
+its KB badge, with their tests: a game now starts from the «Chi gioca?» sheet.)
 
 ---
 

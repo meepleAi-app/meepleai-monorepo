@@ -1112,18 +1112,18 @@ _Route-group: `(authenticated)` · 16 pagine_
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
 | `/library` | DesktopShell (via `(authenticated)/layout.tsx` → UserShellClient; NO `library/layout.tsx`, MiniNavSlot non registrato #2158) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from=/library` o `/`; superadmin bypassa) + Suspense `LibraryLoadingSkeleton` | loading · empty · filtered-empty · error · default · (tab games) loading/empty/filtered-empty/error/default · (rail) loading/empty/populated/error |
-| `/library/[gameId]` | DesktopShell + `LibraryGameDetailLayout` (solo `document.title` 3-stato, NO MiniNav) | Nessun `RequireRole` a livello pagina — protezione `(authenticated)` shell/AuthProvider (gate edge via `proxy.ts`). Page `use client` | loading · error · not-found · default-libro · default-legacy (mobile/desktop; hero own vs community) |
-| `/library/[gameId]/agent` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307) |
+| `/library/[gameId]` | DesktopShell + `LibraryGameDetailLayout` (solo `document.title` 3-stato, NO MiniNav) | Nessun `RequireRole` a livello pagina — protezione `(authenticated)` shell/AuthProvider (gate edge via `proxy.ts`). Page `use client` | loading · error · not-found · default-libro · default (`GamePage`, un solo montaggio a ogni larghezza) · redirect (#5315: catalogo non in libreria, privato, `?tab=aiChat`) |
+| `/library/[gameId]/agent` | DesktopShell + `[gameId]` layout (altezza della finestra sotto le barre, la chat scorre dentro) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · redirect (come la pagina del gioco; librogame → `/library/[gameId]`) · chat · regole in preparazione · da caricare · da dichiarare · lista dei desideri |
 | `/library/[gameId]/kb` | DesktopShell + `LibraryGameDetailLayout` (server → `KbHubContent` client) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error · empty · default · indexing-pending |
 | `/library/[gameId]/play` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`/library/[^/]+/play`: MobileBottomBar nascosta, padding bottom-bar droppato; AppTopBar resta desktop) | Nessun `RequireRole` — protezione `(authenticated)` shell (server passa gameId a `ResumePageContent`) | loading · error · first-time · single-resume · multi-campaign · stale-warning |
 | `/library/[gameId]/play/[campaignId]` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`main h-[calc(100vh - topbar)] flex-col`) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error-fallback · campagna aperta · campagna chiusa · serata-attached vs standalone |
 | `/library/[gameId]/play/[campaignId]/encounter` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`main min-h-[calc(100vh - topbar)]`) | Nessun `RequireRole` — protezione `(authenticated)` shell (server risolve params/searchParams → props tipizzate) | entry · loading · options/result · error |
 | `/library/[gameId]/play/[campaignId]/translate` | DesktopShell + `[gameId]` layout — **IMMERSIVE** | Nessun `RequireRole` — protezione `(authenticated)` shell | translate (viewer) · manual (`?mode=manual`) |
-| `/library/[gameId]/toolbox` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307) |
-| `/library/[gameId]/toolkit` | DesktopShell + `[gameId]` layout (`min-h-screen` gradient; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId` | loading · loaded (preview+form) · recent-sessions placeholder (sempre vuoto) |
+| `/library/[gameId]/toolbox` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307 → `/library/[gameId]`, #5315) |
+| `/library/[gameId]/toolkit` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307 → `/library/[gameId]`, #5315: era la pagina di avvio del toolkit, un modo di avviare una partita) |
 | `/library/[gameId]/toolkit/[sessionId]` | DesktopShell + `[gameId]` layout (`min-h-screen bg-muted` + ScoreInput fixed; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId\|\|!sessionId` | loading · error · active session (SSE connected/idle) |
 | `/library/private` | DesktopShell (`dynamic='force-dynamic'` — evita DOMMatrix SSR react-pdf #4133) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) + `dynamic='force-dynamic'` | loading · error · empty · no-search-results · populated (grid+pagination) |
-| `/library/private/[id]` | DesktopShell | Nessun `RequireRole` — protezione `(authenticated)` shell (server aliasa `id`→`privateGameId`) | loading · not-found · hub (checklist + paused sessions) |
+| `/library/private/[id]` | DesktopShell (la pagina imposta `document.title` come `/library/[gameId]`; `loading.tsx` ed `error.tsx` propri) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · default (`GamePage` del gioco privato, un solo montaggio a ogni larghezza, #5315) |
 | `/library/private/[id]/toolkit/configure` | DesktopShell (`container max-w-4xl`) | Nessun `RequireRole` a livello pagina + **guardia OWNERSHIP** (`usePrivateToolkitEditor.isAccessDenied` → `AccessDeniedPanel`) | loading · access-denied · no-toolkit (create) · configured (main) |
 | `/library/private/add` | DesktopShell (standalone: header + `min-h-screen` gradient) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) | step game · step pdf (upload/processing) · step agent · complete (redirect) |
 | `/library/wishlist` | DesktopShell (`HubPageContainer` interno) | Nessun `RequireRole` — protezione `(authenticated)` shell/AuthProvider. Page `use client` | loading · error · empty · populated (grid) |
@@ -1138,21 +1138,23 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library` → `/library/{gameId}` — `AddGameDrawer→manual` `UserWizardClient(compactMode).handleGameCreated`; condizione: gioco creato (compactMode)
   - `/library` → `/library/{gameId}` — `AddGameDrawer→catalog` `CatalogSearchStep onSelect`/`onNavigateToGame`; condizione: gioco aggiunto o già in libreria
   - `/library` → `/library` (rimuove `?action`) — `AddGameDrawerController handleClose`; condizione: chiusura drawer/ESC
-- **`/library/[gameId]`**
-  - `/library/[gameId]` → `/library` — error/not-found "Torna alla Libreria" → `router.push`; condizione: stato error o not-found
-  - `/library/[gameId]` → `router.refresh()` — error-state "Riprova"; condizione: stato error
-  - `/library/[gameId]` → `/library/{gameId}?tab={tabId}` — `GameTabsPanel onTabChange` → `router.replace(scroll:false)`; condizione: cambio tab legacy (non-libro, desktop)
+- **`/library/[gameId]`** (#5315: la pagina del gioco, `GamePage`; le sue azioni sono descritte con `GamePage` e `WhoPlaysSheet`)
+  - `/library/[gameId]` → `/games/{gameId}` — `router.replace`; condizione: gioco del catalogo non in libreria (la lettura della libreria ha risposto 404), su una risposta letta con la pagina montata
+  - `/library/[gameId]` → `/library/private/{gameId}` (con `?play=1` se c'era) — `router.replace`; condizione: gioco privato dell'utente, su una risposta letta con la pagina montata
+  - `/library/[gameId]` → `/library/{gameId}/agent` — `router.replace`; condizione: `?tab=aiChat` (link delle notifiche) su un gioco del catalogo in libreria
+  - `/library/[gameId]` → `/library/{gameId}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto; sul librogame, che non ha il foglio, `play` esce e basta)
+  - `/library/[gameId]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
+  - `/library/[gameId]` → rilettura del gioco — error-state "Riprova"; condizione: stato error (anche una lettura della libreria fallita per un motivo che non è il 404)
   - `/library/[gameId]` → `/library` — `LibroGameDetailView` back (←); condizione: `renderLibroView`
-  - `/library/[gameId]` → `/library/{gameId}/toolbox` (poi redirect 307 → `?tab=toolbox`) — `LibroGameDetailView` tab Toolbox `<Link>`; condizione: `renderLibroView && tab==='toolbox'`
-  - `/library/[gameId]` → `/library/{gameId}/toolkit` — `LibroGameDetailView` tab Toolkit `<Link>`; condizione: `renderLibroView && tab==='toolkit'`
+  - (le schede Toolbox e Toolkit di `LibroGameDetailView` non ci sono più, #5315: portavano a `/library/{gameId}/toolbox` e `/toolkit`, due redirect alla stessa vista)
   - `/library/[gameId]` → slide-over globale `ChatSlideOverPanel` — `ChatTabPanel onOpen` → `openChat(...)`; condizione: `renderLibroView && tab==='chat'`
-  - `/library/[gameId]` → href create-entity (agent/kb/chat/session) via `getEntityCreateHref` — ConnectionBar pip VUOTO → `useConnectionBarNav.handlePipClick`; condizione: `pip.isEmpty` (path non-libro)
-  - `/library/[gameId]` → cascade `DeckStack` overlay/drawer (NON cambia route) — ConnectionBar pip NON-VUOTO → `openDeckStack`; condizione: `pip count>=1` (path non-libro)
-  - `/library/[gameId]` → `/library/{gameId}?tab=houseRules` — `GameInfoTab` Card "House Rules" → `router.replace(scroll:false)`; condizione: tab attivo=info (non-libro)
-  - `/library/[gameId]` → modal `CustomCoverDialog` — `EditCoverOverlay onEditClick`; condizione: game presente (non reso se `isNotInLibrary`)
-  - `/library/[gameId]` → drawer `CampaignSetupDrawer` (libro) / null — `NanolithCampaignCTA` "Avvia libro game"; condizione: `isLibroGame===true` (non-libro → null)
-- **`/library/[gameId]/agent`**
-  - `/library/[gameId]/agent` → `/library/{gameId}?tab=aiChat` — `redirect()` server-side (307); condizione: incondizionato
+  - `/library/[gameId]` → drawer `CampaignSetupDrawer` — `NanolithCampaignCTA` "Avvia libro game" in `LibroGameDetailView`; condizione: `isLibroGame===true`
+- **`/library/[gameId]/agent`** (#5315: la chat del gioco a tutta pagina)
+  - `/library/[gameId]/agent` → `/library/{gameId}` — "Torna a {titolo}" `<Link>`; condizione: gioco del catalogo in libreria
+  - `/library/[gameId]/agent` → `/library/{gameId}/kb` — "Carica il PDF ›"; condizione: regole da caricare
+  - `/library/[gameId]/agent` → `/library/{gameId}` — "Vai alla pagina del gioco ›"; condizione: regole bloccate (possesso da dichiarare)
+  - `/library/[gameId]/agent` → `/games/{gameId}`, `/library/private/{gameId}` — `router.replace`; condizione: come la pagina del gioco
+  - `/library/[gameId]/agent` → `/library/{gameId}` — `router.replace`; condizione: librogame
 - **`/library/[gameId]/kb`**
   - `/library/[gameId]/kb` → link upgrade Pro (`RaptorPanel upgradeLink`) — `upgradeCta/upgradeLink`; condizione: `tier='free'` (href interno al presentational)
   - `/library/[gameId]/kb` → no-op (`handleUpload` placeholder MVP) — Upload CTA `onUpload`; condizione: wireup deferito
@@ -1175,10 +1177,9 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **`/library/[gameId]/play/[campaignId]/translate`**
   - _Nessuna nav out esplicita_ — `TranslateViewer`/`ManualInputView` gestiscono internamente
 - **`/library/[gameId]/toolbox`**
-  - `/library/[gameId]/toolbox` → `/library/{gameId}?tab=toolbox` — `redirect()` server-side (307); condizione: incondizionato
+  - `/library/[gameId]/toolbox` → `/library/{gameId}` — `redirect()` server-side (307); condizione: incondizionato
 - **`/library/[gameId]/toolkit`**
-  - `/library/[gameId]/toolkit` → `/library/{gameId}/toolkit/{sessionId}` — "Start Session" → `handleStartSession` (createSession+addPlayer loop+startSession); condizione: `validParticipants` OK min/max
-  - `/library/[gameId]/toolkit` → `/library` — fetch game fallito (catch) → toast; condizione: gioco non trovato
+  - `/library/[gameId]/toolkit` → `/library/{gameId}` — `redirect()` server-side (307); condizione: incondizionato (#5315)
 - **`/library/[gameId]/toolkit/[sessionId]`**
   - `/library/[gameId]/toolkit/[sessionId]` → `/library/{gameId}` — `loadSession` fallito (catch) → toast; condizione: errore caricamento
   - `/library/[gameId]/toolkit/[sessionId]` → `/library/{gameId}` — `onFinalized` (SSE) → `setTimeout 2s`; condizione: sessione finalizzata via SSE
@@ -1188,13 +1189,12 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/private` → modal `EditGameDialog` — `PrivateGameCard` Edit → `openEdit`
   - `/library/private` → modal `DeleteConfirm` (AlertDialog) — `PrivateGameCard` Delete → `openDelete`
   - `/library/private` → modal `ProposeGameModal` (crea ShareRequest) — `PrivateGameCard` Propose → `handlePropose`
-- **`/library/private/[id]`**
-  - `/library/private/[id]` → `/sessions/{sessionId}/live` **(ESCE dal cluster)** — `PlayerSetupDialog onStart` → `handlePlayerSetupComplete`; condizione: avvio partita ok
-  - `/library/private/[id]` → `/sessions/{sessionId}/live` **(ESCE dal cluster)** — `MeeplePausedSessionCard onResume` → `resumeSession`; condizione: riprendi partita in pausa
-  - `/library/private/[id]` → rimozione sessione (no nav) — `MeeplePausedSessionCard onAbandon` (confirm → completeSession)
-  - `/library/private/[id]` → modal `PlayerSetupDialog` — `ActivationChecklist onStartGame`
-  - `/library/private/[id]` → modal `CopyrightDisclaimerModal` → file picker nascosto — `onUploadPdf` → `onAccept` → `fileInputRef.click()`
-  - `/library/private/[id]` → creazione agente (no nav) — `ActivationChecklist onCreateAgent` → `api.agents.createUserAgent`
+  - `/library/private` → `/library/private/{game.id}` — `KbStatusBadge` "Vai al gioco →" `<Link>`; condizione: PDF letto (`indexed`). Fino a #5315 portava a `/library/{id}/agent`
+  - `/library/private` → `/library/private/{gameId}` — `JourneyProgress` passo «Chat» `<a>`; condizione: passo attivo. Fino a #5315 portava a `/library/{id}?tab=aiChat`
+- **`/library/private/[id]`** (#5315: la pagina del gioco, `GamePage`, come `/library/[gameId]`; le sue azioni sono descritte con `GamePage` e `WhoPlaysSheet`)
+  - `/library/private/[id]` → `/library/private/{id}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto)
+  - `/library/private/[id]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
+  - `/library/private/[id]` → rilettura del gioco — error-state "Riprova"; condizione: stato error
 - **`/library/private/[id]/toolkit/configure`**
   - `/library/private/[id]/toolkit/configure` → `/library/private` — header ← "I miei giochi" / `AccessDeniedPanel` back → `router.push`
   - `/library/private/[id]/toolkit/configure` → `router.refresh()` — `handleAiApply` success (`applyAiSuggestion`)
@@ -1222,18 +1222,11 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **SORT chip** — stub non-interattivo: `SORT_KEY_STUB='recent'`; wiring rinviato (#1585-followup) — `apps/web/src/app/(authenticated)/library/_components/LibraryHub.tsx`
 
 ##### `/library/[gameId]`
-- **useStateOverride `?state=default|loading|error|not-found`** — attivo solo in build visual-test; in produzione null → fetch reale (`useLibraryGameDetail`) — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **GameTableSkeleton** — reso se `stateOverride==='loading' || (null && isLoading)` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **error-state (Alert destructive + Riprova + Torna alla Libreria)** — reso se `stateOverride==='error' || (null && error)` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **not-found-state (Alert neutro + Torna alla Libreria)** — reso se `stateOverride==='not-found' || (null && !effectiveDetail)` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **LibroGameDetailView vs layout legacy** — `renderLibroView = isLibroGame(effectiveDetail.gameTitle)` → `LibroGameDetailView` (forza `data-theme='light'`); altrimenti wrapper con `NanolithCampaignCTA` + `GameDetailMobile` (`lg:hidden`) + `GameDetailDesktop` (`hidden lg:block`) — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
-- **GameDetailDesktop hero variant** — `isNotInLibrary = !game` → `GameHero variant='community'` ("Gioco non in libreria"); altrimenti `variant='own'` + `EditCoverOverlay` (`hasCustomCover` da `customCoverR2Key`) — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **GameDetailDesktop heroMetadata** — ogni entry (designer[0]/anno/durata/players/complessità/rating★) aggiunta solo se campo BE presente; complexity assente per giochi privati; rating per ultimo — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **ConnectionBar (`buildGameConnectionPips`)** — pip agent/kb/chat/session da `agentCount`/`hasCustomPdf||hasRagAccess`/`chatThreadCount`/`timesPlayed`; `onPipClick=handlePipClick` (empty→create push, count>=1→openDeckStack cascade) — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **SessionContributorsStrip** — non renderizza nulla se `contributors` vuoto (`useGameSessionContributors`, endpoint pubblico, enabled su gameId) — `apps/web/src/components/game-detail/GameDetailDesktop.tsx`
-- **GameTabsPanel 5 tab (info/aiChat/toolbox/houseRules/partite)** — solo tab attivo montato; `isPrivateGame`+`isNotInLibrary` passati ai tab; underline animato (offsetLeft/Width + ResizeObserver); keyboard ArrowLeft/Right/Home/End; sync `activeTab` su `initialTab` (URL) — `apps/web/src/components/game-detail/GameTabsPanel.tsx`
-- **GameInfoTab** — `isNotInLibrary→empty "aggiungi"`; `isLoading→"Caricamento"`; `isError||!game→destructive`; else Card1 Descrizione (se description) + Card2 Informazioni (dl, righe condizionali per-campo) + Card3 House Rules CTA (sempre) — `apps/web/src/components/game-detail/tabs/GameInfoTab.tsx`
-- **GameAiChatTab** — `isNotInLibrary→empty`; `indexedCount===0 && processingCount===0→empty "carica PDF"`; altrimenti `GameChatTab` inline — `apps/web/src/components/game-detail/tabs/GameAiChatTab.tsx`
+- **`libraryGameRoute`** (#5315) — dal dettaglio di `useLibraryGameDetail` (campo `source`): `library` → `GamePage`; `catalog` (la libreria ha risposto 404) → `/games/[id]`; `private` → `/library/private/[id]`; `null` → not-found; `catalog-unverified` (lettura della libreria fallita per un altro motivo) → error. Mandare altrove o dire not-found si decide solo su una risposta letta con la pagina montata (`isFetchedAfterMount`): con una risposta in cache rilegge prima (`verify`) — `apps/web/src/app/(authenticated)/library/[gameId]/_lib/library-game-route.ts`, `_lib/use-library-game-route.ts`
+- **GamePageSkeleton** — reso durante la prima lettura, la rilettura e il reindirizzamento; anche in `loading.tsx` — `apps/web/src/components/features/game-page/GamePageSkeleton.tsx`
+- **error-state (Alert destructive + Riprova + Torna alla libreria)** — reso se la lettura fallisce o non dice se il gioco è in libreria; anche in `error.tsx` — `apps/web/src/components/features/game-page/LibraryGameStates.tsx`
+- **not-found-state (Alert neutro + Torna alla libreria)** — reso se nessuna lettura trova il gioco — `apps/web/src/components/features/game-page/LibraryGameStates.tsx`
+- **LibroGameDetailView vs GamePage** — `isLibroGame(gameTitle)` → `LibroGameDetailView` (forza `data-theme='light'`), da dovunque venga il dettaglio; altrimenti `GamePage` con `gamePageModelFromLibrary` e `sheetOpenOnMount` da `?play=1` — `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx`
 - **LibroGameDetailView pip bar + nano-mark** — ogni Pip vuoto (`count===0`) tratteggiato/opaco; nano-mark "In collezione" + " · BGG #id" solo se `bggId!=null`; publisher solo se presente; KB badge title/subtitle da `kbStatus`/`hasRagAccess` — `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx`
 
 ##### `/library/[gameId]/kb`
@@ -1266,13 +1259,6 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **ManualInputView vs TranslateViewer** — `searchParams.mode==='manual'` → `ManualInputView`; altrimenti `TranslateViewer` (DEC-FE-M-2, #1560) — `apps/web/src/app/(authenticated)/library/[gameId]/play/[campaignId]/translate/_content.tsx`
 - **gameRef discriminator** — da `campaign.gameRefKind` (`1=Private` else Shared) + `gameRefId`; fallback `{gameId, Shared}` mentre carica; `isError→console.warn(dev)`+fallback — `apps/web/src/app/(authenticated)/library/[gameId]/play/[campaignId]/translate/_content.tsx`
 
-##### `/library/[gameId]/toolkit`
-- **Loader spinner** — reso se `loadingGame || !game` — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx`
-- **Template Preview card** — reso solo se `template!=null` (`getGameTemplateByName(game.name)`); mostra categorie/rounds(se >0)/scoringRules/players — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx`
-- **Rimuovi partecipante (× button)** — reso solo se `participants.length>1`; disabled se `isLoading` — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx`
-- **Start Session button** — disabled se `isLoading`; label "Starting..." vs "Start {name} Session"; validazione toast min/max giocatori (>=1 non vuoto) — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx`
-- **Nota auto-populate template** — reso solo se `template!=null` — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx`
-
 ##### `/library/[gameId]/toolkit/[sessionId]`
 - **Loader spinner** — reso se `isLoading || !activeSession` — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/[sessionId]/page.tsx`
 - **Error box rosso** — reso se `error || sseError` — `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/[sessionId]/page.tsx`
@@ -1289,13 +1275,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 - **PrivateGameCard actions** — Edit/Propose/Delete inclusi solo se il rispettivo handler è presente (Delete `variant='danger'`) — `apps/web/src/app/(authenticated)/library/private/PrivateGamesClient.tsx`
 
 ##### `/library/private/[id]`
-- **Skeleton vs not-found** — `isLoading→skeletons`; `!game→"Gioco non trovato."` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **Sezione "Partite in pausa"** — renderizzata solo se `pausedSessions.length>0` (da `api.liveSessions.getActive` filtrata `status==='Paused' && gameId===privateGameId`, sort `sessionDate` desc) — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **ActivationChecklist stati PDF/agent** — `pdfStatus∈none/uploading/processing/ready/failed`; `agentStatus∈none/creating/ready`; auto-create agent quando `pdfStatus==='ready' && agentStatus==='none'` (una volta, `autoCreateAttempted` ref); esposti `onUploadPdf`/`onCreateAgent`/`onStartGame` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **Progress bar / ProgressCard+PdfProcessingProgressBar** — `pdfStatus==='uploading'→barra uploadProgress%`; `==='processing' && activePdfId→ProgressCard + PdfProcessingProgressBar` (onComplete→ready, onError→failed, onCancel→none) — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **PlayerSetupDialog** — montato solo se `showPlayerSetup` (reset ad ogni apertura); min/maxPlayers da game (fallback 1/10); `isLoading=isStarting` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **Header thumbnail/anno** — `Image` solo se `game.thumbnailUrl`; anno solo se `game.yearPublished` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
-- **CopyrightDisclaimerModal** — `open=showDisclaimer`; `onAccept→click file input nascosto`; `onCancel→chiude` — `apps/web/src/components/library/private-game-detail/PrivateGameHub.tsx`
+- **Stati** (#5315) — `usePrivateGame`: il gioco → `GamePage` con `gamePageModelFromPrivate` e `sheetOpenOnMount` da `?play=1`; `null` (404, o 403 per il gioco di un altro utente) → not-found; un altro errore → error con «Riprova»; altrimenti `GamePageSkeleton`. Error e not-found si dicono solo su una risposta letta con la pagina montata (`isFetchedAfterMount`): un `null` in cache si rilegge prima; un gioco già mostrato resta se una rilettura fallisce — `apps/web/src/app/(authenticated)/library/private/[id]/page.tsx`
 
 ##### `/library/private/[id]/toolkit/configure`
 - **FSM configurator** — `isLoading→spinner`; `isAccessDenied→AccessDeniedPanel`; `!toolkit→CreateToolkitPanel`; altrimenti configurator completo (2-col + preview) — `apps/web/src/app/(authenticated)/library/private/[id]/toolkit/configure/client.tsx`
@@ -1330,15 +1310,12 @@ _Route-group: `(authenticated)` · 16 pagine_
 | CatalogSearchStep | `apps/web/src/app/(authenticated)/library/CatalogSearchStep.tsx` | Ricerca catalogo interno (useSharedGames), 1-click add-to-library, blocked-alert→onNavigateToGame |
 | RecentActivityRail | `apps/web/src/components/features/library/RecentActivityRail.tsx` | Rail attività (useActivityFeed 20), item non cliccabili |
 | GamesResultsGrid / GamesFiltersInline / GamesEmptyState | `apps/web/src/components/features/games` | Sotto-vista tab games (GamesResultsGrid linka a `/games/{id}`, ESCE dal cluster) |
-| LibraryGameDetailPage | `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx` | Dispatcher stato + libro vs legacy + mobile/desktop; parse `?tab` via isGameTabId; fetch GameBooks (SI-6) |
+| LibraryGameDetailPage | `apps/web/src/app/(authenticated)/library/[gameId]/page.tsx` | Dispatcher (`useLibraryGameRoute`): `GamePage` · libro · reindirizzamenti · stati; `?play=1`; fetch GameBooks (SI-6) |
 | LibraryGameDetailLayout / LibraryGameHeader | `apps/web/src/app/(authenticated)/library/[gameId]/layout.tsx` | Risolve `document.title` 3-stato via useLibraryGameDetail; nessun chrome MiniNav |
-| GameDetailDesktop | `apps/web/src/components/game-detail/GameDetailDesktop.tsx` | Hero full-width + ConnectionBar + SessionContributorsStrip + GameTabsPanel + CustomCoverDialog |
-| GameTabsPanel + tabs (Info/AiChat/Toolbox/HouseRules/Partite) | `apps/web/src/components/game-detail/tabs/` | 5 tab con FSM/empty/loading proprie |
-| LibroGameDetailView | `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx` | Vista libro-game (hero warm + 4 tab info/chat/toolbox/toolkit) |
-| GameDetailMobile | `apps/web/src/app/(authenticated)/library/[gameId]/game-detail-mobile.tsx` | Layout mobile (`<lg`) |
-| useConnectionBarNav | `apps/web/src/hooks/useConnectionBarNav.ts` | pip empty→create; pip count>=1→openDeckStack cascade |
-| AgentLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | Redirect 307 → tab AI Chat (S4) |
-| ToolboxLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolbox/page.tsx` | Redirect 307 → tab Toolbox (S4) |
+| GamePage + GamePageSections | `apps/web/src/components/features/game-page/` | La pagina del gioco (#5315): `GameBand`, poi le sezioni; una colonna su telefono, due da `lg` |
+| LibroGameDetailView | `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx` | Vista libro-game (hero warm + 2 tab info/chat; toolbox e toolkit tolte con #5315) |
+| LibraryGameChatPage | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | La chat del gioco a tutta pagina (`GameChatTab`), dietro lo stato delle regole (#5315) |
+| ToolboxLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolbox/page.tsx` | Redirect 307 → `/library/[gameId]` (#5315) |
 | KbHubContent | `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx` | Orchestratore KB user-side (status/pdfs/reindex/raptor/delete) |
 | HubDefault / EmptyState / RaptorPanel / ReindexModal / DeleteDialog / ActionsMenu | `apps/web/src/components/features/kb-hub` | Presentational KB hub |
 | ResumePageContent + GamebookResumeShell | `apps/web/src/app/(authenticated)/library/[gameId]/play/_content.tsx` + `_components/GamebookResumeShell.tsx` | Resume picker 4-stati + rename/delete campagne |
@@ -1348,14 +1325,14 @@ _Route-group: `(authenticated)` · 16 pagine_
 | CampaignCloseSelector / SerataSpineStrip / SerataResumeButton / ResumeBooksList | `apps/web/src/components/features/gamebook/` | Chiusura 3-way, serata spine, resume serata, lista libri |
 | Content (encounter) + EncounterCheatsheetView + GlossaryLookupModal | `apps/web/src/app/(authenticated)/library/[gameId]/play/[campaignId]/encounter/_content.tsx` + `components/features/gamebook` | Parse foto cheatsheet FSM + glossario read-only |
 | Content (translate) + TranslateViewer / ManualInputView | `apps/web/src/app/(authenticated)/library/[gameId]/play/[campaignId]/translate/_content.tsx` + `components/features/gamebook` | Switch mode manual/viewer + gameRef |
-| GameToolkitLandingPage | `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx` | Preview template + form partecipanti + start session |
+| ToolkitLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/page.tsx` | Redirect 307 → `/library/[gameId]` (#5315) |
 | GameSpecificSessionPage | `apps/web/src/app/(authenticated)/library/[gameId]/toolkit/[sessionId]/page.tsx` | Sessione attiva: header + partecipanti + scoreboard + input |
 | SessionHeader / MeepleParticipantCard / ScoreInput / Scoreboard | `apps/web/src/components/session` | Componenti session tracking |
 | useSessionSync (SSE) / useSessionStore / game-templates | `apps/web/src/lib/domain-hooks/useSessionSync.ts` · `lib/stores/session-store.ts` · `lib/config/game-templates.ts` | Sync realtime + stato sessione + template scoring |
 | PrivateGamesClient (+ PrivateGameCard/EditPrivateGameForm) | `apps/web/src/app/(authenticated)/library/private/PrivateGamesClient.tsx` | CRUD list/add/edit/delete/search/sort/paginazione (fetch imperativo) |
 | JourneyProgress / KbStatusBadge / LibraryEmptyState / ProposeGameModal | `apps/web/src/components/library` | Onboarding/stato/proposta ShareRequest |
-| PrivateGameHub + ActivationChecklist | `apps/web/src/components/library/private-game-detail/` | Hub attivazione (upload PDF→agent→start) + partite in pausa |
-| MeeplePausedSessionCard / PlayerSetupDialog / CopyrightDisclaimerModal / PdfProcessingProgressBar / ProgressCard | `apps/web/src/components/library\|game-night\|pdf` | Card sessione, setup player, disclaimer, progress |
+| PrivateGamePage | `apps/web/src/app/(authenticated)/library/private/[id]/page.tsx` | La pagina del gioco privato (#5315): `GamePage` · stati; `?play=1` |
+| CopyrightDisclaimerModal | `apps/web/src/components/pdf` | La dichiarazione sul copyright prima del caricamento del PDF (sezione «Regole e documenti» del gioco privato) |
 | UserToolkitConfiguratorClient + usePrivateToolkitEditor | `apps/web/src/app/(authenticated)/library/private/[id]/toolkit/configure/client.tsx` + `lib/domain-hooks/usePrivateToolkitEditor.ts` | Editor toolkit (override + tool extra + preview) + ownership guard |
 | AiToolkitGenerator / ToolkitPreview | `apps/web/src/components/toolkit/AiToolkitGenerator` + `configure/client.tsx` | Generazione AI da KB / anteprima tool rail (resolveSessionTools) |
 | UserWizardClient | `apps/web/src/app/(authenticated)/library/private/add/client.tsx` | Wizard 3-step (game/pdf/agent); riusato embedded in AddGameDrawer (compactMode/startAtPdf) |
@@ -1389,18 +1366,20 @@ flowchart LR
   LIB -->|"card browse / AddGameDrawer manual|catalog"| DET
   LIB -->|"tab=games entry"| GAMES
   DET -->|"back / error / close libro"| LIB
-  DET -->|"tab Toolbox (redirect 307)"| TBOX
-  DET -->|"tab Toolkit"| TKIT
-  AGT -->|"redirect 307 ?tab=aiChat"| DET
-  TBOX -->|"redirect 307 ?tab=toolbox"| DET
+  DET -->|"?tab=aiChat (replace)"| AGT
+  AGT -->|"Torna a … / librogame"| DET
+  TBOX -->|"redirect 307"| DET
+  DET -->|"non in libreria (replace)"| GAMES
+  DET -->|"gioco privato (replace)"| PDET
   PLAY -->|"riprendi (1 non-stale)"| CAMP
   CAMP -->|"chiusura terminale"| LIB
   ENC -->|"onResolve"| CAMP
-  TKIT -->|"Start Session"| TSESS
-  TKIT -->|"game non trovato"| LIB
+  TKIT -->|"redirect 307"| DET
+  DET -->|"Strumenti: partita in corso"| TSESS
   TSESS -->|"error / finalized SSE"| DET
   PRIV -->|"card onClick"| PDET
-  PDET -->|"start / resume partita"| SLIVE
+  DET -->|"Chi gioca? / Riprendi"| SLIVE
+  PDET -->|"Chi gioca? / Riprendi"| SLIVE
   PCFG -->|"back"| PRIV
   PADD -->|"cancel / complete standalone"| PRIV
   PADD -.->|"compactMode (solo embed drawer)"| DET
@@ -1445,16 +1424,18 @@ _Route-group: `(authenticated)` · 11 pagine_
   - `/games -> /players` (`DiscoverBelowFoldRows` FooterCTA secondaryCta; discover below-the-fold)
   - `/games -> /games` URL replace (`EntityFilterPillBar` onChange → `router.replace('/games'?entity, {scroll:false})`; NON un route change — scrive solo query state). La ricerca invece porta a `/games?tab=catalogo&q=` (#4990)
 - **`/games/[id]`**
+  - `/games/[id] -> /library/{id}` (`gameDetailRoute`, #5315: gioco con una voce di libreria, anche in wishlist, e il librogame privato → `router.replace`; salvo `?vista=catalogo`; deciso solo su una lettura fatta con la pagina montata)
+  - `/games/[id] -> /library/private/{id}` (`gameDetailRoute`, #5315: gioco privato dell'utente → `router.replace`)
   - `/games/[id] -> /games` (Hero Back button → `router.push('/games')`; onBack sempre presente)
   - `/games/[id] -> /games` (`NotFoundShell` CTA `<Link>`; effectiveKind==='not-found')
-  - `/games/[id] -> /sessions/new?gameId={id}` (Hero Play CTA onPlay; heroVariant==='own')
-  - `/games/[id] -> /sessions/new?gameId={id}` (`SessionsRail` onNewSession; sessions tab, own)
-  - `/games/[id] -> /library/{id}` (`handleAddToLibrary` mutation onSuccess → `router.push`; community → AddToLibrary CTA o `CommunityGate` onAdd)
+  - `/games/[id] -> /library/{id}?play=1` (Hero Play CTA onPlay; heroVariant==='own', cioè con `?vista=catalogo`: il foglio «Chi gioca?» della pagina del gioco, #5315)
+  - `/games/[id] -> /library/{id}?play=1` (`SessionsRail` onNewSession; sessions tab, own; #5315)
+  - `/games/[id] -> /library/{id}` (`handleAddToLibrary` mutation onSuccess → `router.replace` (#5315); community → AddToLibrary CTA dell'hero o `CommunityGate` onAdd della tab chat, con la stessa etichetta)
   - `/games/[id] -> /games/{id}/faqs` (`GameDetailFaqList` viewAllHref; info tab inline + faqs tab)
   - `/games/[id] -> /games/{id}/rules` (`GameDetailRulesAccordion` viewAllHref; rules tab)
   - `/games/[id] -> /games/{id}/sessions` (`GameDetailSessionsRail` viewAllHref; sessions tab, own)
   - `/games/[id] -> /agents/new` (`AgentsList` empty-state ctaCreate; agents tab, query vuota)
-  - `/games/[id] -> /library/{id}/agent` (`GameDetailChatTab` openHref; agents tab; CTA disabled se `kbStatus!=='ready'`)
+  - `/games/[id] -> /library/{id}/agent` (`GameDetailChatTab` openHref; tab chat, solo own (`?vista=catalogo`); sempre un link, #5315: la chat del gioco dice da sé lo stato delle regole)
   - `/games/[id] -> /knowledge-base/{kbId}` (`GameDetailKbDocList` doc href; documents tab, per KB in `sharedGameDetail.kbs`)
   - `/games/[id] -> modal:navigator.share` (Hero Share CTA → `navigator.share`; solo se disponibile — non route change)
 - **`/games/[id]/card`**
@@ -1500,20 +1481,21 @@ _Route-group: `(authenticated)` · 11 pagine_
 - **HorizontalRow 'viewAll' button**: renderizzato solo quando `viewAllLabel && !isDisabled && hasItems`; ma è `<button type=button>` SENZA onClick → decorativo/no-op (nessuna nav wired) — `apps/web/src/components/features/discover/HorizontalRow.tsx`
 
 ##### `/games/[id]`
-- **FSM render (LoadingShell/ErrorShell/NotFoundShell/default)**: `effectiveKind` = stateOverride (dev) altrimenti realKind da `deriveGameDetailUiState(gameId,isLoading,isError,hasData)`: loading→LoadingShell; error→ErrorShell(onRetry=refetch); not-found→NotFoundShell; default→full view; fixture short-circuit a 'default' quando `IS_VISUAL_TEST_BUILD` — `apps/web/src/app/(authenticated)/games/[id]/_components/GameDetailView.tsx`
+- **FSM render (LoadingShell/ErrorShell/NotFoundShell/default)**: `effectiveKind` = stateOverride (dev) altrimenti realKind da `deriveGameDetailUiState(gameId,isLoading,isError,hasData)`: loading→LoadingShell; error→ErrorShell(onRetry=refetch); not-found→NotFoundShell; default→full view; fixture short-circuit a 'default' quando `IS_VISUAL_TEST_BUILD`. LoadingShell anche con `gameDetailRoute` `verify`/`redirect`, ErrorShell anche con `error` (#5315). Il titolo di ErrorShell e NotFoundShell è l'`h1` della pagina; LoadingShell dice cosa aspetta in un `role="status"` (#5315) — `apps/web/src/app/(authenticated)/games/[id]/_components/GameDetailView.tsx`
+- **`gameDetailRoute`** (#5315): un gioco con una voce di libreria (anche in wishlist: lo stesso test di `libraryGameRoute`) → `/library/{id}`; `source==='private'` → `/library/private/{id}`, il librogame privato → `/library/{id}` (la sua vista); `catalog-unverified` (solo la libreria è fallita) → `error`, ErrorShell con «Riprova», come `/library/[gameId]`; il resto (catalog, null, una lettura fallita) resta. `?vista=catalogo` non manda altrove (ma `catalog-unverified` resta un errore). Si decide solo su una lettura fatta con la pagina montata (`isFetchedAfterMount`): con una risposta in cache, qualunque, rilegge prima (`verify`, LoadingShell) — anche «non nella libreria», perché il foglio di aggiunta, l'onboarding e il wizard non invalidano il dettaglio. Una rilettura in cui solo la libreria fallisce tiene la voce confermata prima (`keepConfirmedLibraryEntry`) e conta come fatta: manda a `/library/{id}`, che mostra la stessa voce. La fixture visuale e `?state=` non mandano altrove. Nessun rimbalzo con `/library/[gameId]`, e un gioco mandato altrove arriva dove `/library/[gameId]` lo lascerebbe (test di proprietà sulle due funzioni) — `apps/web/src/app/(authenticated)/games/[id]/_lib/game-detail-route.ts`
 - **heroVariant ('own' vs 'community')**: `safeDetail.libraryEntryId` truthy → 'own'; falsy/'' → 'community'; guida CTA bar + tab locks — `.../GameDetailView.tsx`
 - **GameDetailHero Play CTA**: renderizzato solo quando `variant==='own' && onPlay` (onPlay passato solo se own) → community lo nasconde — `apps/web/src/components/features/game-detail/GameDetailHero.tsx`
 - **GameDetailHero Edit CTA**: `onEdit=undefined` SEMPRE su questa route (edit admin-only → `/admin/shared-games/{id}`) → mai renderizzato — `.../GameDetailView.tsx`
 - **GameDetailHero AddToLibrary CTA**: renderizzato solo quando `variant==='community' && onAddToLibrary` → own lo nasconde; guardia interna mentre `addToLibrary.isPending` — `.../GameDetailView.tsx`
 - **GameDetailHero Similar CTA**: `onSimilar` mai passato da GameDetailView → button non renderizzato (community bar = solo AddToLibrary + Share) — `apps/web/src/components/features/game-detail/GameDetailHero.tsx`
 - **GameDetailHero Back + Share + favorite star + badge**: Back se onBack (sempre); Share se onShare (sempre); badge = ownedBadge/communityBadge; favorite star solo se `isFavorite` (display-only, `role=img`, NO toggle) — `apps/web/src/components/features/game-detail/GameDetailHero.tsx`
-- **Tabs config (info/rules/faqs/sessions/stats/agents/documents)**: `buildTabsConfig(t,variant)`: sessions & stats con `locked:true` quando `variant==='community'` — `.../GameDetailView.tsx`
+- **Tabs config (info/rules/faqs/sessions/stats/chat/documents)**: `buildTabsConfig(t,variant)`: sessions & stats con `locked:true` quando `variant==='community'` (una tab bloccata è un bottone disabilitato, saltato anche dalla tastiera: il suo pannello non si apre, e da #5315 è vuoto); chat mai bloccata — `.../GameDetailView.tsx`
 - **Info/FAQs/Rules inline tab bodies**: info & faqs → `GameDetailFaqList faqs={[]}`; rules → `GameDetailRulesAccordion sections={[]}` — SEMPRE vuoti inline (preview shell con solo viewAll CTA; liste popolate solo a `/games/{id}/faqs|rules`); info mostra anche `GameDetailKpiCards` + `GameDetailSpecsCard` — `.../GameDetailView.tsx`
-- **Sessions tab body**: community → `GameDetailCommunityGate` (onAdd=handleAddToLibrary); altrimenti `GameDetailSessionsRail` con `safeDetail.recentSessions` (dati reali) + viewAllHref + onNewSession — `.../GameDetailView.tsx`
-- **Stats tab body**: community → CommunityGate; altrimenti statsKpiCards (winRate/timesPlayed/lastPlayed) + leaderboard (loading→pulse, error→error card, else `GameDetailLeaderboard`) — `.../GameDetailView.tsx`
+- **Sessions tab body**: community → niente (tab bloccata, #5315); altrimenti `GameDetailSessionsRail` con `safeDetail.recentSessions` (dati reali) + viewAllHref + onNewSession — `.../GameDetailView.tsx`
+- **Stats tab body**: community → niente (tab bloccata, #5315); altrimenti statsKpiCards (winRate/timesPlayed/lastPlayed) + leaderboard (loading→pulse, error→error card, else `GameDetailLeaderboard`) — `.../GameDetailView.tsx`
 - **House rules list (info tab)**: `GameDetailHouseRulesList` solo quando `!isCommunityVariant` (own); dati da memoryQuery (gated own+info+libraryEntryId); CRUD via add/update/removeHouseRule (no nav) — `.../GameDetailView.tsx`
 - **useGameAgents (agents tab)**: lazy, `enabled: !!gameId && detailQuery.isSuccess && data!=null && tab==='agents'` (Cell 4 guard evita fetch `/api/v1/agents/undefined`); AgentsState loading/error(retry)/empty(ctaCreate)/success — `.../GameDetailView.tsx`
-- **GameDetailChatTab (agents tab)**: `messages={[]}` (preview, non thread live); disabled se `safeDetail.kbStatus!=='ready'` → disabledTitle 'Disponibile dopo l'indicizzazione del primo PDF'; openHref `/library/{id}/agent` — `.../GameDetailView.tsx`
+- **Chat tab body** (#5315): community → `GameDetailCommunityGate` «Chiedi alle regole» (onAdd=handleAddToLibrary, l'etichetta dell'hero); own (`?vista=catalogo`) → `GameDetailChatTab` `messages={[]}` (preview, non thread live: la riga vuota dice che le domande si fanno nella chat del gioco), openHref `/library/{id}/agent`, sempre un link — `.../GameDetailView.tsx`
 - **useSharedGameDetail (documents tab)**: lazy, `enabled: !!gameId && tab==='documents'` (SWR 60s); mappa kbs→doc list (status='indexed', sizeFormatted='—', pages=0 placeholder fino a #2311); empty quando `kbStatus==='ready'` ma lista vuota → telemetry `documents_tab_empty_when_kb_ready` — `.../GameDetailView.tsx`
 - **useGameLeaderboard (stats tab)**: lazy, `enabled: !!gameId && isSuccess && data!=null && !!libraryEntryId && tab==='stats'` (own only) — `.../GameDetailView.tsx`
 - **?state= URL override**: `parseStateOverride` attivo solo se `STATE_OVERRIDE_ENABLED` (non-prod o visual-test); mappa loading/error/not-found/empty(→not-found) — `.../GameDetailView.tsx`
@@ -1690,6 +1672,7 @@ _Route-group: `(authenticated)` · 5 pagine_
 - **Wizard stepper (chip 1..4)**: ogni chip (`data-slot game-night-create-stepper-stepN`) dispatcha `goToStep(step)` → salto diretto a QUALSIASI step (non gated dalla completezza) — `apps/web/src/components/features/game-night-create/GameNightCreateWizard.tsx`
 - **Input 'title' separato**: input locale (`data-slot game-night-create-title-input`, maxLength 200) con `useState('')` sopra il wizard; passato al wizard e a `buildSubmitPayload`
 - **Draft restore**: `dispatch restoreFromDraft` se `draftPersist.initialDraft!=null` (una sola volta via `draftRestoredRef`). Autosave DISABILITATO se `fixtureState!=null`
+- **`?gameId` (#5315)**: «Programma per un altro giorno» del foglio «Chi gioca?». `usePreselectedGame` chiede `GET /library/games/{id}/status`: se il gioco è in libreria (quindi fra quelli che il passo 4 offre) `dispatch selectGame`, una volta sola e dopo la bozza ripresa, poi `gameId` esce dall'indirizzo (la sync di `?step` lo toglie: un ricaricamento non lo sceglie di nuovo sopra la bozza); un gioco fuori libreria, un id sconosciuto (404) o una lettura fallita non scelgono niente — `apps/web/src/app/(authenticated)/game-nights/new/_lib/usePreselectedGame.ts`
 - **Draft saving status**: banner `role=status aria-live` reso solo se `draftPersist.isPending`
 - **Conflict check (step1)**: `useGameNightConflictCheck` abilitato solo se `state.date.iso!=null`; `recordConflict` all'arrivo del risultato (guardato da `lastDispatchedIsoRef`); `onContinueAnyway` azzera il warning
 - **Regulars (step3)**: `useRegularsForUser` enabled SOLO se `state.step===3`
@@ -1752,7 +1735,7 @@ _Route-group: `(authenticated)` · 5 pagine_
 | FilterPillBar | `apps/web/src/components/features/game-nights/FilterPillBar.tsx` | Pill filtro all/organizing/invited/completed |
 | GameNightsError | `apps/web/src/app/(authenticated)/game-nights/error.tsx` | Error boundary di segmento condiviso da tutto il cluster: Riprova(reset)/Indietro(Link) |
 | RequireRole | `apps/web/src/components/auth/RequireRole.tsx` | Guard client-side di ruolo/redirect (solo index) |
-| NewGameNightContent | `apps/web/src/app/(authenticated)/game-nights/new/_content.tsx` | Orchestratore wizard: sync `?step`, autosave draft, submit+retry, input title locale |
+| NewGameNightContent | `apps/web/src/app/(authenticated)/game-nights/new/_content.tsx` | Orchestratore wizard: sync `?step`, autosave draft, gioco di `?gameId` (#5315), submit+retry, input title locale |
 | GameNightCreateWizard | `apps/web/src/components/features/game-night-create/GameNightCreateWizard.tsx` | Wizard 4 step + RSVPCardLivePreview; footer con SOLO Back e Next/Submit + stepper con salto diretto (nessun Cancel renderizzato) |
 | wizardReducer / buildSubmitPayload / isStepComplete | `apps/web/src/lib/game-nights/wizard-reducer.ts` | Stato FSM wizard + gate completezza (canAdvance) + payload submit |
 | useCreateGameNight | `apps/web/src/hooks/queries/useGameNights.ts` | Mutation POST creazione serata |
@@ -1812,7 +1795,7 @@ _Route-group: `(authenticated)` · 8 pagine_
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
 | `/sessions` | `DesktopShell` (`(authenticated)/layout.tsx`→`UserShellClient`) + `sessions/layout.tsx` (MiniNav "Sessioni" tabs Attive/Storico); pagina thin `<Suspense>` → `SessionsLibraryView` (CSR bailout via `useSearchParams`) | Nessuna guardia esplicita: auth ereditata da `AuthProvider` shell; `SessionsNav` legge `?tab`, nessun redirect | default (grid/lista) · loading (skeleton) · empty · filtered-empty · error · fixture short-circuit (`IS_VISUAL_TEST_BUILD`) |
-| `/sessions/new` | `DesktopShell` + `sessions/layout.tsx` (activeTab='active'); `use client` `<Suspense fallback=null>`; render viewport-condizionale (`useMediaQuery`, NON dual-render) | Auth shell; `useMediaQuery('(min-width:1024px)')` decide desktop/mobile (SSR isDesktop=false → mobile) | desktop entry "Serata di Gioco" · GameNightWizard · SessionWizardMobile (loading/empty/creating/error) · SessionCreationWizard step 0-3 |
+| `/sessions/new` | N/A (server component: `redirect()` pre-render dentro DesktopShell) | — | — (redirect 307, #5315: con `?gameId` → `/library/[gameId]?play=1`, la pagina del gioco con il foglio «Chi gioca?» aperto; senza → `/library`. Era la pagina dei wizard di creazione) |
 | `/sessions/join` | `DesktopShell` + `sessions/layout.tsx`; `use client`, card centrata `max-w-sm` | Auth shell; nessuna guardia esplicita | idle (input codice) · joining · error (<4 char o "Sessione non trovata") |
 | `/sessions/[id]` | `DesktopShell` + `sessions/layout.tsx` + `[id]/layout.tsx` (header inline back + "Aggiungi Punteggio"→`LiveScoreSheet`; MiniNav Punteggi/Strumenti/Chat/Note; `loadSession` su mount); pagina async server → `<Suspense>` → `SessionSummaryView` | Auth shell; **fork** (`useEffect`): `not-completed` && status ∈ {InProgress,Paused,Setup} → `router.replace('/sessions/{id}/live')` | loading · error · not-found · not-completed · default · partial |
 | `/sessions/[id]/join` | `DesktopShell` + `sessions/layout.tsx` + `[id]/layout.tsx` (header + MiniNav sopra la card; tenta `loadSession(id)`); `use client`, `use(params)` + `?token` | Auth shell (flusso ospite via link); `?token` mancante → early return card "Invalid invite link" | missing-token · form idle · joining · error |
@@ -1831,15 +1814,9 @@ _Route-group: `(authenticated)` · 8 pagine_
   - → `/sessions` refetch (EmptySessions `handleRetry`; `error`, nessuna nav)
   - → `/sessions` (MiniNav tab "Attive", Link)
   - → `/sessions?tab=history` (MiniNav tab "Storico"; **NB: view filtra su `?status` non `?tab` → param inerte**)
-- **`/sessions/new`**
-  - in-page apre GameNightWizard ("Inizia Serata di Gioco" → `setShowWizard(true)`; desktop, showWizard=false)
-  - in-page chiude GameNightWizard ("Chiudi" → `setShowWizard(false)`; desktop, showWizard=true)
-  - → `/sessions/{sessionId}/live` (GameNightWizard `onComplete` → `handleWizardComplete`)
-  - → `/sessions/{sessionId}` (SessionCreationWizard `handleCreate` success; step 3)
-  - `router.back()` (SessionCreationWizard "Annulla"; step===0)
-  - in-page `setStep(step-1)` ("Indietro" desktop/mobile; step>0, transizione non route)
-  - → `/sessions/{sessionId}/live` (SessionWizardMobile `handleStart` success; mobile step 5)
-  - → `/sessions/{sessionId}/live` (SessionWizardMobile fallback su errore `addPlayer` a metà flusso)
+- **`/sessions/new`** (#5315)
+  - → `/library/{gameId}?play=1` — `redirect()` server-side (307); condizione: `?gameId` non vuoto (un id privato prosegue da `/library/[gameId]` a `/library/private/[id]`)
+  - → `/library` — `redirect()` server-side (307); condizione: nessun `?gameId` (`gameName` e `toolkitId` non contano più)
 - **`/sessions/join`**
   - → `/sessions/{session.id}` (`api.liveSessions.getByCode` success; primo tentativo)
   - → `/sessions/{session.id}` (catch → `sessionTracking.joinByCode`+`getByCode`; fallback)
@@ -1884,22 +1861,6 @@ _Route-group: `(authenticated)` · 8 pagine_
 - State override FSM (`?state=`): applicato solo se `STATE_OVERRIDE_ENABLED` (dev/visual); `effectiveKind = stateOverride ?? realKind` — `apps/web/src/lib/sessions/sessions-visual-test-fixture.ts`
 - `SessionsFilters` (pill conteggi + toggle vista + ricerca): counts calcolati (all totale; active=inprogress|paused; completed; abandoned); `statusFilter`/`view`/`search` da URL — `apps/web/src/app/(authenticated)/sessions/_components/SessionsLibraryView.tsx`
 - MiniNav tab attivo: `activeTabId='history'` se `?tab==='history'` altrimenti `'active'` — `apps/web/src/app/(authenticated)/sessions/layout.tsx`
-
-##### `/sessions/new`
-- `DesktopWizardSection` vs `MobileWizardSection`: `isDesktop` (`useMediaQuery` ≥1024px) → desktop; altrimenti mobile (legge `?gameId`/`?gameName` per prefill) — `apps/web/src/app/(authenticated)/sessions/new/page.tsx`
-- Card "Serata di Gioco" entry vs GameNightWizard: desktop `!showWizard` → card entry (`data-testid=game-night-entry`) + `SessionCreationWizard`; `showWizard` → GameNightWizard (SessionCreationWizard NON renderizzato) — `apps/web/src/app/(authenticated)/sessions/new/page.tsx`
-- `SessionCreationWizard` bottone Avanti/Crea: `canProceed()` (step0 gameName non vuoto, step1 dimensions>0, step2 players≥1, step3 true); step<3 "Avanti" (disabled `!canProceed`), step===3 "Crea Sessione" (disabled `!canProceed||isCreating`, spinner) — `apps/web/src/components/session/SessionCreationWizard.tsx`
-- `SessionCreationWizard` "Annulla" vs "Indietro": step===0 → "Annulla" `router.back()`; step>0 → "Indietro" `setStep(s-1)`; disabled se `isCreating` — `apps/web/src/components/session/SessionCreationWizard.tsx`
-- `SessionCreationWizard` rimozione dimensione (Trash2): mostrato solo se `dimensions.length>1` — `apps/web/src/components/session/SessionCreationWizard.tsx`
-- `SessionCreationWizard` color selector: mostra solo colori `=== player.color` o non usati, `slice(0,5)`; anello indigo su selezionato — `apps/web/src/components/session/SessionCreationWizard.tsx`
-- `SessionCreationWizard` banner errore: mostrato quando `error != null` — `apps/web/src/components/session/SessionCreationWizard.tsx`
-- `GameNightWizard` step: search→SearchGameStep (`onGameFound`→upload); upload→UploadRulesStep (`onComplete|onSkip`→session); session→CreateSessionStep (`onSessionCreated`→`onComplete`) — `apps/web/src/components/game-night/GameNightWizard.tsx`
-- `SessionWizardMobile` step iniziale + dot nav: step iniziale `prefilledGameId ? 2 : 1`; dot cliccabile solo per step completati (`s<step`); step 1 disabled+opacity-50 se `prefilledGameId`; icona Check su step done — `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx`
-- `SessionWizardMobile` step 1 griglia giochi: `isLoadingLibrary`→"Caricamento libreria"; `filteredGames` vuoto→"Nessun gioco trovato"/"La tua libreria è vuota"; card selezionata ring amber; "Avanti" disabled se `!canProceedStep1` (=`!selectedGameName`) — `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx`
-- `SessionWizardMobile` step 2 pill gioco pre-selezionato + color: pill solo se `prefilledGameId && selectedGameName`; color selector `slice(0,4)`; "Avanti" disabled se `!canProceedStep2` (=`players.length===0`) — `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx`
-- `SessionWizardMobile` step 3 ordine turni + frecce: frecce su/giù disabled per `isFirst`/`isLast`; nota "ordine non applicabile" se `players.length===1` — `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx`
-- `SessionWizardMobile` step 4 KbSelectionStep + fasi: KbSelectionStep solo se `showKbStep` (`useKbGameDocuments.length>=2`) && `selectedGameId`; `isLoadingPhases`→"Caricamento fasi"; phases vuote→placeholder dashed; CTA "Avanti" se ≥1 fase valida altrimenti "Salta" — `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx`
-- `SessionWizardMobile` step 5 riepilogo + error: riepilogo turni solo se `players.length>1`; blocco fasi solo se ≥1 fase valida; alert `role=alert` se error; "Inizia a Giocare" loading/disabled=`isCreating` — `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx`
 
 ##### `/sessions/join`
 - Input codice: elimina non-alfanumerici, auto-uppercase, `slice(0,8)`; `maxLength=8`; azzera error a ogni change — `apps/web/src/app/(authenticated)/sessions/join/page.tsx`
@@ -1967,10 +1928,7 @@ _Route-group: `(authenticated)` · 8 pagine_
 |---|---|---|
 | `SessionsLibraryView` | `apps/web/src/app/(authenticated)/sessions/_components/SessionsLibraryView.tsx` | Orchestrator Tier S: URL-state SSOT (`?status/?view/?search/?state`), FSM 5 stati (`deriveSessionsUiState`), `useActiveSessions(50)` |
 | `SessionsLayout` / `SessionsNav` | `apps/web/src/app/(authenticated)/sessions/layout.tsx` | Registra `MiniNavSlot` tabs Attive/Storico via `useMiniNavConfig` |
-| `NewSessionPage` | `apps/web/src/app/(authenticated)/sessions/new/page.tsx` | Router viewport `DesktopWizardSection|MobileWizardSection` (`useMediaQuery`) |
-| `SessionCreationWizard` | `apps/web/src/components/session/SessionCreationWizard.tsx` | Wizard desktop 4-step → `liveSessions.createSession/addPlayer/startSession` → `/sessions/{id}` |
-| `GameNightWizard` (+ SearchGame/UploadRules/CreateSessionStep) | `apps/web/src/components/game-night/GameNightWizard.tsx` | Quick-start "Serata di Gioco" 3-step → `onComplete(sessionId)` |
-| `SessionWizardMobile` (+ KbSelectionStep) | `apps/web/src/app/(authenticated)/sessions/new/session-wizard-mobile.tsx` | Wizard mobile 5-step → `createSession/addPlayer/updateTurnOrder/configurePhases` → `/sessions/{id}/live` |
+| `NewSessionRedirect` | `apps/web/src/app/(authenticated)/sessions/new/page.tsx` | Redirect 307 → `/library/[gameId]?play=1` o `/library` (#5315) |
 | `JoinSessionPage` (codice) | `apps/web/src/app/(authenticated)/sessions/join/page.tsx` | Form codice; doppio tentativo `liveSessions.getByCode` → `sessionTracking.joinByCode+getByCode` |
 | `SessionSummaryView` | `apps/web/src/app/(authenticated)/sessions/[id]/_components/SessionSummaryView.tsx` | Orchestrator Tier M-L: 4 hook + adapter `GameSessionDto→SessionDetailsDto` + FSM 6-cell + fork redirect + share |
 | `SessionDetailLayout` (+ `LiveScoreSheet`) | `apps/web/src/app/(authenticated)/sessions/[id]/layout.tsx` | Header inline + MiniNav tabs + `loadSession` (useSessionStore) su mount + LiveScoreSheet |
@@ -1992,6 +1950,7 @@ _Route-group: `(authenticated)` · 8 pagine_
 flowchart LR
   L["/sessions"]
   NEW["/sessions/new"]
+  GAMEP["/library, /library/[gameId]?play=1 (esce)"]
   JOIN["/sessions/join"]
   DET["/sessions/[id]"]
   IJOIN["/sessions/[id]/join"]
@@ -2001,8 +1960,7 @@ flowchart LR
 
   L -->|Nuova / empty| NEW
   L -->|click card| DET
-  NEW -->|desktop wizard ok| DET
-  NEW -->|GameNight / mobile ok| LIVE
+  NEW -.->|"redirect 307 (#5315)"| GAMEP
   JOIN -->|codice valido| DET
   JOIN -->|Torna| L
   IJOIN -->|token ok| DET

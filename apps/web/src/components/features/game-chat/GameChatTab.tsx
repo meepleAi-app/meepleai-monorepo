@@ -1,7 +1,7 @@
 /**
  * GameChatTab — orchestrator del chat-in-game.
  *
- * Compone gli 11 sotto-componenti del barrel game-chat. Wraps useGameChat.
+ * Compone i sotto-componenti del barrel game-chat. Wraps useGameChat.
  * Renderizza FSM in base ai campi della response:
  *   - isLowQuality === true → LowConfidenceDisclaimer (banner giallo)
  *   - outOfContext === true → OutOfContextActions («Cambia gioco», «Resta qui»)
@@ -27,7 +27,6 @@ import { CitationChip } from '@/components/features/game-chat/CitationChip';
 import { CitationModal } from '@/components/features/game-chat/CitationModal';
 import { ConfidenceBadge } from '@/components/features/game-chat/ConfidenceBadge';
 import { GameChatHeader } from '@/components/features/game-chat/GameChatHeader';
-import { GameChatSidebar } from '@/components/features/game-chat/GameChatSidebar';
 import {
   LowConfidenceDisclaimer,
   type DisclaimerAlternative,
@@ -196,17 +195,9 @@ export function GameChatTab({
     <div className="flex h-full flex-col">
       <GameChatHeader gameTitle={gameTitle} gameIcon={gameIcon} intent={chat.intent} />
 
+      {/* #5315: no side column. It listed «recent conversations» from an empty list nobody filled, so on the chat
+          page it always said there were none; the history of the game comes with the chat of stage 3. */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Desktop sidebar — hidden under lg */}
-        <div className="hidden lg:block">
-          <GameChatSidebar
-            gameTitle={gameTitle}
-            gameIcon={gameIcon}
-            history={[]}
-            onHistorySelect={() => {}}
-          />
-        </div>
-
         <div className="flex flex-1 flex-col overflow-hidden">
           <div
             role="log"

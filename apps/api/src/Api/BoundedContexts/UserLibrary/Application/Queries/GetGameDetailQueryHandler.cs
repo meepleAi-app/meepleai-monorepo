@@ -228,8 +228,7 @@ internal class GetGameDetailQueryHandler : IQueryHandler<GetGameDetailQuery, Gam
                     CustomCoverR2Key: entry.CustomCoverR2Key,
 
                     // Issue #2035: Designer names from the SharedGame catalog M:N relation.
-                    // Always materialised to a list (possibly empty) so the FE consumer
-                    // (GameDetailDesktop.tsx) can safely read `game.designers?.[0]?.name`.
+                    // Always materialised to a list (possibly empty), never null.
                     Designers: sharedGame.Designers
                         .Select(d => d.Name)
                         .Where(name => !string.IsNullOrWhiteSpace(name))

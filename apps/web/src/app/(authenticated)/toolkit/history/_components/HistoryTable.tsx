@@ -28,7 +28,7 @@ export interface HistoryTableProps {
   sort: HistorySort;
   onSortChange: (sort: HistorySort) => void;
   onOpenDetail: (row: HistoryRow) => void;
-  onOpenGameStats: (gameId: string) => void;
+  onOpenGameStats: (gameId: string | null) => void;
 }
 
 interface SortableTableHeadProps {

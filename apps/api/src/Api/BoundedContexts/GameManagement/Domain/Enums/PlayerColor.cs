@@ -33,8 +33,9 @@ public enum PlayerColor
     // scegliesse dalla palette riceveva `400`. Misurato: `{"color":"White"}` →
     // 400 domain_error, mentre `{"color":"Blue"}` → 201.
     //
-    // La palette UI (`PlayerSetup.PLAYER_COLORS`), l'elenco di `PlayerSetupDialog` e
-    // `PlayerColorSchema` offrono tutti e tre dieci colori: era il dominio a non saperne due.
+    // La palette UI (`PlayerSetup.PLAYER_COLORS`), l'elenco del vecchio `PlayerSetupDialog`
+    // (tolto con #5315) e `PlayerColorSchema` offrivano tutti e tre dieci colori: era il
+    // dominio a non saperne due.
     //
     // Appendere e' sicuro: `session_players.color` e' `character varying` e la conversione
     // JSON e' per NOME (un `{"color":1}` numerico riceve 400), quindi i valori esistenti non

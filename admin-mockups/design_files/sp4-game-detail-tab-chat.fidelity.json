@@ -26,10 +26,12 @@
     "designer_approved_on": "",
     "story_path": "",
     "fixtures_path": "",
-    "design_intent": "forward-refactor",
+    "design_intent": "forward-refactor-obsolete",
+    "design_intent_tracking_issue": "5315",
+    "design_intent_notes": "#5315 (tappa 2 di #5297): /games/[id] sends a game in the library to its game page, /library/[gameId], whose chat is /library/[gameId]/agent. The chat tab of /games/[id] offers «Aggiungi alla libreria» to whoever does not have the game, and links the chat of the game page with ?vista=catalogo. The standalone /games/[id]/chat this placeholder describes will not be built.",
     "viewports": [
       "desktop"
     ],
-    "obsolete_tracking_issue": ""
+    "obsolete_tracking_issue": "#5315"
   }
 }

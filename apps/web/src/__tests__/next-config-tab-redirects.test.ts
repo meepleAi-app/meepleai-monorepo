@@ -1,27 +1,14 @@
 /**
- * Contract test: every `?tab=` that `next.config.js` can produce for the game
- * detail route must be an id the page actually accepts.
+ * Contract test: the legacy sub-routes of a game land on the game page of today (#5315, tappa 2 di #5297).
  *
- * Why this exists — `/library/[gameId]/page.tsx` resolves the deep-link with
- *
- *   const initialTab: GameTabId = isGameTabId(tabParam) ? tabParam : 'info';
- *
- * so an unknown id does not error: it silently opens Info. Until 2026-10-07
- * seven legacy sub-route redirects (`?tab=agent`, `?tab=toolkit`,
- * `?tab=sessions`, `?tab=faq`, `?tab=reviews`, `?tab=rules`,
- * `?tab=strategies`) plus `/games/:id/knowledge-base` and `/games/:id/agents`
- * all mapped to ids `isGameTabId` rejects, so every one of those deep-links
- * opened the wrong tab without a trace. That is precisely the silent fallback
- * #1004 was filed about, surviving inside the redirects whose comment claimed
- * they "map specific tab paths".
- *
- * The binding below is the point of the test: it imports the REAL
- * `isGameTabId`, so renaming a tab id without updating `next.config.js` turns
- * this red instead of degrading deep-links in silence.
+ * Until #5315 `/library/[gameId]` had five tabs, and the redirects of `next.config.js` reached one of them through
+ * `?tab=` (since 2026-10-07 bound to the page's tab validator, after #1004: unknown ids opened Info in silence). The
+ * tabs are gone. The page reads one `?tab=` only, `aiChat` — the link saved in the notifications already sent — and
+ * sends it on to the chat of the game, `/library/[gameId]/agent`. Any other `?tab=` is dropped without a trace: the
+ * very silent fallback #1004 was about. So a redirect never lands on the game page with a `?tab=`; the chat has its
+ * own address, and the redirects that meant it point there directly.
  */
 import { describe, expect, it } from 'vitest';
-
-import { GAME_TABS, isGameTabId } from '@/components/game-detail/tabs/types';
 
 import nextConfig from '../../next.config.js';
 
@@ -35,8 +22,8 @@ type ConfigWithRedirects = {
   redirects?: () => Promise<RedirectEntry[]>;
 };
 
-/** Destinations landing on the game detail route, i.e. governed by GAME_TABS. */
-const GAME_DETAIL_DESTINATION = /^\/library\/:id(\?|$)/;
+/** Destinations landing on the game page itself (not on one of its sub-routes). */
+const GAME_PAGE_DESTINATION = /^\/library\/:id(\?|$)/;
 
 async function loadRedirects(): Promise<RedirectEntry[]> {
   const redirects = (nextConfig as ConfigWithRedirects).redirects;
@@ -44,55 +31,36 @@ async function loadRedirects(): Promise<RedirectEntry[]> {
   return (await redirects!()) ?? [];
 }
 
-function tabParamOf(destination: string): string | null {
-  const match = /[?&]tab=([^&]*)/.exec(destination);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-describe('next.config.js — game detail tab redirects', () => {
-  it('produces only tab ids that the game detail page accepts', async () => {
+describe('next.config.js — the legacy sub-routes of a game', () => {
+  it('never land on the game page with a ?tab=, which the page would drop in silence', async () => {
     const redirects = await loadRedirects();
-    const gameDetail = redirects.filter(r => GAME_DETAIL_DESTINATION.test(r.destination));
+    const gamePage = redirects.filter(r => GAME_PAGE_DESTINATION.test(r.destination));
 
-    // Guard against the filter silently matching nothing: a passing assertion
-    // over an empty set would make this whole test vacuous.
-    expect(gameDetail.length).toBeGreaterThan(0);
-
-    const invalid = gameDetail
-      .map(r => ({ source: r.source, destination: r.destination, tab: tabParamOf(r.destination) }))
-      // A destination with no `?tab=` opens the default tab by design.
-      .filter(entry => entry.tab !== null && !isGameTabId(entry.tab));
-
-    expect(
-      invalid,
-      `these redirects point at tab ids the page rejects, so they silently open Info. ` +
-        `Valid ids: ${GAME_TABS.map(t => t.id).join(', ')}`
-    ).toEqual([]);
+    // Guard against the filter silently matching nothing: a passing assertion over an empty set would make this
+    // whole test vacuous.
+    expect(gamePage.length).toBeGreaterThan(0);
+    expect(gamePage.filter(r => r.destination.includes('?'))).toEqual([]);
   });
 
-  it('maps the legacy sub-routes to their intended tabs', async () => {
+  it('send the chat of the game to its own address', async () => {
     const redirects = await loadRedirects();
     const destinationOf = (source: string) => redirects.find(r => r.source === source)?.destination;
 
-    // Regression anchors: these three carried a stale id until 2026-10-07.
-    expect(destinationOf('/library/games/:id/agent')).toBe('/library/:id?tab=aiChat');
-    expect(destinationOf('/library/games/:id/toolkit')).toBe('/library/:id?tab=toolbox');
-    expect(destinationOf('/library/games/:id/sessions')).toBe('/library/:id?tab=partite');
-
-    // The agent surface is also where the KB lives, so both legacy
-    // `/games/:id/*` entry points land on the agent tab.
-    expect(destinationOf('/games/:id/knowledge-base')).toBe('/library/:id?tab=aiChat');
-    expect(destinationOf('/games/:id/agents')).toBe('/library/:id?tab=aiChat');
+    expect(destinationOf('/library/games/:id/agent')).toBe('/library/:id/agent');
+    // The agent surface is also where the KB lives, so both legacy `/games/:id/*` entry points land on the chat.
+    expect(destinationOf('/games/:id/knowledge-base')).toBe('/library/:id/agent');
+    expect(destinationOf('/games/:id/agents')).toBe('/library/:id/agent');
   });
 
-  it('sends sub-routes with no surviving tab to the default tab explicitly', async () => {
+  it('send the sub-routes with no page of their own to the game page', async () => {
     const redirects = await loadRedirects();
     const destinationOf = (source: string) => redirects.find(r => r.source === source)?.destination;
 
-    // `faq`, `reviews`, `rules` and `strategies` have no counterpart in the
-    // 5-tab surface. They used to point at non-existent ids, which looked
-    // deliberate and behaved like a bug; they now declare the fallback.
+    // `toolkit` and `sessions` opened the Toolkit and Partite tabs; `faq`, `reviews`, `rules` and `strategies` never
+    // had a counterpart. The game page has «Strumenti» and «Ultima partita» in their place.
     for (const source of [
+      '/library/games/:id/toolkit',
+      '/library/games/:id/sessions',
       '/library/games/:id/faqs',
       '/library/games/:id/reviews',
       '/library/games/:id/rules',

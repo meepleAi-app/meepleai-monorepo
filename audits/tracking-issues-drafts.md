@@ -361,7 +361,7 @@ Commission 5 mockup pairs (HTML+JSX) under `admin-mockups/design_files/`:
 - [ ] `sp4-game-detail-tab-rules.{html,jsx}` (S effort, sub-tab variant)
 - [ ] `sp4-game-detail-tab-reviews.{html,jsx}` (M effort, commentary friend-first M1)
 - [ ] `sp4-game-detail-tab-strategies.{html,jsx}` (S effort)
-- [ ] `sp4-game-detail-tab-chat.{html,jsx}` — standalone (not composite) (S effort)
+- ~~`sp4-game-detail-tab-chat.{html,jsx}` — standalone (not composite) (S effort)~~ — obsolete since #5315 (`forward-refactor-obsolete`): not to be commissioned. `/games/[id]` sends a game in the library to its game page, `/library/[gameId]`, whose chat is `/library/[gameId]/agent`
 - [ ] `sp4-game-detail-tab-faqs.{html,jsx}` — game-detail variant (S effort)
 
 Plus update MOCKUPS_INDEX.md, generate fidelity.json stubs.

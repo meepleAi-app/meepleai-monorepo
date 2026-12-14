@@ -63,6 +63,10 @@ public sealed class CompleteGameNightCommandTests : IAsyncLifetime
         _isolatedDbConnectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
 
         var services = IntegrationServiceCollectionBuilder.CreateBase(_isolatedDbConnectionString);
+        // #5315: a session created on an existing night asks GameManagement who sits at its table
+        // (IsGameNightParticipantQuery), which reads the night through its repository.
+        services.AddScoped<Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent.IGameNightEventRepository,
+            Api.BoundedContexts.GameManagement.Infrastructure.Persistence.GameNightEventRepository>();
         _serviceProvider = services.BuildServiceProvider();
         _dbContext = _serviceProvider.GetRequiredService<MeepleAiDbContext>();
 

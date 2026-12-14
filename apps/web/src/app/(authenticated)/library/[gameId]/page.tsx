@@ -1,176 +1,83 @@
 /**
- * Library Game Detail Page — Responsive Layout
+ * `/library/[gameId]` — la pagina del gioco (#5315, tappa 2 di #5297, decisioni 10, 11 e 12 del piano).
  *
- * Mobile: GameDetailMobile (vertical scroll, bottom sheets) — replaced by S5
- * Desktop: GameDetailDesktop (SplitViewLayout + MeepleCard hero + GameTabsPanel)
+ * Per un gioco del catalogo nella libreria (anche nella lista dei desideri) monta `GamePage`, in un solo montaggio a ogni
+ * larghezza. Le altre strade le decide `libraryGameRoute`, su una risposta letta con la pagina montata:
+ * - un gioco del catalogo che non è nella libreria → `/games/[id]`; un gioco privato → `/library/private/[id]`, con
+ *   `?play=1`; un id che non c'è → «non trovato»;
+ * - `?tab=aiChat`, il link delle notifiche (`NotificationRoutes.cs`, `notification-routes.ts`) → la chat del gioco,
+ *   `/library/[gameId]/agent`. Gli altri valori di `?tab=` della vecchia pagina a schede si ignorano.
+ * - `?play=1` (dove porta `/sessions/new?gameId=`) apre il foglio «Chi gioca?» all'arrivo; poi `play` esce
+ *   dall'indirizzo, così un ricaricamento o il tasto indietro non lo riaprono.
  *
- * S4 (library-to-game epic): migrated desktop path from GameTableLayout to
- * GameDetailDesktop with 5 tabs (Info / AI Chat / Toolbox / House Rules / Partite).
+ * Il librogame (`isLibroGame`) resta sulla sua vista, `LibroGameDetailView`, con i suoi libri. Lì `?play=1` non apre
+ * niente (le sue partite partono dalla campagna) ed esce comunque dall'indirizzo.
  */
 
 'use client';
 
-import { useCallback } from 'react';
+import { useEffect, type JSX } from 'react';
 
-import { ArrowLeft } from 'lucide-react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 
+import { gamePageModelFromLibrary } from '@/components/features/game-page/game-page-model';
+import { GamePage } from '@/components/features/game-page/GamePage';
+import { GamePageSkeleton } from '@/components/features/game-page/GamePageSkeleton';
+import {
+  LibraryGameError,
+  LibraryGameNotFound,
+} from '@/components/features/game-page/LibraryGameStates';
 import { LibroGameDetailView } from '@/components/features/gamebook/LibroGameDetailView';
-import { NanolithCampaignCTA } from '@/components/features/gamebook/NanolithCampaignCTA';
-import { GameDetailDesktop } from '@/components/game-detail/GameDetailDesktop';
-import { isGameTabId, type GameTabId } from '@/components/game-detail/tabs';
-import { GameTableSkeleton } from '@/components/library/game-table';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/feedback/alert';
-import { Button } from '@/components/ui/primitives/button';
-import { useLibraryGameDetail } from '@/hooks/queries/useLibrary';
 import { useGameBooks } from '@/hooks/useGameBooks';
 import { GameRefKind } from '@/lib/api/gamebook';
-import { tryLoadVisualTestFixture } from '@/lib/games/game-detail-visual-test-fixture';
-import { isLibroGame } from '@/lib/games/is-libro-game';
-import { useStateOverride } from '@/lib/visual-test/state-override';
 
-import GameDetailMobile from './game-detail-mobile';
+import { useLibraryGameRoute } from './_lib/use-library-game-route';
 
-/**
- * WS-D Exemplar (Issue #1070, umbrella #1066): canonical states declared in
- * `admin-mockups/design_files/nanolith-runthrough-game-detail.html` Stati line.
- * Drives `?state=` URL override via the WS-D Foundation helper
- * (`useStateOverride`) so visual regression CI can exercise each branch.
- */
-const LIBRARY_GAME_DETAIL_STATES = ['default', 'loading', 'error', 'not-found'] as const;
-
-export default function LibraryGameDetailPage() {
-  const params = useParams();
+export default function LibraryGameDetailPage(): JSX.Element {
+  const params = useParams<{ gameId: string }>();
+  const gameId = params?.gameId ?? '';
   const router = useRouter();
   const searchParams = useSearchParams();
-  const gameId = params?.gameId as string;
+  const play = searchParams?.get('play') === '1';
 
-  // WS-D Exemplar: state-override takes precedence over real fetch when the
-  // visual-test build flag is set. In production the hook short-circuits to
-  // null and the real fetch flow runs unchanged.
-  const stateOverride = useStateOverride(LIBRARY_GAME_DETAIL_STATES);
-  const fixtureDetail = stateOverride === 'default' ? tryLoadVisualTestFixture('default') : null;
+  const { route, retry } = useLibraryGameRoute(gameId, { tab: searchParams?.get('tab'), play });
 
-  const {
-    data: gameDetail,
-    isLoading,
-    error,
-  } = useLibraryGameDetail(gameId, stateOverride === null);
-
-  // SI-6 (#2637): the game's 1..N GameBooks, surfaced in the libro-game detail
-  // view. Fetched here (page owns data) and passed down. Shared GameRef — the
-  // seeded community books live on the SharedGame; the endpoint returns []
-  // for games without books, so this is inert for non-libro titles.
+  // SI-6 (#2637): the game's 1..N GameBooks, for the libro-game view. The seeded community books live on the
+  // SharedGame; the endpoint returns [] for games without books.
   const { data: gameBooks, isLoading: gameBooksLoading } = useGameBooks(
     gameId ? { id: gameId, kind: GameRefKind.Shared } : null
   );
 
-  // S4 — parse `?tab=` query param to open a specific tab (deep-link support)
-  const tabParam = searchParams?.get('tab');
-  const initialTab: GameTabId = isGameTabId(tabParam) ? tabParam : 'info';
+  // `?play=1` opened the sheet (GamePage reads it once, at mount): it leaves the address now. The libro-game view has
+  // no sheet (its games start from the campaign), so there `play` only leaves.
+  const shown = route.kind === 'owned' || route.kind === 'libro';
+  const query = searchParams?.toString() ?? '';
+  useEffect(() => {
+    if (!shown || !play) return;
+    const next = new URLSearchParams(query);
+    next.delete('play');
+    const rest = next.toString();
+    router.replace(`/library/${gameId}${rest ? `?${rest}` : ''}`, { scroll: false });
+  }, [shown, play, query, gameId, router]);
 
-  const handleTabChange = useCallback(
-    (tab: GameTabId) => {
-      const next = new URLSearchParams(searchParams?.toString() ?? '');
-      if (tab === 'info') {
-        next.delete('tab');
-      } else {
-        next.set('tab', tab);
-      }
-      const qs = next.toString();
-      router.replace(`/library/${gameId}${qs ? `?${qs}` : ''}`, { scroll: false });
-    },
-    [gameId, router, searchParams]
-  );
-
-  // State-override branches (visual-test build only). AC-D.4: `error` and
-  // `not-found` rendered as visually distinct surfaces (red alert + retry CTA
-  // vs neutral alert + "torna alla libreria" CTA).
-  if (stateOverride === 'loading' || (stateOverride === null && isLoading)) {
-    return <GameTableSkeleton />;
-  }
-
-  if (stateOverride === 'error' || (stateOverride === null && error)) {
-    const errorMessage =
-      stateOverride === 'error'
-        ? 'Si è verificato un errore di rete nel caricamento del gioco. Riprova.'
-        : error instanceof Error
-          ? error.message
-          : 'Si è verificato un errore nel caricamento del gioco.';
-    return (
-      <div className="mx-auto max-w-6xl px-4 py-8" data-testid="error-state">
-        <Alert variant="destructive">
-          <AlertTitle>Errore di caricamento</AlertTitle>
-          <AlertDescription>{errorMessage}</AlertDescription>
-        </Alert>
-        <Button variant="outline" className="mt-4" onClick={() => router.refresh()}>
-          Riprova
-        </Button>
-        <Button variant="ghost" className="ml-2 mt-4" onClick={() => router.push('/library')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Torna alla Libreria
-        </Button>
-      </div>
-    );
-  }
-
-  const effectiveDetail = fixtureDetail ?? gameDetail;
-
-  if (stateOverride === 'not-found' || (stateOverride === null && !effectiveDetail)) {
-    return (
-      <div className="mx-auto max-w-6xl px-4 py-8" data-testid="not-found-state">
-        <Alert>
-          <AlertTitle>Gioco non trovato</AlertTitle>
-          <AlertDescription>Questo gioco non è presente nella tua libreria.</AlertDescription>
-        </Alert>
-        <Button variant="outline" className="mt-4" onClick={() => router.push('/library')}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Torna alla Libreria
-        </Button>
-      </div>
-    );
-  }
-
-  // Type-narrowing: not-found branch above already returned when effectiveDetail
-  // is falsy. The `if (!effectiveDetail)` guard re-narrows for TypeScript without
-  // a non-null assertion (lint rule no-non-null-assertion compliance).
-  if (!effectiveDetail) {
-    return null;
-  }
-
-  // Iter B1 · Libro-game games render the storyboard-compliant detail view
-  // (light warm palette, session+game gradient hero, pip bar, inline tabs).
-  // Non-libro-game titles keep the legacy GameDetailDesktop until B2/B3.
-  const renderLibroView = isLibroGame({ gameTitle: effectiveDetail.gameTitle });
-  if (renderLibroView) {
-    return (
-      <LibroGameDetailView
-        gameDetail={effectiveDetail}
-        books={gameBooks ?? []}
-        booksLoading={gameBooksLoading}
-      />
-    );
-  }
-
-  return (
-    <div className="h-full">
-      {/* CTA legacy hook — no-op for non-libro-game games (isLibroGame === false) */}
-      <div className="mx-auto w-full max-w-2xl px-4 pt-4 pb-1">
-        <NanolithCampaignCTA gameId={gameId} gameTitle={effectiveDetail.gameTitle} />
-      </div>
-
-      {/* Mobile layout — replaced by S5 */}
-      <div className="lg:hidden">
-        <GameDetailMobile
-          gameId={gameId}
-          deepLinkTab={isGameTabId(tabParam) ? tabParam : undefined}
+  switch (route.kind) {
+    case 'loading':
+    case 'verify':
+    case 'redirect':
+      return <GamePageSkeleton />;
+    case 'error':
+      return <LibraryGameError onRetry={retry} />;
+    case 'not-found':
+      return <LibraryGameNotFound />;
+    case 'libro':
+      return (
+        <LibroGameDetailView
+          gameDetail={route.detail}
+          books={gameBooks ?? []}
+          booksLoading={gameBooksLoading}
         />
-      </div>
-
-      {/* Desktop layout — S4: GameDetailDesktop with 5 tabs */}
-      <div className="hidden h-full lg:block">
-        <GameDetailDesktop gameId={gameId} initialTab={initialTab} onTabChange={handleTabChange} />
-      </div>
-    </div>
-  );
+      );
+    case 'owned':
+      return <GamePage model={gamePageModelFromLibrary(route.detail)} sheetOpenOnMount={play} />;
+  }
 }

@@ -52,8 +52,12 @@ internal class AddPlayerToLiveSessionCommandHandler : ICommandHandler<AddPlayerT
         // transaction. The tracking session is the record of the game, and the close from the live ranks its
         // participants only (CompleteNightLinkForLiveSessionCommand.LiveRanks): left out, the added player had no rank,
         // and everyone after them moved up one. Same name in both, so a guest is found again by name. A spectator does
-        // not play, so it stays out. The players seated at the start or the go-live come with the tracking roster and
-        // never pass here. Read again inside the delegate: the strategy may run it again after a transient failure.
+        // not play, so it stays out. The players seated at a night's start or go-live come with the tracking roster and
+        // never pass here. The players seated by the «Chi gioca?» sheet (CreateLiveSessionCommand.InitialPlayers, #5315)
+        // do not pass here either, and their companion holds its owner alone: that game is in no night, so no close
+        // ranks its participants. A player added later to such a game does join the companion, so its roster is the
+        // owner plus the players added after the start. Read again inside the delegate: the strategy may run it again
+        // after a transient failure.
         return await _unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var live = await LoadAsync(command, ct).ConfigureAwait(false);

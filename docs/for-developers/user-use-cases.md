@@ -92,13 +92,13 @@ Le pagine sotto `(authenticated)` mandano a `/login?from=` chi non ha fatto l'ac
 
 ## 6. Scheda gioco — `GAM`
 
-Il dettaglio canonico è `/games/[id]` ([ADR-091](../for-claude/architecture/adr/adr-091-canonical-game-detail-tree.md)), con le schede info, regole, FAQ, sessioni, statistiche, chat e documenti. Il dettaglio di libreria `/library/[gameId]` ne ha un altro, con le schede info, Agente, Toolkit, house rules e partite.
+Per un gioco nella libreria la pagina del gioco è `/library/[gameId]` (#5315): senza schede, la fascia con «Gioca adesso» e «Chiedi alle regole», poi le sezioni partita in corso, ultima partita, le tue domande, regole e documenti, regole della casa, strumenti e informazioni. La chat del gioco ha il suo indirizzo, `/library/[gameId]/agent`. `/games/[id]` resta la scheda del catalogo, con le schede info, regole, FAQ, sessioni, statistiche, chat e documenti: per un gioco posseduto rimanda alla pagina del gioco, salvo `?vista=catalogo`. [ADR-091](../for-claude/architecture/adr/adr-091-canonical-game-detail-tree.md), che faceva di `/games/[id]` l'albero canonico, è superato in parte dalla spec di #5297.
 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
 | GAM-01 | aggiungere il gioco alla propria libreria | `/games/[id]` | ⚠️ | Dopo l'aggiunta si passa a `/library/[id]`. La UI raggiungibile non mostra e non controlla il limite di libreria: `useLibraryQuota` è usato solo da componenti 👻. Non è verificato se il limite lo applichi il backend. |
-| GAM-02 | aggiungere, modificare e togliere house rules | `/games/[id]` (Info) | ✅ | Solo se il gioco è in libreria. Le legge l'AI in sessione. Nella scheda house rules di `/library/[gameId]` è invece 🚧. |
-| GAM-03 | avviare una nuova sessione sul gioco | `/games/[id]` | ✅ | Porta a `/sessions/new?gameId=`. |
+| GAM-02 | aggiungere, modificare e togliere house rules | `/games/[id]` (Info) | ✅ | Solo se il gioco è in libreria. Le legge l'AI in sessione. Da #5315 anche nella sezione «Regole della casa» di `/library/[gameId]` (`useGameMemory`); la scheda segnaposto di prima non c'è più. |
+| GAM-03 | avviare una nuova sessione sul gioco | `/library/[gameId]`, `/games/[id]` | ✅ | «Gioca adesso» della pagina del gioco apre il foglio «Chi gioca?» (SES-02). Su `/games/[id]`, dove un gioco in libreria arriva solo con `?vista=catalogo`, «Gioca ora» e «Nuova partita» portano a `/library/[gameId]?play=1`, che apre lo stesso foglio (#5315). |
 | GAM-04 | vedere la propria percentuale di vittorie, le partite giocate e la classifica del gioco | `/games/[id]` | ✅ | `useGameLeaderboard` |
 | GAM-05 | leggere le FAQ del gioco | `/games/[id]/faqs` | ⚠️ | La pagina dedicata funziona. La scheda FAQ dentro il dettaglio è sempre vuota (`faqs={[]}`), e il suo sottotitolo mostra il segnaposto crudo «Le domande più frequenti su **{title}**.». |
 | GAM-06 | leggere le versioni delle regole e lo storico delle sessioni | `/games/[id]/rules`, `/games/[id]/sessions` | ✅ | Sola lettura. |
@@ -136,13 +136,13 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | AI-06 | valutare una risposta come utile o non utile | `/chat/[threadId]` | ⚠️ | Solo se il thread ha un gioco. |
 | AI-07 | rinominare o eliminare una chat | `/chat/[threadId]` | ✅ | |
 | AI-08 | fare domande a voce e farsi leggere le risposte | `/chat/[threadId]` | ✅ | `useVoiceInput`, `useVoiceOutput` |
-| AI-09 | chattare sulle regole dal dettaglio del gioco | `/library/[gameId]?tab=aiChat` | ⚠️ | Il gioco deve essere in libreria e avere almeno un PDF indicizzato o in elaborazione. Ha lo stesso controllo d'accesso di AI-04 (stesso `qaStream`); non è stato provato separatamente. |
+| AI-09 | chattare sulle regole dalla pagina del gioco | `/library/[gameId]/agent` | ⚠️ | Da #5315 è una pagina sua, a cui porta «Chiedi alle regole»; il vecchio `/library/[gameId]?tab=aiChat` delle notifiche ci rimanda. Il gioco deve essere in libreria, e la chat si apre solo con le regole pronte (lo stato di `knowledge-base/{id}/status`): con le regole in preparazione, da caricare o da dichiarare la pagina lo dice. Ha lo stesso controllo d'accesso di AI-04 (stesso `qaStream`); non è stato provato separatamente. |
 | AI-10 | cercare in tutti i propri documenti e fare una domanda su più giochi | `/knowledge-base/global` | 👻 | Funziona, ma la navigazione non ci porta: non c'è in `config/navigation.ts`. |
 | AI-11 | sfogliare i chunk di un documento e cercarci dentro | `/knowledge-base/[id]` | ✅ | `/kb/[id]` rimanda qui. `/knowledge-base` rimanda a `/library`. |
 | AI-12 | vedere il PDF di un documento della KB | `/knowledge-base/[id]/pdf` | 🚧 | Mostra «Coming Soon» e dopo 2 secondi rimanda altrove. |
-| AI-13 | vedere lo stato KB di un gioco, reindicizzarlo, eliminare un PDF | `/library/[gameId]/kb` | ⚠️ | Il pulsante «carica» non fa niente: `handleUpload` è vuoto. Apri, costo e sposta sono rinviati. |
-| AI-14 | caricare il PDF del regolamento | aggiunta gioco (`KnowledgeBaseStep`), `/sessions/new` (`UploadRulesStep`), gioco privato | ✅ | C'è un limite mensile per piano (`TierLimits.MaxPdfUploadsPerMonth`). La pagina `/upload` è riservata a Editor e Admin. |
-| AI-15 | dichiarare di possedere un gioco, cosa che sblocca la chat sul suo manuale | — | 👻 | `DeclareOwnershipButton` è montato solo da `MeepleLibraryGameCard`, che vive in `HomeFeed` e `LibraryPanel`, e nessuna pagina li monta. Nel browser il pulsante non compare né in `/dashboard` né in `/library` né nei dettagli del gioco. È il motivo per cui AI-04 fallisce. |
+| AI-13 | vedere lo stato KB di un gioco, reindicizzarlo, eliminare un PDF | `/library/[gameId]/kb` | ⚠️ | Il pulsante «carica» apre il caricamento del PDF (`handleUpload` → `PdfUploadModal`, #4257); dal #5315 ci portano anche «Gestisci ›» e «Carica il PDF ›» della pagina del gioco. Apri, costo e sposta sono rinviati. Lettura del codice, non riverificata nel browser. |
+| AI-14 | caricare il PDF del regolamento | aggiunta gioco (`KnowledgeBaseStep`), gioco privato | ✅ | C'è un limite mensile per piano (`TierLimits.MaxPdfUploadsPerMonth`). La pagina `/upload` è riservata a Editor e Admin. Il passo «regolamento» della «Serata di Gioco» di `/sessions/new` non c'è più (#5315). |
+| AI-15 | dichiarare di possedere un gioco, cosa che sblocca la chat sul suo manuale | `/library/[gameId]`, `/games/[id]` | ✅ | Sulla pagina del gioco, con le regole bloccate, «Chiedi alle regole» apre la dichiarazione (`OwnershipDeclarationDialog`, #5315); su `/games/[id]` c'è `GameDetailOwnershipCta` (#4155), e nella chat `RagOwnershipRequiredNotice`. Lettura del codice e test della pagina, non riverificata nel browser. Il 2026-10-10 nel browser il pulsante non compariva da nessuna parte, ed era il motivo per cui AI-04 falliva. |
 
 ## 9. Librogame — `GBK`
 
@@ -160,7 +160,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
 | GN-01 | vedere le serate in calendario o in elenco e rispondere dalla card | `/game-nights` | ✅ | |
-| GN-02 | creare una serata con il wizard: data con controllo conflitti, inviti a utenti o a email, giochi scelti o «decidiamo insieme» | `/game-nights/new` | ✅ | La bozza si conserva tra una visita e l'altra. |
+| GN-02 | creare una serata con il wizard: data con controllo conflitti, inviti a utenti o a email, giochi scelti o «decidiamo insieme» | `/game-nights/new` | ✅ | La bozza si conserva tra una visita e l'altra. Con `?gameId` («Programma per un altro giorno» del foglio «Chi gioca?», #5315) il gioco è già scelto, se è nella libreria. |
 | GN-03 | (host) modificare, pubblicare (cosa che invia gli inviti) o annullare la serata | `/game-nights/[id]` | ✅ | `/game-nights/:id/edit` rimanda a `?action=edit`. |
 | GN-04 | rispondere Accetto / Forse / Rifiuto | `/game-nights/[id]` | ✅ | |
 | GN-05 | votare un gioco candidato o ritirare il voto; l'host decide i pareggi | `/game-nights/[id]?tab=voting` | ✅ | Solo per le serate pubblicate. Vedi [ADR-074](../for-claude/architecture/adr/adr-074-voting-closure-mechanism.md). |
@@ -175,7 +175,7 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
 | SES-01 | elencare le sessioni e filtrarle per stato o testo | `/sessions` | ⚠️ | La scheda «Storico» usa `?tab=history`, ma la vista filtra su `?status=`. Non è verificato che funzioni. |
-| SES-02 | creare una sessione: gioco, documenti KB, giocatori, ordine di turno, fasi | `/sessions/new` | ❌ | Il wizard (gioco → dimensioni di punteggio → giocatori → riepilogo) crea una `live-session` e porta a `/sessions/{id}`, che **mostra un errore**: «API /api/v1/sessions/{id} failed with status 404». Quella pagina, come `/scoreboard` e `/notes`, legge un aggregato diverso da quello appena creato. Funziona solo `/sessions/{id}/live`. Il wizard chiede dimensioni (nome e unità), non il tipo di punteggio. |
+| SES-02 | avviare una partita: giocatori (compagni recenti e ospiti per nome) e punteggio | pagina del gioco (`/library/[gameId]`, `/library/private/[id]`), foglio «Chi gioca?» | ⚠️ | Dal #5315 è l'unico modo di avviarne una fuori dalle serate: le serate avviano ancora le loro partite (la pagina live della serata e «Aggiungi partita» del suo dettaglio, tappa 5). «Inizia la partita» crea, fa sedere e avvia in una richiesta (`startImmediately`) e porta a `/sessions/{id}/live`. L'ordine di turno è l'ordine di aggiunta; niente fasi né scelta dei documenti KB. `/sessions/new` rimanda qui (con `?gameId`) o alla libreria. Riga aggiornata dalla lettura del codice, non riverificata nel browser. Prima il wizard di `/sessions/new` portava a `/sessions/{id}`, che legge un altro aggregato (SES-14). |
 | SES-03 | entrare in una sessione con un codice | `/sessions/join` | ✅ | |
 | SES-04 | segnare i punti per dimensione e round | `/sessions/[id]/live` | ⚠️ | Dal 2026-10-14 (#4156, fetta 2) la scheda Score è un editor giocatore × dimensione × round su `RoundScores` (`useRecordRoundScore`, [ADR-089](../for-claude/architecture/adr/adr-089-session-scoring-ssot.md)); scrive solo l'host. Vittoria sì/no, obiettivi e classifica sono rinviati (D8). Riga aggiornata dalla lettura del codice, non riverificata nel browser. Prima restava su «Caricamento punteggi…»: leggeva un `scoringType` che nessuno impostava. |
 | SES-05 | (host) aggiungere un ospite per nome o un utente registrato | `/sessions/[id]/live` | ✅ | |
@@ -211,13 +211,13 @@ Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti 
 |---|---|---|---|---|
 | TK-01 | aprire il toolkit dalla barra di navigazione principale | `/toolkit` | 🚧 | Mostra «Toolkit in arrivo», ma è una delle voci di `TOP_BAR_NAV_IDS`. |
 | TK-02 | usare dadi, timer, contatore e randomizzatore senza una sessione | `/toolkit/play` | ⚠️ | Il registro resta solo nel browser. |
-| TK-03 | avviare una sessione toolkit da un gioco della libreria: punteggio per round o categoria, pausa, chiusura, sincronizzazione live | `/library/[gameId]/toolkit`, `…/toolkit/[sessionId]` | ✅ | Si apre da `GameTableDrawer`, `GameTableZoneTools` e `LibroGameDetailView`. |
+| TK-03 | usare il toolkit della partita in corso: punteggio per round sulle dimensioni della partita, pausa, chiusura, sincronizzazione live | `/library/[gameId]/toolkit/[sessionId]` | ✅ | Si apre da «Strumenti» della pagina del gioco, con una partita in corso. Le categorie del punteggio sono le dimensioni della partita, quelle scelte nel foglio «Chi gioca?», e una è sempre scelta: il server registra un punteggio solo su una di loro. Fino al #5315 la pagina le prendeva da un template trovato per nome e mandava `score`, che il server rifiutava. La pagina che avviava una partita dal toolkit (`/library/[gameId]/toolkit`) non c'è più: rimanda alla pagina del gioco (#5315). |
 | TK-04 | rivedere le sessioni toolkit passate e le statistiche | `/toolkit/history`, `/toolkit/stats` | ✅ | Sola lettura. |
 | TK-05 | usare un modello di toolkit approvato | `/toolkit/templates` | 🚧 | Il pulsante «usa» è disabilitato. |
 | TK-06 | sfogliare i toolkit della community | `/toolkits`, `/toolkits/[id]` | ⚠️ | In sola lettura. Le schede agente, KB, versioni e valutazioni sono disabilitate. `useInstallToolkit` non è usato. |
 | TK-07 | configurare il toolkit di un gioco privato e farsene proporre uno dall'AI | `/library/private/[id]/toolkit/configure` | 👻 | Funziona, ma non è stato trovato nessun link che ci porti. |
 | TK-08 | usare il toolkit con turni, dadi, lavagna, mazzi e contatori personalizzati | `/toolkit/[sessionId]` | 👻 | Nessuna pagina porta qui. |
-| TK-09 | usare la scheda Toolbox del gioco | `/library/[gameId]?tab=toolbox` | 🚧 | `/library/[gameId]/toolbox` rimanda qui. |
+| TK-09 | ~~usare la scheda Toolbox del gioco~~ | — | — | Ritirata con la pagina a schede (#5315). `/library/[gameId]/toolbox` rimanda alla pagina del gioco, dove la sezione «Strumenti» porta agli strumenti della partita in corso. |
 
 ## 14. Giocatori e achievement — `PLY`
 
@@ -297,7 +297,7 @@ Sono i casi ❌ e 👻 che hanno un effetto sull'utente. Per ciascuno c'è una s
 5. **Voce di navigazione principale su un segnaposto**: `/toolkit` (TK-01).
 6. **Funzione senza destinatario dichiarato**: `/pipeline-builder` è aperto a ogni utente con una sessione attiva, sia nel frontend sia nel backend, ma non compare nella navigazione. Va deciso se è una funzione utente o uno strumento da riservare allo staff.
 7. **Redirect obsoleti in `next.config.js`**:
-   - `/library/games/:id/*` porta su `?tab=faq|reviews|rules|sessions|strategies|agent`, che non sono `GameTabId` validi, quindi si finisce su Info.
+   - ~~`/library/games/:id/*` porta su `?tab=faq|reviews|rules|sessions|strategies|agent`, che non sono `GameTabId` validi, quindi si finisce su Info.~~ Da #5315 la pagina del gioco non ha schede: questi indirizzi portano a `/library/:id`, e `/library/games/:id/agent` a `/library/:id/agent`.
    - `/library/propose` porta a `/discover/propose`, che non esiste.
    - `/library/proposals` porta a `/discover?tab=proposals`, ma Discover non ha schede.
    - `/badges` porta a `?tab=badges`, che non è un tab del profilo.

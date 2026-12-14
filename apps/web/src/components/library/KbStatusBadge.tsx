@@ -11,7 +11,7 @@
  * ```tsx
  * <div className="relative">
  *   <MeepleCard ... />
- *   <KbStatusBadge gameId={game.id} />
+ *   <KbStatusBadge game={game} />
  * </div>
  * ```
  */
@@ -25,12 +25,13 @@ import { usePdfProcessingStatus } from '@/hooks/queries/usePdfProcessingStatus';
 import { useTranslation } from '@/hooks/useTranslation';
 
 interface KbStatusBadgeProps {
-  /** UUID of the private game */
-  gameId: string;
+  /** The private game: its id, and its title, which the link names (#5315): every ready card of the list has one. */
+  readonly game: { readonly id: string; readonly title: string };
 }
 
-export function KbStatusBadge({ gameId }: KbStatusBadgeProps) {
+export function KbStatusBadge({ game }: KbStatusBadgeProps) {
   const { t } = useTranslation();
+  const gameId = game.id;
   const { data } = usePdfProcessingStatus(gameId);
 
   if (!data) return null;
@@ -69,13 +70,15 @@ export function KbStatusBadge({ gameId }: KbStatusBadgeProps) {
       >
         <CheckCircle2 className="h-3 w-3 flex-shrink-0" />
         <span className="flex-1 truncate">{t('kbStatus.indexed')}</span>
+        {/* #5315: the page of the private game, where the questions on the rules are asked. It went to
+            `/library/<id>/agent`, the chat of a catalog game, which only forwards a private id here. */}
         <Link
-          href={`/library/${gameId}/agent`}
+          href={`/library/private/${gameId}`}
           className="ml-auto underline underline-offset-2 hover:text-teal-600"
           onClick={e => e.stopPropagation()}
-          aria-label={t('kbStatus.createAgent')}
+          aria-label={t('kbStatus.openGameNamed', { name: game.title })}
         >
-          {t('kbStatus.createAgent')} →
+          {t('kbStatus.openGame')} →
         </Link>
       </div>
     );

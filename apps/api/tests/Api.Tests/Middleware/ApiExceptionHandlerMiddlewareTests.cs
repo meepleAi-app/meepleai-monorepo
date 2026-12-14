@@ -253,6 +253,36 @@ public class ApiExceptionHandlerMiddlewareTests
         errorResponse.RootElement.GetProperty("error").GetString().Should().Be("domain_error");
     }
 
+    /// <summary>
+    /// #5315: la quota esaurita ha un codice suo, così il foglio «Chi gioca?» la riconosce da un dato del contratto e
+    /// non dal testo del messaggio. Lo stato resta 400, come per ogni <c>DomainException</c>.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_QuotaExceededException_Returns400WithTheQuotaCode()
+    {
+        var exception = new QuotaExceededException(
+            "SessionQuota",
+            "Session limit reached (3 active sessions for free tier).");
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("Session limit reached (3 active sessions for free tier).");
+    }
+
     [Fact]
     public async Task InvokeAsync_DomainException_PropagatesMessage()
     {

@@ -49,6 +49,7 @@ vi.mock('@/lib/game-nights/hooks/useGameNightConflictCheck', () => ({
 vi.mock('../_lib/useGameNightCandidates', () => ({
   useGameNightCandidates: () => ({ games: [] }),
 }));
+vi.mock('../_lib/usePreselectedGame', () => ({ usePreselectedGame: () => null }));
 vi.mock('@/components/layout/PageContainer', () => ({
   HubPageContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));

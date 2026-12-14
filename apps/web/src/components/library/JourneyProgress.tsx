@@ -178,7 +178,9 @@ export function JourneyProgress({ gameId, className }: JourneyProgressProps) {
         id: 'chat',
         label: 'Chat',
         status: step4Status,
-        href: gameId ? `/library/${gameId}?tab=aiChat` : undefined,
+        // #5315: the page of the private game, where the questions on the rules are asked. `/library/<id>?tab=aiChat`
+        // was the chat tab of a page that no longer has tabs, and only forwards a private id here.
+        href: gameId ? `/library/private/${gameId}` : undefined,
       },
     ];
   }, [privateGamesData, gameId, pdfStatus, pdfLoading, pdfError, chatData]);

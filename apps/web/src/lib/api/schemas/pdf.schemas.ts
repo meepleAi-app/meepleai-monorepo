@@ -57,6 +57,12 @@ export const PdfDocumentDtoSchema = z.object({
   hasAcceptedDisclaimer: z.boolean().default(false),
   // Issue #5447: user-editable version label
   versionLabel: z.string().nullable().default(null),
+  // #5315 (decisioni del 2026-12-13): whether the answers of whoever asked read this PDF now (`Read`), will read it once
+  // it has a searchable index (`NotYet`: on its way, or after a retry, a reindex or a new upload), or never as things
+  // stand (`Never`: not theirs to read, taken out of the answers, or a game they may not ask about) — the names of the
+  // backend's `PdfViewerAnswers`. Only `GET /api/v1/games/{id}/pdfs` sends it; the other routes that return a PDF leave
+  // it out: absent means not known.
+  viewerAnswers: z.enum(['Read', 'NotYet', 'Never']).optional(),
 });
 
 export type PdfDocumentDto = z.infer<typeof PdfDocumentDtoSchema>;

@@ -3,10 +3,12 @@
  * Issue #3082 - P2 Medium
  *
  * Tests multi-language session functionality:
- * - Language selection for sessions
  * - Language-specific responses
  * - Language persistence
  * - Language switching
+ *
+ * The «Language Selection» tests went with #5315: they looked for a language selector on `/sessions/new`, which never had
+ * one and is now a redirect to the game page.
  */
 
 import { test, expect } from '../fixtures';
@@ -132,55 +134,6 @@ async function setupMultiLanguageMocks(page: Page) {
 }
 
 test.describe('SESS-09: Multi-language Sessions', () => {
-  test.describe('Language Selection', () => {
-    test('should display language selector', async ({ page }) => {
-      await setupMultiLanguageMocks(page);
-
-      await page.goto('/sessions/new');
-      await page.waitForLoadState('networkidle');
-
-      // Should show language selector
-      await expect(
-        page
-          .getByRole('combobox', { name: /language/i })
-          .or(page.locator('[data-testid="language-selector"]'))
-      ).toBeVisible({ timeout: 5000 });
-    });
-
-    test('should show all supported languages', async ({ page }) => {
-      await setupMultiLanguageMocks(page);
-
-      await page.goto('/sessions/new');
-      await page.waitForLoadState('networkidle');
-
-      const languageSelector = page.getByRole('combobox', { name: /language/i });
-      if (await languageSelector.isVisible()) {
-        await languageSelector.click();
-
-        // Should show all languages
-        await expect(page.getByText(/english/i)).toBeVisible();
-        await expect(page.getByText(/italian/i)).toBeVisible();
-        await expect(page.getByText(/german/i)).toBeVisible();
-      }
-    });
-
-    test('should select language for session', async ({ page }) => {
-      const mocks = await setupMultiLanguageMocks(page);
-
-      await page.goto('/sessions/new');
-      await page.waitForLoadState('networkidle');
-
-      const languageSelector = page.getByRole('combobox', { name: /language/i });
-      if (await languageSelector.isVisible()) {
-        await languageSelector.click();
-        await page.getByText(/italian/i).click();
-
-        // Language should be selected
-        await expect(page.locator('body')).toBeVisible();
-      }
-    });
-  });
-
   test.describe('Language-Specific Responses', () => {
     test('should respond in selected language', async ({ page }) => {
       await setupMultiLanguageMocks(page);

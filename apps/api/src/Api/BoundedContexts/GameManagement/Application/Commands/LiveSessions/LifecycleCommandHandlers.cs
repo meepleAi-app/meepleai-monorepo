@@ -16,6 +16,8 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 /// Issue #4749: CQRS commands for live sessions.
 /// Issue #2587 Slice 1 T2: On GameId-backed sessions, enforces quota and creates a correlated
 /// GameSession aggregate so the session appears in history and consumes the user's quota slot.
+/// #5315: lo stesso per le partite su un gioco privato (<c>PrivateGameId</c>), che contano nella quota e
+/// nello storico come le altre. Solo la partita a nome libero, senza nessun gioco, ne resta fuori.
 /// </summary>
 internal class StartLiveSessionCommandHandler : ICommandHandler<StartLiveSessionCommand>
 {
@@ -58,7 +60,10 @@ internal class StartLiveSessionCommandHandler : ICommandHandler<StartLiveSession
 
         // Issue #2587 Slice 1: Create correlated GameSession on first start of a GameId-backed session.
         // Idempotent: CorrelatedGameSessionId != null means correlation already done (re-start guard).
-        if (session.GameId.HasValue && session.CorrelatedGameSessionId == null)
+        // #5315: anche su un gioco privato, deciso dall'utente: quota del piano e storico come le altre.
+        // La partita a nome libero (nessuno dei due) resta com'era: niente quota, niente GameSession.
+        var isBackedByAGame = session.GameId.HasValue || session.PrivateGameId.HasValue;
+        if (isBackedByAGame && session.CorrelatedGameSessionId == null)
         {
             var quotaResult = await _quotaService
                 .CheckQuotaAsync(command.UserId, command.UserTier, command.UserRole, cancellationToken)
@@ -77,11 +82,15 @@ internal class StartLiveSessionCommandHandler : ICommandHandler<StartLiveSession
             if (players.Count == 0)
                 throw new ValidationException("Cannot start a session with no active players.");
 
+            // #5315: il GameSession porta il gioco della partita sulla sua colonna: il catalogo in GameId, il
+            // privato in PrivateGameId (mai in GameId, che punta a shared_games). La partita ne ha al più uno, il
+            // costruttore ne vuole esattamente uno.
             var gameSession = new GameSession(
                 id: Guid.NewGuid(),
-                gameId: session.GameId.Value,
+                gameId: session.GameId,
                 players: players,
-                createdByUserId: session.CreatedByUserId);
+                createdByUserId: session.CreatedByUserId,
+                privateGameId: session.PrivateGameId);
 
             // #3662: il GameSession correlato deve rispecchiare lo stato della live session che
             // si sta avviando. Senza questo restava in `Setup` per sempre -- nessun percorso lo
@@ -197,6 +206,7 @@ internal class ResumeLiveSessionCommandHandler : ICommandHandler<ResumeLiveSessi
 /// Issue #2587 Slice 1 T3: Also completes the correlated GameSession (if any) so it stops
 /// counting against the user's active quota. Guard against double-complete when the
 /// GameSession is already in a terminal state (Completed/Abandoned).
+/// #5315: vale anche per le partite su un gioco privato, che l'avvio correla come quelle del catalogo.
 /// </summary>
 internal class CompleteLiveSessionCommandHandler : ICommandHandler<CompleteLiveSessionCommand>
 {
@@ -235,6 +245,8 @@ internal class CompleteLiveSessionCommandHandler : ICommandHandler<CompleteLiveS
         // The real session lifecycle side-effects are owned by LiveGameSession and its own
         // domain events; firing them here would generate wrong audit entries and unintentionally
         // credit SharedGameCatalog contributors (SessionCompletedForContributorsHandler).
+        // #5315: il ramo non guarda quale gioco abbia la partita, quindi chiude allo stesso modo il correlato di
+        // una partita privata, che resta legato al suo PrivateGameId.
         if (session.CorrelatedGameSessionId.HasValue)
         {
             var gameSession = await _gameSessionRepository
@@ -256,6 +268,8 @@ internal class CompleteLiveSessionCommandHandler : ICommandHandler<CompleteLiveS
             // Create the correlated GameSession already in Completed state so it appears in
             // the user's session history. No quota check: completing ≠ starting, a Completed
             // GameSession does not consume an active quota slot.
+            // #5315: solo per il catalogo. Le partite sui giochi privati non esistevano prima di #5315, e
+            // l'avvio le correla sempre: non c'è un arretrato da ricostruire.
             var players = session.Players
                 .Where(p => p.IsActive)
                 .Select((p, i) => new SessionPlayer(p.DisplayName, i + 1))
@@ -278,6 +292,7 @@ internal class CompleteLiveSessionCommandHandler : ICommandHandler<CompleteLiveS
             }
         }
         // else: free-form session (GameId == null, no GameId-backed history) → no GameSession created.
+        // #5315: una partita privata qui non arriva, l'avvio la correla sempre.
 
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }

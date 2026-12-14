@@ -36,7 +36,8 @@ export interface HistoryFilterState {
 /** View-model row consumed by the history table — one per `GameSessionDto`. */
 export interface HistoryRow {
   id: string;
-  gameId: string;
+  /** Null for a session on a private game (#5315): it has no catalog id. */
+  gameId: string | null;
   gameName: string;
   startedAt: string;
   durationMinutes: number;
@@ -121,7 +122,7 @@ export function toHistoryRow(
   return {
     id: dto.id,
     gameId: dto.gameId,
-    gameName: gameNameMap.get(dto.gameId) ?? unknownLabel,
+    gameName: (dto.gameId != null ? gameNameMap.get(dto.gameId) : undefined) ?? unknownLabel,
     startedAt: dto.startedAt,
     durationMinutes: dto.durationMinutes,
     playerNames,
@@ -183,7 +184,7 @@ export function filterRows(rows: HistoryRow[], f: HistoryFilterState, now: Date)
       if (!haystack.includes(search)) return false;
     }
 
-    if (gameIdSet.size > 0 && !gameIdSet.has(row.gameId)) return false;
+    if (gameIdSet.size > 0 && (row.gameId == null || !gameIdSet.has(row.gameId))) return false;
 
     if (winnerSet.size > 0) {
       const matchesNoWinner = row.winnerName == null && winnerSet.has(NO_WINNER_FILTER_VALUE);

@@ -150,6 +150,24 @@ public class MoveValidationDomainServiceTests
     }
 
     [Fact]
+    [Trait("Issue", "5315")]
+    public async Task ValidateMoveAsync_OnPrivateGameSession_ReturnsUncertain()
+    {
+        // #5315: a session on a private game has no GameId, and RuleSpecs exist only for catalog games.
+        using var context = CreateFreshDbContext();
+        var service = CreateService(context);
+        var session = new GameSession(
+            Guid.NewGuid(), gameId: null, [new SessionPlayer("Alice", 1, "Red")], privateGameId: Guid.NewGuid());
+        session.Start();
+
+        var result = await service.ValidateMoveAsync(session, new Move("Alice", "roll dice"));
+
+        result.IsValid.Should().BeFalse();
+        result.Errors[0].Should().Contain("No rule specification available");
+        result.ConfidenceScore.Should().Be(0.0);
+    }
+
+    [Fact]
     public async Task ValidateMoveAsync_WithRuleSpec_FindsApplicableRules()
     {
         // Arrange - fresh context per test

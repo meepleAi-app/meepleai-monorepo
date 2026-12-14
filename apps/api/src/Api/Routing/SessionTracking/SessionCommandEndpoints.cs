@@ -97,7 +97,10 @@ internal static class SessionCommandEndpoints
         .WithSummary("Create a new collaborative game session")
         .Produces(201)
         .Produces(400)
-        .Produces(401);
+        .Produces(401)
+        .Produces(403)  // #5315: gameNightEventId of a night the caller does not sit at (organizer, RSVP member, accepted email guest)
+        .Produces(404)  // gameNightEventId of a night that does not exist
+        .Produces(409); // a night that takes no more games (not Published/InProgress, or 5 open sessions), or a concurrent attach
     }
 
     /// <summary>

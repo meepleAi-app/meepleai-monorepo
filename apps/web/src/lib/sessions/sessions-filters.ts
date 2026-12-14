@@ -83,6 +83,12 @@ export interface SessionListItem {
 }
 
 /**
+ * Name of a session played on a private game (#5315): the backend sends `gameId: null`, and the
+ * private game has no entry in the catalog map.
+ */
+const PRIVATE_GAME_NAME = 'Gioco privato';
+
+/**
  * Transforms GameSessionDto[] from useActiveSessions to SessionListItem[].
  *
  * SCHEMA REALITY V1 CARRYOVER (Wave D.1):
@@ -103,7 +109,7 @@ export function transformSessionsToItems(
   sessions: ReadonlyArray<{
     id: string;
     liveSessionId?: string | null;
-    gameId: string;
+    gameId: string | null;
     status: string;
     startedAt: string;
     completedAt: string | null;
@@ -116,7 +122,9 @@ export function transformSessionsToItems(
   gameNameMap: Record<string, string> = {}
 ): ReadonlyArray<SessionListItem> {
   return sessions.map(dto => {
-    const gameName = gameNameMap[dto.gameId] ?? dto.gameId;
+    // #5315: gameId è null per una partita su un gioco privato, che il catalogo non conosce.
+    const gameName =
+      dto.gameId == null ? PRIVATE_GAME_NAME : (gameNameMap[dto.gameId] ?? dto.gameId);
     const status = mapStatus(dto.status);
     const outcome = deriveOutcome(dto);
     // SCHEMA REALITY V1 CARRYOVER: SessionPlayerDto has no score/winner fields.

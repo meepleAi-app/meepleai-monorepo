@@ -9,6 +9,7 @@ using Api.BoundedContexts.SessionTracking.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.Validation;
+using Api.SharedKernel.Infrastructure.Persistence;
 using Api.SharedKernel.Services;
 
 using MediatR;
@@ -266,19 +267,19 @@ public sealed class GetShareableSessionQueryHandler : IRequestHandler<GetShareab
 
         var winnerId = participantScores.FirstOrDefault()?.Participant.Id;
 
-        // #5323: this route is anonymous. A seat name is a snapshot written through ForOthers, so it can still be the
-        // part of the address before the «@» that an accepted invitation stores as the name, and a typed one can be
-        // the address itself: judge it with ForPublic against the linked user's address. A guest has none and is
-        // judged by shape. A linked seat always has a users row (the foreign key is Restrict); one without would have
-        // nothing to compare with and stays neutral. Nobody leaves the list: ranks and scores stay true.
-        var linkedEmails = await ReadLinkedEmailsAsync(session.Participants, cancellationToken).ConfigureAwait(false);
+        // #5323, #5338: this route is anonymous. A participant linked to an account is named by the account's profile,
+        // not by the name on the seat: whoever seated them — a host adding a player at the live table, whom this
+        // session follows — linked any account and wrote any name, and judged against the account's address that name
+        // made this page an oracle on the part before the «@». A guest keeps its own name, judged by shape. A linked
+        // seat always has a users row (the foreign key is Restrict); one without has nothing to be named with and stays
+        // neutral. Nobody leaves the list: ranks and scores stay true.
+        var accounts = await LinkedAccounts
+            .ReadAsync(_db, session.Participants.Select(p => p.UserId), cancellationToken)
+            .ConfigureAwait(false);
 
         var participants = participantScores.Select((ps, index) => new ShareableParticipantDto(
-            DisplayName: ps.Participant.UserId is not { } userId
-                ? PlayerDisplayNames.ForPublic(ps.Participant.DisplayName, email: null, PlayerDisplayNames.Player)
-                : linkedEmails.TryGetValue(userId, out var email)
-                    ? PlayerDisplayNames.ForPublic(ps.Participant.DisplayName, email, PlayerDisplayNames.Player)
-                    : PlayerDisplayNames.Player,
+            DisplayName: PlayerDisplayNames.ForPublicSeat(
+                ps.Participant.DisplayName, ps.Participant.UserId, accounts, PlayerDisplayNames.Player),
             FinalRank: ps.Participant.FinalRank ?? (index + 1),
             TotalScore: ps.TotalScore,
             IsWinner: ps.Participant.Id == winnerId && ps.TotalScore > 0
@@ -312,26 +313,6 @@ public sealed class GetShareableSessionQueryHandler : IRequestHandler<GetShareab
             Stats: stats,
             FinalizedAt: session.FinalizedAt
         );
-    }
-
-    /// <summary>The addresses of the users the seats are linked to, by user id, in one query.</summary>
-    private async Task<Dictionary<Guid, string>> ReadLinkedEmailsAsync(
-        IReadOnlyCollection<Participant> seats, CancellationToken cancellationToken)
-    {
-        var userIds = seats
-            .Where(p => p.UserId.HasValue)
-            .Select(p => p.UserId!.Value)
-            .Distinct()
-            .ToList();
-        if (userIds.Count == 0)
-            return new Dictionary<Guid, string>();
-
-        return await _db.Users
-            .AsNoTracking()
-            .Where(u => userIds.Contains(u.Id))
-            .Select(u => new { u.Id, u.Email })
-            .ToDictionaryAsync(u => u.Id, u => u.Email, cancellationToken)
-            .ConfigureAwait(false);
     }
 }
 

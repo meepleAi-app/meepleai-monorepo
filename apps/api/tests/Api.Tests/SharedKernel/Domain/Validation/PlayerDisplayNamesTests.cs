@@ -130,6 +130,168 @@ public sealed class PlayerDisplayNamesTests
         PlayerDisplayNames.ForPublic(name, email, Fallback).Should().Be(shown);
     }
 
+    public static TheoryData<string, string> SuffixesTheTableNeverWrites()
+    {
+        var sixty = new string('a', 60);
+        return new TheoryData<string, string>
+        {
+            // #5338: a probe that fills the seat with digits to reach the branch of the cut seat. Read as a seat suffix,
+            // it left «m», the start of «marta.rossi», and the page said «Giocatore»: one letter more per try.
+            { "m (" + new string('7', 46) + ")", "marta.rossi@example.com" },
+            { "ma (" + new string('7', 45) + ")", "marta.rossi@example.com" },
+            // RosterDisplayNames.Unique counts from « (2)», and a table seats at most a few dozen players.
+            { new string('a', 44) + " (100)", $"{sixty}@example.com" },
+            { new string('a', 46) + " (1)", $"{sixty}@example.com" },
+            { new string('a', 45) + " (02)", $"{sixty}@example.com" },
+        };
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [MemberData(nameof(SuffixesTheTableNeverWrites))]
+    public void ForPublic_ReadsACutSeatOnlyBehindASuffixTheTableWrites(string name, string email)
+    {
+        PlayerDisplayNames.ForPublic(name, email, Fallback).Should().Be(
+            name, "only « (2)» to « (99)» is a seat suffix, so the rest of the name is not the cut part before the «@»");
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [InlineData("marta.rossi (100)")]
+    [InlineData("marta.rossi (02)")]
+    [InlineData("marta.rossi (1)")]
+    public void ForPublic_StillDropsTheWholePartBeforeTheAtBehindAnyDigits(string name)
+    {
+        // The whole part before the «@» is not a probe: whoever writes it knows it already.
+        PlayerDisplayNames.ForPublic(name, "marta.rossi@example.com", Fallback).Should().Be(Fallback);
+    }
+
+    public static TheoryData<string?> SeatNamesChosenByWhoeverSeats() => new()
+    {
+        "marta.rossi",                         // the part of her address before the «@»
+        "Il Capitano",                         // any name
+        "m (" + new string('7', 46) + ")",     // a probe for the start of it
+        "Marta",                               // her own name
+        null,
+    };
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [MemberData(nameof(SeatNamesChosenByWhoeverSeats))]
+    public void ForPublicSeat_ALinkedSeatShowsTheProfile_WhateverTheSeatSays(string? seatName)
+    {
+        // #5338: whoever seats a player links any account and names the seat as they like. Judged against the account's
+        // address, the seat name made the public page an oracle on the part before the «@».
+        var fit = new PlayerDisplayNames.LinkedAccount("Marta", "marta.rossi@example.com");
+        var unfit = new PlayerDisplayNames.LinkedAccount("paolo.neri", "paolo.neri@example.com");
+        var userId = Guid.NewGuid();
+
+        PlayerDisplayNames.ForPublicSeat(seatName, userId, fit, Fallback).Should().Be("Marta");
+        PlayerDisplayNames.ForPublicSeat(seatName, userId, unfit, Fallback).Should().Be(Fallback);
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [InlineData(null)]
+    [InlineData("   ")]
+    [InlineData("marta.rossi@example.com")]
+    [InlineData("Marta (marta.rossi@example.com)")]
+    [InlineData("Marta.Rossi")]
+    public void ForPublicSeat_ALinkedSeatWithAnUnfitProfile_IsNeutral(string? profileName)
+    {
+        var account = new PlayerDisplayNames.LinkedAccount(profileName, "marta.rossi@example.com");
+
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), account, Fallback).Should().Be(Fallback);
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public void ForPublicSeat_AProfileLongerThanASeat_IsCutToTheLimitOfASeat()
+    {
+        var account = new PlayerDisplayNames.LinkedAccount(new string('M', 128), "marta.rossi@example.com");
+
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), account, Fallback)
+            .Should().Be(new string('M', PlayerNameLimit.MaxLength));
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public void ForPublicSeat_ALinkedSeatWithoutItsAccount_IsNeutral()
+    {
+        // A read racing the deletion of the user: nothing to name the seat with.
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), account: null, Fallback).Should().Be(Fallback);
+        PlayerDisplayNames.ForPublicSeat(
+                "Marta", Guid.NewGuid(), new Dictionary<Guid, PlayerDisplayNames.LinkedAccount>(), Fallback)
+            .Should().Be(Fallback);
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [InlineData("Luca", "Luca")]
+    [InlineData("luca@example.com", Fallback)]
+    [InlineData("Lia (lia.rosa@example.com)", Fallback)]
+    [InlineData(null, Fallback)]
+    public void ForPublicSeat_AGuestIsJudgedByTheShapeOfItsSeatName(string? seatName, string shown)
+    {
+        var stray = new PlayerDisplayNames.LinkedAccount("Marta", "marta.rossi@example.com");
+
+        PlayerDisplayNames.ForPublicSeat(seatName, linkedUserId: null, account: null, Fallback).Should().Be(shown);
+        PlayerDisplayNames.ForPublicSeat(seatName, linkedUserId: null, stray, Fallback)
+            .Should().Be(shown, "a guest has no account, whatever else is at hand");
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public void ForPublicSeat_FindsTheAccountByTheSeatsUserId()
+    {
+        var paolo = Guid.NewGuid();
+        var accounts = new Dictionary<Guid, PlayerDisplayNames.LinkedAccount>
+        {
+            [Guid.NewGuid()] = new("Marta", "marta.rossi@example.com"),
+            [paolo] = new("Paolo", "paolo.neri@example.com"),
+        };
+
+        PlayerDisplayNames.ForPublicSeat("paolo.neri", paolo, accounts, Fallback).Should().Be("Paolo");
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), accounts, Fallback)
+            .Should().Be(Fallback, "an account that is not the seat's does not name it");
+        PlayerDisplayNames.ForPublicSeat("Luca", null, accounts, Fallback).Should().Be("Luca");
+    }
+
+    public static TheoryData<string, string> ProfilesWhoseCutIsThePartBeforeTheAt()
+    {
+        var short49 = "m" + new string('a', 48);
+        var long60 = new string('b', 60);
+        return new TheoryData<string, string>
+        {
+            // Cut at the limit of a seat and trimmed, what is left is the part before the «@».
+            { short49 + " Junior", $"{short49}@example.com" },
+            // Cut at the limit of a seat, what is left is the part before the «@» as an accepted invitation cuts it.
+            { long60 + "x", $"{long60}@example.com" },
+        };
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [MemberData(nameof(ProfilesWhoseCutIsThePartBeforeTheAt))]
+    public void ForPublicSeat_AProfileWhoseCutIsThePartBeforeTheAt_IsNeutral(string profileName, string email)
+    {
+        // Judged before the cut, the whole name is not the part before the «@»; what the page would show is.
+        var account = new PlayerDisplayNames.LinkedAccount(profileName, email);
+
+        PlayerDisplayNames.ForPublicClamped(profileName, email, Fallback).Should().Be(Fallback);
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), account, Fallback).Should().Be(Fallback);
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public void ForPublicClamped_StillDropsAnAddressTheCutWouldSplit()
+    {
+        // Cut first, «…marta.rossi@exam» would lose the dot of its domain and pass as a name.
+        var name = new string('x', 38) + " marta.rossi@example.com";
+
+        PlayerDisplayNames.ForPublicClamped(name, email: null, Fallback).Should().Be(Fallback);
+    }
+
     [Theory]
     [InlineData("marta@example.com", Fallback)]
     [InlineData("DJ@Home.TV", Fallback)]

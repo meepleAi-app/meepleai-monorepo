@@ -43,13 +43,22 @@ internal static class GameNightSummaryWinnerResolver
     }
 
     /// <summary>
-    /// The MVP of the anonymous shared summary (#5323): a winner name with the most wins, counted on the seat names as
-    /// the participants' summary counts them (<see cref="GameNightSummaryMapper"/>), and the first of them, in the
-    /// order of the night's games, whose every winning seat has a name fit for anyone to read. Null when none does.
+    /// The MVP of the anonymous shared summary (#5323, #5338): the player with the most wins, and the first of them, in
+    /// the order of the night's games, whose name is fit for anyone to read. Null when none is. A player is the account
+    /// a winning seat is linked to, or, for a guest, the seat's name.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// Counting the shown names instead would drop the wins of a hidden winner and crown whoever comes next: with
     /// «paolo.neri» winning two games and «Anna» one, the public page would read «Anna, 1 win».
+    /// </para>
+    /// <para>
+    /// #5338: a linked seat shows the account's profile name (<see cref="GameNightSummaryPublicSeats"/>), so its wins
+    /// are counted on the account, not on the seat names the participants' summary counts
+    /// (<see cref="GameNightSummaryMapper"/>). Counted on those, one account seated under three names won «1» three
+    /// times, two accounts seated as «Luca» shared their wins under the first one's profile, and a hidden account
+    /// seated under two names stopped holding the most wins.
+    /// </para>
     /// </remarks>
     public static GameNightMvpDto? PublicMvp(
         GameNightEvent night, IReadOnlyList<GameNightSummaryPublicSeats.Seat> seats)
@@ -62,7 +71,7 @@ internal static class GameNightSummaryWinnerResolver
             .Select(s => seats.FirstOrDefault(p => p.SessionId == s.SessionId && p.Id == s.WinnerId))
             .OfType<GameNightSummaryPublicSeats.Seat>()
             .Where(p => !string.IsNullOrEmpty(p.DisplayName))
-            .GroupBy(p => p.DisplayName, StringComparer.Ordinal)
+            .GroupBy(p => (p.UserId, Guest: p.UserId is null ? p.DisplayName : null))
             .ToList();
         if (winners.Count == 0)
             return null;

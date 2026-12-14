@@ -118,6 +118,54 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
         json.RootElement.GetProperty("stats").GetProperty("totalParticipants").GetInt32().Should().Be(7);
     }
 
+    /// <summary>
+    /// #5338: a participant linked to an account carries the name whoever seated them wrote — a host adding a player
+    /// at the live table, whom the tracking session follows. Judged against the account's address, that name made the
+    /// page an oracle on the part before the «@». A linked participant shows the account's profile name instead.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task ShareableSession_names_a_linked_participant_by_the_profile_whatever_the_seat_says()
+    {
+        (string Marta, string Paolo)[] seatNames =
+        [
+            ("marta.rossi", "paolo.neri"),                                               // the part before the @
+            ("Il Capitano", "La Vedetta"),                                               // any name
+            ("m (" + new string('7', 46) + ")", "p (" + new string('7', 46) + ")"),      // a probe for its start
+        ];
+        var sessions = new List<Guid>();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var marta = AddUser(db, MartaAddress, "Marta");          // a name fit to show
+            var paolo = AddUser(db, PaoloAddress, "paolo.neri");     // the part before the @
+            var gameId = await TestSessionHelper.SeedSharedGameAsync(db, "Brass");
+            foreach (var (martaSeat, paoloSeat) in seatNames)
+            {
+                sessions.Add(AddSession(db, gameId, anna, inviteToken: null, inviteExpiresAt: null,
+                    (marta, martaSeat, 1, 30m),
+                    (paolo, paoloSeat, 2, 20m)));
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+
+        for (var i = 0; i < sessions.Count; i++)
+        {
+            var response = await _client.GetAsync($"/api/v1/game-sessions/{sessions[i]}/share", Ct);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+            using var json = JsonDocument.Parse(body);
+            json.RootElement.GetProperty("participants").EnumerateArray()
+                .Select(p => p.GetProperty("displayName").GetString())
+                .Should().Equal(
+                    new[] { "Marta", "Giocatore" },
+                    $"the seats say «{seatNames[i].Marta}» and «{seatNames[i].Paolo}», and a stranger reads the profiles");
+            body.Should().NotContain(seatNames[i].Marta).And.NotContain(seatNames[i].Paolo);
+        }
+    }
+
     [Theory]
     [InlineData(MartaAddress, MartaAddress, "Organizzatore")]
     [InlineData(LucaAddress, $"Luca ({LucaAddress})", "Organizzatore")]
@@ -142,6 +190,58 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
         using var json = JsonDocument.Parse(body);
         json.RootElement.GetProperty("ownerDisplayName").GetString().Should().Be(expected);
         json.RootElement.GetProperty("canJoin").GetBoolean().Should().BeTrue();
+    }
+
+    /// <summary>
+    /// #5338: the owner's role passes to any seat (<c>Session.AssignParticipantRole</c>), and a seat is linked to any
+    /// account by whoever writes it. Judged against that account's address, the owner's seat name made the preview an
+    /// oracle on the part before the «@». The owner's seat is named by the account's profile instead.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task InvitePreview_names_an_owner_seat_linked_to_another_account_by_its_profile_whatever_the_seat_says()
+    {
+        (string SeatName, bool OfMarta)[] owners =
+        [
+            ("marta.rossi", true), ("Il Capitano", true), ("m (" + new string('7', 46) + ")", true),
+            ("paolo.neri", false), ("Il Capitano", false),
+        ];
+        var tokens = new List<(string Token, string SeatName, string Expected)>();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var anna = AddUser(db, AnnaAddress, "Anna");                 // created the session
+            var marta = AddUser(db, MartaAddress, "Marta");              // a name fit to show
+            var paolo = AddUser(db, PaoloAddress, "paolo.neri");         // the part before the @
+            var gameId = await TestSessionHelper.SeedSharedGameAsync(db, "Azul");
+            foreach (var (seatName, ofMarta) in owners)
+            {
+                var token = Guid.NewGuid().ToString("N");
+                var host = ofMarta ? marta : paolo;
+                var sessionId = AddSession(db, gameId, anna, token, inviteExpiresAt: null,
+                    (anna, "Anna", null, null),
+                    (host, seatName, null, null));
+                // The owner's role passed from Anna's seat to the other one.
+                foreach (var seat in db.SessionTrackingSessions.Local.Single(s => s.Id == sessionId).Participants)
+                {
+                    seat.IsOwner = seat.UserId == host;
+                }
+                tokens.Add((token, seatName, ofMarta ? "Marta" : "Organizzatore"));
+            }
+            await db.SaveChangesAsync(Ct);
+        }
+
+        foreach (var (token, seatName, expected) in tokens)
+        {
+            var response = await _client.GetAsync($"/api/v1/game-sessions/invite/{token}", Ct);
+            var body = await response.Content.ReadAsStringAsync(Ct);
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+            using var json = JsonDocument.Parse(body);
+            json.RootElement.GetProperty("ownerDisplayName").GetString().Should().Be(
+                expected, $"the owner's seat says «{seatName}», and a stranger reads the profile of its account");
+            body.Should().NotContain(seatName);
+        }
     }
 
     [Fact]

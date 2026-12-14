@@ -572,13 +572,18 @@ function SectionLabel({
  * « · 10 dic»: the day that tells a person apart from a namesake, after the name; nothing for the others. The space
  * before the dot is a text node of its own, outside the span: a name computed from the content trims the text of each
  * element, and would read «Marco· 10 dic». In a flex row that space is not drawn, and the row's gap stands for it.
+ * The day is never cut across lines: in a seat it is a flex item that does not shrink (the name is cut instead), and in
+ * a chip it is inline text, where only `whitespace-nowrap` keeps «· 28 nov 2025» in one piece and the line breaks at
+ * the space before it.
  */
 function DayOf({ day }: { readonly day: string | null }): JSX.Element | null {
   if (!day) return null;
   return (
     <>
       {' '}
-      <span className="shrink-0 font-semibold text-muted-foreground">· {day}</span>
+      <span className="shrink-0 whitespace-nowrap font-semibold text-muted-foreground">
+        · {day}
+      </span>
     </>
   );
 }

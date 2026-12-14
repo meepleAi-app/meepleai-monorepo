@@ -359,6 +359,24 @@ describe('WhoPlaysSheet — compagni con lo stesso nome (#5315)', () => {
     expect(third).toHaveAccessibleName('marco · 1 dic');
   });
 
+  // jsdom draws nothing: what is asserted is the rule the browser applies. In a chip the day is inline text, and next
+  // to a long name it broke across lines («· 28 nov» on one, «2025» on the next): it stays in one piece, in a chip and
+  // in a seat, and the line breaks before it.
+  it('the day of a namesake is never cut across lines, in a chip or in a seat', async () => {
+    renderSheet();
+    await startButton();
+
+    const group = await screen.findByRole('group', { name: 'Compagni recenti' });
+    expect(within(group).getByText('· 10 dic')).toHaveClass('whitespace-nowrap');
+    fireEvent.click(within(group).getByRole('button', { name: 'Marco · 10 dic', pressed: false }));
+    fireEvent.click(within(group).getByRole('button', { name: 'marco · 1 dic', pressed: false }));
+
+    const days = screen.getAllByText(/^· (10|1) dic$/);
+    // Two chips and two seats.
+    expect(days).toHaveLength(4);
+    for (const day of days) expect(day).toHaveClass('whitespace-nowrap');
+  });
+
   it('a companion with a name of their own has no day, even sitting', async () => {
     (await mocks()).getRecentCompanions.mockResolvedValue([MARCO_A, GIULIA_ON]);
     renderSheet();

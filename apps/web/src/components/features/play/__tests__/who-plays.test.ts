@@ -162,6 +162,22 @@ describe('addGuest', () => {
     expect(result.players).toBe(seats);
   });
 
+  // The server compares names after Trim().ToLowerInvariant(), with no Unicode form: a guest «José» typed in two
+  // characters (NFD) next to an account «José» in one (NFC) sat, and the live table showed two «José» with no « (2)».
+  it('refuses a name already at the table in another Unicode form (NFC and NFD), and the host’s too', () => {
+    const withAccount = toggleCompanion(table(), { ...MARCO, displayName: 'Jos\u00e9' }).players;
+    expect(addGuest(withAccount, 'Jose\u0301').error).toBe('duplicate');
+
+    const withGuest = seatGuest(table(), 'Jose\u0301');
+    expect(addGuest(withGuest, 'jos\u00e9').error).toBe('duplicate');
+    expect(toggleCompanion(withGuest, { userId: null, displayName: 'Jos\u00e9' }).error).toBe(
+      'duplicate'
+    );
+
+    const hostJose = [hostSeat({ ...ME, displayName: 'Jos\u00e9' })];
+    expect(addGuest(hostJose, 'Jose\u0301').error).toBe('host-name');
+  });
+
   it(`seats ${MAX_PLAYERS} players, host included, and refuses one more`, () => {
     let seats: readonly SeatedPlayer[] = table();
     for (let i = 2; i <= MAX_PLAYERS; i++) seats = seatGuest(seats, `Ospite ${i}`);
@@ -175,6 +191,9 @@ describe('addGuest', () => {
 });
 
 /**
+ * Le due forme Unicode di «José» (un carattere, NFC, o due, NFD) sono scritte come escape: un editor che normalizza il
+ * sorgente le renderebbe uguali, e i test che le confrontano passerebbero senza provare più niente.
+ *
  * Il nome del profilo non è unico: due compagni possono chiamarsi entrambi «Marco». Chi condivide un nome con un altro
  * dell'elenco porta il giorno dell'ultima partita insieme (decisione 6 del piano). Gli istanti sono a mezzogiorno UTC:
  * il giorno è lo stesso in ogni fuso da UTC−11 a UTC+11.
@@ -205,7 +224,7 @@ describe('distinctLabels', () => {
     ['case', 'Marco', 'MARCO'],
     ['spaces around', 'Marco', '  Marco '],
     ['spaces inside', 'Gian Luca', 'Gian   Luca'],
-    ['the Unicode form (NFC and NFD)', 'José', 'José'],
+    ['the Unicode form (NFC and NFD)', 'Jos\u00e9', 'Jose\u0301'],
   ])('the same name up to %s is the same name', (_label, first, second) => {
     const labels = distinctLabels(
       [person(first, '2026-12-10T12:00:00Z'), person(second, '2026-12-01T12:00:00Z')],
@@ -241,9 +260,12 @@ describe('distinctLabels', () => {
   });
 
   it('someone without a day (a guest typed by hand) keeps only the name', () => {
-    const labels = distinctLabels([person('José'), person('José', '2026-12-10T12:00:00Z')], NOW);
+    const labels = distinctLabels(
+      [person('Jos\u00e9'), person('Jose\u0301', '2026-12-10T12:00:00Z')],
+      NOW
+    );
 
-    expect(labels.map(labelText)).toEqual(['José', 'José · 10 dic']);
+    expect(labels.map(labelText)).toEqual(['Jos\u00e9', 'Jose\u0301 · 10 dic']);
   });
 
   it('a different name is not a namesake: Marco and Marta', () => {

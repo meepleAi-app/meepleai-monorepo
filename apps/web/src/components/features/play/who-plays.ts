@@ -89,7 +89,7 @@ export function cleanName(name: string): string {
   return name.trim().replace(/\s+/g, ' ');
 }
 
-/** Il nome per i confronti: due nomi uguali a meno di maiuscole e spazi sono lo stesso nome. */
+/** Il nome nella chiave di un ospite: uguale a meno di maiuscole e spazi, come il server raggruppa i nomi. */
 function normalizeName(name: string): string {
   return cleanName(name).toLocaleLowerCase('it');
 }
@@ -100,6 +100,16 @@ function userKey(userId: string): string {
 
 function guestKey(name: string): string {
   return `guest:${normalizeName(name)}`;
+}
+
+/**
+ * Il nome per dire se due persone si chiamano allo stesso modo agli occhi di chi legge: senza spazi attorno, con quelli
+ * interni ridotti a uno, nella stessa forma Unicode («é» scritto in un carattere o in due) e senza maiuscole. Lo usano il
+ * rifiuto di un nome ripetuto (`seatError`) e il giorno che distingue due persone con lo stesso nome (`distinctLabels`).
+ * Non è la chiave di un ospite (`guestKey`), che resta quella con cui il server li raggruppa.
+ */
+function sameNameKey(name: string): string {
+  return cleanName(name).normalize('NFC').toLocaleLowerCase('it');
 }
 
 /** La chiave con cui un compagno recente siede al tavolo: un tocco la cerca per sapere se toglierlo o farlo sedere. */
@@ -132,9 +142,11 @@ function seatError(
   const name = cleanName(displayName);
   if (name.length === 0) return 'empty';
   if (name.length > PLAYER_NAME_MAX_LENGTH) return 'too-long';
-  const normalized = normalizeName(name);
+  // Il nome come lo vede chi legge (`sameNameKey`): il server confronta senza forma Unicode, e un ospite «José» scritto
+  // in due caratteri accanto a un account «José» in uno si sarebbe seduto, con due «José» al tavolo e nessun « (2)».
+  const key = sameNameKey(name);
   const namesake = players.find(
-    p => normalizeName(p.displayName) === normalized && !(withAccount && p.userId)
+    p => sameNameKey(p.displayName) === key && !(withAccount && p.userId)
   );
   if (!namesake) return null;
   return namesake.role === 'host' ? 'host-name' : 'duplicate';
@@ -172,15 +184,6 @@ export function toggleCompanion(
     ? { key, displayName, userId: companion.userId, role: 'companion', ...lastPlayed }
     : { key, displayName, role: 'guest', ...lastPlayed };
   return { players: [...players, seat], error: null };
-}
-
-/**
- * Il nome per dire se due persone si chiamano allo stesso modo agli occhi di chi legge: senza spazi attorno, con quelli
- * interni ridotti a uno, nella stessa forma Unicode («é» scritto in un carattere o in due) e senza maiuscole. Non è la
- * chiave di un ospite (`guestKey`), che resta quella con cui il server li raggruppa.
- */
-function sameNameKey(name: string): string {
-  return cleanName(name).normalize('NFC').toLocaleLowerCase('it');
 }
 
 /**

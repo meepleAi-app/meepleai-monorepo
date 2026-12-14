@@ -33,7 +33,24 @@ public sealed class ContinuationJoinerTests
         end.Replace.Should().BeNull("the end of the stream decides nothing new");
         screen.Contains(end.Text.Trim(), StringComparison.Ordinal)
             .Should().BeTrue($"what was held until the end ({end.Text}) repeats text already on screen");
-        return Apply(screen, end);
+        var result = Apply(screen, end);
+
+        // #5367: il server salva ciò che il client ha a schermo, quindi il testo intero è lo stesso per costruzione.
+        joiner.Whole.Should().Be(result);
+        return result;
+    }
+
+    /// <summary>Il testo intero che il joiner dichiara dopo aver ricevuto il seguito, senza passare dallo schermo.</summary>
+    private static string WholeAfter(string partial, IEnumerable<string> chunks)
+    {
+        var joiner = new ContinuationJoiner(partial);
+        foreach (var chunk in chunks)
+        {
+            joiner.Push(chunk);
+        }
+
+        joiner.Complete();
+        return joiner.Whole;
     }
 
     private static string Apply(string screen, JoinStep step)
@@ -299,6 +316,32 @@ public sealed class ContinuationJoinerTests
     public void AContinuationThatOnlyRepeatsTheStartOfTheLine_AddsNothing()
     {
         BothWays("Punteggio finale:\n- **10 punti", "- **10", "Punteggio finale:\n- **10 punti");
+    }
+
+    // ─── Il testo intero: ciò che il server salva e il client ha a schermo (#5367) ─────────
+
+    [Fact]
+    public void Whole_AfterARewrite_ReplacesTheUnfinishedLine()
+    {
+        const string partial = "Punteggio finale:\n- **10 punti";
+        const string expected = "Punteggio finale:\n- **10 punti** a chi ha più navi.";
+
+        foreach (var chunks in AsChunks("- **10 punti** a chi ha più navi."))
+        {
+            WholeAfter(partial, chunks).Should().Be(expected, $"in {chunks.Length} chunk(s)");
+        }
+    }
+
+    [Fact]
+    public void Whole_WithoutARewrite_AppendsAfterThePartial()
+    {
+        const string partial = "First you";
+        const string expected = "First you shuffle the deck.";
+
+        foreach (var chunks in AsChunks(" shuffle the deck."))
+        {
+            WholeAfter(partial, chunks).Should().Be(expected, $"in {chunks.Length} chunk(s)");
+        }
     }
 
     [Fact]

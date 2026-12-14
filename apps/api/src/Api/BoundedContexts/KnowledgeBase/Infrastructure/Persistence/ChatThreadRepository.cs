@@ -28,6 +28,11 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
+    // #5367 (D9): la chiave di un messaggio cancellato come la scrive MapToPersistence, con le opzioni
+    // predefinite: senza spazi, e sempre presente da quando il DTO di persistenza la porta.
+    private const string DeletedKeyMarker = "\"IsDeleted\"";
+    private const string NotDeletedMessageMarker = "\"IsDeleted\":false";
+
     public async Task<ChatThread?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var threadEntity = await DbContext.ChatThreads
@@ -175,6 +180,46 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
         return (items, totalCount);
     }
 
+    public async Task<(IReadOnlyList<ConversationRow> Rows, int TotalCount)> FindConversationsAsync(
+        Guid userId,
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        // I tre filtri, nell'ordine:
+        // - il thread dell'assistente in partita vive nella pagina della sessione (#4276), e uno vuoto, lasciato da
+        //   un primo invio finito in errore, in quota o con «Ferma», non ha niente da riaprire (D4);
+        // - almeno un messaggio non cancellato, letto dal testo come lo scrive MapToPersistence. Un messaggio
+        //   salvato prima che il DTO avesse la chiave non è cancellato;
+        // - il gioco c'è ancora. Un gioco privato si cancella in modo logico (la cascata del thread scatta solo su
+        //   una cancellazione fisica), e il filtro di query di PrivateGames lo esclude.
+        // Stanno tutti prima del conteggio, così il totale conta le righe che l'elenco mostra.
+        var query = DbContext.ChatThreads
+            .AsNoTracking()
+            .Where(t => t.UserId == userId && t.LiveSessionId == null && t.MessagesJson != "[]")
+            .Where(t => t.MessagesJson.Contains(NotDeletedMessageMarker) || !t.MessagesJson.Contains(DeletedKeyMarker))
+            .Where(t =>
+                (t.GameId != null && DbContext.SharedGames.Any(g => g.Id == t.GameId && !g.IsDeleted))
+                || (t.PrivateGameId != null && DbContext.PrivateGames.Any(p => p.Id == t.PrivateGameId)));
+
+        var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);
+
+        var skip = (int)Math.Clamp((long)(page - 1) * pageSize, 0, int.MaxValue);
+        var threads = await query
+            .OrderByDescending(t => t.LastMessageAt)
+            .ThenBy(t => t.Id)
+            .Skip(skip)
+            .Take(pageSize)
+            .Select(t => new { t.Id, t.Title, t.LastMessageAt, t.GameId, t.PrivateGameId, t.MessagesJson })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        var rows = threads
+            .Select(t => new ConversationRow(
+                t.Id, t.Title, t.LastMessageAt, t.GameId, t.PrivateGameId, FirstQuestionOf(t.MessagesJson)))
+            .ToList();
+        return (rows, totalCount);
+    }
+
     /// <summary>
     /// Admin-only: gets all chat threads across users with optional filtering and pagination.
     /// Issue #4917: Admin chat history real data.
@@ -293,6 +338,27 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
         catch (JsonException)
         {
             return (0, []);
+        }
+    }
+
+    /// <summary>
+    /// #5367 (D9): la prima domanda che si vede ancora, cioè il primo messaggio dell'utente non cancellato, o
+    /// <c>null</c>. Un testo che non si legge dà <c>null</c>: la riga perde il suo titolo di ripiego, l'elenco no.
+    /// </summary>
+    internal static string? FirstQuestionOf(string messagesJson)
+    {
+        try
+        {
+            var messages = JsonSerializer.Deserialize<List<QuestionProbeDto?>>(messagesJson, s_jsonOptions);
+            return messages?
+                .FirstOrDefault(m => m is { IsDeleted: false }
+                    && string.Equals(m.Role, ChatMessage.UserRole, StringComparison.Ordinal)
+                    && !string.IsNullOrWhiteSpace(m.Content))
+                ?.Content;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
@@ -546,5 +612,8 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
 
     // #5367: il puntatore al manuale, e nient'altro. Mai un frammento del testo nel thread.
     private sealed record PersistenceReferenceDto(Guid PdfId, int? Page);
+
+    // #5367 (D9): di un messaggio, solo ciò che serve a trovare la prima domanda.
+    private sealed record QuestionProbeDto(string? Role, string? Content, bool IsDeleted);
 
 }

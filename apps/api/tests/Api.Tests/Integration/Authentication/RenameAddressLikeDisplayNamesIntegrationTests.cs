@@ -166,6 +166,21 @@ public sealed class RenameAddressLikeDisplayNamesIntegrationTests : IAsyncLifeti
         (await ReadNameAsync(userId)).Should().Be(name);
     }
 
+    [Fact]
+    public async Task EveryRenamedRow_GetsANameOfItsOwn_AndASecondRunChangesNothing()
+    {
+        // The generated name is made per row (gen_random_uuid), not once for the whole update.
+        var first = await InsertUserAsync("first-5333@example.com", "first@example.com");
+        var second = await InsertUserAsync("second-5333@example.com", "second@example.com");
+
+        await RenameAsync();
+        var afterFirstRun = (await ReadNameAsync(first), await ReadNameAsync(second));
+        await RenameAsync();
+
+        afterFirstRun.Item1.Should().NotBe(afterFirstRun.Item2);
+        (await ReadNameAsync(first), await ReadNameAsync(second)).Should().Be(afterFirstRun);
+    }
+
     /// <summary>The name <c>AcceptInvitationCommandHandler</c> saved before #5333, from the invited address.</summary>
     private static string NameTheInvitationSaved(string invitedEmail)
     {

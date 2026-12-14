@@ -37,6 +37,11 @@ public sealed class LiveSessionParticipationTests
         // Il foglio «Chi gioca?» fa sedere un compagno col nome che riceve, e oltre i 50 caratteri lo rifiuta.
         LiveSessionParticipation.SeatName("marta.rossi", "marta.rossi@test.local", new string('L', 80))
             .Should().Be(new string('L', 50));
+
+        // Anche quando è il taglio del profilo a essere la parte prima della «@»: l'etichetta arriva dal secondo giudizio.
+        var local = "m" + new string('a', 48);
+        LiveSessionParticipation.SeatName(local + " Junior", $"{local}@test.local", new string('L', 80))
+            .Should().Be(new string('L', 50));
     }
 
     [Fact]

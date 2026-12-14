@@ -2,7 +2,7 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.DTOs;
 
 /// <summary>
 /// #5315 (decisione dell'utente del 2026-12-13, «tre valori»): whether the answers of whoever asked for a game's PDFs
-/// read one of them — now, once its processing gets there, or never as things stand. Serialized as its name, like every
+/// read one of them — now, once it has a searchable index, or never as things stand. Serialized as its name, like every
 /// enum of the API (the global <c>JsonStringEnumConverter</c>).
 /// </summary>
 internal enum PdfViewerAnswers
@@ -14,9 +14,10 @@ internal enum PdfViewerAnswers
     Read,
 
     /// <summary>
-    /// The answers will read it once its processing or indexing gets there, with nobody doing anything else: everything
-    /// but a searchable index is in place (processing, failed, <c>Ready</c> with no index or an empty one, an index being
-    /// written).
+    /// Everything but a searchable index is in place: the answers read it once it has one (processing, failed,
+    /// <c>Ready</c> with no index or an empty one, an index being written). Not every case gets there on its own: a PDF
+    /// being processed or indexed does, but a failed one waits for a retry, and a <c>Ready</c> one with no index or an
+    /// empty one waits for a reindex or a new upload — nothing reprocesses them by itself (revisione di F6).
     /// </summary>
     NotYet,
 

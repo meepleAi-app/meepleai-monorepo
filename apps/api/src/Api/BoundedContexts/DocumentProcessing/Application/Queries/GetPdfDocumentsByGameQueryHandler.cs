@@ -72,8 +72,8 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
     }
 
     /// <summary>
-    /// The listed PDFs, each saying whether the requester's answers read it now, will read it once its processing gets
-    /// there, or never as things stand (<see cref="PdfViewerAnswers"/>; #5315, decided by the user on 2026-12-13: «tre
+    /// The listed PDFs, each saying whether the requester's answers read it now, will read it once it has a searchable
+    /// index, or never as things stand (<see cref="PdfViewerAnswers"/>; #5315, decided by the user on 2026-12-13: «tre
     /// valori»). The list is wider than the answers: it is what the requester may download, everything for an admin. The
     /// game page labelled a PDF «pronto» by its processing state, so a declared owner saw «pronto» on another user's
     /// private PDF while the band of the same page, which follows the answers, said the rules were missing; and with a
@@ -90,17 +90,22 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
     /// that is <c>KbIndex</c>: completed, at least one chunk), whatever its processing state — a queued or failed reindex
     /// leaves the old index. <c>NotYet</c>: none of those, and no searchable index yet — processing, failed, <c>Ready</c>
     /// with no index or an empty one (the demo seed, a share-request copy waiting for its job), an index being written.
+    /// Not every one gets there on its own (revisione di F6): a failed PDF waits for a retry, and an index that is empty
+    /// or was never built, with no job coming, for a reindex or a new upload.
     /// </para>
     /// <para>
     /// It is what <c>AnswerPipeline</c> checks before a question (<c>RagAccessGuard</c>, then <c>ReadinessOfAsync</c>) and
     /// what the band counts (<c>GetKnowledgeBaseStatusQueryHandler.IndexedDocumentCount</c>, the <c>Read</c> ones; for a
-    /// requester who may not ask, the band is the «locked» 404). The game is the one of the list, which is the answers'
-    /// own: a catalog game's PDFs by <c>SharedGameId</c>, a private game's by <c>PrivateGameId</c>. The band, on a catalog
-    /// game, also leaves out a legacy PDF that names a private game as well (#5280); the keyword arm of the answers reads
-    /// it on either game, and the field follows the answers.
+    /// requester who may not ask, the band is in its <c>locked</c> state, the 404 of the status). The game is the one of
+    /// the list, which is the answers' own: a catalog game's PDFs by <c>SharedGameId</c>, a private game's by
+    /// <c>PrivateGameId</c>. The band, on a catalog game, also leaves out a legacy PDF that names a private game as well
+    /// (#5280); the keyword arm of the answers reads it on either game, and the field follows the answers.
     /// </para>
     /// <para>
-    /// One query for the indexes of the whole list, and one access check for the game, not one per PDF.
+    /// One call to the access check for the game, and one query for the indexes of the whole list, skipped when the access
+    /// is denied: none per PDF. The access check runs queries of its own (<c>RagAccessService</c>, up to the rule that
+    /// lets the requester in), and its ownership rule reads again the declaration that <c>HasDeclaredOwnershipAsync</c>
+    /// may have just read: a fixed cost per request, left as is.
     /// </para>
     /// <para>
     /// With nobody asking (the admin sandbox) there are no answers to describe: the field is null, and the JSON leaves it

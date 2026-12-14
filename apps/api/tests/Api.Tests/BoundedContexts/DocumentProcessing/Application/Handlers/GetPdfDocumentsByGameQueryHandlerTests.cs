@@ -485,7 +485,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_ARequesterWhoMayNotAskAboutTheGame_GetsNeverForEveryPdf_AskedForTheirRole()
+    public async Task Handle_ARequesterWhoMayNotAskAboutTheGame_GetsNeverForEveryPdf_AskedForTheirRole_WithoutReadingIndexes()
     {
         var gameId = Guid.NewGuid();
         var me = Guid.NewGuid();
@@ -501,6 +501,9 @@ public class GetPdfDocumentsByGameQueryHandlerTests
 
         AnswersOf(result, indexed).Should().Be(PdfViewerAnswers.Never, "the answers refuse every question on the game");
         AnswersOf(result, inProgress).Should().Be(PdfViewerAnswers.Never);
+        // Revisione di F6: with the access denied every PDF is Never whatever its index, so the indexes are not read.
+        _documentRepositoryMock.Verify(
+            r => r.FindIdsWithSearchableIndexAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

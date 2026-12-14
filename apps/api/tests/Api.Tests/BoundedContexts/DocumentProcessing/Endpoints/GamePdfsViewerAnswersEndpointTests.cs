@@ -28,8 +28,10 @@ public sealed class GamePdfsViewerAnswersHostFixture(SharedTestcontainersFixture
 /// <item><c>Read</c>: lo leggono adesso. Chi chiede può fare domande sul gioco (<c>RagAccessService</c>), il PDF è suo o
 /// pubblico (nessuna eccezione per l'admin, ADR-101), attivo per le risposte, e ha un indice cercabile (<c>KbIndex</c>:
 /// completato, almeno un chunk), qualunque sia lo stato di elaborazione.</item>
-/// <item><c>NotYet</c>: lo leggeranno quando l'elaborazione o l'indicizzazione arriva in fondo. Tutto il resto c'è, manca
-/// l'indice cercabile: in lavorazione, fallito, <c>Ready</c> senza indice o con l'indice vuoto, indice in scrittura.</item>
+/// <item><c>NotYet</c>: lo leggeranno quando avrà un indice cercabile. Tutto il resto c'è, manca l'indice: in lavorazione,
+/// fallito, <c>Ready</c> senza indice o con l'indice vuoto, indice in scrittura. Non sempre ci arriva da solo (revisione
+/// di F6): in lavorazione e con l'indice in scrittura sì, ma un PDF fallito aspetta un nuovo tentativo, e uno
+/// <c>Ready</c> senza indice o con l'indice vuoto una reindicizzazione o un nuovo caricamento.</item>
 /// <item><c>Never</c>: nessuna elaborazione lo farà leggere, così come stanno le cose: il PDF privato di un altro, uno
 /// tolto dalle risposte, un gioco su cui chi chiede non può fare domande senza dichiarare il possesso. In ogni stato di
 /// elaborazione.</item>
@@ -167,7 +169,7 @@ public sealed class GamePdfsViewerAnswersEndpointTests
     /// <summary>
     /// Un gioco del catalogo le cui regole si leggono solo dopo aver dichiarato il possesso (<c>IsRagPublic</c> falso,
     /// regola 3 di <c>RagAccessService</c>): senza la dichiarazione le risposte non leggono nessun PDF, e nessuna
-    /// elaborazione lo cambia. La fascia lo dice come «bloccate» (il 404 dello stato), l'elenco come <c>Never</c>.
+    /// elaborazione lo cambia. La fascia va nello stato <c>locked</c> (il 404 dello stato), l'elenco dice <c>Never</c>.
     /// </summary>
     [Fact]
     public async Task WithoutADeclarationTheGameRequires_NoPdfIsRead_InAnyProcessingState()
@@ -181,7 +183,7 @@ public sealed class GamePdfsViewerAnswersEndpointTests
         AnswersOf(pdfs, indexed).Should().Be(Never);
         AnswersOf(pdfs, inProgress).Should().Be(Never);
         AnswersOf(pdfs, mine).Should().Be(Never);
-        (await BandStatusAsync(_gameId, _myToken)).Should().Be(HttpStatusCode.NotFound, "la fascia dice «bloccate»");
+        (await BandStatusAsync(_gameId, _myToken)).Should().Be(HttpStatusCode.NotFound, "la fascia va nello stato locked: il 404 dello stato");
     }
 
     /// <summary>
@@ -224,7 +226,8 @@ public sealed class GamePdfsViewerAnswersEndpointTests
 
     /// <summary>
     /// Il gioco privato del proprietario: il PDF indicizzato lo leggono le sue risposte, quelli in lavorazione o falliti
-    /// li leggeranno a lavorazione finita, quello tolto dalle risposte mai.
+    /// li leggeranno quando avranno un indice cercabile (quello fallito dopo un nuovo tentativo), quello tolto dalle
+    /// risposte mai.
     /// </summary>
     [Fact]
     public async Task ForTheOwnerOfAPrivateGame_EachPdfSaysWhetherTheirAnswersReadIt()

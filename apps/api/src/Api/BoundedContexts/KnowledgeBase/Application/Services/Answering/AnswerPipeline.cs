@@ -275,7 +275,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             // si conta anche se il client se n'è andato all'ultima parola, ma il salvataggio guarda l'annullamento:
             // lo scambio che il client ha tolto dallo schermo con «Ferma» non si salva.
             var cachedReferences = await ReferencesForAsync(
-                replayed, [], servedSnippets, query.UserId, cancellationToken).ConfigureAwait(false);
+                replayed, [], servedSnippets, query, cancellationToken).ConfigureAwait(false);
             // Una continuazione non passa mai dalla cache, quindi qui non c'è raccordo.
             var recordedFromCache = await RecordInThreadAsync(
                 query, askedAt, replayed, joiner: null, cachedReferences, profile.VersionId, language.Language,
@@ -496,7 +496,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // vengono i riferimenti che il Complete porta e che si salvano (D3); l'evento esce dopo, come prima.
         var inlineCitations = _citationMatcher.Match(delivered, allSnippets);
         var references = await ReferencesForAsync(
-            answer, inlineCitations, allSnippets, query.UserId, cancellationToken).ConfigureAwait(false);
+            answer, inlineCitations, allSnippets, query, cancellationToken).ConfigureAwait(false);
         var recorded = await RecordInThreadAsync(
             query, askedAt, answer, joiner, references, profile.VersionId, language, cancellationToken)
             .ConfigureAwait(false);
@@ -552,24 +552,24 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     /// ricade una citazione, cade qui. Poi la regola di <see cref="AnswerReferences.Select"/>.
     /// </summary>
     /// <returns>
-    /// I riferimenti, oppure null se la lettura dei PDF fallisce. Si legge dopo l'ultimo token, con la risposta già
-    /// letta e la quota già contata: come per il registro, un guasto qui non deve diventare un errore dello stream, che
-    /// toglierebbe la risposta dallo schermo. Si registra come errore, e la risposta esce senza riferimenti e senza
-    /// salvarsi (<see cref="RecordInThreadAsync"/>). Salvarla senza riferimenti li perderebbe per sempre: nessun passo
-    /// li ricalcola per un messaggio già salvato. L'annullamento risale.
+    /// I riferimenti. Se la lettura dei PDF fallisce, un elenco vuoto: si legge dopo l'ultimo token, con la risposta già
+    /// letta e la quota già contata, e come per il registro un guasto qui non deve diventare un errore dello stream, che
+    /// toglierebbe la risposta dallo schermo. Si registra come errore, e la risposta esce senza riferimenti e si salva
+    /// lo stesso (<see cref="RecordInThreadAsync"/>): il thread tiene ciò che l'utente ha visto, e una risposta non
+    /// salvata mancherebbe alla domanda successiva dello stesso thread. L'annullamento risale.
     /// </returns>
-    private async Task<IReadOnlyList<AnswerReference>?> ReferencesForAsync(
+    private async Task<IReadOnlyList<AnswerReference>> ReferencesForAsync(
         string answer,
         IReadOnlyList<InlineCitationMatch> inline,
         IReadOnlyList<Snippet> passages,
-        Guid userId,
+        AnswerRequest query,
         CancellationToken cancellationToken)
     {
         var candidates = AnswerReferences.CandidatePdfIds(inline, passages);
         var readable = new HashSet<Guid>();
         if (candidates.Count > 0)
         {
-            var viewer = PdfViewer.Of(userId);
+            var viewer = PdfViewer.Of(query.UserId);
             try
             {
                 var pdfs = await _pdfDocumentRepository.GetByIdsAsync(candidates, cancellationToken).ConfigureAwait(false);
@@ -582,9 +582,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             {
                 _logger.LogError(
                     ex,
-                    "The manual references of the answer to user {UserId} could not be read ({PdfCount} PDFs named): the answer goes out without them, unsaved",
-                    userId, candidates.Count);
-                return null;
+                    "The manual references of the answer to user {UserId} in game {GameId}, thread {ThreadId}, could not be read ({PdfCount} PDFs named): the answer goes out without them",
+                    query.UserId, query.GameId, query.ThreadId, candidates.Count);
+                return [];
             }
 #pragma warning restore CA1031
         }
@@ -593,26 +593,26 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     /// <summary>
-    /// #5367 (D1): salva nel thread, se c'è da salvare: una risposta non vuota, di cui si sa dove sta nel manuale
-    /// (<paramref name="references"/> non null, vedi <see cref="ReferencesForAsync"/>) e che il client sta ancora
-    /// leggendo. Una domanda va in fondo al thread nominato dalla richiesta. Il seguito di «Continua» prolunga invece
-    /// la risposta che il gettone nomina, nel thread del gettone, con il testo intero che il client ha a schermo
-    /// (<see cref="ContinuationJoiner.Whole"/>): il <c>chatId</c> della richiesta non conta, e il gettone di una
-    /// risposta che non si è salvata non scrive niente. Se il thread può ricevere ciò che si salva lo decide il
-    /// registro, che lo rilegge; null quando non salva. Il raccordo (<c>joiner</c>) c'è solo per «Continua».
+    /// #5367 (D1): salva nel thread, se c'è da salvare: una risposta non vuota che il client sta ancora leggendo. I
+    /// <paramref name="references"/> sono quelli che l'utente ha visto, anche nessuno quando non si sono potuti leggere
+    /// (vedi <see cref="ReferencesForAsync"/>): la risposta si salva lo stesso. Una domanda va in fondo al thread
+    /// nominato dalla richiesta. Il seguito di «Continua» prolunga invece la risposta che il gettone nomina, nel thread
+    /// del gettone, con il testo intero che il client ha a schermo (<see cref="ContinuationJoiner.Whole"/>): il
+    /// <c>chatId</c> della richiesta non conta, e il gettone di una risposta che non si è salvata non scrive niente. Se
+    /// il thread può ricevere ciò che si salva lo decide il registro, che lo rilegge; null quando non salva. Il
+    /// raccordo (<c>joiner</c>) c'è solo per «Continua».
     /// </summary>
     private async Task<RecordedAnswer?> RecordInThreadAsync(
         AnswerRequest query,
         DateTime askedAt,
         string answer,
         ContinuationJoiner? joiner,
-        IReadOnlyList<AnswerReference>? references,
+        IReadOnlyList<AnswerReference> references,
         Guid profileVersionId,
         string language,
         CancellationToken cancellationToken)
     {
         if (answer.Length == 0
-            || references is null
             || cancellationToken.IsCancellationRequested
             || !Guid.TryParse(query.GameId, out var gameId))
         {
@@ -651,13 +651,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     /// <summary>
-    /// #5367: i riferimenti come li porta il Complete. Quelli che non si sono potuti leggere (null) escono come un
-    /// elenco vuoto: il Complete di questo percorso porta sempre <c>references</c>.
+    /// #5367: i riferimenti come li porta il Complete, che in questo percorso porta sempre <c>references</c>, anche
+    /// vuoto.
     /// </summary>
-    private static List<StreamingAnswerReference> WireOf(IReadOnlyList<AnswerReference>? references) =>
-        references is null
-            ? []
-            : references.Select(reference => new StreamingAnswerReference(reference.PdfId, reference.Page)).ToList();
+    private static List<StreamingAnswerReference> WireOf(IReadOnlyList<AnswerReference> references) =>
+        references.Select(reference => new StreamingAnswerReference(reference.PdfId, reference.Page)).ToList();
 
     /// <summary>
     /// Performs vector search and builds citations from results.

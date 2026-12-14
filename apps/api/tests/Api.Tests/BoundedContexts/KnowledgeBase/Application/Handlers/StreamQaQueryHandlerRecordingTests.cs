@@ -149,6 +149,37 @@ public partial class StreamQaQueryHandlerTests
         _answerRecorder.Answers.Should().BeEmpty("«Ferma» saves nothing: the question goes back to the field");
     }
 
+    /// <summary>
+    /// Il client se n'è andato e lo stream del modello finisce senza lanciare: nessuno sta più leggendo, e lo scambio
+    /// che il client ha tolto dallo schermo non si salva. Qui è la guardia dell'annullamento di
+    /// <c>RecordInThreadAsync</c> a decidere: il ciclo del modello non lancia, e la pipeline arriva al Complete.
+    /// </summary>
+    [Fact]
+    public async Task Handle_WhenTheClientGoesAwayAndTheStreamJustEnds_RecordsNothing()
+    {
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        SetupHappyPathMocks(query.GameId, query.Query);
+        using var clientGone = new CancellationTokenSource();
+        _llmServiceMock
+            .Setup(x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()))
+            .Returns(StreamThatEndsWhenTheClientLeavesAsync(clientGone));
+        _answerRecorder.NextAnswerId = AnswerId;
+        var events = new List<RagStreamingEvent>();
+
+        await foreach (var evt in _handler.Handle(query, clientGone.Token))
+        {
+            events.Add(evt);
+        }
+
+        clientGone.IsCancellationRequested.Should().BeTrue("the test makes sense only if the client left");
+        events.Should().Contain(
+            e => e.Type == StreamingEventType.Complete,
+            "the stream ended with no fault, so the pipeline reached the point where it decides whether to save");
+        _answerRecorder.Answers.Should().BeEmpty("«Ferma» saves nothing, even when the model's stream ends without a fault");
+    }
+
     [Fact]
     public async Task Handle_ACachedAnswerStoppedAtItsLastWord_IsNotRecorded()
     {
@@ -265,7 +296,7 @@ public partial class StreamQaQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WhenTheReferencesCannotBeRead_CompletesWithoutThem_AndRecordsNothing()
+    public async Task Handle_WhenTheReferencesCannotBeRead_CompletesAndRecordsWithoutThem()
     {
         var gameId = Guid.NewGuid();
         var query = new StreamQaQuery(
@@ -276,11 +307,11 @@ public partial class StreamQaQueryHandlerTests
 
         var events = await CollectEventsAsync(query);
 
-        ItCompletesWithoutReferences_AndRecordsNothing(events, outage);
+        ItCompletesAndRecordsWithoutReferences(query, events, outage, expectedAnswer: "This is the answer.");
     }
 
     [Fact]
-    public async Task Handle_ACachedAnswer_WhenTheReferencesCannotBeRead_CompletesWithoutThem_AndRecordsNothing()
+    public async Task Handle_ACachedAnswer_WhenTheReferencesCannotBeRead_CompletesAndRecordsWithoutThem()
     {
         var gameId = Guid.NewGuid();
         var query = new StreamQaQuery(
@@ -292,7 +323,7 @@ public partial class StreamQaQueryHandlerTests
         var events = await CollectEventsAsync(query);
 
         StatesOf(events).Should().Contain("Retrieved from cache");
-        ItCompletesWithoutReferences_AndRecordsNothing(events, outage);
+        ItCompletesAndRecordsWithoutReferences(query, events, outage, expectedAnswer: "A cached answer.");
     }
 
     [Fact]
@@ -347,28 +378,40 @@ public partial class StreamQaQueryHandlerTests
 
     /// <summary>
     /// La lettura dei riferimenti è fallita dopo l'ultimo token: lo stream finisce lo stesso con il Complete, senza
-    /// riferimenti e senza id, il guasto è un errore nel log e nel thread non si salva niente.
+    /// riferimenti, e lo scambio si salva con la risposta intera e nessun riferimento: è ciò che l'utente ha visto.
+    /// Il guasto è un errore nel log, che nomina il gioco e il thread.
     /// </summary>
-    private void ItCompletesWithoutReferences_AndRecordsNothing(List<RagStreamingEvent> events, Exception outage)
+    private void ItCompletesAndRecordsWithoutReferences(
+        StreamQaQuery query, List<RagStreamingEvent> events, Exception outage, string expectedAnswer)
     {
         _pdfDocumentRepositoryMock.Verify(
             r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Once,
             "the passage names a PDF, so the read that fails is tried");
-        TokensOf(events).Should().NotBeEmpty("the test is about a fault after the answer has been read");
+        string.Concat(TokensOf(events)).Should().Be(expectedAnswer, "the test is about a fault after the answer has been read");
         events.Should().NotContain(
             e => e.Type == StreamingEventType.Error,
             "a fault after the tokens would take off the screen an answer already read, and already counted");
         var complete = CompleteOf(events);
-        complete.AnswerMessageId.Should().BeNull();
+        complete.AnswerMessageId.Should().Be(AnswerId, "the answer is saved: it can be rated, and the next question sees it");
         complete.References.Should().NotBeNull().And.BeEmpty(
             "the Complete of the game chat always says where in the manual, here nowhere that is known");
-        _answerRecorder.Answers.Should().BeEmpty(
-            "saved without its references, the answer would lose them for good");
+        var recorded = _answerRecorder.Answers.Should().ContainSingle(
+            "the thread keeps what the user saw: the whole answer, without references").Subject;
+        recorded.Answer.Should().Be(expectedAnswer);
+        recorded.References.Should().BeEmpty();
+        TheOutageWasLoggedOnce(outage, query.GameId, query.ThreadId!.Value.ToString());
+    }
+
+    /// <summary>Il guasto della lettura dei PDF è un solo errore nel log, con la sua eccezione, e nomina <paramref name="named"/>.</summary>
+    private void TheOutageWasLoggedOnce(Exception outage, params string[] named) =>
         _loggerMock.Verify(
-            l => l.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), outage,
+            l => l.Log(
+                LogLevel.Error,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => named.All(name => state.ToString()!.Contains(name, StringComparison.Ordinal))),
+                outage,
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
-    }
 
     /// <summary>Un thread di chi chiede sul gioco, senza messaggi: lo legge la pipeline per la cronologia.</summary>
     private Guid AnEmptyThreadOfTheAsker(Guid gameId)

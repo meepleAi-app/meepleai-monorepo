@@ -492,6 +492,9 @@ internal static class KnowledgeBaseServiceExtensions
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.CrossGameAnswerFlow>();
         services.AddScoped<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IAnswerPipeline,
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipeline>();
+        // #5367 (D1): il registro che salva domanda e risposta nel thread della chat del gioco, per la pipeline.
+        services.AddScoped<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IChatAnswerRecorder,
+            Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.ChatAnswerRecorder>();
         // #4389: il gettone di «Continua», su Redis. Singleton come il multiplexer che usa.
         services.AddSingleton<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IContinuationTokenStore,
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.RedisContinuationTokenStore>();

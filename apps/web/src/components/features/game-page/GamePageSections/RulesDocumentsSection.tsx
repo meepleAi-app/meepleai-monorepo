@@ -11,9 +11,12 @@
  *
  * - `Read`, le leggono adesso: «pronto», qualunque sia lo stato di elaborazione (una rielaborazione in coda o fallita
  *   lascia cercabile l'indice di prima).
- * - `NotYet`, le leggeranno quando l'elaborazione o l'indicizzazione arriva in fondo: l'etichetta dello stato di
- *   elaborazione, mai «pronto». Un PDF `Ready` senza un indice cercabile non blocca le domande e non è fallito
- *   (`DocumentReadiness`): è «in attesa» del suo indice.
+ * - `NotYet`, le leggeranno quando avrà un indice cercabile: l'etichetta dello stato di elaborazione, mai «pronto». Un
+ *   PDF `Ready` senza un indice cercabile non blocca le domande e non è fallito (`DocumentReadiness`): è «in attesa».
+ *   Limite (revisione di F6): non tutti ci arrivano da soli. In lavorazione o con l'indice in scrittura sì; un PDF
+ *   fallito aspetta un nuovo tentativo, e un `Ready` con l'indice vuoto o mai costruito una reindicizzazione o un nuovo
+ *   caricamento. Lì «in attesa» promette un'attesa che non finisce da sola, e se nessun altro PDF è letto sta accanto
+ *   alla fascia «Regole da caricare» con il suo «Carica PDF».
  * - `Never`, nessuna elaborazione lo farà leggere (di un altro, tolto dalle risposte, un gioco su cui non puoi fare
  *   domande senza dichiarare il possesso): «non usato per le tue risposte», in ogni stato di elaborazione.
  *
@@ -97,8 +100,8 @@ function statusLabel(doc: PdfDocumentDto): string {
     // No processing makes the answers read it: the processing state says nothing the viewer can wait for.
     case 'Never':
       return NEVER_READ_BY_YOUR_ANSWERS;
-    // Read once the processing or the indexing gets there: its state, never «pronto». A `Ready` PDF without a searchable
-    // index is waiting for it.
+    // Read once it has a searchable index: its state, never «pronto». A `Ready` PDF without one says «in attesa», also
+    // when its index is empty or was never built and only a reindex or a new upload gives it one (the limit above).
     case 'NotYet':
       return status === 'indexed' ? STATUS_LABEL.none : STATUS_LABEL[status];
     // Not known (another route, or the backend before #5315): the processing state.

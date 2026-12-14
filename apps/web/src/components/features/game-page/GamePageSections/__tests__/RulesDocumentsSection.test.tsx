@@ -168,9 +168,9 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
     ]);
   });
 
-  // Le risposte lo leggeranno appena l'elaborazione o l'indicizzazione arriva in fondo: l'etichetta è quella dello stato,
-  // e mai «pronto». Un PDF `Ready` senza un indice cercabile non blocca le domande né è fallito (`DocumentReadiness`): è
-  // «in attesa» del suo indice.
+  // Le risposte lo leggeranno quando avrà un indice cercabile: l'etichetta è quella dello stato, e mai «pronto». Un PDF
+  // `Ready` senza un indice cercabile non blocca le domande né è fallito (`DocumentReadiness`): è «in attesa», anche
+  // quando l'indice è vuoto o mai costruito e solo una reindicizzazione o un nuovo caricamento gliene darà uno.
   it('un PDF che le tue risposte leggeranno dice lo stato di elaborazione, e mai «pronto»', () => {
     expect(labelsOf('NotYet')).toEqual([
       'Ready.pdfin attesa',

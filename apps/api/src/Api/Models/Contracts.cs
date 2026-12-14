@@ -151,6 +151,31 @@ internal record RagStreamingEvent(
 // Specific data models for streaming events
 internal record StreamingStateUpdate(string message, Guid? chatThreadId = null);
 internal record StreamingCitations(IReadOnlyList<Snippet> citations);
+
+/// <summary>
+/// #5367 (D5): una citazione com'è sul filo di <c>/agents/qa/stream</c>. Dice dove nel manuale (fonte, pagina, riga,
+/// punteggio) e, per il solo tier Full, le regioni e gli offset di <see cref="Snippet"/>. Non ha il testo del
+/// frammento, che è contenuto del manuale: resta al server, per il prompt, il matcher, i follow-up e il registro admin.
+/// La costruisce <c>QaStreamWire.ForClient</c>.
+/// </summary>
+internal sealed record ClientCitation(string source, int? page, int line, float score)
+{
+    /// <summary>Come <see cref="Snippet.regions"/>: solo per il tier Full, altrimenti la chiave manca.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CitationRegion>? regions { get; init; }
+
+    /// <summary>Come <see cref="Snippet.charStart"/>: solo per il tier Full.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? charStart { get; init; }
+
+    /// <summary>Come <see cref="Snippet.charEnd"/>: solo per il tier Full.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? charEnd { get; init; }
+}
+
+/// <summary>#5367 (D5): i dati dell'evento Citations sul filo della chat: le citazioni senza il testo del manuale.</summary>
+internal sealed record StreamingClientCitations(IReadOnlyList<ClientCitation> citations);
+
 internal record StreamingOutline(ExplainOutline outline);
 internal record StreamingScriptChunk(string chunk, int chunkIndex, int totalChunks);
 internal record StreamingComplete(

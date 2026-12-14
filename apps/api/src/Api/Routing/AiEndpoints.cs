@@ -352,8 +352,9 @@ internal static class AiEndpoints
                 await mediator.Send(new ReturnContinuationTokenCommand(continuation), ct).ConfigureAwait(false);
             }
 
-            // Serialize event as JSON
-            var json = System.Text.Json.JsonSerializer.Serialize(evt, SseJsonOptions);
+            // Serialize event as JSON. #5367 (D5): l'evento Citations esce senza il testo del manuale; qui sotto
+            // `evt` resta quello della pipeline, e il registro e i follow-up ne leggono ancora il testo.
+            var json = System.Text.Json.JsonSerializer.Serialize(QaStreamWire.ForClient(evt), SseJsonOptions);
 
             // Write SSE format: "data: {json}\n\n"
             await context.Response.WriteAsync($"data: {json}\n\n", ct).ConfigureAwait(false);

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
+using Api.Infrastructure;
 using Api.Models;
 using Api.Services;
 using Api.Services.LlmClients;
@@ -11,6 +12,7 @@ using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
@@ -73,7 +75,8 @@ public sealed class StreamQaSseContractHostFixture(SharedTestcontainersFixture s
 /// di ciascun <c>data</c>. Sui valori fissa solo quelli che hanno un significato per il client
 /// (messaggi di stato, codici d'errore, testo dei token); i contatori di <c>Complete</c> no, perché
 /// <c>completionTokens</c> oggi conta i chunk e non i token, ed è un difetto da correggere, non un
-/// contratto. Le chiavi in più restano ammesse: il filo è additivo (D-4 di SP-C).
+/// contratto. Le chiavi in più restano ammesse: il filo è additivo (D-4 di SP-C). Con una eccezione, voluta
+/// (#5367, D5): una citazione dice dove nel manuale, mai cosa c'è scritto, quindi non ha la chiave <c>text</c>.
 /// </para>
 /// <para>
 /// Fuori dall'ambito: le domande di follow-up (evento 8), che non vengono dall'handler ma
@@ -152,7 +155,7 @@ public sealed class StreamQaSseContractCharacterizationTests
     }
 
     [Fact]
-    public async Task Citations_HaveTheShapeTheChatReads_AndNoRegionsOnAProtectedRulebook()
+    public async Task Citations_HaveTheShapeTheChatReads_WithoutTheRulebookText_AndNoRegionsOnAProtectedRulebook()
     {
         await SeedRulebookAsync(uploadedByAsker: false);
         _hostFixture.Llm.Script = Answer("Five.");
@@ -163,7 +166,9 @@ public sealed class StreamQaSseContractCharacterizationTests
         citations.Should().NotBeEmpty();
         citations.Should().AllSatisfy(c =>
         {
-            KeysOf(c).Should().Contain(["text", "source", "page", "line", "score"]);
+            KeysOf(c).Should().Contain(["source", "page", "line", "score"]);
+            // #5367 (D5): una citazione dice dove, mai cosa c'è scritto. Il testo del manuale non viaggia sul filo.
+            KeysOf(c).Should().NotContain("text");
             KeysOf(c).Should().NotContain(["regions", "charStart", "charEnd"],
                 "le regioni sono riservate al tier Full: disegnarle su un manuale protetto è una fuga (DA-4)");
             c.GetProperty("source").GetString().Should().Be($"PDF:{_pdfId}");
@@ -171,8 +176,9 @@ public sealed class StreamQaSseContractCharacterizationTests
             c.GetProperty("score").ValueKind.Should().Be(JsonValueKind.Number);
         });
 
-        citations[0].GetProperty("text").GetString().Should().Be(SetupChunkText);
         citations[0].GetProperty("page").GetInt32().Should().Be(SetupChunkPage);
+        events.Single(e => TypeOf(e) == Citations).GetRawText()
+            .Should().NotContain(SetupChunkText).And.NotContain(ScoringChunkText);
     }
 
     [Fact]
@@ -184,6 +190,7 @@ public sealed class StreamQaSseContractCharacterizationTests
         var events = await StreamQaAsync(Question);
 
         var first = CitationsOf(events)[0];
+        KeysOf(first).Should().NotContain("text", "le regioni dicono dove sta il passo, non cosa dice (#5367)");
         first.GetProperty("charStart").GetInt32().Should().Be(100);
         first.GetProperty("charEnd").GetInt32().Should().Be(100 + SetupChunkText.Length);
         var region = first.GetProperty("regions").EnumerateArray().Should().ContainSingle().Which;
@@ -206,6 +213,26 @@ public sealed class StreamQaSseContractCharacterizationTests
             "startOffset", "endOffset", "snippetIndex", "pageNumber", "pdfDocumentId", "confidence");
         match.GetProperty("pdfDocumentId").GetString().Should().Be(_pdfId.ToString());
         match.GetProperty("pageNumber").GetInt32().Should().Be(SetupChunkPage);
+    }
+
+    /// <summary>
+    /// #5367 (D5): il testo del manuale esce dal filo, non dal server. Il matcher in linea lo legge per posizionare le
+    /// citazioni nella risposta, e il registro che il drill admin mostra lo conserva fra i passaggi recuperati. Se uno
+    /// dei due lo perdesse, togliere il testo dalla chat avrebbe tolto anche il resto.
+    /// </summary>
+    [Fact]
+    public async Task TheRulebookText_StaysOnTheServer_ForTheMatcherAndTheAdminDrill()
+    {
+        await SeedRulebookAsync(uploadedByAsker: false);
+        _hostFixture.Llm.Script = Answer(SetupChunkText);
+
+        var events = await StreamQaAsync(Question);
+
+        TypesOf(events).Should().Contain(InlineCitation, "il matcher ha confrontato la risposta col testo del passaggio");
+        CitationsOf(events).Should().AllSatisfy(c => KeysOf(c).Should().NotContain("text"));
+
+        var chunks = await TheLoggedChunksAsync();
+        chunks.Select(c => c.GetProperty("text").GetString()).Should().Contain(SetupChunkText);
     }
 
     [Fact]
@@ -246,6 +273,8 @@ public sealed class StreamQaSseContractCharacterizationTests
         // La cache è indicizzata per (gioco, domanda), non per utente: le regioni di una risposta
         // Full non si riservono a chi potrebbe non averne diritto.
         CitationsOf(replay).Should().AllSatisfy(c => KeysOf(c).Should().NotContain(["regions", "charStart", "charEnd"]));
+        // #5367 (D5): anche la risposta dalla cache dice dove, non cosa. La cache tiene il testo, il filo no.
+        CitationsOf(replay).Should().AllSatisfy(c => KeysOf(c).Should().NotContain("text"));
         // Il replay simula lo streaming parola per parola.
         string.Concat(replay.Where(e => TypeOf(e) == Token)
                 .Select(e => e.GetProperty("data").GetProperty("token").GetString()))
@@ -298,6 +327,34 @@ public sealed class StreamQaSseContractCharacterizationTests
     private static List<JsonElement> CitationsOf(IEnumerable<JsonElement> events) =>
         events.Single(e => TypeOf(e) == Citations)
             .GetProperty("data").GetProperty("citations").EnumerateArray().ToList();
+
+    /// <summary>
+    /// I passaggi che la rotta ha registrato per la richiesta dell'utente (<c>ai_request_logs.ChunksJson</c>, ciò che
+    /// il drill admin rilegge). La rotta registra dopo aver chiuso lo stream: la riga è l'osservabile da aspettare.
+    /// </summary>
+    private async Task<List<JsonElement>> TheLoggedChunksAsync()
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            using (var scope = _hostFixture.Factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+                var logged = await db.AiRequestLogs.AsNoTracking()
+                    .Where(l => l.UserId == _userId && l.Endpoint == "qa-stream")
+                    .Select(l => l.ChunksJson)
+                    .SingleOrDefaultAsync(Ct);
+                if (logged is not null)
+                {
+                    using var chunks = JsonDocument.Parse(logged);
+                    return chunks.RootElement.EnumerateArray().Select(c => c.Clone()).ToList();
+                }
+            }
+
+            DateTime.UtcNow.Should().BeBefore(deadline, "la rotta registra la richiesta quando ha finito con lo stream");
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+        }
+    }
 }
 
 /// <summary>

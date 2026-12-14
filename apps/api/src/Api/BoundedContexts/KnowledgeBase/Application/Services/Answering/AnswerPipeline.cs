@@ -372,6 +372,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // R1 (spec §7.4): claim citations (PdfId/PdfPage + verbatim Quote) ride the same citation channel,
         // emitted for display but NOT fed to the LLM context (the prompt uses the reformulated Claim via
         // verifiedBlock, never the Quote — §7.2 copyright). Claim snippets carry no regions (not Full-gated).
+        // #5367 (D5): the Quote travels in the snippet text only inside the server; QaStreamWire.ForClient
+        // drops it from the Citations event of the chat, as it drops the text of every passage.
         var claimSnippets = injectClaims ? BuildClaimSnippets(verifiedBlock) : new List<Snippet>();
         var allSnippets = claimSnippets.Count == 0 ? ragSnippets : ragSnippets.Concat(claimSnippets).ToList();
 
@@ -712,9 +714,10 @@ internal sealed class AnswerPipeline : IAnswerPipeline
                 // Verbatim text is preserved for ALL tiers on purpose: this SAME snippets list grounds
                 // the LLM prompt (BuildLlmPromptsAsync) and feeds the inline-citation matcher, so
                 // redacting it here would starve the model of retrieved context. Only the NEW SP-C
-                // region-grounding surface is Full-gated. (The pre-existing verbatim-text-to-FE
-                // behavior is intentionally unchanged; closing that #447 gap needs a separate
-                // LLM-prompt/FE-citation source split — out of SP-C scope.)
+                // region-grounding surface is Full-gated. #5367 (D5): the text does not reach the client of
+                // the chat either: QaStreamWire.ForClient drops it from the Citations event of
+                // /agents/qa/stream, the last step before serializing, so the pipeline keeps feeding the
+                // prompt, the matcher, the follow-ups and the admin log with it.
                 c.SnippetPreview,
                 $"PDF:{c.DocumentId}",
                 withoutAPage.Contains(c.DocumentId) ? null : c.PageNumber,

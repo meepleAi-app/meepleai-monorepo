@@ -280,6 +280,7 @@ internal record CitationRegion(int Page, double X, double Y, double Width, doubl
 // gli altri eventi di errore restano byte-identici.
 // #4168 (5g-b): limitType, current, max e upgradeUrl solo per la quota del piano
 // (TIER_LIMIT_EXCEEDED), con gli stessi nomi del 403 tier_limit_exceeded; omessi altrove.
+// #5367 (A11): resetsAt, solo per la stessa quota: quando il contatore riparte, ISO 8601 UTC con la Z. Il 403 non lo porta.
 internal record StreamingError(
     string errorMessage,
     string? errorCode = null,
@@ -287,7 +288,8 @@ internal record StreamingError(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? limitType = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? current = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? max = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? upgradeUrl = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? upgradeUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? resetsAt = null);
 internal record StreamingToken(string token); // CHAT-01: Individual LLM token
 internal record StreamingSetupStep(SetupGuideStep step); // AI-03: Individual setup step
 

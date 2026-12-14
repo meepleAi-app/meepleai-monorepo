@@ -58,7 +58,11 @@ internal interface IAnswerPreconditions
 /// cresce. Falso anche per le risposte che la pipeline non conta: la prova di una bozza (#4169) e
 /// la continuazione di una risposta tagliata (#4389).
 /// </param>
-internal sealed record AnswerQuota(Guid UserId, int Current, int Max, bool Exceeded, bool Counts)
+/// <param name="ResetsAt">
+/// Quando il contatore riparte da zero, in UTC: la fine della finestra che la lettura ha dato. Nello
+/// stream lo porta l'errore della quota, e la chat lo mostra al posto dell'offerta di un piano (#5367, D15).
+/// </param>
+internal sealed record AnswerQuota(Guid UserId, int Current, int Max, bool Exceeded, bool Counts, DateTime? ResetsAt = null)
 {
     /// <summary>Il codice dell'evento d'errore nello stream. Maiuscolo come i codici <c>AI_BUDGET_*</c>.</summary>
     public const string StreamErrorCode = "TIER_LIMIT_EXCEEDED";
@@ -83,7 +87,8 @@ internal sealed record AnswerQuota(Guid UserId, int Current, int Max, bool Excee
             limitType: refusal.LimitType,
             current: refusal.Current,
             max: refusal.Max,
-            upgradeUrl: refusal.UpgradeUrl);
+            upgradeUrl: refusal.UpgradeUrl,
+            resetsAt: ResetsAt);
     }
 }
 
@@ -131,7 +136,8 @@ internal sealed class AnswerPreconditions : IAnswerPreconditions
             MeepleAiMetrics.RecordAnswerQuotaUnreadable();
         }
 
-        return new AnswerQuota(userId, usage.Current, usage.Max, usage.Exceeded, Counts: !usage.IsUnlimited);
+        return new AnswerQuota(
+            userId, usage.Current, usage.Max, usage.Exceeded, Counts: !usage.IsUnlimited, ResetsAt: usage.ResetsAt);
     }
 
     public async Task RecordAnswerDeliveredAsync(AnswerQuota quota, CancellationToken cancellationToken)

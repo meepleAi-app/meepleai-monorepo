@@ -179,7 +179,9 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         StatesOf(second).Should().Contain("Retrieved from cache", "la seconda domanda deve uscire dalla cache");
         (await QuestionsCountedTodayAsync()).Should().Be(2);
 
+        var before = DateTime.UtcNow;
         var third = await AskAsync(Question);
+        var after = DateTime.UtcNow;
 
         var only = third.Should().ContainSingle().Which;
         only.GetProperty("type").GetInt32().Should().Be((int)StreamingEventType.Error);
@@ -189,6 +191,11 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         data.GetProperty("current").GetInt32().Should().Be(QuestionsADay);
         data.GetProperty("max").GetInt32().Should().Be(QuestionsADay);
         data.GetProperty("upgradeUrl").GetString().Should().Be("/pricing");
+        // #5367 (D15): the hour the daily count restarts, ISO 8601 in UTC. The host runs on the real
+        // clock, so the midnight is the one after the instant of the question, taken on either side of it.
+        var resetsAt = data.GetProperty("resetsAt");
+        resetsAt.GetString().Should().EndWith("Z");
+        resetsAt.GetDateTime().Should().BeOneOf(NextUtcMidnight(before), NextUtcMidnight(after));
         // Fermata prima di contare: il contatore resta dov'era.
         (await QuestionsCountedTodayAsync()).Should().Be(QuestionsADay);
     }
@@ -257,6 +264,8 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         var events = await AskAsync(Question, gameId: emptyGameId);
 
         ErrorCodeOf(events[^1]).Should().Be("NO_RESULTS");
+        events[^1].GetProperty("data").TryGetProperty("resetsAt", out _).Should().BeFalse(
+            "only the quota error says when the count restarts: the other errors stay as they were");
         (await QuestionsCountedTodayAsync()).Should().Be(0);
     }
 
@@ -544,6 +553,9 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         events.Where(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.StateUpdate)
             .Select(e => e.GetProperty("data").GetProperty("message").GetString())
             .ToList();
+
+    private static DateTime NextUtcMidnight(DateTime utcNow) =>
+        DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc).AddDays(1);
 
     private static string? ErrorCodeOf(JsonElement evt) =>
         evt.GetProperty("type").GetInt32() == (int)StreamingEventType.Error

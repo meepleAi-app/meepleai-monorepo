@@ -43,8 +43,19 @@ internal record ChatMessageDto(
     int? TokenCount = null,
     // #4168 (ADR-095 D2): versione del profilo e lingua della risposta
     Guid? ProfileVersionId = null,
-    string? Language = null
+    string? Language = null,
+    // #5367 (D2): where in the manual an answer comes from. An empty list for a question and for an answer saved
+    // without sources; null only where a handler builds the message by hand (the shared view of a thread).
+    IReadOnlyList<ChatMessageReferenceDto>? References = null
 );
+
+/// <summary>
+/// #5367 (D2): a place in a manual an answer refers to. A pointer and nothing of the text: the page opens through the
+/// PDF the reader is allowed to download.
+/// </summary>
+/// <param name="PdfId">The PDF of the manual.</param>
+/// <param name="Page">The 1-based page, or null when the passage has no known page.</param>
+internal record ChatMessageReferenceDto(Guid PdfId, int? Page);
 
 /// <summary>
 /// DTO for creating a chat thread.

@@ -1,12 +1,7 @@
 using System.Collections.Concurrent;
-using System.Net;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
-using Api.Infrastructure;
-using Api.Infrastructure.Entities;
-using Api.Infrastructure.Entities.UserLibrary;
 using Api.Models;
 using Api.Services;
 using Api.Services.LlmClients;
@@ -16,12 +11,11 @@ using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
-using Npgsql;
 using Xunit;
+using static Api.Tests.Integration.KnowledgeBase.QaStreamTestKit;
 
 namespace Api.Tests.Integration.KnowledgeBase;
 
@@ -102,17 +96,6 @@ public sealed class StreamQaSseContractCharacterizationTests
     private const int InlineCitation = (int)StreamingEventType.InlineCitation;
     private const int ContinuationAvailable = (int)StreamingEventType.ContinuationAvailable;
 
-    private const string Question = "How many cards does each player draw at setup?";
-
-    // Il chunk che la domanda deve trovare per primo: allineato al vettore della domanda e con le
-    // parole della domanda, quindi in testa a entrambi i bracci.
-    private const string SetupChunkText =
-        "At setup each player draws five cards and keeps them hidden from the other players.";
-    private const int SetupChunkPage = 3;
-    private const string ScoringChunkText =
-        "The longest road card is worth two victory points at the end of the game.";
-    private const int ScoringChunkPage = 7;
-
     private readonly StreamQaSseContractHostFixture _hostFixture;
     private HttpClient _client = null!;
     private string _token = null!;
@@ -136,36 +119,7 @@ public sealed class StreamQaSseContractCharacterizationTests
         _hostFixture.Cache.Clear();
         _client = _hostFixture.Factory.CreateClient();
 
-        using var scope = _hostFixture.Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-        (_userId, _token) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
-        _gameId = await TestSessionHelper.SeedSharedGameAsync(db, "Coloni di prova");
-
-        // Possesso dichiarato: il cancello RAG (#4155) lascia passare.
-        db.UserLibraryEntries.Add(new UserLibraryEntryEntity
-        {
-            UserId = _userId,
-            SharedGameId = _gameId,
-            AddedAt = DateTime.UtcNow,
-            OwnershipDeclaredAt = DateTime.UtcNow,
-        });
-        db.SystemConfigurations.Add(new SystemConfigurationEntity
-        {
-            Id = Guid.NewGuid(),
-            Key = "Features.StreamingResponses",
-            Value = "true",
-            ValueType = "bool",
-            Description = "Integration test seed (#4168)",
-            Category = "Features",
-            IsActive = true,
-            RequiresRestart = false,
-            Environment = "All",
-            Version = 1,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            CreatedByUserId = _userId,
-        });
-        await db.SaveChangesAsync(Ct);
+        (_userId, _token, _gameId) = await SeedAskerWithOwnedGameAsync(_hostFixture.Factory.Services, Ct);
     }
 
     public ValueTask DisposeAsync()
@@ -330,153 +284,16 @@ public sealed class StreamQaSseContractCharacterizationTests
         _hostFixture.Llm.StreamCalls.Should().Be(0);
     }
 
-    // ─── Seed ───────────────────────────────────────────────────────────────────
+    // ─── Seed e richiesta ───────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Un manuale indicizzato del gioco: PDF pronto, documento vettoriale, due chunk testuali (il
-    /// braccio full-text) e i loro embedding (il braccio vettoriale), collegati da
-    /// <c>source_chunk_id</c> come li scrive la pipeline. Il manuale resta nella categoria di default
-    /// (regolamento, protetto): diventa Full solo se chi chiede l'ha caricato e possiede il gioco.
-    /// </summary>
-    private async Task SeedRulebookAsync(bool uploadedByAsker)
-    {
-        using var scope = _hostFixture.Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+    /// <summary>Un manuale indicizzato del gioco, come lo scrive <see cref="QaStreamTestKit"/>.</summary>
+    private async Task SeedRulebookAsync(bool uploadedByAsker) =>
+        _pdfId = await QaStreamTestKit.SeedRulebookAsync(
+            _hostFixture.Factory.Services, _gameId, _userId, uploadedByAsker, Ct);
 
-        var uploaderId = _userId;
-        if (!uploadedByAsker)
-        {
-            (uploaderId, _) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
-        }
-
-        _pdfId = Guid.NewGuid();
-        db.PdfDocuments.Add(new PdfDocumentEntity
-        {
-            Id = _pdfId,
-            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
-            IsPublic = true,
-            FileName = "rulebook.pdf",
-            FilePath = "/tmp/rulebook.pdf",
-            FileSizeBytes = 1024,
-            UploadedByUserId = uploaderId,
-            ProcessingState = "Ready",
-            ProcessedAt = DateTime.UtcNow,
-            SharedGameId = _gameId,
-        });
-
-        var vectorDocumentId = Guid.NewGuid();
-        db.VectorDocuments.Add(new VectorDocumentEntity
-        {
-            Id = vectorDocumentId,
-            GameId = _gameId,
-            PdfDocumentId = _pdfId,
-            ChunkCount = 2,
-            TotalCharacters = SetupChunkText.Length + ScoringChunkText.Length,
-            IndexingStatus = "completed",
-            IndexedAt = DateTime.UtcNow,
-            EmbeddingModel = "test-model",
-            EmbeddingDimensions = QueryVectorEmbeddings.Dimensions,
-        });
-
-        var setupChunk = Chunk(0, SetupChunkPage, SetupChunkText, charStart: 100,
-            boundingBoxesJson: $$"""[{"page":{{SetupChunkPage}},"x":0.1,"y":0.2,"width":0.5,"height":0.05}]""");
-        var scoringChunk = Chunk(1, ScoringChunkPage, ScoringChunkText, charStart: 900, boundingBoxesJson: null);
-        db.TextChunks.AddRange(setupChunk, scoringChunk);
-        await db.SaveChangesAsync(Ct);
-
-        // Il chunk del setup coincide con la domanda (coseno 1); quello del punteggio le resta sopra
-        // la soglia (coseno 0,8) ma dietro.
-        await InsertEmbeddingAsync(db, vectorDocumentId, setupChunk, QueryVectorEmbeddings.Axis(1f, 0f));
-        await InsertEmbeddingAsync(db, vectorDocumentId, scoringChunk, QueryVectorEmbeddings.Axis(0.8f, 0.6f));
-    }
-
-    private TextChunkEntity Chunk(int index, int page, string text, int charStart, string? boundingBoxesJson) => new()
-    {
-        Id = Guid.NewGuid(),
-        GameId = _gameId,
-        PdfDocumentId = _pdfId,
-        Content = text,
-        ChunkIndex = index,
-        PageNumber = page,
-        CharacterCount = text.Length,
-        CharStart = charStart,
-        CharEnd = charStart + text.Length,
-        BoundingBoxesJson = boundingBoxesJson,
-    };
-
-    private async Task InsertEmbeddingAsync(
-        MeepleAiDbContext db, Guid vectorDocumentId, TextChunkEntity chunk, float[] vector)
-    {
-        var connection = db.Database.GetDbConnection();
-        if (connection.State != System.Data.ConnectionState.Open)
-            await connection.OpenAsync(Ct);
-
-        await using var command = (NpgsqlCommand)connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO pgvector_embeddings
-                (id, vector_document_id, game_id, text_content, vector, model,
-                 chunk_index, page_number, created_at, lang, source_chunk_id, is_translation, role_tags)
-            VALUES
-                (@id, @vdId, @gameId, @text, @vec, 'test-model',
-                 @chunkIndex, @pageNumber, NOW(), 'en', @sourceChunkId, false, 0)
-            """;
-        command.Parameters.AddWithValue("@id", Guid.NewGuid());
-        command.Parameters.AddWithValue("@vdId", vectorDocumentId);
-        command.Parameters.AddWithValue("@gameId", _gameId);
-        command.Parameters.AddWithValue("@text", chunk.Content);
-        command.Parameters.AddWithValue("@vec", new Pgvector.Vector(vector));
-        command.Parameters.AddWithValue("@chunkIndex", chunk.ChunkIndex);
-        command.Parameters.AddWithValue("@pageNumber", chunk.PageNumber!.Value);
-        command.Parameters.AddWithValue("@sourceChunkId", chunk.Id);
-        await command.ExecuteNonQueryAsync(Ct);
-    }
-
-    // ─── Richiesta e lettura del filo ───────────────────────────────────────────
-
-    private async Task<List<JsonElement>> StreamQaAsync(string query)
-    {
-        var response = await _client.SendAsync(
-            TestSessionHelper.CreateAuthenticatedRequest(
-                HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", _token,
-                new { gameId = _gameId.ToString(), query }),
-            Ct);
-
-        var body = await response.Content.ReadAsStringAsync(Ct);
-        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("text/event-stream");
-
-        var events = new List<JsonElement>();
-        foreach (var line in body.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var trimmed = line.Trim();
-            if (!trimmed.StartsWith("data:", StringComparison.Ordinal)) continue;
-            using var doc = JsonDocument.Parse(trimmed["data:".Length..].Trim());
-            events.Add(doc.RootElement.Clone());
-        }
-
-        return events;
-    }
-
-    private static List<StreamChunk> Answer(params string[] tokens) => AnswerEndingWith("stop", tokens);
-
-    private static List<StreamChunk> AnswerEndingWith(string finishReason, params string[] tokens)
-    {
-        var chunks = tokens.Select(t => new StreamChunk(t)).ToList();
-        chunks.Add(new StreamChunk(
-            null,
-            Usage: new LlmUsage(120, tokens.Length, 120 + tokens.Length),
-            Cost: new LlmCost { InputCost = 0m, OutputCost = 0m, ModelId = "test-model", Provider = "Test" },
-            IsFinal: true,
-            FinishReason: finishReason));
-        return chunks;
-    }
-
-    private static int TypeOf(JsonElement evt) => evt.GetProperty("type").GetInt32();
-
-    private static List<int> TypesOf(IEnumerable<JsonElement> events) => events.Select(TypeOf).ToList();
-
-    private static List<string> KeysOf(JsonElement element) =>
-        element.EnumerateObject().Select(p => p.Name).ToList();
+    private Task<List<JsonElement>> StreamQaAsync(string query) =>
+        QaStreamTestKit.StreamQaAsync(
+            _client, _token, new { gameId = _gameId.ToString(), query }, followUps: false, Ct);
 
     private static List<JsonElement> CitationsOf(IEnumerable<JsonElement> events) =>
         events.Single(e => TypeOf(e) == Citations)

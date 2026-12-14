@@ -30,6 +30,8 @@ internal static class ChatMessageDtoMapping
             CitationsJson: message.CitationsJson,
             TokenCount: message.TokenCount,
             ProfileVersionId: message.ProfileVersionId,
-            Language: message.Language);
+            Language: message.Language,
+            // #5367 (D2): always a list, empty for a question and for a message saved before references existed.
+            References: message.References.Select(r => new ChatMessageReferenceDto(r.PdfId, r.Page)).ToList());
     }
 }

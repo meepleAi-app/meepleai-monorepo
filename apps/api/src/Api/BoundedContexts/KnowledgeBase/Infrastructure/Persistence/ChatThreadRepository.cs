@@ -350,6 +350,16 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
                 message.SetAnswerProvenance(dto.ProfileVersionId, dto.Language);
             }
 
+            // #5367 (D2): da dove viene la risposta. Un messaggio salvato prima non ha la chiave e resta senza. La
+            // lettura non lancia mai per un riferimento: uno che non regge (un id vuoto, una voce nulla) si salta, perché
+            // un thread illeggibile per un puntatore perderebbe tutta la conversazione.
+            if (message.IsAssistantMessage && dto.References is { Count: > 0 })
+            {
+                message.SetReferences(dto.References
+                    .Where(r => r is not null && r.PdfId != Guid.Empty)
+                    .Select(r => new AnswerReference(r.PdfId, r.Page)));
+            }
+
             // #4397: la risposta scritta dal turno al posto del modello
             if (dto.FallbackCode != null)
             {
@@ -450,7 +460,11 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
             ProfileVersionId: m.ProfileVersionId,
             Language: m.Language,
             FallbackCode: m.FallbackCode,
-            CostUsd: m.CostUsd
+            CostUsd: m.CostUsd,
+            // #5367 (D2): una lista vuota diventa null, e la chiave non si scrive (vedi il campo del DTO).
+            References: m.References.Count > 0
+                ? m.References.Select(r => new PersistenceReferenceDto(r.PdfId, r.Page)).ToList()
+                : null
         )).ToList();
 
         var messagesJson = JsonSerializer.Serialize(messageDtos);
@@ -522,7 +536,15 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
         // #4397: assente nei messaggi salvati prima, e quindi null
         string? FallbackCode = null,
         // #4456: il costo del turno dell'assistente; assente nei messaggi salvati prima
-        decimal? CostUsd = null
+        decimal? CostUsd = null,
+        // #5367 (D2): da dove viene la risposta. Si scrive solo se ce n'è almeno uno: la serializzazione di
+        // MapToPersistence usa le opzioni predefinite, che scrivono anche i null, quindi la chiave assente va
+        // chiesta qui. Assente anche nei messaggi salvati prima.
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<PersistenceReferenceDto>? References = null
     );
+
+    // #5367: il puntatore al manuale, e nient'altro. Mai un frammento del testo nel thread.
+    private sealed record PersistenceReferenceDto(Guid PdfId, int? Page);
 
 }

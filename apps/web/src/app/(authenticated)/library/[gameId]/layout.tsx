@@ -27,14 +27,14 @@
 
 import { Suspense, type ReactNode } from 'react';
 
-import { useParams, useSelectedLayoutSegment } from 'next/navigation';
+import { useParams, useSelectedLayoutSegments } from 'next/navigation';
 
 import { useLibraryGameDetail } from '@/hooks/queries/useLibrary';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useTranslation } from '@/hooks/useTranslation';
 
 import { libraryGameRoute } from './_lib/library-game-route';
-import { SEGMENTS_WITH_OWN_TITLE } from './_lib/page-titles';
+import { ownPageTitle } from './_lib/page-titles';
 
 const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
 
@@ -42,7 +42,8 @@ const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
  * #5315: the title of a page of the game that says which page it is: the chat, the documents, the scoresheet. Next's
  * route announcer says the title of the page it arrives on, and nothing when that title is the one of the page it
  * left: from the game page to its documents and back a screen reader heard nothing. The libro-game pages (`/play` and
- * below) have titles of their own in their metadata, and the layout claims none there (`SEGMENTS_WITH_OWN_TITLE`).
+ * below) have titles of their own in their metadata, and the layout claims the same text (`ownPageTitle`): with a client
+ * navigation Next puts that `<title>` in the document only after the announcer has read.
  */
 const PAGE_TITLE_FORMAT: ReadonlyMap<string, string> = new Map([
   ['agent', `${DOCUMENT_TITLE}.chatFormat`],
@@ -56,7 +57,8 @@ export function LibraryGameHeader() {
   const { gameId } = useParams<{ gameId: string }>();
   const { t } = useTranslation();
   // #5315: the chat of the game (`/agent`) is a page of its own, and says so in its title (WCAG 2.4.2).
-  const segment = useSelectedLayoutSegment();
+  const segments = useSelectedLayoutSegments();
+  const segment = segments[0] ?? null;
 
   const { data: gameDetail, isLoading, isError } = useLibraryGameDetail(gameId);
 
@@ -85,9 +87,10 @@ export function LibraryGameHeader() {
 
   // Document title — it goes with the layout, so the browser tab does not
   // retain the game name when navigating to a non-library surface. #5315: kept
-  // over the `<title>` Next mounts again after a client navigation; not claimed
-  // under the pages that have a title of their own in their metadata.
-  useDocumentTitle(SEGMENTS_WITH_OWN_TITLE.has(segment ?? '') ? null : documentTitle);
+  // over the `<title>` Next mounts again after a client navigation; under a page
+  // with a title of its own in its metadata, that title, already in the commit
+  // of the navigation the route announcer reads.
+  useDocumentTitle(ownPageTitle(segments) ?? documentTitle);
 
   return null;
 }

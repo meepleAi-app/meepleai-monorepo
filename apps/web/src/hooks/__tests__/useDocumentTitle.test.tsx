@@ -163,59 +163,6 @@ describe('useDocumentTitle (#5315)', () => {
 });
 
 /**
- * A layout that names the game has pages under it with a title of their own in their metadata (the libro game, under
- * `/library/[gameId]/play`): there it passes no title, and claims nothing.
- */
-describe('useDocumentTitle — no title (#5315)', () => {
-  const PLAY = 'Riprendi campagna · Libro game';
-
-  it("null claims nothing: no <title> of the hook, and the tab keeps Next's", async () => {
-    const before = [...document.head.querySelectorAll('title')];
-
-    renderHook(() => useDocumentTitle(null));
-
-    expect([...document.head.querySelectorAll('title')]).toEqual(before);
-    expect(document.title).toBe('MeepleAI');
-    mountMetadataTitle(PLAY);
-    await flushObservers();
-    expect(document.title).toBe(PLAY);
-  });
-
-  it('from a title to none: its <title> goes, and the tab shows the one Next put', async () => {
-    const { rerender } = renderHook(({ title }) => useDocumentTitle(title), {
-      initialProps: { title: 'Catan · MeepleAI' as string | null },
-    });
-    mountMetadataTitle(PLAY);
-    await waitFor(() => expect(document.title).toBe('Catan · MeepleAI'));
-
-    rerender({ title: null });
-
-    expect(document.title).toBe(PLAY);
-    expect([...document.head.querySelectorAll('title')].map(t => t.textContent)).not.toContain(
-      'Catan · MeepleAI'
-    );
-  });
-
-  it('from none to a title: the tab takes it', () => {
-    const { rerender } = renderHook(({ title }) => useDocumentTitle(title), {
-      initialProps: { title: null as string | null },
-    });
-
-    rerender({ title: 'Catan · MeepleAI' });
-
-    expect(document.title).toBe('Catan · MeepleAI');
-  });
-
-  it('null next to a page that claims a title: that title stays in the tab', () => {
-    renderHook(() => useDocumentTitle('Catan · MeepleAI'));
-
-    renderHook(() => useDocumentTitle(null));
-
-    expect(document.title).toBe('Catan · MeepleAI');
-  });
-});
-
-/**
  * Next's route announcer (`AppRouterAnnouncer`) reads `document.title` in an effect on the route tree, mounted after
  * the page: in the commit of the navigation, after the effects of the page and before any MutationObserver callback.
  * In the same commit Next can mount the `<title>` of the new route's metadata, and React puts it first. The title the
@@ -258,36 +205,55 @@ describe('useDocumentTitle — the title the route announcer reads (#5315)', () 
 
   const PLAY = 'Riprendi campagna · Libro game';
 
-  /** The layout of the game claims no title under `/play`, whose page has its own in its metadata. */
-  function GameLayoutWithOwnTitles({ route }: { readonly route: string }) {
-    useDocumentTitle(route === 'play' ? null : 'Root · MeepleAI');
+  /** The layout of the game claims the title of `/play` too: the same text as the page's metadata. */
+  function GameLayoutWithPageTitles({ route }: { readonly route: string }) {
+    useDocumentTitle(route === 'play' ? PLAY : 'Root · MeepleAI');
     return <div data-segment={route} />;
   }
 
-  function AppWithOwnTitles({
+  /**
+   * With `router.push` Next mounts the `<title>` of the new page's metadata in a LATER commit than the navigation's:
+   * in the browser the announcer read the generic title, or nothing, arriving at a libro-game page whose title only the
+   * metadata gave (revisione di F57). Here that `<title>` comes with `pageTitle`, after the route has changed.
+   */
+  function AppWithPageTitles({
     route,
+    pageTitle,
     reads,
   }: {
     readonly route: string;
+    readonly pageTitle: string | null;
     readonly reads: string[];
   }) {
     return (
       <>
-        <GameLayoutWithOwnTitles route={route} />
-        <title key={route}>{route === 'play' ? PLAY : METADATA}</title>
+        <GameLayoutWithPageTitles route={route} />
+        <title>{METADATA}</title>
+        {pageTitle ? <title>{pageTitle}</title> : null}
         <Announcer tree={route} reads={reads} />
       </>
     );
   }
 
-  // The game page, then its libro game, and back: the announcer read «Root · MeepleAI» on /play too.
-  it('reads the title of a page with its own in the commit that reaches it, and the game’s on the way back', () => {
-    const reads: string[] = [];
-    const { rerender } = render(<AppWithOwnTitles route="game" reads={reads} />);
+  /** The texts of the `<title>`s React put in the document, not the hook's. */
+  function metadataTitles(): (string | null)[] {
+    return [...document.head.querySelectorAll('title:not([itemprop])')].map(
+      title => title.textContent
+    );
+  }
 
-    rerender(<AppWithOwnTitles route="play" reads={reads} />);
-    rerender(<AppWithOwnTitles route="game" reads={reads} />);
+  // The game page, then its libro game, and back. The announcer reads in the commit of the navigation, before the
+  // page's `<title>` exists: it reads the page's title because the layout claims it, not because Next put it there.
+  it('reads, in the commit of a navigation, the title a layout claims for a page whose metadata comes later', () => {
+    const reads: string[] = [];
+    const { rerender } = render(<AppWithPageTitles route="game" pageTitle={null} reads={reads} />);
+
+    rerender(<AppWithPageTitles route="play" pageTitle={null} reads={reads} />);
+    expect(metadataTitles()).not.toContain(PLAY);
+    rerender(<AppWithPageTitles route="play" pageTitle={PLAY} reads={reads} />);
+    rerender(<AppWithPageTitles route="game" pageTitle={null} reads={reads} />);
 
     expect(reads).toEqual(['Root · MeepleAI', PLAY, 'Root · MeepleAI']);
+    expect(document.title).toBe('Root · MeepleAI');
   });
 });

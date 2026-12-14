@@ -1,9 +1,10 @@
 import { Content } from './_content';
+import { CAMPAIGN_TITLE } from '../../_lib/page-titles';
 
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Campagna libro game',
+  title: CAMPAIGN_TITLE,
 };
 
 export default async function PlayCampaignPage({

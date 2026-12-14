@@ -18,7 +18,9 @@
  */
 
 import { waitFor } from '@testing-library/react';
-import { useParams, useSelectedLayoutSegment } from 'next/navigation';
+import { useEffect } from 'react';
+
+import { useParams, useSelectedLayoutSegments } from 'next/navigation';
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 
 import { renderWithIntl } from '../../../../../__tests__/fixtures/common-fixtures';
@@ -29,8 +31,13 @@ import { LibraryGameHeader } from '../layout';
 
 vi.mock('next/navigation', () => ({
   useParams: vi.fn(),
-  useSelectedLayoutSegment: vi.fn(),
+  useSelectedLayoutSegments: vi.fn(),
 }));
+
+/** The segments below the layout, as Next gives them: none on the game page, `['play', '<id>']` on a campaign. */
+function setSegments(...segments: string[]): void {
+  (useSelectedLayoutSegments as Mock).mockReturnValue(segments);
+}
 
 const mockUseLibraryGameDetail = vi.fn();
 vi.mock('@/hooks/queries/useLibrary', () => ({
@@ -46,7 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   (useParams as Mock).mockReturnValue({ gameId: 'cc1678e8-f460-4b53-81f6-6d6539f82b65' });
   // The game page itself: no segment below the layout.
-  (useSelectedLayoutSegment as Mock).mockReturnValue(null);
+  setSegments();
 });
 
 describe('LibraryGameHeader — #5315', () => {
@@ -59,7 +66,7 @@ describe('LibraryGameHeader — #5315', () => {
   });
 
   it('the chat of the game (`/agent`) has its own title, not the one of the game page', () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('agent');
+    setSegments('agent');
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
 
     renderWithIntl(<LibraryGameHeader />);
@@ -83,7 +90,7 @@ describe('LibraryGameHeader — #5315', () => {
 
   // `/agent` decides from libraryGameRoute too, and shows the same failed read.
   it('the chat of the game: a catalog answer the library could not confirm is a failed read there too', () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('agent');
+    setSegments('agent');
     mockUseLibraryGameDetail.mockReturnValue({
       data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
       isLoading: false,
@@ -103,7 +110,7 @@ describe('LibraryGameHeader — #5315', () => {
   ])(
     'the page /%s shows the game from a catalog answer the library could not confirm: the title names it',
     (segment, title) => {
-      (useSelectedLayoutSegment as Mock).mockReturnValue(segment);
+      setSegments(segment);
       mockUseLibraryGameDetail.mockReturnValue({
         data: { libraryEntryId: '', gameTitle: 'Catan', source: 'catalog-unverified' },
         isLoading: false,
@@ -118,7 +125,7 @@ describe('LibraryGameHeader — #5315', () => {
 
   // React Query keeps the last answer when a rereading fails: the page still shows the game, and so does the title.
   it('under the other pages a rereading that failed keeps the title of the game shown', () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    setSegments('kb');
     mockUseLibraryGameDetail.mockReturnValue({
       data: { libraryEntryId: 'entry-1', gameTitle: 'Catan', source: 'library' },
       isLoading: false,
@@ -131,7 +138,7 @@ describe('LibraryGameHeader — #5315', () => {
   });
 
   it('under the other pages the first read in progress says the game is loading', () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    setSegments('kb');
     mockUseLibraryGameDetail.mockReturnValue({ data: undefined, isLoading: true, isError: false });
 
     renderWithIntl(<LibraryGameHeader />);
@@ -140,7 +147,7 @@ describe('LibraryGameHeader — #5315', () => {
   });
 
   it('under the other pages a failed read with no answer still says the game did not load', () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('kb');
+    setSegments('kb');
     mockUseLibraryGameDetail.mockReturnValue({ data: undefined, isLoading: false, isError: true });
 
     renderWithIntl(<LibraryGameHeader />);
@@ -155,7 +162,7 @@ describe('LibraryGameHeader — #5315', () => {
     ['kb', 'Knowledge Base · Catan · MeepleAI'],
     ['toolkit', 'Scoresheet · Catan · MeepleAI'],
   ])('the page /%s says which page of the game it is', (segment, title) => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue(segment);
+    setSegments(segment);
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
 
     renderWithIntl(<LibraryGameHeader />);
@@ -165,48 +172,91 @@ describe('LibraryGameHeader — #5315', () => {
 });
 
 /**
- * The libro-game pages (`/play` and below) have titles of their own in their metadata: «Riprendi campagna · Libro
- * game», «Campagna libro game», «Encounter Book | MeepleAI», «Traduci pagina libro game». The layout claimed the title
- * of the game over them, on a direct load and after every navigation, and the route announcer read «Catan · MeepleAI».
+ * The libro-game pages (`/play` and below) have titles of their own in their metadata. On a client navigation
+ * (`router.push`, the way the app reaches them) Next mounts that `<title>` in a later commit than the navigation's, and
+ * its route announcer reads `document.title` in the navigation's: from the game page to `/play` a screen reader heard
+ * nothing, or the generic title of the app (browser, revisione di F57). The layout is mounted already and renders again
+ * in that commit: it claims the page's own title, the same text, and the announcer reads it.
  */
-describe('LibraryGameHeader — the libro-game pages keep their own title (#5315)', () => {
+describe('LibraryGameHeader — the libro-game pages (#5315)', () => {
+  const CAMPAIGN_ID = '9f0c2c55-6a4e-4a43-9d8e-1f3f7a7c0b11';
   const PLAY = 'Riprendi campagna · Libro game';
+  const CAMPAIGN = 'Campagna libro game';
+  const GENERIC = 'MeepleAI - AI-Powered Board Game Rules Assistant';
 
   afterEach(() => {
     for (const title of document.head.querySelectorAll('title[data-test-metadata]')) title.remove();
   });
 
   it.each([
-    ['the game read', { data: { gameTitle: 'Catan' }, isLoading: false, isError: false }],
+    [['play'], PLAY],
+    [['play', CAMPAIGN_ID], CAMPAIGN],
+    [['play', CAMPAIGN_ID, 'translate'], 'Traduci pagina libro game'],
+    [['play', CAMPAIGN_ID, 'encounter'], 'Encounter Book | MeepleAI'],
+  ])(
+    'under /%s the layout claims the page’s own title, before Next mounts it',
+    (segments, title) => {
+      setSegments(...segments);
+      mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
+      mountMetadataTitle(GENERIC);
+
+      renderWithIntl(<LibraryGameHeader />);
+
+      expect(document.title).toBe(title);
+    }
+  );
+
+  it.each([
     ['the game being read', { data: undefined, isLoading: true, isError: false }],
     ['the read failed', { data: undefined, isLoading: false, isError: true }],
     ['the game not found', { data: null, isLoading: false, isError: false }],
-  ])('under /play the layout claims no title (%s): the tab shows the page’s', (_label, read) => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('play');
+  ])('the title of a libro-game page does not wait for the game (%s)', (_label, read) => {
+    setSegments('play');
     mockUseLibraryGameDetail.mockReturnValue(read);
-    mountMetadataTitle(PLAY);
 
     renderWithIntl(<LibraryGameHeader />);
 
     expect(document.title).toBe(PLAY);
-    // The hook's own `<title>` (it carries `itemprop`) is not created at all.
-    expect(document.head.querySelector('title[itemprop]')).toBeNull();
   });
 
-  // The game page, then its libro game: the layout stays mounted, and its segment changes.
-  it('from the game page to /play the title of the game goes, and comes back on the way back', async () => {
+  /** Next's route announcer: it reads `document.title` in an effect on the route tree, after the effects of the page. */
+  function Announcer({ route, reads }: { readonly route: string; readonly reads: string[] }) {
+    useEffect(() => {
+      reads.push(document.title);
+    }, [route, reads]);
+    return null;
+  }
+
+  function WithAnnouncer({ route, reads }: { readonly route: string; readonly reads: string[] }) {
+    return (
+      <>
+        <LibraryGameHeader />
+        <Announcer route={route} reads={reads} />
+      </>
+    );
+  }
+
+  it('the route announcer reads the page’s title in the commit of a client navigation, the game’s on the way back', () => {
+    const reads: string[] = [];
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
-    const view = renderWithIntl(<LibraryGameHeader />);
-    expect(document.title).toBe('Catan · MeepleAI');
+    // The root layout's title, the only one Next has in the document in the commit of a navigation.
+    mountMetadataTitle(GENERIC);
+    setSegments();
+    const view = renderWithIntl(<WithAnnouncer route="game" reads={reads} />);
 
-    (useSelectedLayoutSegment as Mock).mockReturnValue('play');
+    setSegments('play');
+    view.rerender(<WithAnnouncer route="play" reads={reads} />);
+    // Next mounts the page's own `<title>` in a later commit: the announcer has read already.
     mountMetadataTitle(PLAY);
-    view.rerender(<LibraryGameHeader />);
-    await waitFor(() => expect(document.title).toBe(PLAY));
 
-    (useSelectedLayoutSegment as Mock).mockReturnValue(null);
-    view.rerender(<LibraryGameHeader />);
-    expect(document.title).toBe('Catan · MeepleAI');
+    setSegments('play', CAMPAIGN_ID);
+    view.rerender(<WithAnnouncer route="campaign" reads={reads} />);
+    mountMetadataTitle(CAMPAIGN);
+
+    setSegments();
+    view.rerender(<WithAnnouncer route="game" reads={reads} />);
+
+    expect(reads).toEqual(['Catan · MeepleAI', PLAY, CAMPAIGN, 'Catan · MeepleAI']);
   });
 });
 
@@ -230,7 +280,7 @@ describe('LibraryGameHeader — the title Next mounts after a client navigation 
 
   // «Chiedi alle regole» from the game page: the tab said «MeepleAI - AI-Powered Board Game Rules Assistant».
   it('the chat of the game keeps its title over the <title> of the metadata mounted after it', async () => {
-    (useSelectedLayoutSegment as Mock).mockReturnValue('agent');
+    setSegments('agent');
     mockUseLibraryGameDetail.mockReturnValue({ data: { gameTitle: 'Catan' }, isLoading: false });
     renderWithIntl(<LibraryGameHeader />);
     expect(document.title).toBe('Ask the rules · Catan · MeepleAI');

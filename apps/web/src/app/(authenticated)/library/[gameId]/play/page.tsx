@@ -1,9 +1,10 @@
 import { ResumePageContent } from './_content';
+import { PLAY_TITLE } from '../_lib/page-titles';
 
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Riprendi campagna · Libro game',
+  title: PLAY_TITLE,
 };
 
 /**

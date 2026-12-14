@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserLibrary;
@@ -57,6 +58,54 @@ internal static class QaStreamTestKit
             AddedAt = DateTime.UtcNow,
             OwnershipDeclaredAt = DateTime.UtcNow,
         });
+        await EnableStreamingAsync(db, userId, ct);
+        await db.SaveChangesAsync(ct);
+
+        return (userId, token, gameId);
+    }
+
+    /// <summary>
+    /// Un utente con sessione e un gioco PRIVATO suo, col manuale indicizzato (<see cref="PrivateGameKbSeed.IndexPdfAsync"/>:
+    /// PDF pronto del chiamante, un passaggio con testo e vettore di <see cref="SetupChunkText"/>), più la chiave che
+    /// accende lo streaming. Un gioco privato non ha il possesso da dichiarare: il cancello RAG guarda il proprietario.
+    /// </summary>
+    internal static async Task<(Guid UserId, string Token, Guid PrivateGameId)> SeedAskerWithPrivateGameAsync(
+        IServiceProvider services, CancellationToken ct)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (userId, token) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: ct);
+
+        var privateGameId = Guid.NewGuid();
+        db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = privateGameId,
+            OwnerId = userId,
+            Title = "Draghi di casa",
+            MinPlayers = 1,
+            MaxPlayers = 4,
+            Source = PrivateGameSource.Manual,
+        });
+        await EnableStreamingAsync(db, userId, ct);
+        await db.SaveChangesAsync(ct);
+
+        await PrivateGameKbSeed.IndexPdfAsync(
+            db, userId, privateGameId, "Ready", ct, (SetupChunkText, QueryVectorEmbeddings.Axis(1f, 0f)));
+
+        return (userId, token, privateGameId);
+    }
+
+    /// <summary>
+    /// La chiave che accende lo streaming (CONFIG-05). Si scrive una volta per database: una seconda scrittura rompe
+    /// l'indice unico su chiave e ambiente, e un test che semina due asker non deve saperlo.
+    /// </summary>
+    private static async Task EnableStreamingAsync(MeepleAiDbContext db, Guid userId, CancellationToken ct)
+    {
+        if (await db.SystemConfigurations.AnyAsync(c => c.Key == "Features.StreamingResponses", ct))
+        {
+            return;
+        }
+
         db.SystemConfigurations.Add(new SystemConfigurationEntity
         {
             Id = Guid.NewGuid(),
@@ -73,9 +122,6 @@ internal static class QaStreamTestKit
             UpdatedAt = DateTime.UtcNow,
             CreatedByUserId = userId,
         });
-        await db.SaveChangesAsync(ct);
-
-        return (userId, token, gameId);
     }
 
     /// <summary>

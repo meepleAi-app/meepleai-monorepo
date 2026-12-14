@@ -386,7 +386,8 @@ internal static class AiEndpoints
                 if (generateFollowUps && followUpTask == null && continuation is null)
                 {
                     var answer = streamContext.AnswerBuilder.ToString();
-                    followUpTask = StartFollowUpGenerationAsync(req.gameId, req.query, answer, streamContext.Snippets, mediator, logger, ct);
+                    followUpTask = StartFollowUpGenerationAsync(
+                        req.gameId, session.Principal!.Subject.Id, req.query, answer, streamContext.Snippets, mediator, logger, ct);
                 }
             }
         }
@@ -1056,6 +1057,7 @@ internal static class AiEndpoints
     // Helpers for Streaming
     private static async Task<IReadOnlyList<string>> StartFollowUpGenerationAsync(
         string gameId,
+        Guid userId,
         string query,
         string answer,
         List<Snippet> snippets,
@@ -1067,9 +1069,11 @@ internal static class AiEndpoints
         {
             if (!Guid.TryParse(gameId, out var gameGuid))
                 return new List<string>().AsReadOnly();
-            var gameDto = await mediator.Send(new GetGameByIdQuery(gameGuid), ct).ConfigureAwait(false);
 
-            if (gameDto == null || string.IsNullOrEmpty(gameDto.Title))
+            // #5367 (D10): il gioco può essere del catalogo o privato di chi chiede.
+            var gameTitle = await QaFollowUps.GameTitleAsync(mediator, gameGuid, userId, ct).ConfigureAwait(false);
+
+            if (gameTitle is null)
             {
                 logger.LogWarning("Game {GameId} not found for follow-up generation", gameId);
                 return new List<string>().AsReadOnly();
@@ -1080,8 +1084,8 @@ internal static class AiEndpoints
                 OriginalQuestion = query,
                 GeneratedAnswer = answer,
                 RagContext = snippets,
-                GameName = gameDto.Title,
-                MaxQuestions = 5
+                GameName = gameTitle,
+                MaxQuestions = QaFollowUps.MaxQuestions
             }, ct).ConfigureAwait(false);
         }
         catch (Exception ex)

@@ -377,6 +377,12 @@ internal sealed class ScriptedLlmService : ILlmService
     /// </summary>
     public Func<int, CancellationToken, Task>? BeforeChunk { get; set; }
 
+    /// <summary>
+    /// #5367: le domande che il modello restituisce quando gli si chiede il JSON dei follow-up
+    /// (<c>GenerateFollowUpQuestionsQueryHandler</c>). Con null, o per ogni altro tipo di JSON, il modello non risponde.
+    /// </summary>
+    public IReadOnlyList<string>? FollowUps { get; set; }
+
     /// <summary>#5367: il <c>userPrompt</c> di ogni chiamata a <see cref="GenerateCompletionStreamAsync"/>, in ordine.</summary>
     public IReadOnlyList<string> UserPrompts
     {
@@ -393,6 +399,7 @@ internal sealed class ScriptedLlmService : ILlmService
     {
         Script = [];
         BeforeChunk = null;
+        FollowUps = null;
         lock (_promptsLock)
         {
             _userPrompts.Clear();
@@ -435,7 +442,21 @@ internal sealed class ScriptedLlmService : ILlmService
     public Task<T?> GenerateJsonAsync<T>(
         string systemPrompt, string userPrompt,
         RequestSource source = RequestSource.Manual, CancellationToken ct = default) where T : class
-        => Task.FromResult<T?>(null);
+    {
+        // Due tipi si chiamano FollowUpQuestionsDto, e questo file ha `using Api.Models;`: quello che il gestore chiede
+        // al modello è l'altro, e si scrive col nome completo (A-13).
+        if (typeof(T) == typeof(Api.BoundedContexts.KnowledgeBase.Application.Queries.FollowUpQuestionsDto)
+            && FollowUps is { } followUps)
+        {
+            var dto = new Api.BoundedContexts.KnowledgeBase.Application.Queries.FollowUpQuestionsDto
+            {
+                Questions = [.. followUps],
+            };
+            return Task.FromResult<T?>(dto as T);
+        }
+
+        return Task.FromResult<T?>(null);
+    }
 
     public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
         IReadOnlyList<LlmMessage> messages,

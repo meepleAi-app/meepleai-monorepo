@@ -22,7 +22,7 @@ namespace Api.Tests.Integration.KnowledgeBase;
 /// <summary>
 /// #5367 (D1, D2): the answers of the game chat are saved in the thread, and the server gives them back with where
 /// in the manual they come from. First what is stored and read back; then what the stream saves, and when it saves
-/// nothing; last, the saved answer that «Continua» extends.
+/// nothing; then the saved answer that «Continua» extends; last, the follow-up questions after an answer.
 /// </summary>
 /// <remarks>
 /// It shares the host of <see cref="StreamQaSseContractCharacterizationTests"/>: the same asker, the same game and
@@ -467,6 +467,37 @@ public sealed class ChatThreadAnswersEndpointTests
             .Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
     }
 
+    // ─── Follow-ups after the answer (#5367, A10) ──────────────────────────────
+
+    [Fact]
+    public async Task AnAnswer_IsFollowedByAtMostThreeQuestions()
+    {
+        await SeedRulebookAsync();
+        _hostFixture.Llm.Script = Answer("Five cards", " each.");
+        // The model hands back five: the endpoint asks for three, and the stream carries no more than three.
+        _hostFixture.Llm.FollowUps = ["Who starts?", "How many rounds?", "What ends the game?", "Who deals?", "Can I trade?"];
+
+        var events = await QaStreamTestKit.StreamQaAsync(
+            _client, _token, new { gameId = _gameId.ToString(), query = Question }, followUps: true, Ct);
+
+        FollowUpQuestionsOf(events).Should().Equal("Who starts?", "How many rounds?", "What ends the game?");
+    }
+
+    [Fact]
+    public async Task APrivateGameAnswer_IsFollowedByQuestionsToo()
+    {
+        var (_, token, privateGameId) = await SeedAskerWithPrivateGameAsync(_hostFixture.Factory.Services, Ct);
+        _hostFixture.Llm.Script = Answer("Five cards", " each.");
+        _hostFixture.Llm.FollowUps = ["Chi inizia?", "Quanti giri?"];
+
+        var events = await QaStreamTestKit.StreamQaAsync(
+            _client, token, new { gameId = privateGameId.ToString(), query = Question }, followUps: true, Ct);
+
+        // The answer itself went through: a private game is asked about like a game of the catalog.
+        TypesOf(events).Should().Contain((int)StreamingEventType.Complete).And.NotContain((int)StreamingEventType.Error);
+        FollowUpQuestionsOf(events).Should().Equal("Chi inizia?", "Quanti giri?");
+    }
+
     // ─── Aiutanti ───────────────────────────────────────────────────────────────
 
     /// <summary>A thread of the asker on the game, filled by <paramref name="fill"/> and saved the way a handler does.</summary>
@@ -564,6 +595,13 @@ public sealed class ChatThreadAnswersEndpointTests
         events.Single(e => TypeOf(e) == (int)StreamingEventType.Complete).GetProperty("data");
 
     private static Guid AnswerMessageIdOf(JsonElement complete) => complete.GetProperty("answerMessageId").GetGuid();
+
+    /// <summary>The questions of the one FollowUpQuestions event (type 8) of the stream.</summary>
+    private static List<string> FollowUpQuestionsOf(IEnumerable<JsonElement> events) =>
+        events.Should().ContainSingle(e => TypeOf(e) == (int)StreamingEventType.FollowUpQuestions).Subject
+            .GetProperty("data").GetProperty("questions").EnumerateArray()
+            .Select(q => q.GetString()!)
+            .ToList();
 
     /// <summary>The references of a Complete event or of a message of the thread, as (PDF, page).</summary>
     private static List<(Guid PdfId, int? Page)> ReferencesOf(JsonElement owner) =>

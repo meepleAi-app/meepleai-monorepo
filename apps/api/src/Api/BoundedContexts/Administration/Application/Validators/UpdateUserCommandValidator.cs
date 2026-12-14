@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Administration.Application.Commands;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using FluentValidation;
 
 namespace Api.BoundedContexts.Administration.Application.Validators;
@@ -29,6 +30,8 @@ internal sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserC
         RuleFor(x => x.DisplayName)
             .MaximumLength(100)
             .WithMessage("DisplayName must not exceed 100 characters")
+            .Must(DisplayNameWithoutAddress.Holds)
+            .WithMessage(DisplayNameWithoutAddress.Message)
             .When(x => !string.IsNullOrEmpty(x.DisplayName));
 
         RuleFor(x => x.Role)

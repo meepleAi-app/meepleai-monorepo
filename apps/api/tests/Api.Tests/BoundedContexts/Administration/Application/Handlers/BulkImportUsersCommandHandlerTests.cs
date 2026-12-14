@@ -233,4 +233,28 @@ user4@test.com,User Four,user,ValidPassword!";
         result.Errors[0].Should().NotContain(sensitiveDbMessage,
             because: "raw infrastructure exception messages must not be forwarded to clients");
     }
+
+    [Theory]
+    [Trait("Issue", "5333")]
+    [InlineData("marta.rossi@vecchio.it")]
+    [InlineData("Marta (marta.rossi@vecchio.it)")]
+    [InlineData("DJ@Home.TV")]
+    public async Task Handle_ARowWhoseNameHoldsAnAt_IsRefused_AndReportedWithoutTheName(string name)
+    {
+        // #5333: a name with an «@» shows an address to other users. The rows after it are still imported.
+        _mockUserRepository.Setup(r => r.ExistsByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var saved = new List<User>();
+        _mockUserRepository
+            .Setup(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+            .Callback<User, CancellationToken>((user, _) => saved.Add(user));
+        var csvContent = $"email,displayName,role,password\nmarta@test.com,{name},user,UnusualPwd123!\nanna@test.com,Anna Bianchi,user,UnusualPwd456!";
+
+        var result = await _handler.Handle(new BulkImportUsersCommand(csvContent, Guid.NewGuid()), CancellationToken.None);
+
+        result.SuccessCount.Should().Be(1);
+        result.Errors.Should().ContainSingle()
+            .Which.Should().Be($"Line 1: {Api.BoundedContexts.Authentication.Domain.Constants.DisplayNameWithoutAddress.Message}");
+        saved.Select(u => u.DisplayName).Should().Equal("Anna Bianchi");
+    }
 }

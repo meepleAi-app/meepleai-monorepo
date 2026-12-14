@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using Api.BoundedContexts.Authentication.Application.DTOs;
 using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.Entities;
@@ -62,13 +61,10 @@ internal sealed class AcceptInvitationCommandHandler : ICommandHandler<AcceptInv
         var role = Role.Parse(invitation.Role);
         var passwordHash = PasswordHash.Create(command.Password);
         var userId = Guid.NewGuid();
-        // Sanitize display name: strip non-alphanumeric chars except dots/hyphens/underscores, max 50 chars
-        var rawName = email.Value.Split('@')[0];
-        var displayName = Regex.Replace(rawName, @"[^a-zA-Z0-9._\-]", "", RegexOptions.None, TimeSpan.FromSeconds(1));
-        if (string.IsNullOrWhiteSpace(displayName))
-            displayName = "User";
-        if (displayName.Length > 50)
-            displayName = displayName[..50];
+        // #5333: a generated name, as at registration and in the bulk variant (#5173). The part of the address before
+        // the «@», which this used to save, showed the address to everyone the user plays with; the user can choose a
+        // name from the profile.
+        var displayName = GeneratedDisplayName.Create();
 
         var user = new User(
             id: userId,

@@ -415,10 +415,11 @@ public sealed class InvitationSecurityTests
     [InlineData("=cmd|'/C calc'!A0")]
     [InlineData("+cmd|'/C calc'!A0")]
     [InlineData("-cmd|'/C calc'!A0")]
-    [InlineData("@SUM(1+1)*cmd|'/C calc'!A0")]
     [InlineData("=HYPERLINK(\"http://evil.com\")")]
     public void ProvisionAndInviteValidator_CsvInjectionInDisplayName_ValidatorConstrainsLength(string csvPayload)
     {
+        // #5333: a payload with an «@» («@SUM(…)») is refused now, as every name with one:
+        // DisplayNameWithoutAddressValidatorTests holds it.
         // The validator constrains DisplayName to 2-100 chars and requires non-empty.
         // CSV injection payloads that fit within length constraints are accepted by the validator.
         // Defense-in-depth: CSV export code must quote/escape fields.

@@ -639,16 +639,16 @@ internal sealed class HandleOAuthCallbackCommandHandler : ICommandHandler<Handle
                 // valid PBKDF2 hash.
                 // R3 (auth security fixes): if the OAuth provider didn't
                 // send a display name, fall back to a random Player-{ShortGuid}
-                // — never to the email local-part. The user can change it
+                // — never to the email local-part. #5333: a provider's name with
+                // an «@» is an address, and gets the same. The user can change it
                 // later via /users/profile.
-                var fallbackDisplayName = GeneratedDisplayName.Create();
 
                 var domainUser = User.CreateForOAuth(
                     id: Guid.NewGuid(),
 #pragma warning disable CS8602
                     email: new Email(userInfo.Email.ToLowerInvariant()),
 #pragma warning restore CS8602
-                    displayName: userInfo.Name ?? fallbackDisplayName,
+                    displayName: DisplayNameWithoutAddress.OrGenerated(userInfo.Name),
                     role: Role.User,
                     tier: null,
                     oauthProvider: providerLower,

@@ -243,6 +243,8 @@ public sealed class VectorReembeddingServiceTests : IDisposable
         doc.FirstIndexedAt.Should().Be(firstIndex);
         _log.Entries.Should().Contain(l => l.Contains("leaves out 1 vector documents", StringComparison.Ordinal),
             "the log says how many the batch left to the pipeline");
+        _log.Entries.Should().NotContain(l => l.Contains("left to their pipeline:", StringComparison.Ordinal),
+            "it is not among the documents that changed during the run: the batch never took it");
     }
 
     [Theory]

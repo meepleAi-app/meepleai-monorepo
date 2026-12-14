@@ -21,6 +21,14 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// Non lancia, salvo per l'annullamento: la risposta è già stata letta, e un errore dopo i token la farebbe sparire.
 /// Ogni altro guasto si registra come errore e dà null, cioè un Complete senza l'id del messaggio.
 /// </para>
+/// <para>
+/// Rilegge e salva in uno scope suo, con un contesto e un raccoglitore di eventi suoi. Dopo di lui la richiesta salva
+/// ancora sul proprio contesto: la riga di <c>ai_request_logs</c>, anche dopo un «Ferma», con
+/// <see cref="CancellationToken.None"/>. Un salvataggio che lancia lascia il thread <c>Modified</c> nel tracker, e
+/// gli eventi dei messaggi nel raccoglitore, che si svuota solo dopo un salvataggio riuscito. Sul contesto della
+/// richiesta il log li riscriverebbe: una risposta fermata finirebbe salvata, oppure il log fallirebbe sullo stesso
+/// guasto e la sua riga si perderebbe. Nello scope del registro, il tentativo finisce con lo scope.
+/// </para>
 /// </remarks>
 internal interface IChatAnswerRecorder
 {
@@ -82,17 +90,16 @@ internal sealed record RecordedAnswer(Guid AnswerMessageId, IReadOnlyList<Answer
 /// <inheritdoc cref="IChatAnswerRecorder"/>
 internal sealed class ChatAnswerRecorder : IChatAnswerRecorder
 {
-    private readonly IChatThreadRepository _threads;
-    private readonly IUnitOfWork _unitOfWork;
+    private readonly IServiceScopeFactory _scopes;
     private readonly ILogger<ChatAnswerRecorder> _logger;
 
-    public ChatAnswerRecorder(
-        IChatThreadRepository threads,
-        IUnitOfWork unitOfWork,
-        ILogger<ChatAnswerRecorder> logger)
+    /// <param name="scopes">
+    /// Lo scope di ogni salvataggio, da cui vengono <see cref="IChatThreadRepository"/> e <see cref="IUnitOfWork"/>.
+    /// </param>
+    /// <param name="logger">I log del rifiuto previsto e del guasto.</param>
+    public ChatAnswerRecorder(IServiceScopeFactory scopes, ILogger<ChatAnswerRecorder> logger)
     {
-        _threads = threads ?? throw new ArgumentNullException(nameof(threads));
-        _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _scopes = scopes ?? throw new ArgumentNullException(nameof(scopes));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
@@ -133,7 +140,7 @@ internal sealed class ChatAnswerRecorder : IChatAnswerRecorder
     }
 
     /// <summary>
-    /// Rilegge il thread, lo cambia con <paramref name="record"/> se lo può ricevere, e lo salva.
+    /// Rilegge il thread, lo cambia con <paramref name="record"/> se lo può ricevere, e lo salva, in uno scope suo.
     /// <paramref name="continuedAnswerId"/> è, per una continuazione, il messaggio da prolungare; null per uno scambio nuovo.
     /// </summary>
     private async Task<RecordedAnswer?> RecordAsync(
@@ -146,7 +153,13 @@ internal sealed class ChatAnswerRecorder : IChatAnswerRecorder
     {
         try
         {
-            var thread = await _threads.GetByIdAsync(threadId, cancellationToken).ConfigureAwait(false);
+            // Nello scope della richiesta un salvataggio fallito o annullato resterebbe in sospeso per il suo
+            // salvataggio successivo (vedi le note dell'interfaccia): qui il tentativo finisce con lo scope.
+            var scope = _scopes.CreateAsyncScope();
+            await using var disposal = scope.ConfigureAwait(false);
+            var threads = scope.ServiceProvider.GetRequiredService<IChatThreadRepository>();
+
+            var thread = await threads.GetByIdAsync(threadId, cancellationToken).ConfigureAwait(false);
             if (thread is null)
             {
                 LogNothingSaved(threadId, userId, gameId, "the thread is gone");
@@ -160,8 +173,8 @@ internal sealed class ChatAnswerRecorder : IChatAnswerRecorder
             }
 
             var answer = record(thread);
-            await _threads.UpdateAsync(thread, cancellationToken).ConfigureAwait(false);
-            await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await threads.UpdateAsync(thread, cancellationToken).ConfigureAwait(false);
+            await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             return new RecordedAnswer(answer.Id, answer.References);
         }
 #pragma warning disable CA1031 // Do not catch general exception types

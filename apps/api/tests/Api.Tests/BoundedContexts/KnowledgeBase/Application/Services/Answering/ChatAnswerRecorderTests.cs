@@ -6,6 +6,7 @@ using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -16,11 +17,12 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering
 /// #5367 (D1, A-8): il registro salva domanda e risposta nel thread di chi chiede, sullo stesso gioco, e la risposta
 /// intera dopo «Continua». Rilegge il thread al salvataggio: un thread di un altro, di un altro gioco o senza gioco,
 /// dell'assistente in partita, chiuso o sparito non riceve niente, e lo dice con un log informativo, non con un
-/// errore. Un guasto del salvataggio dà null; l'annullamento risale.
+/// errore. Un guasto del salvataggio dà null; l'annullamento risale. Che il salvataggio avvenga in uno scope suo, e
+/// che un tentativo fallito non resti alla richiesta, lo prova <c>ChatAnswerRecorderFailedSaveIntegrationTests</c>.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
-public sealed class ChatAnswerRecorderTests
+public sealed class ChatAnswerRecorderTests : IDisposable
 {
     private static readonly Guid UserId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid OtherUserId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -41,7 +43,21 @@ public sealed class ChatAnswerRecorderTests
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<ILogger<ChatAnswerRecorder>> _logger = new();
 
-    private ChatAnswerRecorder CreateRecorder() => new(_threads.Object, _unitOfWork.Object, _logger.Object);
+    /// <summary>Gli scope da cui il registro prende il repository e l'unità di lavoro: qui danno i due doppi.</summary>
+    private readonly ServiceProvider _services;
+
+    public ChatAnswerRecorderTests()
+    {
+        _services = new ServiceCollection()
+            .AddScoped(_ => _threads.Object)
+            .AddScoped(_ => _unitOfWork.Object)
+            .BuildServiceProvider();
+    }
+
+    public void Dispose() => _services.Dispose();
+
+    private ChatAnswerRecorder CreateRecorder() =>
+        new(_services.GetRequiredService<IServiceScopeFactory>(), _logger.Object);
 
     private static ChatThread ThreadOf(Guid userId, Guid? gameId, Guid? liveSessionId = null) =>
         new(Guid.NewGuid(), userId, gameId, liveSessionId: liveSessionId);

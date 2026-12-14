@@ -48,7 +48,18 @@ internal sealed record AnswerRequest(
 /// #4389: ciò che una continuazione prosegue, letto dal gettone riscattato e non dal client: la domanda
 /// della risposta tagliata, che decide lingua, recupero e prompt, e il testo già consegnato.
 /// </summary>
-internal sealed record AnswerContinuation(string OriginalQuery, string PartialAnswer);
+/// <param name="OriginalQuery">La domanda della risposta tagliata.</param>
+/// <param name="PartialAnswer">Il testo già consegnato, da proseguire.</param>
+/// <param name="ThreadId">#5367: il thread della risposta tagliata. Il <c>chatId</c> del client non conta.</param>
+/// <param name="AnswerMessageId">
+/// #5367: il messaggio in cui la risposta tagliata si è salvata, dove si salva la risposta intera; null se non si è
+/// salvata, e allora la continuazione non scrive niente.
+/// </param>
+internal sealed record AnswerContinuation(
+    string OriginalQuery,
+    string PartialAnswer,
+    Guid? ThreadId = null,
+    Guid? AnswerMessageId = null);
 
 /// <summary>
 /// #4169 (6c-3, ADR-095 D8): la prova di una versione non pubblicata dalla pagina «Agente». La pipeline

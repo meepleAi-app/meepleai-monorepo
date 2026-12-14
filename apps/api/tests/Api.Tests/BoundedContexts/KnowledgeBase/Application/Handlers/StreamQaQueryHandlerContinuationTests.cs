@@ -290,4 +290,72 @@ public partial class StreamQaQueryHandlerTests
         _llmServiceMock.Verify(
             x => x.GenerateAnswerStreamAsync(It.IsAny<LlmAnswerRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    // ─── #5367: «Continua» prolunga la risposta salvata ─────────────────────────
+    //
+    // Il gettone nomina il thread e il messaggio della risposta tagliata, se si è salvata: è lì che la continuazione
+    // scrive la risposta intera. Il client non sceglie il messaggio.
+
+    [Fact]
+    public async Task Handle_ATruncatedAnswerSavedInTheThread_IssuesAGrantWithItsMessageId()
+    {
+        var gameId = Guid.NewGuid();
+        var threadId = AnEmptyThreadOfTheAsker(gameId);
+        var query = new StreamQaQuery(gameId.ToString(), TruncatedQuestion, TestUserId, "User", ThreadId: threadId);
+        SetupHappyPathMocks(query.GameId, query.Query);
+        TheModelCutsTheAnswerAfter("First", " you shuffle");
+        _answerRecorder.NextAnswerId = AnswerId;
+
+        var events = await CollectEventsAsync(query);
+
+        CompleteOf(events).AnswerMessageId.Should().Be(AnswerId, "the truncated answer was saved");
+        var issued = _continuations.Issued.Should().ContainSingle().Subject;
+        issued.Grant.AnswerMessageId.Should().Be(AnswerId, "the continuation extends the message the answer was saved in");
+        issued.Grant.ThreadId.Should().Be(threadId);
+        issued.Grant.Should().Be(
+            new ContinuationGrant(TestUserId, gameId, threadId, TruncatedQuestion, "First you shuffle", AnswerId));
+    }
+
+    [Fact]
+    public async Task Handle_AContinuationOfASavedAnswer_RecordsTheWholeAnswerInTheSameMessage()
+    {
+        var gameId = Guid.NewGuid();
+        var threadId = Guid.NewGuid();
+        var query = new StreamQaQuery(gameId.ToString(), string.Empty, TestUserId, "User",
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "First you", threadId, AnswerId));
+        SetupHappyPathMocks(query.GameId, TruncatedQuestion);
+        SetupLlmStreamingMock([" shuffle the deck."]);
+
+        var events = await CollectEventsAsync(query);
+
+        var continued = _answerRecorder.Continuations.Should().ContainSingle().Subject;
+        continued.AnswerMessageId.Should().Be(AnswerId);
+        continued.WholeAnswer.Should().Be("First you shuffle the deck.", "the message keeps the whole answer, as on screen");
+        continued.ThreadId.Should().Be(threadId, "the thread comes from the token, not from the client");
+        continued.UserId.Should().Be(TestUserId);
+        continued.GameId.Should().Be(gameId);
+        _answerRecorder.Answers.Should().BeEmpty("a continuation adds no exchange: it extends the answer it continues");
+        CompleteOf(events).AnswerMessageId.Should().Be(AnswerId, "the client keeps rating the same message");
+    }
+
+    [Fact]
+    public async Task Handle_AContinuationWithoutASavedAnswer_RecordsNothing()
+    {
+        // The answer was cut in a thread, but not saved there (a thread that did not take it, a failed save): the
+        // token names the thread and no message.
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(gameId.ToString(), string.Empty, TestUserId, "User",
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "First you", Guid.NewGuid(), AnswerMessageId: null));
+        SetupHappyPathMocks(query.GameId, TruncatedQuestion);
+        SetupLlmStreamingMock([" shuffle the deck."]);
+
+        var events = await CollectEventsAsync(query);
+
+        string.Concat(TokensOf(events)).Should().Be(" shuffle the deck.", "the continuation goes out all the same");
+        _answerRecorder.Continuations.Should().BeEmpty("there is no saved answer to extend");
+        _answerRecorder.Answers.Should().BeEmpty();
+        CompleteOf(events).AnswerMessageId.Should().BeNull();
+    }
 }

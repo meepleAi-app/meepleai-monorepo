@@ -22,7 +22,7 @@ namespace Api.Tests.Integration.KnowledgeBase;
 /// <summary>
 /// #5367 (D1, D2): the answers of the game chat are saved in the thread, and the server gives them back with where
 /// in the manual they come from. First what is stored and read back; then what the stream saves, and when it saves
-/// nothing.
+/// nothing; last, the saved answer that «Continua» extends.
 /// </summary>
 /// <remarks>
 /// It shares the host of <see cref="StreamQaSseContractCharacterizationTests"/>: the same asker, the same game and
@@ -361,6 +361,112 @@ public sealed class ChatThreadAnswersEndpointTests
         ReferencesOf(messages[1]).Should().Equal(firstReferences);
     }
 
+    // ─── «Continua» prolunga la risposta salvata (#5367, A7) ───────────────────
+    // The message to extend comes from the token: the chatId of the client does not count.
+
+    [Fact]
+    public async Task Continua_ExtendsTheSavedAnswer_InTheSameMessage()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = AnswerEndingWith("length", "Each player", " draws");
+        var truncated = await StreamQaAsync(Question, threadId);
+        var answerMessageId = AnswerMessageIdOf(CompleteOf(truncated));
+
+        _hostFixture.Llm.Script = Answer(" five cards.");
+        var complete = CompleteOf(await ContinueAsync(new
+        {
+            gameId = _gameId.ToString(),
+            query = string.Empty,
+            continuationToken = OfferedToken(truncated),
+        }));
+
+        AnswerMessageIdOf(complete).Should().Be(answerMessageId, "the client keeps rating the same message");
+        var thread = await GetThreadAsync(threadId);
+        thread.GetProperty("messageCount").GetInt32().Should().Be(2, "a continuation adds no message");
+        var answer = MessagesOf(thread)[1];
+        answer.GetProperty("id").GetGuid().Should().Be(answerMessageId);
+        answer.GetProperty("content").GetString().Should().Be("Each player draws five cards.");
+    }
+
+    [Fact]
+    public async Task Continua_WithAnotherThreadAsChatId_ExtendsTheThreadOfTheToken()
+    {
+        await SeedRulebookAsync();
+        var first = await CreateThreadAsync(_token);
+        var second = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = AnswerEndingWith("length", "Each player", " draws");
+        var truncated = await StreamQaAsync(Question, first);
+        var answerMessageId = AnswerMessageIdOf(CompleteOf(truncated));
+
+        _hostFixture.Llm.Script = Answer(" five cards.");
+        var complete = CompleteOf(await ContinueAsync(new
+        {
+            gameId = _gameId.ToString(),
+            query = string.Empty,
+            chatId = second,
+            continuationToken = OfferedToken(truncated),
+        }));
+
+        AnswerMessageIdOf(complete).Should().Be(answerMessageId);
+        var firstMessages = MessagesOf(await GetThreadAsync(first));
+        firstMessages.Should().HaveCount(2);
+        firstMessages[1].GetProperty("content").GetString().Should().Be("Each player draws five cards.");
+        (await GetThreadAsync(second)).GetProperty("messageCount").GetInt32()
+            .Should().Be(0, "the thread the client named is not the one of the token, and it stays as it was");
+    }
+
+    [Fact]
+    public async Task Continua_OfAnAnswerAskedOutsideAThread_SavesNothing()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = AnswerEndingWith("length", "Each player", " draws");
+        var truncated = await QaStreamTestKit.StreamQaAsync(
+            _client, _token, new { gameId = _gameId.ToString(), query = Question }, followUps: false, Ct);
+        CompleteOf(truncated).TryGetProperty("answerMessageId", out _)
+            .Should().BeFalse("asked outside a thread, nothing was saved");
+
+        // The client names a thread of its own when it continues: a token of an answer that was not saved writes
+        // nothing anywhere.
+        _hostFixture.Llm.Script = Answer(" five cards.");
+        var complete = CompleteOf(await ContinueAsync(new
+        {
+            gameId = _gameId.ToString(),
+            query = string.Empty,
+            chatId = threadId,
+            continuationToken = OfferedToken(truncated),
+        }));
+
+        complete.TryGetProperty("answerMessageId", out _).Should().BeFalse("there was no saved answer to extend");
+        (await GetThreadAsync(threadId)).GetProperty("messageCount").GetInt32().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Continua_CarriesTheOldAndTheNewReferences()
+    {
+        var pdfId = await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = AnswerEndingWith("length", SetupChunkText);
+        var truncated = await StreamQaAsync(Question, threadId);
+        ReferencesOf(CompleteOf(truncated)).Should().Equal((pdfId, (int?)SetupChunkPage));
+
+        // The chat sends the chatId of the thread it is in, the thread of the token too.
+        _hostFixture.Llm.Script = Answer(ScoringChunkText);
+        var complete = CompleteOf(await ContinueAsync(new
+        {
+            gameId = _gameId.ToString(),
+            query = string.Empty,
+            chatId = threadId,
+            continuationToken = OfferedToken(truncated),
+        }));
+
+        // The continuation replaces the answer on screen: its Complete says where the whole of it comes from.
+        ReferencesOf(complete).Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
+        ReferencesOf(MessagesOf(await GetThreadAsync(threadId))[1])
+            .Should().Equal((pdfId, (int?)SetupChunkPage), (pdfId, (int?)ScoringChunkPage));
+    }
+
     // ─── Aiutanti ───────────────────────────────────────────────────────────────
 
     /// <summary>A thread of the asker on the game, filled by <paramref name="fill"/> and saved the way a handler does.</summary>
@@ -445,8 +551,19 @@ public sealed class ChatThreadAnswersEndpointTests
         QaStreamTestKit.StreamQaAsync(
             _client, _token, new { gameId = _gameId.ToString(), query, chatId }, followUps: false, Ct);
 
+    /// <summary>«Continua»: <paramref name="body"/> carries the token, an empty query and, maybe, a chatId.</summary>
+    private Task<List<JsonElement>> ContinueAsync(object body) =>
+        QaStreamTestKit.StreamQaAsync(_client, _token, body, followUps: false, Ct);
+
+    /// <summary>The token of «Continua» that a truncated answer offers.</summary>
+    private static string OfferedToken(IEnumerable<JsonElement> events) =>
+        events.Should().ContainSingle(e => TypeOf(e) == (int)StreamingEventType.ContinuationAvailable).Subject
+            .GetProperty("data").GetProperty("continuationToken").GetString()!;
+
     private static JsonElement CompleteOf(IEnumerable<JsonElement> events) =>
         events.Single(e => TypeOf(e) == (int)StreamingEventType.Complete).GetProperty("data");
+
+    private static Guid AnswerMessageIdOf(JsonElement complete) => complete.GetProperty("answerMessageId").GetGuid();
 
     /// <summary>The references of a Complete event or of a message of the thread, as (PDF, page).</summary>
     private static List<(Guid PdfId, int? Page)> ReferencesOf(JsonElement owner) =>

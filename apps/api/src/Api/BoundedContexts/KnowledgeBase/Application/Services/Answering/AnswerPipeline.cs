@@ -276,9 +276,10 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             // lo scambio che il client ha tolto dallo schermo con «Ferma» non si salva.
             var cachedReferences = await ReferencesForAsync(
                 replayed, [], servedSnippets, query.UserId, cancellationToken).ConfigureAwait(false);
+            // Una continuazione non passa mai dalla cache, quindi qui non c'è raccordo.
             var recordedFromCache = await RecordInThreadAsync(
-                query, askedAt, replayed, cachedReferences, profile.VersionId, language.Language, cancellationToken)
-                .ConfigureAwait(false);
+                query, askedAt, replayed, joiner: null, cachedReferences, profile.VersionId, language.Language,
+                cancellationToken).ConfigureAwait(false);
 
             // Emit complete
             yield return CreateEvent(StreamingEventType.Complete,
@@ -495,8 +496,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         var references = await ReferencesForAsync(
             answer, inlineCitations, allSnippets, query.UserId, cancellationToken).ConfigureAwait(false);
         var recorded = await RecordInThreadAsync(
-            query, askedAt, answer, references, profile.VersionId, language, cancellationToken).ConfigureAwait(false);
+            query, askedAt, answer, joiner, references, profile.VersionId, language, cancellationToken)
+            .ConfigureAwait(false);
 
+        // #5367: il Complete porta i riferimenti salvati. Per una continuazione sono quelli della risposta intera, che
+        // il client mette al posto di quella tagliata: i suoi, poi i nuovi.
         yield return CreateEvent(StreamingEventType.Complete,
             new StreamingComplete(0, 0, tokenCount, tokenCount, overallConfidence.Value,
                 ProfileVersionId: profile.VersionId,
@@ -515,12 +519,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // una risposta vuota (non c'è niente da proseguire), né per una risposta che è già una
         // continuazione: una sola per risposta, o «Continua» diventerebbe generazione senza limite.
         // Se Redis non risponde l'id non c'è, e la risposta esce senza «Continua» (decisione 2).
+        // #5367: se la risposta tagliata si è salvata, il gettone porta il suo messaggio: la continuazione lo prolunga.
         if (truncated
             && answer.Length > 0
             && query.Continuation is null)
         {
             var continuationToken = await _continuations.IssueAsync(
-                new ContinuationGrant(query.UserId, gameGuid, query.ThreadId, query.Query, delivered),
+                new ContinuationGrant(
+                    query.UserId, gameGuid, query.ThreadId, query.Query, delivered, recorded?.AnswerMessageId),
                 cancellationToken).ConfigureAwait(false);
             if (continuationToken is not null)
             {
@@ -585,26 +591,44 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     /// <summary>
-    /// #5367 (D1): salva domanda e risposta nel thread nominato dalla richiesta, se c'è da salvare: una risposta non
-    /// vuota, che non è una continuazione (la prolunga A7), di cui si sa dove sta nel manuale
+    /// #5367 (D1): salva nel thread, se c'è da salvare: una risposta non vuota, di cui si sa dove sta nel manuale
     /// (<paramref name="references"/> non null, vedi <see cref="ReferencesForAsync"/>) e che il client sta ancora
-    /// leggendo. Se il thread può riceverla lo decide il registro, che la rilegge; null quando non salva.
+    /// leggendo. Una domanda va in fondo al thread nominato dalla richiesta. Il seguito di «Continua» prolunga invece
+    /// la risposta che il gettone nomina, nel thread del gettone, con il testo intero che il client ha a schermo
+    /// (<see cref="ContinuationJoiner.Whole"/>): il <c>chatId</c> della richiesta non conta, e il gettone di una
+    /// risposta che non si è salvata non scrive niente. Se il thread può ricevere ciò che si salva lo decide il
+    /// registro, che lo rilegge; null quando non salva. Il raccordo (<c>joiner</c>) c'è solo per «Continua».
     /// </summary>
     private async Task<RecordedAnswer?> RecordInThreadAsync(
         AnswerRequest query,
         DateTime askedAt,
         string answer,
+        ContinuationJoiner? joiner,
         IReadOnlyList<AnswerReference>? references,
         Guid profileVersionId,
         string language,
         CancellationToken cancellationToken)
     {
-        if (query.ThreadId is not { } threadId
-            || query.Continuation is not null
-            || answer.Length == 0
+        if (answer.Length == 0
             || references is null
             || cancellationToken.IsCancellationRequested
             || !Guid.TryParse(query.GameId, out var gameId))
+        {
+            return null;
+        }
+
+        if (query.Continuation is not null)
+        {
+            // Una continuazione passa sempre dal raccordo: non la serve mai la cache.
+            return query.Continuation is { ThreadId: { } continuedThreadId, AnswerMessageId: { } answerMessageId }
+                ? await _answerRecorder.RecordContinuationAsync(
+                    new ContinuationToRecord(
+                        continuedThreadId, query.UserId, gameId, answerMessageId, joiner!.Whole, references),
+                    cancellationToken).ConfigureAwait(false)
+                : null;
+        }
+
+        if (query.ThreadId is not { } threadId)
         {
             return null;
         }

@@ -325,10 +325,14 @@ internal static class AiEndpoints
             ThreadId: req.chatId,
             DocumentIds: req.documentIds,
             ResponseStyle: responseStyle,
-            // #4389: la continuazione viene dal gettone riscattato, non dal client.
+            // #4389, #5367: la continuazione, con il thread e il messaggio che prolunga, viene dal gettone, non dal client.
             Continuation: continuation is null
                 ? null
-                : new AnswerContinuation(continuation.Grant.OriginalQuery, continuation.Grant.PartialAnswer),
+                : new AnswerContinuation(
+                    continuation.Grant.OriginalQuery,
+                    continuation.Grant.PartialAnswer,
+                    continuation.Grant.ThreadId,
+                    continuation.Grant.AnswerMessageId),
             AcceptLanguage: context.Request.Headers.AcceptLanguage.ToString()); // #4168: lingua delle domande brevi
         var tokenSent = false;
         await foreach (var evt in mediator.CreateStream(query, ct).ConfigureAwait(false))

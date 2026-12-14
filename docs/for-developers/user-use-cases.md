@@ -92,7 +92,7 @@ Le pagine sotto `(authenticated)` mandano a `/login?from=` chi non ha fatto l'ac
 
 ## 6. Scheda gioco — `GAM`
 
-Il dettaglio canonico è `/games/[id]` ([ADR-091](../for-claude/architecture/adr/adr-091-canonical-game-detail-tree.md)), con le schede info, regole, FAQ, sessioni, statistiche, chat e documenti. Per un gioco nella libreria, `/library/[gameId]` è la pagina del gioco (#5315): senza schede, la fascia con «Gioca adesso» e «Chiedi alle regole», poi le sezioni partita in corso, ultima partita, le tue domande, regole e documenti, regole della casa, strumenti e informazioni. La chat del gioco ha il suo indirizzo, `/library/[gameId]/agent`.
+Per un gioco nella libreria la pagina del gioco è `/library/[gameId]` (#5315): senza schede, la fascia con «Gioca adesso» e «Chiedi alle regole», poi le sezioni partita in corso, ultima partita, le tue domande, regole e documenti, regole della casa, strumenti e informazioni. La chat del gioco ha il suo indirizzo, `/library/[gameId]/agent`. `/games/[id]` resta la scheda del catalogo, con le schede info, regole, FAQ, sessioni, statistiche, chat e documenti: per un gioco posseduto rimanda alla pagina del gioco, salvo `?vista=catalogo`. [ADR-091](../for-claude/architecture/adr/adr-091-canonical-game-detail-tree.md), che faceva di `/games/[id]` l'albero canonico, è superato in parte dalla spec di #5297.
 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|

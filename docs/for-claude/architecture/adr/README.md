@@ -81,7 +81,7 @@ Architecture Decision Records for MeepleAI. Each ADR captures significant archit
 
 | ADR | Title | Date | Status |
 |-----|-------|------|--------|
-| [091](adr-091-canonical-game-detail-tree.md) | Albero canonico del dettaglio gioco (`/games/[id]`) | 2026-09-07 | Accepted |
+| [091](adr-091-canonical-game-detail-tree.md) | Albero canonico del dettaglio gioco (`/games/[id]`) | 2026-09-07 | Accepted, superato in parte da #5297 (2026-12-14) |
 
 ## ADR Lifecycle
 

@@ -191,6 +191,73 @@ public sealed class GameNightSharedSummaryEndpointsTests
         {
             body.Should().NotContain(seatName, "the name on the seat is not what a stranger reads");
         }
+        var mvp = json.RootElement.GetProperty("mvp");
+        mvp.GetProperty("playerName").GetString().Should().Be("Marta");
+        mvp.GetProperty("wins").GetInt32().Should().Be(3, "the three wins are one account's, whatever its seats say");
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task SharedSummary_names_no_mvp_when_a_hidden_account_wins_most_under_different_seat_names()
+    {
+        string shareToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var paolo = AddUser(db, PaoloAddress, "paolo.neri");     // a profile no stranger may read
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var gameId = AddGame(db, anna);
+
+            var first = AddTrackingSession(db, gameId, anna, "GNH001", (paolo, "Il Capitano", 1), (anna, "Anna", 2));
+            var second = AddTrackingSession(db, gameId, anna, "GNH002", (paolo, "La Vedetta", 1), (anna, "Anna", 2));
+            var third = AddTrackingSession(db, gameId, anna, "GNH003", (anna, "Anna", 1), (paolo, "Paolo", 2));
+            (_, shareToken) = AddSharedNight(db, anna, gameId, first, second, third);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{shareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.GetProperty("mvp").ValueKind.Should().Be(
+            JsonValueKind.Null,
+            "Paolo won two games under two seat names and has no public name: «Anna, 1 win» would crown the runner-up");
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task SharedSummary_counts_the_wins_of_each_player_apart_even_under_the_same_seat_name()
+    {
+        string shareToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var lucaRossi = AddUser(db, "luca.rossi@example.test", "Luca Rossi");
+            var lucaBianchi = AddUser(db, "luca.bianchi@example.test", "Luca Bianchi");
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var gameId = AddGame(db, anna);
+
+            // Three different people the host seated as «Luca» (two accounts and a guest), and another guest.
+            var first = AddTrackingSession(db, gameId, anna, "GNL001", (lucaRossi, "Luca", 1), (anna, "Anna", 2));
+            var second = AddTrackingSession(db, gameId, anna, "GNL002", (lucaBianchi, "Luca", 1), (anna, "Anna", 2));
+            var third = AddTrackingSession(db, gameId, anna, "GNL003", (null, "Luca", 1), (anna, "Anna", 2));
+            var fourth = AddTrackingSession(db, gameId, anna, "GNL004", (null, "Gino", 1), (anna, "Anna", 2));
+            (_, shareToken) = AddSharedNight(db, anna, gameId, first, second, third, fourth);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{shareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        json.RootElement.GetProperty("games").EnumerateArray()
+            .Select(g => g.GetProperty("winnerName").GetString())
+            .Should().Equal("Luca Rossi", "Luca Bianchi", "Luca", "Gino");
+        var mvp = json.RootElement.GetProperty("mvp");
+        mvp.GetProperty("playerName").GetString().Should().Be("Luca Rossi", "the first of four players with one win each");
+        mvp.GetProperty("wins").GetInt32().Should().Be(1, "the wins of the others are not his, and two guests are two players");
     }
 
     [Fact]

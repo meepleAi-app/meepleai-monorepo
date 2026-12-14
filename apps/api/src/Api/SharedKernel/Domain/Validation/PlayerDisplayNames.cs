@@ -112,9 +112,20 @@ internal static class PlayerDisplayNames
         if (linkedUserId is null)
             return ForPublic(seatName, email: null, fallback);
 
-        return account is null
-            ? fallback
-            : PlayerNameLimit.Clamp(ForPublic(account.DisplayName, account.Email, fallback));
+        return account is null ? fallback : ForPublicClamped(account.DisplayName, account.Email, fallback);
+    }
+
+    /// <summary>
+    /// <see cref="ForPublic"/>, cut to the limit of a seat (<see cref="PlayerNameLimit"/>), and the cut judged again: a
+    /// profile name reaches 128 characters, and the cut can leave the part of the address before the «@» —
+    /// <c>marta.rossi Junior</c> cut after <c>marta.rossi</c>, or a longer part before the «@» cut where an accepted
+    /// invitation cuts it. Judged only once cut, an address the cut split after its «@» would lose the dot of its
+    /// domain and pass as a name: both judgements are needed.
+    /// </summary>
+    public static string ForPublicClamped(string? displayName, string? email, string fallback)
+    {
+        var cut = PlayerNameLimit.Clamp(ForPublic(displayName, email, fallback));
+        return PlayerNameLimit.Clamp(ForPublic(cut, email, fallback));
     }
 
     /// <summary><see cref="ForPublicSeat(string?, Guid?, LinkedAccount?, string)"/>, the account found by its id.</summary>

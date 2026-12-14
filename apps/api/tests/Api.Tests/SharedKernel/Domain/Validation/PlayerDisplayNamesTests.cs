@@ -244,15 +244,52 @@ public sealed class PlayerDisplayNamesTests
     [Trait("Issue", "5338")]
     public void ForPublicSeat_FindsTheAccountByTheSeatsUserId()
     {
-        var marta = Guid.NewGuid();
+        var paolo = Guid.NewGuid();
         var accounts = new Dictionary<Guid, PlayerDisplayNames.LinkedAccount>
         {
-            [marta] = new("Marta", "marta.rossi@example.com"),
-            [Guid.NewGuid()] = new("Paolo", "paolo.neri@example.com"),
+            [Guid.NewGuid()] = new("Marta", "marta.rossi@example.com"),
+            [paolo] = new("Paolo", "paolo.neri@example.com"),
         };
 
-        PlayerDisplayNames.ForPublicSeat("marta.rossi", marta, accounts, Fallback).Should().Be("Marta");
+        PlayerDisplayNames.ForPublicSeat("paolo.neri", paolo, accounts, Fallback).Should().Be("Paolo");
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), accounts, Fallback)
+            .Should().Be(Fallback, "an account that is not the seat's does not name it");
         PlayerDisplayNames.ForPublicSeat("Luca", null, accounts, Fallback).Should().Be("Luca");
+    }
+
+    public static TheoryData<string, string> ProfilesWhoseCutIsThePartBeforeTheAt()
+    {
+        var short49 = "m" + new string('a', 48);
+        var long60 = new string('b', 60);
+        return new TheoryData<string, string>
+        {
+            // Cut at the limit of a seat and trimmed, what is left is the part before the «@».
+            { short49 + " Junior", $"{short49}@example.com" },
+            // Cut at the limit of a seat, what is left is the part before the «@» as an accepted invitation cuts it.
+            { long60 + "x", $"{long60}@example.com" },
+        };
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [MemberData(nameof(ProfilesWhoseCutIsThePartBeforeTheAt))]
+    public void ForPublicSeat_AProfileWhoseCutIsThePartBeforeTheAt_IsNeutral(string profileName, string email)
+    {
+        // Judged before the cut, the whole name is not the part before the «@»; what the page would show is.
+        var account = new PlayerDisplayNames.LinkedAccount(profileName, email);
+
+        PlayerDisplayNames.ForPublicClamped(profileName, email, Fallback).Should().Be(Fallback);
+        PlayerDisplayNames.ForPublicSeat("Marta", Guid.NewGuid(), account, Fallback).Should().Be(Fallback);
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public void ForPublicClamped_StillDropsAnAddressTheCutWouldSplit()
+    {
+        // Cut first, «…marta.rossi@exam» would lose the dot of its domain and pass as a name.
+        var name = new string('x', 38) + " marta.rossi@example.com";
+
+        PlayerDisplayNames.ForPublicClamped(name, email: null, Fallback).Should().Be(Fallback);
     }
 
     [Theory]

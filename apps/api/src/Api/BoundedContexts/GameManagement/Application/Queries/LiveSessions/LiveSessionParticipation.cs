@@ -37,7 +37,7 @@ internal static class LiveSessionParticipation
 
     /// <summary>
     /// Il nome di chi siede: per un account quello del suo profilo (<paramref name="profileName"/>, null per un
-    /// ospite) come lo vede chiunque (<see cref="PlayerDisplayNames.ForPublic"/>): mai l'indirizzo
+    /// ospite) come lo vede chiunque (<see cref="PlayerDisplayNames.ForPublicClamped"/>): mai l'indirizzo
     /// <paramref name="email"/> dell'account, né un nome con la forma di un indirizzo, né la parte dell'indirizzo prima
     /// della «@», e al più <see cref="PlayerNameLimit.MaxLength"/> caratteri, perché il foglio «Chi gioca?» fa sedere un
     /// compagno col nome che riceve. Un profilo senza un nome usabile, e un ospite, ripiegano sull'etichetta del posto
@@ -56,5 +56,5 @@ internal static class LiveSessionParticipation
     /// </para>
     /// </summary>
     public static string SeatName(string? profileName, string? email, string seatLabel) =>
-        PlayerNameLimit.Clamp(PlayerDisplayNames.ForPublic(profileName, email, seatLabel));
+        PlayerDisplayNames.ForPublicClamped(profileName, email, seatLabel);
 }

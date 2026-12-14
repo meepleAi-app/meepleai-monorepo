@@ -8,6 +8,7 @@ using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.BoundedContexts.DocumentProcessing.TestHelpers;
 using Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using FluentAssertions;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
 
@@ -263,7 +264,111 @@ public partial class StreamQaQueryHandlerTests
         CompleteOf(events).References.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Handle_WhenTheReferencesCannotBeRead_CompletesWithoutThem_AndRecordsNothing()
+    {
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        SetupHappyPathMocks(query.GameId, query.Query);
+        var outage = ThePdfsCannotBeRead();
+        _answerRecorder.NextAnswerId = AnswerId;
+
+        var events = await CollectEventsAsync(query);
+
+        ItCompletesWithoutReferences_AndRecordsNothing(events, outage);
+    }
+
+    [Fact]
+    public async Task Handle_ACachedAnswer_WhenTheReferencesCannotBeRead_CompletesWithoutThem_AndRecordsNothing()
+    {
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        TheCacheHas("A cached answer.", new Snippet("Cached snippet", $"PDF:{Guid.NewGuid()}", 1, 0, 0.9f));
+        var outage = ThePdfsCannotBeRead();
+        _answerRecorder.NextAnswerId = AnswerId;
+
+        var events = await CollectEventsAsync(query);
+
+        StatesOf(events).Should().Contain("Retrieved from cache");
+        ItCompletesWithoutReferences_AndRecordsNothing(events, outage);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheClientGoesAwayWhileTheReferencesAreRead_TheCancellationGoesUp()
+    {
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        SetupHappyPathMocks(query.GameId, query.Query);
+        using var client = new CancellationTokenSource();
+        _pdfDocumentRepositoryMock
+            .Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .Returns(async (IEnumerable<Guid> _, CancellationToken ct) =>
+            {
+                // Il client se ne va mentre si legge: è la lettura stessa ad annullarsi, come fa EF.
+                await client.CancelAsync();
+                ct.ThrowIfCancellationRequested();
+                return (IReadOnlyList<PdfDocument>)Array.Empty<PdfDocument>();
+            });
+        _answerRecorder.NextAnswerId = AnswerId;
+        var events = new List<RagStreamingEvent>();
+
+        var read = async () =>
+        {
+            await foreach (var evt in _handler.Handle(query, client.Token))
+            {
+                events.Add(evt);
+            }
+        };
+
+        await read.Should().ThrowAsync<OperationCanceledException>(
+            "a client that went away is not a fault of the database: the cancellation goes up as before");
+        events.Should().NotContain(e => e.Type == StreamingEventType.Complete);
+        _answerRecorder.Answers.Should().BeEmpty();
+        _loggerMock.Verify(
+            l => l.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+    }
+
     // ─── Aiutanti ───────────────────────────────────────────────────────────────
+
+    /// <summary>La lettura dei PDF fallisce, come quando Postgres non risponde. Restituisce il guasto.</summary>
+    private Exception ThePdfsCannotBeRead()
+    {
+        var outage = new TimeoutException("Postgres did not answer in time");
+        _pdfDocumentRepositoryMock
+            .Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(outage);
+        return outage;
+    }
+
+    /// <summary>
+    /// La lettura dei riferimenti è fallita dopo l'ultimo token: lo stream finisce lo stesso con il Complete, senza
+    /// riferimenti e senza id, il guasto è un errore nel log e nel thread non si salva niente.
+    /// </summary>
+    private void ItCompletesWithoutReferences_AndRecordsNothing(List<RagStreamingEvent> events, Exception outage)
+    {
+        _pdfDocumentRepositoryMock.Verify(
+            r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Once,
+            "the passage names a PDF, so the read that fails is tried");
+        TokensOf(events).Should().NotBeEmpty("the test is about a fault after the answer has been read");
+        events.Should().NotContain(
+            e => e.Type == StreamingEventType.Error,
+            "a fault after the tokens would take off the screen an answer already read, and already counted");
+        var complete = CompleteOf(events);
+        complete.AnswerMessageId.Should().BeNull();
+        complete.References.Should().NotBeNull().And.BeEmpty(
+            "the Complete of the game chat always says where in the manual, here nowhere that is known");
+        _answerRecorder.Answers.Should().BeEmpty(
+            "saved without its references, the answer would lose them for good");
+        _loggerMock.Verify(
+            l => l.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), outage,
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
 
     /// <summary>Un thread di chi chiede sul gioco, senza messaggi: lo legge la pipeline per la cronologia.</summary>
     private Guid AnEmptyThreadOfTheAsker(Guid gameId)

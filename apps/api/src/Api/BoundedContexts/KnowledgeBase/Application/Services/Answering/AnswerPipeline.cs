@@ -543,7 +543,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     /// (<see cref="PdfVisibility.IsVisibleTo"/>): un id che non è un PDF, come quello del documento vettoriale su cui
     /// ricade una citazione, cade qui. Poi la regola di <see cref="AnswerReferences.Select"/>.
     /// </summary>
-    private async Task<IReadOnlyList<AnswerReference>> ReferencesForAsync(
+    /// <returns>
+    /// I riferimenti, oppure null se la lettura dei PDF fallisce. Si legge dopo l'ultimo token, con la risposta già
+    /// letta e la quota già contata: come per il registro, un guasto qui non deve diventare un errore dello stream, che
+    /// toglierebbe la risposta dallo schermo. Si registra come errore, e la risposta esce senza riferimenti e senza
+    /// salvarsi (<see cref="RecordInThreadAsync"/>). Salvarla senza riferimenti li perderebbe per sempre: nessun passo
+    /// li ricalcola per un messaggio già salvato. L'annullamento risale.
+    /// </returns>
+    private async Task<IReadOnlyList<AnswerReference>?> ReferencesForAsync(
         string answer,
         IReadOnlyList<InlineCitationMatch> inline,
         IReadOnlyList<Snippet> passages,
@@ -555,10 +562,23 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         if (candidates.Count > 0)
         {
             var viewer = PdfViewer.Of(userId);
-            var pdfs = await _pdfDocumentRepository.GetByIdsAsync(candidates, cancellationToken).ConfigureAwait(false);
-            readable.UnionWith(pdfs
-                .Where(pdf => PdfVisibility.IsVisibleTo(pdf.IsPublic, pdf.UploadedByUserId, viewer))
-                .Select(pdf => pdf.Id));
+            try
+            {
+                var pdfs = await _pdfDocumentRepository.GetByIdsAsync(candidates, cancellationToken).ConfigureAwait(false);
+                readable.UnionWith(pdfs
+                    .Where(pdf => PdfVisibility.IsVisibleTo(pdf.IsPublic, pdf.UploadedByUserId, viewer))
+                    .Select(pdf => pdf.Id));
+            }
+#pragma warning disable CA1031 // Do not catch general exception types
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(
+                    ex,
+                    "The manual references of the answer to user {UserId} could not be read ({PdfCount} PDFs named): the answer goes out without them, unsaved",
+                    userId, candidates.Count);
+                return null;
+            }
+#pragma warning restore CA1031
         }
 
         return AnswerReferences.Select(answer, inline, passages, readable);
@@ -566,14 +586,15 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
     /// <summary>
     /// #5367 (D1): salva domanda e risposta nel thread nominato dalla richiesta, se c'è da salvare: una risposta non
-    /// vuota, che non è una continuazione (la prolunga A7) e che il client sta ancora leggendo. Se il thread può
-    /// riceverla lo decide il registro, che la rilegge; null quando non salva.
+    /// vuota, che non è una continuazione (la prolunga A7), di cui si sa dove sta nel manuale
+    /// (<paramref name="references"/> non null, vedi <see cref="ReferencesForAsync"/>) e che il client sta ancora
+    /// leggendo. Se il thread può riceverla lo decide il registro, che la rilegge; null quando non salva.
     /// </summary>
     private async Task<RecordedAnswer?> RecordInThreadAsync(
         AnswerRequest query,
         DateTime askedAt,
         string answer,
-        IReadOnlyList<AnswerReference> references,
+        IReadOnlyList<AnswerReference>? references,
         Guid profileVersionId,
         string language,
         CancellationToken cancellationToken)
@@ -581,6 +602,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         if (query.ThreadId is not { } threadId
             || query.Continuation is not null
             || answer.Length == 0
+            || references is null
             || cancellationToken.IsCancellationRequested
             || !Guid.TryParse(query.GameId, out var gameId))
         {
@@ -602,9 +624,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>#5367: i riferimenti come li porta il Complete.</summary>
-    private static List<StreamingAnswerReference> WireOf(IReadOnlyList<AnswerReference> references) =>
-        references.Select(reference => new StreamingAnswerReference(reference.PdfId, reference.Page)).ToList();
+    /// <summary>
+    /// #5367: i riferimenti come li porta il Complete. Quelli che non si sono potuti leggere (null) escono come un
+    /// elenco vuoto: il Complete di questo percorso porta sempre <c>references</c>.
+    /// </summary>
+    private static List<StreamingAnswerReference> WireOf(IReadOnlyList<AnswerReference>? references) =>
+        references is null
+            ? []
+            : references.Select(reference => new StreamingAnswerReference(reference.PdfId, reference.Page)).ToList();
 
     /// <summary>
     /// Performs vector search and builds citations from results.

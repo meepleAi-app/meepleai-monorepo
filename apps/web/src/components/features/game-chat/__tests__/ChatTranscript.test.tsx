@@ -10,7 +10,7 @@
  * vede. Il client della valutazione è finto (`@/lib/api`).
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -262,6 +262,99 @@ describe('ChatTranscript', () => {
       outcome: 'helpful',
     });
     expect(await within(answer).findByText('Grazie!')).toBeInTheDocument();
+  });
+
+  describe('la valutazione resta quando la bolla cambia (sessione, #5377)', () => {
+    const answer = 'Sì, nel tuo turno e una volta per round.';
+    const references = [{ pdfId: PDF_A, page: 9 }];
+    /** Dopo il Complete, prima che lo stream si chiuda: la risposta è salvata come m2. */
+    const completed = turn({ phase: 'finishing', answer, answerMessageId: 'm2', references });
+    /** La rilettura (K1): il thread contiene m2, e il turno se ne va. */
+    const reloaded = thread(
+      message('m1', 'user', Q2),
+      message('m2', 'assistant', answer, references)
+    );
+    const helpfulIn = (bubble: HTMLElement) =>
+      within(bubble).getByRole('button', { name: 'Risposta utile' });
+
+    it('valutata dopo il Complete, resta sulla risposta del thread riletto', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(
+        transcript({ thread: thread(), stream: stream({ turn: completed }) })
+      );
+      await user.click(helpfulIn(lastAnswer()));
+      await screen.findByText('Grazie!');
+
+      rerender(transcript({ thread: reloaded, stream: stream() }));
+
+      const saved = lastAnswer();
+      expect(saved).toHaveTextContent(answer);
+      expect(helpfulIn(saved)).toHaveAttribute('aria-pressed', 'true');
+      expect(within(saved).getByRole('button', { name: 'Risposta non utile' })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
+      expect(within(saved).getByText('Grazie!')).toBeInTheDocument();
+
+      // Il pollice è ancora premuto: un altro tocco non manda una seconda riga.
+      await user.click(helpfulIn(saved));
+      expect(submitKbFeedback).toHaveBeenCalledTimes(1);
+    });
+
+    it('un invio ancora in corso alla rilettura: nessun secondo invio, e la conferma arriva', async () => {
+      let confirm: () => void = () => {};
+      submitKbFeedback.mockReturnValue(
+        new Promise<void>(resolve => {
+          confirm = resolve;
+        })
+      );
+      const user = userEvent.setup();
+      const { rerender } = render(
+        transcript({ thread: thread(), stream: stream({ turn: completed }) })
+      );
+      await user.click(helpfulIn(lastAnswer()));
+
+      rerender(transcript({ thread: reloaded, stream: stream() }));
+      await user.click(helpfulIn(lastAnswer()));
+      expect(submitKbFeedback).toHaveBeenCalledTimes(1);
+
+      // La risposta del server arriva a bolla cambiata: la conferma si vede su quella nuova.
+      await act(async () => {
+        confirm();
+      });
+      expect(helpfulIn(lastAnswer())).toHaveAttribute('aria-pressed', 'true');
+      expect(within(lastAnswer()).getByText('Grazie!')).toBeInTheDocument();
+    });
+
+    it('resta mentre «Continua» prolunga la risposta valutata', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(transcript({ thread: WITH_CUT_ANSWER }));
+      await user.click(helpfulIn(lastAnswer()));
+      await within(lastAnswer()).findByText('Grazie!');
+
+      const extended = `${CUT} Il primo giocatore è chi ha navigato per ultimo.`;
+      rerender(
+        transcript({
+          thread: WITH_CUT_ANSWER,
+          stream: stream({
+            turn: {
+              ...continuationTurn('m4', CUT),
+              phase: 'finishing',
+              answer: extended,
+              answerMessageId: 'm4',
+              references: [{ pdfId: PDF_A, page: 4 }],
+            },
+          }),
+        })
+      );
+
+      const last = lastAnswer();
+      expect(last).toHaveTextContent(extended);
+      expect(helpfulIn(last)).toHaveAttribute('aria-pressed', 'true');
+      expect(within(last).getByText('Grazie!')).toBeInTheDocument();
+      await user.click(helpfulIn(last));
+      expect(submitKbFeedback).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('un Complete senza answerMessageId: riferimenti sì, valutazione no', () => {

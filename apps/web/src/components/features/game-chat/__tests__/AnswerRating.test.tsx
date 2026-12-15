@@ -6,13 +6,16 @@
  *
  * La valutazione vive nella sessione: nessuna lettura la restituisce (decisione dell'utente del 2026-12-14, «Da
  * verificare» 3), quindi conta solo ciò che il server ha confermato. Il client è finto (`@/lib/api`).
+ *
+ * Montata com'è nella chat: lo stato in chi monta l'elenco (`useAnswerRatings`), i pulsanti nella bolla. Che la
+ * valutazione regga al rimontaggio della bolla lo prova ChatTranscript.test.tsx.
  */
 
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AnswerRating } from '../AnswerRating';
+import { AnswerRating, useAnswerRatings } from '../AnswerRating';
 
 const submitKbFeedback = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { knowledgeBase: { submitKbFeedback } } }));
@@ -21,8 +24,25 @@ beforeEach(() => {
   submitKbFeedback.mockReset();
 });
 
+/** Le risposte salvate del thread t1, ognuna coi suoi pulsanti, e una sola raccolta di valutazioni sopra. */
+function Ratings({ messageIds }: { readonly messageIds: readonly string[] }) {
+  const ratings = useAnswerRatings('g1');
+  return (
+    <>
+      {messageIds.map(messageId => (
+        <section key={messageId} aria-label={messageId}>
+          <AnswerRating
+            rated={ratings.ratedOf(messageId)}
+            onRate={outcome => ratings.rate({ threadId: 't1', messageId }, outcome)}
+          />
+        </section>
+      ))}
+    </>
+  );
+}
+
 function renderRating() {
-  render(<AnswerRating gameId="g1" threadId="t1" messageId="m2" />);
+  render(<Ratings messageIds={['m2']} />);
   return {
     helpful: screen.getByRole('button', { name: 'Risposta utile' }),
     notHelpful: screen.getByRole('button', { name: 'Risposta non utile' }),
@@ -96,5 +116,47 @@ describe('AnswerRating', () => {
     await user.click(helpful);
     expect(submitKbFeedback).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('Grazie!')).toBeInTheDocument();
+  });
+
+  it('ogni risposta ha la sua valutazione: un invio in corso su una non ferma l’altra', async () => {
+    let confirm: () => void = () => {};
+    submitKbFeedback.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        confirm = resolve;
+      })
+    );
+    submitKbFeedback.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<Ratings messageIds={['m2', 'm4']} />);
+    const first = within(screen.getByRole('region', { name: 'm2' }));
+    const second = within(screen.getByRole('region', { name: 'm4' }));
+
+    await user.click(first.getByRole('button', { name: 'Risposta utile' }));
+    await user.click(second.getByRole('button', { name: 'Risposta non utile' }));
+
+    expect(submitKbFeedback).toHaveBeenCalledTimes(2);
+    expect(submitKbFeedback).toHaveBeenLastCalledWith('g1', {
+      chatSessionId: 't1',
+      messageId: 'm4',
+      outcome: 'not_helpful',
+    });
+    expect(await second.findByText('Grazie!')).toBeInTheDocument();
+    expect(first.getByRole('button', { name: 'Risposta utile' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(first.queryByText('Grazie!')).not.toBeInTheDocument();
+
+    await act(async () => {
+      confirm();
+    });
+    expect(first.getByRole('button', { name: 'Risposta utile' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(second.getByRole('button', { name: 'Risposta utile' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
   });
 });

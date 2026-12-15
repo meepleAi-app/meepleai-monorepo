@@ -24,11 +24,10 @@ function bubble(overrides: Partial<AnswerBubbleProps> = {}) {
     <AnswerBubble
       content="Al massimo cinque."
       references={[]}
-      saved={null}
+      rating={null}
       referenceNames={new Map([[PDF_A, 'Regolamento (IT)']])}
       openReference={null}
       onOpenReference={vi.fn()}
-      gameId="g1"
       writing={false}
       finished={false}
       continuation={null}

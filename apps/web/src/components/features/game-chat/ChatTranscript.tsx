@@ -22,6 +22,10 @@
  * stream chiuso, «Puoi anche chiedere» coi follow-up. Valutazione e follow-up vivono nella sessione: riaprendo, i
  * pollici ci sono e nessuno è premuto, e i follow-up non ci sono (decisione dell'utente del 2026-12-14).
  *
+ * Le valutazioni le tiene la trascrizione, per id del messaggio (`useAnswerRatings`), non la bolla: la bolla del turno
+ * si rimonta quando il thread riletto la sostituisce e quando «Continua» parte, la trascrizione no. Chi la monta non la
+ * rimonta a ogni rilettura del thread.
+ *
  * Nessuna frase del server e nessun testo del manuale: le frasi d'errore le dà il turno (`qaStreamErrors`), dei
  * riferimenti si sanno solo PDF e pagina.
  */
@@ -47,7 +51,8 @@ import type {
 import type { TierLimit } from '@/lib/tier-limit';
 import { cn } from '@/lib/utils';
 
-import { ANSWER_BOX, AnswerBubble } from './AnswerBubble';
+import { ANSWER_BOX, AnswerBubble, type AnswerBubbleProps } from './AnswerBubble';
+import { useAnswerRatings } from './AnswerRating';
 import { isAnswering, type ChatTurn } from './game-chat-turn';
 import { visibleMessages } from './thread-view';
 
@@ -258,6 +263,7 @@ export function ChatTranscript({
 }: ChatTranscriptProps): JSX.Element {
   const { turn, followUps, continuable, busy, retry, continueAnswer, quotaUntil } = stream;
   const { id: gameId, title: gameTitle } = game;
+  const ratings = useAnswerRatings(gameId);
   const messages = visibleMessages(thread);
   /** Le domande da toccare e «Riprova» mandano una domanda: spenti mentre la chat è occupata e con la quota. */
   const askingOff = busy || quotaUntil !== null;
@@ -269,8 +275,15 @@ export function ChatTranscript({
 
   const threadId = thread?.id ?? null;
 
-  const savedAs = (messageId: string | null | undefined) =>
-    threadId !== null && messageId ? { threadId, messageId } : null;
+  /** La valutazione di una risposta salvata nel thread; senza thread o senza id, nessuna. */
+  const ratingOf = (messageId: string | null | undefined): AnswerBubbleProps['rating'] => {
+    if (threadId === null || !messageId) return null;
+    const answer = { threadId, messageId };
+    return {
+      rated: ratings.ratedOf(messageId),
+      onRate: outcome => ratings.rate(answer, outcome),
+    };
+  };
 
   const continuationOf = (messageId: string | null | undefined) =>
     continuable !== null && messageId === continuable.messageId
@@ -293,11 +306,10 @@ export function ChatTranscript({
     <AnswerBubble
       content={message.content}
       references={message.references}
-      saved={savedAs(message.backendMessageId)}
+      rating={ratingOf(message.backendMessageId)}
       referenceNames={referenceNames}
       openReference={openReference}
       onOpenReference={onOpenReference}
-      gameId={gameId}
       writing={false}
       finished
       continuation={continuationOf(message.backendMessageId)}
@@ -321,11 +333,10 @@ export function ChatTranscript({
     <AnswerBubble
       content={current.answer}
       references={current.references}
-      saved={savedAs(current.answerMessageId)}
+      rating={ratingOf(current.answerMessageId)}
       referenceNames={referenceNames}
       openReference={openReference}
       onOpenReference={onOpenReference}
-      gameId={gameId}
       writing={isAnswering(current)}
       finished={current.phase === 'done' || current.answerMessageId !== null}
       continuation={continuationOf(current.answerMessageId)}

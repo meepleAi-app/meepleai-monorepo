@@ -22,7 +22,7 @@ import { AssistantMarkdown } from '@/components/chat/shared/AssistantMarkdown';
 import { Button } from '@/components/ui/primitives/button';
 import type { ManualReference } from '@/lib/api/schemas/chat.schemas';
 
-import { AnswerRating } from './AnswerRating';
+import { AnswerRating, type AnswerRatingProps } from './AnswerRating';
 import { ManualReferenceButton } from './ManualReferenceButton';
 
 import type { ManualPageTarget } from './ManualPageViewer';
@@ -38,14 +38,16 @@ export interface AnswerBubbleProps {
   /** Il testo della risposta, in Markdown. */
   readonly content: string;
   readonly references: readonly ManualReference[];
-  /** Il messaggio salvato nel thread, per la valutazione; `null`: niente valutazione. */
-  readonly saved: { readonly threadId: string; readonly messageId: string } | null;
+  /**
+   * La valutazione del messaggio salvato nel thread; `null`: niente valutazione. Lo stato lo tiene chi monta la bolla
+   * (`useAnswerRatings`): la bolla si rimonta, la valutazione no.
+   */
+  readonly rating: AnswerRatingProps | null;
   /** Dall'id del PDF al suo nome (`referenceNames`, C11). */
   readonly referenceNames: ReadonlyMap<string, string>;
   /** Il riferimento la cui pagina è aperta: il suo pulsante è premuto. */
   readonly openReference: ManualReference | null;
   readonly onOpenReference: (target: ManualPageTarget, opener: HTMLButtonElement) => void;
-  readonly gameId: string;
   /** La risposta è in corso: si cerca nel manuale o arrivano i token. */
   readonly writing: boolean;
   /** Salvata, o turno chiuso: solo allora, senza riferimenti, è tratteggiata (C-7). */
@@ -81,11 +83,10 @@ function Searching(): JSX.Element {
 export function AnswerBubble({
   content,
   references,
-  saved,
+  rating,
   referenceNames,
   openReference,
   onOpenReference,
-  gameId,
   writing,
   finished,
   continuation,
@@ -135,8 +136,8 @@ export function AnswerBubble({
           </>
         ) : null}
 
-        {saved !== null && !writing ? (
-          <AnswerRating gameId={gameId} threadId={saved.threadId} messageId={saved.messageId} />
+        {rating !== null && !writing ? (
+          <AnswerRating rated={rating.rated} onRate={rating.onRate} />
         ) : null}
       </div>
       {notice}

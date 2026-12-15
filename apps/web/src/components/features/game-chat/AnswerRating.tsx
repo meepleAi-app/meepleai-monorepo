@@ -11,14 +11,19 @@
  * Vive nella sessione: nessuna lettura la restituisce, quindi riaprendo la conversazione nessuna voce è premuta
  * (decisione dell'utente del 2026-12-14, «Da verificare» 3). Un secondo tocco sulla voce già premuta non rimanda: ogni
  * invio aggiunge una riga, e le righe doppie gonfiano i conteggi admin (#5377).
+ *
+ * Lo stato non sta nella bolla ma in chi monta l'elenco (`useAnswerRatings`), per id del messaggio, come la mappa di
+ * `ChatMessageList`. La bolla di una risposta si rimonta: quando il thread riletto prende il posto del turno (K1), e
+ * quando «Continua» prolunga la risposta. Con lo stato nella bolla il pollice si spegneva, un nuovo tocco mandava una
+ * seconda riga, e la conferma di un invio in volo andava persa.
  */
 
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
-type RatingOutcome = 'helpful' | 'not_helpful';
+export type RatingOutcome = 'helpful' | 'not_helpful';
 
 const CHOICES: readonly {
   readonly outcome: RatingOutcome;
@@ -29,19 +34,27 @@ const CHOICES: readonly {
   { outcome: 'not_helpful', label: 'Risposta non utile', icon: '👎' },
 ];
 
-export interface AnswerRatingProps {
-  /** Il gioco, del catalogo o privato. */
-  readonly gameId: string;
+/** La risposta da valutare: il messaggio salvato nel thread, l'unico che il feedback trova. */
+export interface SavedAnswer {
   readonly threadId: string;
-  /** L'id della risposta salvata nel thread. */
   readonly messageId: string;
 }
 
-export function AnswerRating({ gameId, threadId, messageId }: AnswerRatingProps): JSX.Element {
-  const [rated, setRated] = useState<RatingOutcome | null>(null);
-  /** Un invio in corso: intanto un altro tocco non parte. */
-  const sendingRef = useRef(false);
-  /** La risposta del server può arrivare a bolla smontata (un'altra conversazione): lo stato allora non si tocca. */
+export interface AnswerRatings {
+  /** La voce che il server ha confermato per quella risposta, in questa sessione; `null` se nessuna. */
+  readonly ratedOf: (messageId: string) => RatingOutcome | null;
+  /** Manda la valutazione, se non c'è già un invio per quella risposta e se la voce non è già premuta. */
+  readonly rate: (answer: SavedAnswer, outcome: RatingOutcome) => void;
+}
+
+/** Le valutazioni della sessione, per id del messaggio. Le tiene chi monta l'elenco, sopra le bolle che si rimontano. */
+export function useAnswerRatings(gameId: string): AnswerRatings {
+  const [rated, setRated] = useState<ReadonlyMap<string, RatingOutcome>>(() => new Map());
+  /** Ciò che il server ha confermato, letto dalle guardie: un tocco che arriva prima del nuovo render lo vede già. */
+  const ratedRef = useRef(rated);
+  /** Le risposte con un invio in corso: intanto un altro tocco sulla stessa non parte. */
+  const sendingRef = useRef(new Set<string>());
+  /** La risposta del server può arrivare a elenco smontato (un'altra pagina): lo stato allora non si tocca. */
   const mountedRef = useRef(false);
 
   useEffect(() => {
@@ -51,23 +64,44 @@ export function AnswerRating({ gameId, threadId, messageId }: AnswerRatingProps)
     };
   }, []);
 
-  const rate = async (outcome: RatingOutcome): Promise<void> => {
-    if (sendingRef.current || rated === outcome) return;
-    sendingRef.current = true;
-    try {
-      await api.knowledgeBase.submitKbFeedback(gameId, {
-        chatSessionId: threadId,
-        messageId,
-        outcome,
-      });
-      if (mountedRef.current) setRated(outcome);
-    } catch {
-      // Niente da dire: la voce non resta premuta, e il tocco si può ripetere.
-    } finally {
-      sendingRef.current = false;
-    }
-  };
+  const rate = useCallback(
+    (answer: SavedAnswer, outcome: RatingOutcome): void => {
+      const { threadId, messageId } = answer;
+      const sending = sendingRef.current;
+      if (sending.has(messageId) || ratedRef.current.get(messageId) === outcome) return;
+      sending.add(messageId);
+      void (async () => {
+        try {
+          await api.knowledgeBase.submitKbFeedback(gameId, {
+            chatSessionId: threadId,
+            messageId,
+            outcome,
+          });
+          const next = new Map(ratedRef.current).set(messageId, outcome);
+          ratedRef.current = next;
+          if (mountedRef.current) setRated(next);
+        } catch {
+          // Niente da dire: la voce non resta premuta, e il tocco si può ripetere.
+        } finally {
+          sending.delete(messageId);
+        }
+      })();
+    },
+    [gameId]
+  );
 
+  const ratedOf = useCallback((messageId: string) => rated.get(messageId) ?? null, [rated]);
+
+  return { ratedOf, rate };
+}
+
+export interface AnswerRatingProps {
+  /** La voce confermata dal server; `null` se nessuna. */
+  readonly rated: RatingOutcome | null;
+  readonly onRate: (outcome: RatingOutcome) => void;
+}
+
+export function AnswerRating({ rated, onRate }: AnswerRatingProps): JSX.Element {
   return (
     <div className="-mb-1.5 -ml-1.5 mt-1 flex items-center gap-0.5">
       {CHOICES.map(({ outcome, label, icon }) => (
@@ -76,7 +110,7 @@ export function AnswerRating({ gameId, threadId, messageId }: AnswerRatingProps)
           type="button"
           aria-label={label}
           aria-pressed={rated === outcome}
-          onClick={() => void rate(outcome)}
+          onClick={() => onRate(outcome)}
           className={cn(
             'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[17px]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',

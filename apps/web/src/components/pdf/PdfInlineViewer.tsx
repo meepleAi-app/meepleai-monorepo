@@ -262,6 +262,9 @@ export function PdfPageCanvas({
           pageNumber={pageNumber}
           scale={scale}
           renderAnnotationLayer={false}
+          // Fra una pagina e l'altra react-pdf mostra `loading`, di default «Loading page…»: un testo in inglese che
+          // salta fuori a ogni ‹ e ›. Chi monta il canvas ha i suoi testi, e la pagina che arriva basta.
+          loading={null}
           renderTextLayer={renderTextLayer}
           customTextRenderer={customTextRenderer}
           onRenderTextLayerSuccess={onRenderTextLayerSuccess}

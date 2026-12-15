@@ -26,12 +26,14 @@ vi.mock('react-pdf', () => ({
     customTextRenderer,
     onRenderTextLayerSuccess,
     onLoadSuccess,
+    loading,
     children,
   }: any) => (
     <div
       data-testid="pdf-page"
       data-page-number={pageNumber}
       data-scale={scale}
+      data-loading={loading === null ? 'none' : String(loading)}
       data-render-text-layer={String(!!renderTextLayer)}
       data-custom-text={customTextRenderer ? customTextRenderer({ str: 'ciao' }) : 'none'}
     >
@@ -82,6 +84,13 @@ describe('PdfPageCanvas', () => {
     expect(page).toHaveAttribute('data-scale', '1.5');
     // Lo strato di testo è spento di default: la pagina è un'immagine, non testo selezionabile.
     expect(page).toHaveAttribute('data-render-text-layer', 'false');
+  });
+
+  it('cambiando pagina non mostra il «Loading page…» di react-pdf, in inglese', async () => {
+    renderCanvas();
+
+    // Fra una pagina e l'altra react-pdf mostra `loading`: di default un testo suo. La pagina del manuale ha i suoi testi.
+    expect(await screen.findByTestId('pdf-page')).toHaveAttribute('data-loading', 'none');
   });
 
   it('onDocumentLoad dice quante pagine ha il documento', async () => {

@@ -11,17 +11,15 @@ import { BasePage } from '../base/BasePage';
  * addressed to an agent — it is addressed to a game, and the retrieval scope is
  * a parameter of the question.
  *
- * Two surfaces, one per kind of game (#5315):
- * - a catalog game in the library: its chat page (until #5315 the AI chat tab of
- *   the game page, `?tab=aiChat`, which now redirects there):
- *   `/library/{gameId}/agent` → `GameChatTab` →
- *   `components/features/game-chat/ChatInputBar`
- *   which is the component carrying the `message-input` / `send-btn` test ids. The
- *   page opens the chat only when the rules of the game are ready.
- * - a private game (`kind: 'private'`): its page, `/library/private/{id}`, has no
- *   chat page until stage 3 of #5297. «Chiedi alle regole» opens today's chat panel
- *   (`components/chat/panel/ChatSlideOverPanel`), with the rules ready. For a private
- *   id `/library/{id}/agent` leads to the page of the game, where there is no chat.
+ * One chat per game, the same page for both kinds of game (#5367, stage 3 of #5297):
+ * - a catalog game in the library: `/library/{gameId}/agent`;
+ * - a private game (`kind: 'private'`): `/library/private/{id}/agent`.
+ * Both mount `components/features/game-chat/GameChatPage`, which opens the chat only
+ * when the rules of the game are ready, and otherwise says why.
+ *
+ * The parts of the chat are found by role and accessible name, as its unit tests
+ * find them: the question field by its placeholder, the answers as `article`s named
+ * «Risposta».
  */
 export class GameChatPage extends BasePage {
   private readonly gameId: string;
@@ -33,74 +31,30 @@ export class GameChatPage extends BasePage {
     this.kind = kind;
   }
 
-  /** The chat panel a private game asks in. */
-  private get panel() {
-    return this.page.getByTestId('chat-slide-over-panel');
-  }
-
   async goto(): Promise<void> {
-    if (this.kind === 'private') {
-      await this.page.goto(`/library/private/${this.gameId}`);
-      await this.waitForLoad();
-      await this.click(this.page.getByRole('button', { name: /Chiedi alle regole/ }));
-      await expect(this.panel).toBeVisible({ timeout: 10_000 });
-      return;
-    }
-
-    await this.page.goto(`/library/${this.gameId}/agent`);
+    const game =
+      this.kind === 'private' ? `/library/private/${this.gameId}` : `/library/${this.gameId}`;
+    await this.page.goto(`${game}/agent`);
     await this.waitForLoad();
-
-    // If we see "Inizia Conversazione" button, click it
-    const startChat = this.page.getByRole('button', { name: /inizia conversazione|start chat/i });
-    if (await startChat.isVisible({ timeout: 5_000 })) {
-      await startChat.click();
-      await this.waitForLoad();
-    }
   }
 
   async sendMessage(message: string): Promise<void> {
-    if (this.kind === 'private') {
-      await this.fill(this.panel.getByTestId('gamebook-chat-input'), message);
-      await this.click(this.panel.getByRole('button', { name: 'Invia messaggio' }));
-      return;
-    }
-
-    const chatInput = this.page
-      .locator('[data-testid="message-input"]')
-      .or(this.page.getByPlaceholder(/scrivi un messaggio|write a message/i));
-
-    await this.fill(chatInput, message);
-
-    await this.click(
-      this.page
-        .locator('[data-testid="send-btn"]')
-        .or(this.page.locator('[aria-label="Invia messaggio"]'))
-    );
+    await this.fill(this.page.getByPlaceholder('Chiedi una regola…'), message);
+    await this.click(this.page.getByRole('button', { name: 'Invia la domanda' }));
   }
 
   async waitForAgentResponse(timeout: number = 60_000): Promise<string> {
-    // Wait for assistant message to appear
-    const responseLocator =
-      this.kind === 'private'
-        ? this.panel.locator('[data-testid="chat-message-bubble"][data-role="assistant"]').last()
-        : this.page.locator('[data-testid="message-assistant"]').last();
+    const answer = this.page.getByRole('article', { name: 'Risposta' }).last();
+    await expect(answer).toBeVisible({ timeout });
 
-    await expect(responseLocator).toBeVisible({ timeout });
+    // While the answer is being written the send button is «Ferma la risposta»: when it goes,
+    // the answer is complete.
+    await expect(this.page.getByRole('button', { name: 'Ferma la risposta' })).toHaveCount(0, {
+      timeout,
+    });
+    await expect(answer).not.toBeEmpty({ timeout: 5_000 });
 
-    // Wait for streaming to finish
-    const streamingMsg = this.page.locator('[data-testid="message-streaming"]');
-    try {
-      // Wait for streaming indicator to disappear
-      await streamingMsg.waitFor({ state: 'detached', timeout });
-    } catch {
-      // May already be gone
-    }
-
-    // Wait for response text to be non-empty
-    await expect(responseLocator).not.toBeEmpty({ timeout: 5_000 });
-
-    const responseText = (await responseLocator.textContent()) ?? '';
-    return responseText.trim();
+    return (await answer.innerText()).trim();
   }
 
   async verifyResponseIsValid(responseText: string): Promise<void> {

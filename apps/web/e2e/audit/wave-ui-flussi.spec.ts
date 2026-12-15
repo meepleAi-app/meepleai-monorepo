@@ -3,7 +3,7 @@
  *
  * `crawl.spec.ts` apre le pagine; `wave-ui-interazioni.spec.ts` agisce su alcune; qui si
  * percorrono i **flussi**: navigare fra le sezioni, cercare nella propria libreria, cambiare
- * scheda, avviare la creazione di una serata, aprire una chat, entrare nelle impostazioni,
+ * scheda, avviare la creazione di una serata, entrare nelle impostazioni,
  * cambiare tema. Sono i gesti che compongono una sessione d'uso normale, ed erano l'unica parte
  * dell'interfaccia che nessuna suite percorreva.
  *
@@ -302,34 +302,6 @@ test.describe('Flussi — utente', () => {
           ? ` · ⚠️ Indietro COPERTO da ${copertoDa} a ${viewport?.width}x${viewport?.height} (#4060)`
           : '') +
         ` · richieste fallite: ${fallite.length}`,
-    });
-  });
-
-  test('la chat si apre da zero', async ({ page }) => {
-    const fallite = osservaRete(page);
-    await page.goto('/chat');
-
-    const nuova = page.getByRole('button', { name: /nuova chat/i }).first();
-    await prerequisito(nuova, 'pulsante "Nuova chat"');
-
-    const urlPrima = new URL(page.url()).pathname;
-    await nuova.click();
-    await page.waitForTimeout(2000);
-    const urlDopo = new URL(page.url()).pathname;
-
-    // Un pulsante che non cambia né la URL né il contenuto è il caso che il crawler non vede:
-    // la pagina risponde 200 e il gesto non produce nulla.
-    const contenuto = await page.locator('main').first().innerText();
-    const cambiato = urlDopo !== urlPrima || /scegli|seleziona|gioco|agente/i.test(contenuto);
-
-    registra({
-      caso: 'chat: "Nuova chat" produce un effetto',
-      rotta: '/chat',
-      ruolo: 'user',
-      esito: cambiato && fallite.length === 0 ? 'atteso' : 'difforme',
-      osservato: `url: ${urlPrima} → ${urlDopo} · effetto osservabile: ${cambiato} · richieste fallite: ${fallite.length}${
-        fallite.length ? ' → ' + fallite.slice(0, 2).join(' ; ') : ''
-      }`,
     });
   });
 

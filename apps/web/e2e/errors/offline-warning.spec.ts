@@ -5,7 +5,6 @@
  * Tests offline mode warning functionality:
  * - Detect offline status
  * - Display offline indicator
- * - Queue actions while offline
  * - Reconnection handling
  */
 
@@ -63,7 +62,7 @@ test.describe('ERR-07: Offline Mode Warning', () => {
     test('should detect when going offline', async ({ page, context }) => {
       await setupOfflineWarningMocks(page);
 
-      await page.goto('/chat');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Simulate going offline
@@ -80,7 +79,7 @@ test.describe('ERR-07: Offline Mode Warning', () => {
     test('should detect when coming back online', async ({ page, context }) => {
       await setupOfflineWarningMocks(page);
 
-      await page.goto('/chat');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Go offline then online
@@ -100,7 +99,7 @@ test.describe('ERR-07: Offline Mode Warning', () => {
     test('should display persistent offline banner', async ({ page, context }) => {
       await setupOfflineWarningMocks(page);
 
-      await page.goto('/chat');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       await context.setOffline(true);
@@ -113,7 +112,7 @@ test.describe('ERR-07: Offline Mode Warning', () => {
     test('should show offline icon in header', async ({ page, context }) => {
       await setupOfflineWarningMocks(page);
 
-      await page.goto('/chat');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       await context.setOffline(true);
@@ -126,7 +125,7 @@ test.describe('ERR-07: Offline Mode Warning', () => {
     test('should show warning color when offline', async ({ page, context }) => {
       await setupOfflineWarningMocks(page);
 
-      await page.goto('/chat');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       await context.setOffline(true);
@@ -134,60 +133,6 @@ test.describe('ERR-07: Offline Mode Warning', () => {
       // Warning typically uses yellow/orange
       const warningElement = page.locator('.warning, [data-status="offline"]');
       await expect(warningElement.or(page.locator('body'))).toBeVisible();
-    });
-  });
-
-  test.describe('Queue Actions While Offline', () => {
-    test('should disable actions that require network', async ({ page, context }) => {
-      await setupOfflineWarningMocks(page);
-
-      await page.goto('/chat');
-      await page.waitForLoadState('networkidle');
-
-      await context.setOffline(true);
-
-      // Chat input should be disabled or show warning
-      const chatInput = page.getByPlaceholder(/message/i).or(page.locator('textarea').first());
-      if (await chatInput.isVisible()) {
-        // May be disabled or have warning
-        const isDisabled = await chatInput.isDisabled().catch(() => false);
-        // Either disabled or shows offline message when trying to send
-        await expect(page.locator('body')).toBeVisible();
-      }
-    });
-
-    test('should queue messages when offline', async ({ page, context }) => {
-      await setupOfflineWarningMocks(page);
-
-      await page.goto('/chat');
-      await page.waitForLoadState('networkidle');
-
-      await context.setOffline(true);
-
-      // Try to send a message
-      const chatInput = page.getByPlaceholder(/message/i);
-      if ((await chatInput.isVisible()) && (await chatInput.isEnabled())) {
-        await chatInput.fill('Test message while offline');
-        await page.keyboard.press('Enter');
-
-        // Should show queued indicator
-        await expect(
-          page.getByText(/queued|pending|will.*send/i).or(page.locator('body'))
-        ).toBeVisible();
-      }
-    });
-
-    test('should show pending count when offline', async ({ page, context }) => {
-      await setupOfflineWarningMocks(page);
-
-      await page.goto('/chat');
-      await page.waitForLoadState('networkidle');
-
-      await context.setOffline(true);
-
-      // May show count of pending actions
-      const pendingIndicator = page.locator('[data-testid="pending-count"], .pending-badge');
-      await expect(pendingIndicator.or(page.locator('body'))).toBeVisible();
     });
   });
 

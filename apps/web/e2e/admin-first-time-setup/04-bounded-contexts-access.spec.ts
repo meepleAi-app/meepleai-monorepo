@@ -4,7 +4,7 @@
  * Validates that admin can access critical bounded contexts after setup:
  * - Administration: User management, roles, audit logs
  * - GameManagement: Catalog, game details, AI agent status
- * - KnowledgeBase: RAG agent, chat threads, Q&A functionality
+ * - KnowledgeBase: chat threads (the RAG agent answers in the smoke-real-llm specs)
  *
  * Strategy: Post-wizard validation of system availability
  * Execution: Serial (requires completed setup)
@@ -13,7 +13,7 @@
 import { test, expect } from '@playwright/test';
 
 import { isBackendReachable, NO_BACKEND_SKIP_REASON } from '../_helpers/backendGuard';
-import { loginAsAdmin, sendTestQuestion } from '../utils/admin-setup-helpers';
+import { loginAsAdmin } from '../utils/admin-setup-helpers';
 
 test.describe.configure({ mode: 'serial' });
 test.describe('Bounded Context Access', () => {
@@ -178,45 +178,6 @@ test.describe('Bounded Context Access', () => {
       }
     } else {
       console.log('⏭️  Chat threads endpoint not available yet');
-    }
-  });
-
-  test('should verify RAG agent is operational (if chat exists)', async ({ page, request }) => {
-    // Get existing chat threads
-    const threadsResponse = await request.get('/api/v1/chat-threads');
-
-    if (!threadsResponse.ok()) {
-      console.log('⏭️  Skipping RAG test - no chat threads endpoint');
-      return;
-    }
-
-    const threads = await threadsResponse.json();
-
-    if (threads.length === 0) {
-      console.log('⏭️  Skipping RAG test - no chat threads created yet');
-      return;
-    }
-
-    // Navigate to first chat thread
-    const firstThread = threads[0];
-    const threadId = firstThread.id || firstThread.threadId;
-
-    await page.goto(`/chat/${threadId}`);
-
-    // Verify chat interface loaded
-    await expect(
-      page.locator('[data-testid="chat-messages"], .chat-messages, .message-container')
-    ).toBeVisible({ timeout: 10000 });
-
-    // Send test message
-    try {
-      const response = await sendTestQuestion(page, 'What is this game about?');
-
-      expect(response.length).toBeGreaterThan(0);
-      console.log('✅ RAG agent operational');
-      console.log(`   Response length: ${response.length} chars`);
-    } catch (error) {
-      console.warn('⚠️  RAG agent test failed (may require real backend):', error);
     }
   });
 

@@ -166,41 +166,18 @@ test.describe('Journey 1: Pre-Game Assistance', () => {
   });
 
   test('should ask setup question via AI chat', async ({ page }) => {
-    await test.step('Navigate to AI chat page', async () => {
-      await page.goto('/board-game-ai/ask');
-      await expect(page).toHaveURL(/\/board-game-ai\/ask/);
+    await test.step('Navigate to the chat of the game', async () => {
+      // One chat per game (#5367): it is already scoped to the game, there is nothing to select.
+      await page.goto(`/library/${MOCK_GAME.id}/agent`);
+      await expect(page).toHaveURL(new RegExp(`/library/${MOCK_GAME.id}/agent`));
 
       // Wait for page load
       const waitHelper = new WaitHelper(page);
       await waitHelper.waitForNetworkIdle(3000);
     });
 
-    await test.step('Select game for chat context', async () => {
-      // Look for game selector (if exists)
-      const gameSelect = page.locator('select#gameSelect, select[name="gameId"]').first();
-
-      if (await gameSelect.isVisible({ timeout: 3000 })) {
-        // Try to select Wingspan
-        try {
-          const options = await gameSelect.locator('option').allTextContents();
-          const wingspanOption = options.find(opt => opt.includes('Wingspan'));
-          if (wingspanOption) {
-            await gameSelect.selectOption({ label: wingspanOption });
-
-            const waitHelper = new WaitHelper(page);
-            await waitHelper.waitForNetworkIdle(2000);
-          }
-        } catch (e) {
-          console.log('Game selector not available or Wingspan not in list');
-        }
-      }
-    });
-
     await test.step('Ask setup question', async () => {
-      // Find message input (various possible selectors)
-      const messageInput = page.locator(
-        '[data-testid="message-input"], [placeholder*="Ask"], [placeholder*="question"], textarea'
-      ).first();
+      const messageInput = page.getByPlaceholder('Chiedi una regola…');
 
       // Wait for input to be enabled
       await expect(messageInput).toBeEnabled({ timeout: 10000 });
@@ -209,31 +186,20 @@ test.describe('Journey 1: Pre-Game Assistance', () => {
       const question = 'How do I set up the game for the first time?';
       await messageInput.fill(question);
 
-      // Find and click send button
-      const sendButton = page.getByRole('button', { name: /send|invia|ask/i }).first();
-      await sendButton.click();
+      await page.getByRole('button', { name: 'Invia la domanda' }).click();
 
       // Verify question appears in chat
       await expect(page.getByText(question)).toBeVisible({ timeout: 5000 });
     });
 
     await test.step('Wait for AI response', async () => {
-      // Wait for streaming to complete (if streaming indicator exists)
-      const streamingIndicator = page.locator('[data-testid="streaming-indicator"]');
-
-      // Wait for streaming to start (optional)
-      await streamingIndicator
-        .waitFor({ state: 'visible', timeout: 5000 })
-        .catch(() => console.log('Streaming indicator not found'));
-
-      // Wait for streaming to complete
-      await streamingIndicator
-        .waitFor({ state: 'hidden', timeout: 30000 })
-        .catch(() => console.log('Streaming took longer than expected'));
-
-      // Wait for DOM to stabilize
-      const waitHelper = new WaitHelper(page);
-      await waitHelper.waitForDOMStable('body', 5000);
+      await expect(page.getByRole('article', { name: 'Risposta' }).last()).toBeVisible({
+        timeout: 30000,
+      });
+      // While the answer is being written the send button is «Ferma la risposta».
+      await expect(page.getByRole('button', { name: 'Ferma la risposta' })).toHaveCount(0, {
+        timeout: 30000,
+      });
     });
 
     await test.step('Verify AI provided setup guidance', async () => {
@@ -282,10 +248,10 @@ test.describe('Journey 1: Pre-Game Assistance', () => {
 
       if (await chatButton.isVisible({ timeout: 3000 })) {
         await chatButton.click();
-        await expect(page).toHaveURL(/\/board-game-ai|\/chat/);
+        await expect(page).toHaveURL(new RegExp(`/library/${MOCK_GAME.id}/agent`));
       } else {
-        // Navigate manually if no direct link
-        await page.goto('/board-game-ai/ask');
+        // Navigate manually if no direct link: the chat of the game (#5367)
+        await page.goto(`/library/${MOCK_GAME.id}/agent`);
       }
 
       const waitHelper = new WaitHelper(page);
@@ -293,13 +259,12 @@ test.describe('Journey 1: Pre-Game Assistance', () => {
     });
 
     await test.step('Ask quick setup question', async () => {
-      const messageInput = page.locator('[data-testid="message-input"], textarea').first();
+      const messageInput = page.getByPlaceholder('Chiedi una regola…');
       await expect(messageInput).toBeEnabled({ timeout: 10000 });
 
       await messageInput.fill('What components do I need to set up?');
 
-      const sendButton = page.getByRole('button', { name: /send|invia/i }).first();
-      await sendButton.click();
+      await page.getByRole('button', { name: 'Invia la domanda' }).click();
 
       // Wait for response
       const waitHelper = new WaitHelper(page);

@@ -405,10 +405,9 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
     await test.step('AC5: Send a test question about the game rules', async () => {
       const chatPage = new GameChatPage(page, state.gameId);
 
-      // Locate the message input — may already be on a chat page
-      const messageInput = page
-        .locator('[data-testid="message-input"]')
-        .or(page.getByPlaceholder(/scrivi un messaggio|write a message|ask/i));
+      // The chat of the game (#5367): its question field is there once the rules are ready
+      await chatPage.goto();
+      const messageInput = page.getByPlaceholder('Chiedi una regola…');
 
       const inputVisible = await messageInput.isVisible({ timeout: 10_000 });
 
@@ -442,15 +441,6 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
 
         // Verify response is not an error message
         await chatPage.verifyResponseIsValid(responseText);
-
-        // Verify the info panel shows token count (evidence of real LLM response)
-        const infoPanel = page
-          .locator('[data-slot="chat-info-panel"]')
-          .or(page.locator('[data-testid="response-metadata"]'));
-        const infoPanelVisible = await infoPanel.isVisible({ timeout: 5_000 });
-        if (infoPanelVisible) {
-          console.log('[T3] Response metadata panel visible — real LLM response confirmed');
-        }
       } else {
         console.warn('[T3] Empty agent response — RAG pipeline may not be fully configured');
       }

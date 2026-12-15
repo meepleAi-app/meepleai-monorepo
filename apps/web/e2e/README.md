@@ -24,7 +24,7 @@ pnpm test:e2e:api                # Playwright API tests
 pnpm test:e2e:full
 
 # Specific test file
-pnpm test:e2e chat.spec.ts
+pnpm test:e2e smoke.spec.ts
 
 # UI mode (debug tests visually)
 pnpm test:e2e:ui
@@ -41,13 +41,13 @@ pnpm test:e2e --coverage
 
 ```typescript
 import { test } from './fixtures/auth';
-import { ChatPage } from './pages/chat/ChatPage';
+import { GameChatPage } from './pages/game/GameChatPage';
 
-test('user asks question', async ({ userPage }) => {
-  const chatPage = new ChatPage(userPage);
+test('user asks a rules question', async ({ userPage }) => {
+  const chatPage = new GameChatPage(userPage, GAME_ID);
   await chatPage.goto();
-  await chatPage.askQuestionAndWait('How do I castle in chess?');
-  await chatPage.assertAnswerContains('king');
+  await chatPage.sendMessage('Come si vince?');
+  await chatPage.verifyResponseIsValid(await chatPage.waitForAgentResponse());
 });
 ```
 
@@ -87,14 +87,12 @@ apps/web/e2e/
 │   ├── auth/
 │   │   ├── AuthPage.ts             # Login, register, OAuth, 2FA
 │   │   └── PasswordResetPage.ts    # Password reset flow
-│   ├── chat/
-│   │   ├── ChatPage.ts             # Chat interface
-│   │   └── ChatMessage.ts          # Message component wrapper
 │   ├── editor/
 │   │   ├── EditorPage.ts           # RuleSpec editor
 │   │   └── VersionHistoryPage.ts   # Version management
 │   ├── game/
-│   │   └── GameListPage.ts         # Browse/search games
+│   │   ├── GameListPage.ts         # Browse/search games
+│   │   └── GameChatPage.ts         # The chat of a game
 │   └── admin/
 │       ├── UserManagementPage.ts   # User CRUD
 │       └── AnalyticsPage.ts        # Analytics dashboard
@@ -124,9 +122,9 @@ apps/web/e2e/
   - Login, registration, OAuth (Google/Discord/GitHub), 2FA, logout
   - Example: `await authPage.loginAndWait({ email: '...', password: '...' })`
 
-- **ChatPage** (`pages/chat/ChatPage.ts`)
-  - Ask questions, view answers, citations, like/dislike, export
-  - Example: `await chatPage.askQuestionAndWait('How do I castle?')`
+- **GameChatPage** (`pages/game/GameChatPage.ts`)
+  - Open the chat of a game, ask a question, wait for the answer
+  - Example: `await chatPage.sendMessage('Come si vince?')`
 
 ### To Be Implemented 🚧
 
@@ -218,7 +216,6 @@ await userPage.createUser(newUser);
 
 ```typescript
 // Page object assertions (preferred)
-await chatPage.assertAnswerContains('chess rules');
 await userPage.assertUserVisible('test@example.com');
 
 // Direct Playwright assertions (when needed)
@@ -405,7 +402,7 @@ See [Migration Guide](../../../docs/testing/pom-migration-guide.md) for step-by-
 ### Examples
 - [BasePage.ts](./pages/base/BasePage.ts) - Base class (100+ lines)
 - [AuthPage.ts](./pages/auth/AuthPage.ts) - Full auth page (320+ lines)
-- [ChatPage.ts](./pages/chat/ChatPage.ts) - Chat interface (300+ lines)
+- [GameChatPage.ts](./pages/game/GameChatPage.ts) - The chat of a game
 
 ### External
 - [Playwright Documentation](https://playwright.dev/docs/intro)
@@ -418,7 +415,7 @@ See [Migration Guide](../../../docs/testing/pom-migration-guide.md) for step-by-
 
 **Questions?**
 - Read documentation above
-- Check examples in `pages/auth/` and `pages/chat/`
+- Check examples in `pages/auth/` and `pages/game/`
 - Ask in team chat
 - Create GitHub discussion
 

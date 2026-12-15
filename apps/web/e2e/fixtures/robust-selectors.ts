@@ -121,8 +121,9 @@ export async function waitForAdminHeader(page: Page): Promise<void> {
  */
 export async function waitForAdminSidebar(page: Page): Promise<void> {
   // Desktop or mobile sidebar
-  const sidebar =
-    page.getByTestId('admin-sidebar-desktop').or(page.getByTestId('admin-sidebar-mobile-trigger'));
+  const sidebar = page
+    .getByTestId('admin-sidebar-desktop')
+    .or(page.getByTestId('admin-sidebar-mobile-trigger'));
   await sidebar.first().waitFor({ state: 'visible' });
 }
 
@@ -173,24 +174,6 @@ export async function submitRegistration(
     await page.getByRole('option', { name: data.role }).click();
   }
   await page.getByTestId('register-submit').click();
-}
-
-/**
- * Send chat message with robust selectors
- * @param page Playwright page object
- * @param message Message text to send
- */
-export async function sendChatMessage(page: Page, message: string): Promise<void> {
-  await page.getByTestId('message-input').fill(message);
-  await page.getByTestId('send-message-button').click();
-}
-
-/**
- * Stop streaming response with robust selector
- * @param page Playwright page object
- */
-export async function stopStreaming(page: Page): Promise<void> {
-  await page.getByTestId('stop-streaming-button').click();
 }
 
 /**

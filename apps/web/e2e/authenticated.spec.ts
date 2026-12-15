@@ -53,10 +53,6 @@ test.describe('Authenticated journeys', () => {
 
     await expect(page.getByRole('heading', { name: 'MeepleAI Chat' })).toBeVisible();
 
-    // Send message and verify response using real API
-    const input = page.locator('[data-testid="message-input"]');
-    await input.fill('What are the basic rules?');
-
     // Wait for game selector if needed
     const gameSelector = page.getByRole('combobox', { name: /select.*game/i });
     if (await gameSelector.isVisible({ timeout: 2000 })) {

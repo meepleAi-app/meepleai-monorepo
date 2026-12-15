@@ -15,7 +15,7 @@
   - **admin** (da `infra/secrets/admin.secret`) — non più richiesto per l'upload: dopo #4257 gli scenari di upload (U3-05, U3-24) li esegue `marco` dal KB hub del gioco.
 - **Marcatore dati Flow**: ogni entità creata usa `HP-TEST-2026-07-10` nel nome/titolo.
 
-> ⚠️ **Nota di scoping route** (allineata a `_coverage-map.md`): `library/[gameId]/agent` è in **U4** (chat RAG); `library/[gameId]/{toolbox,toolkit,play/**}` sono in **U7** (toolkit/gamebook play). Questo catalogo copre le 18 route U3 elencate nella matrice sotto.
+> ⚠️ **Nota di scoping route** (allineata a `_coverage-map.md`): `library/[gameId]/agent` è in **U4** (chat RAG); `library/[gameId]/{toolbox,toolkit,play/**}` sono in **U7** (toolkit/gamebook play). Questo catalogo copre le route U3 elencate nella matrice sotto.
 
 > ⚠️ **Nota ambientale — `/upload` è dismessa (#4257)**: era il wizard RuleSpec di Admin ed Editor; ora la rotta reindirizza ad `/admin/knowledge-base/upload` (solo Admin). L'upload "utente-standard" di un PDF per un gioco del catalogo avviene dal **KB hub del gioco** (`/library/[gameId]/kb` → «+ Carica PDF» → modale «Carica PDF Personalizzato»), lo stesso modale che aprono le card della libreria. Per un gioco privato resta `/library/private/add` (step PDF, campo `privateGameId`).
 
@@ -23,7 +23,7 @@
 
 ---
 
-## Matrice di copertura (18 route → scenari)
+## Matrice di copertura (route → scenari)
 
 | Route | Liv. | Scenario/i | Note |
 |-------|------|-----------|------|
@@ -40,13 +40,13 @@
 | `(authenticated)/knowledge-base` | Smoke | **U3-13** | Redirect → `/library` |
 | `(authenticated)/knowledge-base/global` | Flow | **U3-14** | `KbGlobaleView` — ricerca KB globale |
 | `(authenticated)/knowledge-base/[id]` | Smoke | **U3-15** | KB detail split-view (chunks + preview) |
-| `(authenticated)/knowledge-base/[id]/pdf` | Smoke | **U3-16** | Stub "Coming Soon" → redirect a `[id]` |
+| `(authenticated)/knowledge-base/[id]/pdf` | skip: rimossa (#5367) | U3-16 (storia) | Era uno stub «Coming Soon» con redirect a `[id]`: la route non esiste più |
 | `(authenticated)/kb/[id]` | Smoke | **U3-17** | Redirect → `/knowledge-base/[id]` |
 | `(public)/library/shared/[token]` | Smoke | **U3-18** | Libreria pubblica via token (no auth) |
 | `(authenticated)/gamebook` | Smoke | **U3-19** | `GamebookIndexView` (v1 fixture stub) |
 | `(authenticated)/gamebook/upload` | Smoke | **U3-20** | `GamebookUploadView` (FSM statico, no camera/upload reale) |
 
-**Nessuna route U3 resta scoperta.** 18/18 mappate. Osservazioni sui limiti reali del codice (stub/redirect/role-gate) annotate nelle note sopra e nei singoli scenari.
+**Nessuna route U3 resta scoperta.** Tutte mappate (quella dello stub PDF, tolta in #5367, è storia). Osservazioni sui limiti reali del codice (stub/redirect/role-gate) annotate nelle note sopra e nei singoli scenari.
 
 ---
 
@@ -290,18 +290,18 @@ Scenario U3-15 [Smoke]: Il dettaglio di un documento KB mostra chunk e anteprima
   Utente: marco
 ```
 
-### U3-16 — /knowledge-base/[id]/pdf placeholder (smoke)
+### U3-16 — /knowledge-base/[id]/pdf placeholder (smoke) — STORIA, non eseguibile: la route è stata tolta in #5367
 
 ```gherkin
-Scenario U3-16 [Smoke]: La route PDF-viewer inline è uno stub che reindirizza al dettaglio KB
+Scenario U3-16 [Smoke]: La route PDF-viewer inline è uno stub che reindirizza al dettaglio KB — STORIA, non eseguibile: la route è stata tolta in #5367
   Given sono loggato come marco@meepleai.test
     And conosco l'id di un documento KB
   When apro /knowledge-base/{docId}/pdf
   Then vedo la pagina placeholder "Coming Soon" con il messaggio di reindirizzamento
     And dopo ~2s vengo reindirizzato a /knowledge-base/{docId}
     And il dettaglio KB (split-view) carica correttamente
-  Osservabile ✅: pagina "Coming Soon" visibile → redirect a /knowledge-base/{docId} → split-view KB caricata · nessun errore. (Nota: il viewer PDF inline non è ancora implementato — happy path = redirect)
-  Route: (authenticated)/knowledge-base/[id]/pdf
+  Osservabile ✅: pagina "Coming Soon" visibile → redirect a /knowledge-base/{docId} → split-view KB caricata · nessun errore. (Nota: il viewer PDF inline non è mai stato implementato qui — happy path = redirect. La route è stata tolta in #5367: la pagina di un PDF si apre da un riferimento della chat, U4-04)
+  Route: (authenticated)/knowledge-base/[id]/pdf (rimossa)
   Utente: marco
 ```
 
@@ -478,12 +478,12 @@ Scenario U3-25 [Flow]: Un gioco privato creato tramite il wizard 3-step è elimi
 
 ## Auto-verifica (autore)
 
-- **Copertura route**: 18/18 route U3 di `_coverage-map.md` presenti nella matrice → almeno 1 scenario ciascuna. Nessun buco. ✅
+- **Copertura route**: ogni route U3 di `_coverage-map.md` è nella matrice → almeno 1 scenario ciascuna (quella dello stub PDF è storia: U3-16). Nessun buco. ✅
 - **Osservabili**: ogni scenario (U3-01…U3-25) dichiara `Osservabile ✅` con marker strutturali (heading, badge, griglia, redirect URL, chip stato). ✅
 - **CRUD & persistenza (spec §3.1)**: gli scenari U3-21…U3-25 aggiungono le operazioni **Delete** (finora assenti) + il **reload di verifica** dopo ogni create/edit/delete come osservabile di persistenza. Entità con ciclo coperto: **Private game** (create→edit→delete, U3-21/U3-25) · **Library entry** (add→remove, U3-22) · **Wishlist** (add→remove, U3-23) · **KB/PDF doc** (upload→delete, U3-24). Operazioni **assenti in UI raggiungibile** (annotate, non inventate): Library-entry **edit** (superficie `GameTableZoneTools` orfana post-migrazione S4); Wishlist **edit** (prop `onUpdate` non cablata in pagina); KB/PDF **edit/rename** (nessuna UI) e delete su wizard `/upload`/dettaglio `/knowledge-base/[id]`/sezione private-game PDF. ✅
 - **Solo happy path**: nessuno scenario negativo/errore/edge; gli empty-state sono ammessi come esito legittimo dove il seed potrebbe non popolare. ✅
 - **Flow vs Smoke** allineati al comportamento reale del codice (non solo alla stima della mappa):
-  - `knowledge-base/[id]/pdf` è marcata Flow nella mappa ma è uno **stub "Coming Soon"+redirect** → declassata a **Smoke (redirect)** con nota (U3-16).
+  - `knowledge-base/[id]/pdf` era marcata Flow nella mappa ma era uno **stub "Coming Soon"+redirect** (declassata a **Smoke (redirect)**): la route è stata tolta in #5367, e U3-16 resta come storia. La pagina di un PDF si apre ora da un riferimento della chat (U4-04).
   - `gamebook/upload` è marcata Flow nella mappa ma è un **FSM statico senza upload reale** → **Smoke** con nota (U3-20).
   - `knowledge-base` è redirect a `/library` → **Smoke (redirect)** (U3-13). `kb/[id]` redirect (U3-17).
 - **Dati marcati**: entità create dai Flow usano `HP-TEST-2026-07-10` (U3-07 gioco privato; wishlist/library additivi in U3-02/U3-04; toolkit HP-TEST opzionale in U3-09; cicli CRUD U3-21…U3-25 tutti su dati HP-TEST creati dallo scenario). ✅
@@ -491,4 +491,4 @@ Scenario U3-25 [Flow]: Un gioco privato creato tramite il wizard 3-step è elimi
 - **Vincoli ambientali dichiarati**: `/upload` dismessa con #4257 (U3-05/U3-24 usano `marco` sul KB hub del gioco); indicizzazione PDF lenta → `blocked-env` se eccede (U3-05/U3-24); share link pubblico come precondizione (U3-18). ✅
 - **Endpoint tracciati** (da `apps/web/src/lib/api/**`): add-library `POST /api/v1/library/games/{id}`, **remove-library** `DELETE /api/v1/library/games/{id}`; wishlist `POST /api/v1/wishlist`, **remove-wishlist** `DELETE /api/v1/wishlist/{id}`; upload `POST /api/v1/ingest/pdf`, **delete-pdf** `DELETE /api/v1/pdf/{id}` (owner, solo KB hub); private games `POST/GET /api/v1/private-games`, **edit** `PUT /api/v1/private-games/{id}`, **delete** `DELETE /api/v1/private-games/{id}` (soft); library-entry edit `PATCH /api/v1/library/games/{id}` (esiste, superficie UI orfana); KB globale `POST /api/v1/knowledge-base/search/global`; KB detail `GET /api/v1/kb-docs/{id}(+/chunks)`; shared library `GET /api/v1/library/shared/{token}`; game KB `GET /api/v1/games/{id}/knowledge-base` + `/api/v1/library/games/{id}/pdfs`. ✅
 
-**Totale U3: 25 scenari** — Flow: 11 (U3-02, U3-04, U3-05, U3-07, U3-09, U3-14, U3-21, U3-22, U3-23, U3-24, U3-25) · Smoke: 14 (U3-01, U3-03, U3-06, U3-08, U3-10, U3-11, U3-12, U3-13, U3-15, U3-16, U3-17, U3-18, U3-19, U3-20; i due hub con doppia natura U3-01/U3-03 restano smoke). Cicli CRUD con verifica di persistenza (reload): 5 (U3-21…U3-25), che coprono **Delete per 4 entità gestibili** (private game, library entry, wishlist, KB/PDF doc).
+**Scenari U3** — Flow: U3-02, U3-04, U3-05, U3-07, U3-09, U3-14, U3-21, U3-22, U3-23, U3-24, U3-25 · Smoke: U3-01, U3-03, U3-06, U3-08, U3-10, U3-11, U3-12, U3-13, U3-15, U3-17, U3-18, U3-19, U3-20 (i due hub con doppia natura U3-01/U3-03 restano smoke) · Storia, non eseguibile: U3-16 (la route è stata tolta in #5367). Cicli CRUD con verifica di persistenza (reload): 5 (U3-21…U3-25), che coprono **Delete per 4 entità gestibili** (private game, library entry, wishlist, KB/PDF doc).

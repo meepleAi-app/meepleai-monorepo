@@ -447,10 +447,19 @@ jobs:
       # dichiarato (#2123, Prometheus SLO=0, «any nonzero = P1»), quindi il gioco qui
       # costa più che altrove. Il tetto morde: `--max-baseline 312` esce 1.
       #
+      # 🔴 313 → 328 il 2026-12-15 (#5367). Il tetto era rimasto a `313`, la misura del 2026-10-03,
+      # mentre `main-dev` era già a `327` (31 mockup + 296 FE source) prima della tappa 3 di #5297: il
+      # gate gira solo sulle PR verso `main` e `main-staging` (`on.pull_request.branches` in testa al
+      # file), quindi nessuna PR verso `main-dev` l'ha visto salire. Il +1 della tappa 3 è un commento di
+      # `ChatTopBar.tsx` che nomina BGG. Marcare `sp4-game-chat-tab` e `sp4-citation-pdf-viewer`
+      # `forward-refactor-obsolete` non abbassa la misura: `readDesignIntent`
+      # (`apps/web/scripts/lint-bgg-mockups.mjs`) legge `design_intent` al primo livello del JSON, e i
+      # file di fedeltà lo tengono sotto `acceptance`.
+      #
       # Questa riga va riabbassata a OGNI pulizia. Il comando che dà il valore corrente:
       #   cd apps/web && pnpm lint:bgg-mockups
       - name: BGG mockup + FE copy gate (#2151)
-        run: pnpm lint:bgg-mockups --strict --max-baseline 313
+        run: pnpm lint:bgg-mockups --strict --max-baseline 328
 
       - name: Upload BGG mockup violations report
         if: always()

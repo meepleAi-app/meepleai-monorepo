@@ -70,8 +70,8 @@
 
 | File | Type | Mapped routes |
 |------|------|---------------|
-| `sp4-citation-pdf-viewer.html` | component-mock | Citation overlay used by game-chat tabs (`GameChatTab.tsx` → `CitationModal.tsx`), mounted in `/games/[id]` and `/library/[gameId]/agent` (the chat of the game; `/library/[gameId]?tab=aiChat` redirects there since #5315). NOT `/chat/[threadId]` — that route renders `PageViewerPanel.tsx`, a plain extracted-text side panel with no Snippet/PDF tabs or ownership gating. `/chat/[threadId]` full-screen has no page-mock (known gap, issue #491, see `docs/for-developers/audits/2026-05-22-mockup-gaps.md`). |
-| `sp4-game-chat-tab.html` | component-mock | Chat tab embedded in `/library/[gameId]/agent`, `/games/[id]` |
+| `sp4-citation-pdf-viewer.html` | component-mock | Citation overlay of the game-chat tabs (`GameChatTab.tsx` → `CitationModal.tsx`), **`forward-refactor-obsolete` since #5367**: both components and the placeholder route `knowledge-base/[id]/pdf` are gone. A reference under an answer, «nome del PDF · p. N», opens the page of the manual rendered from the PDF the reader may download — full screen on phone, beside the answer on desktop (`page-game-chat.html`, state-05-manual-page). Not to be built. |
+| `sp4-game-chat-tab.html` | component-mock | Chat tab embedded in `/library/[gameId]/agent` and `/games/[id]`, **`forward-refactor-obsolete` since #5367**: `GameChatTab` is gone, and the chat of the game is one page per game, the same on phone and desktop (`page-game-chat.html`). Not to be built. |
 | `sp4-game-detail-tab-rules.html` | sub-tab placeholder (#2148) | `/games/[id]/rules` — AI placeholder, designer review required |
 | `sp4-game-detail-tab-reviews.html` | sub-tab placeholder (#2148) | `/games/[id]/reviews` — friend-first M1 variant, designer review required |
 | `sp4-game-detail-tab-strategies.html` | sub-tab placeholder (#2148) | `/games/[id]/strategies` — AI placeholder, designer review required |
@@ -166,7 +166,7 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 
 | File | Type | Mapped routes |
 |------|------|---------------|
-| `page-game-chat.html` | page-mock | La chat del gioco, una per gioco e uguale su telefono e desktop: domande suggerite, riferimenti «nome del PDF · p. N» che aprono la pagina del manuale (a tutto schermo su telefono, accanto alla risposta su desktop), stile di risposta per conversazione, regole non pronte, quota e rifiuti, gioco privato. Più l'elenco «Le tue conversazioni» e l'etichetta del PDF con l'indice vuoto (#5363). Tappa 3 di #5297 (#5367), in attesa di approvazione. Sostituisce la chat a pagina intera, la scheda «Agente», il pannello laterale e la lista delle chat di oggi. |
+| `page-game-chat.html` | page-mock | `/library/[gameId]/agent`, `/library/private/[id]/agent` e `/chat` — La chat del gioco, una per gioco e uguale su telefono e desktop: domande suggerite, riferimenti «nome del PDF · p. N» che aprono la pagina del manuale (a tutto schermo su telefono, accanto alla risposta su desktop), stile di risposta per conversazione, regole non pronte, quota e rifiuti, gioco privato. Più l'elenco «Le tue conversazioni» (`/chat`) e l'etichetta del PDF con l'indice vuoto (#5363). Tappa 3 di #5297 (#5367). Sostituisce la chat a pagina intera, la scheda «Agente», il pannello laterale e la lista delle chat di oggi. |
 
 ## Nanolith — Runthrough storyboard (Aaron Iter 1)
 
@@ -176,7 +176,7 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 | `primitive-game-band.html` | component-mock | Fascia del gioco nelle otto tinte, pulsanti grandi «Gioca adesso» / «Chiedi alle regole» e card admin «Tinta» (tappa 1 di #5297, #5305). La fascia si monta sulla pagina del gioco nella tappa 2. |
 | `page-game-and-who-plays.html` | page-mock | Pagina del gioco (catalogo e privato) con la fascia nella tinta del gioco e le sezioni sotto, e il foglio unico «Chi gioca?» per avviare una partita (tappa 2 di #5297, #5315). Sostituisce la pagina a schede e i percorsi di avvio di oggi. |
 | `primitive-nav-bottom-mobile.html` | component-mock | Mobile bottom-nav primitive (global, was `nanolith-nav-bottom-mobile.html` pre-#2152) |
-| `primitive-nav-chat-panel.html` | component-mock | Chat slide-over panel (used globally via `useChatPanel`, was `nanolith-nav-chat-panel.html` pre-#2152) |
+| `primitive-nav-chat-panel.html` | component-mock | Chat slide-over panel (was `nanolith-nav-chat-panel.html` pre-#2152). **`forward-refactor-obsolete`** (#2321); the panel it describes was removed in #5367, and its chat is the page `page-game-chat.html` |
 | `primitive-nav-topbar.html` | component-mock | Top-bar primitive (global, was `nanolith-nav-topbar.html` pre-#2152) |
 | `librogame-runthrough-error-states.html` | component-mock | Trasversale: chat (N1/N2) · translate (N3) · encounter — stream-timeout / OCR-fail / LLM-503 / segmentation-fail (PR #1056) |
 | `librogame-runthrough-glossary-editor.html` | component-mock | `GlossaryEditorModal.tsx` (issue #952) — designed to float over `TranslateViewer` on `/library/[gameId]/play/[campaignId]/translate`; component built but NOT mounted in any live route (only imported by its own story/tests). NOT the mockup for `.../encounter` — that route renders `EncounterCheatsheetView` + the read-only `GlossaryLookupModal`, which has no mockup coverage (gap). |

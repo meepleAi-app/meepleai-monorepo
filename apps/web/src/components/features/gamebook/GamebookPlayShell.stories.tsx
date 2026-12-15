@@ -13,7 +13,7 @@
  *   MSW is REQUIRED: `useGamebookCampaign` calls GET /api/v1/gamebook/campaigns/{id}
  *   and without a handler the component renders the loading skeleton on every frame.
  *
- *   Four frames cover the distinct renderable states of the real component:
+ *   Four frames, three distinct renders of the real component:
  *
  *   Frame01_StoryTab    — campaign §289 loaded, single narrative book auto-selected
  *                          (BookPicker hidden), submit button enabled.
@@ -23,10 +23,12 @@
  *                           visible. Maps to mockup state-02 (encounter-tab with
  *                           multi-book context visible in the sidebar).
  *
- *   Frame03_ChatOverlay  — campaign §289, with the chat link in the header. There is no
- *                           overlay any more (#5367), so it renders like Frame01: it stays
- *                           for the snapshot harness (`librogame.snapshot.spec.ts`).
- *                           Maps to mockup state-03 (chat-overlay active).
+ *   Frame03_ChatOverlay  — campaign §289, with the chat link in the header. It renders
+ *                           like Frame01: the chat overlay of mockup state-03 is obsolete
+ *                           (#5367), since «Apri chat con agente» leads to the chat of the
+ *                           game and no overlay is left to show. The frame keeps its name
+ *                           because the snapshot harness (`librogame.snapshot.spec.ts`)
+ *                           names it by slug, `pages-librogame-play-session--frame-03-chat-overlay`.
  *
  *   Frame04_GlossaryInline — campaign with 10-entry history list rendered below the
  *                             form (data.history.length > 0). Maps to mockup state-04

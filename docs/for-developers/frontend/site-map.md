@@ -2577,7 +2577,7 @@ flowchart LR
 > Note: `/toolkits` NON linka a `/toolkits/[id]` (card/install = solo `trackEvent`, edge di dettaglio non cablato). Edge intra-route omessi dal diagramma: `/toolkit/[sessionId] → ?tool=<id>`, `/toolkits/[id] → ?tab=<key>` (query param, stessa route); `/toolkit/history → SessionDetailModal` è un overlay Dialog, non un cambio route.
 
 ### Knowledge Base utente, gamebook, upload, n8n, pipeline-builder
-_Route-group: `(authenticated)` · 10 pagine_
+_Route-group: `(authenticated)`_
 
 #### Tabella route
 
@@ -2586,13 +2586,14 @@ _Route-group: `(authenticated)` · 10 pagine_
 | `/kb/[id]` | `(authenticated)` → UserShell → DesktopShell (mai renderizzato: redirect server-side) | Nessuna guardia di ruolo; `dynamic='force-static'`; async server component che chiama `redirect()` dopo `await params` | redirect-only |
 | `/knowledge-base` | idem (mai renderizzato: server redirect) | Nessuna; server component (non-async) → `redirect('/library')` incondizionato | redirect-only |
 | `/knowledge-base/[id]` | `(authenticated)` → UserShell → DesktopShell + split-view proprio `min-h-screen` (aside sticky sx + main dx) | Nessuna guardia di ruolo (client component); accesso protetto solo dal gruppo `(authenticated)`; doc non-accessibile = stato error (non redirect) | loading · error/not-found · ready (split-view) · chunks loading/error/empty/list · preview empty/loading/error/ready · search-active |
-| `/knowledge-base/[id]/pdf` | `(authenticated)` → UserShell → DesktopShell | Nessuna; client component placeholder (TODO stub) | placeholder 'Coming Soon' → auto-redirect ~2s |
 | `/knowledge-base/global` | `(authenticated)` → UserShell → DesktopShell; thin Suspense (fallback null) → KbGlobaleView (URL SSOT) | Nessuna; Suspense richiesto perché KbGlobaleView usa `useSearchParams()` | home (loading/empty-no-CTA/error/list) · results (loading/empty/error/list/loadingMore) · viewer overlay (ready-only) · ask drawer (idle/streaming/completed/empty/error) · editor overlay (owned-only) |
 | `/gamebook` | `(authenticated)` → UserShell → DesktopShell; thin Suspense (fallback PageFallback) → GamebookIndexView; HubPageContainer | Nessuna; metadata title 'I tuoi manuali \| MeepleAI' | loading · error · empty · default · quota-soft · quota-hard · fixture-override (dev/E2E) |
 | `/gamebook/upload` | `(authenticated)` → UserShell → DesktopShell; thin Suspense (fallback null) → GamebookUploadView; DetailPageContainer | Nessuna guardia di pagina; `showBggIntegration = isAdminOrAbove && !isAdminLoading` (BGG admin-only) | 14-cell FSM: step1-default/searching/no-results/bgg-loading · step2-ready/capturing/low-light/failed/denied · step3-progress/partial/complete/offline/cancel-modal · wizard-cancelled · fixture-mode |
 | `/upload` | Nessuna pagina: redirect di `next.config.js` verso `/admin/knowledge-base/upload`, con la query (#4257). Era il wizard RuleSpec di Admin ed Editor | La destinazione è solo Admin (layout `admin`) | — |
 | `/n8n` | `(authenticated)` → UserShell → DesktopShell; HubPageContainer | NESSUNA guardia client-side (no RequireRole) benché chiami endpoint admin `/admin/n8n`; autorizzazione delegata al backend (403→stato error) | loading · error · empty · list (config cards) · form (create/edit) |
 | `/pipeline-builder` | `(authenticated)` → UserShell → DesktopShell; server component Suspense (fallback PipelineBuilderSkeleton) → PipelineBuilder; `h-[calc(100vh-4rem)]` | Nessuna; metadata title 'Pipeline Builder \| MeepleAI' | skeleton · default-pipeline-created · node-selected (config) · edge-selected (config) · nessuna-selezione (placeholder) · test-tab · pannelli collassati/espansi |
+
+> Nota: `/knowledge-base/[id]/pdf`, il segnaposto «Coming Soon» che dopo ~2 s rimandava al dettaglio, è stato tolto in #5367. Il PDF di un documento si apre nel visore di `/knowledge-base/global`, e dalla chat del gioco un riferimento sotto la risposta ne apre la pagina.
 
 #### Navigazione in uscita
 
@@ -2603,8 +2604,6 @@ _Route-group: `(authenticated)` · 10 pagine_
 - **`/knowledge-base/[id]`**
   - `/knowledge-base/[id]` -> `/library` (Link ghost 'Torna alla Libreria' top-bar; stato ready)
   - `/knowledge-base/[id]` -> `/library` (Link 'Torna alla Libreria' stato error; `isError || !data`)
-- **`/knowledge-base/[id]/pdf`**
-  - `/knowledge-base/[id]/pdf` -> `/knowledge-base/[id]` (`router.replace` in `setTimeout 2000ms`; auto-redirect incondizionato ~2s dopo mount)
 - **`/knowledge-base/global`**
   - `/knowledge-base/global` -> `/knowledge-base/global?q=<query>[&mode=]` (HeroSearch onSubmit → pushUrl; submit ricerca, 'Semantic' default omesso)
   - `/knowledge-base/global` -> `/knowledge-base/global` (HeroSearch onClear → clearUrl; clear ricerca)
@@ -2651,9 +2650,6 @@ _Route-group: `(authenticated)` · 10 pagine_
 - KbChunkListPanel — pill 'N× chat' renderizzata per chunk solo se `chunk.usedInChats > 0` (BE-1), `aria-label 'Usato in N chat'`. `apps/web/src/components/features/knowledge-base/KbChunkListPanel.tsx:58`
 - KbHeader campi condizionali — Gioco solo se `document.gameName`; Pagine solo se `document.pageCount!==null`; Indexer solo se `document.indexerVersion`. `apps/web/src/components/features/knowledge-base/KbHeader.tsx`
 - useRecentsStore.push (side-effect) — `useEffect` push del doc nei recenti (`entity:'kb'`, href `/knowledge-base/{id}`) quando `documentQuery.data` arriva. `apps/web/src/stores/use-recents.ts`
-
-##### `/knowledge-base/[id]/pdf`
-- Placeholder 'Coming Soon' + 'This page is not yet implemented. Redirecting to /knowledge-base/{id}...' — sempre mostrato per ~2s, poi auto-redirect al parent detail. Il vero PDF viewer inline vive lazy in KbDocViewerDesktop su `/knowledge-base/global`, non qui. `apps/web/src/app/(authenticated)/knowledge-base/[id]/pdf/page.tsx`
 
 ##### `/knowledge-base/global`
 - HeroSearch — sempre visibile in cima a prescindere dal branch. `apps/web/src/components/features/kb-globale/HeroSearch.tsx`
@@ -2757,13 +2753,11 @@ _Route-group: `(authenticated)` · 10 pagine_
 flowchart LR
   KBID["/kb/[id]"]
   KBDETAIL["/knowledge-base/[id]"]
-  KBPDF["/knowledge-base/[id]/pdf"]
   KBGLOBAL["/knowledge-base/global"]
   GB["/gamebook"]
   GBUP["/gamebook/upload"]
 
   KBID -->|"redirect incondizionato"| KBDETAIL
-  KBPDF -->|"auto-redirect ~2s"| KBDETAIL
   GB -->|"CTA aggiungi manuale (non hard-limit)"| GBUP
   GBUP -->|"annulla wizard"| GB
   KBGLOBAL -->|"overlay/drawer deep-link (docId / ask=1 / edit=1)"| KBGLOBAL

@@ -34,7 +34,7 @@
     ],
     "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-14, #5367)",
     "designer_approved_on": "2026-12-14",
-    "story_path": "",
+    "story_path": "apps/web/src/app/(authenticated)/library/[gameId]/agent/page.stories.tsx",
     "fixtures_path": "",
     "design_intent": "current",
     "viewports": [

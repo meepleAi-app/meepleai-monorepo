@@ -73,7 +73,7 @@ Spec-panel critique with 4 experts (Cockburn lead · Adzic · Wiegers · Fowler)
 - 5 of 5 `/editor/agent-proposals/*` routes — entire domain uncovered
 - 5 of 5 `/hub/*` routes — contradiction (LIVE but obsolete)
 - 4 of 4 sessions sub-routes (`/sessions/[id]/{notes,scoreboard,players,join}`)
-- `/profile/achievements`, `/knowledge-base/global`, `/knowledge-base/[id]/pdf`
+- `/profile/achievements`, `/knowledge-base/global` (e `/knowledge-base/[id]/pdf`, il segnaposto tolto in #5367)
 
 ### Overall quality scores
 
@@ -144,8 +144,8 @@ These mockups carry user-side BGG surfaces forbidden per #1903 ADR. Phase B init
 Decision locked in #2150 (Hybrid pragmatico backfill): the D7 chat-panel
 primitive (`primitive-nav-chat-panel.html`, was `nanolith-nav-chat-panel.html`
 pre-#2317) is **deprecated**. No demand evidence + no runtime backfill planned.
-The corresponding `useChatPanel` runtime hook stays untouched; the primitive
-itself is retired from the design system canonical set.
+The corresponding `useChatPanel` runtime hook stayed untouched then (it was removed later, in #5367, with the
+panel); the primitive itself is retired from the design system canonical set.
 
 - [x] **#2321 — `primitive-nav-chat-panel.fidelity.json` `design_intent` flipped to `forward-refactor-obsolete`** with `obsolete_tracking_issue: "#2321"`. Designer review queue entry below tracks final approval.
 - [ ] Designer sign-off on the deprecation (this checkbox is a paper trail — the runtime decision is already shipped via #2150).

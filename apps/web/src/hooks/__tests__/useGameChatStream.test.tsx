@@ -624,6 +624,58 @@ describe('useGameChatStream', () => {
     });
   });
 
+  it('Continua rifiutato dal gateway prima del primo token: Continua resta', async () => {
+    const h = renderStream();
+    await answerCutShort(h);
+
+    await continueAnswer(h);
+    await act(() => stream.push(streamError('AI_PROVIDER_UNAVAILABLE')));
+    await act(() => stream.end());
+
+    expect(h.result.current.turn).toMatchObject({
+      kind: 'continuation',
+      phase: 'failed',
+      errorCode: 'AI_PROVIDER_UNAVAILABLE',
+    });
+    // Il gateway che rifiuta prima del primo token rende il gettone (#4389).
+    expect(h.result.current.continuable).toEqual({ messageId: 'm2', token: 'tok' });
+  });
+
+  it('Continua interrotto dopo del testo: il gettone è speso, niente Continua', async () => {
+    const h = renderStream();
+    await answerCutShort(h);
+
+    await continueAnswer(h);
+    await act(() => stream.push(token(' e B')));
+    await act(() => stream.end());
+
+    expect(h.result.current.turn).toMatchObject({
+      kind: 'continuation',
+      phase: 'interrupted',
+      answer: 'A e B',
+    });
+    expect(h.result.current.continuable).toBeNull();
+  });
+
+  it('Continua dopo una rilettura fallita parte dal testo a schermo', async () => {
+    const h = renderStream({ reload: () => Promise.reject(new Error('HTTP 503')) });
+    await answerCutShort(h);
+    // Il thread a schermo è quello creato, ancora vuoto: la risposta c'è solo nel turno.
+    expect(h.result.current.turn).toMatchObject({
+      phase: 'done',
+      answer: 'A',
+      answerMessageId: 'm2',
+    });
+
+    await continueAnswer(h);
+
+    expect(h.result.current.turn).toMatchObject({
+      kind: 'continuation',
+      baseMessageId: 'm2',
+      baseAnswer: 'A',
+    });
+  });
+
   it('Continua non partito: Continua resta', async () => {
     const h = renderStream();
     await answerCutShort(h);

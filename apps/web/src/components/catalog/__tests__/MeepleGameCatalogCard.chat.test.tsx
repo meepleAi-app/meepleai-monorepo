@@ -26,8 +26,11 @@ vi.mock('@/hooks/queries', () => ({
 vi.mock('@/lib/i18n/use-game-title', () => ({
   useGameTitle: (game: { title: string }) => ({ value: game.title }),
 }));
+const { getDocumentsByGame } = vi.hoisted(() => ({
+  getDocumentsByGame: vi.fn().mockResolvedValue([]),
+}));
 vi.mock('@/lib/api', () => ({
-  api: { documents: { getDocumentsByGame: vi.fn().mockResolvedValue([]) } },
+  api: { documents: { getDocumentsByGame } },
 }));
 
 const GAME = {
@@ -67,5 +70,26 @@ describe('MeepleGameCatalogCard — lo slot «Chat» (#5367)', () => {
 
     expect(screen.queryByRole('link', { name: 'Chat' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+});
+
+describe('MeepleGameCatalogCard — lo slot «KB» (#5367)', () => {
+  // Passare l'id del gioco al costruttore accende l'href di ogni slot, non solo quello della chat. Con documenti, il
+  // chip KB è un <Link>: Ctrl/Cmd/Shift-clic apre l'href, che deve essere una pagina che c'è (`/games/{id}/kb` no).
+  it('con documenti, «KB» è un collegamento alla pagina dei documenti del gioco, che esiste', async () => {
+    getDocumentsByGame.mockResolvedValueOnce([{ id: 'doc-1' }, { id: 'doc-2' }]);
+    renderCard(true);
+
+    expect(await screen.findByRole('link', { name: '2 KB' })).toHaveAttribute(
+      'href',
+      '/library/game-42/kb'
+    );
+  });
+
+  it('senza documenti, «KB» è il pulsante per aggiungerli, non un collegamento', () => {
+    renderCard(true);
+
+    expect(screen.getByRole('button', { name: 'Aggiungi KB' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /KB/ })).not.toBeInTheDocument();
   });
 });

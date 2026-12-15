@@ -38,3 +38,23 @@ describe('MeepleUserLibraryCard — lo slot «Chat» (#5367)', () => {
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
   });
 });
+
+describe('MeepleUserLibraryCard — gli altri slot dei collegamenti (#5367)', () => {
+  // Passare l'id del gioco al costruttore accende l'href di ogni slot, non solo quello della chat. La scheda non
+  // conosce il numero dei documenti: «KB» è sempre il pulsante per aggiungerli, mai un collegamento a una pagina.
+  it('«KB» è il pulsante per aggiungere documenti, non un collegamento', () => {
+    render(<MeepleUserLibraryCard game={GAME} />);
+
+    expect(screen.getByRole('button', { name: 'Aggiungi KB' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /KB/ })).not.toBeInTheDocument();
+  });
+
+  it('con partite, «Sessioni» è un collegamento alla pagina delle sessioni del gioco, che esiste', () => {
+    render(<MeepleUserLibraryCard game={{ ...GAME, playCount: 3 }} />);
+
+    expect(screen.getByRole('link', { name: '3 Sessioni' })).toHaveAttribute(
+      'href',
+      '/games/game-42/sessions'
+    );
+  });
+});

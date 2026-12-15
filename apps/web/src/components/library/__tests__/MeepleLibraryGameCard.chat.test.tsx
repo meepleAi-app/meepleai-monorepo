@@ -43,10 +43,10 @@ const GAME = {
   canProposeToCatalog: false,
 } as UserLibraryEntry;
 
-function renderCard() {
+function renderCard(game: UserLibraryEntry = GAME) {
   return render(
     <QueryClientProvider client={makeQueryClient()}>
-      <MeepleLibraryGameCard game={GAME} onUploadPdf={vi.fn()} onEditNotes={vi.fn()} />
+      <MeepleLibraryGameCard game={game} onUploadPdf={vi.fn()} onEditNotes={vi.fn()} />
     </QueryClientProvider>
   );
 }
@@ -65,5 +65,25 @@ describe('MeepleLibraryGameCard — lo slot «Chat» (#5367)', () => {
     renderCard();
 
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+});
+
+describe('MeepleLibraryGameCard — gli altri slot dei collegamenti (#5367)', () => {
+  // Passare l'id del gioco al costruttore accende l'href di ogni slot, non solo quello della chat. Con documenti, il
+  // chip KB è un <Link>: Ctrl/Cmd/Shift-clic apre l'href, che deve essere una pagina che c'è (`/games/{id}/kb` no).
+  it('con documenti, «KB» è un collegamento alla pagina dei documenti del gioco, che esiste', () => {
+    renderCard({ ...GAME, hasKb: true, kbCardCount: 3 });
+
+    expect(screen.getByRole('link', { name: '3 KB' })).toHaveAttribute(
+      'href',
+      '/library/game-42/kb'
+    );
+  });
+
+  it('senza documenti, «KB» è il pulsante per aggiungerli, non un collegamento', () => {
+    renderCard();
+
+    expect(screen.getByRole('button', { name: 'Aggiungi KB' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /KB/ })).not.toBeInTheDocument();
   });
 });

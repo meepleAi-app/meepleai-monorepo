@@ -12,10 +12,19 @@ describe('buildGameConnections', () => {
 
   it('sets href on each item when gameId provided', () => {
     const items = buildGameConnections(counts, handlers, 'abc123');
-    expect(items.find(i => i.entityType === 'kb')?.href).toBe('/games/abc123/kb');
+    // #5367: the KB slot leads to the documents hub, which lives under /library. `/games/{id}/kb` has no page: a
+    // Ctrl/Cmd/Shift-click on the chip (it is a <Link> when it has a count) would land on a 404.
+    expect(items.find(i => i.entityType === 'kb')?.href).toBe('/library/abc123/kb');
     expect(items.find(i => i.entityType === 'session')?.href).toBe('/games/abc123/sessions');
     // #5367: the chat slot leads to the one chat of the game, not to the chat-creation redirect.
     expect(items.find(i => i.entityType === 'chat')?.href).toBe('/library/abc123/agent');
+  });
+
+  // The KB and Chat hrefs share the game segment with the game page (`gamePageHref`): an id never leaves it.
+  it('encodes the game id in the KB href, as the chat href does', () => {
+    const items = buildGameConnections(counts, handlers, 'a/b?c');
+    expect(items.find(i => i.entityType === 'kb')?.href).toBe('/library/a%2Fb%3Fc/kb');
+    expect(items.find(i => i.entityType === 'chat')?.href).toBe('/library/a%2Fb%3Fc/agent');
   });
 
   it('href is undefined when no gameId', () => {

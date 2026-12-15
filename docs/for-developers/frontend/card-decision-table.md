@@ -29,7 +29,6 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/agents`, `/library?tab=agents`, `/hub/agents` | `AgentDto` / `AgentSummary` | agent | `MeepleAgentCard` | grid |
 | `/library?tab=kb`, game detail KB list | `PdfDocumentDto` | kb | `MeepleKbCard` | grid |
 | `/library?tab=sessions`, sessions grid | `GameSessionDto` | session | `MeepleSessionCard` | grid |
-| `/library?tab=chat`, dashboard recent chats | `ChatSessionSummaryDto` | chat | `MeepleChatCard` | grid |
 | session participant lists | `SessionPlayer` | player | `MeeplePlayerCard` | compact |
 | `/library/wishlist` | `WishlistItemDto` | game | `MeepleWishlistCard` | list |
 | game toolbox list (epic #412, not yet route-wired) | `ToolboxDto` | toolkit | `ToolboxKitCard` | grid |

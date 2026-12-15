@@ -88,7 +88,7 @@ type HybridHubItem = GameHubItem | AgentHubItem | KbHubItem | SessionHubItem | C
 - `agentToHubItem(a: AgentDto): AgentHubItem`
 - `kbDocToHubItem(d: GamePdfDto | KbDoc): KbHubItem`
 - `sessionToHubItem(s: GameSessionDto): SessionHubItem`
-- `chatToHubItem(c: ChatSession): ChatHubItem`
+- `conversationToHubItem(c: ConversationSummary): ChatHubItem` (#5367: the chat source is «Le tue conversazioni», the threads of every game; it replaced `chatToHubItem` over `chat_sessions`)
 
 ### `LibraryEntityKey`: single SSOT + axis change (NOT an additive 3→6)
 
@@ -132,7 +132,7 @@ away, the state filters just move from tabs to chips.
 | Remove | `useRemoveGameFromLibrary()` | `DELETE /library/games/{id}` | mutation | ✅ reuse |
 | Agents | `useAgents({activeOnly?,type?})` | `GET /agents` | `AgentDto[]` | ✅ reuse |
 | Sessions | `useActiveSessions(limit)` | `GET /sessions/active` | `PaginatedSessionsResponse` | ✅ reuse |
-| Chats | `useRecentChatSessions(limit)` | `api.chatSessions.getRecent` | `ChatSession[]` | ✅ reuse |
+| Chats | `useMyConversations()` (#5367, same cache as `/chat`) | `GET /chat-threads/conversations` (`api.chat.getMyConversations`) | `ConversationList` (paginated) | ✅ reuse |
 | KB (per-game) | `useUserKbStatus(gameId)` / `useGamePdfs(gameId)` | per-game | `GamePdfDto[]` | ⚠️ per-game only — see Q1 |
 | KB (global) | `useUserKbDocs()` | `GET /kb-docs?userId` (BE-1) | `KbDoc[]` | ❌ greenfield → **BE-1 #1588** |
 | Union + mappers | `lib/library/hybrid-hub.{types,mappers}.ts` | — | `HybridHubItem` | ❌ greenfield |
@@ -144,7 +144,7 @@ LibraryHub
  ├─ useLibrary()          → games[]   → libraryEntryToHubItem
  ├─ useAgents()           → agents[]  → agentToHubItem
  ├─ useActiveSessions()   → sessions[]→ sessionToHubItem
- ├─ useRecentChatSessions()→ chats[]  → chatToHubItem
+ ├─ useMyConversations() → chats[]  → conversationToHubItem
  ├─ useUserKbDocs()       → kb[]      → kbDocToHubItem        (greenfield, via BE-1 #1588)
  ├─ useLibraryActivity()  → activity[] (RecentActivityRail)
  └─ useMemo: merge all → filter by tab+query → sort by sortKey → HybridHubItem[]
@@ -152,9 +152,9 @@ LibraryHub
 6 parallel queries (TanStack dedupes/caches). No aggregated BE endpoint in v1 (Q2).
 
 **Unwrap**: paginated sources (`useLibrary` → `PaginatedLibraryResponse`,
-`useActiveSessions` → `PaginatedSessionsResponse`) are unwrapped to `.items` by the
-mappers/orchestration before merge; array sources (`useAgents`,
-`useRecentChatSessions`) pass through directly.
+`useActiveSessions` → `PaginatedSessionsResponse`, `useMyConversations` →
+`ConversationList`) are unwrapped to `.items` by the mappers/orchestration before
+merge; array sources (`useAgents`) pass through directly.
 
 **Merge cardinality (v1)**: the 5 sources have heterogeneous cardinality
 (paginated / fixed `limit` / all). In the `all` tab each source contributes at

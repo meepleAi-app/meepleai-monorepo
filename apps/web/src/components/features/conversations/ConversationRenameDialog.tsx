@@ -31,6 +31,8 @@ export interface ConversationRenameDialogProps {
   readonly tint?: GameTint | null;
   /** Salvato: il titolo che il server ha ricevuto. La finestra si è già chiusa. */
   readonly onRenamed?: (title: string) => void;
+  /** Dove torna il fuoco quando la finestra si chiude (`ConversationDialogShell`). */
+  readonly returnFocus?: () => HTMLElement | null;
 }
 
 const SAVE_ERROR = 'Non è stato possibile salvare il titolo. Riprova.';
@@ -43,6 +45,7 @@ export function ConversationRenameDialog({
   firstQuestion,
   tint,
   onRenamed,
+  returnFocus,
 }: ConversationRenameDialogProps): JSX.Element {
   const rename = useRenameConversation();
 
@@ -68,6 +71,7 @@ export function ConversationRenameDialog({
       title="Rinomina la conversazione"
       description="Senza un titolo, vale la prima domanda."
       tint={tint}
+      returnFocus={returnFocus}
     >
       <RenameForm
         currentTitle={currentTitle}

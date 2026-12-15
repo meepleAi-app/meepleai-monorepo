@@ -15,7 +15,7 @@
 
 import type { ReactElement } from 'react';
 
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -145,9 +145,22 @@ function listOf(items: ConversationSummary[]): ConversationList {
   return { items, totalCount: totalCount ?? items.length, page: 1, pageSize: 50 };
 }
 
-function renderPage(): { user: ReturnType<typeof userEvent.setup> } {
+/**
+ * I default dell'app, col nuovo tentativo di una lettura fallita subito invece che dopo un secondo: l'attesa vera
+ * sarebbe un margine che la suite, crescendo, consuma (#3601).
+ */
+function retryOnTheSpot(): QueryClient {
+  const queryClient = makeQueryClient();
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 0 } });
+  return queryClient;
+}
+
+function renderPage(queryClient: QueryClient = makeQueryClient()): {
+  user: ReturnType<typeof userEvent.setup>;
+} {
   const ui: ReactElement = (
-    <QueryClientProvider client={makeQueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <ConversationsPage />
     </QueryClientProvider>
   );
@@ -399,13 +412,13 @@ describe('ConversationsPage', () => {
             answer = resolve;
           })
     );
-    const { user } = renderPage();
+    const { user } = renderPage(retryOnTheSpot());
 
     const loading = screen.getByRole('list', { busy: true });
     expect(within(loading).getAllByRole('listitem').length).toBeGreaterThan(0);
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
-    // Il guasto si ritenta una volta, dopo un secondo, poi la pagina lo dice.
+    // Il guasto si ritenta una volta, poi la pagina lo dice.
     expect(
       await screen.findByText(
         'Non è stato possibile leggere le tue conversazioni.',
@@ -426,8 +439,10 @@ describe('ConversationsPage', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('totalCount oltre le righe: «Qui ci sono le più recenti: le altre restano nella chat di ciascun gioco.»', async () => {
-    const note = 'Qui ci sono le più recenti: le altre restano nella chat di ciascun gioco.';
+  // La chat non elenca le conversazioni: quelle di un gioco le mostra «Le tue domande» della pagina del gioco.
+  it('totalCount oltre le righe: «Qui ci sono le più recenti: le altre restano in «Le tue domande» di ciascun gioco.»', async () => {
+    const note =
+      'Qui ci sono le più recenti: le altre restano in «Le tue domande» di ciascun gioco.';
     totalCount = 120;
     const first = render(
       <QueryClientProvider client={makeQueryClient()}>

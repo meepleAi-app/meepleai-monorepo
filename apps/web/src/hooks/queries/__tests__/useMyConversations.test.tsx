@@ -95,10 +95,16 @@ describe('useMyConversations', () => {
   it('un 401 non è un elenco vuoto: la lettura fallisce', async () => {
     // Il client risponde null solo a un 401.
     httpGet.mockResolvedValue(null);
-    const { result } = renderConversations();
+    // I default dell'app, col nuovo tentativo subito invece che dopo un secondo: l'attesa vera sarebbe un margine che
+    // la suite, crescendo, consuma (#3601).
+    const queryClient = makeQueryClient();
+    const defaults = queryClient.getDefaultOptions();
+    queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 0 } });
+    const { result } = renderConversations(queryClient);
 
-    // Il guasto si ritenta una volta, dopo un secondo, poi l'errore arriva.
+    // Il guasto si ritenta una volta, poi l'errore arriva.
     await waitFor(() => expect(result.current.isError).toBe(true), { timeout: 3000 });
     expect(result.current.data).toBeUndefined();
+    expect(httpGet).toHaveBeenCalledTimes(2);
   });
 });

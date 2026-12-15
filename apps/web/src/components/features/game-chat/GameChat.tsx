@@ -38,9 +38,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ConversationDeleteDialog } from '@/components/features/conversations/ConversationDeleteDialog';
 import { ConversationRenameDialog } from '@/components/features/conversations/ConversationRenameDialog';
 import type { GamePageModel } from '@/components/features/game-page/game-page-model';
+import { InlineErrorBanner } from '@/components/ui/feedback/inline-error-banner';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { GameTintScope } from '@/components/ui/game-tint';
-import { Button } from '@/components/ui/primitives/button';
 import { chatThreadKeys, conversationsKeys } from '@/hooks/queries/chatThreadKeys';
 import { useDocumentsByGame } from '@/hooks/queries/useDocumentsByGame';
 import { useGameChatThread } from '@/hooks/queries/useGameChatThread';
@@ -120,25 +120,6 @@ function ThreadLoading(): JSX.Element {
   );
 }
 
-function ThreadLoadError({ onRetry }: { readonly onRetry: () => void }): JSX.Element {
-  return (
-    <div className="flex items-start gap-2 rounded-lg border border-border-strong bg-muted p-3 text-base text-foreground">
-      <span aria-hidden="true">⚠️</span>
-      <div className="min-w-0">
-        <p role="alert">{LOAD_ERROR}</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-2 border-border-strong font-extrabold"
-          onClick={onRetry}
-        >
-          <span aria-hidden="true">↻</span> Riprova
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 export function GameChat({
   game,
   initialSelection,
@@ -156,7 +137,7 @@ export function GameChat({
   const [dialog, setDialog] = useState<ConversationDialog>(null);
   /** L'indirizzo chiede ancora la conversazione aperta (`?thread=` o `?new=1`). */
   const addressPendingRef = useRef(initialSelection.kind !== 'latest');
-  /** Dove torna il fuoco quando si chiude ciò che lo teneva: la pagina del manuale, una finestra. */
+  /** Dove torna il fuoco quando si chiude la pagina del manuale: il riferimento che l'ha aperta. */
   const returnFocusRef = useRef<HTMLElement | null>(null);
   /** Il posto del menu «⋯» nella testata: le finestre si aprono dalle sue voci. */
   const menuSlotRef = useRef<HTMLSpanElement>(null);
@@ -266,22 +247,18 @@ export function GameChat({
   }, [opener]);
 
   /**
-   * Chiusa una finestra, il fuoco torna al menu «⋯»: la voce che l'ha aperta non c'è più, e la finestra, senza un
-   * `Dialog.Trigger`, non lo riporta da sé. Vale anche dopo una cancellazione: il menu resta, la conversazione no.
+   * Chiusa una finestra, il fuoco torna al menu «⋯», che la finestra riporta (`returnFocus`): la voce che l'ha aperta
+   * non c'è più. Vale anche dopo una cancellazione: il menu resta, la conversazione no.
    */
-  const changeDialog = (next: ConversationDialog): void => {
-    if (next === null)
-      returnFocusRef.current = menuSlotRef.current?.querySelector('button') ?? null;
-    setDialog(next);
-  };
+  const menuButton = (): HTMLElement | null => menuSlotRef.current?.querySelector('button') ?? null;
 
-  // Chiusa la pagina del manuale o una finestra, il fuoco torna dov'era, se quell'elemento c'è ancora.
+  // Chiusa la pagina del manuale, il fuoco torna al riferimento, se c'è ancora.
   useEffect(() => {
-    if (openPage !== null || dialog !== null) return;
+    if (openPage !== null) return;
     const target = returnFocusRef.current;
     returnFocusRef.current = null;
     if (target?.isConnected) target.focus();
-  }, [openPage, dialog]);
+  }, [openPage]);
 
   const loading = chatThread.isLoading || missing;
   const unavailable = loading || chatThread.isError;
@@ -305,8 +282,8 @@ export function GameChat({
 
   const menuActions: ThreadMenuActions = {
     onNew: openNewConversation,
-    onRename: () => changeDialog('rename'),
-    onDelete: () => changeDialog('delete'),
+    onRename: () => setDialog('rename'),
+    onDelete: () => setDialog('delete'),
     canEditThread: thread !== null,
     disabled: stream.busy,
   };
@@ -315,7 +292,7 @@ export function GameChat({
   if (loading) {
     body = <ThreadLoading />;
   } else if (chatThread.isError) {
-    body = <ThreadLoadError onRetry={chatThread.retry} />;
+    body = <InlineErrorBanner message={LOAD_ERROR} onRetry={chatThread.retry} />;
   } else {
     body = (
       <ChatTranscript
@@ -390,19 +367,21 @@ export function GameChat({
         <>
           <ConversationRenameDialog
             open={dialog === 'rename'}
-            onOpenChange={open => changeDialog(open ? 'rename' : null)}
+            onOpenChange={open => setDialog(open ? 'rename' : null)}
             threadId={thread.id}
             currentTitle={title}
             firstQuestion={firstQuestion}
             tint={game.tint}
+            returnFocus={menuButton}
           />
           <ConversationDeleteDialog
             open={dialog === 'delete'}
-            onOpenChange={open => changeDialog(open ? 'delete' : null)}
+            onOpenChange={open => setDialog(open ? 'delete' : null)}
             threadId={thread.id}
             title={title}
             gameName={gameTitle}
             onDeleted={openNewConversation}
+            returnFocus={menuButton}
           />
         </>
       ) : null}

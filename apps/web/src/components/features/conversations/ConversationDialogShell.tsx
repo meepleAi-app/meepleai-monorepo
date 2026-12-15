@@ -4,8 +4,12 @@
  * #5367 (tappa 3 di #5297): la finestra che condividono «Rinomina la conversazione» e «Cancellare «…»?».
  *
  * Un solo Radix Dialog per finestra e un solo montaggio a ogni larghezza, come `WhoPlaysSheet`: lo stesso DOM è un
- * foglio dal basso su telefono e una finestra centrata da `lg`, cambiano solo le classi. Radix tiene il fuoco dentro,
- * chiude con Esc e lo riporta a chi ha aperto la finestra.
+ * foglio dal basso su telefono e una finestra centrata da `lg`, cambiano solo le classi. Radix tiene il fuoco dentro e
+ * chiude con Esc.
+ *
+ * Il fuoco, alla chiusura, Radix non lo riporta: la finestra si apre da una voce di un menu, che a finestra aperta non
+ * c'è più, e non da un `Dialog.Trigger`, quindi resterebbe sul `body`. Lo porta la finestra dove dice chi la apre
+ * (`returnFocus`), se quell'elemento c'è ancora: di solito il pulsante del menu.
  *
  * Il contenuto (`children`) si monta all'apertura e si smonta alla chiusura: ciò che vive nei figli, come il campo del
  * titolo o l'avviso di un errore, riparte da capo a ogni apertura. Mentre una richiesta è in volo (`locked`) la finestra
@@ -28,6 +32,11 @@ export interface ConversationDialogShellProps {
   readonly description: string;
   /** La tinta del gioco, per i pulsanti che la prendono; assente: la tinta della casa. */
   readonly tint?: GameTint | null;
+  /**
+   * Dove torna il fuoco quando la finestra si chiude, chiesto alla chiusura: dopo una cancellazione può essere un altro
+   * elemento. `null`, o un elemento che non è più nella pagina: il fuoco resta dov'è.
+   */
+  readonly returnFocus?: () => HTMLElement | null;
   readonly children: ReactNode;
 }
 
@@ -38,11 +47,20 @@ export function ConversationDialogShell({
   title,
   description,
   tint,
+  returnFocus,
   children,
 }: ConversationDialogShellProps): JSX.Element {
   const handleOpenChange = (next: boolean): void => {
     if (!next && locked) return;
     onOpenChange(next);
+  };
+
+  // Radix calls this once the content is gone, also when the whole dialog unmounts with it.
+  const handleCloseAutoFocus = (event: Event): void => {
+    if (!returnFocus) return;
+    event.preventDefault();
+    const target = returnFocus();
+    if (target?.isConnected) target.focus();
   };
 
   return (
@@ -51,6 +69,7 @@ export function ConversationDialogShell({
         {/* The canonical scrim: dark in both themes, where `foreground` would turn light in the dark one. */}
         <Dialog.Overlay className="fixed inset-0 z-50 bg-[hsl(var(--c-overlay-scrim))]" />
         <Dialog.Content
+          onCloseAutoFocus={handleCloseAutoFocus}
           className={cn(
             'fixed z-50 flex flex-col bg-card text-foreground shadow-lg outline-none',
             // Telefono: dal basso, a tutta larghezza.

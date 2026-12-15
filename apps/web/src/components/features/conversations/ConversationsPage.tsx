@@ -11,26 +11,26 @@
  * cancella con le finestre di C2, e la cancellazione chiede conferma. Qui non si inizia una conversazione: si inizia
  * dal gioco.
  *
- * Le finestre si aprono da una voce del menu, non da un `Dialog.Trigger`, quindi chiuse non riportano il fuoco da sole:
- * lo riporta la pagina al pulsante del menu della riga, o al titolo della pagina se la riga è stata cancellata.
+ * Le finestre si aprono da una voce del menu, non da un `Dialog.Trigger`: chiuse, riportano il fuoco dove dice la pagina
+ * (`returnFocus`), cioè al pulsante del menu della riga, o al titolo della pagina se la riga è stata cancellata.
  *
  * «Indietro» c'è solo sotto `lg`: riporta da dove si è arrivati (di solito la chat, da «Tutte le conversazioni»), o
  * alla libreria se la pagina è la prima della scheda.
  */
 
-import { useEffect, useId, useRef, useState, type JSX } from 'react';
+import { useId, useRef, useState, type JSX } from 'react';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { MeepleCard, MeepleCardSkeleton } from '@/components/ui/data-display/meeple-card';
+import { InlineErrorBanner } from '@/components/ui/feedback/inline-error-banner';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/navigation/dropdown-menu';
-import { Button } from '@/components/ui/primitives/button';
 import { useMyConversations } from '@/hooks/queries/useMyConversations';
 import type { ConversationSummary } from '@/lib/api/schemas/chat-conversations.schemas';
 import { conversationWhen, groupConversations } from '@/lib/chat/conversation-groups';
@@ -43,8 +43,9 @@ import { ConversationRenameDialog } from './ConversationRenameDialog';
 
 const LIBRARY_HREF = '/library';
 const LOAD_ERROR = 'Non è stato possibile leggere le tue conversazioni.';
+// The chat does not list the conversations: those of a game are in «Le tue domande» of its page.
 const MORE_IN_EACH_GAME =
-  'Qui ci sono le più recenti: le altre restano nella chat di ciascun gioco.';
+  'Qui ci sono le più recenti: le altre restano in «Le tue domande» di ciascun gioco.';
 const SKELETON_ROWS = 4;
 
 /** Una finestra aperta dal menu di una riga, sulla conversazione di quella riga. */
@@ -141,25 +142,6 @@ function ConversationsLoading(): JSX.Element {
   );
 }
 
-function ConversationsLoadError({ onRetry }: { readonly onRetry: () => void }): JSX.Element {
-  return (
-    <div className="mx-4 mt-4 flex items-start gap-2 rounded-lg border border-border-strong bg-muted p-3 text-base text-foreground">
-      <span aria-hidden="true">⚠️</span>
-      <div className="min-w-0">
-        <p role="alert">{LOAD_ERROR}</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="mt-2 border-border-strong font-extrabold"
-          onClick={onRetry}
-        >
-          <span aria-hidden="true">↻</span> Riprova
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function ConversationsEmpty(): JSX.Element {
   return (
     <div className="flex flex-col items-center gap-2 px-5 py-16 text-center">
@@ -208,14 +190,8 @@ export function ConversationsPage(): JSX.Element {
     if (!open) setDialog(null);
   };
 
-  // Chiusa una finestra, il fuoco va al pulsante del menu che l'ha aperta, o al titolo dopo una cancellazione, se
-  // quell'elemento c'è ancora.
-  useEffect(() => {
-    if (dialog !== null) return;
-    const target = returnFocusRef.current;
-    returnFocusRef.current = null;
-    if (target?.isConnected) target.focus();
-  }, [dialog]);
+  // Chiusa una finestra, il fuoco va al pulsante del menu che l'ha aperta, o al titolo dopo una cancellazione.
+  const returnFocus = (): HTMLElement | null => returnFocusRef.current;
 
   const list = conversations.data;
   const now = new Date();
@@ -259,7 +235,13 @@ export function ConversationsPage(): JSX.Element {
         </>
       );
   } else if (conversations.isError) {
-    body = <ConversationsLoadError onRetry={() => void conversations.refetch()} />;
+    body = (
+      <InlineErrorBanner
+        message={LOAD_ERROR}
+        onRetry={() => void conversations.refetch()}
+        className="mx-4 mt-4"
+      />
+    );
   } else {
     body = <ConversationsLoading />;
   }
@@ -296,6 +278,7 @@ export function ConversationsPage(): JSX.Element {
           currentTitle={conversationTitle(dialog.conversation)}
           firstQuestion={dialog.conversation.firstQuestion}
           tint={dialog.conversation.game.tint}
+          returnFocus={returnFocus}
         />
       ) : null}
       {dialog?.kind === 'delete' ? (
@@ -309,6 +292,7 @@ export function ConversationsPage(): JSX.Element {
           onDeleted={() => {
             returnFocusRef.current = headingRef.current;
           }}
+          returnFocus={returnFocus}
         />
       ) : null}
     </div>

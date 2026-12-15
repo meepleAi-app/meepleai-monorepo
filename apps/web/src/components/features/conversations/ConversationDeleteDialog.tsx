@@ -27,6 +27,8 @@ export interface ConversationDeleteDialogProps {
   readonly gameName: string;
   /** Cancellata: la finestra si è già chiusa. */
   readonly onDeleted?: () => void;
+  /** Dove torna il fuoco quando la finestra si chiude (`ConversationDialogShell`). */
+  readonly returnFocus?: () => HTMLElement | null;
 }
 
 const DELETE_ERROR = 'Non è stato possibile cancellare la conversazione. Riprova.';
@@ -38,6 +40,7 @@ export function ConversationDeleteDialog({
   title,
   gameName,
   onDeleted,
+  returnFocus,
 }: ConversationDeleteDialogProps): JSX.Element {
   const remove = useDeleteConversation();
 
@@ -62,6 +65,7 @@ export function ConversationDeleteDialog({
       locked={remove.isPending}
       title={`Cancellare «${title}»?`}
       description={`La conversazione su ${gameName} sparisce, con tutte le risposte. Non si può annullare.`}
+      returnFocus={returnFocus}
     >
       <DeleteActions
         pending={remove.isPending}

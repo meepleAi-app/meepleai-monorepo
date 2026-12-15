@@ -9,6 +9,9 @@
  * (`chatThreadKeys.detail`) e con la stessa regola: un 404 (non c'è più) e un 403 (è di un altro utente) sono una
  * risposta, e la pagina lo dice senza ritentare e senza portare altrove; un guasto si richiede una volta, poi offre
  * «Riprova». Mentre legge mostra la forma della chat, dove di solito porta.
+ *
+ * In ogni stato la pagina ha un h1: «Questa conversazione non c’è più» quando non c'è, altrimenti, solo per chi legge
+ * col lettore di schermo, «Apertura della conversazione».
  */
 
 'use client';
@@ -20,7 +23,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { GameChatSkeleton } from '@/components/features/game-chat/GameChatSkeleton';
-import { Button } from '@/components/ui/primitives/button';
+import { InlineErrorBanner } from '@/components/ui/feedback/inline-error-banner';
 import { chatThreadKeys } from '@/hooks/queries/chatThreadKeys';
 import {
   isMissingThreadError,
@@ -56,23 +59,20 @@ function ConversationGone(): JSX.Element {
   );
 }
 
+/** Il titolo della pagina mentre legge e dopo un guasto: la pagina non ha altro da dire che cosa sta facendo. */
+function OpeningHeading(): JSX.Element {
+  return <h1 className="sr-only">Apertura della conversazione</h1>;
+}
+
 function ConversationOpenError({ onRetry }: { readonly onRetry: () => void }): JSX.Element {
   return (
     <div className="mx-auto w-full max-w-[760px] pt-4">
-      <div className="mx-4 flex items-start gap-2 rounded-lg border border-border-strong bg-muted p-3 text-base text-foreground">
-        <span aria-hidden="true">⚠️</span>
-        <div className="min-w-0">
-          <p role="alert">Non è stato possibile aprire la conversazione.</p>
-          <Button
-            type="button"
-            variant="outline"
-            className="mt-2 border-border-strong font-extrabold"
-            onClick={onRetry}
-          >
-            <span aria-hidden="true">↻</span> Riprova
-          </Button>
-        </div>
-      </div>
+      <OpeningHeading />
+      <InlineErrorBanner
+        message="Non è stato possibile aprire la conversazione."
+        onRetry={onRetry}
+        className="mx-4"
+      />
     </div>
   );
 }
@@ -96,5 +96,10 @@ export default function ChatThreadRedirectPage({
   if (isMissingThreadError(thread.error)) return <ConversationGone />;
   if (thread.isError) return <ConversationOpenError onRetry={() => void thread.refetch()} />;
   // Reading, or on the way to the chat.
-  return <GameChatSkeleton />;
+  return (
+    <>
+      <OpeningHeading />
+      <GameChatSkeleton />
+    </>
+  );
 }

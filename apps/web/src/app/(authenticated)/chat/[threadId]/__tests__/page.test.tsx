@@ -7,7 +7,9 @@
  * «Riprova».
  *
  * La rotta vera sopra React Query vero (`makeQueryClient`, i default dell'app: una lettura fallita si chiede una volta
- * in più, un secondo dopo) e il client finto (`@/lib/api`), che risponde come il server.
+ * in più) e il client finto (`@/lib/api`), che risponde come il server. I test di un guasto non aspettano il secondo
+ * reale prima del nuovo tentativo (`retryOnTheSpot`): l'attesa vera sarebbe un margine che la suite, crescendo, consuma
+ * (#3601).
  */
 
 import { Suspense } from 'react';
@@ -51,6 +53,14 @@ function thread(extra: Partial<ChatThreadDto> = {}): ChatThreadDto {
     messages: [],
     ...extra,
   };
+}
+
+/** I default dell'app, col nuovo tentativo di una lettura fallita subito invece che dopo un secondo. */
+function retryOnTheSpot() {
+  const queryClient = makeQueryClient();
+  const defaults = queryClient.getDefaultOptions();
+  queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retryDelay: 0 } });
+  return queryClient;
 }
 
 /**
@@ -155,17 +165,22 @@ describe('/chat/[threadId] — quando il thread non si apre', () => {
       .mockRejectedValueOnce(fault())
       .mockResolvedValue(thread());
 
-    await renderPage();
+    await renderPage(retryOnTheSpot());
 
     expect(
       await screen.findByText('Non è stato possibile aprire la conversazione.', undefined, {
         timeout: 3000,
       })
     ).toBeInTheDocument();
-    // La prima lettura e un nuovo tentativo, un secondo dopo.
+    // La prima lettura e un nuovo tentativo.
     expect(getThreadById).toHaveBeenCalledTimes(2);
     expect(router.replace).not.toHaveBeenCalled();
     expect(screen.queryByRole('heading', { name: 'Questa conversazione non c’è più' })).toBeNull();
+
+    // La pagina ha il suo titolo anche nel guasto: un h1, letto da chi naviga per titoli.
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Apertura della conversazione' })
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /Riprova/ }));
 
@@ -176,7 +191,7 @@ describe('/chat/[threadId] — quando il thread non si apre', () => {
   it('un 401 (il client risponde null) è un guasto, non una conversazione sparita', async () => {
     getThreadById.mockResolvedValue(null);
 
-    await renderPage();
+    await renderPage(retryOnTheSpot());
 
     expect(
       await screen.findByText('Non è stato possibile aprire la conversazione.', undefined, {
@@ -194,6 +209,9 @@ describe('/chat/[threadId] — quando il thread non si apre', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(/Caricamento/);
     expect(screen.getByRole('status').closest('[aria-busy="true"]')).not.toBeNull();
     expect(router.replace).not.toHaveBeenCalled();
-    expect(screen.queryByRole('heading')).toBeNull();
+    // Il titolo della pagina, e solo quello: la conversazione non è ancora «sparita».
+    expect(screen.getAllByRole('heading')).toEqual([
+      screen.getByRole('heading', { level: 1, name: 'Apertura della conversazione' }),
+    ]);
   });
 });

@@ -17,10 +17,16 @@ namespace Api.Infrastructure.Migrations
     /// more than 50 when the game is read again, and the whole game would no longer load.
     /// </para>
     /// <para>
-    /// The names stay unique in their game, session or record, case and outer spaces ignored, with the « (2)», « (3)»…
-    /// of <c>RosterDisplayNames.Unique</c>: <c>LiveSessionCompletedEventHandler</c> passes the seats to
+    /// The names stay unique in their game, session or record, case and outer white space ignored, with the « (2)»,
+    /// « (3)»… of <c>RosterDisplayNames.Unique</c>: <c>LiveSessionCompletedEventHandler</c> passes the seats to
     /// <c>PlayRecord.AddPlayer</c>, which refuses a second player of the same name, and the record of the game would not
-    /// be made. The other rows of the game count, the renamed ones included as soon as they are renamed.
+    /// be made. Every other row of the game counts, the renamed ones as soon as they are renamed, and also the seats
+    /// <c>AddPlayer</c> does not compare (inactive, spectators): at worst a « (2)» that was not needed.
+    /// </para>
+    /// <para>
+    /// The white space is what .NET's <see cref="char.IsWhiteSpace(char)"/> trims, not only the space: a profile
+    /// name that ends with a no-break space is the name without it for <c>LiveSessionPlayer</c> and
+    /// <c>PlayRecord.AddPlayer</c>, and it would have escaped the comparison.
     /// </para>
     /// <para>
     /// The guests (no user) keep their name: it is what they typed, and the close of a night finds a guest's seat by its
@@ -36,6 +42,11 @@ namespace Api.Infrastructure.Migrations
             DECLARE
                 -- '@', the fullwidth at and the small commercial at (DisplayNameWithoutAddress.AtSigns).
                 at_signs constant text := '[@' || chr(65312) || chr(65131) || ']';
+                -- What String.Trim() removes: the characters for which char.IsWhiteSpace is true.
+                white constant text := chr(9) || chr(10) || chr(11) || chr(12) || chr(13) || chr(32) || chr(133)
+                    || chr(160) || chr(5760) || chr(8192) || chr(8193) || chr(8194) || chr(8195) || chr(8196)
+                    || chr(8197) || chr(8198) || chr(8199) || chr(8200) || chr(8201) || chr(8202) || chr(8232)
+                    || chr(8233) || chr(8239) || chr(8287) || chr(12288);
                 copy_table record;
                 linked record;
                 base text;
@@ -61,7 +72,7 @@ namespace Api.Infrastructure.Migrations
                         copy_table.name_column)
                         USING at_signs
                     LOOP
-                        base := btrim(coalesce(linked.profile_name, ''));
+                        base := btrim(coalesce(linked.profile_name, ''), white);
                         IF base = '' OR base ~ at_signs THEN
                             base := 'Giocatore';
                         END IF;
@@ -70,7 +81,8 @@ namespace Api.Infrastructure.Migrations
                         suffix := 1;
                         LOOP
                             -- The longest start of the name that fits beside the tail, counting a character outside
-                            -- the basic plane as two, as .NET does, and never cutting one in half.
+                            -- the basic plane as two, as .NET does, and never cutting one in half. The row being
+                            -- renamed cannot match: its name has an at sign, and the candidate none.
                             SELECT coalesce(string_agg(ch, '' ORDER BY n), '')
                             INTO candidate
                             FROM (
@@ -79,14 +91,14 @@ namespace Api.Infrastructure.Migrations
                                 FROM regexp_split_to_table(base, '') WITH ORDINALITY AS chars (ch, n)
                             ) AS counted
                             WHERE units <= copy_table.max_units - length(tail);
-                            candidate := rtrim(candidate) || tail;
+                            candidate := rtrim(candidate, white) || tail;
 
                             EXECUTE format(
                                 'SELECT EXISTS (SELECT 1 FROM %1$I '
-                                'WHERE %3$I = $1 AND %2$I <> $2 AND lower(btrim(%4$I)) = lower($3))',
-                                copy_table.table_name, copy_table.id_column, copy_table.owner_column, copy_table.name_column)
+                                'WHERE %2$I = $1 AND lower(btrim(%3$I, $3)) = lower($2))',
+                                copy_table.table_name, copy_table.owner_column, copy_table.name_column)
                                 INTO taken
-                                USING linked.owner_id, linked.id, candidate;
+                                USING linked.owner_id, candidate, white;
                             EXIT WHEN NOT taken;
 
                             suffix := suffix + 1;

@@ -137,8 +137,8 @@ public sealed class RenameAddressLikeNameCopiesIntegrationTests : IAsyncLifetime
     public async Task TheAtsDrawnAsOne_AreCopiesWithAnAtToo(Copy copy)
     {
         var game = await InsertGameAsync(copy);
-        var fullwidth = await InsertCopyAsync(copy, game, await InsertUserAsync("Anna"), "anna" + char.ConvertFromUtf32(0xFF20) + "casa.it");
-        var small = await InsertCopyAsync(copy, game, await InsertUserAsync("Luca"), "luca" + char.ConvertFromUtf32(0xFE6B) + "casa.it");
+        var fullwidth = await InsertCopyAsync(copy, game, await InsertUserAsync("Anna"), "anna" + Cp(0xFF20) + "casa.it");
+        var small = await InsertCopyAsync(copy, game, await InsertUserAsync("Luca"), "luca" + Cp(0xFE6B) + "casa.it");
 
         await RenameAsync();
 
@@ -159,6 +159,36 @@ public sealed class RenameAddressLikeNameCopiesIntegrationTests : IAsyncLifetime
         // Both fall back to the same name in one game: the second takes the suffix.
         new[] { await ReadNameAsync(copy, withAnAt), await ReadNameAsync(copy, blank) }
             .Should().BeEquivalentTo("Giocatore", "Giocatore (2)");
+    }
+
+    [Theory]
+    [MemberData(nameof(Copies))]
+    public async Task AProfileWithAnAtDrawnAsOne_OrOfWhiteSpaceOnly_GivesGiocatore(Copy copy)
+    {
+        // White space as .NET trims it: a tab and a no-break space leave nothing, as LiveSessionPlayer would see it.
+        var game = await InsertGameAsync(copy);
+        var fullwidth = await InsertCopyAsync(copy, game, await InsertUserAsync("anna" + Cp(0xFF20) + "casa.it"), "anna@casa.it");
+        var white = await InsertCopyAsync(copy, game, await InsertUserAsync("\t" + Cp(0xA0) + Cp(0x3000)), "luca@casa.it");
+
+        await RenameAsync();
+
+        new[] { await ReadNameAsync(copy, fullwidth), await ReadNameAsync(copy, white) }
+            .Should().BeEquivalentTo("Giocatore", "Giocatore (2)");
+    }
+
+    [Theory]
+    [MemberData(nameof(Copies))]
+    public async Task AProfileEndingInANoBreakSpace_IsTrimmed_AndMeetsTheSameNameInTheGame(Copy copy)
+    {
+        // PlayRecord.AddPlayer trims with String.Trim(): «Marta» with a no-break space around it is «Marta», in the profile
+        // and in the name already at the table.
+        var game = await InsertGameAsync(copy);
+        await InsertCopyAsync(copy, game, userId: null, "Marta" + Cp(0xA0));
+        var row = await InsertCopyAsync(copy, game, await InsertUserAsync(Cp(0xA0) + "Marta" + Cp(0xA0)), "marta@casa.it");
+
+        await RenameAsync();
+
+        (await ReadNameAsync(copy, row)).Should().Be("Marta (2)");
     }
 
     [Theory]
@@ -199,7 +229,7 @@ public sealed class RenameAddressLikeNameCopiesIntegrationTests : IAsyncLifetime
     {
         // A seat over 50 would make LiveSessionPlayer refuse it when the game is read again. An emoji counts two, as
         // .NET counts it; Postgres counts it one.
-        var die = char.ConvertFromUtf32(0x1F3B2);
+        var die = Cp(0x1F3B2);
         var profile = "M" + string.Concat(Enumerable.Repeat(die, 64)) + "!";
         var game = await InsertGameAsync(copy);
         var row = await InsertCopyAsync(copy, game, await InsertUserAsync(profile), "marta.rossi@vecchio.it");
@@ -221,6 +251,34 @@ public sealed class RenameAddressLikeNameCopiesIntegrationTests : IAsyncLifetime
         await RenameAsync();
 
         (await ReadNameAsync(Copy.Seat, row)).Should().Be(new string('m', 46) + " (2)");
+    }
+
+    [Fact]
+    public async Task ACutThatEndsOnASpace_LeavesNoSpaceAtTheEnd()
+    {
+        var profile = new string('a', 49) + " " + new string('b', 10);
+        var game = await InsertGameAsync(Copy.Seat);
+        var row = await InsertCopyAsync(Copy.Seat, game, await InsertUserAsync(profile), "marta.rossi@vecchio.it");
+
+        await RenameAsync();
+
+        (await ReadNameAsync(Copy.Seat, row)).Should().Be(new string('a', 49));
+    }
+
+    [Fact]
+    public async Task ASuffix_NeverCutsACharacterInHalf()
+    {
+        // 46 units beside « (2)»: «M» and 22 dice are 45, a 23rd die would be 47.
+        var die = Cp(0x1F3B2);
+        var profile = "M" + string.Concat(Enumerable.Repeat(die, 30));
+        var firstCut = "M" + string.Concat(Enumerable.Repeat(die, 24));
+        var game = await InsertGameAsync(Copy.Seat);
+        await InsertCopyAsync(Copy.Seat, game, userId: null, firstCut);
+        var row = await InsertCopyAsync(Copy.Seat, game, await InsertUserAsync(profile), "marta.rossi@vecchio.it");
+
+        await RenameAsync();
+
+        (await ReadNameAsync(Copy.Seat, row)).Should().Be("M" + string.Concat(Enumerable.Repeat(die, 22)) + " (2)");
     }
 
     [Fact]
@@ -252,6 +310,8 @@ public sealed class RenameAddressLikeNameCopiesIntegrationTests : IAsyncLifetime
             await ReadNameAsync(Copy.Seat, second),
         ];
     }
+
+    private static string Cp(int codePoint) => char.ConvertFromUtf32(codePoint);
 
     private async Task RenameAsync()
     {

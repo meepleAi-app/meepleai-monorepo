@@ -7,6 +7,41 @@
  * non usa.
  */
 
+/** #5367: il codice con cui il backend dice che nessun passo del manuale risponde alla domanda. */
+export const NO_RESULTS = 'NO_RESULTS';
+
+/**
+ * Il suggerimento che segue la frase di NO_RESULTS. Sta solo qui: la chat del gioco lo rende dopo
+ * `noResultsLead` (la prima frase col titolo), la KB globale lo legge composto in `MESSAGES`.
+ */
+export const NO_RESULTS_HINT = 'Prova con altre parole, o con il nome che usa il gioco.';
+
+/** #5367: la prima frase di NO_RESULTS nella chat di un gioco, che ne dice il titolo. */
+export function noResultsLead(gameTitle: string): string {
+  return `Non l'ho trovato nel manuale di ${gameTitle}.`;
+}
+
+/**
+ * #5367: la frase di un rifiuto senza una frase propria (`INTERNAL_ERROR` e ogni codice nuovo). La chat
+ * non mostra il testo del backend: può contenere il messaggio di un'eccezione interna (#4332).
+ */
+export const QA_GENERIC_FAILURE_MESSAGE = 'Non sono riuscito a rispondere. Riprova tra poco.';
+
+/**
+ * #5367: i rifiuti che dicono che l'accesso alle regole del gioco non è quello che la chat credeva: il
+ * possesso non dichiarato, i PDF ancora in lettura o non letti. Chi riceve uno di questi codici rilegge
+ * lo stato delle regole, invece di trattarlo come un guasto della risposta.
+ */
+export const ACCESS_CHANGED_CODES: readonly string[] = [
+  'RAG_OWNERSHIP_REQUIRED',
+  'DOCUMENT_PROCESSING',
+  'DOCUMENTS_FAILED',
+];
+
+export function isAccessChangedCode(code: string | null | undefined): boolean {
+  return typeof code === 'string' && ACCESS_CHANGED_CODES.includes(code);
+}
+
 const MESSAGES: Readonly<Record<string, string>> = {
   AI_BUDGET_DAILY_EXHAUSTED:
     'Il servizio AI è in pausa fino a domani: è stato raggiunto il budget di spesa del giorno.',
@@ -21,6 +56,14 @@ const MESSAGES: Readonly<Record<string, string>> = {
   AGENT_PROFILE_NOT_PUBLISHED: "L'assistente AI non è ancora configurato. Riprova più tardi.",
   CONTINUATION_INVALID:
     'Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.',
+  // #5367: i rifiuti della pipeline di risposta, con le frasi del mockup della chat del gioco.
+  [NO_RESULTS]: `Non l'ho trovato nel manuale. ${NO_RESULTS_HINT}`,
+  // `QueryValidator.MinQueryLength` del backend.
+  INVALID_QUERY: 'Scrivi una domanda di almeno tre caratteri.',
+  DOCUMENT_PROCESSING: 'Le regole sono in preparazione: quando sono pronte potrai fare domande.',
+  DOCUMENTS_FAILED: 'Il PDF delle regole non è stato letto: caricalo di nuovo per fare domande.',
+  RAG_OWNERSHIP_REQUIRED:
+    'Le regole sono di chi ha il gioco: dichiara di possederlo per fare domande.',
 };
 
 /**

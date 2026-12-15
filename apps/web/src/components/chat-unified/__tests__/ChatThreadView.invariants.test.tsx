@@ -424,17 +424,17 @@ describe('ChatThreadView — thread-message invariants (characterization)', () =
   });
 
   // -------------------------------------------------------------------------
-  // Invariant 4b — Error event surfaces the BE `errorMessage` field (#1814)
+  // Invariant 4b — Error event with a known `errorCode` surfaces its Italian
+  // phrase (#1814, #5367)
   //
   // The BE serializes `StreamingErrorEvent` with `{ errorMessage, errorCode }`
   // (apps/api/src/Api/Models/Contracts.cs). Pre-#1814 the FE only read
   // `data.message` and silently fell back to a generic string, hiding the
-  // actual reason from the user (e.g. "No relevant information found in the
-  // rulebook.", "Rate limited", "Provider unavailable"). This guard pins the
-  // BE-shaped path so a future refactor cannot regress to swallowing it.
+  // actual reason from the user. Since #5367 a code we know (here NO_RESULTS)
+  // has its own Italian phrase, and the English BE text is not shown.
   // -------------------------------------------------------------------------
 
-  it('invariant 4b: surfaces BE `errorMessage` field verbatim (#1814)', async () => {
+  it('invariant 4b: a known `errorCode` surfaces its Italian phrase, not the BE text (#5367)', async () => {
     setQaStreamScript([
       {
         type: QA_EVENT_TYPES_REAL.ERROR,
@@ -452,13 +452,16 @@ describe('ChatThreadView — thread-message invariants (characterization)', () =
     await user.type(screen.getByTestId('message-input'), 'asks something');
     await user.click(screen.getByTestId('send-btn'));
 
-    // The BE-supplied error text must appear in the UI (via the page-level
-    // error banner rendered by ChatThreadView on `setError`).
+    // The Italian phrase of the code must appear in the UI (via the page-level
+    // error banner rendered by ChatThreadView on `setError`), and the BE text must not.
     await waitFor(() => {
       expect(
-        screen.getByText('No relevant information found in the rulebook.')
+        screen.getByText(
+          "Non l'ho trovato nel manuale. Prova con altre parole, o con il nome che usa il gioco."
+        )
       ).toBeInTheDocument();
     });
+    expect(screen.queryByText('No relevant information found in the rulebook.')).toBeNull();
   });
 
   // -------------------------------------------------------------------------

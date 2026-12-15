@@ -10,10 +10,16 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ACCESS_CHANGED_CODES,
   CONTINUATION_INVALID,
+  NO_RESULTS,
+  NO_RESULTS_HINT,
+  QA_GENERIC_FAILURE_MESSAGE,
   QA_TOO_MANY_REQUESTS_MESSAGE,
   QaTooManyRequestsError,
+  isAccessChangedCode,
   isQaRequestCancelled,
+  noResultsLead,
   qaRequestFailureMessage,
   qaStreamErrorMessage,
   qaStreamKnownErrorMessage,
@@ -129,5 +135,74 @@ describe('isQaRequestCancelled (#4389)', () => {
     ['nothing', undefined],
   ])('is not a cancellation for %s on a live signal', (_label, failure) => {
     expect(isQaRequestCancelled(failure, new AbortController().signal)).toBe(false);
+  });
+});
+
+// #5367 (D15): i rifiuti che il backend manda con un codice, resi con le frasi del mockup della chat del
+// gioco. Un rifiuto non è un guasto: dice cosa fare, e non mostra mai il testo inglese del server.
+describe('le frasi dei rifiuti della chat (#5367)', () => {
+  const CODICI_DEI_RIFIUTI: ReadonlyArray<readonly [string, string]> = [
+    [
+      'NO_RESULTS',
+      "Non l'ho trovato nel manuale. Prova con altre parole, o con il nome che usa il gioco.",
+    ],
+    ['INVALID_QUERY', 'Scrivi una domanda di almeno tre caratteri.'],
+    [
+      'DOCUMENT_PROCESSING',
+      'Le regole sono in preparazione: quando sono pronte potrai fare domande.',
+    ],
+    [
+      'DOCUMENTS_FAILED',
+      'Il PDF delle regole non è stato letto: caricalo di nuovo per fare domande.',
+    ],
+    [
+      'RAG_OWNERSHIP_REQUIRED',
+      'Le regole sono di chi ha il gioco: dichiara di possederlo per fare domande.',
+    ],
+  ];
+
+  it.each(CODICI_DEI_RIFIUTI)('%s ha la sua frase', (code, phrase) => {
+    expect(qaStreamKnownErrorMessage(code)).toBe(phrase);
+  });
+
+  it.each(CODICI_DEI_RIFIUTI)(
+    '%s: la vista mostra la frase, non il testo inglese del backend',
+    code => {
+      expect(qaStreamErrorMessage(code, 'English backend message')).toBe(
+        qaStreamKnownErrorMessage(code)
+      );
+    }
+  );
+
+  it('INTERNAL_ERROR non ha una frase: la chat usa quella generica', () => {
+    expect(qaStreamKnownErrorMessage('INTERNAL_ERROR')).toBeUndefined();
+    expect(QA_GENERIC_FAILURE_MESSAGE).toBe('Non sono riuscito a rispondere. Riprova tra poco.');
+  });
+
+  it('NO_RESULTS col nome del gioco: la prima frase, poi il suggerimento', () => {
+    expect(NO_RESULTS).toBe('NO_RESULTS');
+    expect(NO_RESULTS_HINT).toBe('Prova con altre parole, o con il nome che usa il gioco.');
+    expect(noResultsLead('Porto Ventoso')).toBe("Non l'ho trovato nel manuale di Porto Ventoso.");
+    // La KB globale non ha un gioco: legge la frase senza titolo, composta con lo stesso suggerimento.
+    expect(qaStreamKnownErrorMessage('NO_RESULTS')).toBe(
+      `Non l'ho trovato nel manuale. ${NO_RESULTS_HINT}`
+    );
+  });
+
+  it('i codici che cambiano l’accesso (possesso e documenti), e i rifiuti per altro motivo no', () => {
+    expect([...ACCESS_CHANGED_CODES].sort()).toEqual([
+      'DOCUMENTS_FAILED',
+      'DOCUMENT_PROCESSING',
+      'RAG_OWNERSHIP_REQUIRED',
+    ]);
+    expect(isAccessChangedCode('DOCUMENT_PROCESSING')).toBe(true);
+    expect(isAccessChangedCode('DOCUMENTS_FAILED')).toBe(true);
+    expect(isAccessChangedCode('RAG_OWNERSHIP_REQUIRED')).toBe(true);
+    expect(isAccessChangedCode('NO_RESULTS')).toBe(false);
+    expect(isAccessChangedCode('INVALID_QUERY')).toBe(false);
+    expect(isAccessChangedCode('INTERNAL_ERROR')).toBe(false);
+    expect(isAccessChangedCode(null)).toBe(false);
+    expect(isAccessChangedCode(undefined)).toBe(false);
+    expect(isAccessChangedCode('')).toBe(false);
   });
 });

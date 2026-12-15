@@ -90,7 +90,8 @@ const AI_STREAM_INTERRUPTED = 'AI_STREAM_INTERRUPTED';
 const INTERRUPTED_MESSAGE =
   qaStreamKnownErrorMessage(AI_STREAM_INTERRUPTED) ?? QA_GENERIC_FAILURE_MESSAGE;
 
-const CONTINUATION_INVALID_MESSAGE =
+/** La frase di quando il gettone di «Continua» non serve più (`CONTINUATION_INVALID`, #4389): la domanda va rifatta. */
+export const CONTINUATION_INVALID_MESSAGE =
   qaStreamKnownErrorMessage(CONTINUATION_INVALID) ?? QA_GENERIC_FAILURE_MESSAGE;
 
 function startingTurn(

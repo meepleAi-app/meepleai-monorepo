@@ -20,6 +20,7 @@ import {
   QA_GENERIC_FAILURE_MESSAGE,
   qaStreamKnownErrorMessage,
 } from '@/components/chat-unified/qaStreamErrors';
+import { QA_EVENT_TYPES } from '@/lib/api/clients/chatClient';
 import type {
   ChatThreadDto,
   ChatThreadMessageDto,
@@ -28,7 +29,7 @@ import type {
 import { TIER_LIMIT_TITLE } from '@/lib/tier-limit';
 
 import { ChatTranscript, type ChatTranscriptProps } from '../ChatTranscript';
-import { continuationTurn, questionTurn, type ChatTurn } from '../game-chat-turn';
+import { applyStreamEvent, continuationTurn, questionTurn, type ChatTurn } from '../game-chat-turn';
 import { noResultsQuestions, startingQuestions } from '../starting-questions';
 
 const submitKbFeedback = vi.hoisted(() => vi.fn());
@@ -821,6 +822,69 @@ describe('ChatTranscript', () => {
       rerender(transcript({ thread: WITH_CUT_ANSWER, stream: stream({ retry, turn: quota }) }));
       await user.click(within(lastAnswer()).getByRole('button', { name: 'Riprova' }));
       expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    // Un errore del server che non è un rifiuto del gateway spende il gettone (`keepsContinuable` dello stream), e
+    // «Continua» non torna. Senza «Riprova» l'utente restava senza un pulsante. Il turno è quello che dà lo stream.
+    it.each([
+      ['un guasto del server', 'INTERNAL_ERROR', QA_GENERIC_FAILURE_MESSAGE],
+      [
+        'l’assistente non configurato',
+        'AGENT_PROFILE_NOT_PUBLISHED',
+        "L'assistente AI non è ancora configurato. Riprova più tardi.",
+      ],
+      [
+        'l’interruzione prima del primo token',
+        'AI_STREAM_INTERRUPTED',
+        'La risposta si è interrotta prima della fine, quindi non è completa. Riprova a chiedere.',
+      ],
+      [
+        'il gettone rifiutato',
+        CONTINUATION_INVALID,
+        'Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.',
+      ],
+    ])(
+      'fallito per %s (%s): la frase e «Riprova», che rifà la domanda',
+      async (_, code, phrase) => {
+        const user = userEvent.setup();
+        const retry = vi.fn();
+        const failed = applyStreamEvent(continuationTurn('m4', CUT), {
+          type: QA_EVENT_TYPES.ERROR,
+          data: { errorCode: code, errorMessage: 'An error occurred: Npgsql timeout' },
+        });
+        expect(failed.phase).toBe('failed');
+        render(transcript({ thread: WITH_CUT_ANSWER, stream: stream({ retry, turn: failed }) }));
+
+        const last = lastAnswer();
+        expectSavedCutAnswer(last);
+        expect(within(last).getByText(phrase)).toBeInTheDocument();
+        expect(last).not.toHaveTextContent('Npgsql');
+
+        await user.click(within(last).getByRole('button', { name: 'Riprova' }));
+        expect(retry).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it('rifiutato dal gateway prima del primo token: il gettone resta, quindi «Continua» e niente «Riprova»', () => {
+      const failed = applyStreamEvent(continuationTurn('m4', CUT), {
+        type: QA_EVENT_TYPES.ERROR,
+        data: { errorCode: 'AI_PROVIDER_UNAVAILABLE' },
+      });
+      render(
+        transcript({
+          thread: WITH_CUT_ANSWER,
+          stream: stream({ continuable: { messageId: 'm4', token: 'tok' }, turn: failed }),
+        })
+      );
+
+      const last = lastAnswer();
+      expect(
+        within(last).getByText(
+          'Il servizio AI è temporaneamente non disponibile. Riprova tra qualche minuto.'
+        )
+      ).toBeInTheDocument();
+      expect(within(last).getByRole('button', { name: 'Continua la risposta' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: 'Riprova' })).not.toBeInTheDocument();
     });
   });
 

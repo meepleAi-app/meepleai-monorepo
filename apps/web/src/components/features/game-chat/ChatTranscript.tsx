@@ -17,9 +17,10 @@
  * - quota: la domanda resta, e sotto l'avviso, senza rimandi ai piani (#5286).
  * Un «Continua» che non finisce lascia la risposta salvata com'è, coi suoi riferimenti e la sua valutazione: il testo
  * arrivato non resta, perché il server non l'ha salvato (come dopo «Ferma»). Sotto, l'avviso:
- * - rifiutato: «La risposta resta tagliata»; non partito: la frase, e «Continua» resta;
- * - interrotto, senza passi nel manuale o fermato dalla quota: il gettone è speso e «Continua» non torna, quindi
- *   l'avviso dice cosa è successo e «Riprova» rifà la domanda che precede la risposta nel thread.
+ * - non partito, o rifiutato dal gateway prima del primo token: la frase, e «Continua» resta;
+ * - ogni altra fine (interrotto, senza passi nel manuale, fermato dalla quota, il gettone rifiutato con «La risposta
+ *   resta tagliata», un altro errore del server): il gettone è speso e «Continua» non torna, quindi l'avviso dice cosa
+ *   è successo e «Riprova» rifà la domanda che precede la risposta nel thread.
  * Il turno sta in una regione viva, occupata mentre la risposta scrive: la risposta si legge intera quando è finita.
  *
  * Con zero messaggi e nessun turno, la chat vuota: il benvenuto e le domande d'avvio (C10). Dopo l'ultima risposta, a
@@ -42,7 +43,6 @@ import {
   NO_RESULTS_HINT,
   noResultsLead,
   QA_GENERIC_FAILURE_MESSAGE,
-  qaStreamKnownErrorMessage,
 } from '@/components/chat-unified/qaStreamErrors';
 import { TierLimitNotice } from '@/components/chat-unified/TierLimitNotice';
 import type { GamePageModel } from '@/components/features/game-page/game-page-model';
@@ -59,7 +59,7 @@ import { cn } from '@/lib/utils';
 
 import { ANSWER_BOX, AnswerBubble, type AnswerBubbleProps } from './AnswerBubble';
 import { useAnswerRatings } from './AnswerRating';
-import { isAnswering, type ChatTurn } from './game-chat-turn';
+import { CONTINUATION_INVALID_MESSAGE, isAnswering, type ChatTurn } from './game-chat-turn';
 import { questionBefore, visibleMessages } from './thread-view';
 
 import type { ManualPageTarget } from './ManualPageViewer';
@@ -86,15 +86,14 @@ export interface ChatTranscriptProps {
 const CATALOG_INTRO = 'Rispondo leggendo il manuale, e ti dico in che pagina guardare.';
 const PRIVATE_INTRO = 'Rispondo leggendo il PDF che hai caricato, e ti dico dove guardare.';
 
-/** La quota senza i numeri: l'avviso dice comunque cosa è successo e quando riparte. */
+/**
+ * La quota senza i numeri: l'avviso dice comunque cosa è successo e quando riparte. `upgradeUrl` resta perché il tipo
+ * `TierLimit` lo chiede (lo manda il backend, e `readTierLimit` lo riempie sempre), ma nessun avviso lo mostra (#5286).
+ */
 const QUOTA_WITHOUT_COUNTS: TierLimit = { upgradeUrl: '/pricing' };
 
 /** Il titolo di una risposta tagliata che «Continua» non prolunga più (mockup, state-08). */
 const CUT_STAYS = 'La risposta resta tagliata';
-
-/** La frase di quando il gettone non serve più (`CONTINUATION_INVALID`, #4389): la domanda va rifatta. */
-const CUT_STAYS_MESSAGE =
-  qaStreamKnownErrorMessage(CONTINUATION_INVALID) ?? QA_GENERIC_FAILURE_MESSAGE;
 
 const WARN_NOTICE = 'border-[hsl(var(--c-warning)/0.5)] bg-[hsl(var(--c-warning)/0.12)]';
 
@@ -370,7 +369,7 @@ export function ChatTranscript({
           <TurnNotice
             icon="✂️"
             title={CUT_STAYS}
-            message={CUT_STAYS_MESSAGE}
+            message={CONTINUATION_INVALID_MESSAGE}
             tone="plain"
             action={retryQuestion}
           />
@@ -383,15 +382,18 @@ export function ChatTranscript({
           </div>
         );
       default: {
-        // `failed`: il gettone rifiutato ha il suo titolo; una richiesta che non è partita, solo la frase, e «Continua»
-        // resta.
+        // `failed`: il gettone rifiutato ha il suo titolo. Se lo stream ha tenuto il gettone (la richiesta non è
+        // partita, o il gateway l'ha rifiutata prima del primo token), «Continua» resta e basta la frase. Ogni altro
+        // errore del server l'ha speso: come sopra, «Riprova».
         const refused = current.errorCode === CONTINUATION_INVALID;
+        const stillContinuable = continuable?.messageId === current.baseMessageId;
         return (
           <TurnNotice
             icon={refused ? '✂️' : '⚠️'}
             title={refused ? CUT_STAYS : null}
             message={phraseOf(current)}
             tone="plain"
+            action={stillContinuable ? null : retryQuestion}
           />
         );
       }

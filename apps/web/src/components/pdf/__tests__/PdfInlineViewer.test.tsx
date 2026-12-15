@@ -74,6 +74,29 @@ describe('PdfInlineViewer', () => {
     });
   });
 
+  // #5367 (C13): la chat del gioco apre una pagina dopo l'altra dello stesso manuale; il PDF si scarica una volta.
+  it('cambiare initialPage va alla pagina senza riscaricare il PDF', async () => {
+    const { rerender } = render(
+      <PdfInlineViewer documentId="doc-1" initialPage={1} features={{ jumpToPage: true }} />
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page-number', '1')
+    );
+    const documentBefore = screen.getByTestId('pdf-document');
+
+    rerender(
+      <PdfInlineViewer documentId="doc-1" initialPage={5} features={{ jumpToPage: true }} />
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page-number', '5')
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    // Il documento non si è smontato e rimontato: è lo stesso, solo su un'altra pagina.
+    expect(screen.getByTestId('pdf-document')).toBe(documentBefore);
+    expect(screen.getByRole('spinbutton', { name: /vai a pagina/i })).toHaveValue(5);
+  });
+
   it('draws the image-region overlay for the current page (#3447)', async () => {
     vi.mocked(api.pdf.getImageRegions).mockResolvedValueOnce([
       { page: 1, x: 0.1, y: 0.2, width: 0.3, height: 0.1, elementType: 'Image' },

@@ -8,6 +8,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { SharedGame } from '@/lib/api';
@@ -33,6 +34,36 @@ vi.mock('@/lib/api', () => ({
   api: { documents: { getDocumentsByGame } },
 }));
 
+// Il <Link> di Next, ridotto a ciò che fa al clic: prima il gestore della pagina, poi, se non ha fermato
+// l'evento, la navigazione all'href. jsdom non naviga: la navigazione si registra qui.
+const { navigations } = vi.hoisted(() => ({ navigations: [] as string[] }));
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    onClick,
+    children,
+    prefetch: _prefetch,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+    prefetch?: boolean;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a
+      href={href}
+      {...rest}
+      onClick={event => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        navigations.push(href);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+
 const GAME = {
   id: 'game-42',
   title: 'Catan',
@@ -46,10 +77,14 @@ const GAME = {
   imageUrl: '',
 } as SharedGame;
 
-function renderCard(inLibrary: boolean) {
+function renderCard(inLibrary: boolean, onClick?: (gameId: string) => void) {
   return render(
     <QueryClientProvider client={makeQueryClient()}>
-      <MeepleGameCatalogCard game={GAME} libraryStatus={{ inLibrary, isOwned: false }} />
+      <MeepleGameCatalogCard
+        game={GAME}
+        libraryStatus={{ inLibrary, isOwned: false }}
+        onClick={onClick}
+      />
     </QueryClientProvider>
   );
 }
@@ -63,6 +98,18 @@ describe('MeepleGameCatalogCard — lo slot «Chat» (#5367)', () => {
       '/library/game-42/agent'
     );
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+
+  it('un clic su «Chat» porta alla chat e non attiva la scheda', async () => {
+    // La radice della scheda ha un onClick: il clic sul chip non deve arrivarle.
+    navigations.length = 0;
+    const onCardClick = vi.fn();
+    renderCard(true, onCardClick);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Chat' }));
+
+    expect(navigations).toEqual(['/library/game-42/agent']);
+    expect(onCardClick).not.toHaveBeenCalled();
   });
 
   it('fuori dalla libreria, la scheda non ha lo slot «Chat»', () => {

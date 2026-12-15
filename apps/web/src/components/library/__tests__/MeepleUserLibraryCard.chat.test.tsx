@@ -7,6 +7,7 @@
  */
 
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { UserGameDto } from '@/lib/api/dashboard-client';
@@ -15,6 +16,36 @@ import { MeepleUserLibraryCard } from '../MeepleUserLibraryCard';
 
 // I fogli di KB e sessioni sono caricati a richiesta e non c'entrano con lo slot «Chat».
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
+
+// Il <Link> di Next, ridotto a ciò che fa al clic: prima il gestore della pagina, poi, se non ha fermato
+// l'evento, la navigazione all'href. jsdom non naviga: la navigazione si registra qui.
+const { navigations } = vi.hoisted(() => ({ navigations: [] as string[] }));
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    onClick,
+    children,
+    prefetch: _prefetch,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+    prefetch?: boolean;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a
+      href={href}
+      {...rest}
+      onClick={event => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        navigations.push(href);
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
 
 const GAME: UserGameDto = {
   id: 'game-42',
@@ -36,6 +67,18 @@ describe('MeepleUserLibraryCard — lo slot «Chat» (#5367)', () => {
     render(<MeepleUserLibraryCard game={GAME} />);
 
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+
+  it('un clic su «Chat» porta alla chat e non attiva la scheda', async () => {
+    // La radice della scheda ha un onClick: il clic sul chip non deve arrivarle.
+    navigations.length = 0;
+    const onCardClick = vi.fn();
+    render(<MeepleUserLibraryCard game={GAME} onClick={onCardClick} />);
+
+    await userEvent.click(screen.getByRole('link', { name: 'Chat' }));
+
+    expect(navigations).toEqual(['/library/game-42/agent']);
+    expect(onCardClick).not.toHaveBeenCalled();
   });
 });
 

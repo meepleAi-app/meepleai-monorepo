@@ -7,6 +7,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { UserLibraryEntry } from '@/lib/api';
@@ -19,8 +20,40 @@ vi.mock('next/dynamic', () => ({ default: () => () => null }));
 vi.mock('@/hooks/queries', () => ({
   useToggleLibraryFavorite: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+// Il clic sulla radice della scheda apre la pagina del gioco con `navigateWithTransition`.
+const { navigateWithTransition } = vi.hoisted(() => ({ navigateWithTransition: vi.fn() }));
 vi.mock('@/lib/domain-hooks/useViewTransition', () => ({
-  useViewTransition: () => ({ navigateWithTransition: vi.fn() }),
+  useViewTransition: () => ({ navigateWithTransition }),
+}));
+
+// Il <Link> di Next, ridotto a ciò che fa al clic: prima il gestore della pagina, poi, se non ha fermato
+// l'evento, la navigazione all'href. jsdom non naviga: la navigazione si registra qui.
+const { navigations } = vi.hoisted(() => ({ navigations: [] as string[] }));
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    onClick,
+    children,
+    prefetch: _prefetch,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+    prefetch?: boolean;
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a
+      href={href}
+      {...rest}
+      onClick={event => {
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        event.preventDefault();
+        navigations.push(href);
+      }}
+    >
+      {children}
+    </a>
+  ),
 }));
 vi.mock('@/components/wishlist/AddToWishlistDialog', () => ({ AddToWishlistDialog: () => null }));
 
@@ -65,6 +98,18 @@ describe('MeepleLibraryGameCard — lo slot «Chat» (#5367)', () => {
     renderCard();
 
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+
+  it('un clic su «Chat» porta alla chat e non attiva la scheda', async () => {
+    // La radice della scheda ha un onClick, che apre la pagina del gioco: il clic sul chip non deve arrivarle.
+    navigations.length = 0;
+    navigateWithTransition.mockClear();
+    renderCard();
+
+    await userEvent.click(screen.getByRole('link', { name: 'Chat' }));
+
+    expect(navigations).toEqual(['/library/game-42/agent']);
+    expect(navigateWithTransition).not.toHaveBeenCalled();
   });
 });
 

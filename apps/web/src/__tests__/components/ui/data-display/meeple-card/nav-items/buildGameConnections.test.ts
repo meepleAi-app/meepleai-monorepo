@@ -21,10 +21,12 @@ describe('buildGameConnections', () => {
   });
 
   // The KB and Chat hrefs share the game segment with the game page (`gamePageHref`): an id never leaves it.
-  it('encodes the game id in the KB href, as the chat href does', () => {
+  // The Sessioni href lives under /games, and keeps the id in its own segment the same way.
+  it('encodes the game id in every href', () => {
     const items = buildGameConnections(counts, handlers, 'a/b?c');
     expect(items.find(i => i.entityType === 'kb')?.href).toBe('/library/a%2Fb%3Fc/kb');
     expect(items.find(i => i.entityType === 'chat')?.href).toBe('/library/a%2Fb%3Fc/agent');
+    expect(items.find(i => i.entityType === 'session')?.href).toBe('/games/a%2Fb%3Fc/sessions');
   });
 
   it('href is undefined when no gameId', () => {

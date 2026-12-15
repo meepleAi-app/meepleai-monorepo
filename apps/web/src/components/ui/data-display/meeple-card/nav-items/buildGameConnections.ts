@@ -71,7 +71,7 @@ export function buildGameConnections(
       disabled: !handlers.onSessionClick && !gameId,
       onClick: handlers.onSessionClick,
       onCreate: counts.sessionCount === 0 ? handlers.onSessionPlus : undefined,
-      href: gameId ? `/games/${gameId}/sessions` : undefined,
+      href: gameId ? `/games/${encodeURIComponent(gameId)}/sessions` : undefined,
     },
   ];
 }

@@ -1,7 +1,7 @@
 /* eslint-disable local/no-hardcoded-color-utility -- text-white / button color on style-prop colored bg or entity-colored CTA; mockup .e-bg pattern. DS-12 primitive — see token-bridge-map.md for migration plan. */
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type MouseEvent } from 'react';
 
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
@@ -24,6 +24,14 @@ function formatCount(count: number): string {
 function formatCountForLabel(count: number, label: string): string {
   if (count > 99) return `99 or more ${label}`;
   return `${count} ${label}`;
+}
+
+/**
+ * A chip is a control of its own. The cards put their onClick on the root (GridCard, FeaturedCard, ListCard): a click
+ * that bubbled past the chip would activate the card too, and the card's navigation would win over the chip's (#5367).
+ */
+function keepClickInChip(event: MouseEvent): void {
+  event.stopPropagation();
 }
 
 export function ConnectionChip({
@@ -183,6 +191,7 @@ export function ConnectionChip({
           className={rootClassName}
           style={rootStyle}
           onClick={e => {
+            keepClickInChip(e);
             // Preserve open-in-new-tab (Cmd/Ctrl) and open-in-new-window (Shift)
             // by delegating the navigation to the browser.
             if (e.metaKey || e.ctrlKey || e.shiftKey) return;
@@ -196,7 +205,13 @@ export function ConnectionChip({
       );
     }
     return (
-      <Link href={href} aria-label={ariaLabel} className={rootClassName} style={rootStyle}>
+      <Link
+        href={href}
+        aria-label={ariaLabel}
+        className={rootClassName}
+        style={rootStyle}
+        onClick={keepClickInChip}
+      >
         {chipInner}
         {labelEl}
       </Link>
@@ -224,7 +239,10 @@ export function ConnectionChip({
       type="button"
       aria-label={ariaLabel}
       disabled={disabled}
-      onClick={handleActivate}
+      onClick={e => {
+        keepClickInChip(e);
+        handleActivate();
+      }}
       className={rootClassName}
       style={rootStyle}
     >

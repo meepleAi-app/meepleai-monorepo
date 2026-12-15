@@ -229,6 +229,27 @@ describe('ChatTranscript', () => {
     expect(screen.queryByText('Puoi anche chiedere')).not.toBeInTheDocument();
   });
 
+  it('mentre scrive, «Nel manuale» non c’è nemmeno se il turno porta già dei riferimenti', () => {
+    // Lo stream li dà solo col Complete (C9), ma è la trascrizione a dire alla bolla che la risposta sta scrivendo.
+    render(
+      transcript({
+        thread: thread(),
+        stream: stream({
+          turn: turn({
+            phase: 'writing',
+            answer: 'Sì, ma solo nel tuo turno',
+            references: [{ pdfId: PDF_A, page: 9 }],
+          }),
+        }),
+      })
+    );
+    expect(lastAnswer()).toHaveTextContent('Sì, ma solo nel tuo turno');
+    expect(screen.queryByText('Nel manuale')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Regolamento (IT) · p. 9' })
+    ).not.toBeInTheDocument();
+  });
+
   it('dopo il Complete: i riferimenti del Complete sotto «Nel manuale» e la valutazione col suo id', async () => {
     const user = userEvent.setup();
     const onOpenReference = vi.fn();

@@ -134,6 +134,12 @@ describe('qaStream — parser SSE', () => {
     await expect(stream.next()).resolves.toMatchObject({
       value: { type: 7, data: { token: 'prima' } },
     });
+    // Il fetch è un doppio: a far rigettare la lettura è il corpo qui sopra, non il segnale. Il collegamento che rende
+    // possibile «Ferma» è un altro, ed è questo: il segnale di chi chiama arriva alle opzioni del fetch.
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: abort.signal })
+    );
     abort.abort();
 
     await expect(stream.next()).rejects.toMatchObject({ name: 'AbortError' });

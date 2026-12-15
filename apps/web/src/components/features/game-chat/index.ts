@@ -59,3 +59,8 @@ export type { ChatBubbleSkeletonProps } from '@/components/features/game-chat/Ch
 
 export { ChatHistoryBanner } from '@/components/features/game-chat/ChatHistoryBanner';
 export type { ChatHistoryBannerProps } from '@/components/features/game-chat/ChatHistoryBanner';
+
+// #5367 (tappa 3 di #5297): la chat del gioco, una per gioco, del catalogo o privato.
+export { GameChatPage } from '@/components/features/game-chat/GameChatPage';
+export type { GameChatPageProps } from '@/components/features/game-chat/GameChatPage';
+export { GameChatSkeleton } from '@/components/features/game-chat/GameChatSkeleton';

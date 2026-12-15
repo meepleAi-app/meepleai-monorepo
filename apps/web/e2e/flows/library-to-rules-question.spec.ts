@@ -20,7 +20,7 @@
  * l'API vera del ramo è nella «Verifica finale» del piano (D17).
  */
 
-import { test as base, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import {
   captureScreens,
@@ -29,34 +29,20 @@ import {
   FAKE_CUT_ANSWER,
   FAKE_FOLLOW_UPS,
   FAKE_PRIVATE_GAME,
-  FakeGameChatBackend,
+  type FakeGameChatBackend,
   fakeThreadId,
-  type FakeGameChatOptions,
 } from '../_helpers/fakeGameChatBackend';
-
-/**
- * `chatBackend(...)` costruisce e installa il finto di un test. Il controllo che ogni richiesta abbia avuto una
- * risposta sta nello smontaggio del fixture, che un test saltato non crea: un `afterEach` girerebbe anche sui progetti
- * saltati, e leggerebbe un finto che non c'è.
- */
-const test = base.extend<{
-  chatBackend: (options?: FakeGameChatOptions) => Promise<FakeGameChatBackend>;
-}>({
-  // `page`: smontata dopo questo fixture, quindi la pagina è ancora aperta, e chiede ancora, mentre il controllo aspetta.
-  chatBackend: async ({ page }, use) => {
-    const created: FakeGameChatBackend[] = [];
-    await use(async options => {
-      const backend = new FakeGameChatBackend(page, options);
-      await backend.install();
-      created.push(backend);
-      return backend;
-    });
-    for (const backend of created) {
-      expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
-      backend.assertEveryRequestServed();
-    }
-  },
-});
+import {
+  ask,
+  askAndWait,
+  chatBackendTest as test,
+  followUps,
+  openThreadMenu,
+  OTHER_QUESTION,
+  QUESTION,
+  questionField,
+  waitForAnswer,
+} from '../_helpers/gameChatSpecKit';
 
 test.use({
   serviceWorkers: 'block',
@@ -72,8 +58,6 @@ test.skip(
 
 const CATALOG = FAKE_CATALOG_GAME;
 const PRIVATE = FAKE_PRIVATE_GAME;
-const QUESTION = 'Quante carte si pescano a inizio turno?';
-const OTHER_QUESTION = 'Si può giocare in due?';
 
 const THREADS_PATH = /^\/api\/v1\/chat-threads$/;
 const STREAM_PATH = /^\/api\/v1\/agents\/qa\/stream$/;
@@ -81,43 +65,6 @@ const STREAM_PATH = /^\/api\/v1\/agents\/qa\/stream$/;
 /** L'indirizzo della chat del gioco del catalogo, fino alla fine: con la query `query`, se c'è. */
 function catalogChatUrl(query = ''): RegExp {
   return new RegExp(`/library/${CATALOG.id}/agent${query.replace('?', '\\?')}$`);
-}
-
-/** Il campo della domanda. */
-function questionField(page: Page) {
-  return page.getByRole('textbox', { name: 'La tua domanda' });
-}
-
-/** Scrive `question` nel campo e la invia. */
-async function ask(page: Page, question: string): Promise<void> {
-  const field = questionField(page);
-  await expect(field).toBeEnabled();
-  await field.fill(question);
-  await page.getByRole('button', { name: 'Invia la domanda' }).click();
-}
-
-/** Aspetta la risposta `answer` alla domanda `question`, finita: niente più «Ferma la risposta». */
-async function waitForAnswer(page: Page, question: string, answer = FAKE_ANSWER): Promise<void> {
-  await expect(page.getByRole('article', { name: 'Domanda' }).last()).toHaveText(question);
-  await expect(page.getByRole('article', { name: 'Risposta' }).last()).toContainText(answer);
-  await expect(page.getByRole('button', { name: 'Ferma la risposta' })).toHaveCount(0);
-}
-
-/** Fa la domanda e aspetta la risposta e il seguito, che arriva per ultimo, a stream chiuso. */
-async function askAndWait(page: Page, question: string): Promise<void> {
-  await ask(page, question);
-  await waitForAnswer(page, question);
-  await expect(followUps(page)).toHaveCount(FAKE_FOLLOW_UPS.length);
-}
-
-/** Le domande di «Puoi anche chiedere», sotto l'ultima risposta. */
-function followUps(page: Page) {
-  return page.getByRole('group', { name: 'Puoi anche chiedere' }).getByRole('button');
-}
-
-/** Il menu «⋯» della testata, aperto. */
-async function openThreadMenu(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Menu della conversazione' }).click();
 }
 
 /** La pagina del manuale resa dal PDF, col suo nome accessibile (K9). */

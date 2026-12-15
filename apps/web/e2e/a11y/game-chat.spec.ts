@@ -25,20 +25,24 @@
  *
  * Il finto backend ha le trappole di ogni spec con un backend finto (testata di `fakeGameChatBackend.ts`): il service
  * worker si blocca (`serviceWorkers: 'block'`), e il controllo che ogni richiesta abbia avuto una risposta sta nello
- * smontaggio del fixture, non in un `afterEach`.
+ * smontaggio del fixture, non in un `afterEach`. Il fixture e gli aiutanti della chat (`ask`, `askAndWait`, …) li
+ * condivide col percorso sul telefono, in `_helpers/gameChatSpecKit.ts`.
  *
  * Gira con `pnpm test:a11y:e2e` (progetto `desktop-chrome`, `scripts/run-a11y-e2e.mjs`).
  */
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
+import { FAKE_CATALOG_GAME } from '../_helpers/fakeGameChatBackend';
 import {
-  FAKE_ANSWER,
-  FAKE_CATALOG_GAME,
-  FAKE_FOLLOW_UPS,
-  FakeGameChatBackend,
-  type FakeGameChatOptions,
-} from '../_helpers/fakeGameChatBackend';
+  ask,
+  askAndWait,
+  chatBackendTest as test,
+  OTHER_QUESTION,
+  openThreadMenu,
+  QUESTION,
+  questionField,
+} from '../_helpers/gameChatSpecKit';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -50,30 +54,6 @@ const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 
 const CATALOG = FAKE_CATALOG_GAME;
-const QUESTION = 'Quante carte si pescano a inizio turno?';
-const OTHER_QUESTION = 'Si può giocare in due?';
-
-/**
- * `chatBackend(...)` costruisce e installa il finto di un test. Il controllo finale sta nello smontaggio del fixture: la
- * pagina è ancora aperta e può chiedere ancora, e il controllo aspetta che smetta prima di leggere le richieste.
- */
-const test = base.extend<{
-  chatBackend: (options?: FakeGameChatOptions) => Promise<FakeGameChatBackend>;
-}>({
-  chatBackend: async ({ page }, use) => {
-    const created: FakeGameChatBackend[] = [];
-    await use(async options => {
-      const backend = new FakeGameChatBackend(page, options);
-      await backend.install();
-      created.push(backend);
-      return backend;
-    });
-    for (const backend of created) {
-      expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
-      backend.assertEveryRequestServed();
-    }
-  },
-});
 
 test.use({ serviceWorkers: 'block' });
 
@@ -88,38 +68,11 @@ async function useTheme(page: Page, theme: Theme): Promise<void> {
   }, theme);
 }
 
-/** Il campo della domanda. */
-function questionField(page: Page) {
-  return page.getByRole('textbox', { name: 'La tua domanda' });
-}
-
-/** Scrive `question` nel campo e la invia. */
-async function ask(page: Page, question: string): Promise<void> {
-  const field = questionField(page);
-  await expect(field).toBeEnabled();
-  await field.fill(question);
-  await page.getByRole('button', { name: 'Invia la domanda' }).click();
-}
-
 /** Il riferimento al manuale sotto la risposta: «Regolamento (IT) · p. 2». */
 function manualReference(page: Page) {
   return page.getByRole('button', {
     name: `${CATALOG.rulebook.fileName} · p. ${CATALOG.rulebook.page}`,
   });
-}
-
-/** Le domande di «Puoi anche chiedere», sotto l'ultima risposta. */
-function followUps(page: Page) {
-  return page.getByRole('group', { name: 'Puoi anche chiedere' }).getByRole('button');
-}
-
-/** Fa la domanda e aspetta la risposta intera, col suo riferimento e il seguito, che arriva per ultimo, a stream chiuso. */
-async function askAndWait(page: Page, question: string): Promise<void> {
-  await ask(page, question);
-  await expect(page.getByRole('article', { name: 'Domanda' }).last()).toHaveText(question);
-  await expect(page.getByRole('article', { name: 'Risposta' }).last()).toContainText(FAKE_ANSWER);
-  await expect(page.getByRole('button', { name: 'Ferma la risposta' })).toHaveCount(0);
-  await expect(followUps(page)).toHaveCount(FAKE_FOLLOW_UPS.length);
 }
 
 /** La pagina del manuale aperta dal riferimento, resa dal PDF e senza più «Apro la pagina…». */
@@ -130,11 +83,6 @@ async function expectManualPageRendered(page: Page): Promise<void> {
     })
   ).toBeVisible();
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-}
-
-/** Il menu «⋯» della testata della chat, aperto. */
-async function openThreadMenu(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Menu della conversazione' }).click();
 }
 
 /**

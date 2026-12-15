@@ -5,6 +5,10 @@
  * descrizione. Lo stile vale per la conversazione, non per la domanda: lo dice l'intestazione del menu. Il menu è quello
  * di Radix (`DropdownMenuRadioGroup`), quindi tasti freccia, Invio, Esc e il fuoco di ritorno sono già suoi.
  *
+ * «Stile:» è attenuato a riposo. In hover e da aperto il fondo diventa `bg-muted`, e il testo prende il colore pieno:
+ * attenuato lì, nel tema scuro, fa 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 (come il riferimento premuto di
+ * `ManualReferenceButton`).
+ *
  * Mockup approvato: admin-mockups/design_files/page-game-chat.html (state-03-thread-controls).
  */
 'use client';
@@ -50,7 +54,7 @@ export function AnswerStylePicker({
     <DropdownMenu>
       <DropdownMenuTrigger
         disabled={disabled}
-        className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted disabled:opacity-50"
+        className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-bold text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground disabled:opacity-50"
       >
         Stile: <b className="font-extrabold text-foreground">{ANSWER_INTENT_LABELS[value]}</b>
         <ChevronDown className="size-4" aria-hidden="true" />

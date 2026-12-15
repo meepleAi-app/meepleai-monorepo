@@ -12,8 +12,9 @@
  * se è lungo, la pagina resta intera. Fra i due c'è uno spazio che non si disegna (i pezzi sono elementi flessibili, e
  * la distanza la fa `gap`) ma entra nel nome accessibile: così è quello di `manualReferenceLabel`.
  *
- * La pagina è attenuata (`text-muted-foreground`) a riposo e prende il colore del testo da premuto: il fondo premuto,
- * `bg-muted`, con la pagina attenuata nel tema scuro non arriva a 4,5:1 (`e2e/a11y/game-chat.spec.ts`).
+ * La pagina è attenuata (`text-muted-foreground`) a riposo e prende il colore del testo da premuto: il fondo premuto è
+ * `bg-muted`, e la pagina attenuata lì, nel tema scuro, fa 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 (axe,
+ * `e2e/a11y/game-chat.spec.ts`).
  */
 
 import type { JSX } from 'react';
@@ -76,7 +77,6 @@ export function ManualReferenceButton({
       {reference.page !== null ? (
         <>
           {' '}
-          {/* Premuto il fondo è `bg-muted`, e `text-muted-foreground` lì, nel tema scuro, è 4,43:1 (axe, WCAG 1.4.3). */}
           <span
             className={cn(
               'shrink-0 whitespace-nowrap',

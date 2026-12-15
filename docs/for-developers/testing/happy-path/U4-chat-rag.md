@@ -4,7 +4,7 @@
 
 ## Intestazione
 
-- **Area**: U4 — Chat RAG & Agenti (chat del gioco, elenco `/chat`, catalogo agenti, editor RuleSpec/proposte).
+- **Area**: U4 — Chat RAG & Agenti (chat del gioco, elenco `/chat`, editor RuleSpec/proposte; il catalogo agenti lato utente è storia, #4138).
 - **Prerequisiti dati (seed `make seed-sp4`)**:
   - Giochi con **PDF regole indicizzato** (`kbDocs[]._targetState = "indexed"`): Azul (`azul-regole-ita.pdf` + `azul-rules-en.pdf`), Catan, Wingspan, Brass, Ark Nova, Spirit Island, 7 Wonders Duel, Codenames, Carcassonne, Ticket to Ride, Pandemic, Terraforming Mars (`data.json:kbDocs[]`).
   - **marco** possiede in libreria (`Owned`) Azul + 11 altri giochi indicizzati → chat-in-game abilitabile su tutti.
@@ -78,9 +78,7 @@ Scenario U4-02 [Smoke]: I rimandi di /chat/new e /chat/{threadId} portano alla c
   Then vengo portato a /library, dove si sceglie il gioco
   When navigo a /chat/{threadId}
   Then vengo portato a /library/{azulId}/agent con la conversazione aperta
-  When navigo a /chat/{id-che-non-esiste}
-  Then vedo «Questa conversazione non c’è più» con il link «Le tue conversazioni» a /chat
-  Osservabile ✅: URL finale /library/{azulId}/agent (primo e terzo passo) · URL finale /library (secondo) · h1 «Questa conversazione non c’è più» e link verso /chat (quarto) — nessun selettore di gioco né di agente, nessuna schermata di avvio
+  Osservabile ✅: URL finale /library/{azulId}/agent (primo e terzo passo) · URL finale /library (secondo) — nessun selettore di gioco né di agente, nessuna schermata di avvio
   Route: (authenticated)/chat/new, (authenticated)/chat/[threadId]
   Utente: marco
 ```
@@ -173,7 +171,7 @@ Scenario U4-08 [Flow]: Riaprendo la conversazione, domanda, risposta e riferimen
 ```
 
 ```gherkin
-Scenario U4-09 [Smoke]: Catalogo agenti carica con dati
+Scenario U4-09 [Smoke]: Catalogo agenti carica con dati — STORIA, non eseguibile: la route è stata ritirata in #4138
   Given sono loggato come marco@meepleai.test
     And il seed ha creato agenti RAG (incl. quelli di marco: Azul Rules Expert, Brass Helper, 7 Wonders Duel Coach)
   When apro /agents
@@ -182,12 +180,12 @@ Scenario U4-09 [Smoke]: Catalogo agenti carica con dati
     And digito "Azul" nel filtro di ricerca
   Then la griglia si restringe agli agenti che matchano (effetto visibile a schermo)
   Osservabile ✅: hero agenti + barra filtri visibili · ≥1 card agente in griglia (data-slot="agents-library-view") · filtro ricerca modifica il conteggio/righe · nessun errore 4xx/5xx/Console
-  Route: (authenticated)/agents
+  Route: (authenticated)/agents (rimossa)
   Utente: marco
 ```
 
 ```gherkin
-Scenario U4-10 [Smoke]: Dettaglio agente con tabs
+Scenario U4-10 [Smoke]: Dettaglio agente con tabs — STORIA, non eseguibile: la route è stata ritirata in #4138
   Given sono loggato come marco@meepleai.test
     And apro /agents e conosco l'id di un agente di marco (es. "Azul Rules Expert")
   When apro /agents/{agentId}
@@ -196,7 +194,7 @@ Scenario U4-10 [Smoke]: Dettaglio agente con tabs
     And clicco il tab "Conoscenza"
   Then il pannello Conoscenza si apre mostrando i documenti KB dell'agente (o empty-state legittimo)
   Osservabile ✅: hero agente con nome visibile (data-slot="agent-detail-view") · role="tablist" con le 5 tab · click tab "Conoscenza" → pannello knowledge visibile (lista doc o stato vuoto)
-  Route: (authenticated)/agents/[id]
+  Route: (authenticated)/agents/[id] (rimossa)
   Utente: marco
 ```
 
@@ -212,13 +210,13 @@ Scenario U4-11 [Flow]: CTA "Gioca" dal dettaglio agente pre-seleziona l'agente i
 ```
 
 ```gherkin
-Scenario U4-12 [Smoke]: Redirect /hub/agents → /agents
+Scenario U4-12 [Smoke]: Redirect /hub/agents → /agents — STORIA, non eseguibile: la route è stata ritirata in #4138
   Given sono loggato come marco@meepleai.test
   When navigo a /hub/agents
   Then vengo reindirizzato al catalogo canonico /agents
     And il catalogo agenti si apre
   Osservabile ✅: URL finale = /agents · hero + griglia agenti renderizzati · nessun errore Console/Network
-  Route: (authenticated)/hub/agents
+  Route: (authenticated)/hub/agents (rimossa)
   Utente: marco
 ```
 
@@ -290,4 +288,4 @@ Scenario U4-17 [Smoke]: Pagina creazione proposta = "Feature Removed"
 - **Dipendenze AI segnalate**: gli scenari che invocano `qaStream` (U4-03, U4-04, U4-07, U4-08; U4-01 e U4-02 ne dipendono per avere una conversazione) sono marcati "richiede stack AI completo → blocked-env se AI giù" (spec §10; `make dev`, non `dev-core`).
 - **Ruoli**: gli scenari editor (U4-14…U4-17) usano **admin** perché `RequireRole={['Admin','Editor']}` / `EditorAuthGuard` bloccano un `User` — coerente con il codice.
 - **Dati marcati**: i Flow che *creano* dati sono U4-03 e U4-07 (una conversazione con la sua prima domanda; al primo invio nasce il thread): da «Rinomina» si dà loro il marcatore `HP-TEST-2026-07-10` (spec §7.1) e a fine giro si tolgono da `/chat` con «Cancella». Gli altri Flow riusano giochi e PDF seed (additivo, non distruttivo). U4-05, che creava un agente, è storia.
-- **Redirect verificati nel codice**: U4-06 (`library/[gameId]?tab=aiChat` → `/agent`, #5315), U4-12 (`hub/agents` → `/agents`) confermati leggendo i rispettivi `page.tsx`.
+- **Redirect verificati nel codice**: U4-06 (`library/[gameId]?tab=aiChat` → `/agent`, #5315) confermato leggendo il `page.tsx`. Il redirect `hub/agents` → `/agents` di U4-12 è storia, come la route.

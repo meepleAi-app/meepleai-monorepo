@@ -2252,7 +2252,9 @@ flowchart LR
 ```
 
 ### Agenti AI (user) & Editor proposte agente (minRole editor)
-_Route-group: `(authenticated)` · 7 pagine_
+_Route-group: `(authenticated)`_
+
+> **Storia (#4138, #5367)**: `/agents`, `/agents/[id]`, `/hub/agents` e `AgentCreationSheet` sono stati ritirati con la sezione agenti lato utente (`18677f594f`): né `app/(authenticated)/agents` né `app/(authenticated)/hub/agents` esistono più. Le righe e gli edge di questa sezione che li nominano, con `/chat/new?agentId=` e il `/chat/{threadId}` dopo la creazione di un agente, descrivono lo stato di prima; `/chat/new` è oggi un rimando alla chat del gioco (sezione «Chat — le conversazioni»). Le pagine dell'editor (`/editor/agent-proposals…`) sono un'altra cosa e restano. Il rifacimento della sezione, e delle righe dell'indice componenti→file che la nominano, spetta al seguito di #4138.
 
 #### Tabella route
 
@@ -2772,7 +2774,7 @@ _Le route `/knowledge-base`, `/n8n`, `/pipeline-builder` non hanno edge di navig
 
 ## Chat — le conversazioni
 
-La chat sta nel gioco: una per gioco, uguale su telefono e desktop, a `/library/[gameId]/agent` e `/library/private/[id]/agent` (route, stati e componenti sono nel cluster «Libreria personale, giochi privati, wishlist, play & toolbox»). Qui stanno le tre route `/chat…`, che dal #5367 sono sotto `(authenticated)`, con la stessa shell `DesktopShell`: il gruppo di route che le ospitava è stato tolto, perché Next non ammette due gruppi sullo stesso indirizzo.
+La chat sta nel gioco: una per gioco, uguale su telefono e desktop, a `/library/[gameId]/agent` e `/library/private/[id]/agent` (route, stati e componenti sono nel cluster «Libreria personale, giochi privati, wishlist, play & toolbox»). Qui stanno le route `/chat`, `/chat/new` e `/chat/[threadId]`, che dal #5367 sono sotto `(authenticated)`, con la stessa shell `DesktopShell`: il gruppo di route che le ospitava è stato tolto, perché Next non ammette due gruppi sullo stesso indirizzo.
 
 ### «Le tue conversazioni» e i rimandi
 _Route: `(authenticated)/chat`, `/chat/new`, `/chat/[threadId]`_

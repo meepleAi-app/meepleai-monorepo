@@ -15,6 +15,7 @@ vi.mock('../../core/httpClient', async () => {
   };
 });
 
+import { ChatThreadDtoSchema } from '../../schemas';
 import { createChatClient } from '../chatClient';
 import {
   createMockHttpClient,
@@ -49,7 +50,10 @@ describe('ChatClient - Threads & Messages', () => {
 
         const result = await chatClient.getThreadsByGame('game-1');
 
-        expect(mockHttpClient.get).toHaveBeenCalledWith('/api/v1/chat-threads?gameId=game-1');
+        expect(mockHttpClient.get).toHaveBeenCalledWith(
+          '/api/v1/chat-threads?gameId=game-1',
+          expect.anything()
+        );
         expect(result).toEqual(mockThreads);
       });
 
@@ -64,7 +68,8 @@ describe('ChatClient - Threads & Messages', () => {
         await chatClient.getThreadsByGame('game with spaces');
 
         expect(mockHttpClient.get).toHaveBeenCalledWith(
-          '/api/v1/chat-threads?gameId=game%20with%20spaces'
+          '/api/v1/chat-threads?gameId=game%20with%20spaces',
+          expect.anything()
         );
       });
 
@@ -73,7 +78,8 @@ describe('ChatClient - Threads & Messages', () => {
         await chatClient.getThreadsByGame('game&id=123');
 
         expect(mockHttpClient.get).toHaveBeenCalledWith(
-          expect.stringContaining('gameId=game%26id%3D123')
+          expect.stringContaining('gameId=game%26id%3D123'),
+          expect.anything()
         );
       });
 
@@ -81,7 +87,69 @@ describe('ChatClient - Threads & Messages', () => {
         mockHttpClient.get.mockResolvedValueOnce([]);
         await chatClient.getThreadsByGame('');
 
-        expect(mockHttpClient.get).toHaveBeenCalledWith('/api/v1/chat-threads?gameId=');
+        expect(mockHttpClient.get).toHaveBeenCalledWith(
+          '/api/v1/chat-threads?gameId=',
+          expect.anything()
+        );
+      });
+
+      // #5367 (K10): the list used to go through no schema, so a thread read from here carried the message id as `id`
+      // and the references as the server sent them. It now goes through the schema of the thread read by id.
+      it('valida i thread: l’id del messaggio è backendMessageId, i riferimenti filtrati', async () => {
+        const GAME_ID = '2b3c4d5e-6f7a-4b2c-8d3e-4f5a6b7c8d9e';
+        const MESSAGE_ID = '6f1c2a3b-4d5e-4f60-8a71-b2c3d4e5f607';
+        const PDF_ID = '7a2d3b4c-5e6f-4a71-9b82-c3d4e5f6a718';
+        const wire = {
+          threads: [
+            {
+              id: '1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d',
+              gameId: GAME_ID,
+              title: null,
+              createdAt: '2026-10-12T08:00:00Z',
+              lastMessageAt: '2026-10-12T08:01:00Z',
+              messageCount: 2,
+              messages: [
+                { content: 'Chi inizia?', role: 'user', timestamp: '2026-10-12T08:00:00Z' },
+                {
+                  id: MESSAGE_ID,
+                  content: 'Il più giovane.',
+                  role: 'assistant',
+                  timestamp: '2026-10-12T08:01:00Z',
+                  references: [
+                    { pdfId: 'vec-1', page: 3 },
+                    { pdfId: PDF_ID, page: 2 },
+                  ],
+                },
+              ],
+            },
+          ],
+          count: 1,
+        };
+        // The mock applies the schema the client hands to `get`, as the real HttpClient does to the body it reads.
+        mockHttpClient.get.mockImplementationOnce(async (_path: string, schema?: any) =>
+          schema ? schema.parse(wire) : wire
+        );
+
+        const threads = await chatClient.getThreadsByGame(GAME_ID);
+
+        expect(mockHttpClient.get).toHaveBeenCalledWith(
+          `/api/v1/chat-threads?gameId=${GAME_ID}`,
+          expect.anything()
+        );
+        expect(threads[0].messages[1].backendMessageId).toBe(MESSAGE_ID);
+        expect(threads[0].messages[1]).not.toHaveProperty('id');
+        expect(threads[0].messages[1].references).toEqual([{ pdfId: PDF_ID, page: 2 }]);
+        expect(threads[0].messages[0].references).toEqual([]);
+      });
+
+      it('rifiuta una risposta che non ha la forma dell’elenco', async () => {
+        mockHttpClient.get.mockImplementationOnce(async (_path: string, schema?: any) =>
+          schema.parse({ threads: [{ id: 'non-un-uuid' }], count: 1 })
+        );
+
+        await expect(chatClient.getThreadsByGame('game-1')).rejects.toMatchObject({
+          name: 'ZodError',
+        });
       });
     });
 
@@ -135,6 +203,20 @@ describe('ChatClient - Threads & Messages', () => {
           expect.anything()
         );
         expect(result).toEqual(mockResponse);
+      });
+
+      // #5367 (D4): the thread is born at the first question, with the game and the style of the answers.
+      it('createThread manda il gioco e lo stile', async () => {
+        const GAME_ID = '2b3c4d5e-6f7a-4b2c-8d3e-4f5a6b7c8d9e';
+        mockHttpClient.post.mockResolvedValueOnce({ id: 'thread-new' });
+
+        await chatClient.createThread({ gameId: GAME_ID, agentType: 'tutor' });
+
+        expect(mockHttpClient.post).toHaveBeenCalledWith(
+          '/api/v1/chat-threads',
+          { gameId: GAME_ID, agentType: 'tutor' },
+          ChatThreadDtoSchema
+        );
       });
 
       it('should create thread with minimal fields', async () => {
@@ -475,7 +557,8 @@ describe('ChatClient - Threads & Messages', () => {
       await chatClient.getThreadsByGame('游戏-中文');
 
       expect(mockHttpClient.get).toHaveBeenCalledWith(
-        expect.stringContaining(encodeURIComponent('游戏-中文'))
+        expect.stringContaining(encodeURIComponent('游戏-中文')),
+        expect.anything()
       );
     });
 

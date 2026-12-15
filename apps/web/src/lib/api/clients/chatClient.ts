@@ -5,7 +5,10 @@
  * Covers: ChatThreads, Messages, RuleSpec Comments, Cache Management, Export
  */
 
+import { z } from 'zod';
+
 import { throwIfQaTooManyRequests } from '@/components/chat-unified/qaStreamErrors';
+import type { AnswerIntent } from '@/lib/chat/answer-intent';
 import type { FeedbackOutcome } from '@/lib/constants/feedback';
 
 import { downloadFile, getApiBase } from '../core/httpClient';
@@ -26,9 +29,17 @@ export interface CreateChatClientParams {
   httpClient: HttpClient;
 }
 
+/** `GET /chat-threads?gameId=`: the threads of one game, with their messages. */
+const ThreadsByGameResponseSchema = z.object({
+  threads: z.array(ChatThreadDtoSchema),
+  count: z.number(),
+});
+
 export interface CreateChatThreadRequest {
   gameId?: string | null;
   agentId?: string | null;
+  /** #5367: the style of the answers, chosen before the first question. The server stores it as the thread's `agentType`. */
+  agentType?: AnswerIntent | null;
   title?: string | null;
   initialMessage?: string | null;
   selectedKnowledgeBaseIds?: string[] | null;
@@ -139,8 +150,9 @@ export function createChatClient({ httpClient }: CreateChatClientParams): ChatCl
     // ========== Chat Threads ==========
 
     async getThreadsByGame(gameId: string): Promise<ChatThreadDto[]> {
-      const response = await httpClient.get<{ threads: ChatThreadDto[]; count: number }>(
-        `/api/v1/chat-threads?gameId=${encodeURIComponent(gameId)}`
+      const response = await httpClient.get(
+        `/api/v1/chat-threads?gameId=${encodeURIComponent(gameId)}`,
+        ThreadsByGameResponseSchema
       );
       return response?.threads ?? [];
     },

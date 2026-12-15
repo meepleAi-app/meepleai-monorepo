@@ -31,6 +31,29 @@ export type ChatMessageResponse = z.infer<typeof ChatMessageResponseSchema>;
 
 // ========== Chat Threads ==========
 
+/**
+ * #5367: a place in a manual an answer refers to. A pointer, never the text: the page opens through the PDF the
+ * reader is allowed to download. `page` is 1-based, or null when the passage has no known page.
+ */
+export const ManualReferenceSchema = z.object({
+  pdfId: z.string().uuid(),
+  page: z.number().int().positive().nullable(),
+});
+
+export type ManualReference = { readonly pdfId: string; readonly page: number | null };
+
+/**
+ * A broken reference must not make the whole thread unreadable: the server writes the list, but a message saved by an
+ * older build, or a fallback on a vector id, can leave an entry that is not a PDF pointer. It is dropped and the
+ * others stay; a message without the list, or with `null`, has none.
+ */
+function validManualReferences(raw: readonly unknown[] | null | undefined): ManualReference[] {
+  return (raw ?? []).flatMap(item => {
+    const reference = ManualReferenceSchema.safeParse(item);
+    return reference.success ? [reference.data] : [];
+  });
+}
+
 export const ChatThreadMessageDtoSchema = z
   .object({
     // #4168: l'id che il backend manda (ChatMessageDto.Id); vedi la trasformazione sotto.
@@ -48,13 +71,17 @@ export const ChatThreadMessageDtoSchema = z
     // #5315: a deleted message stays in the thread with its text (ChatMessageDto.IsDeleted, always written by the BE).
     // Optional for a payload or a fixture without it: absent reads as not deleted.
     isDeleted: z.boolean().optional(),
+    // #5367: where in the manual the answer comes from. Entries of any shape here; the transform below keeps
+    // only the valid ones, so a broken reference never fails the thread.
+    references: z.array(z.unknown()).nullish(),
   })
   // #4168: i consumatori leggono l'id del messaggio salvato come `backendMessageId`, che il backend
   // non manda: lo manda come `id`. Senza questa riga l'id si perdeva nel parsing, ogni consumatore
   // ricadeva su un id inventato e il feedback partiva con quello.
-  .transform(({ id, ...message }) => ({
+  .transform(({ id, references, ...message }) => ({
     ...message,
     backendMessageId: message.backendMessageId ?? id,
+    references: validManualReferences(references),
   }));
 
 export type ChatThreadMessageDto = z.infer<typeof ChatThreadMessageDtoSchema>;

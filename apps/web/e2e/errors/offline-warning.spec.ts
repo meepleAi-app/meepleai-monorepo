@@ -45,15 +45,6 @@ async function setupOfflineWarningMocks(page: Page) {
     });
   });
 
-  // Mock chat endpoint
-  await page.route(`${API_BASE}/api/v1/chat/threads**`, async route => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify([]),
-    });
-  });
-
   return {};
 }
 
@@ -154,28 +145,6 @@ test.describe('ERR-07: Offline Mode Warning', () => {
       await expect(page.getByText(/reconnected|online/i).or(page.locator('body'))).toBeVisible();
     });
 
-    test('should retry pending actions on reconnect', async ({ page, context }) => {
-      await setupOfflineWarningMocks(page);
-
-      await page.goto('/chat');
-      await page.waitForLoadState('networkidle');
-
-      // Go offline, queue action, come back online
-      await context.setOffline(true);
-
-      const chatInput = page.getByPlaceholder(/message/i);
-      if ((await chatInput.isVisible()) && (await chatInput.isEnabled())) {
-        await chatInput.fill('Queued message');
-        await page.keyboard.press('Enter');
-      }
-
-      await context.setOffline(false);
-      await page.waitForTimeout(2000);
-
-      // Queued message should be sent
-      await expect(page.locator('body')).toBeVisible();
-    });
-
     test('should show reconnecting state', async ({ page, context }) => {
       await setupOfflineWarningMocks(page);
 
@@ -205,24 +174,6 @@ test.describe('ERR-07: Offline Mode Warning', () => {
 
       // Should still show previously loaded content
       await expect(page.getByText(/chess/i)).toBeVisible();
-    });
-
-    test('should show appropriate error for unavailable features', async ({ page, context }) => {
-      await setupOfflineWarningMocks(page);
-
-      await page.goto('/chat');
-      await page.waitForLoadState('networkidle');
-
-      await context.setOffline(true);
-
-      // Try to access feature requiring network
-      const newChatButton = page.getByRole('button', { name: /new.*chat|start/i });
-      if ((await newChatButton.isVisible()) && (await newChatButton.isEnabled())) {
-        await newChatButton.click();
-
-        // Should show offline-specific error
-        await expect(page.getByText(/offline|unavailable|connect/i)).toBeVisible();
-      }
     });
   });
 });

@@ -172,42 +172,6 @@ export async function selectGameInWizard(page: Page, gameName: string): Promise<
 }
 
 /**
- * Sends a test question in the Q&A step and waits for response
- */
-export async function sendTestQuestion(
-  page: Page,
-  question: string,
-  expectedPattern?: RegExp
-): Promise<string> {
-  await page.fill('textarea[placeholder*="question"], input[placeholder*="question"]', question);
-
-  // Wait for message response
-  const messagePromise = page.waitForResponse(
-    response => response.url().includes('/api/v1/chat/messages') && response.status() === 200,
-    { timeout: 30000 }
-  );
-
-  await page.click('button:has-text("Send"), button[type="submit"]');
-  await messagePromise;
-
-  // Wait for agent response in UI
-  await page.waitForSelector('.message.agent, [data-role="agent"]', { timeout: 30000 });
-
-  const agentMessage = await page
-    .locator('.message.agent, [data-role="agent"]')
-    .last()
-    .textContent();
-
-  if (expectedPattern && agentMessage && !expectedPattern.test(agentMessage)) {
-    throw new Error(
-      `Agent response doesn't match expected pattern. Got: ${agentMessage.substring(0, 100)}...`
-    );
-  }
-
-  return agentMessage || '';
-}
-
-/**
  * Cleans up test data after test completion
  */
 export async function cleanupTestData(

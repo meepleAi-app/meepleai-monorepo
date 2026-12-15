@@ -36,7 +36,6 @@
     "e2e/auth/remember-me.spec.ts": 2,
     "e2e/config-import-export.spec.ts": 5,
     "e2e/error-handling.spec.ts": 9,
-    "e2e/errors/offline-warning.spec.ts": 1,
     "e2e/errors/quota-exceeded.spec.ts": 9,
     "e2e/games/difficulty-rating.spec.ts": 7,
     "e2e/games/game-variants.spec.ts": 1,

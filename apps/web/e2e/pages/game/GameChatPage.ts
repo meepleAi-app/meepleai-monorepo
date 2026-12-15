@@ -17,6 +17,10 @@ import { BasePage } from '../base/BasePage';
  * Both mount `components/features/game-chat/GameChatPage`, which opens the chat only
  * when the rules of the game are ready, and otherwise says why.
  *
+ * `goto()` opens a new conversation (`?new=1`), not the last one of the game: a game
+ * with history would show its old answers, and `waitForAgentResponse` would take one
+ * of them for the answer still to come.
+ *
  * The parts of the chat are found by role and accessible name, as its unit tests
  * find them: the question field by its placeholder, the answers as `article`s named
  * «Risposta».
@@ -34,7 +38,7 @@ export class GameChatPage extends BasePage {
   async goto(): Promise<void> {
     const game =
       this.kind === 'private' ? `/library/private/${this.gameId}` : `/library/${this.gameId}`;
-    await this.page.goto(`${game}/agent`);
+    await this.page.goto(`${game}/agent?new=1`);
     await this.waitForLoad();
   }
 
@@ -43,6 +47,7 @@ export class GameChatPage extends BasePage {
     await this.click(this.page.getByRole('button', { name: 'Invia la domanda' }));
   }
 
+  /** The answer to the question just sent, complete: the conversation is new (`goto()`), so it is its only answer. */
   async waitForAgentResponse(timeout: number = 60_000): Promise<string> {
     const answer = this.page.getByRole('article', { name: 'Risposta' }).last();
     await expect(answer).toBeVisible({ timeout });

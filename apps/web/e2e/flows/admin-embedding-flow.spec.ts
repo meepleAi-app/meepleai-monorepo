@@ -407,14 +407,9 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
 
       // The chat of the game (#5367): its question field is there once the rules are ready
       await chatPage.goto();
-      const messageInput = page.getByPlaceholder('Chiedi una regola…');
-
-      const inputVisible = await messageInput.isVisible({ timeout: 10_000 });
-
-      if (!inputVisible) {
-        console.warn('[T3] Message input not visible — agent chat interface may differ');
-        return;
-      }
+      // The field comes after the skeleton and the reads of the page: wait for it. `isVisible` does not wait (its
+      // `timeout` is ignored), so a field still loading made this step return green without asking anything.
+      await expect(page.getByPlaceholder('Chiedi una regola…')).toBeVisible({ timeout: 10_000 });
 
       // Ask a specific question that the PDF should answer
       const question =

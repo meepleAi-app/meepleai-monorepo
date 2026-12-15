@@ -108,4 +108,34 @@ describe('ManualReferenceButton', () => {
     );
     expect(button).toHaveAttribute('aria-pressed', 'true');
   });
+
+  // Axe, tema scuro: `text-muted-foreground` (#999999) su `bg-muted` (#333333) è 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 a
+  // 14 px. jsdom non calcola i contrasti, quindi si fissa la coppia: premuto, il fondo è `bg-muted` e la pagina prende il
+  // colore del testo; a riposo il fondo è `bg-background` e la pagina resta attenuata.
+  it('premuto, la pagina non è attenuata sul fondo muted; a riposo sì', () => {
+    const { rerender } = render(
+      <ManualReferenceButton
+        reference={{ pdfId: PDF_A, page: 9 }}
+        name="Regolamento (IT)"
+        pressed={false}
+        onOpen={vi.fn()}
+      />
+    );
+    const button = screen.getByRole('button', { name: 'Regolamento (IT) · p. 9' });
+    const pageOf = (): HTMLElement => screen.getByText('· p. 9');
+    expect(button).toHaveClass('bg-background');
+    expect(pageOf()).toHaveClass('text-muted-foreground');
+
+    rerender(
+      <ManualReferenceButton
+        reference={{ pdfId: PDF_A, page: 9 }}
+        name="Regolamento (IT)"
+        pressed
+        onOpen={vi.fn()}
+      />
+    );
+    expect(button).toHaveClass('bg-muted');
+    expect(pageOf()).toHaveClass('text-foreground');
+    expect(pageOf()).not.toHaveClass('text-muted-foreground');
+  });
 });

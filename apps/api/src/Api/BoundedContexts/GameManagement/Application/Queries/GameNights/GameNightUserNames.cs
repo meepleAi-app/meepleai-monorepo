@@ -13,8 +13,21 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// </summary>
 internal static class GameNightUserNames
 {
+    public static Task<Dictionary<Guid, string>> LoadAsync(
+        MeepleAiDbContext context, IReadOnlyCollection<Guid> userIds, string fallback, CancellationToken cancellationToken) =>
+        LoadAsync(context, userIds, fallback, namedAsStrangers: new HashSet<Guid>(), cancellationToken);
+
+    /// <summary>
+    /// As the other overload, but the users in <paramref name="namedAsStrangers"/> are named by
+    /// <see cref="PlayerDisplayNames.ForPublic"/>: neither the address nor the part of it before the «@». For someone
+    /// the organizer put on the night alone, who is no known face to its guests (#5333).
+    /// </summary>
     public static async Task<Dictionary<Guid, string>> LoadAsync(
-        MeepleAiDbContext context, IReadOnlyCollection<Guid> userIds, string fallback, CancellationToken cancellationToken)
+        MeepleAiDbContext context,
+        IReadOnlyCollection<Guid> userIds,
+        string fallback,
+        IReadOnlySet<Guid> namedAsStrangers,
+        CancellationToken cancellationToken)
     {
         var users = await context.Users
             .AsNoTracking()
@@ -23,6 +36,8 @@ internal static class GameNightUserNames
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return users.ToDictionary(u => u.Id, u => PlayerDisplayNames.ForOthers(u.DisplayName, u.Email, fallback));
+        return users.ToDictionary(u => u.Id, u => namedAsStrangers.Contains(u.Id)
+            ? PlayerDisplayNames.ForPublic(u.DisplayName, u.Email, fallback)
+            : PlayerDisplayNames.ForOthers(u.DisplayName, u.Email, fallback));
     }
 }

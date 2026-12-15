@@ -46,7 +46,7 @@ public sealed class GetPublicLiveSessionByCodeQueryHandlerTests : IDisposable
     {
         var session = LiveGameSession.Create(
             Guid.NewGuid(), Guid.NewGuid(), "Catan", TimeProvider.System, gameId: Guid.NewGuid());
-        session.AddPlayer(SeedUser("alice.bianchi@example.test"), "Alice", PlayerColor.Red); // linked user
+        session.AddPlayer(SeedUser("alice.bianchi@example.test", "Alice"), "Alice", PlayerColor.Red); // linked user
         _repo.Setup(r => r.GetByCodeAsync(session.SessionCode, It.IsAny<CancellationToken>()))
              .ReturnsAsync(session);
 
@@ -70,15 +70,48 @@ public sealed class GetPublicLiveSessionByCodeQueryHandlerTests : IDisposable
     [InlineData("marta+games@example.test", "martagames")]                        // ... as an invitation stores it
     [InlineData("marta.rossi@example.test", "marta.rossi@example.test")]           // the address
     [InlineData("luca.bianchi@example.test", "Luca (luca.bianchi@example.test)")]  // a name holding the address
-    public async Task Handle_LinkedSeatNamedAfterTheAddress_ShowsTheNeutralName(string email, string seat)
+    public async Task Handle_LinkedSeatWhoseProfileIsNamedAfterTheAddress_ShowsTheNeutralName(
+        string email, string profileName)
     {
-        var session = SessionWith((SeedUser(email), seat));
+        var session = SessionWith((SeedUser(email, profileName), "Il Capitano"));
 
         var result = await Sut().Handle(
             new GetPublicLiveSessionByCodeQuery(session.SessionCode), CancellationToken.None);
 
         result!.Players.Should().ContainSingle()
             .Which.DisplayName.Should().Be("Giocatore", "#5323: an anonymous lobby shows neither the address nor its part before the @");
+    }
+
+    [Theory]
+    [Trait("Issue", "5338")]
+    [InlineData("paolo.neri")]    // the part of the account's address before the @
+    [InlineData("Il Capitano")]   // any name
+    [InlineData("Paolo")]         // the profile's own name
+    public async Task Handle_LinkedSeat_ShowsTheProfileName_WhateverTheSeatSays(string seat)
+    {
+        // #5338: the host links any account and names the seat as they like; judged against the account's address,
+        // the seat name made the lobby an oracle on the part before the @.
+        var session = SessionWith((SeedUser("paolo.neri@example.test", "Paolo"), seat));
+
+        var result = await Sut().Handle(
+            new GetPublicLiveSessionByCodeQuery(session.SessionCode), CancellationToken.None);
+
+        result!.Players.Should().ContainSingle().Which.DisplayName.Should().Be("Paolo");
+    }
+
+    [Fact]
+    [Trait("Issue", "5338")]
+    public async Task Handle_RemovedSeat_IsNotListed()
+    {
+        var session = SessionWith((null, "Anna"), (null, "Tolto"));
+        var removed = session.Players[1].Id;
+        session.RemovePlayer(removed, TimeProvider.System);
+
+        var result = await Sut().Handle(
+            new GetPublicLiveSessionByCodeQuery(session.SessionCode), CancellationToken.None);
+
+        result!.Players.Select(p => p.DisplayName).Should().Equal(
+            new[] { "Anna" }, "a seat taken away from the table has no place on a page anyone reads");
     }
 
     [Fact]
@@ -113,8 +146,8 @@ public sealed class GetPublicLiveSessionByCodeQueryHandlerTests : IDisposable
     public async Task Handle_KeepsEverySeat_AndOnlyTheUnfitNamesBecomeNeutral()
     {
         var session = SessionWith(
-            (SeedUser("anna.verdi@example.test"), "Anna"),
-            (SeedUser("paolo.neri@example.test"), "paolo.neri"),
+            (SeedUser("anna.verdi@example.test", "Anna"), "Anna"),
+            (SeedUser("paolo.neri@example.test", "paolo.neri"), "paolo.neri"),
             (null, "Ospite"));
 
         var result = await Sut().Handle(
@@ -142,15 +175,15 @@ public sealed class GetPublicLiveSessionByCodeQueryHandlerTests : IDisposable
         typeof(PublicLiveSessionDto).GetProperty("Visibility").Should().BeNull();
     }
 
-    /// <summary>A users row with <paramref name="email"/>; returns its id.</summary>
-    private Guid SeedUser(string email)
+    /// <summary>A users row with <paramref name="email"/> and <paramref name="displayName"/>; returns its id.</summary>
+    private Guid SeedUser(string email, string displayName)
     {
         var id = Guid.NewGuid();
         _db.Users.Add(new UserEntity
         {
             Id = id,
             Email = email,
-            DisplayName = "Nome del profilo",
+            DisplayName = displayName,
             Role = "user",
             CreatedAt = DateTime.UtcNow,
         });

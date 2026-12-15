@@ -117,7 +117,8 @@ internal sealed class BulkSendInvitationsCommandHandler
                 {
                     Api.Middleware.Exceptions.ConflictException => "A pending invitation or user already exists for this email",
                     ArgumentException ae => ae.Message,
-                    FluentValidation.ValidationException => "Invalid email or role",
+                    // #5333: the name is validated too (no «@»), and never repeated here: it may be an address.
+                    FluentValidation.ValidationException => "Invalid email, role or display name",
                     _ => "Failed to send invitation"
                 };
                 failed.Add(new BulkInviteFailure(email, userFacingError));

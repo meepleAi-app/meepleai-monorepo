@@ -7,6 +7,7 @@ using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Services.Pdf;
 using Api.SharedKernel.Domain.Covers;
+using Api.SharedKernel.Domain.Validation;
 using Api.SharedKernel.Infrastructure.Http;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -92,7 +93,11 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
             .ConfigureAwait(false);
 
         // Get history from audit logs
-        var history = await GetShareRequestHistoryAsync(query.ShareRequestId, cancellationToken)
+        // #5333: on the proposer's own view (OwnRequestsOnly) the admins and the other actors are strangers to the
+        // reader, so their names go through PlayerDisplayNames.ForPublic. The admin view stays as it is.
+        Guid? proposerReading = query.OwnRequestsOnly ? query.AdminId : null;
+
+        var history = await GetShareRequestHistoryAsync(query.ShareRequestId, proposerReading, cancellationToken)
             .ConfigureAwait(false);
 
         var coverChange = await MapCoverChangeAsync(request).ConfigureAwait(false);
@@ -104,6 +109,7 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
             contributorStats,
             history,
             query.AdminId,
+            proposerReading,
             coverChange);
 
         _logger.LogInformation(
@@ -143,6 +149,7 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
 
     private async Task<List<ShareRequestHistoryEntryDto>> GetShareRequestHistoryAsync(
         Guid shareRequestId,
+        Guid? proposerReading,
         CancellationToken cancellationToken)
     {
         var history = new List<ShareRequestHistoryEntryDto>();
@@ -176,7 +183,7 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
             string? actorName = null;
             if (log.UserId.HasValue && users.TryGetValue(log.UserId.Value, out var actor))
             {
-                actorName = actor.DisplayName ?? actor.Email;
+                actorName = NameOf(actor, proposerReading);
             }
 
             history.Add(new ShareRequestHistoryEntryDto(
@@ -209,6 +216,16 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
         return history;
     }
 
+    /// <summary>
+    /// The name of an actor of the request. For the admin view, as stored. For the proposer reading their own request
+    /// (<paramref name="proposerReading"/>), their own name as stored and anyone else's through
+    /// <see cref="PlayerDisplayNames.ForPublic"/> (#5333): never their address, nor the part of it before the «@».
+    /// </summary>
+    private static string NameOf(UserEntity user, Guid? proposerReading) =>
+        proposerReading is { } reader && user.Id != reader
+            ? PlayerDisplayNames.ForPublic(user.DisplayName, user.Email, PlayerDisplayNames.Player)
+            : user.DisplayName ?? user.Email;
+
     private static ShareRequestHistoryAction? MapAuditActionToHistoryAction(string action)
     {
         return action.ToLowerInvariant() switch
@@ -233,6 +250,7 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
         ContributorStatsData contributorStats,
         List<ShareRequestHistoryEntryDto> history,
         Guid currentAdminId,
+        Guid? proposerReading,
         CoverChangeDto? coverChange)
     {
         // #5074: a NewGameProposal has no shared game yet: the details are the proposed private game's.
@@ -269,7 +287,7 @@ internal sealed class GetShareRequestDetailsQueryHandler : IRequestHandler<GetSh
             IsLocked: request.Status == (int)ShareRequestStatus.InReview,
             IsLockedByCurrentAdmin: request.ReviewingAdminId == currentAdminId,
             LockedByAdminId: request.ReviewingAdminId,
-            LockedByAdminName: reviewingAdmin?.DisplayName ?? reviewingAdmin?.Email,
+            LockedByAdminName: reviewingAdmin is null ? null : NameOf(reviewingAdmin, proposerReading),
             LockExpiresAt: request.ReviewLockExpiresAt);
 
         return new ShareRequestDetailsDto(

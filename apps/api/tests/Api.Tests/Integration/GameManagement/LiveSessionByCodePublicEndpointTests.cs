@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
@@ -198,7 +199,135 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
         players.Select(p => p.Id).Should().OnlyHaveUniqueItems("each seat keeps its own id, so two «Giocatore» are told apart");
     }
 
+    /// <summary>
+    /// #5338: whoever seats a player links any account and names the seat as they like, through
+    /// <c>POST /live-sessions</c> with <c>initialPlayers</c> and <c>POST /live-sessions/{id}/players</c>. Judged against
+    /// the linked account's address, the seat name made the lobby an oracle on the part before the «@»: «Giocatore»
+    /// meant a right guess. A linked seat shows the account's profile name instead, so the outcome is the same whatever
+    /// the seat says.
+    /// </summary>
+    [Fact(DisplayName = "#5338: a linked seat shows the profile name, whatever name the host wrote on it")]
+    public async Task Anonymous_LinkedSeat_ShowsTheProfileName_WhateverTheSeatSays()
+    {
+        var domain = $"{Guid.NewGuid():N}"[..8] + ".example.test";
+        var probe = "m (" + new string('7', 46) + ")";
+        Guid martaId, paoloId;
+        string hostToken;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var hostId = await SeedUserAsync(db, $"anna.verdi@{domain}", "Anna");
+            martaId = await SeedUserAsync(db, $"marta.rossi@{domain}", "Marta");        // a name fit to show
+            paoloId = await SeedUserAsync(db, $"paolo.neri@{domain}", "paolo.neri");    // the part before the @
+            (_, hostToken) = await TestSessionHelper.CreateUserSessionAsync(db, hostId);
+        }
+
+        // The same two accounts, seated three times with the names a host can choose.
+        (string Marta, string Paolo)[] seatNames =
+        [
+            ("marta.rossi", "paolo.neri"),     // the part before the @ of each address
+            ("Il Capitano", "La Vedetta"),     // any name
+            (probe, "p (" + new string('7', 46) + ")"), // a probe for the start of it
+        ];
+        var client = _factory.CreateClient();
+        var lobbies = new List<string>();
+
+        // The first game seats its roster at creation, the «Chi gioca?» sheet's way.
+        var created = await client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Post, "/api/v1/live-sessions", hostToken,
+            new
+            {
+                gameName = "Catan",
+                initialPlayers = new object[]
+                {
+                    new { displayName = seatNames[0].Marta, userId = martaId },
+                    new { displayName = seatNames[0].Paolo, userId = paoloId },
+                },
+            }));
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
+        lobbies.Add(await LobbyOfAsync(await created.Content.ReadFromJsonAsync<Guid>()));
+
+        // The others seat them one at a time, the «Aggiungi giocatore» dialog's way.
+        foreach (var (marta, paolo) in seatNames.Skip(1))
+        {
+            var response = await client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+                HttpMethod.Post, "/api/v1/live-sessions", hostToken, new { gameName = "Catan" }));
+            response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+            var sessionId = await response.Content.ReadFromJsonAsync<Guid>();
+
+            foreach (var (name, userId, color) in new[] { (marta, martaId, PlayerColor.Red), (paolo, paoloId, PlayerColor.Blue) })
+            {
+                var added = await client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+                    HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/players", hostToken,
+                    new { displayName = name, color, userId }));
+                added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
+            }
+
+            lobbies.Add(await LobbyOfAsync(sessionId));
+        }
+
+        foreach (var body in lobbies)
+        {
+            using var json = System.Text.Json.JsonDocument.Parse(body);
+            json.RootElement.GetProperty("players").EnumerateArray()
+                .Select(p => p.GetProperty("displayName").GetString())
+                .Should().BeEquivalentTo(
+                    new[] { "Marta", "Giocatore" },
+                    "Marta's profile name is fit to show and Paolo's is the part before the @, whatever the seats say");
+            foreach (var (marta, paolo) in seatNames)
+            {
+                body.Should().NotContain(marta).And.NotContain(paolo, "the name the host wrote is not what a stranger reads");
+            }
+        }
+    }
+
+    [Fact(DisplayName = "#5338: a seat removed from the game is not in the lobby")]
+    public async Task Anonymous_RemovedSeat_IsNotInTheLobby()
+    {
+        Guid sessionId, removed, kept;
+        string code;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            var repo = scope.ServiceProvider.GetRequiredService<ILiveSessionRepository>();
+
+            var hostId = await SeedUserAsync(db);
+            sessionId = await mediator.Send(new CreateLiveSessionCommand(UserId: hostId, GameName: "Catan", GameId: null));
+            kept = await mediator.Send(new AddPlayerToLiveSessionCommand(sessionId, "Anna", PlayerColor.Red, hostId, null, null));
+            removed = await mediator.Send(new AddPlayerToLiveSessionCommand(sessionId, "Tolto", PlayerColor.Blue, null, null, null));
+            await mediator.Send(new RemovePlayerFromLiveSessionCommand(sessionId, removed));
+            code = (await repo.GetByIdAsync(sessionId))!.SessionCode;
+        }
+
+        var resp = await _factory.CreateClient().GetAsync($"/api/v1/live-sessions/code/{code}/public");
+        var body = await resp.Content.ReadAsStringAsync();
+
+        resp.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        json.RootElement.GetProperty("players").EnumerateArray()
+            .Select(p => p.GetProperty("id").GetGuid())
+            .Should().Equal(new[] { kept }, "a seat taken away from the table has no place on a page anyone reads");
+        body.Should().NotContain("Tolto");
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────────
+
+    /// <summary>The anonymous lobby of a live session, read by its code.</summary>
+    private async Task<string> LobbyOfAsync(Guid sessionId)
+    {
+        string code;
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            code = (await scope.ServiceProvider.GetRequiredService<ILiveSessionRepository>().GetByIdAsync(sessionId))!
+                .SessionCode;
+        }
+
+        var resp = await _factory.CreateClient().GetAsync($"/api/v1/live-sessions/code/{code}/public");
+        var body = await resp.Content.ReadAsStringAsync();
+        resp.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        return body;
+    }
 
     /// <summary>Seeds a user + a live session (game "Catan") with one linked player, returns the SessionCode.</summary>
     private async Task<string> CreateSessionWithCodeAsync()

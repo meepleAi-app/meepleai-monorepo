@@ -69,10 +69,10 @@ internal static class AdminUserSearchCrudEndpoints
         // can request up to 50 for richer suggestions.
         var clamped = Math.Clamp(limit ?? 10, 1, 50);
 
+        // #5333: the term is not logged. A search by a whole address would write that address into the logs.
         logger.LogInformation(
-            "User {UserId} searching for users with query: {Query}, limit: {Limit}",
+            "User {UserId} searching for users, limit: {Limit}",
             session!.Principal!.Subject.Id,
-            LogSanitizer.Sanitize(query),
             clamped);
 
         var searchQuery = new SearchUsersQuery(query, MaxResults: clamped);

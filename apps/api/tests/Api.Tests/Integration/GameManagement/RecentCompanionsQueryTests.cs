@@ -129,6 +129,33 @@ public sealed class RecentCompanionsQueryTests : IClassFixture<RecentCompanionsH
             "il nome che gli altri giocatori vedono non è mai l'indirizzo di un account, né qualcosa con la sua forma");
     }
 
+    [Theory(DisplayName = "Un compagno col nome del profilo uguale alla parte dell'indirizzo prima della «@»: l'etichetta del posto (#5338)")]
+    [Trait("Issue", "5338")]
+    [InlineData("{local}")]
+    [InlineData("{LOCAL}")]
+    [InlineData("{local} (2)")]
+    public async Task Companions_ProfileNameThatIsThePartBeforeTheAt_FallsBackToTheSeatLabel(string profileTemplate)
+    {
+        // #5338: i compagni li sceglie chi crea la partita, collegando qualunque account. Il nome del profilo di un
+        // account che chi legge ha fatto sedere non deve dirgli la parte del suo indirizzo prima della «@».
+        var (callerId, token) = await CreateCallerAsync();
+        var local = $"marta.rossi.{Guid.NewGuid():N}"[..30];
+        var friendId = await SeedUserAsync(
+            profileTemplate
+                .Replace("{local}", local, StringComparison.Ordinal)
+                .Replace("{LOCAL}", local.ToUpperInvariant(), StringComparison.Ordinal),
+            $"{local}@test.local");
+
+        await SeedLiveSessionAsync(callerId, DaysAgo(1),
+            new Seat(callerId, "Aaron", Role: PlayerRole.Host), new Seat(friendId, "Marta"));
+
+        var companions = await GetCompanionsOkAsync(token);
+
+        companions.Select(c => (c.UserId, c.DisplayName)).Should().Equal(
+            [((Guid?)friendId, "Marta")],
+            "la parte dell'indirizzo prima della «@» non arriva a chi ha collegato l'account");
+    }
+
     [Fact(DisplayName = "Le partite create da un altro non portano compagni, anche col chiamante seduto (#5315)")]
     public async Task Companions_LeaveOutGamesCreatedByOthers_EvenWithTheCallerSeated()
     {

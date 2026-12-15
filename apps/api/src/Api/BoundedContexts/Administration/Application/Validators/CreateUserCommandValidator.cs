@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Administration.Application.Commands;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using FluentValidation;
 
 namespace Api.BoundedContexts.Administration.Application.Validators;
@@ -31,7 +32,9 @@ internal sealed class CreateUserCommandValidator : AbstractValidator<CreateUserC
             .NotEmpty()
             .WithMessage("DisplayName is required")
             .MaximumLength(100)
-            .WithMessage("DisplayName must not exceed 100 characters");
+            .WithMessage("DisplayName must not exceed 100 characters")
+            .Must(DisplayNameWithoutAddress.Holds)
+            .WithMessage(DisplayNameWithoutAddress.Message);
 
         RuleFor(x => x.Role)
             .NotEmpty()

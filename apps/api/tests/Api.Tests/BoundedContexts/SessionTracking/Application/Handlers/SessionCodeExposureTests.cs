@@ -40,12 +40,8 @@ public class SessionCodeExposureTests
         var session = Session.Create(ownerId, Guid.NewGuid(), SessionType.GameSpecific);
         var repo = new Mock<ISessionRepository>();
         repo.Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>())).ReturnsAsync(session);
-        var scores = new Mock<IScoreEntryRepository>();
-        scores.Setup(r => r.GetBySessionIdAsync(session.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Enumerable.Empty<ScoreEntry>());
         var handler = new GenerateSessionShareLinkQueryHandler(
             repo.Object,
-            scores.Object,
             PublicBaseUrlTestSupport.LocalProvider(),
             NullLogger<GenerateSessionShareLinkQueryHandler>.Instance);
 

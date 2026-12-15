@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Api.BoundedContexts.Administration.Application.Commands;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
@@ -173,6 +174,13 @@ internal class BulkImportUsersCommandHandler : ICommandHandler<BulkImportUsersCo
         foreach (var record in userRecords)
         {
             lineNumber++;
+            // #5333: a name with an «@» shows an address to other users. The row is refused, and reported without the name.
+            if (!DisplayNameWithoutAddress.Holds(record.DisplayName))
+            {
+                errors.Add($"Line {lineNumber}: {DisplayNameWithoutAddress.Message}");
+                continue;
+            }
+
             try
             {
                 var email = new Email(record.Email);

@@ -5,6 +5,7 @@ using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries.Dashboard;
@@ -269,8 +270,14 @@ internal sealed class GetFriendsActivityQueryHandler
     }
 
     /// <summary>
-    /// Loads display info (DisplayName/Email/AvatarUrl) for the given user ids.
-    /// Email-local-part is used as fallback when DisplayName is null/blank.
+    /// Loads display info (DisplayName/AvatarUrl) for the given user ids.
+    /// <para>
+    /// #5333: a friend's name goes through <see cref="PlayerDisplayNames.ForOthers"/>: never their address, nor a name
+    /// that holds it, and the neutral name when there is no usable one. It used to be made up from the part of the
+    /// address before the «@» when the name was missing. The part before the «@» that a friend chose as their name
+    /// stays (#4780): among the players of a night it is a known face. Only a friend who acted is named: the organizer
+    /// of a night shared with the reader, or one who accepted it.
+    /// </para>
     /// </summary>
     private async Task<Dictionary<Guid, FriendDisplayInfo>> LoadFriendDisplayInfoAsync(
         HashSet<Guid> userIds,
@@ -297,25 +304,8 @@ internal sealed class GetFriendsActivityQueryHandler
         return users.ToDictionary(
             u => u.Id,
             u => new FriendDisplayInfo(
-                DisplayName: ResolveDisplayName(u.DisplayName, u.Email),
+                DisplayName: PlayerDisplayNames.ForOthers(u.DisplayName, u.Email, PlayerDisplayNames.Player),
                 AvatarUrl: u.AvatarUrl));
-    }
-
-    private static string ResolveDisplayName(string? displayName, string email)
-    {
-        if (!string.IsNullOrWhiteSpace(displayName))
-        {
-            return displayName;
-        }
-
-        if (string.IsNullOrWhiteSpace(email))
-        {
-            return "Unknown";
-        }
-
-        // Email-local-part fallback: "alice@example.com" → "alice"
-        var atIndex = email.IndexOf('@', StringComparison.Ordinal);
-        return atIndex > 0 ? email[..atIndex] : email;
     }
 
     // ── Projection records (private nested) ─────────────────────────────────

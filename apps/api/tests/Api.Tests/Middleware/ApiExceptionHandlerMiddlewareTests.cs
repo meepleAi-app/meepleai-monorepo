@@ -69,6 +69,35 @@ public class ApiExceptionHandlerMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_FluentValidationException_Returns422WithTheErrors_AndLogsWarningNotError()
+    {
+        // #5310: a validator's refusal is a client error. In FluentValidation 12 its exception no longer derives from
+        // ArgumentException, so the severity fell to the fallback: every 422 was logged as an unhandled error, and
+        // turning on the validators of the commands without a response would have multiplied them.
+        var refusal = new FluentValidation.ValidationException(new[]
+        {
+            new FluentValidation.Results.ValidationFailure("DisplayName", "Display name must not exceed 100 characters"),
+        });
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw refusal,
+            _loggerMock.Object,
+            _environmentMock.Object);
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(422);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        using var body = ParseErrorResponse(await reader.ReadToEndAsync(TestCancellationToken));
+        body.RootElement.GetProperty("error").GetString().Should().Be("validation_error");
+        body.RootElement.GetProperty("errors").GetProperty("DisplayName")[0].GetString()
+            .Should().Be("Display name must not exceed 100 characters");
+        VerifyLogLevel(LogLevel.Warning, Times.AtLeastOnce());
+        VerifyLogLevel(LogLevel.Error, Times.Never());
+    }
+
+    [Fact]
     public async Task InvokeAsync_UnhandledException_LogsError()
     {
         // #2953 (#6): a genuine 5xx (unmapped exception → 500) still logs Error.

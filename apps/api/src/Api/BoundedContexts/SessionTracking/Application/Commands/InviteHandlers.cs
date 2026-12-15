@@ -64,20 +64,17 @@ public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionB
 
         var owner = session.Participants.FirstOrDefault(p => p.IsOwner);
 
-        // #5323: the token is the only credential of this preview, so anyone holding it reads the owner's seat name.
-        // That snapshot was written through ForOthers, so it can still be the part of the address before the «@»
-        // that an accepted invitation stores as the name; a typed one can be the address. Judge it with ForPublic
-        // against the owner's address. Without the users row there is nothing to compare: the neutral name, to be safe.
-        var ownerUserId = owner?.UserId ?? session.UserId;
-        var ownerEmail = await _db.Users
-            .AsNoTracking()
-            .Where(u => u.Id == ownerUserId)
-            .Select(u => u.Email)
-            .FirstOrDefaultAsync(cancellationToken)
+        // #5323, #5338: the token is the only credential of this preview, so anyone holding it reads the owner's name.
+        // The owner's seat is named as on the other public pages: by the profile of the account it is linked to, not
+        // by the name on the seat. The owner's role passes to any seat (Session.AssignParticipantRole), and a seat is
+        // linked to any account by whoever writes it: judged against that account's address, the seat name made this
+        // preview an oracle on the part before the «@». A guest seat keeps its own name, judged by shape; a linked seat
+        // whose account is gone, and a session without an owner's seat, are the neutral name.
+        var accounts = await LinkedAccounts
+            .ReadAsync(_db, [owner?.UserId], cancellationToken)
             .ConfigureAwait(false);
-        var ownerDisplayName = ownerEmail is null
-            ? PlayerDisplayNames.Organizer
-            : PlayerDisplayNames.ForPublic(owner?.DisplayName, ownerEmail, PlayerDisplayNames.Organizer);
+        var ownerDisplayName = PlayerDisplayNames.ForPublicSeat(
+            owner?.DisplayName, owner?.UserId, accounts, PlayerDisplayNames.Organizer);
 
         _logger.LogInformation(
             "Retrieved session {SessionId} by invite token (canJoin: {CanJoin})",

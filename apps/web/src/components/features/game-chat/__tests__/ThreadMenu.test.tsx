@@ -14,6 +14,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { textColourClasses } from '@/test-utils/text-colour-classes';
+
 import { ThreadMenu, type ThreadMenuActions } from '../ThreadMenu';
 
 type Handlers = Pick<ThreadMenuActions, 'onNew' | 'onRename' | 'onDelete'>;
@@ -28,18 +30,6 @@ function renderMenu(state: Partial<ThreadMenuActions> | null = {}) {
     />
   );
   return { handlers, user: userEvent.setup() };
-}
-
-/** Le utility `text-*` che non sono un colore: dimensioni, allineamento, a capo. */
-const TEXT_NOT_COLOUR =
-  /^text-(?:xs|sm|base|lg|[2-9]?xl|\[\d[^\]]*\]|left|center|right|start|end|justify|ellipsis|clip|wrap|nowrap|balance|pretty)$/;
-
-/** Le classi di un elemento che danno un colore al testo, varianti comprese (`lg:text-…`, `dark:text-…`). */
-function textColourClasses(el: Element): string[] {
-  return [...el.classList].filter(c => {
-    const utility = c.split(':').pop() ?? c;
-    return utility.startsWith('text-') && !TEXT_NOT_COLOUR.test(utility);
-  });
 }
 
 async function openMenu(user: ReturnType<typeof userEvent.setup>) {

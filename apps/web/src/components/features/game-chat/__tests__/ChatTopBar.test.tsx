@@ -12,6 +12,7 @@ import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GamePageModel } from '@/components/features/game-page/game-page-model';
+import { opacityClasses, textColourClasses } from '@/test-utils/text-colour-classes';
 
 import { ChatTopBar } from '../ChatTopBar';
 
@@ -43,23 +44,6 @@ function renderBar(game: Partial<TopBarGame> = {}) {
       menu={<button type="button">Menu di prova</button>}
     />
   );
-}
-
-/** Le utility `text-*` che non sono un colore: dimensioni, allineamento, a capo. */
-const TEXT_NOT_COLOUR =
-  /^text-(?:xs|sm|base|lg|[2-9]?xl|\[\d[^\]]*\]|left|center|right|start|end|justify|ellipsis|clip|wrap|nowrap|balance|pretty)$/;
-
-/** Le classi di un elemento che danno un colore al testo, varianti comprese (`lg:text-…`, `dark:text-…`). */
-function textColourClasses(el: Element): string[] {
-  return [...el.classList].filter(c => {
-    const utility = c.split(':').pop() ?? c;
-    return utility.startsWith('text-') && !TEXT_NOT_COLOUR.test(utility);
-  });
-}
-
-/** Le classi di un elemento che toglierebbero opacità al testo o a ciò che contiene. */
-function opacityClasses(el: Element): string[] {
-  return [...el.classList].filter(c => (c.split(':').pop() ?? c).startsWith('opacity-'));
 }
 
 describe('ChatTopBar', () => {

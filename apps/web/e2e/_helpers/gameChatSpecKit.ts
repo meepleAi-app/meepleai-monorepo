@@ -8,7 +8,8 @@
  *
  * Lo spec che usa `chatBackendTest` deve ancora dire `test.use({ serviceWorkers: 'block' })`: è un'opzione del contesto,
  * e non si può fissare da un fixture. Senza, il service worker della PWA scavalca le rotte e le sue richieste sfuggono al
- * controllo «nessuna richiesta senza risposta».
+ * controllo «nessuna richiesta senza risposta»: per questo il controllo finale (`assertEveryRequestServed`) fallisce
+ * se trova un service worker attivo.
  */
 
 import { test as base, expect, type Page } from '@playwright/test';
@@ -43,11 +44,19 @@ export const chatBackendTest = base.extend<{
       return backend;
     });
     for (const backend of created) {
-      expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
+      await expectSettled(backend);
       backend.assertEveryRequestServed();
     }
   },
 });
+
+/**
+ * Aspetta che la pagina smetta di chiedere al finto. Va prima di un'asserzione su una richiesta che non deve partire,
+ * per esempio «aprire la chat non crea thread»: letta subito, una `POST` ancora in volo la lascerebbe verde.
+ */
+export async function expectSettled(backend: FakeGameChatBackend): Promise<void> {
+  expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
+}
 
 /** Il campo della domanda. */
 export function questionField(page: Page) {

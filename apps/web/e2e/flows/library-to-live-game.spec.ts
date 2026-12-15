@@ -16,7 +16,7 @@
  * Le asserzioni leggono il corpo della `POST` che crea la partita, non solo lo schermo; la pagina live si regge sulla
  * partita che quella `POST` ha descritto.
  *
- * Le trappole di uno spec con un finto backend (vedi `chat-answer-intent.spec.ts`, #5000):
+ * Le trappole di uno spec con un finto backend (vedi `_helpers/fakeGameChatBackend.ts`, #5000):
  * - le rotte non guardano l'host (`**\/api/v1/**`): quasi tutte le chiamate sono relative (nel browser `getApiBase()` è
  *   `''`), ma i client dei librigame usano `NEXT_PUBLIC_API_BASE || 'http://localhost:8080'` (`gamebooks-list.ts`,
  *   `gamebook.ts`), e su questa macchina la 8080 è l'API vera di Docker: una rotta ristretta all'origine della pagina

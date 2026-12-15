@@ -24,6 +24,7 @@ import { expect, type Page } from '@playwright/test';
 
 import {
   captureScreens,
+  CONTINUATION_TOKEN,
   FAKE_ANSWER,
   FAKE_CATALOG_GAME,
   FAKE_CUT_ANSWER,
@@ -36,6 +37,7 @@ import {
   ask,
   askAndWait,
   chatBackendTest as test,
+  expectSettled,
   followUps,
   openThreadMenu,
   OTHER_QUESTION,
@@ -105,6 +107,7 @@ test.describe('dalla libreria alla domanda, sul telefono (#5367)', () => {
     const starting = page.getByRole('group', { name: 'Prova a chiedere' }).getByRole('button');
     await expect(starting.first()).toContainText(CATALOG.title);
     expect(await starting.count()).toBeLessThanOrEqual(5);
+    await expectSettled(backend);
     expect(backend.requests('POST', THREADS_PATH)).toEqual([]);
 
     await askAndWait(page, QUESTION);
@@ -207,6 +210,7 @@ test.describe('dalla libreria alla domanda, sul telefono (#5367)', () => {
     await expect(page.getByRole('article', { name: 'Domanda' })).toHaveText([QUESTION]);
     await expect(page.getByRole('article', { name: 'Risposta' })).toContainText(FAKE_ANSWER);
     // Riaprire non crea thread.
+    await expectSettled(backend);
     expect(backend.requests('POST', THREADS_PATH)).toHaveLength(1);
   });
 
@@ -298,6 +302,7 @@ test.describe('dalla libreria alla domanda, sul telefono (#5367)', () => {
     );
     // Il campo non c'è finché le regole non sono pronte, e nessuna domanda parte.
     await expect(questionField(page)).toHaveCount(0);
+    await expectSettled(backend);
     expect(backend.requests('POST', STREAM_PATH)).toEqual([]);
     expect(backend.requests('POST', THREADS_PATH)).toEqual([]);
   });
@@ -399,7 +404,7 @@ test.describe('i rifiuti della chat, con le schermate della PR (#5367, D-16)', (
     await expect(answer).toContainText(FAKE_CUT_ANSWER.trim());
     await expect(page.getByRole('button', { name: 'Continua la risposta' })).toHaveCount(0);
     expect(streamBodies(backend).at(-1)).toEqual(
-      expect.objectContaining({ chatId: fakeThreadId(0), continuationToken: expect.any(String) })
+      expect.objectContaining({ chatId: fakeThreadId(0), continuationToken: CONTINUATION_TOKEN })
     );
 
     await captureScreens(page, testInfo, 'continuation-invalid');

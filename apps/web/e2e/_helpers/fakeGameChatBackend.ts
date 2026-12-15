@@ -28,7 +28,7 @@
  * - le rotte sono del contesto (`context.route`): valgono anche per le pagine aperte dopo, e una `page.route` dello spec
  *   passa prima di loro;
  * - il service worker della PWA scavalca le rotte: chi usa il finto blocca il service worker
- *   (`test.use({ serviceWorkers: 'block' })`);
+ *   (`test.use({ serviceWorkers: 'block' })`), e `assertEveryRequestServed` fallisce se ne trova uno attivo;
  * - gli id sono UUID v4 validi (`…-4111-8111-…`): Zod scarta gli altri in silenzio;
  * - il cookie di sessione vale solo con `PLAYWRIGHT_AUTH_BYPASS=true`, che il `webServer` di `playwright.config.ts`
  *   imposta; un `next dev` avviato a mano lo vuole esplicito.
@@ -111,8 +111,11 @@ function fakeMessageId(index: number): string {
   return `d15a0000-0000-4111-8111-2${String(index + 1).padStart(11, '0')}`;
 }
 
-/** Il gettone di «Continua» che lo scenario `continuation-invalid` dà con la prima risposta. */
-const CONTINUATION_TOKEN = 'd15-continuation-token';
+/**
+ * Il gettone di «Continua» che lo scenario `continuation-invalid` dà con la prima risposta. Lo spec asserisce che la
+ * chat rimanda proprio questo, non un gettone qualunque.
+ */
+export const CONTINUATION_TOKEN = 'd15-continuation-token';
 
 /** Quiete così lunga: la pagina ha smesso di chiedere (`networkidle` di Playwright aspetta 500 ms). */
 const QUIET_MS = 1_000;
@@ -226,8 +229,16 @@ export class FakeGameChatBackend {
     return false;
   }
 
-  /** Ogni richiesta a `/api/v1/` ha avuto una rotta del finto. */
+  /**
+   * Ogni richiesta a `/api/v1/` ha avuto una rotta del finto. Prima, che nessun service worker sia attivo: le richieste
+   * di un service worker non passano dalle rotte del contesto, quindi con uno attivo la lista vuota non proverebbe niente.
+   * Lo spec lo blocca con `test.use({ serviceWorkers: 'block' })`, e senza quella riga fallisce qui.
+   */
   assertEveryRequestServed(): void {
+    expect(
+      this.page.context().serviceWorkers(),
+      "no service worker dodges the fake backend: the spec sets serviceWorkers: 'block'"
+    ).toEqual([]);
     expect(this.unserved, 'every request to /api/v1/ has a route in the fake backend').toEqual([]);
   }
 
@@ -542,17 +553,22 @@ export class FakeGameChatBackend {
     return answerId;
   }
 
-  /** `ChatThreadDto`: per un gioco privato `gameId` e `privateGameId` coincidono. */
+  /**
+   * `ChatThreadDto` (`ChatThreadDto.cs`): per un gioco privato `gameId` e `privateGameId` coincidono. Come il server,
+   * `lastMessageAt` non è mai null (per un thread vuoto è la creazione), `status` è `ThreadStatus.Value` (`active`), e
+   * una domanda ha `references` vuoto.
+   */
   private threadDto(thread: FakeThread) {
     return {
       id: thread.id,
+      userId: USER_ID,
       gameId: this.game.id,
       privateGameId: this.privateGame ? this.game.id : null,
       agentId: null,
-      agentType: thread.agentType,
       title: null,
+      status: 'active',
       createdAt: thread.createdAt,
-      lastMessageAt: thread.messages.at(-1)?.timestamp ?? null,
+      lastMessageAt: lastActivity(thread),
       messageCount: thread.messages.length,
       messages: thread.messages.map(message => ({
         id: message.id,
@@ -560,8 +576,9 @@ export class FakeGameChatBackend {
         content: message.content,
         timestamp: message.timestamp,
         isDeleted: false,
-        references: message.references ?? null,
+        references: message.references ?? [],
       })),
+      agentType: thread.agentType,
     };
   }
 

@@ -93,7 +93,8 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
     /// one chunk), whatever its processing state — a queued or failed reindex leaves the old index. <c>NoText</c> (#5363):
     /// none of those, the PDF is <c>Ready</c>, and its index is not being written
     /// (<see cref="IPdfDocumentRepository.FindIdsWithIndexBeingWrittenAsync"/>) — it was never built (the demo seed, a
-    /// share-request copy waiting for its job), it is empty, it was left <c>pending</c> (#4725) or it is <c>failed</c>.
+    /// share-request copy made before #5279), it is empty, it was left <c>pending</c> (#4725) or it is <c>failed</c>. A
+    /// share-request copy made since #5279 is <c>Pending</c> with its processing job queued: it is <c>NotYet</c>.
     /// Nothing reprocesses those by itself: only a reindex or a new upload gives them an index. <c>NotYet</c>: the rest —
     /// processing, failed, or <c>Ready</c> with an index being written. A failed PDF waits for a retry.
     /// </para>

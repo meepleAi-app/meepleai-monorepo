@@ -3,18 +3,21 @@
  *
  * Una scansione axe WCAG 2.1 AA per ogni stato che la tappa ha disegnato (mockup approvato
  * `admin-mockups/design_files/page-game-chat.html`), contro il finto backend del percorso sul telefono
- * (`FakeGameChatBackend`, `_helpers/fakeGameChatBackend.ts`):
- *   - la chat con una risposta e i suoi riferimenti, in chiaro e in scuro;
- *   - la pagina del manuale aperta accanto alla risposta (riquadro non modale, da 1024 px), in chiaro e in scuro;
- *   - «Le tue conversazioni» con due conversazioni, in chiaro e in scuro;
- *   - la conversazione nuova con le domande suggerite;
- *   - le regole non pronte: in preparazione e da caricare;
- *   - la quota esaurita;
- *   - «Le tue conversazioni» vuota;
- *   - le finestre «Rinomina la conversazione» e «Cancellare «…»?», aperte dal menu della testata;
- *   - a 390×844, la resa del telefono, che il progetto desktop-chrome altrimenti non vede: la pagina del manuale a tutto
- *     schermo (un `Dialog` sotto i 1024 px, C14) e i fogli di rinomina e cancellazione, che salgono dal basso (C2), in
- *     chiaro e in scuro.
+ * (`FakeGameChatBackend`, `_helpers/fakeGameChatBackend.ts`), ognuno in chiaro e in scuro:
+ *   - a 1280×860, la misura del disegno da desktop:
+ *     - la chat con una risposta e i suoi riferimenti;
+ *     - la pagina del manuale aperta accanto alla risposta (riquadro non modale, da 1024 px);
+ *     - «Le tue conversazioni» con due conversazioni;
+ *     - la conversazione nuova con le domande suggerite;
+ *     - le regole non pronte: in preparazione e da caricare;
+ *     - la quota esaurita;
+ *     - «Le tue conversazioni» vuota;
+ *     - le finestre «Rinomina la conversazione» e «Cancellare «…»?», aperte dal menu della testata;
+ *   - a 390×844, la resa del telefono: la pagina del manuale a tutto schermo (un `Dialog` sotto i 1024 px, C14) e i
+ *     fogli di rinomina e cancellazione, che salgono dal basso (C2).
+ *
+ * Ogni prova fissa la sua misura prima di navigare, come gli altri spec axe (`game-night-create.spec.ts`,
+ * `session-live.spec.ts`): così non dipende dal progetto che la esegue, e regge anche sui progetti telefono.
  *
  * Un fallimento axe è una regressione vera del componente: si corregge lì, non qui. Nessuna esclusione, nessun test
  * saltato per farlo passare.
@@ -45,6 +48,9 @@ import {
 } from '../_helpers/gameChatSpecKit';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+/** La misura del disegno da desktop: da 1024 px la pagina del manuale sta accanto alla risposta. */
+const DESKTOP = { width: 1280, height: 860 } as const;
 
 /** La misura del telefono (progetto `mobile-chrome`, e il disegno della tappa). */
 const PHONE = { width: 390, height: 844 } as const;
@@ -137,11 +143,14 @@ async function expectConversationDialogsClean(page: Page, theme: Theme): Promise
 }
 
 test.describe('La chat del gioco — accessibility @a11y', () => {
+  // A 1280×860, la misura del disegno da desktop. Si fissa prima di navigare, come quella del telefono qui sotto: senza,
+  // la prova prenderebbe la misura del progetto, e su un progetto telefono la pagina del manuale non starebbe accanto.
   for (const theme of THEMES) {
     test(`chat con risposta e riferimenti, ${theme}: nessuna violazione AA`, async ({
       page,
       chatBackend,
     }) => {
+      await page.setViewportSize(DESKTOP);
       await chatBackend();
       await useTheme(page, theme);
       await page.goto(`/library/${CATALOG.id}/agent`);
@@ -155,6 +164,7 @@ test.describe('La chat del gioco — accessibility @a11y', () => {
       page,
       chatBackend,
     }) => {
+      await page.setViewportSize(DESKTOP);
       await chatBackend();
       await useTheme(page, theme);
       await page.goto(`/library/${CATALOG.id}/agent`);
@@ -171,6 +181,7 @@ test.describe('La chat del gioco — accessibility @a11y', () => {
     });
 
     test(`«Le tue conversazioni» piena, ${theme}`, async ({ page, chatBackend }) => {
+      await page.setViewportSize(DESKTOP);
       await chatBackend();
       await useTheme(page, theme);
       await page.goto(`/library/${CATALOG.id}/agent`);
@@ -189,82 +200,92 @@ test.describe('La chat del gioco — accessibility @a11y', () => {
 
       await expectNoViolations(page, theme, '«Le tue conversazioni» piena');
     });
+
+    test(`conversazione nuova con le domande suggerite, ${theme}`, async ({
+      page,
+      chatBackend,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await chatBackend();
+      await useTheme(page, theme);
+      await page.goto(`/library/${CATALOG.id}/agent`);
+      await expect(
+        page.getByRole('heading', { name: `Cosa vuoi sapere su ${CATALOG.title}?` })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('group', { name: 'Prova a chiedere' }).getByRole('button').first()
+      ).toBeVisible();
+
+      await expectNoViolations(page, theme, 'conversazione nuova');
+    });
+
+    test(`regole non pronte (in lavorazione e da caricare), ${theme}`, async ({
+      page,
+      chatBackend,
+    }) => {
+      await page.setViewportSize(DESKTOP);
+      await useTheme(page, theme);
+
+      // In lavorazione: il PDF c'è e si sta leggendo. Lo stato si rilegge da solo, finché non è pronto.
+      await chatBackend({ rules: 'processing' });
+      await page.goto(`/library/${CATALOG.id}/agent`);
+      await expect(
+        page.getByRole('heading', { name: 'Le regole sono in preparazione' })
+      ).toBeVisible();
+      await expect(questionField(page)).toHaveCount(0);
+      await expectNoViolations(page, theme, 'regole in preparazione');
+
+      // Da caricare: nessun PDF. Il finto più recente risponde per primo, e il precedente non riceve più niente.
+      await chatBackend({ rules: 'missing' });
+      await page.goto(`/library/${CATALOG.id}/agent`);
+      await expect(
+        page.getByRole('heading', { name: 'Per fare domande servono le regole' })
+      ).toBeVisible();
+      await expect(questionField(page)).toHaveCount(0);
+      await expectNoViolations(page, theme, 'regole da caricare');
+    });
+
+    test(`quota esaurita, ${theme}`, async ({ page, chatBackend }) => {
+      await page.setViewportSize(DESKTOP);
+      await chatBackend({ stream: 'quota' });
+      await useTheme(page, theme);
+      await page.goto(`/library/${CATALOG.id}/agent`);
+      await ask(page, QUESTION);
+      await expect(page.getByTestId('tier-limit-exceeded')).toContainText(
+        'Per oggi le domande sono finite'
+      );
+      await expect(questionField(page)).toBeDisabled();
+
+      await expectNoViolations(page, theme, 'quota esaurita');
+    });
+
+    test(`«Le tue conversazioni» vuota, ${theme}`, async ({ page, chatBackend }) => {
+      await page.setViewportSize(DESKTOP);
+      await chatBackend();
+      await useTheme(page, theme);
+      await page.goto('/chat');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Le tue conversazioni' })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Nessuna conversazione, per ora' })
+      ).toBeVisible();
+
+      await expectNoViolations(page, theme, '«Le tue conversazioni» vuota');
+    });
+
+    test(`finestre di rinomina e cancellazione aperte, ${theme}`, async ({ page, chatBackend }) => {
+      await page.setViewportSize(DESKTOP);
+      await chatBackend();
+      await useTheme(page, theme);
+      await page.goto(`/library/${CATALOG.id}/agent`);
+
+      await expectConversationDialogsClean(page, theme);
+    });
   }
 
-  test('conversazione nuova con le domande suggerite', async ({ page, chatBackend }) => {
-    await chatBackend();
-    await useTheme(page, 'light');
-    await page.goto(`/library/${CATALOG.id}/agent`);
-    await expect(
-      page.getByRole('heading', { name: `Cosa vuoi sapere su ${CATALOG.title}?` })
-    ).toBeVisible();
-    await expect(
-      page.getByRole('group', { name: 'Prova a chiedere' }).getByRole('button').first()
-    ).toBeVisible();
-
-    await expectNoViolations(page, 'light', 'conversazione nuova');
-  });
-
-  test('regole non pronte (in lavorazione e da caricare)', async ({ page, chatBackend }) => {
-    await useTheme(page, 'light');
-
-    // In lavorazione: il PDF c'è e si sta leggendo. Lo stato si rilegge da solo, finché non è pronto.
-    await chatBackend({ rules: 'processing' });
-    await page.goto(`/library/${CATALOG.id}/agent`);
-    await expect(
-      page.getByRole('heading', { name: 'Le regole sono in preparazione' })
-    ).toBeVisible();
-    await expect(questionField(page)).toHaveCount(0);
-    await expectNoViolations(page, 'light', 'regole in preparazione');
-
-    // Da caricare: nessun PDF. Il finto più recente risponde per primo, e il precedente non riceve più niente.
-    await chatBackend({ rules: 'missing' });
-    await page.goto(`/library/${CATALOG.id}/agent`);
-    await expect(
-      page.getByRole('heading', { name: 'Per fare domande servono le regole' })
-    ).toBeVisible();
-    await expect(questionField(page)).toHaveCount(0);
-    await expectNoViolations(page, 'light', 'regole da caricare');
-  });
-
-  test('quota esaurita', async ({ page, chatBackend }) => {
-    await chatBackend({ stream: 'quota' });
-    await useTheme(page, 'light');
-    await page.goto(`/library/${CATALOG.id}/agent`);
-    await ask(page, QUESTION);
-    await expect(page.getByTestId('tier-limit-exceeded')).toContainText(
-      'Per oggi le domande sono finite'
-    );
-    await expect(questionField(page)).toBeDisabled();
-
-    await expectNoViolations(page, 'light', 'quota esaurita');
-  });
-
-  test('«Le tue conversazioni» vuota', async ({ page, chatBackend }) => {
-    await chatBackend();
-    await useTheme(page, 'light');
-    await page.goto('/chat');
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Le tue conversazioni' })
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Nessuna conversazione, per ora' })
-    ).toBeVisible();
-
-    await expectNoViolations(page, 'light', '«Le tue conversazioni» vuota');
-  });
-
-  test('finestre di rinomina e cancellazione aperte', async ({ page, chatBackend }) => {
-    await chatBackend();
-    await useTheme(page, 'light');
-    await page.goto(`/library/${CATALOG.id}/agent`);
-
-    await expectConversationDialogsClean(page, 'light');
-  });
-
-  // A 390×844, la resa del telefono, che il progetto desktop-chrome (1920×1080) altrimenti non vede. La misura si fissa
-  // prima di navigare: la pagina nasce già in quella misura, e il visore del manuale non si rimonta passando da un
-  // contenitore all'altro.
+  // A 390×844, la resa del telefono, che un progetto desktop altrimenti non vede. La misura si fissa prima di navigare:
+  // la pagina nasce già in quella misura, e il visore del manuale non si rimonta passando da un contenitore all'altro.
   for (const theme of THEMES) {
     test(`telefono: pagina del manuale a tutto schermo, ${theme}`, async ({
       page,

@@ -153,10 +153,10 @@ test.describe('Bounded Context Access', () => {
     // Navigate to chat/threads page
     await page.goto('/chat');
 
-    // Verify chat interface loaded
-    await expect(page.locator('h1:has-text("Chat"), [data-testid="chat-interface"]')).toBeVisible({
-      timeout: 10000,
-    });
+    // /chat is «Le tue conversazioni» (#5367)
+    await expect(page.getByRole('heading', { level: 1, name: 'Le tue conversazioni' })).toBeVisible(
+      { timeout: 10000 }
+    );
 
     // Check for existing chat threads via API
     const threadsResponse = await request.get('/api/v1/chat-threads');

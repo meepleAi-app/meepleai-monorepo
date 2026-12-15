@@ -73,9 +73,28 @@ function settledSinceMount(query: { isFetchedAfterMount: boolean; isFetching: bo
   return query.isFetchedAfterMount && !query.isFetching;
 }
 
-/** Un 404 o un 403: la risposta dice che quel thread non è da leggere, e un nuovo tentativo non la cambia. */
-function isMissingError(error: unknown): boolean {
+/**
+ * Un 404 o un 403: la risposta dice che quel thread non è da leggere (non c'è più, o è di un altro utente), e un nuovo
+ * tentativo non la cambia.
+ */
+export function isMissingThreadError(error: unknown): boolean {
   return isNotFoundError(error) || error instanceof ForbiddenError;
+}
+
+/**
+ * Legge un thread per id. La usano la chat e il rimando di `/chat/[threadId]`, sulla stessa chiave
+ * (`chatThreadKeys.detail`): arrivata nella chat, la conversazione c'è già.
+ */
+export async function readChatThread(threadId: string): Promise<ChatThreadDto> {
+  const thread = await api.chat.getThreadById(threadId);
+  // The client answers null only on a 401: that is not a new conversation, and «loading» would never end.
+  if (!thread) throw new Error('Chat thread unavailable (401)');
+  return thread;
+}
+
+/** A 404 or a 403 is an answer and is not asked again; a fault (a 500) is asked once more. */
+export function retryChatThreadRead(failureCount: number, error: unknown): boolean {
+  return !isMissingThreadError(error) && failureCount < 1;
 }
 
 /**
@@ -99,17 +118,11 @@ export function useGameChatThread(
 
   const byId = useQuery<ChatThreadDto, Error>({
     queryKey: chatThreadKeys.detail(threadId ?? ''),
-    queryFn: async () => {
-      const thread = await api.chat.getThreadById(threadId ?? '');
-      // The client answers null only on a 401: that is not a new conversation, and «loading» would never end.
-      if (!thread) throw new Error('Chat thread unavailable (401)');
-      return thread;
-    },
+    queryFn: () => readChatThread(threadId ?? ''),
     enabled: threadId !== null,
     staleTime: 0,
     refetchOnMount: true,
-    // A 404 or a 403 is an answer and is not asked again; a fault (a 500) is asked once more.
-    retry: (failureCount, error) => !isMissingError(error) && failureCount < 1,
+    retry: retryChatThreadRead,
   });
 
   const { refetch: refetchLatest } = latest;
@@ -147,7 +160,7 @@ export function useGameChatThread(
 
   // The 404 and the 403 first: after a read that succeeded, they say the thread is gone, and it is not shown any more.
   const otherGame = byId.data !== undefined && byId.data.gameId !== gameId;
-  if (isMissingError(byId.error) || otherGame) {
+  if (isMissingThreadError(byId.error) || otherGame) {
     return {
       thread: null,
       isLoading: false,

@@ -698,6 +698,151 @@ describe('ChatTranscript', () => {
     expect(screen.queryByText('La risposta resta tagliata')).not.toBeInTheDocument();
   });
 
+  // Revisione finale, I1: un «Continua» chiuso prima del Complete ha speso il gettone, e «Continua» non torna. La
+  // risposta salvata resta com'è, coi suoi riferimenti e la sua valutazione; «Riprova» rifà la domanda che la precede.
+  describe('un «Continua» che non finisce: la risposta salvata com’è, e «Riprova» rifà la domanda', () => {
+    const arrived = ' Il primo giocatore è';
+
+    function closedContinuation(overrides: Partial<ChatTurn>): ChatTurn {
+      return { ...continuationTurn('m4', CUT), ...overrides };
+    }
+
+    /** La risposta salvata m4 com'è nel thread: il testo, i riferimenti, la valutazione; niente «Continua». */
+    function expectSavedCutAnswer(last: HTMLElement): void {
+      expect(answers()).toHaveLength(2);
+      expect(last).toHaveTextContent(CUT);
+      expect(
+        within(last).getByRole('button', { name: 'Regolamento (IT) · p. 4' })
+      ).toBeInTheDocument();
+      expect(within(last).getByRole('button', { name: 'Risposta utile' })).toBeInTheDocument();
+      expect(within(last).getByRole('button', { name: 'Risposta non utile' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Continua la risposta' })
+      ).not.toBeInTheDocument();
+    }
+
+    it('interrotto: «Risposta incompleta», il testo arrivato non resta, il voto sì; «Riprova» rifà la domanda', async () => {
+      const user = userEvent.setup();
+      const retry = vi.fn();
+      const { rerender } = render(
+        transcript({ thread: WITH_CUT_ANSWER, stream: stream({ retry }) })
+      );
+      await user.click(within(lastAnswer()).getByRole('button', { name: 'Risposta utile' }));
+      await within(lastAnswer()).findByText('Grazie!');
+
+      rerender(
+        transcript({
+          thread: WITH_CUT_ANSWER,
+          stream: stream({
+            retry,
+            turn: closedContinuation({
+              phase: 'interrupted',
+              answer: `${CUT}${arrived}`,
+              errorCode: 'AI_STREAM_INTERRUPTED',
+              errorMessage: qaStreamKnownErrorMessage('AI_STREAM_INTERRUPTED') ?? null,
+            }),
+          }),
+        })
+      );
+
+      const last = lastAnswer();
+      expectSavedCutAnswer(last);
+      // Il server non ha salvato il pezzo arrivato: a schermo c'è la risposta com'è salvata, come dopo «Ferma».
+      expect(last).not.toHaveTextContent(arrived.trim());
+      expect(within(last).getByRole('button', { name: 'Risposta utile' })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(within(last).getByText('Risposta incompleta')).toBeInTheDocument();
+      expect(
+        within(last).getByText(
+          'La risposta si è interrotta prima della fine, quindi non è completa. Riprova a chiedere.'
+        )
+      ).toBeInTheDocument();
+
+      await user.click(within(last).getByRole('button', { name: 'Riprova' }));
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('senza passi nel manuale: «La risposta resta tagliata» e «Riprova», senza «Prova a chiedere»', async () => {
+      const user = userEvent.setup();
+      const retry = vi.fn();
+      render(
+        transcript({
+          thread: WITH_CUT_ANSWER,
+          stream: stream({
+            retry,
+            turn: closedContinuation({ phase: 'no-results', errorCode: 'NO_RESULTS' }),
+          }),
+        })
+      );
+
+      const last = lastAnswer();
+      expectSavedCutAnswer(last);
+      expect(within(last).getByText('La risposta resta tagliata')).toBeInTheDocument();
+      expect(
+        within(last).getByText(
+          'Questa risposta non si può più continuare. Fai di nuovo la domanda per avere la risposta completa.'
+        )
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Non l'ho trovato nel manuale/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Prova a chiedere' })).not.toBeInTheDocument();
+
+      await user.click(within(last).getByRole('button', { name: 'Riprova' }));
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('fermato dalla quota: l’avviso della quota, «Riprova» spento finché la quota non riparte', async () => {
+      const user = userEvent.setup();
+      const retry = vi.fn();
+      const quota = closedContinuation({
+        phase: 'quota',
+        errorCode: 'TIER_LIMIT_EXCEEDED',
+        tierLimit: {
+          current: 20,
+          max: 20,
+          upgradeUrl: '/pricing',
+          resetsAt: '2026-12-15T00:00:00Z',
+        },
+      });
+      const { rerender } = render(
+        transcript({
+          thread: WITH_CUT_ANSWER,
+          stream: stream({ retry, turn: quota, quotaUntil: new Date('2026-12-15T00:00:00Z') }),
+        })
+      );
+
+      const last = lastAnswer();
+      expectSavedCutAnswer(last);
+      expect(within(last).getByText(TIER_LIMIT_TITLE)).toBeInTheDocument();
+      expect(within(last).queryByRole('link')).not.toBeInTheDocument();
+      expect(within(last).getByRole('button', { name: 'Riprova' })).toBeDisabled();
+
+      rerender(transcript({ thread: WITH_CUT_ANSWER, stream: stream({ retry, turn: quota }) }));
+      await user.click(within(lastAnswer()).getByRole('button', { name: 'Riprova' }));
+      expect(retry).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('una domanda troppo corta: la frase, senza «Riprova», che rimanderebbe la stessa domanda', () => {
+    render(
+      transcript({
+        stream: stream({
+          turn: turn({
+            question: 'ok',
+            phase: 'failed',
+            errorCode: 'INVALID_QUERY',
+            errorMessage: qaStreamKnownErrorMessage('INVALID_QUERY') ?? null,
+          }),
+        }),
+      })
+    );
+
+    expect(lastQuestion()).toHaveTextContent('ok');
+    expect(screen.getByText('Scrivi una domanda di almeno tre caratteri.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Riprova' })).not.toBeInTheDocument();
+  });
+
   it('un turno che il thread riletto contiene già non si vede due volte', () => {
     const answer = 'Sì, nel tuo turno.';
     const reloaded = thread(

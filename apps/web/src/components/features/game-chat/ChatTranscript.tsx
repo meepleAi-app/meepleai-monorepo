@@ -11,11 +11,15 @@
  * Cosa si vede del turno, per fase:
  * - in corso: la bolla dice «Cerco nel manuale…», poi scrive; riferimenti e valutazione vengono col Complete (D3);
  * - interrotto: il testo arrivato e «Risposta incompleta», con «Riprova»;
- * - fallito senza testo: la frase e «Riprova»;
+ * - fallito senza testo: la frase e «Riprova». Una domanda troppo corta (`INVALID_QUERY`) no: rifatta uguale verrebbe
+ *   rifiutata di nuovo, e torna nel campo (`onQuestionReturned` dello stream);
  * - NO_RESULTS: la frase col nome del gioco, tratteggiata, poi «Prova a chiedere» con le prime domande d'avvio;
- * - quota: la domanda resta, e sotto l'avviso, senza rimandi ai piani (#5286);
- * - «Continua» rifiutato: la risposta salvata com'è, con «La risposta resta tagliata»; non partito: la frase, e
- *   «Continua» resta.
+ * - quota: la domanda resta, e sotto l'avviso, senza rimandi ai piani (#5286).
+ * Un «Continua» che non finisce lascia la risposta salvata com'è, coi suoi riferimenti e la sua valutazione: il testo
+ * arrivato non resta, perché il server non l'ha salvato (come dopo «Ferma»). Sotto, l'avviso:
+ * - rifiutato: «La risposta resta tagliata»; non partito: la frase, e «Continua» resta;
+ * - interrotto, senza passi nel manuale o fermato dalla quota: il gettone è speso e «Continua» non torna, quindi
+ *   l'avviso dice cosa è successo e «Riprova» rifà la domanda che precede la risposta nel thread.
  * Il turno sta in una regione viva, occupata mentre la risposta scrive: la risposta si legge intera quando è finita.
  *
  * Con zero messaggi e nessun turno, la chat vuota: il benvenuto e le domande d'avvio (C10). Dopo l'ultima risposta, a
@@ -34,9 +38,11 @@ import { Fragment, useId, type JSX, type ReactNode } from 'react';
 
 import {
   CONTINUATION_INVALID,
+  INVALID_QUERY,
   NO_RESULTS_HINT,
   noResultsLead,
   QA_GENERIC_FAILURE_MESSAGE,
+  qaStreamKnownErrorMessage,
 } from '@/components/chat-unified/qaStreamErrors';
 import { TierLimitNotice } from '@/components/chat-unified/TierLimitNotice';
 import type { GamePageModel } from '@/components/features/game-page/game-page-model';
@@ -54,7 +60,7 @@ import { cn } from '@/lib/utils';
 import { ANSWER_BOX, AnswerBubble, type AnswerBubbleProps } from './AnswerBubble';
 import { useAnswerRatings } from './AnswerRating';
 import { isAnswering, type ChatTurn } from './game-chat-turn';
-import { visibleMessages } from './thread-view';
+import { questionBefore, visibleMessages } from './thread-view';
 
 import type { ManualPageTarget } from './ManualPageViewer';
 
@@ -82,6 +88,13 @@ const PRIVATE_INTRO = 'Rispondo leggendo il PDF che hai caricato, e ti dico dove
 
 /** La quota senza i numeri: l'avviso dice comunque cosa è successo e quando riparte. */
 const QUOTA_WITHOUT_COUNTS: TierLimit = { upgradeUrl: '/pricing' };
+
+/** Il titolo di una risposta tagliata che «Continua» non prolunga più (mockup, state-08). */
+const CUT_STAYS = 'La risposta resta tagliata';
+
+/** La frase di quando il gettone non serve più (`CONTINUATION_INVALID`, #4389): la domanda va rifatta. */
+const CUT_STAYS_MESSAGE =
+  qaStreamKnownErrorMessage(CONTINUATION_INVALID) ?? QA_GENERIC_FAILURE_MESSAGE;
 
 const WARN_NOTICE = 'border-[hsl(var(--c-warning)/0.5)] bg-[hsl(var(--c-warning)/0.12)]';
 
@@ -317,14 +330,14 @@ export function ChatTranscript({
     />
   );
 
-  // «Riprova» rifà la domanda: una continuazione interrotta non ne ha una da rifare.
-  const interruptedNotice = (current: ChatTurn): JSX.Element => (
+  /** La risposta finita prima del Complete dopo del testo (mockup, state-08 «risposta interrotta»). */
+  const interruptedNotice = (current: ChatTurn, action: ReactNode): JSX.Element => (
     <TurnNotice
       icon="⚠️"
       title="Risposta incompleta"
       message={phraseOf(current)}
       tone="warn"
-      action={current.kind === 'question' ? retryButton : null}
+      action={action}
     />
   );
 
@@ -340,25 +353,58 @@ export function ChatTranscript({
       writing={isAnswering(current)}
       finished={current.phase === 'done' || current.answerMessageId !== null}
       continuation={continuationOf(current.answerMessageId)}
-      notice={current.phase === 'interrupted' ? interruptedNotice(current) : null}
+      notice={current.phase === 'interrupted' ? interruptedNotice(current, retryButton) : null}
     />
   );
 
+  /** L'avviso sotto la risposta salvata, per un «Continua» chiuso prima del Complete. */
+  const continuationNotice = (current: ChatTurn): JSX.Element => {
+    // Il gettone è speso: si rifà la domanda di quella risposta, se il thread ne ha una prima di lei.
+    const retryQuestion =
+      questionBefore(thread, current.baseMessageId) !== null ? retryButton : null;
+    switch (current.phase) {
+      case 'interrupted':
+        return interruptedNotice(current, retryQuestion);
+      case 'no-results':
+        return (
+          <TurnNotice
+            icon="✂️"
+            title={CUT_STAYS}
+            message={CUT_STAYS_MESSAGE}
+            tone="plain"
+            action={retryQuestion}
+          />
+        );
+      case 'quota':
+        return (
+          <div>
+            <TierLimitNotice limit={current.tierLimit ?? QUOTA_WITHOUT_COUNTS} />
+            {retryQuestion}
+          </div>
+        );
+      default: {
+        // `failed`: il gettone rifiutato ha il suo titolo; una richiesta che non è partita, solo la frase, e «Continua»
+        // resta.
+        const refused = current.errorCode === CONTINUATION_INVALID;
+        return (
+          <TurnNotice
+            icon={refused ? '✂️' : '⚠️'}
+            title={refused ? CUT_STAYS : null}
+            message={phraseOf(current)}
+            tone="plain"
+          />
+        );
+      }
+    }
+  };
+
   /**
-   * «Continua» finito senza testo nuovo: la risposta salvata resta com'è, con la frase del turno. Il gettone rifiutato
-   * ha il suo titolo; una richiesta che non è partita, solo la frase.
+   * «Continua» in corso o finito: la bolla del turno. Chiuso prima del Complete: la risposta salvata com'è, coi suoi
+   * riferimenti e la sua valutazione, con l'avviso; il testo arrivato non resta, perché il server non l'ha salvato.
    */
   const continuationPart = (current: ChatTurn, base: ChatThreadMessageDto | null): ReactNode => {
-    if (current.phase !== 'failed') return turnAnswer(current);
-    const refused = current.errorCode === CONTINUATION_INVALID;
-    const notice = (
-      <TurnNotice
-        icon={refused ? '✂️' : '⚠️'}
-        title={refused ? 'La risposta resta tagliata' : null}
-        message={phraseOf(current)}
-        tone="plain"
-      />
-    );
+    if (isStreamOpen(current) || current.phase === 'done') return turnAnswer(current);
+    const notice = continuationNotice(current);
     return base !== null ? savedAnswer(base, notice) : notice;
   };
 
@@ -375,7 +421,8 @@ export function ChatTranscript({
             title={null}
             message={phraseOf(current)}
             tone="warn"
-            action={retryButton}
+            // Rifatta uguale, una domanda troppo corta verrebbe rifiutata di nuovo: è già tornata nel campo.
+            action={current.errorCode === INVALID_QUERY ? null : retryButton}
           />
         );
       default:
@@ -418,20 +465,20 @@ export function ChatTranscript({
     if (shownTurn.kind === 'question') {
       items.push(<Question key="turn-question" text={shownTurn.question} />);
       items.push(turnRegion(shownTurn, questionPart(shownTurn)));
+      if (shownTurn.phase === 'no-results') {
+        items.push(
+          <QuestionChips
+            key="no-results-questions"
+            label="Prova a chiedere"
+            questions={noResultsQuestions}
+            disabled={askingOff}
+            onAsk={onAsk}
+          />
+        );
+      }
     } else {
       // La risposta che la continuazione prolunga non è nel thread (rilettura fallita): il turno resta in coda.
       items.push(turnRegion(shownTurn, continuationPart(shownTurn, null)));
-    }
-    if (shownTurn.phase === 'no-results') {
-      items.push(
-        <QuestionChips
-          key="no-results-questions"
-          label="Prova a chiedere"
-          questions={noResultsQuestions}
-          disabled={askingOff}
-          onAsk={onAsk}
-        />
-      );
     }
   }
 

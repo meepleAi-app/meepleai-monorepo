@@ -16,6 +16,12 @@ export const NO_RESULTS = 'NO_RESULTS';
  */
 export const NO_RESULTS_HINT = 'Prova con altre parole, o con il nome che usa il gioco.';
 
+/**
+ * #5367: il codice di una domanda che il backend rifiuta così com'è (`QueryValidator.MinQueryLength`): rifarla uguale
+ * non serve, quindi la chat del gioco la rimette nel campo invece di offrire «Riprova».
+ */
+export const INVALID_QUERY = 'INVALID_QUERY';
+
 /** #5367: la prima frase di NO_RESULTS nella chat di un gioco, che ne dice il titolo. */
 export function noResultsLead(gameTitle: string): string {
   return `Non l'ho trovato nel manuale di ${gameTitle}.`;
@@ -59,7 +65,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   // #5367: i rifiuti della pipeline di risposta, con le frasi del mockup della chat del gioco.
   [NO_RESULTS]: `Non l'ho trovato nel manuale. ${NO_RESULTS_HINT}`,
   // `QueryValidator.MinQueryLength` del backend.
-  INVALID_QUERY: 'Scrivi una domanda di almeno tre caratteri.',
+  [INVALID_QUERY]: 'Scrivi una domanda di almeno tre caratteri.',
   DOCUMENT_PROCESSING: 'Le regole sono in preparazione: quando sono pronte potrai fare domande.',
   DOCUMENTS_FAILED: 'Il PDF delle regole non è stato letto: caricalo di nuovo per fare domande.',
   RAG_OWNERSHIP_REQUIRED:

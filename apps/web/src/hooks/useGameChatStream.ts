@@ -9,9 +9,12 @@
  *
  * «Ferma» (D6) annulla la richiesta finché la risposta è in corso. Il turno sparisce e la domanda torna a chi la deve
  * rimettere nel campo. Il server, annullato, non salva, quindi non si rilegge niente. Dopo il Complete non c'è più
- * niente da fermare: resta da leggere ciò che lo segue (il gettone e i follow-up).
+ * niente da fermare: resta da leggere ciò che lo segue (il gettone e i follow-up). Torna nel campo anche una domanda
+ * che il server rifiuta così com'è (`INVALID_QUERY`): rifarla uguale non servirebbe.
  *
- * «Continua» c'è solo per una risposta salvata con un gettone (C-11), e prolunga quella risposta nel thread.
+ * «Continua» c'è solo per una risposta salvata con un gettone (C-11), e prolunga quella risposta nel thread. Il gettone
+ * va con la richiesta: finché non torna, nessun «Continua». Un «Continua» che non finisce e ha speso il gettone lascia
+ * «Riprova», che rifà la domanda di quella risposta.
  *
  * La quota esaurita spegne gli invii fino all'ora in cui riparte (D15). Un rifiuto che cambia l'accesso alle regole lo
  * dice a chi ospita la chat, che le rilegge.
@@ -23,7 +26,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import {
-  CONTINUATION_INVALID,
+  INVALID_QUERY,
   isAccessChangedCode,
   isQaRequestCancelled,
 } from '@/components/chat-unified/qaStreamErrors';
@@ -36,7 +39,7 @@ import {
   questionTurn,
   type ChatTurn,
 } from '@/components/features/game-chat/game-chat-turn';
-import { visibleMessages } from '@/components/features/game-chat/thread-view';
+import { questionBefore, visibleMessages } from '@/components/features/game-chat/thread-view';
 import { api } from '@/lib/api';
 import { qaStream, type QaStreamRequest } from '@/lib/api/clients/chatClient';
 import type { ChatThreadDto } from '@/lib/api/schemas/chat.schemas';
@@ -55,6 +58,8 @@ export interface UseGameChatStreamOptions {
   readonly reloadThread: (threadId: string) => Promise<ChatThreadDto | null>;
   /** Un rifiuto dice che l'accesso alle regole è cambiato: vanno rilette. */
   readonly onAccessChanged: () => void;
+  /** Una domanda che il server rifiuta così com'è (`INVALID_QUERY`): torna a chi la rimette nel campo, come «Ferma». */
+  readonly onQuestionReturned: (question: string) => void;
 }
 
 /** La risposta salvata che «Continua» prolunga, col gettone che il server ha dato per farlo. */
@@ -77,7 +82,7 @@ export interface UseGameChatStreamResult {
   /** «Ferma»: la domanda fermata, da rimettere nel campo; `null` se non c'era niente da fermare, o per «Continua». */
   readonly stop: () => string | null;
   readonly continueAnswer: () => void;
-  /** Rifà la domanda del turno. */
+  /** Rifà la domanda del turno; dopo un «Continua», quella che precede nel thread la risposta che prolungava. */
   readonly retry: () => void;
   /** Una conversazione nuova: annulla la richiesta in corso, toglie turno, seguito e «Continua». La quota resta. */
   readonly reset: () => void;
@@ -90,17 +95,26 @@ function continuableOf(turn: ChatTurn): ContinuableAnswer | null {
     : null;
 }
 
+/** I rifiuti del gateway, che prima del primo token rendono il gettone (#4389, `IsGatewayRefusal` di `AiEndpoints`). */
+const GATEWAY_REFUSAL_CODES: readonly string[] = [
+  'AI_PROVIDER_UNAVAILABLE',
+  'AI_MODEL_NOT_IN_CATALOG',
+];
+
+function isGatewayRefusal(code: string): boolean {
+  return code.startsWith('AI_BUDGET_') || GATEWAY_REFUSAL_CODES.includes(code);
+}
+
 /**
- * Una continuazione finita senza testo nuovo, e non per il gettone rifiutato, non ha speso il gettone: «Continua»
- * resta. Così vale per un guasto del trasporto prima del primo token, e per il gateway che rifiuta prima del primo
- * token, che rende il gettone (#4389). Ogni altro rifiuto del server lo lascia speso: il prossimo «Continua» riceve
- * CONTINUATION_INVALID, che lo toglie.
+ * Una continuazione finita senza testo nuovo tiene il gettone solo se il server non l'ha speso: un guasto del trasporto
+ * (nessun codice: la richiesta può non essere nemmeno partita), o il gateway che rifiuta prima del primo token. Ogni
+ * altro rifiuto del server lo lascia speso, CONTINUATION_INVALID compreso: un altro «Continua» riceverebbe quel rifiuto.
  */
 function keepsContinuable(turn: ChatTurn): boolean {
   return (
     turn.kind === 'continuation' &&
     turn.phase === 'failed' &&
-    turn.errorCode !== CONTINUATION_INVALID
+    (turn.errorCode === null || isGatewayRefusal(turn.errorCode))
   );
 }
 
@@ -170,6 +184,25 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
       activeRef.current?.abort();
       activeRef.current = null;
       setBusy(false);
+    };
+
+    /**
+     * Una richiesta, da capo a fondo. Se qualcosa lancia fuori dallo stream (un callback di chi ospita la chat), il
+     * turno si chiude come per un guasto del trasporto, la chat non resta occupata e nessuna promessa resta rifiutata
+     * senza che qualcuno la gestisca.
+     */
+    const run = (controller: AbortController, request: () => Promise<void>): void => {
+      void (async () => {
+        try {
+          await request();
+        } catch (error) {
+          const current = turnRef.current;
+          if (!controller.signal.aborted && current !== null)
+            showTurn(failTransport(current, error));
+        } finally {
+          finish(controller);
+        }
+      })();
     };
 
     /** Ciò che un evento cambia fuori dal turno: la quota spegne gli invii, un rifiuto d'accesso fa rileggere le regole. */
@@ -264,6 +297,9 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
       if (finished === null) return;
       setFollowUps(finished.followUps);
       offerContinuation(continuableOf(finished));
+      // Rifatta uguale verrebbe rifiutata di nuovo: torna nel campo, da correggere.
+      if (finished.errorCode === INVALID_QUERY)
+        optionsRef.current.onQuestionReturned(start.question);
       await reloadAfter(controller, chatId, finished);
     };
 
@@ -281,8 +317,8 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
         continuationToken: target.token,
       });
       if (finished === null) return;
-      // Una continuazione non porta follow-up: restano quelli della domanda.
-      if (!keepsContinuable(finished)) offerContinuation(continuableOf(finished));
+      // Una continuazione non porta follow-up: restano quelli della domanda. Il gettone torna solo se non è speso.
+      offerContinuation(keepsContinuable(finished) ? target : continuableOf(finished));
       await reloadAfter(controller, chatId, finished);
     };
 
@@ -293,7 +329,7 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
       // Seguito e «Continua» sono dell'ultima risposta, e questa domanda ne porta una nuova.
       setFollowUps([]);
       offerContinuation(null);
-      void ask(controller, start);
+      run(controller, () => ask(controller, start));
     };
 
     const continueAnswer = (): void => {
@@ -304,7 +340,11 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
         target.messageId,
         shownAnswer(target.messageId, turnRef.current, optionsRef.current.thread)
       );
-      void extend(begin(start), start, target, chatId);
+      const controller = begin(start);
+      // Il gettone va con questa richiesta: finché non torna, nessun «Continua», nemmeno spento sulla risposta che il
+      // Complete della continuazione chiude.
+      offerContinuation(null);
+      run(controller, () => extend(controller, start, target, chatId));
     };
 
     const stop = (): string | null => {
@@ -322,7 +362,13 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
 
     const retry = (): void => {
       const current = turnRef.current;
-      if (current?.kind === 'question') send(current.question);
+      if (current === null) return;
+      // Un «Continua» non finito rifà la domanda della risposta che prolungava: il gettone è speso.
+      const question =
+        current.kind === 'question'
+          ? current.question
+          : questionBefore(optionsRef.current.thread, current.baseMessageId);
+      if (question !== null) send(question);
     };
 
     const reset = (): void => {

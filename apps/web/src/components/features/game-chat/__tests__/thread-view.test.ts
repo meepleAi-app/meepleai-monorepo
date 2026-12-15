@@ -13,6 +13,7 @@ import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 
 import {
   lastAssistantMessage,
+  questionBefore,
   referenceNames,
   threadHeaderTitle,
   visibleMessages,
@@ -95,6 +96,25 @@ describe('lastAssistantMessage', () => {
     expect(lastAssistantMessage(thread([message('user', 'q'), kept, deletedAnswer]))).toBe(kept);
     expect(lastAssistantMessage(thread([message('user', 'q')]))).toBeNull();
     expect(lastAssistantMessage(null)).toBeNull();
+  });
+});
+
+describe('questionBefore', () => {
+  it('la domanda visibile più vicina prima della risposta; null se la risposta non c’è o nessuna domanda la precede', () => {
+    const messages = [
+      message('user', 'Prima domanda', { backendMessageId: 'm1' }),
+      message('assistant', 'Prima risposta', { backendMessageId: 'm2' }),
+      message('user', 'Seconda domanda', { backendMessageId: 'm3' }),
+      message('user', 'Cancellata', { backendMessageId: 'm4', isDeleted: true }),
+      message('assistant', 'Seconda risposta', { backendMessageId: 'm5' }),
+    ];
+
+    expect(questionBefore(thread(messages), 'm5')).toBe('Seconda domanda');
+    expect(questionBefore(thread(messages), 'm2')).toBe('Prima domanda');
+    expect(questionBefore(thread(messages), 'm9')).toBeNull();
+    expect(questionBefore(thread(messages), null)).toBeNull();
+    expect(questionBefore(thread(messages.slice(1)), 'm2')).toBeNull();
+    expect(questionBefore(null, 'm5')).toBeNull();
   });
 });
 

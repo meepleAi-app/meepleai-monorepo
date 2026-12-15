@@ -31,6 +31,21 @@ export function threadHeaderTitle(
   });
 }
 
+/**
+ * La domanda che precede nel thread la risposta `messageId`: quella che «Riprova» rifà dopo un «Continua» che non è
+ * finito. `null` se la risposta non è fra i messaggi visibili, o se prima non c'è una domanda.
+ */
+export function questionBefore(
+  thread: ChatThreadDto | null,
+  messageId: string | null
+): string | null {
+  if (messageId === null) return null;
+  const messages = visibleMessages(thread);
+  const at = messages.findIndex(message => message.backendMessageId === messageId);
+  if (at < 0) return null;
+  return messages.slice(0, at).findLast(message => message.role === 'user')?.content ?? null;
+}
+
 /** L'ultima risposta visibile del thread, `null` se non ce n'è. */
 export function lastAssistantMessage(thread: ChatThreadDto | null): ChatThreadMessageDto | null {
   return visibleMessages(thread).findLast(message => message.role === 'assistant') ?? null;

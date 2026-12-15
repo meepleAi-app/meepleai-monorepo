@@ -135,22 +135,27 @@ interface Harness {
     typeof vi.fn<(threadId: string) => Promise<ChatThreadDto | null>>
   >;
   readonly onAccessChanged: ReturnType<typeof vi.fn<() => void>>;
+  readonly onQuestionReturned: ReturnType<typeof vi.fn<(question: string) => void>>;
 }
 
 interface RenderOptions {
   readonly thread?: ChatThreadDto | null;
   readonly intent?: AnswerIntent;
   readonly reload?: (threadId: string) => Promise<ChatThreadDto | null>;
+  /** Il genitore adotta il thread creato e quello riletto; `false`: il suo `thread` resta quello di partenza. */
+  readonly adopt?: boolean;
 }
 
 function renderStream({
   thread = null,
   intent = 'tutor',
   reload = async () => SAVED_T1,
+  adopt = true,
 }: RenderOptions = {}): Harness {
   const onThreadCreated = vi.fn<(created: ChatThreadDto) => void>();
   const reloadThread = vi.fn<(threadId: string) => Promise<ChatThreadDto | null>>(reload);
   const onAccessChanged = vi.fn<() => void>();
+  const onQuestionReturned = vi.fn<(question: string) => void>();
 
   const { result, unmount } = renderHook(() => {
     // Il genitore adotta il thread creato e quello riletto, come la chat composta.
@@ -161,17 +166,18 @@ function renderStream({
       intent,
       onThreadCreated: created => {
         onThreadCreated(created);
-        setShown(created);
+        if (adopt) setShown(created);
       },
       reloadThread: async threadId => {
         const reloaded = await reloadThread(threadId);
-        if (reloaded) setShown(reloaded);
+        if (reloaded && adopt) setShown(reloaded);
         return reloaded;
       },
       onAccessChanged,
+      onQuestionReturned,
     });
   });
-  return { result, unmount, onThreadCreated, reloadThread, onAccessChanged };
+  return { result, unmount, onThreadCreated, reloadThread, onAccessChanged, onQuestionReturned };
 }
 
 /** Un invio, fino alla richiesta aperta (dopo la creazione del thread, se serve). */
@@ -641,6 +647,57 @@ describe('useGameChatStream', () => {
     expect(h.result.current.continuable).toEqual({ messageId: 'm2', token: 'tok' });
   });
 
+  // `IsGatewayRefusal` di `AiEndpoints`: il server rende il gettone solo per questi codici, prima del primo token.
+  it.each(['AI_BUDGET_DAILY_EXHAUSTED', 'AI_BUDGET_UNAVAILABLE', 'AI_MODEL_NOT_IN_CATALOG'])(
+    'Continua rifiutato con %s prima del primo token: il server rende il gettone, Continua resta',
+    async code => {
+      const h = renderStream();
+      await answerCutShort(h);
+
+      await continueAnswer(h);
+      await act(() => stream.push(streamError(code)));
+      await act(() => stream.end());
+
+      expect(h.result.current.turn).toMatchObject({ phase: 'failed', errorCode: code });
+      expect(h.result.current.continuable).toEqual({ messageId: 'm2', token: 'tok' });
+    }
+  );
+
+  it.each(['INTERNAL_ERROR', 'DOCUMENTS_FAILED'])(
+    'Continua rifiutato con %s: il gettone è speso, niente Continua',
+    async code => {
+      const h = renderStream();
+      await answerCutShort(h);
+
+      await continueAnswer(h);
+      await act(() => stream.push(streamError(code)));
+      await act(() => stream.end());
+
+      expect(h.result.current.turn).toMatchObject({ phase: 'failed', errorCode: code });
+      // Un altro tocco riceverebbe CONTINUATION_INVALID: il pulsante non si offre.
+      expect(h.result.current.continuable).toBeNull();
+    }
+  );
+
+  it('mentre Continua è in corso non c’è Continua, nemmeno al Complete', async () => {
+    const h = renderStream({
+      reload: async () =>
+        threadOf('t1', [messageOf('user', 'Q', 'm1'), messageOf('assistant', 'A e B', 'm2')]),
+    });
+    await answerCutShort(h);
+
+    await continueAnswer(h);
+    expect(h.result.current.continuable).toBeNull();
+    await act(() => stream.push(token(' e B')));
+    await act(() => stream.push(complete({ answerMessageId: 'm2' })));
+    // Il Complete della continuazione porta l'id della risposta di base: il vecchio gettone non deve tornare a offrirsi.
+    expect(h.result.current.turn).toMatchObject({ phase: 'finishing', answerMessageId: 'm2' });
+    expect(h.result.current.continuable).toBeNull();
+
+    await act(() => stream.end());
+    expect(h.result.current.continuable).toBeNull();
+  });
+
   it('Continua interrotto dopo del testo: il gettone è speso, niente Continua', async () => {
     const h = renderStream();
     await answerCutShort(h);
@@ -717,6 +774,89 @@ describe('useGameChatStream', () => {
     expect(h.result.current.turn).toMatchObject({ question: 'Q', phase: 'searching' });
     // Un guasto qualsiasi non fa rileggere le regole.
     expect(h.onAccessChanged).not.toHaveBeenCalled();
+  });
+
+  it('Riprova dopo un Continua interrotto rifà la domanda che precede la risposta nel thread', async () => {
+    const h = renderStream();
+    await answerCutShort(h);
+    await continueAnswer(h);
+    await act(() => stream.push(token(' e B')));
+    await act(() => stream.end());
+    expect(h.result.current.turn).toMatchObject({ kind: 'continuation', phase: 'interrupted' });
+
+    await act(async () => {
+      h.result.current.retry();
+      await settle();
+    });
+
+    expect(stream.calls).toHaveLength(3);
+    expect(stream.calls[2].request).toStrictEqual({ gameId: 'g1', query: 'Q', chatId: 't1' });
+    expect(h.result.current.turn).toMatchObject({
+      kind: 'question',
+      question: 'Q',
+      phase: 'searching',
+    });
+  });
+
+  it('una domanda troppo corta (INVALID_QUERY) torna a chi la rimette nel campo; un altro rifiuto no', async () => {
+    const h = renderStream();
+    await send(h, 'ok');
+    await act(() => stream.push(streamError('INVALID_QUERY')));
+    await act(() => stream.end());
+
+    expect(h.onQuestionReturned).toHaveBeenCalledTimes(1);
+    expect(h.onQuestionReturned).toHaveBeenCalledWith('ok');
+    expect(h.result.current.turn).toMatchObject({ phase: 'failed', errorCode: 'INVALID_QUERY' });
+    expect(h.result.current.busy).toBe(false);
+
+    await send(h, 'Q2');
+    await act(() => stream.push(streamError('INTERNAL_ERROR')));
+    await act(() => stream.end());
+    expect(h.onQuestionReturned).toHaveBeenCalledTimes(1);
+  });
+
+  it('un callback di chi ospita la chat che lancia non la lascia occupata', async () => {
+    const h = renderStream();
+    h.onThreadCreated.mockImplementation(() => {
+      throw new Error('router.replace non riuscito');
+    });
+
+    await send(h);
+
+    expect(api.chat.createThread).toHaveBeenCalledTimes(1);
+    expect(stream.calls).toHaveLength(0);
+    expect(h.result.current.busy).toBe(false);
+    expect(h.result.current.turn).toMatchObject({
+      kind: 'question',
+      question: 'Q',
+      phase: 'failed',
+      errorMessage: QA_GENERIC_FAILURE_MESSAGE,
+    });
+  });
+
+  it('reset dimentica il thread creato dal primo invio: dopo, una domanda ne crea uno nuovo', async () => {
+    vi.mocked(api.chat.createThread)
+      .mockResolvedValueOnce(threadOf('t1'))
+      .mockResolvedValueOnce(threadOf('t2'));
+    // Il genitore non adotta il thread: la chat lo ricorda solo dal primo invio.
+    const h = renderStream({ adopt: false });
+    await send(h);
+    await act(() => stream.end());
+
+    // Senza reset, la domanda dopo resta nel thread creato.
+    await send(h, 'Q2');
+    await act(() => stream.end());
+    expect(api.chat.createThread).toHaveBeenCalledTimes(1);
+    expect(stream.calls[1].request.chatId).toBe('t1');
+
+    await act(async () => {
+      h.result.current.reset();
+      await settle();
+    });
+    await send(h, 'Q3');
+
+    expect(api.chat.createThread).toHaveBeenCalledTimes(2);
+    expect(stream.calls[2].request).toStrictEqual({ gameId: 'g1', query: 'Q3', chatId: 't2' });
   });
 
   it('reset annulla lo stream e azzera turno, seguito e Continua', async () => {

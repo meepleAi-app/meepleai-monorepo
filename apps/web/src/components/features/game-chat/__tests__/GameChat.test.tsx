@@ -716,6 +716,21 @@ describe('GameChat', () => {
     expect(document.body).not.toHaveTextContent('testo del server');
   });
 
+  it('una domanda troppo corta torna nel campo, come dopo «Ferma», e non c’è «Riprova»', async () => {
+    const { user } = renderChat();
+    await screen.findByRole('button', { name: FIRST_STARTING_QUESTION });
+
+    await ask(user, 'ok');
+    expect(questionField()).toHaveValue('');
+    await act(() => scripted().push(streamError('INVALID_QUERY')));
+    await act(() => scripted().end());
+
+    expect(screen.getByText('Scrivi una domanda di almeno tre caratteri.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Riprova' })).not.toBeInTheDocument();
+    await waitFor(() => expect(questionField()).toBeEnabled());
+    expect(questionField()).toHaveValue('ok');
+  });
+
   it('un riferimento apre la pagina; chiusa, il fuoco torna al riferimento', async () => {
     storeThread(savedConversation('t1'));
     const { user } = renderChat();

@@ -23,7 +23,8 @@
  * Quando la chat non mostra più ciò che l'indirizzo chiedeva, l'indirizzo si consuma (`onAddressConsumed`), una volta.
  *
  * Domanda, risposta e riferimenti li salva il server (D1); la chat rilegge il thread a stream chiuso (`reloadThread`).
- * «Ferma» toglie il turno e rimette la domanda nel campo (D6). Lo stile di una conversazione nuova va nella creazione
+ * «Ferma» toglie il turno e rimette la domanda nel campo (D6); nel campo torna anche una domanda troppo corta, che il
+ * server rifiuta così com'è. Lo stile di una conversazione nuova va nella creazione
  * del thread; in una esistente si cambia col PATCH, e se fallisce torna quello di prima. Valutazione e follow-up vivono
  * nella sessione: riaprendo non ci sono (decisione dell'utente del 2026-12-14).
  *
@@ -203,6 +204,8 @@ export function GameChat({
     },
     reloadThread,
     onAccessChanged,
+    // Una domanda troppo corta torna nel campo, come quella fermata con «Ferma».
+    onQuestionReturned: setDraft,
   });
 
   // L'ultima conversazione si tiene per id (vedi sopra) quando la lista l'ha riletta il server da quando la chat è aperta,

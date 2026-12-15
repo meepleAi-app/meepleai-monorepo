@@ -26,6 +26,8 @@ import {
   QA_GENERIC_FAILURE_MESSAGE,
 } from '@/components/chat-unified/qaStreamErrors';
 import type { GamePageModel } from '@/components/features/game-page/game-page-model';
+import { chatThreadKeys } from '@/hooks/queries/chatThreadKeys';
+import { gameChatThreadsKey } from '@/hooks/queries/useGameQuestions';
 import {
   QA_EVENT_TYPES,
   type QaStreamEvent,
@@ -520,6 +522,88 @@ describe('GameChat', () => {
     );
     expect(answers()).toHaveLength(2);
     expect(api.chat.createThread).not.toHaveBeenCalled();
+  });
+
+  // La cache calda è l'arrivo di tutti i giorni: la pagina del gioco ha già letto l'elenco dei thread, con la stessa
+  // chiave, e la chat lo rilegge (C11: una domanda fatta altrove deve esserci).
+  it('a cache calda apre l’ultima conversazione come la rilegge il server, non quella in cache', async () => {
+    const client = makeQueryClient();
+    client.setQueryData(gameChatThreadsKey('g1'), [storeThread(savedConversation('tA'))]);
+    // Dopo la lettura della pagina del gioco, altrove, una domanda in tB.
+    storeThread(
+      thread(
+        'tB',
+        [message('b1', 'user', 'Domanda su B'), message('b2', 'assistant', 'Risposta su B')],
+        { lastMessageAt: '2026-12-14T12:00:00Z' }
+      )
+    );
+
+    renderChat({ kind: 'latest' }, client);
+
+    await waitFor(() =>
+      expect(screen.getByRole('article', { name: 'Domanda' })).toHaveTextContent('Domanda su B')
+    );
+    await act(() => settle());
+    expect(screen.getByRole('article', { name: 'Domanda' })).toHaveTextContent('Domanda su B');
+    expect(screen.queryByText(Q1)).not.toBeInTheDocument();
+    expect(api.chat.getThreadsByGame).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cache calda, con l’elenco più vecchio del dettaglio, la risposta salvata non sparisce', async () => {
+    // Dalla visita di prima: il dettaglio riletto ha la seconda risposta; l'elenco in cache, invalidato e non riletto, no.
+    const client = makeQueryClient();
+    client.setQueryData(gameChatThreadsKey('g1'), [storeThread(savedConversation('t1'))]);
+    serverSaves('t1', 'Chi comincia?', 'm-2', 'Il primo giocatore.');
+    client.setQueryData(chatThreadKeys.detail('t1'), server.get('t1'));
+    // Il dettaglio non si rilegge mai: a schermo resta ciò che la chat ha tenuto.
+    api.chat.getThreadById.mockReturnValue(new Promise(() => undefined));
+
+    renderChat({ kind: 'latest' }, client);
+
+    expect(await screen.findByText('Il primo giocatore.')).toBeInTheDocument();
+    await act(() => settle());
+    expect(screen.getByText('Il primo giocatore.')).toBeInTheDocument();
+    expect(answers()).toHaveLength(2);
+  });
+
+  it('una domanda fatta prima che arrivi l’elenco riletto resta nella sua conversazione', async () => {
+    const client = makeQueryClient();
+    client.setQueryData(gameChatThreadsKey('g1'), [storeThread(savedConversation('tA'))]);
+    storeThread(
+      thread(
+        'tB',
+        [message('b1', 'user', 'Domanda su B'), message('b2', 'assistant', 'Risposta su B')],
+        { lastMessageAt: '2026-12-14T12:00:00Z' }
+      )
+    );
+    // L'elenco riletto arriva quando lo dice il test: dopo la domanda, che si fa sulla copia in cache.
+    let answerListRead: () => void = () => undefined;
+    api.chat.getThreadsByGame.mockImplementationOnce(
+      (gameId: string) =>
+        new Promise(resolve => {
+          answerListRead = () =>
+            resolve([...server.values()].filter(value => value.gameId === gameId));
+        })
+    );
+    const { user } = renderChat({ kind: 'latest' }, client);
+    await opened(Q1);
+
+    await ask(user, 'Chi comincia?');
+    expect(scripted().calls[0].request).toMatchObject({ chatId: 'tA' });
+    await act(async () => {
+      answerListRead();
+      await settle();
+    });
+    await act(() => scripted().push(token('Il primo giocatore.')));
+    serverSaves('tA', 'Chi comincia?', 'm-2', 'Il primo giocatore.');
+    await act(() => scripted().push(complete({ answerMessageId: 'm-2' })));
+    await act(() => scripted().end());
+
+    await waitFor(() =>
+      expect(screen.getByText('Il primo giocatore.').closest('[aria-live]')).toBeNull()
+    );
+    expect(questions()).toHaveLength(2);
+    expect(screen.queryByText('Domanda su B')).not.toBeInTheDocument();
   });
 
   it('nessun testo del manuale arriva a schermo', async () => {

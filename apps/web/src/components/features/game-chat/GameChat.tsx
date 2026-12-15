@@ -9,10 +9,13 @@
  * 1024 px, a tutto schermo sotto).
  *
  * Quale conversazione la dice la selezione, che parte dall'indirizzo (`initialSelection`) e poi è della chat:
- * - l'ultima conversazione con messaggi, una volta letta, si tiene per id (`{ kind: 'thread' }`, col dettaglio in cache
- *   dalla lista). Da lì in poi la chat legge e scrive un solo posto, il dettaglio del thread: la rilettura dopo una
- *   risposta, la rinomina e lo stile lo aggiornano, e quello che si vede cambia con loro. Lasciata sulla lista, la chat
- *   aspetterebbe che la lista si rilegga, e intanto la risposta appena tolta dal turno sparirebbe;
+ * - l'ultima conversazione con messaggi si tiene per id (`{ kind: 'thread' }`, col dettaglio in cache dalla lista)
+ *   quando la chat sa qual è: finita la lettura della lista partita all'apertura, o appena ci si fa una domanda. Prima,
+ *   a cache calda, la lista è la copia della pagina del gioco, che può non avere l'ultima (una domanda fatta altrove):
+ *   si mostra, ma non si tiene. La conversazione su cui si chiede invece resta, anche se intanto la lista ne dice
+ *   un'altra. Tenuta, la chat legge e scrive un solo posto, il dettaglio del thread: la rilettura dopo una risposta, la
+ *   rinomina e lo stile lo aggiornano, e quello che si vede cambia con loro. Lasciata sulla lista, la chat aspetterebbe
+ *   che la lista si rilegga, e intanto la risposta appena tolta dal turno sparirebbe;
  * - il thread creato dal primo invio (D4) la porta allo stesso modo sul suo id;
  * - «Nuova conversazione» e la cancellazione la portano a una conversazione nuova, senza richieste. La cancellazione lo
  *   fa nello stesso aggiornamento in cui la finestra si chiude: il dettaglio, tolto dalla cache, non si rilegge (404);
@@ -29,7 +32,7 @@
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type JSX } from 'react';
 
-import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { ConversationDeleteDialog } from '@/components/features/conversations/ConversationDeleteDialog';
 import { ConversationRenameDialog } from '@/components/features/conversations/ConversationRenameDialog';
@@ -202,9 +205,10 @@ export function GameChat({
     onAccessChanged,
   });
 
-  // L'ultima conversazione, letta dal server e non solo dalla cache, si tiene per id (vedi sopra).
-  const readingLatest = useIsFetching({ queryKey: gameChatThreadsKey(game.id) }) > 0;
-  const latestToHold = selection.kind === 'latest' && !readingLatest ? thread : null;
+  // L'ultima conversazione si tiene per id (vedi sopra) quando la lista l'ha riletta il server da quando la chat è aperta,
+  // non prima, o appena ci si fa una domanda.
+  const latestToHold =
+    selection.kind === 'latest' && (chatThread.isSettled || stream.busy) ? thread : null;
   useEffect(() => {
     if (latestToHold === null) return;
     queryClient.setQueryData(chatThreadKeys.detail(latestToHold.id), latestToHold);

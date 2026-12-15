@@ -10,7 +10,8 @@
  * - `?new=1`, nessuno, e nessuna richiesta.
  *
  * Il thread nasce al primo invio (D4): qui non se ne crea mai uno. Le letture valgono a ogni apertura (`staleTime: 0`),
- * come «Le tue domande»: una domanda fatta altrove deve esserci.
+ * come «Le tue domande»: una domanda fatta altrove deve esserci. Con la cache calda, finché quella lettura non finisce
+ * il thread è la copia in cache, e `isSettled` lo dice.
  */
 
 import { useCallback } from 'react';
@@ -36,6 +37,12 @@ export interface UseGameChatThreadResult {
   readonly missing: boolean;
   /** Rilegge il thread; con una conversazione nuova non fa niente. */
   readonly retry: () => void;
+  /**
+   * La lettura partita all'apertura è finita, con una risposta o con un errore: `thread` è ciò che il server ha detto da
+   * quando la chat è aperta. Prima, a cache calda, `thread` è la copia in cache (per l'ultima, quella della pagina del
+   * gioco), che può non avere una domanda fatta altrove. Una conversazione nuova non legge niente: vero.
+   */
+  readonly isSettled: boolean;
 }
 
 /** Da quando un thread è fermo: l'ultimo messaggio, o la creazione se il server non ne scrive uno. */
@@ -55,6 +62,15 @@ export function latestThreadWithMessages(threads: readonly ChatThreadDto[]): Cha
     if (latest === null || lastActivity(thread) > lastActivity(latest)) latest = thread;
   }
   return latest;
+}
+
+/**
+ * La lettura partita da quando il componente è montato è finita. Si chiede all'osservatore, non alla cache: al primo
+ * render la lettura non è ancora partita (parte quando l'osservatore si iscrive), ma il suo risultato dice già
+ * `isFetching`, e `isFetchedAfterMount` resta falso finché non arriva una risposta o un errore.
+ */
+function settledSinceMount(query: { isFetchedAfterMount: boolean; isFetching: boolean }): boolean {
+  return query.isFetchedAfterMount && !query.isFetching;
 }
 
 /** Un 404 o un 403: la risposta dice che quel thread non è da leggere, e un nuovo tentativo non la cambia. */
@@ -98,13 +114,23 @@ export function useGameChatThread(
 
   const { refetch: refetchLatest } = latest;
   const { refetch: refetchById } = byId;
+  // Letti a ogni render, per tutte e due le letture: l'osservatore fa rifare il render solo per le proprietà lette.
+  const latestSettled = settledSinceMount(latest);
+  const byIdSettled = settledSinceMount(byId);
   const retry = useCallback(() => {
     if (selection.kind === 'latest') void refetchLatest();
     if (selection.kind === 'thread') void refetchById();
   }, [selection.kind, refetchLatest, refetchById]);
 
   if (selection.kind === 'new') {
-    return { thread: null, isLoading: false, isError: false, missing: false, retry };
+    return {
+      thread: null,
+      isLoading: false,
+      isError: false,
+      missing: false,
+      retry,
+      isSettled: true,
+    };
   }
 
   if (selection.kind === 'latest') {
@@ -115,13 +141,21 @@ export function useGameChatThread(
       isError: latest.isError && latest.data === undefined,
       missing: false,
       retry,
+      isSettled: latestSettled,
     };
   }
 
   // The 404 and the 403 first: after a read that succeeded, they say the thread is gone, and it is not shown any more.
   const otherGame = byId.data !== undefined && byId.data.gameId !== gameId;
   if (isMissingError(byId.error) || otherGame) {
-    return { thread: null, isLoading: false, isError: false, missing: true, retry };
+    return {
+      thread: null,
+      isLoading: false,
+      isError: false,
+      missing: true,
+      retry,
+      isSettled: byIdSettled,
+    };
   }
   return {
     thread: byId.data ?? null,
@@ -129,5 +163,6 @@ export function useGameChatThread(
     isError: byId.isError && byId.data === undefined,
     missing: false,
     retry,
+    isSettled: byIdSettled,
   };
 }

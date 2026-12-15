@@ -314,7 +314,7 @@ export const libraryGameDetailHeaderMessages = {
 
 // =============================================================================
 // #1816 P3 batched i18n — pages.library + common.entity (catalog pagination,
-// AddGameDrawer, ChatNavigationContext)
+// AddGameDrawer, entity labels)
 // =============================================================================
 
 export const catalogPaginationMessages = {

@@ -3,8 +3,8 @@
  * dall'utente sul gioco, dalla più recente, ciascuna con il suo thread e l'istante in cui è stata fatta.
  *
  * Le ultime domande, non la prima domanda di ogni thread: la chat del gioco riapre l'ultimo thread dell'utente
- * (`useGameChat`), quindi i thread di un gioco sono quasi sempre uno solo, e la sua prima domanda è la più vecchia mai
- * fatta. Le domande si cercano fra tutti i thread del gioco.
+ * (`useGameChatThread`), quindi i thread di un gioco sono quasi sempre uno solo, e la sua prima domanda è la più
+ * vecchia mai fatta. Le domande si cercano fra tutti i thread del gioco.
  *
  * `GET /api/v1/chat-threads?gameId=` (`api.chat.getThreadsByGame`) vale per i giochi del catalogo e per quelli
  * privati, e porta già i messaggi di ogni thread: nessuna richiesta per thread. I thread dell'assistente in partita

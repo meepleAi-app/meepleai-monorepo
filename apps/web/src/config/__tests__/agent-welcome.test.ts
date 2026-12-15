@@ -2,8 +2,8 @@
  * Agent Welcome Config Tests
  * Issue #4780: Welcome message
  *
- * #5001 (ADR-098 §5): one welcome for every intent, about the rules. The same for `auto`, `tutor`, `secca` and no
- * intent is checked through the chat page in `ChatThreadView.test.tsx`; here, what it says.
+ * #5001 (ADR-098 §5): one welcome for every intent, about the rules. `getAgentWelcome()` takes no intent, so the
+ * welcome cannot differ for `auto`, `tutor`, `secca` or no intent; here, what it says.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -52,7 +52,7 @@ describe('agent-welcome config', () => {
     });
 
     // #4202: the welcome is rendered as Markdown. A line opened by `•` is not a list item, so the
-    // capabilities have to be one: how it reads in the chat is checked in ChatThreadView.answerMarkdown.test.tsx.
+    // capabilities have to be one.
     it('lists each capability as a Markdown list item of its own', () => {
       const lines = buildWelcomeMessage('Catan').split('\n');
       for (const capability of getAgentWelcome().capabilities) {

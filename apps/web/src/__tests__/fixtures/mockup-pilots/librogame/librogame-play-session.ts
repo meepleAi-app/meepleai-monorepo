@@ -15,9 +15,9 @@
  *   Frame02_Encounter Tab — same campaign + 2 narrative books → BookPicker visible.
  *                           Maps to mockup state-02 encounter-tab (multi-book context).
  *
- *   Frame03_Chat Overlay  — same campaign + Zustand decorator seeds
- *                           useChatPanelStore.isOpen=true so the "open chat" button
- *                           shows the active-panel CSS context. Maps to mockup state-03
+ *   Frame03_Chat Overlay  — same campaign, with the "open chat" link in the header (it
+ *                           leads to the chat of the game; there is no overlay since
+ *                           #5367, so it renders like Frame01). Maps to mockup state-03
  *                           chat-overlay (chat active).
  *
  *   Frame04_Glossary Inline — campaign with 10-entry history list visible below the form.

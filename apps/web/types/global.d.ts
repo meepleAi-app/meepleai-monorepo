@@ -15,9 +15,8 @@ interface StreamingTestState {
 declare global {
   interface Window {
     /**
-     * Test utility to expose streaming state for E2E tests
-     * @see apps/web/src/store/chat/ChatStoreProvider.tsx
-     * @see apps/web/e2e/helpers/citation-test-utils.ts
+     * Declared so an E2E test can read the streaming state of a chat. Nothing sets or reads it today:
+     * the helper and the store that did are gone.
      */
     __TEST_STREAMING_STATE__?: StreamingTestState;
   }

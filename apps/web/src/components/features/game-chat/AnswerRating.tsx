@@ -4,18 +4,17 @@
  * #5367 (tappa 3 di #5297, compito C16, D14): «utile» e «non utile» sotto una risposta salvata, poi «Grazie!». Mockup
  * approvato: `admin-mockups/design_files/page-game-chat.html` (`.acts`, state-01 :343).
  *
- * Lo stesso contratto della chat di oggi (`ChatMessageList`): il feedback va al messaggio del thread, e la voce resta
- * premuta solo quando il server l'ha ricevuto. Se fallisce non si dice niente: la valutazione non è essenziale, e si
- * può ritoccare.
+ * Il feedback va al messaggio del thread, e la voce resta premuta solo quando il server l'ha ricevuto. Se fallisce non
+ * si dice niente: la valutazione non è essenziale, e si può ritoccare.
  *
  * Vive nella sessione: nessuna lettura la restituisce, quindi riaprendo la conversazione nessuna voce è premuta
  * (decisione dell'utente del 2026-12-14, «Da verificare» 3). Un secondo tocco sulla voce già premuta non rimanda: ogni
  * invio aggiunge una riga, e le righe doppie gonfiano i conteggi admin (#5377).
  *
- * Lo stato non sta nella bolla ma in chi monta l'elenco (`useAnswerRatings`), per id del messaggio, come la mappa di
- * `ChatMessageList`. La bolla di una risposta si rimonta: quando il thread riletto prende il posto del turno (K1), e
- * quando «Continua» prolunga la risposta. Con lo stato nella bolla il pollice si spegneva, un nuovo tocco mandava una
- * seconda riga, e la conferma di un invio in volo andava persa.
+ * Lo stato non sta nella bolla ma in chi monta l'elenco (`useAnswerRatings`), per id del messaggio. La bolla di una
+ * risposta si rimonta: quando il thread riletto prende il posto del turno (K1), e quando «Continua» prolunga la
+ * risposta. Con lo stato nella bolla il pollice si spegneva, un nuovo tocco mandava una seconda riga, e la conferma di
+ * un invio in volo andava persa.
  */
 
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react';

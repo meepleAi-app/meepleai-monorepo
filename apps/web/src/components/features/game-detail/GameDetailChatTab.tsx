@@ -7,9 +7,9 @@
  * loading/error states are the caller's responsibility.
  *
  * Scope note: per PILOT_GAP_REPORT § 3.5 #2 the codebase `agents` tab is the
- * semantic match for the mockup's "Chat" tab. The full chat-unified primitives
- * (ChatMessageList, CitationBlock, …) are intentionally NOT reused here — this
- * is a compact preview, not the full chat surface (LibraryGameAgentShell scope).
+ * semantic match for the mockup's "Chat" tab. The bubbles of the chat of the game
+ * (`features/game-chat`) are intentionally NOT reused here — this is a compact
+ * preview, not the full chat surface (LibraryGameAgentShell scope).
  */
 
 'use client';

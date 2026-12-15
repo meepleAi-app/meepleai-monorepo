@@ -1,9 +1,9 @@
 /**
  * AssistantMarkdown (#4202) — la risposta dell'assistente in Markdown, con le cautele di #4988.
  *
- * Il contratto vale per ogni superficie che lo usa (bolla di ChatThreadView, ChatMobile, pannello a
- * scomparsa, chat-in-game): la risposta è output del modello, nutrito da regolamenti caricati dagli
- * utenti, quindi niente HTML interpretato, niente immagini caricate, link senza referrer né opener.
+ * Il contratto vale per ogni superficie che lo usa (oggi la bolla di una risposta della chat del gioco):
+ * la risposta è output del modello, nutrito da regolamenti caricati dagli utenti, quindi niente HTML
+ * interpretato, niente immagini caricate, link senza referrer né opener.
  */
 
 import { render, screen } from '@testing-library/react';

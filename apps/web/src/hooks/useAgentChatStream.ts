@@ -1,6 +1,7 @@
 /**
  * useAgentChatStream - SSE streaming for agent chat
- * Issue #4364: SSE streaming in ChatThreadView
+ * Issue #4364: SSE streaming for an agent chat. Today its one consumer is the admin RAG-setup chat
+ * (`admin/shared-games/rag-setup/InlineChatPanel`); the chat of a game streams through `useGameChatStream`.
  *
  * Refactored as a thin wrapper over useSseStreamFsm (#1704 Phase B).
  * Handles the SSE connection to POST /api/v1/agents/qa/stream.
@@ -138,7 +139,7 @@ export interface AgentChatStreamState {
     isLocalFallback: boolean;
     upgradeMessage: string | null;
   } | null;
-  /** Strategy tier from Complete event (Issue #5481: ResponseMetaBadge) */
+  /** Strategy tier from Complete event (Issue #5481). No component reads it today. */
   strategyTier: string | null;
   /** Execution ID for deep link to Debug Console (Issue #5486) */
   executionId: string | null;

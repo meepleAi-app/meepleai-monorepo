@@ -3,8 +3,6 @@
  *
  * Spec: docs/superpowers/specs/2026-05-30-sp5-admin-kb-f3-fu5-preview-tab-design.md
  * Plan: docs/superpowers/plans/2026-05-30-sp5-admin-kb-f3-fu5-preview-tab.md (Task 1)
- *
- * Mock pattern source: apps/web/src/components/features/game-chat/__tests__/CitationPdfTab.test.tsx
  */
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';

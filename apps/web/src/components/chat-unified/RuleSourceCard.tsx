@@ -53,7 +53,7 @@ function getTier(citation: Citation): 'full' | 'protected' {
 // Sub-components
 // ============================================================================
 
-interface CitationChipProps {
+interface RuleSourceChipProps {
   citation: Citation;
   /** Position among the citations: names the chip when the citation has no page (#4819). */
   index: number;
@@ -62,7 +62,7 @@ interface CitationChipProps {
   onClick: () => void;
 }
 
-function CitationChip({ citation, index, isActive, isPowerMode, onClick }: CitationChipProps) {
+function RuleSourceChip({ citation, index, isActive, isPowerMode, onClick }: RuleSourceChipProps) {
   const tier = getTier(citation);
   const isFull = tier === 'full';
   const page = citedPage(citation.pageNumber);
@@ -101,8 +101,9 @@ function CitationChip({ citation, index, isActive, isPowerMode, onClick }: Citat
 // ============================================================================
 
 /**
- * Collapsible card showing rule citations from a game's rulebook.
- * Issue #5524: Replaces inline CitationBadge pills with a richer display.
+ * Collapsible card showing rule citations from a game's rulebook. The header counts the sources; opened, it shows
+ * the quote, or the paraphrase, of the active one, with a chip per source (`RuleSourceChip`) when there are
+ * several (issue #5524).
  * Copyright tier support: full (verbatim) vs protected (paraphrased).
  */
 export function RuleSourceCard({
@@ -216,7 +217,7 @@ export function RuleSourceCard({
                 data-testid="citation-chips"
               >
                 {citations.map((c, i) => (
-                  <CitationChip
+                  <RuleSourceChip
                     key={`${c.documentId}-${c.pageNumber}-${i}`}
                     citation={c}
                     index={i}

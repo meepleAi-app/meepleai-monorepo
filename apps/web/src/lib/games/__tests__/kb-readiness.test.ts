@@ -1,8 +1,8 @@
 /**
  * #5248 / #5280 — lo stato della KB di un gioco, dallo stato live letto dal server.
  *
- * Il modulo è nato come `kbPanelStatus` del pannello laterale della chat (#5367 D7: il pannello non c'è più). I casi
- * sono quelli di allora, senza le etichette del pannello.
+ * La regola stava nel pannello laterale della chat, che non c'è più. I casi sono quelli di allora, senza le etichette
+ * del pannello.
  */
 
 import { describe, expect, it } from 'vitest';

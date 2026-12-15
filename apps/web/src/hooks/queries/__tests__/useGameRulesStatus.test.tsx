@@ -3,10 +3,10 @@
  *
  * useGameRulesStatus — lo stato delle regole di un gioco per la pagina del gioco (#5315).
  *
- * Quattro stati, letti da `GET /knowledge-base/{id}/status` con la regola del pannello della chat (`kbPanelStatus`,
- * #5280): contano `indexedDocumentCount` e `readinessErrorCode`, non lo stato dell'ultimo PDF. Il 404 è `locked`, e
- * solo il rifiuto dell'accesso (possesso non dichiarato) lo dà: un guasto del server è un 500 (#5315). Il caricamento e i
- * guasti non sono stati delle regole.
+ * Quattro stati, letti da `GET /knowledge-base/{id}/status` con la regola di `kbReadiness` (#5280): contano
+ * `indexedDocumentCount` e `readinessErrorCode`, non lo stato dell'ultimo PDF. Il 404 è `locked`, e solo il rifiuto
+ * dell'accesso (possesso non dichiarato) lo dà: un guasto del server è un 500 (#5315). Il caricamento e i guasti non
+ * sono stati delle regole.
  */
 
 import { type ReactNode } from 'react';

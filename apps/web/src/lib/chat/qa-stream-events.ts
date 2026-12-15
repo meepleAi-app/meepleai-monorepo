@@ -1,10 +1,10 @@
 /**
  * La decodifica dei dati degli eventi di `qaStream` (#5367, tappa 3 di #5297, compito C4).
  *
- * `qaStream` consegna `{ type, data: unknown }`: il filo non è tipato. Finora ogni vista leggeva `data` con un cast a
- * modo suo (`ChatThreadView`, `ChatMobile`), e la chat del gioco ne ha una sola, quindi la lettura sta qui, in un posto
- * solo. Sono funzioni pure: davanti a un dato di forma sbagliata danno il valore vuoto invece di lanciare, perché un
- * evento guasto non deve rompere una risposta già in corso.
+ * `qaStream` consegna `{ type, data: unknown }`: il filo non è tipato. Prima ogni vista leggeva `data` con un cast a
+ * modo suo; la chat del gioco ne ha una sola, quindi la lettura sta qui, in un posto solo. Sono funzioni pure: davanti
+ * a un dato di forma sbagliata danno il valore vuoto invece di lanciare, perché un evento guasto non deve rompere una
+ * risposta già in corso.
  */
 
 import { ManualReferenceSchema, type ManualReference } from '@/lib/api/schemas/chat.schemas';

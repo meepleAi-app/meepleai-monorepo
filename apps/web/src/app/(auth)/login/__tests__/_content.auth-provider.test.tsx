@@ -4,8 +4,8 @@
  * Il form importava un altro hook omonimo, `@/hooks/useAuth`, con uno stato suo: il suo
  * `loadCurrentUser()` aggiornava il form e non AuthProvider. AuthProvider legge l'utente solo al
  * primo montaggio, cioè su /login da anonimo, e la navigazione dopo il login è lato client: `user`
- * restava null. Ne seguivano le liste delle chat vuote (`useChatSessions` ha `enabled: !!userId`),
- * l'avviso di sessione in scadenza mai mostrato, la UI admin nascosta.
+ * restava null. Ne seguivano le liste per utente vuote (le query con `enabled: !!userId`), l'avviso
+ * di sessione in scadenza mai mostrato, la UI admin nascosta.
  *
  * Questo test NON fa il mock di AuthProvider né di `@/hooks/useAuth`: è proprio il mock che
  * nascondeva il difetto.

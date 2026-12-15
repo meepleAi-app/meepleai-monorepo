@@ -19,6 +19,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import type { GamePageModel } from '@/components/features/game-page/game-page-model';
+import { toast } from '@/components/layout/Toast';
 import { api } from '@/lib/api';
 import { OwnershipResultSchema } from '@/lib/api/schemas/ownership.schemas';
 
@@ -187,6 +188,10 @@ describe('RulesGate', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Conferma Possesso' }));
 
       await waitFor(() => expect(declareOwnership).toHaveBeenCalledTimes(1));
+      // Il rifiuto è stato gestito: solo dopo le due assenze dicono qualcosa.
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('Impossibile dichiarare il possesso.')
+      );
       expect(onDeclared).not.toHaveBeenCalled();
       expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     });

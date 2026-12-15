@@ -86,7 +86,9 @@ export function useGameQuestions(
     queryFn: () => api.chat.getThreadsByGame(gameId ?? ''),
     enabled: !!gameId,
     select: toGameQuestions,
-    // The chat page does not go through this cache: a question asked there must show when the game page opens again.
+    // The chat of the game reads this same key (`useGameChatThread`) and invalidates it after each answer. It is still
+    // read again at every opening: a question asked where this cache is not invalidated (another tab, another device)
+    // must show when the game page opens again.
     staleTime: 0,
     refetchOnMount: true,
   });

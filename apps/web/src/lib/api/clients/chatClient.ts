@@ -461,7 +461,7 @@ export interface QaStreamEvent {
  *  4 = Complete     (totals and, from the chat of a game, `answerMessageId` and `references`; the answer is the
  *                    Token events, not a field)
  *  5 = Error        (errorCode, errorMessage)
- *  7 = Token        (the text so far, one piece at a time)
+ *  7 = Token        (the next piece of the answer, not the text so far: the reader appends the pieces)
  *  8 = FollowUp     (questions)
  * 29 = ContinuationAvailable (continuationToken, reason)
  *

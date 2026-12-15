@@ -48,7 +48,7 @@ describe('qaStream — HTTP refusals', () => {
 });
 
 /**
- * #5367 (C4): il parser SSE di `qaStream` com'è, prima che la chat del gioco ci costruisca sopra. Lo fissano cinque
+ * #5367 (C4): il parser SSE di `qaStream` com'è, prima che la chat del gioco ci costruisca sopra. Lo fissano i
  * comportamenti che le viste nuove danno per scontati: l'evento spezzato fra due letture, il `[DONE]` che chiude,
  * l'evento malformato che si salta, le righe `data:` che si uniscono, l'annullamento che si propaga.
  */

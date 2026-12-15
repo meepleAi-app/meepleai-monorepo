@@ -283,6 +283,39 @@ public class ApiExceptionHandlerMiddlewareTests
             .Should().Be("Session limit reached (3 active sessions for free tier).");
     }
 
+    /// <summary>
+    /// #5362: the tracking-session quota of <c>POST /api/v1/game-sessions</c> was an
+    /// <see cref="InvalidOperationException"/>, which the middleware answers with its 500 fallback. As a
+    /// <see cref="QuotaExceededException"/> it takes the same 400 <c>quota_exceeded</c> as the live-session quota, with
+    /// the message the quota service wrote for the player.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_SessionQuotaExceededException_Returns400WithTheQuotaCode()
+    {
+        var exception = new Api.BoundedContexts.SessionTracking.Domain.Exceptions.SessionQuotaExceededException(
+            "Concurrent session limit reached (3 sessions for free tier).",
+            currentCount: 3,
+            maxAllowed: 3);
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("Concurrent session limit reached (3 sessions for free tier).");
+    }
+
     [Fact]
     public async Task InvokeAsync_DomainException_PropagatesMessage()
     {

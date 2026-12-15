@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
@@ -64,13 +64,6 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
-// #2750 C1: the AI Chat tab opens the global chat panel via chat-panel-store.
-const mockOpenChat = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/stores/chat-panel-store', () => ({
-  useChatPanelStore: (selector: (s: { open: typeof mockOpenChat }) => unknown) =>
-    selector({ open: mockOpenChat }),
-}));
-
 vi.mock('@/components/features/gamebook/NanolithCampaignCTA', () => ({
   NanolithCampaignCTA: ({ gameId, gameTitle }: { gameId: string; gameTitle: string }) => (
     <div data-testid="mock-nanolith-cta">
@@ -117,10 +110,6 @@ function makeLibraryGameDetail(overrides: Partial<LibraryGameDetail> = {}): Libr
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 describe('LibroGameDetailView', () => {
-  beforeEach(() => {
-    mockOpenChat.mockClear();
-  });
-
   it('renders default tab "info" with InfoPanel', () => {
     const gameDetail = makeLibraryGameDetail();
     renderView(<LibroGameDetailView gameDetail={gameDetail} />);
@@ -192,7 +181,8 @@ describe('LibroGameDetailView', () => {
 
   // #2750 C1: the non-Info tab is wired to a real surface (no more "in arrivo" placeholder).
 
-  it('C1: AI Chat tab opens the global chat panel with the game context', async () => {
+  // #5367 (tappa 3 di #5297): the side panel is gone; the tab leads to the one chat of the game.
+  it('C1: la scheda AI Chat porta alla chat del gioco', async () => {
     const gameDetail = makeLibraryGameDetail({
       gameId: 'g1',
       gameTitle: 'Nanolith',
@@ -205,11 +195,11 @@ describe('LibroGameDetailView', () => {
     const chatPanel = screen.getByRole('tabpanel');
     expect(chatPanel).not.toHaveTextContent(/in arrivo con la prossima iter/);
 
-    await user.click(within(chatPanel).getByRole('button', { name: /chat/i }));
-    expect(mockOpenChat).toHaveBeenCalledTimes(1);
-    expect(mockOpenChat).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'g1', name: 'Nanolith' })
+    expect(within(chatPanel).getByRole('link', { name: /chat/i })).toHaveAttribute(
+      'href',
+      '/library/g1/agent'
     );
+    expect(within(chatPanel).queryByRole('button')).not.toBeInTheDocument();
   });
 
   // #5315: the Toolbox and Toolkit tabs linked to `/library/[gameId]/toolbox` and `/toolkit`, two old addresses that

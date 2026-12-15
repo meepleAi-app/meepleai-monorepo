@@ -1,3 +1,5 @@
+import { gameChatHref } from '@/lib/chat/game-chat-href';
+
 import type { ConnectionChipProps } from '../types';
 
 export interface GameConnectionsCounts {
@@ -55,9 +57,9 @@ export function buildGameConnections(
       disabled: !handlers.onChatClick && !gameId,
       onClick: handlers.onChatClick,
       onCreate: counts.chatCount === 0 ? handlers.onChatPlus : undefined,
-      // ADR-061: /games/{id}/chat removed (was orphan). Redirect to chat
-      // creation flow with game pre-selected via query filter.
-      href: gameId ? `/chat/new?gameId=${gameId}` : undefined,
+      // #5367: the one chat of the game. /games/{id}/chat was removed (ADR-061, orphan) and its stand-in, the
+      // `/chat/new?gameId=` redirect, is no longer needed.
+      href: gameId ? gameChatHref({ kind: 'catalog', id: gameId }) : undefined,
     },
     {
       label: 'Sessioni',

@@ -21,6 +21,7 @@ import { useCallback, useRef, useState, type JSX } from 'react';
 import Link from 'next/link';
 
 import { useTranslation } from '@/hooks/useTranslation';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 import { usePhotoBatchStatus } from '@/lib/gamebook/hooks/usePhotoBatchStatus';
 import { usePhotoBatchUpload } from '@/lib/gamebook/hooks/usePhotoBatchUpload';
 import { batchProgressPercent } from '@/lib/gamebook/schemas';
@@ -346,7 +347,7 @@ export function PhotoUploader({ gameId }: PhotoUploaderProps): JSX.Element {
             )}
           </p>
           <Link
-            href={`/chat?gameId=${gameId}`}
+            href={gameChatHref({ kind: 'catalog', id: gameId })}
             data-testid="start-chat-link"
             className="inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
           >

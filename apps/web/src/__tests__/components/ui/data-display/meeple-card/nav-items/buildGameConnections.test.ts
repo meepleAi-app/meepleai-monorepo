@@ -14,9 +14,8 @@ describe('buildGameConnections', () => {
     const items = buildGameConnections(counts, handlers, 'abc123');
     expect(items.find(i => i.entityType === 'kb')?.href).toBe('/games/abc123/kb');
     expect(items.find(i => i.entityType === 'session')?.href).toBe('/games/abc123/sessions');
-    // ADR-061: /games/[id]/chat was deleted (orphan route). Chat slot now
-    // redirects to chat creation flow with game pre-selected via query.
-    expect(items.find(i => i.entityType === 'chat')?.href).toBe('/chat/new?gameId=abc123');
+    // #5367: the chat slot leads to the one chat of the game, not to the chat-creation redirect.
+    expect(items.find(i => i.entityType === 'chat')?.href).toBe('/library/abc123/agent');
   });
 
   it('href is undefined when no gameId', () => {

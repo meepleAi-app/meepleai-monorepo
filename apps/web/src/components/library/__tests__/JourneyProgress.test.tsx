@@ -13,6 +13,8 @@
  * - Step 1 complete when gameId provided
  * - Step 1 complete when privateGamesData has totalCount > 0
  * - Steps 2-5 driven by query data
+ * - Step "Chat": done with at least one question asked on the game (`useGameQuestions`, #5367), and it leads to the
+ *   chat of the private game
  */
 
 import { render, screen, waitFor } from '@testing-library/react';
@@ -29,8 +31,8 @@ vi.mock('@/hooks/queries/usePdfProcessingStatus', () => ({
   usePdfProcessingStatus: vi.fn(),
 }));
 
-vi.mock('@/hooks/queries/useChatSessions', () => ({
-  useRecentChatSessions: vi.fn(),
+vi.mock('@/hooks/queries/useGameQuestions', () => ({
+  useGameQuestions: vi.fn(),
 }));
 
 vi.mock('@tanstack/react-query', async importOriginal => {
@@ -52,8 +54,7 @@ vi.mock('@/lib/api', () => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { usePdfProcessingStatus } = (await import('@/hooks/queries/usePdfProcessingStatus')) as any;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { useRecentChatSessions } = (await import('@/hooks/queries/useChatSessions')) as any;
+const { useGameQuestions } = (await import('@/hooks/queries/useGameQuestions')) as any;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { useQuery } = (await import('@tanstack/react-query')) as any;
 
@@ -66,7 +67,8 @@ function mockAllHooks({
   pdfStatus = undefined as { status: string; progress?: number | null } | undefined,
   pdfError = false,
   pdfLoading = false,
-  chatGameIds = [] as string[],
+  /** How many questions the user asked on the game (the hook returns at most the last three). */
+  questionCount = 0,
 } = {}) {
   useQuery.mockReturnValue({
     data: privateGamesCount > 0 ? { totalCount: privateGamesCount } : undefined,
@@ -81,20 +83,13 @@ function mockAllHooks({
 
   // Issue #4138: il mock di useGameAgents e' uscito con il passo "crea agente".
 
-  useRecentChatSessions.mockReturnValue({
-    data: {
-      sessions: chatGameIds.map((gameId, i) => ({
-        id: `session-${i}`,
-        gameId,
-        title: `Chat ${i}`,
-        lastMessageAt: null,
-        lastMessagePreview: null,
-        messageCount: 0,
-        isArchived: false,
-        createdAt: '2026-01-01T00:00:00Z',
-        userId: 'user-1',
-      })),
-    },
+  // The same shape the hook gives (`GameQuestion[]` through `select`); `undefined` while the thread list loads.
+  useGameQuestions.mockReturnValue({
+    data: Array.from({ length: questionCount }, (_, i) => ({
+      threadId: `thread-${i}`,
+      question: `Domanda ${i}`,
+      askedAt: '2026-01-01T00:00:00Z',
+    })),
   });
 }
 
@@ -339,26 +334,44 @@ describe('JourneyProgress', () => {
   });
 
   describe('Step 4: Chat', () => {
-    // #5315: the journey is about a private game, whose page is `/library/private/[id]`. The step pointed at
-    // `/library/<id>?tab=aiChat`, the chat tab of a page that no longer has tabs and that only forwards private ids.
-    it('leads to the page of the private game, where the questions on the rules are asked', () => {
+    // #5367: the journey is about a private game, and its chat is the one of the game, at `/library/private/[id]/agent`.
+    // The step led to the page of the game (#5315), one tap away from the chat.
+    it('passo «Chat» da fare porta alla chat del gioco privato', () => {
       mockAllHooks({
         pdfStatus: { status: 'indexed' },
-        chatGameIds: [],
+        questionCount: 0,
       });
 
       render(<JourneyProgress gameId="game-1" />);
 
       expect(screen.getByRole('link', { name: 'Chat' })).toHaveAttribute(
         'href',
-        '/library/private/game-1'
+        '/library/private/game-1/agent'
       );
+    });
+
+    // D-4: the step used to read `chat_sessions`, which a private game can never have (FK to `shared_games`), so it
+    // could not complete for it. The questions of the game come from its chat threads, private or not.
+    it('passo «Chat» completo con almeno una domanda sul gioco privato', async () => {
+      mockAllHooks({
+        pdfStatus: { status: 'indexed' },
+        questionCount: 1,
+      });
+
+      render(<JourneyProgress gameId="game-1" />);
+
+      // Steps 1-3 are done, so the chat was the last one: the journey is complete and closes itself.
+      await waitFor(() => {
+        expect(localStorage.getItem('journey-progress-dismissed-game-1')).toBe('true');
+      });
+      expect(screen.queryByTestId('journey-progress')).not.toBeInTheDocument();
+      expect(useGameQuestions).toHaveBeenCalledWith('game-1');
     });
 
     it('step 4 is "active" when agent exists but no chats', () => {
       mockAllHooks({
         pdfStatus: { status: 'indexed' },
-        chatGameIds: [],
+        questionCount: 0,
       });
 
       render(<JourneyProgress gameId="game-1" />);
@@ -370,7 +383,7 @@ describe('JourneyProgress', () => {
       // When all 4 steps are complete, component auto-dismisses
       mockAllHooks({
         pdfStatus: { status: 'indexed' },
-        chatGameIds: ['game-1'],
+        questionCount: 1,
       });
 
       render(<JourneyProgress gameId="game-1" />);
@@ -380,16 +393,14 @@ describe('JourneyProgress', () => {
       });
     });
 
-    it('step 4 is not completed by chat sessions for OTHER games', () => {
-      mockAllHooks({
-        pdfStatus: { status: 'indexed' },
-        chatGameIds: ['other-game-id'],
-      });
+    it('step 4 asks for the questions of the game of the journey, and without a game it is not completed', () => {
+      // The hook returns questions that belong to the game it is given: nothing here can come from another game.
+      mockAllHooks({ questionCount: 2 });
 
-      render(<JourneyProgress gameId="game-1" />);
+      render(<JourneyProgress />);
 
-      // step 5 should be active (agent exists) not completed
-      expect(screen.getByTestId('journey-step-chat')).toHaveAttribute('data-status', 'active');
+      expect(useGameQuestions).toHaveBeenCalledWith(undefined);
+      expect(screen.getByTestId('journey-step-chat')).toHaveAttribute('data-status', 'pending');
     });
   });
 
@@ -398,7 +409,7 @@ describe('JourneyProgress', () => {
       mockAllHooks({
         privateGamesCount: 1,
         pdfStatus: { status: 'indexed' },
-        chatGameIds: ['game-1'],
+        questionCount: 1,
       });
 
       render(<JourneyProgress gameId="game-1" />);
@@ -412,7 +423,7 @@ describe('JourneyProgress', () => {
       mockAllHooks({
         privateGamesCount: 1,
         pdfStatus: { status: 'indexed' },
-        chatGameIds: ['game-1'],
+        questionCount: 1,
       });
 
       render(<JourneyProgress gameId="game-1" />);

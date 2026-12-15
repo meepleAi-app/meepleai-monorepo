@@ -3,11 +3,12 @@
  *
  * GamebookPlayShell argTypes matrix story — DS-17 Phase D-2 (sub-issue #2174).
  *
- * State-driving strategy (STATIC — MSW + Zustand decorator, no play functions):
+ * State-driving strategy (STATIC — MSW, no play functions):
  *   The real GamebookPlayShell is a form-based shell (paragraph progress tracker +
- *   "Traduci pagina" link + "Apri chat con agente" button). It has NO tabs, NO chat
+ *   "Traduci pagina" link + "Apri chat con agente" link). It has NO tabs, NO chat
  *   overlay, NO glossary sheet — those are aspirational mockup states not yet
- *   implemented in the real component.
+ *   implemented in the real component. The chat link leads to the chat of the game
+ *   (#5367: it opened the side panel, which a Zustand decorator seeded here).
  *
  *   MSW is REQUIRED: `useGamebookCampaign` calls GET /api/v1/gamebook/campaigns/{id}
  *   and without a handler the component renders the loading skeleton on every frame.
@@ -22,9 +23,9 @@
  *                           visible. Maps to mockup state-02 (encounter-tab with
  *                           multi-book context visible in the sidebar).
  *
- *   Frame03_ChatOverlay  — campaign §289 + Zustand decorator pre-seeds
- *                           useChatPanelStore with isOpen=true so the chat button
- *                           reflects the active-chat state.
+ *   Frame03_ChatOverlay  — campaign §289, with the chat link in the header. There is no
+ *                           overlay any more (#5367), so it renders like Frame01: it stays
+ *                           for the snapshot harness (`librogame.snapshot.spec.ts`).
  *                           Maps to mockup state-03 (chat-overlay active).
  *
  *   Frame04_GlossaryInline — campaign with 10-entry history list rendered below the
@@ -48,37 +49,10 @@ import {
   MOCK_CAMPAIGN_ID,
   MOCK_GAME_ID,
 } from '@/__tests__/fixtures/mockup-pilots/librogame/librogame-play-session';
-import { useChatPanelStore } from '@/lib/stores/chat-panel-store';
 
 import { GamebookPlayShell } from './GamebookPlayShell';
 
-import type { Decorator } from '@storybook/react';
 import type { Meta, StoryObj } from '@storybook/react';
-
-// ---------------------------------------------------------------------------
-// Decorator — seeds Zustand useChatPanelStore.isOpen before each story renders.
-// Used only by Frame03_ChatOverlay to simulate the chat panel being active.
-// ---------------------------------------------------------------------------
-const chatOpenDecorator: Decorator = Story => {
-  useChatPanelStore.setState({
-    isOpen: true,
-    gameContext: {
-      id: MOCK_GAME_ID,
-      name: 'Con i ragazzi — Eldoria',
-      pdfCount: 0,
-      kbStatus: 'ready',
-    },
-  });
-  return <Story />;
-};
-
-// ---------------------------------------------------------------------------
-// Default decorator — ensures chat panel is closed for non-chat frames.
-// ---------------------------------------------------------------------------
-const chatClosedDecorator: Decorator = Story => {
-  useChatPanelStore.setState({ isOpen: false, gameContext: null });
-  return <Story />;
-};
 
 // ---------------------------------------------------------------------------
 // Meta
@@ -103,7 +77,7 @@ const meta: Meta<typeof GamebookPlayShell> = {
           'Tutti i frame usano la vera GamebookPlayShell MSW-driven — ' +
           'GET /gamebook/campaigns/{id} è obbligatorio o il componente mostra lo skeleton. ' +
           'Frame02 mostra il BookPicker (2 libri narrativi). ' +
-          'Frame03 usa un Zustand decorator per simulare il chat panel aperto. ' +
+          "Frame03 non ha più un pannello da simulare: il link alla chat del gioco è nell'header. " +
           'Frame04 mostra la history dei paragrafi visitati (10 voci).',
       },
     },
@@ -113,7 +87,6 @@ const meta: Meta<typeof GamebookPlayShell> = {
     // `default` is declared in fidelity.json for this mockup.
     canonicalStates: ['default'],
   },
-  decorators: [chatClosedDecorator],
   argTypes: {
     campaignId: {
       control: 'text',
@@ -121,7 +94,7 @@ const meta: Meta<typeof GamebookPlayShell> = {
     },
     gameId: {
       control: 'text',
-      description: 'Game UUID — passed to "Apri chat" context + "Traduci pagina" link.',
+      description: 'Game UUID — used by the "Apri chat con agente" and "Traduci pagina" links.',
     },
     gameRef: {
       control: 'object',
@@ -153,7 +126,7 @@ export const Frame01_StoryTab: Story = {
           'Campagna "Con i ragazzi — Eldoria" caricata via MSW. ' +
           'Un solo libro narrativo → BookPicker nascosto, submit abilitato. ' +
           'History degli ultimi 7 paragrafi visitati visibile sotto il form. ' +
-          'Bottone "Apri chat con agente" + link "Traduci pagina" presenti nell\'header.',
+          'Link "Apri chat con agente" (alla chat del gioco) + link "Traduci pagina" presenti nell\'header.',
       },
     },
   },
@@ -179,11 +152,10 @@ export const Frame02_EncounterTab: Story = {
   },
 };
 
-// ── Frame 03 · Chat Overlay — Zustand decorator: chat panel isOpen=true ───────
+// ── Frame 03 · Chat — the header link leads to the chat of the game ───────────
 
 export const Frame03_ChatOverlay: Story = {
-  name: '03 · Chat Overlay — chat panel Zustand pre-seeded: isOpen=true',
-  decorators: [chatOpenDecorator],
+  name: '03 · Chat — «Apri chat con agente» porta alla chat del gioco',
   parameters: {
     msw: {
       handlers: mswForLibrogamePlaySessionState,
@@ -191,11 +163,10 @@ export const Frame03_ChatOverlay: Story = {
     docs: {
       description: {
         story:
-          'Stato 03 mockup. Chat panel pre-aperto via Zustand decorator ' +
-          '(useChatPanelStore.setState({isOpen:true, gameContext:{...}})). ' +
-          'Il pulsante "Apri chat con agente" nell\'header riflette il contesto gioco attivo. ' +
-          'Il game context è pre-seeded con gameId e kbStatus=ready. ' +
-          'Maps to mockup chat-overlay state dove il tutor è attivo.',
+          'Stato 03 mockup. Il pannello laterale della chat non esiste più (#5367): ' +
+          '"Apri chat con agente" nell\'header è un link a /library/{gameId}/agent, la chat del gioco. ' +
+          'Il frame si vede come il 01 e resta per il banco degli snapshot. ' +
+          'Maps to mockup chat-overlay state, ormai superato.',
       },
     },
   },

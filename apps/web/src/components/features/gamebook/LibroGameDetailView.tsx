@@ -20,13 +20,14 @@
 
 import { useState, type ReactElement } from 'react';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import { GameBookList } from '@/components/features/gamebook/GameBookList';
 import { NanolithCampaignCTA } from '@/components/features/gamebook/NanolithCampaignCTA';
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { GameBookDto } from '@/lib/api/gamebook';
-import { useChatPanelStore } from '@/lib/stores/chat-panel-store';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -50,7 +51,6 @@ export function LibroGameDetailView({
   booksLoading,
 }: LibroGameDetailViewProps): ReactElement {
   const router = useRouter();
-  const openChat = useChatPanelStore(s => s.open);
   const [tab, setTab] = useState<TabId>('info');
 
   const playersLabel =
@@ -182,16 +182,7 @@ export function LibroGameDetailView({
           )}
           {/* #2750 C1 — the non-Info tab wires to a real surface (was a placeholder). */}
           {tab === 'chat' && (
-            <ChatTabPanel
-              onOpen={() =>
-                openChat({
-                  id: gameDetail.gameId,
-                  name: gameDetail.gameTitle,
-                  pdfCount: gameDetail.chunkCount ?? 0,
-                  kbStatus: 'ready',
-                })
-              }
-            />
+            <ChatTabPanel href={gameChatHref({ kind: 'catalog', id: gameDetail.gameId })} />
           )}
         </section>
       </main>
@@ -327,22 +318,21 @@ function InfoPanel({
   );
 }
 
-// #2750 C1 — AI Chat tab: opens the global chat panel (chat-panel-store) preseeded
-// with this game's context, mirroring GamebookPlayShell's "Apri chat con agente".
-function ChatTabPanel({ onOpen }: { onOpen: () => void }): ReactElement {
+// #2750 C1 — AI Chat tab: leads to the one chat of the game (#5367: it opened the side panel before),
+// like GamebookPlayShell's "Apri chat con agente".
+function ChatTabPanel({ href }: { href: string }): ReactElement {
   return (
     <div className="rounded-[14px] border border-dashed border-[rgba(180,130,80,0.32)] bg-card p-6 text-center">
       <p className="mb-3 text-[15px] text-[#5a4a38]">
         Chatta con l&rsquo;<strong>agente Tutor</strong> per Q&amp;A sulle regole, con citazioni
         dalla knowledge base.
       </p>
-      <button
-        type="button"
-        onClick={onOpen}
+      <Link
+        href={href}
         className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
       >
         <span aria-hidden="true">💬</span> Apri chat con l&rsquo;agente
-      </button>
+      </Link>
     </div>
   );
 }

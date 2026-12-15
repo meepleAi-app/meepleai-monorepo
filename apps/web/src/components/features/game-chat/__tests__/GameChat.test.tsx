@@ -806,6 +806,30 @@ describe('GameChat', () => {
     expect(page9).toHaveAttribute('aria-pressed', 'true');
   });
 
+  // Revisione finale, chatui M2: la conversazione creata da questa chat sparisce (cancellata in un'altra scheda). La
+  // chat torna all'ultima, e la domanda dopo non deve finire nel thread che non c'è più.
+  it('la conversazione creata qui sparisce altrove: la domanda dopo non va nel thread cancellato', async () => {
+    const { user, client } = renderChat();
+    await screen.findByRole('button', { name: FIRST_STARTING_QUESTION });
+
+    await ask(user, 'Chi comincia?');
+    expect(scripted().calls[0].request).toMatchObject({ chatId: 'new-1' });
+    await act(() => scripted().push(token('Il primo giocatore.')));
+    serverSaves('new-1', 'Chi comincia?', 'm-2', 'Il primo giocatore.');
+    await act(() => scripted().push(complete({ answerMessageId: 'm-2' })));
+    await act(() => scripted().end());
+    await waitFor(() => expect(questionField()).toBeEnabled());
+
+    // Tornando sulla scheda il dettaglio si rilegge: 404, e la chat torna all'ultima, che non c'è.
+    server.delete('new-1');
+    await act(() => client.refetchQueries({ queryKey: chatThreadKeys.detail('new-1') }));
+    expect(await screen.findByText('Cosa vuoi sapere su Porto Ventoso?')).toBeInTheDocument();
+
+    await ask(user, 'E dopo?');
+    expect(api.chat.createThread).toHaveBeenCalledTimes(2);
+    expect(scripted().calls[1].request).toMatchObject({ chatId: 'new-2' });
+  });
+
   it('Nuova conversazione: nessuna richiesta al server, stile Auto, indirizzo consumato', async () => {
     storeThread(savedConversation('t1', { agentType: 'tutor' }));
     const { user, onAddressConsumed } = renderChat({ kind: 'thread', id: 't1' });

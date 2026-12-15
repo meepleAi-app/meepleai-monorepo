@@ -220,8 +220,11 @@ export function GameChat({
     setSelection({ kind: 'thread', id: latestToHold.id });
   }, [latestToHold, queryClient]);
 
-  // Il thread chiesto dall'indirizzo non si apre: si torna all'ultima, e l'indirizzo non dice più cosa si vede.
+  // Il thread aperto non si apre più (chiesto dall'indirizzo, o cancellato altrove): si torna all'ultima, e l'indirizzo
+  // non dice più cosa si vede. Lo stream lascia quel thread, anche quello creato dal primo invio: la domanda dopo non
+  // deve finire in un thread che non c'è.
   const leaveMissingThread = useEffectEvent(() => {
+    stream.reset();
     setSelection({ kind: 'latest' });
     consumeAddress();
   });

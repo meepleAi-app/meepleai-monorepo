@@ -18,10 +18,14 @@
  */
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 
 import Link from 'next/link';
 
+import {
+  CONVERSATION_MENU_ITEM_CLASS,
+  ConversationMenuItemLabel,
+} from '@/components/features/conversations/ConversationMenuItem';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,19 +49,6 @@ export interface ThreadMenuProps {
   readonly actions: ThreadMenuActions | null;
 }
 
-const ITEM_CLASS = 'min-h-11 gap-3 rounded-md px-3 text-base font-bold';
-
-function ItemLabel({ icon, children }: { icon: string; children: ReactNode }): JSX.Element {
-  return (
-    <>
-      <span aria-hidden="true" className="w-5 shrink-0 text-center">
-        {icon}
-      </span>
-      <span className="flex-1">{children}</span>
-    </>
-  );
-}
-
 export function ThreadMenu({ actions }: ThreadMenuProps): JSX.Element {
   return (
     <DropdownMenu>
@@ -71,32 +62,32 @@ export function ThreadMenu({ actions }: ThreadMenuProps): JSX.Element {
         {actions ? (
           <>
             <DropdownMenuItem
-              className={ITEM_CLASS}
+              className={CONVERSATION_MENU_ITEM_CLASS}
               disabled={actions.disabled}
               onSelect={actions.onNew}
             >
-              <ItemLabel icon="＋">Nuova conversazione</ItemLabel>
+              <ConversationMenuItemLabel icon="＋">Nuova conversazione</ConversationMenuItemLabel>
             </DropdownMenuItem>
             <DropdownMenuItem
-              className={ITEM_CLASS}
+              className={CONVERSATION_MENU_ITEM_CLASS}
               disabled={actions.disabled || !actions.canEditThread}
               onSelect={actions.onRename}
             >
-              <ItemLabel icon="✎">Rinomina</ItemLabel>
+              <ConversationMenuItemLabel icon="✎">Rinomina</ConversationMenuItemLabel>
             </DropdownMenuItem>
             <DropdownMenuItem
-              className={ITEM_CLASS}
+              className={CONVERSATION_MENU_ITEM_CLASS}
               disabled={actions.disabled || !actions.canEditThread}
               onSelect={actions.onDelete}
             >
-              <ItemLabel icon="🗑">Cancella</ItemLabel>
+              <ConversationMenuItemLabel icon="🗑">Cancella</ConversationMenuItemLabel>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
         ) : null}
-        <DropdownMenuItem asChild className={ITEM_CLASS}>
+        <DropdownMenuItem asChild className={CONVERSATION_MENU_ITEM_CLASS}>
           <Link href="/chat">
-            <ItemLabel icon="☰">Tutte le conversazioni</ItemLabel>
+            <ConversationMenuItemLabel icon="☰">Tutte le conversazioni</ConversationMenuItemLabel>
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>

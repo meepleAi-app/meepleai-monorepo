@@ -18,7 +18,7 @@
  * alla libreria se la pagina è la prima della scheda.
  */
 
-import { useEffect, useId, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type JSX } from 'react';
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -38,6 +38,7 @@ import { conversationTitle } from '@/lib/chat/conversation-title';
 import { gameChatHref } from '@/lib/chat/game-chat-href';
 
 import { ConversationDeleteDialog } from './ConversationDeleteDialog';
+import { CONVERSATION_MENU_ITEM_CLASS, ConversationMenuItemLabel } from './ConversationMenuItem';
 import { ConversationRenameDialog } from './ConversationRenameDialog';
 
 const LIBRARY_HREF = '/library';
@@ -45,8 +46,6 @@ const LOAD_ERROR = 'Non è stato possibile leggere le tue conversazioni.';
 const MORE_IN_EACH_GAME =
   'Qui ci sono le più recenti: le altre restano nella chat di ciascun gioco.';
 const SKELETON_ROWS = 4;
-
-const ITEM_CLASS = 'min-h-11 gap-3 rounded-md px-3 text-base font-bold';
 
 /** Una finestra aperta dal menu di una riga, sulla conversazione di quella riga. */
 type RowDialog = {
@@ -56,17 +55,6 @@ type RowDialog = {
 
 /** Apre una finestra; `opener` è il pulsante del menu, dove torna il fuoco quando la finestra si chiude. */
 type RowAction = (opener: HTMLElement | null) => void;
-
-function ItemLabel({ icon, children }: { icon: string; children: ReactNode }): JSX.Element {
-  return (
-    <>
-      <span aria-hidden="true" className="w-5 shrink-0 text-center">
-        {icon}
-      </span>
-      <span className="flex-1">{children}</span>
-    </>
-  );
-}
 
 function RowMenu({
   title,
@@ -91,11 +79,17 @@ function RowMenu({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52 max-w-[calc(100vw-1rem)]">
-        <DropdownMenuItem className={ITEM_CLASS} onSelect={() => onRename(triggerRef.current)}>
-          <ItemLabel icon="✎">Rinomina</ItemLabel>
+        <DropdownMenuItem
+          className={CONVERSATION_MENU_ITEM_CLASS}
+          onSelect={() => onRename(triggerRef.current)}
+        >
+          <ConversationMenuItemLabel icon="✎">Rinomina</ConversationMenuItemLabel>
         </DropdownMenuItem>
-        <DropdownMenuItem className={ITEM_CLASS} onSelect={() => onDelete(triggerRef.current)}>
-          <ItemLabel icon="🗑">Cancella</ItemLabel>
+        <DropdownMenuItem
+          className={CONVERSATION_MENU_ITEM_CLASS}
+          onSelect={() => onDelete(triggerRef.current)}
+        >
+          <ConversationMenuItemLabel icon="🗑">Cancella</ConversationMenuItemLabel>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

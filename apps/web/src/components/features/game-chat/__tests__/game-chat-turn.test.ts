@@ -367,20 +367,28 @@ describe('il turno della chat del gioco', () => {
   });
 
   it('CONTINUATION_INVALID su una continuazione: failed, con la sua frase e senza gettone', () => {
-    const turn = applyStreamEvent(
-      continuationTurn('m1', 'Ogni giocatore pesca'),
-      error({
-        errorCode: 'CONTINUATION_INVALID',
-        errorMessage: 'Continuation token is invalid or expired',
-      })
-    );
+    const saved = 'Ogni giocatore pesca';
+    const rejected = error({
+      errorCode: 'CONTINUATION_INVALID',
+      errorMessage: 'Continuation token is invalid or expired',
+    });
 
+    const turn = applyStreamEvent(continuationTurn('m1', saved), rejected);
     expect(turn.phase).toBe('failed');
     expect(turn.errorCode).toBe(CONTINUATION_INVALID);
     expect(turn.errorMessage).toBe(qaStreamKnownErrorMessage(CONTINUATION_INVALID));
     expect(turn.errorMessage).toEqual(expect.any(String));
     expect(turn.continuationToken).toBeNull();
-    expect(turn.answer).toBe('Ogni giocatore pesca');
+    expect(turn.answer).toBe(saved);
+
+    // Il gettone rifiutato viene prima della regola del testo: anche dopo token nuovi, failed e non
+    // interrupted. Senza token nuovi quella regola darebbe failed comunque, quindi è questo il caso
+    // che distingue il passo.
+    const afterNewText = play(continuationTurn('m1', saved), token(' due'), rejected);
+    expect(afterNewText.phase).toBe('failed');
+    expect(afterNewText.errorCode).toBe(CONTINUATION_INVALID);
+    expect(afterNewText.errorMessage).toBe(qaStreamKnownErrorMessage(CONTINUATION_INVALID));
+    expect(afterNewText.continuationToken).toBeNull();
   });
 
   it('una continuazione interrotta dopo token nuovi: interrupted', () => {

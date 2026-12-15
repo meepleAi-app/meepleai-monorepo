@@ -785,6 +785,27 @@ describe('GameChat', () => {
     expect(page14).toHaveAttribute('aria-pressed', 'false');
   });
 
+  // Dubbio 8 di C14: a pannello aperto, lo stesso riferimento toccato di nuovo vale come un'apertura nuova.
+  it('su desktop, lo stesso riferimento toccato di nuovo riporta alla sua pagina', async () => {
+    viewportIs(true);
+    storeThread(savedConversation('t1'));
+    const { user } = renderChat();
+    const page9 = await screen.findByRole('button', { name: 'Regolamento (IT) · p. 9' });
+
+    await user.click(page9);
+    const aside = screen.getByRole('complementary', { name: 'Regolamento (IT)' });
+    expect(aside).toHaveTextContent('pagina 9 di 20');
+    await user.click(within(aside).getByRole('button', { name: 'Pagina successiva' }));
+    expect(aside).toHaveTextContent('pagina 10 di 20');
+
+    await user.click(page9);
+
+    expect(screen.getByRole('complementary', { name: 'Regolamento (IT)' })).toHaveTextContent(
+      'pagina 9 di 20'
+    );
+    expect(page9).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('Nuova conversazione: nessuna richiesta al server, stile Auto, indirizzo consumato', async () => {
     storeThread(savedConversation('t1', { agentType: 'tutor' }));
     const { user, onAddressConsumed } = renderChat({ kind: 'thread', id: 't1' });

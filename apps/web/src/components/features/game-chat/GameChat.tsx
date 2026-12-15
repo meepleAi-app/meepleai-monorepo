@@ -161,6 +161,8 @@ export function GameChat({
   /** Il posto del menu «⋯» nella testata: le finestre si aprono dalle sue voci. */
   const menuSlotRef = useRef<HTMLSpanElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** I tocchi sui riferimenti: ognuno è un'apertura nuova, anche dello stesso riferimento (`ManualPageTarget.tap`). */
+  const referenceTapsRef = useRef(0);
 
   const chatThread = useGameChatThread(game.id, selection);
   const { thread } = chatThread;
@@ -251,7 +253,8 @@ export function GameChat({
     ? { pdfId: openPage.target.pdfId, page: openPage.target.page }
     : null;
   const handleOpenReference = useCallback((target: ManualPageTarget, opener: HTMLButtonElement) => {
-    setOpenPage({ target, opener });
+    referenceTapsRef.current += 1;
+    setOpenPage({ target: { ...target, tap: referenceTapsRef.current }, opener });
   }, []);
   const opener = openPage?.opener ?? null;
   const closePage = useCallback(() => {

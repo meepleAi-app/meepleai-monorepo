@@ -17,7 +17,8 @@
  *
  * Un PDF diverso è un altro visore: chi lo ospita lo monta con `key={pdfId}`. Un'altra pagina dello stesso PDF no, e
  * non riscarica niente: il visore segue la pagina del riferimento, e la scelta fatta con ‹ e › vale finché il
- * riferimento è quello: se cambia, la scelta si dimentica (anche se poi il riferimento torna uguale).
+ * riferimento è quello e non lo si tocca di nuovo: se cambia, o chi ospita il visore dà un tocco nuovo (`tap`), la
+ * scelta si dimentica.
  */
 
 import { useCallback, useEffect, useState, type JSX } from 'react';
@@ -31,6 +32,11 @@ export interface ManualPageTarget {
   readonly pdfId: string;
   readonly page: number | null;
   readonly name: string;
+  /**
+   * Il tocco che l'ha aperto. Chi ospita il visore ne dà uno nuovo a ogni tocco: così lo stesso riferimento, toccato
+   * di nuovo a pagina aperta, riporta alla sua pagina anche dopo ‹ e ›.
+   */
+  readonly tap?: number;
 }
 
 /** I passi dell'ingrandimento, come multipli della scala che fa entrare la pagina intera. */
@@ -98,11 +104,12 @@ export function ManualPageViewer({
   const [unreadable, setUnreadable] = useState(false);
   const [choice, setChoice] = useState<PageChoice | null>(null);
 
-  const targetKey = `${target.pdfId}#${target.page ?? ''}`;
-  // La scelta fatta con ‹ e › vale per il riferimento con cui è stata fatta. Cambiato il riferimento si dimentica: se
-  // più tardi torna uguale a prima (p. 14, p. 9, di nuovo p. 14) chi lo tocca vuole la pagina del riferimento, non
-  // quella a cui era arrivato girando. Stato derivato in render (react.dev, «Adjusting state when a prop changes»):
-  // questo render si scarta e riparte subito, senza un frame con la pagina sbagliata.
+  const targetKey = `${target.pdfId}#${target.page ?? ''}#${target.tap ?? ''}`;
+  // La scelta fatta con ‹ e › vale per il riferimento, e il tocco, con cui è stata fatta. Cambiato il riferimento si
+  // dimentica: se più tardi torna uguale a prima (p. 14, p. 9, di nuovo p. 14) chi lo tocca vuole la pagina del
+  // riferimento, non quella a cui era arrivato girando. Lo stesso vale per lo stesso riferimento toccato di nuovo.
+  // Stato derivato in render (react.dev, «Adjusting state when a prop changes»): questo render si scarta e riparte
+  // subito, senza un frame con la pagina sbagliata.
   if (choice !== null && choice.key !== targetKey) setChoice(null);
   const requestedPage = Math.max(1, target.page ?? 1);
   const wantedPage = choice !== null ? choice.page : requestedPage;

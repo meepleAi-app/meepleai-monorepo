@@ -14,10 +14,12 @@ import type { FeedbackOutcome } from '@/lib/constants/feedback';
 import { downloadFile, getApiBase } from '../core/httpClient';
 import {
   ChatThreadDtoSchema,
+  ConversationListSchema,
   RuleSpecCommentsResponseSchema,
   RuleSpecCommentSchema,
   CacheStatsSchema,
   type ChatThreadDto,
+  type ConversationList,
   type RuleSpecCommentsResponse,
   type RuleSpecComment,
   type CacheStats,
@@ -82,6 +84,8 @@ export interface BulkExportRequest {
 export interface ChatClient {
   // Chat Threads
   getThreadsByGame(gameId: string): Promise<ChatThreadDto[]>;
+  /** #5367 (D9): «Le tue conversazioni», i thread dell'utente col loro gioco, dal più recente. */
+  getMyConversations(params?: { page?: number; pageSize?: number }): Promise<ConversationList>;
   getThreadById(threadId: string): Promise<ChatThreadDto | null>;
   createThread(request: CreateChatThreadRequest): Promise<ChatThreadDto>;
   addMessage(threadId: string, request: AddMessageRequest): Promise<ChatThreadDto>;
@@ -155,6 +159,26 @@ export function createChatClient({ httpClient }: CreateChatClientParams): ChatCl
         ThreadsByGameResponseSchema
       );
       return response?.threads ?? [];
+    },
+
+    /**
+     * Senza parametri, la pagina che il server dà da sé (la prima, 50 righe). `httpClient.get` risponde `null` solo a
+     * un 401, che non è un elenco vuoto: mostrarlo come tale direbbe «nessuna conversazione» a chi ne ha.
+     */
+    async getMyConversations(params?: {
+      page?: number;
+      pageSize?: number;
+    }): Promise<ConversationList> {
+      const query = new URLSearchParams();
+      if (params?.page !== undefined) query.set('page', String(params.page));
+      if (params?.pageSize !== undefined) query.set('pageSize', String(params.pageSize));
+      const search = query.toString();
+      const list = await httpClient.get(
+        `/api/v1/chat-threads/conversations${search ? `?${search}` : ''}`,
+        ConversationListSchema
+      );
+      if (!list) throw new Error('Conversations unavailable (401)');
+      return list;
     },
 
     async getThreadById(threadId: string): Promise<ChatThreadDto | null> {

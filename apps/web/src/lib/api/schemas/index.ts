@@ -13,6 +13,9 @@ export * from './games.schemas';
 // Chat & Knowledge Base schemas
 export * from './chat.schemas';
 
+// «Le tue conversazioni» (#5367)
+export * from './chat-conversations.schemas';
+
 // PDF & Document Processing schemas
 export * from './pdf.schemas';
 

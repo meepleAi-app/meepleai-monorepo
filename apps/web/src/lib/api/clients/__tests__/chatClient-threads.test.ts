@@ -38,6 +38,22 @@ describe('ChatClient - Threads & Messages', () => {
   });
 
   describe('Chat Threads', () => {
+    // #5367 (D9): «Le tue conversazioni».
+    describe('getMyConversations', () => {
+      it('chiede la pagina, se data, e la dimensione', async () => {
+        const list = { items: [], totalCount: 0, page: 2, pageSize: 20 };
+        mockHttpClient.get.mockResolvedValue(list);
+
+        expect(await chatClient.getMyConversations()).toBe(list);
+        expect(await chatClient.getMyConversations({ page: 2, pageSize: 20 })).toBe(list);
+
+        expect(mockHttpClient.get.mock.calls.map(([path]) => path)).toEqual([
+          '/api/v1/chat-threads/conversations',
+          '/api/v1/chat-threads/conversations?page=2&pageSize=20',
+        ]);
+      });
+    });
+
     describe('getThreadsByGame', () => {
       it('should fetch threads for a game', async () => {
         const mockThreads = [

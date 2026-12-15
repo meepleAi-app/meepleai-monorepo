@@ -141,7 +141,7 @@ export interface MeepleCardProps {
    * `<Link href prefetch>` instead of a `<div role="button">`, giving real
    * anchor semantics (prefetch, middle-click / open-in-new-tab, native
    * keyboard focus, SEO) to navigable display cards on public routes.
-   * Currently honored by GridCard only.
+   * Currently honored by GridCard and ListCard (#5367).
    */
   href?: string;
   flippable?: boolean;
@@ -166,7 +166,8 @@ export interface MeepleCardProps {
   /**
    * #5081 — optional actions menu (e.g. Edit, Propose, Delete on a private game), rendered like
    * `coverEditSlot`: OUTSIDE the card's anchor/button root, so it is a real control without axe
-   * nested-interactive. It replaces the decorative `MenuPlaceholder`. Currently honored by GridCard only.
+   * nested-interactive. It replaces the decorative `MenuPlaceholder`. Currently honored by GridCard and by
+   * ListCard (#5367), which sets it over the right end of the row.
    * `actions` + `showQuickActions` render the hover-only quick actions INSIDE the root instead.
    */
   actionsSlot?: ReactNode;

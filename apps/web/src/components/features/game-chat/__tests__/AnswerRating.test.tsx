@@ -13,7 +13,7 @@
 
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnswerRating, useAnswerRatings } from '../AnswerRating';
 
@@ -158,5 +158,120 @@ describe('AnswerRating', () => {
       'aria-pressed',
       'false'
     );
+    // La conferma di m2 arriva dopo quella di m4, e non se la porta via.
+    expect(second.getByRole('button', { name: 'Risposta non utile' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(second.getByText('Grazie!')).toBeInTheDocument();
+  });
+
+  it('con l’invio in volo, altri tocchi sulla stessa risposta non mandano niente, nemmeno sull’altra voce', async () => {
+    let confirm: () => void = () => {};
+    submitKbFeedback.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        confirm = resolve;
+      })
+    );
+    const user = userEvent.setup();
+    const { helpful, notHelpful } = renderRating();
+
+    await user.click(helpful);
+    await user.click(helpful);
+    await user.click(notHelpful);
+    expect(submitKbFeedback).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      confirm();
+    });
+    expect(helpful).toHaveAttribute('aria-pressed', 'true');
+    expect(notHelpful).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('Grazie!')).toBeInTheDocument();
+  });
+});
+
+/**
+ * La conferma del server può arrivare a elenco smontato (un'altra pagina): lo stato allora non si tocca. Con React 19
+ * un `setState` dopo lo smontaggio non avvisa, quindi si guarda ciò che fa sempre: per scegliere la priorità
+ * dell'aggiornamento React legge `window.event`. Contano solo le letture col codice dell'app nello stack, come in
+ * `login/__tests__/_content.test.tsx` (#4134); le due direzioni tengono onesto il rilevatore su questo stesso invio.
+ */
+describe('AnswerRating — la conferma a elenco smontato', () => {
+  let originalWindowEvent: PropertyDescriptor | undefined;
+
+  /** Un frame del codice dell'app: sotto `src/`, non un test, non il getter qui sotto. */
+  const isAppFrame = (frame: string) =>
+    /[\\/]src[\\/]/.test(frame) &&
+    !/__tests__/.test(frame) &&
+    !frame.includes('node_modules') &&
+    !frame.includes('readWindowEvent');
+
+  function watchReadsOfWindowEvent() {
+    const stacks: string[] = [];
+    originalWindowEvent = Object.getOwnPropertyDescriptor(window, 'event');
+    Object.defineProperty(window, 'event', {
+      configurable: true,
+      get: function readWindowEvent() {
+        const limit = Error.stackTraceLimit;
+        Error.stackTraceLimit = 50;
+        try {
+          stacks.push(new Error('window.event').stack ?? '');
+        } finally {
+          Error.stackTraceLimit = limit;
+        }
+        return undefined;
+      },
+    });
+    return {
+      requestedByTheApp: () => stacks.filter(stack => stack.split('\n').some(isAppFrame)),
+    };
+  }
+
+  /** Un invio di «utile» su m2 rimasto in volo, e chi lo conclude. */
+  async function rateInFlight() {
+    let confirm: () => void = () => {};
+    submitKbFeedback.mockReturnValueOnce(
+      new Promise<void>(resolve => {
+        confirm = resolve;
+      })
+    );
+    const view = render(<Ratings messageIds={['m2']} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Risposta utile' }));
+    expect(submitKbFeedback).toHaveBeenCalledTimes(1);
+    return { ...view, confirm: () => confirm() };
+  }
+
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  afterEach(() => {
+    delete (window as unknown as { event?: unknown }).event;
+    if (originalWindowEvent) {
+      Object.defineProperty(window, 'event', originalWindowEvent);
+      originalWindowEvent = undefined;
+    }
+  });
+
+  it('a elenco montato la conferma aggiorna lo stato, e il rilevatore lo vede', async () => {
+    const { confirm } = await rateInFlight();
+    const reads = watchReadsOfWindowEvent();
+
+    await act(async () => {
+      confirm();
+      await settle();
+    });
+
+    expect(reads.requestedByTheApp().length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Grazie!')).toBeInTheDocument();
+  });
+
+  it('a elenco smontato la conferma non chiede nessun aggiornamento', async () => {
+    const { confirm, unmount } = await rateInFlight();
+    unmount();
+    const reads = watchReadsOfWindowEvent();
+
+    confirm();
+    await settle();
+
+    expect(reads.requestedByTheApp()).toEqual([]);
   });
 });

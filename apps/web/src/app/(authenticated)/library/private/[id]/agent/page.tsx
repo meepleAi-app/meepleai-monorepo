@@ -24,6 +24,10 @@
  *   elenca.
  *
  * Il librogame privato monta la chat come ogni gioco: non va alla sua vista, che è della pagina del gioco.
+ *
+ * Il titolo della scheda è quello della chat di un gioco del catalogo, che dà il layout di `/library/[gameId]`: il
+ * formato delle pagine del gioco, «Chiedi alle regole · {gioco} · MeepleAI». Senza il gioco, quello che la pagina dice,
+ * come `/library/private/[id]`.
  */
 
 'use client';
@@ -41,13 +45,21 @@ import {
   PRIVATE_GAMES_BACK,
 } from '@/components/features/game-page/LibraryGameStates';
 import { usePrivateGame } from '@/hooks/queries/useLibrary';
+import { useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { useTranslation } from '@/hooks/useTranslation';
 import { gameChatHref, threadSelectionFromParams } from '@/lib/chat/game-chat-href';
+
+const DOCUMENT_TITLE = 'pages.library.gameDetail.documentTitle';
+
+/** What the page says while it does not show the game: each is also the key of its document title. */
+type NoGame = 'loading' | 'error' | 'notFound';
 
 export default function PrivateGameChatPage(): JSX.Element {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? '';
   const router = useRouter();
   const selection = threadSelectionFromParams(useSearchParams());
+  const { t } = useTranslation();
 
   const { data: game, isError, isFetchedAfterMount, isFetching, refetch } = usePrivateGame(id);
 
@@ -56,6 +68,17 @@ export default function PrivateGameChatPage(): JSX.Element {
   useEffect(() => {
     if (verify && !isFetching) void refetch();
   }, [verify, isFetching, refetch]);
+
+  // Without the game. A fault comes before «not found»: a `null` left in the cache stays the data when its rereading
+  // fails.
+  let noGame: NoGame = 'loading';
+  if (isFetchedAfterMount && isError) noGame = 'error';
+  else if (isFetchedAfterMount && game === null) noGame = 'notFound';
+  useDocumentTitle(
+    game
+      ? t(`${DOCUMENT_TITLE}.chatFormat`, { gameName: game.title })
+      : t(`${DOCUMENT_TITLE}.${noGame}`)
+  );
 
   if (game) {
     return (
@@ -68,11 +91,9 @@ export default function PrivateGameChatPage(): JSX.Element {
       />
     );
   }
-  // A fault comes before «not found»: a `null` left in the cache stays the data when its rereading fails.
-  if (isFetchedAfterMount && isError) {
+  if (noGame === 'error') {
     return <LibraryGameError onRetry={() => void refetch()} back={PRIVATE_GAMES_BACK} />;
   }
-  if (isFetchedAfterMount && game === null)
-    return <LibraryGameNotFound back={PRIVATE_GAMES_BACK} />;
+  if (noGame === 'notFound') return <LibraryGameNotFound back={PRIVATE_GAMES_BACK} />;
   return <GameChatSkeleton />;
 }

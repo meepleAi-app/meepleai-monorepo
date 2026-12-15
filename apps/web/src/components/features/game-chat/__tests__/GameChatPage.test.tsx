@@ -295,11 +295,14 @@ describe('GameChatPage', () => {
     expect(await screen.findByTestId('game-chat')).toBeInTheDocument();
   });
 
-  it('il titolo del documento: «{titolo} · Chiedi alle regole»', async () => {
+  // Il titolo della scheda è della rotta (il layout di `/library/[gameId]`, la pagina del gioco privato), in un formato
+  // solo: la chat non ne mette un secondo, che vincerebbe sul primo.
+  it('non rivendica il titolo della scheda: lo dà la rotta', async () => {
+    document.title = 'Il titolo della rotta';
     api.knowledgeBase.getEmbeddingStatus.mockResolvedValue(READY);
     renderPage();
 
     await screen.findByTestId('game-chat');
-    expect(document.title).toBe('Porto Ventoso · Chiedi alle regole');
+    expect(document.title).toBe('Il titolo della rotta');
   });
 });

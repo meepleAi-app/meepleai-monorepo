@@ -21,11 +21,13 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { renderWithIntl } from '@/__tests__/fixtures/common-fixtures';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 import type { ChatThreadDto } from '@/lib/api/schemas/chat.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
 
+import LibraryGameDetailLayout from '../../layout';
 import LibraryGameChatPage from '../page';
 
 const ID = '22222222-2222-4222-8222-222222222222';
@@ -43,6 +45,8 @@ vi.mock('next/navigation', () => ({
   useParams: () => ({ gameId: ID }),
   useRouter: () => router,
   useSearchParams: () => search.params,
+  // Per il layout della rotta, che dà il titolo della scheda: la pagina sotto `/library/[gameId]` è la chat.
+  useSelectedLayoutSegments: () => ['agent'],
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -314,6 +318,25 @@ describe('/library/[gameId]/agent — la chat del gioco', () => {
     expect(await screen.findByTestId('game-chat')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Nanolith' })).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('/library/[gameId]/agent — il titolo della scheda', () => {
+  // Un formato solo, quello delle pagine del gioco: «{pagina} · {gioco} · MeepleAI», come i documenti e il segnapunti.
+  // Lo dà il layout della rotta; la chat, montata sotto, non ne mette un secondo.
+  it('con la chat aperta, il titolo del layout: «{pagina} · {gioco} · MeepleAI»', async () => {
+    const m = await serveOwned();
+    m.getEmbeddingStatus.mockResolvedValue(READY);
+    renderWithIntl(
+      <QueryClientProvider client={makeTestQueryClient()}>
+        <LibraryGameDetailLayout>
+          <LibraryGameChatPage />
+        </LibraryGameDetailLayout>
+      </QueryClientProvider>
+    );
+
+    await screen.findByTestId('game-chat');
+    expect(document.title).toBe('Ask the rules · Wingspan · MeepleAI');
   });
 });
 

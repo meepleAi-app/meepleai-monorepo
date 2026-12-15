@@ -11,10 +11,11 @@
  */
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { renderWithIntl } from '@/__tests__/fixtures/common-fixtures';
 import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { ForbiddenError, NotFoundError, ServerError } from '@/lib/api/core/errors';
 import type { ChatThreadDto } from '@/lib/api/schemas/chat.schemas';
@@ -150,7 +151,7 @@ function newQueryClient(): QueryClient {
 }
 
 function renderPage(queryClient: QueryClient = newQueryClient()) {
-  render(
+  renderWithIntl(
     <QueryClientProvider client={queryClient}>
       <PrivateGameChatPage />
     </QueryClientProvider>
@@ -230,6 +231,25 @@ describe('/library/private/[id]/agent — la chat del gioco privato', () => {
 
     expect(await screen.findByTestId('game-chat')).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('/library/private/[id]/agent — il titolo della scheda', () => {
+  // Lo stesso formato della chat di un gioco del catalogo (il layout di `/library/[gameId]`) e delle altre pagine del
+  // gioco: «{pagina} · {gioco} · MeepleAI». Senza il gioco, quello che la pagina dice.
+  it('la chat del gioco privato: «{pagina} · {gioco} · MeepleAI»', async () => {
+    renderPage();
+
+    await screen.findByTestId('game-chat');
+    expect(document.title).toBe('Ask the rules · Il gioco di Marco · MeepleAI');
+  });
+
+  it('non trovato: il titolo lo dice', async () => {
+    (await apiMocks()).getPrivateGame.mockRejectedValue(notFound());
+    renderPage();
+
+    await screen.findByRole('heading', { level: 1, name: 'Gioco non trovato' });
+    expect(document.title).toBe('Game not found — MeepleAI');
   });
 });
 

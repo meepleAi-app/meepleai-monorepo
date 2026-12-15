@@ -14,7 +14,9 @@
  *   dettaglio della libreria, che porta l'accesso alle regole.
  * Le regole in preparazione si rileggono da sole: quando sono pronte, al posto del cancello compare la chat.
  *
- * Il titolo della scheda dice il gioco e la pagina.
+ * Il titolo della scheda lo danno le due rotte, nel formato delle pagine del gioco («Chiedi alle regole · {gioco} ·
+ * MeepleAI»): il layout di `/library/[gameId]` e la pagina del gioco privato. Qui non se ne mette un secondo, che
+ * vincerebbe sul loro.
  */
 
 import type { JSX } from 'react';
@@ -29,7 +31,6 @@ import {
 import { GameTintScope } from '@/components/ui/game-tint';
 import { useGameRulesStatus } from '@/hooks/queries/useGameRulesStatus';
 import { libraryKeys } from '@/hooks/queries/useLibrary';
-import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { ThreadSelection } from '@/lib/chat/game-chat-href';
 
 import { ChatTopBar } from './ChatTopBar';
@@ -53,7 +54,6 @@ export function GameChatPage({
 }: GameChatPageProps): JSX.Element {
   const queryClient = useQueryClient();
   const rules = useGameRulesStatus(model.id);
-  useDocumentTitle(`${model.title} · Chiedi alle regole`);
 
   if (rules.isLoading) return <GameChatSkeleton />;
 

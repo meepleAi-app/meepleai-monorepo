@@ -317,6 +317,57 @@ describe('il turno della chat del gioco', () => {
     expect(empty.errorMessage).toBe(QA_GENERIC_FAILURE_MESSAGE);
   });
 
+  // Dopo un Error chi legge lo stream lo vede chiudersi, e chiama closeStream col turno già chiuso: è il percorso più
+  // comune. Un turno chiuso resta com'è, codice e quota compresi.
+  it('la chiusura dello stream e un guasto del trasporto non cambiano un turno già chiuso', () => {
+    const closed: ReadonlyArray<readonly [string, ChatTurn]> = [
+      [
+        'quota',
+        applyStreamEvent(
+          questionTurn('Q?'),
+          error({ errorCode: 'TIER_LIMIT_EXCEEDED', current: 20, max: 20 })
+        ),
+      ],
+      ['no-results', applyStreamEvent(questionTurn('Q?'), error({ errorCode: 'NO_RESULTS' }))],
+      [
+        'interrupted',
+        play(
+          questionTurn('Q?'),
+          token('Ogni giocatore'),
+          error({ errorCode: 'AI_STREAM_INTERRUPTED' })
+        ),
+      ],
+      ['failed', applyStreamEvent(questionTurn('Q?'), error({ errorCode: 'INTERNAL_ERROR' }))],
+      ['done', closeStream(finishedAnswer())],
+    ];
+
+    for (const [phase, turn] of closed) {
+      expect(turn.phase).toBe(phase);
+      expect(closeStream(turn)).toEqual(turn);
+      expect(failTransport(turn, new TypeError('network error'))).toEqual(turn);
+    }
+  });
+
+  it('la quota e NO_RESULTS vengono prima della regola del testo: anche dopo un token, non interrupted', () => {
+    const quota = play(
+      questionTurn('Q?'),
+      token('Ogni giocatore'),
+      error({ errorCode: 'TIER_LIMIT_EXCEEDED', current: 20, max: 20 })
+    );
+    expect(quota.phase).toBe('quota');
+    expect(quota.errorCode).toBe('TIER_LIMIT_EXCEEDED');
+    expect(quota.tierLimit).toMatchObject({ current: 20, max: 20 });
+
+    const missed = play(
+      questionTurn('Q?'),
+      token('Ogni giocatore'),
+      error({ errorCode: 'NO_RESULTS' })
+    );
+    expect(missed.phase).toBe('no-results');
+    expect(missed.errorCode).toBe('NO_RESULTS');
+    expect(missed.errorMessage).toBeNull();
+  });
+
   it('un guasto di trasporto: il 429 ha la sua frase; dopo Complete il turno è done', () => {
     const tooMany = failTransport(questionTurn('Q?'), new QaTooManyRequestsError());
     expect(tooMany.phase).toBe('failed');

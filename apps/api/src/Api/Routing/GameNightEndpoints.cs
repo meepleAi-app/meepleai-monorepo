@@ -3,7 +3,6 @@ using Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 using Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Extensions;
-using FluentValidation;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -478,7 +477,6 @@ internal static class GameNightEndpoints
         Guid id,
         [FromBody] UpdateGameNightRequest request,
         [FromServices] IMediator mediator,
-        [FromServices] IValidator<UpdateGameNightCommand> validator,
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
@@ -495,26 +493,8 @@ internal static class GameNightEndpoints
             GameIds: request.GameIds,
             TimeZoneId: request.TimeZoneId);
 
-        // 🔴 Validazione a mano, come già fa `HandleRespondToInvitationByToken` poche righe sopra
-        // e per la stessa ragione: `UpdateGameNightCommand` è un `ICommand`, cioè un `IRequest`
-        // **non generico**, e `ValidationBehavior<TRequest,TResponse>` è vincolato
-        // `where TRequest : IRequest<TResponse>` — su un command void il vincolo non si chiude e il
-        // behavior non gira. `UpdateGameNightCommandValidator` **esiste** ed era completamente
-        // inerte: misurato, un PUT con `title: "ab"` (il validator pretende almeno 3 caratteri)
-        // rispondeva 204, e uno con `scheduledAt` nel passato pure.
-        //
-        // Si lancia la stessa `ValidationException` di FluentValidation che il behavior lancerebbe,
-        // così `ApiExceptionHandlerMiddleware` la mappa al **422** con lo stesso corpo del POST:
-        // i due verbi devono rispondere allo stesso modo allo stesso input sbagliato.
-        //
-        // Vale per ogni command void del progetto, non solo per questo: la classe è registrata in
-        // #4063 insieme all'altro difetto emerso da #4055.
-        var validazione = await validator.ValidateAsync(command, cancellationToken).ConfigureAwait(false);
-        if (!validazione.IsValid)
-        {
-            throw new ValidationException(validazione.Errors);
-        }
-
+        // #5310: UpdateGameNightCommandValidator runs in ValidationBehavior (422), since the validators of the
+        // commands without a response run. Until then it was validated here by hand (#4063).
         await mediator.Send(command, cancellationToken).ConfigureAwait(false);
         return Results.NoContent();
     }
@@ -789,26 +769,12 @@ internal static class GameNightEndpoints
 
         // Issue #1169: optional guest display name. Trim here so the persisted
         // form matches what the UI will echo back via PublicGameNightInvitationDto.RespondedByName.
-        // Length is enforced at the endpoint because RespondToGameNightInvitationByTokenCommand
-        // is `ICommand` (no TResponse) and MediatR's pipeline behaviors are
-        // registered against IRequest<TResponse> — the FluentValidation
-        // ValidationBehavior therefore does NOT run for void commands here.
+        // #5310: its length is RespondToGameNightInvitationByTokenCommandValidator's (422), which runs since the
+        // validators of the commands without a response run; it was checked here by hand until then (400).
         // The aggregate's NormalizeRespondedByName is defense-in-depth only.
         var displayName = string.IsNullOrWhiteSpace(request.DisplayName)
             ? null
             : request.DisplayName.Trim();
-
-        if (displayName is not null
-            && displayName.Length > Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent
-                .GameNightInvitation.MaxRespondedByNameLength)
-        {
-            return Results.BadRequest(new
-            {
-                error = $"Display name must be "
-                    + $"{Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent.GameNightInvitation.MaxRespondedByNameLength}"
-                    + " characters or fewer."
-            });
-        }
 
         var rawUserId = httpContext.User.GetUserId();
         var responderUserId = rawUserId == Guid.Empty ? (Guid?)null : rawUserId;

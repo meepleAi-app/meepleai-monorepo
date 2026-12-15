@@ -181,12 +181,12 @@ internal class ApiExceptionHandlerMiddleware
     {
         var endpoint = GetRoutePattern(context) ?? context.Request.Path.ToString();
 
-        // Record validation error metrics
+        // Record validation error metrics. #5310: a refused input is a client error, not an unhandled one.
         MeepleAiMetrics.RecordApiError(
             exception: validationException,
             httpStatusCode: StatusCodes.Status422UnprocessableEntity,
             endpoint: endpoint,
-            isUnhandled: true);
+            isUnhandled: false);
 
         context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
         context.Response.ContentType = "application/json";
@@ -433,6 +433,15 @@ internal class ApiExceptionHandlerMiddleware
     {
         return ex switch
         {
+            // #5310: the refusal of a validator (ValidationBehavior). Its own branch writes the 422 with the errors; this
+            // line sets the severity the log reads it with. In FluentValidation 12 the exception derives from Exception
+            // and no longer from ArgumentException, so without it the fallback logged every 422 as an unhandled error.
+            FluentValidation.ValidationException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "validation_error",
+                "One or more validation errors occurred"
+            ),
+
             // Custom HTTP exceptions (from Middleware/Exceptions)
             HttpException httpEx => (
                 httpEx.StatusCode,

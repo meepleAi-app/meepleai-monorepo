@@ -39,8 +39,14 @@ namespace Api.BoundedContexts.Authentication.Application.Behaviors;
 ///   which rolls back when this behavior throws. Consistent with the existing 2FA audit family
 ///   (<c>TotpService</c> uses <c>AuditService.LogAsync</c> direct-write).
 /// </summary>
+/// <remarks>
+/// #5310: constrained to <see cref="IBaseRequest"/>. With <c>where TRequest : IRequest&lt;TResponse&gt;</c> the
+/// container could not build it for a command without a response (MediatR asks for
+/// <c>IPipelineBehavior&lt;TRequest, Unit&gt;</c>, and <see cref="IRequest"/> is not <c>IRequest&lt;Unit&gt;</c>), so
+/// <c>[RequireTwoFactor]</c> was never read on <c>DeleteUserCommand</c> and <c>ResetUserPasswordCommand</c>.
+/// </remarks>
 internal sealed class TwoFactorEnforcementBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IRequest<TResponse>
+    where TRequest : IBaseRequest
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly ITwoFactorEnforcementConfiguration _twoFactorConfig;

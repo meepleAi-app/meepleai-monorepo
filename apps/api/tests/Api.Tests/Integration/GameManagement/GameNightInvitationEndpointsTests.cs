@@ -737,14 +737,11 @@ public sealed partial class GameNightInvitationEndpointsTests
     }
 
     [Fact]
-    public async Task RespondByToken_WithDisplayNameOver120Chars_Returns400()
+    public async Task RespondByToken_WithDisplayNameOver120Chars_Returns422()
     {
-        // Issue #1169: payload-level length cap enforced by the endpoint guard
-        // (validation pipeline behavior is not wired for `ICommand` requests
-        // in this codebase — see ICommand : IRequest, no TResponse; MediatR
-        // IPipelineBehavior<TReq, Unit> is not auto-registered). The endpoint
-        // therefore rejects oversize input BEFORE reaching the handler to
-        // guarantee the 400 response without relying on pipeline behaviors.
+        // Issue #1169: payload-level length cap. #5310: RespondToGameNightInvitationByTokenCommandValidator's, in
+        // ValidationBehavior, since the validators of the commands without a response run (422 with the field); the
+        // endpoint checked it by hand until then (400).
         var organizerId = Guid.NewGuid();
         var gameNightId = await SeedGameNightAsync(organizerId);
         var invitation = await SeedInvitationAsync(gameNightId, organizerId);
@@ -755,7 +752,8 @@ public sealed partial class GameNightInvitationEndpointsTests
             $"/api/v1/game-nights/invitations/{invitation.Token}/respond",
             new { Response = "Accepted", DisplayName = tooLongName });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("ResponderDisplayName");
 
         // Persistence must be untouched on validation failure.
         using var scope = _factory.Services.CreateScope();

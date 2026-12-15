@@ -40,9 +40,9 @@ internal class UpdateUserProfileCommandHandler : ICommandHandler<UpdateUserProfi
         if (!string.IsNullOrWhiteSpace(command.DisplayName))
         {
             var trimmedDisplayName = command.DisplayName!.Trim();
-            // #5333: no name with an «@», which shows an address to other users. Here and not in
-            // UpdateUserProfileCommandValidator: this command returns nothing, and ValidationBehavior is registered for
-            // IRequest<TResponse> only, so that validator does not run.
+            // #5333: no name with an «@», which shows an address to other users. UpdateUserProfileCommandValidator
+            // refuses it too since #5310 turned on the validators of the commands without a response; this stays for a
+            // sender whose pipeline has no ValidationBehavior.
             if (!DisplayNameWithoutAddress.Holds(trimmedDisplayName))
             {
                 throw new ValidationException(nameof(command.DisplayName), DisplayNameWithoutAddress.Message);

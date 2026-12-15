@@ -370,22 +370,9 @@ builder.Services.AddHostedService<Api.Observability.GamebookCacheWarmupService>(
 // Issue #1449: FluentValidation for CQRS pipeline
 builder.Services.AddFluentValidation();
 
-// DDD-PHASE1: MediatR for CQRS (Commands, Queries, Handlers)
-// Issue #1449: Add ValidationBehavior to MediatR pipeline
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly);
-    cfg.AddOpenBehavior(typeof(Api.SharedKernel.Application.Behaviors.ValidationBehavior<,>));
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.Administration.Application.Behaviors.AuditLoggingBehavior<,>)); // Issue #3691: Audit logging
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.Authentication.Application.Behaviors.TwoFactorEnforcementBehavior<,>)); // Issue #186 P1.1: 2FA admin enforcement (shadow mode)
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.SessionTracking.Application.Behaviors.ValidatePlayerRoleBehavior<,>)); // Issue #4765: Role validation
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.KbQuality.Application.Behaviors.EvalRateLimitBehavior<,>)); // Issue #1675: KB quality eval sliding rate limit (registered BEFORE cost cap)
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.KbQuality.Application.Behaviors.EvalCostCapBehavior<,>)); // Issue #1675: KB quality eval cost cap (D-H, A1)
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.UserNotifications.Application.Behaviors.NotificationDedupePipelineBehavior<,>)); // #2383 (ADR-068/072): swallow 23505 on UX_notifications_user_source_event_id (race-safe idempotent dispatch)
-    var mediatrLicenseKey = Environment.GetEnvironmentVariable("MEDIATR_LICENSE_KEY");
-    if (!string.IsNullOrWhiteSpace(mediatrLicenseKey))
-        cfg.LicenseKey = mediatrLicenseKey;
-});
+// DDD-PHASE1: MediatR for CQRS (Commands, Queries, Handlers) and the pipeline behaviors, in order (#5310: in an
+// extension, so that the architecture tests read these registrations)
+builder.Services.AddMediatRPipeline(Environment.GetEnvironmentVariable("MEDIATR_LICENSE_KEY"));
 
 // Issue #1534: the open-generic DomainEventAuditHandler<TEvent> is auto-registered by
 // MediatR's RegisterServicesFromAssembly above. No explicit AddTransient registration

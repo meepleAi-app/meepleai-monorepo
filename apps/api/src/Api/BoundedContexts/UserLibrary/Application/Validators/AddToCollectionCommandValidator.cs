@@ -24,9 +24,11 @@ internal class AddToCollectionCommandValidator : AbstractValidator<AddToCollecti
             .IsInEnum()
             .WithMessage("Invalid entity type");
 
+        // #5310: the column's width (user_collection_entries.notes, 500): 2000 let a longer note reach the insert,
+        // which failed with a 500.
         RuleFor(x => x.Notes)
-            .MaximumLength(2000)
+            .MaximumLength(500)
             .When(x => x.Notes != null)
-            .WithMessage("Notes cannot exceed 2000 characters");
+            .WithMessage("Notes cannot exceed 500 characters");
     }
 }

@@ -34,8 +34,11 @@ export interface GameQuestion {
 /** Quante domande mostra la pagina. */
 export const GAME_QUESTIONS_LIMIT = 3;
 
+/** La radice delle chiavi dei thread di un gioco: prefisso di quella di ogni gioco, per invalidarle tutte insieme. */
+export const gameChatThreadsKeyRoot = ['game-chat-threads'] as const;
+
 /** La stessa chiave del pannello delle conversazioni del gioco (`ChatDrawerSheet`): stessa richiesta, una cache. */
-export const gameChatThreadsKey = (gameId: string) => ['game-chat-threads', gameId] as const;
+export const gameChatThreadsKey = (gameId: string) => [...gameChatThreadsKeyRoot, gameId] as const;
 
 interface AskedQuestion extends GameQuestion {
   readonly instant: number;

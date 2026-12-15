@@ -3,7 +3,8 @@
  *
  * ThreadMenu — il menu «⋯» della testata della chat (#5367, tappa 3 di #5297, compito C17, D14). Mockup approvato:
  * admin-mockups/design_files/page-game-chat.html (state-03-thread-controls: «Nuova conversazione», «Rinomina»,
- * «Cancella», una riga, «Tutte le conversazioni»; state-06 e state-07: senza regole pronte resta solo l'ultima).
+ * «Cancella», una riga, «Tutte le conversazioni»; state-06-rules-not-ready: senza regole pronte il menu «⋯» resta, con
+ * la sola «Tutte le conversazioni»).
  *
  * Il menu non apre finestre: chiama i gestori che gli si danno. Le finestre di rinomina e di cancellazione sono di
  * `features/conversations`, e le monta la pagina.

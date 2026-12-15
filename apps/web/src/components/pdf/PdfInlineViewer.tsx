@@ -2,7 +2,8 @@
  * PdfInlineViewer — shared inline PDF viewer with feature-flagged toolbar.
  *
  * It began as the PdfRenderer interior of the chat's citation tab, which #5367 deleted; today it serves the
- * admin KB preview (`KbDocPreviewPanel`) and `PdfQuoteViewer`. Consumers control toolbar surface via `features` prop:
+ * admin KB preview (`KbDocPreviewPanel`) and `PdfQuoteViewer`, and, through `PdfPageCanvas` and `usePdfDocument`, the
+ * page viewer of the game chat (`ManualPageViewer`). Consumers control toolbar surface via `features` prop:
  *   - antiLeak: contextmenu blocked + select-none + "🔒 Solo visualizzazione" badge (no production caller sets it
  *     since that tab went; `PdfInlineViewer.test.tsx` keeps the behaviour covered)
  *   - download: <a download> button linking to /api/v1/pdfs/{id}/download

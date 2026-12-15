@@ -1,9 +1,9 @@
 /**
  * AssistantMarkdown — la risposta dell'assistente resa in Markdown (#4202).
  *
- * Lo rende la bolla di una risposta della chat del gioco (`features/game-chat/AnswerBubble.tsx`); le cautele
- * vengono dalla chat dentro il gioco che questa ha sostituito (#4988). Il testo dell'utente non passa di qui:
- * resta testo letterale.
+ * Lo rende la bolla di una risposta della chat del gioco (`features/game-chat/AnswerBubble.tsx`). Le cautele qui sotto
+ * (l'HTML non si interpreta, un'immagine è il suo testo alternativo, i link non portano referrer né opener) le ha
+ * fissate #4988. Il testo dell'utente non passa di qui: resta testo letterale.
  *
  * La risposta è output del modello, nutrito da regolamenti caricati dagli utenti:
  * - niente `rehype-raw`: l'HTML nel testo resta testo (`MarkdownRenderBlock`);

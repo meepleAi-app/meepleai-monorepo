@@ -97,7 +97,7 @@ export type ConnectionStatus =
 /**
  * #4244: una fonte della risposta, come la manda l'evento `Citations` (lo `Snippet` del backend).
  * `source` è `PDF:<id del PDF>`.
- * #5367 (A8): `text` non c'è più, perché lo stream della chat non porta il testo del manuale.
+ * #5367: `text` non c'è più, perché lo stream della chat non porta il testo del manuale.
  */
 export interface StreamCitation {
   text?: string;
@@ -245,8 +245,7 @@ async function* agentChatTransport(
   // carrying RagStreamingEvent, with the numeric StreamingEventType this file
   // switches on - so only the URL and the body were ever wrong, never the event
   // contract.
-  // #5367 (D11): the only target. The branch that went through a Next route to OpenRouter, without
-  // knowing who was asking, is gone together with the route.
+  // #5367: the only target. Every question goes to the API, which knows who is asking.
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
   const url = `${baseUrl}/api/v1/agents/qa/stream`;
   const body: Record<string, unknown> = { gameId: input.gameId, query: input.message };

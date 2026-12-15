@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { QA_TOO_MANY_REQUESTS_MESSAGE } from '@/components/chat-unified/qaStreamErrors';
 import { localTimeOf } from '@/lib/tier-limit';
@@ -195,7 +195,7 @@ describe('useAgentChatStream', () => {
     });
   });
 
-  // ─── #5367 (D11): nessun proxy davanti all'API ────────────────────────────
+  // ─── #5367: nessun proxy davanti all'API ─────────────────────────────────
   //
   // Il proxy Next verso OpenRouter non sapeva chi chiedeva, e lo accendeva una variabile pubblica
   // insieme a un quarto argomento di `sendMessage` (il contesto del gioco). Il quarto argomento
@@ -895,7 +895,7 @@ describe('useAgentChatStream', () => {
   });
 
   /**
-   * #5367 (A11): il backend dice quando riparte il contatore. L'ora della frase è quella, nel fuso
+   * #5367: il backend dice quando riparte il contatore. L'ora della frase è quella, nel fuso
    * di chi legge, e non la mezzanotte UTC di riserva.
    */
   it('says when the server says the plan quota starts again', async () => {
@@ -1052,7 +1052,7 @@ describe('useAgentChatStream', () => {
     }
   });
 
-  // #5367 (A8): l'evento Citations della chat non porta più il testo del manuale, solo da dove viene
+  // #5367: l'evento Citations della chat non porta più il testo del manuale, solo da dove viene
   // (documento, pagina). Una fonte così si legge com'è: il testo non si inventa.
   it('una citazione senza text si legge', async () => {
     const coup: StreamCitation = { source: 'PDF:pdf-coup', page: 14, line: 0, score: 0.9 };
@@ -1067,10 +1067,10 @@ describe('useAgentChatStream', () => {
     const onComplete = vi.fn();
     const { result } = renderHook(() => useAgentChatStream({ onComplete }));
 
-    await act(async () => {
+    act(() => {
       result.current.sendMessage('game-1', 'Quante carte?');
-      await new Promise(resolve => setTimeout(resolve, 50));
     });
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
 
     expect(result.current.state.citations).toStrictEqual([coup]);
     expect(onComplete).toHaveBeenCalledWith(

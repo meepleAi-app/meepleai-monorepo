@@ -1,10 +1,13 @@
 using System.Net;
 using Api.BoundedContexts.UserNotifications.Infrastructure.DependencyInjection;
 using Api.Extensions;
+using Api.Services;
 using Api.SharedKernel.Infrastructure.Http;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace Api.Tests.Architecture;
@@ -87,5 +90,97 @@ public sealed class PinnedEgressClientWiringTests
         await act.Should().ThrowAsync<HttpRequestException>(
             "the SSRF connect-pin must block a Slack target that resolves to loopback");
         dns.ResolveCalls.Should().BeGreaterThan(0, "the connect-pin must consult the injected resolver");
+    }
+
+    [Fact]
+    [Trait("Issue", "5384")]
+    public async Task WebPushClient_FailsClosed_WhenAPushServiceHostResolvesToAPrivateAddress()
+    {
+        // The endpoint names a push service, but the name is only a name: the pin decides on the resolved address.
+        var dns = new StubDnsResolver("169.254.169.254");
+        using var provider = WebPushProvider(dns);
+
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(PushNotificationService.HttpClientName);
+
+        using var body = new StringContent("{}");
+        var act = () => client.PostAsync(new Uri("https://fcm.googleapis.com/wp/x"), body, CancellationToken.None);
+
+        await act.Should().ThrowAsync<HttpRequestException>(
+            "the SSRF connect-pin must block a push host that resolves to the metadata address");
+        dns.ResolveCalls.Should().BeGreaterThan(0, "the connect-pin must consult the injected resolver");
+    }
+
+    [Fact]
+    [Trait("Issue", "5384")]
+    public async Task WebPushClient_RefusesAHostOutsideThePushServices_BeforeResolvingIt()
+    {
+        // The list of the pin, the same as the endpoint rule's: a host that is not a push service is refused before its
+        // name is resolved. The answer the stub would give is a documentation address (TEST-NET-3), never dialled.
+        var dns = new StubDnsResolver("203.0.113.10");
+        using var provider = WebPushProvider(dns);
+
+        var client = provider.GetRequiredService<IHttpClientFactory>().CreateClient(PushNotificationService.HttpClientName);
+
+        using var body = new StringContent("{}");
+        var act = () => client.PostAsync(new Uri("https://evil.example/wp/x"), body, CancellationToken.None);
+
+        await act.Should().ThrowAsync<HttpRequestException>(
+            "the push client's pin must refuse a host outside EgressAllowLists.WebPush");
+        dns.ResolveCalls.Should().Be(0, "the allow-list is checked before the name is resolved");
+    }
+
+    [Fact]
+    [Trait("Issue", "5384")]
+    public async Task PushNotificationService_SendsThroughThePinnedClient()
+    {
+        // The two tests above ask the factory for the client themselves; this one lets the real service ask. Asking for
+        // the default client, or a misspelled name, gets an unpinned client without an error, and the stub resolver
+        // would never be consulted. The service swallows the failed send, so the resolver is what the test can see.
+        var dns = new StubDnsResolver("169.254.169.254");
+        using var provider = WebPushProvider(dns);
+        using var service = new PushNotificationService(
+            provider.GetRequiredService<IHttpClientFactory>(),
+            WebPushTestKeys.ConfigurationWithVapid(),
+            NullLogger<PushNotificationService>.Instance);
+        var (p256dh, auth) = WebPushTestKeys.BrowserKeys();
+
+        await service.SendPushNotificationAsync(
+            "https://fcm.googleapis.com/wp/x", p256dh, auth, "Title", "Body", "/", CancellationToken.None);
+
+        dns.ResolveCalls.Should().BeGreaterThan(0, "the push send must dial through the client with the SSRF pin");
+    }
+
+    [Fact]
+    [Trait("Issue", "5384")]
+    public void TheUserNotificationsContext_RegistersThePushClient_PinnedAndWithoutRedirects()
+    {
+        // The registration Program runs, not the test seam: without AddWebPushClient in the context, the factory would
+        // answer the name with an unpinned default client, and the seam-based tests above would still pass. The pin
+        // re-checks the host of each redirect hop but not its scheme, and no push service answers a send with a
+        // redirect: the push client follows none.
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddUserNotificationsContext(new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build());
+        using var provider = services.BuildServiceProvider();
+
+        HttpMessageHandler handler = provider.GetRequiredService<IHttpMessageHandlerFactory>()
+            .CreateHandler(PushNotificationService.HttpClientName);
+        while (handler is DelegatingHandler delegating)
+        {
+            handler = delegating.InnerHandler!;
+        }
+
+        var primary = handler.Should().BeOfType<SocketsHttpHandler>(
+            "the push client's primary handler is the SSRF connect-pin's").Subject;
+        primary.ConnectCallback.Should().NotBeNull("the primary handler dials through the SSRF connect-pin");
+        primary.AllowAutoRedirect.Should().BeFalse("a redirect from a push host must not be followed");
+    }
+
+    private static ServiceProvider WebPushProvider(StubDnsResolver dns)
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<IDnsResolver>(dns);
+        UserNotificationsServiceExtensions.AddWebPushClientForTests(services);
+        return services.BuildServiceProvider();
     }
 }

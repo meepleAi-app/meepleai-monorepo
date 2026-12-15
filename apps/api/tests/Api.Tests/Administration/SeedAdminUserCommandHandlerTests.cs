@@ -1,6 +1,7 @@
 using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Administration.Application.Queries;
 using Api.BoundedContexts.Administration.Domain.Repositories;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
@@ -189,4 +190,59 @@ public sealed class SeedAdminUserCommandHandlerTests
 
         exception.Message.Should().Contain("digit");
     }
+
+    // #5383: the admin's name is shown to other users. One with an «@», empty or blank becomes a generated name, with a
+    // warning that does not repeat it; the seed goes on, since a throw here leaves the API without an admin.
+    [Theory]
+    [InlineData("admin@example.com")]
+    [InlineData("Admin (admin@example.com)")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Handle_WhenTheDisplayNameIsBlankOrHasAnAt_SeedsAGeneratedName_AndWarnsWithoutTheValue(string configured)
+    {
+        var seeded = await SeedWithDisplayNameAsync(configured);
+
+        GeneratedDisplayName.IsGenerated(seeded.DisplayName).Should().BeTrue($"«{configured}» was configured");
+        var warnings = Logged(LogLevel.Warning);
+        warnings.Should().ContainSingle().Which.Should().Contain(seeded.DisplayName);
+        // The message names the «'@'» it refuses; the configured address must not follow it into the log.
+        warnings.Single().Should().NotContain("example.com");
+        _unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("Test Admin")]
+    [InlineData("José Ñúñez")]
+    public async Task Handle_WhenTheDisplayNameHasNoAt_KeepsIt_WithoutAWarning(string configured)
+    {
+        var seeded = await SeedWithDisplayNameAsync(configured);
+
+        seeded.DisplayName.Should().Be(configured);
+        Logged(LogLevel.Warning).Should().BeEmpty();
+    }
+
+    private async Task<User> SeedWithDisplayNameAsync(string displayName)
+    {
+        _userRepositoryMock
+            .Setup(x => x.CountAdminsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
+        _configurationMock.Setup(x => x["INITIAL_ADMIN_EMAIL"]).Returns("admin@test.com");
+        _configurationMock.Setup(x => x["ADMIN_PASSWORD"]).Returns("UnusualAdm123!");
+        _configurationMock.Setup(x => x["INITIAL_ADMIN_DISPLAY_NAME"]).Returns(displayName);
+        User? added = null;
+        _userRepositoryMock
+            .Setup(x => x.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+            .Callback<User, CancellationToken>((user, _) => added = user)
+            .Returns(Task.CompletedTask);
+
+        await _handler.Handle(new SeedAdminUserCommand(), CancellationToken.None);
+
+        return added ?? throw new InvalidOperationException("No admin was added");
+    }
+
+    private List<string> Logged(LogLevel level) =>
+        _loggerMock.Invocations
+            .Where(i => i.Method.Name == nameof(ILogger.Log) && (LogLevel)i.Arguments[0] == level)
+            .Select(i => i.Arguments[2]?.ToString() ?? string.Empty)
+            .ToList();
 }

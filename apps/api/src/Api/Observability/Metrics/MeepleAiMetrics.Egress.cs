@@ -20,6 +20,8 @@ internal static partial class MeepleAiMetrics
         public const string Wikimedia = "wikimedia";
         public const string Bgg = "bgg";
         public const string Slack = "slack";
+        /// <summary>The browser push services a stored push subscription points at (#5384).</summary>
+        public const string WebPush = "web_push";
     }
 
     /// <summary>

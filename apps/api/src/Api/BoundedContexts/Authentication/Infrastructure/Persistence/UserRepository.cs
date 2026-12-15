@@ -108,6 +108,8 @@ public class UserRepository : RepositoryBase, IUserRepository
             Bio = entity.Bio,
             OnboardingWizardSeenAt = entity.OnboardingWizardSeenAt,
             OnboardingDismissedAt = entity.OnboardingDismissedAt,
+            // #5385: the onboarding interests (a copy, so the aggregate's list is not shared with the tracker)
+            Interests = entity.Interests?.ToList(),
             // Issue #124: Admin invitation flow — pending user fields
             Status = entity.Status.ToString(),
             InvitedByUserId = entity.InvitedByUserId,
@@ -205,6 +207,10 @@ public class UserRepository : RepositoryBase, IUserRepository
         existingUser.Bio = entity.Bio;
         existingUser.OnboardingWizardSeenAt = entity.OnboardingWizardSeenAt;
         existingUser.OnboardingDismissedAt = entity.OnboardingDismissedAt;
+
+        // #5385: the onboarding interests were never written, so the ones chosen at onboarding were lost without an
+        // error. MapToDomain restores them, so an update of anything else writes back the same list.
+        existingUser.Interests = entity.Interests?.ToList();
 
         // Issue #323: Update onboarding state
         existingUser.OnboardingCompleted = entity.OnboardingCompleted;
@@ -463,6 +469,10 @@ public class UserRepository : RepositoryBase, IUserRepository
         }
 
         user.RestoreInvitationState(entity.InvitedByUserId, entity.InvitationExpiresAt);
+
+        // #5385: the onboarding interests. Without this, the write in UpdateAsync would put NULL over them at every
+        // other update of the user.
+        user.RestoreInterests(entity.Interests);
 
         return user;
     }

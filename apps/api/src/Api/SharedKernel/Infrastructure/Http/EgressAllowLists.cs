@@ -38,4 +38,31 @@ internal static class EgressAllowLists
 
     /// <summary>commons.wikimedia.org + the upload.wikimedia.org CDN the FilePath 302 lands on.</summary>
     public static readonly string[] Wikimedia = { "wikimedia.org" };
+
+    /// <summary>
+    /// #5384 — the browser push services a stored push subscription may point at. The endpoint comes from the
+    /// browser (<c>PushSubscription.endpoint</c>), but the API takes it from the request body, so without this list
+    /// any user could make the server POST to a host of their choice. Each zone is the push service of a browser
+    /// family, matched as itself or a sub-domain; <c>WebPushEndpointPolicy</c> applies it at subscribe and before
+    /// each send, and the pin of the <c>WebPush</c> client at connect.
+    /// </summary>
+    /// <remarks>
+    /// <list type="bullet">
+    ///   <item><c>fcm.googleapis.com</c> — Firebase Cloud Messaging: Chrome, Edge, Opera, Brave, Samsung Internet
+    ///   (<c>/fcm/send/…</c>, <c>/wp/…</c>).</item>
+    ///   <item><c>updates.push.services.mozilla.com</c> — Mozilla autopush: Firefox (<c>/wpush/v2/…</c>).</item>
+    ///   <item><c>notify.windows.com</c> — Windows Push Notification Services, on regional sub-domains such as
+    ///   <c>wns2-par02p.notify.windows.com</c>.</item>
+    ///   <item><c>push.apple.com</c> — Apple Push Notification service for the web: Safari (<c>web.push.apple.com</c>).</item>
+    /// </list>
+    /// Every entry has a real-shaped endpoint in <c>SubscribePushNotificationsCommandValidatorTests</c>, and a test
+    /// fails when an entry has no sample: a widened list has to say what the new endpoints look like.
+    /// </remarks>
+    public static readonly string[] WebPush =
+    {
+        "fcm.googleapis.com",
+        "updates.push.services.mozilla.com",
+        "notify.windows.com",
+        "push.apple.com",
+    };
 }

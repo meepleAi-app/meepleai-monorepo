@@ -36,9 +36,6 @@ import { DeclareOwnershipButton } from './DeclareOwnershipButton';
 const KbDrawerSheet = dynamic(() => import('./KbDrawerSheet').then(m => m.KbDrawerSheet), {
   ssr: false,
 });
-const ChatDrawerSheet = dynamic(() => import('./ChatDrawerSheet').then(m => m.ChatDrawerSheet), {
-  ssr: false,
-});
 const SessionDrawerSheet = dynamic(
   () => import('./SessionDrawerSheet').then(m => m.SessionDrawerSheet),
   { ssr: false }
@@ -112,7 +109,6 @@ export function MeepleLibraryGameCard({
 
   const [wishlistDialogOpen, setWishlistDialogOpen] = useState(false);
   const [kbDrawerOpen, setKbDrawerOpen] = useState(false);
-  const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [sessionDrawerOpen, setSessionDrawerOpen] = useState(false);
 
   const toggleFavoriteMutation = useToggleLibraryFavorite();
@@ -188,6 +184,7 @@ export function MeepleLibraryGameCard({
   const libroGame = isLibroGame({ gameTitle: game.gameTitle });
   const badge = libroGame ? '📖 Libro' : game.isFavorite ? '❤️ Preferito' : undefined;
 
+  // The Chat slot has no drawer: with the game id it is a link to the one chat of the game (#5367).
   const connections = useMemo(
     () =>
       buildGameConnections(
@@ -198,14 +195,13 @@ export function MeepleLibraryGameCard({
         },
         {
           onKbClick: () => setKbDrawerOpen(true),
-          onChatClick: () => setChatDrawerOpen(true),
           onSessionClick: () => setSessionDrawerOpen(true),
           onKbPlus: () => setKbDrawerOpen(true),
-          onChatPlus: () => setChatDrawerOpen(true),
           onSessionPlus: () => setSessionDrawerOpen(true),
-        }
+        },
+        game.gameId
       ),
-    [game.kbCardCount]
+    [game.gameId, game.kbCardCount]
   );
 
   // ============================================================================
@@ -256,14 +252,6 @@ export function MeepleLibraryGameCard({
       <KbDrawerSheet
         open={kbDrawerOpen}
         onOpenChange={setKbDrawerOpen}
-        gameId={game.gameId}
-        gameTitle={game.gameTitle}
-      />
-
-      {/* Chat Drawer */}
-      <ChatDrawerSheet
-        open={chatDrawerOpen}
-        onOpenChange={setChatDrawerOpen}
         gameId={game.gameId}
         gameTitle={game.gameTitle}
       />

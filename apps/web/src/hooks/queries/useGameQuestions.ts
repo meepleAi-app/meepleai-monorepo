@@ -37,7 +37,7 @@ export const GAME_QUESTIONS_LIMIT = 3;
 /** La radice delle chiavi dei thread di un gioco: prefisso di quella di ogni gioco, per invalidarle tutte insieme. */
 export const gameChatThreadsKeyRoot = ['game-chat-threads'] as const;
 
-/** La stessa chiave del pannello delle conversazioni del gioco (`ChatDrawerSheet`): stessa richiesta, una cache. */
+/** La chiave dei thread di un gioco: «Le tue domande» e la riapertura della chat (`useGameChatThread`) leggono la stessa richiesta, una cache. */
 export const gameChatThreadsKey = (gameId: string) => [...gameChatThreadsKeyRoot, gameId] as const;
 
 interface AskedQuestion extends GameQuestion {

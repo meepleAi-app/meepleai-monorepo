@@ -33,15 +33,6 @@ export { ShareLibraryModal } from './ShareLibraryModal';
 // View Mode Toggle (Issue #2866)
 export { ViewModeToggle, type ViewModeToggleProps, type ViewMode } from './ViewModeToggle';
 
-// Game Table Components (replaces legacy game-detail — Issue #3513)
-export {
-  GameTableLayout,
-  GameTableDrawer,
-  GameTableZoneTools,
-  GameTableZoneKnowledge,
-  GameStatsPanel,
-} from './game-table';
-
 // Shelf Components — vetrina layout for library browse pages
 export { ShelfCard, type ShelfCardProps, type ManaPip, type ManaPipType } from './ShelfCard';
 export { ShelfRow, type ShelfRowProps } from './ShelfRow';

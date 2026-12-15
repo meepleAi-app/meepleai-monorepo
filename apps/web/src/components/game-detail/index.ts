@@ -3,13 +3,6 @@
  */
 
 export {
-  AgentChatPanel,
-  type AgentChatPanelProps,
-  type ChatMessage,
-  type AgentMode,
-  type GamePdf,
-} from './AgentChatPanel';
-export {
   MeeplePdfReferenceCard,
   type MeeplePdfReferenceCardProps,
   type PdfReference,

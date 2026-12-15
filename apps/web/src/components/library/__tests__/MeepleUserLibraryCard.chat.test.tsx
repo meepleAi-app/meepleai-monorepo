@@ -1,0 +1,40 @@
+/**
+ * MeepleUserLibraryCard — lo slot «Chat» (#5367).
+ *
+ * Il foglio con le conversazioni del gioco non c'è più: la chat è una sola per gioco, a
+ * `/library/[gameId]/agent`. Lo slot «Chat» della scheda è quindi un collegamento a quella
+ * pagina, non un pulsante spento e non un foglio che si apre.
+ */
+
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { UserGameDto } from '@/lib/api/dashboard-client';
+
+import { MeepleUserLibraryCard } from '../MeepleUserLibraryCard';
+
+// I fogli di KB e sessioni sono caricati a richiesta e non c'entrano con lo slot «Chat».
+vi.mock('next/dynamic', () => ({ default: () => () => null }));
+
+const GAME: UserGameDto = {
+  id: 'game-42',
+  title: 'Catan',
+  playCount: 0,
+  isOwned: true,
+  inWishlist: false,
+};
+
+describe('MeepleUserLibraryCard — lo slot «Chat» (#5367)', () => {
+  it('«Chat» è un collegamento alla chat del gioco', () => {
+    render(<MeepleUserLibraryCard game={GAME} />);
+
+    const chat = screen.getByRole('link', { name: 'Chat' });
+    expect(chat).toHaveAttribute('href', '/library/game-42/agent');
+  });
+
+  it('«Chat» non è un pulsante, né spento né che apre un foglio', () => {
+    render(<MeepleUserLibraryCard game={GAME} />);
+
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument();
+  });
+});

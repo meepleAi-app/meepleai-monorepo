@@ -38,6 +38,29 @@ describe('ExtraMeepleCardDrawer — agent e chat (#5367)', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("agent: l'intestazione dice «Dettaglio Agente», come le altre entità", () => {
+    render(<ExtraMeepleCardDrawer entityType="agent" entityId="agent-1" open onClose={vi.fn()} />);
+
+    expect(screen.getByTestId(DRAWER_TEST_IDS.ENTITY_LABEL)).toHaveTextContent('Dettaglio Agente');
+  });
+
+  it('agent: ha la larghezza di ogni altra entità, non quella a due colonne della chat', () => {
+    render(
+      <ExtraMeepleCardDrawer
+        entityType="agent"
+        entityId="agent-1"
+        open
+        onClose={vi.fn()}
+        data-testid="drawer"
+      />
+    );
+
+    const drawer = screen.getByTestId('drawer');
+    expect(drawer).toHaveClass('sm:w-[600px]', 'sm:max-w-[600px]');
+    expect(drawer).not.toHaveClass('sm:w-[800px]');
+    expect(drawer).not.toHaveClass('sm:max-w-[800px]');
+  });
+
   it('chat: il drawer mostra il dettaglio del thread', () => {
     render(<ExtraMeepleCardDrawer entityType="chat" entityId="thread-1" open onClose={vi.fn()} />);
 

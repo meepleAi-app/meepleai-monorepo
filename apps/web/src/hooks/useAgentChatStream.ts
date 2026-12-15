@@ -96,9 +96,10 @@ export type ConnectionStatus =
 /**
  * #4244: una fonte della risposta, come la manda l'evento `Citations` (lo `Snippet` del backend).
  * `source` è `PDF:<id del PDF>`.
+ * #5367 (A8): `text` non c'è più, perché lo stream della chat non porta il testo del manuale.
  */
 export interface StreamCitation {
-  text: string;
+  text?: string;
   source: string;
   page: number;
   line: number;
@@ -147,13 +148,6 @@ export interface AgentChatStreamState {
   retryCount: number;
 }
 
-/** Game context for OpenRouter proxy requests */
-export interface ProxyGameContext {
-  gameName: string;
-  agentTypology: string;
-  ragContext?: string;
-}
-
 export interface AgentChatStreamCallbacks {
   onComplete?: (
     answer: string,
@@ -191,7 +185,6 @@ export interface AgentChatInput {
   gameId: string;
   message: string;
   chatThreadId?: string;
-  proxyGameContext?: ProxyGameContext;
   gameSessionId?: string;
 }
 
@@ -231,11 +224,8 @@ const INITIAL_STATE: AgentChatInternalState = {
 // ─── Transport ────────────────────────────────────────────────────────────────
 
 /**
- * Transport: verbatim port of URL builder + fetch + SSE parse loop from original
- * useAgentChatStream.ts lines 239–360. Generator yields parsed events.
+ * Transport: URL builder + fetch + SSE parse loop. Generator yields parsed events.
  * Yields a synthetic SYNTHETIC_CONNECTING event first to set isStreaming+connecting state.
- *
- * B-4 (CRITICAL): URL builder is verbatim from original lines 239–264.
  */
 async function* agentChatTransport(
   input: AgentChatInput,
@@ -248,33 +238,19 @@ async function* agentChatTransport(
 
   if (signal.aborted) return;
 
-  // B-4 — verbatim from original lines 239–264:
-  const useProxy =
-    !!input.proxyGameContext && process.env.NEXT_PUBLIC_USE_OPENROUTER_PROXY === 'true';
-
-  let url: string;
-  let body: Record<string, unknown>;
-
-  if (useProxy) {
-    url = '/api/chat-proxy';
-    body = {
-      message: input.message,
-      threadId: input.chatThreadId,
-      gameContext: input.proxyGameContext,
-    };
-  } else {
-    // Issue #4139: the real endpoint. AiEndpoints.cs:146 maps POST /agents/qa/stream
-    // to StreamQaQuery, whose request DTO (QaRequest) takes gameId + query + chatId.
-    // It already emits exactly the wire format this hook parses - `data: {json}`
-    // carrying RagStreamingEvent, with the numeric StreamingEventType this file
-    // switches on - so only the URL and the body were ever wrong, never the event
-    // contract.
-    const baseUrl = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
-    url = `${baseUrl}/api/v1/agents/qa/stream`;
-    body = { gameId: input.gameId, query: input.message };
-    if (input.chatThreadId) {
-      body.chatId = input.chatThreadId;
-    }
+  // Issue #4139: the real endpoint. AiEndpoints.cs:146 maps POST /agents/qa/stream
+  // to StreamQaQuery, whose request DTO (QaRequest) takes gameId + query + chatId.
+  // It already emits exactly the wire format this hook parses - `data: {json}`
+  // carrying RagStreamingEvent, with the numeric StreamingEventType this file
+  // switches on - so only the URL and the body were ever wrong, never the event
+  // contract.
+  // #5367 (D11): the only target. The branch that went through a Next route to OpenRouter, without
+  // knowing who was asking, is gone together with the route.
+  const baseUrl = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
+  const url = `${baseUrl}/api/v1/agents/qa/stream`;
+  const body: Record<string, unknown> = { gameId: input.gameId, query: input.message };
+  if (input.chatThreadId) {
+    body.chatId = input.chatThreadId;
   }
 
   let response: Response;
@@ -283,12 +259,11 @@ async function* agentChatTransport(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-      credentials: useProxy ? 'same-origin' : 'include',
+      credentials: 'include',
       signal,
     });
     // #4388: the backend keeps at most two answers open per user and refuses the third with 429.
-    // The proxy has its own limit and its own meaning, so it keeps the generic path.
-    if (!useProxy) throwIfQaTooManyRequests(response);
+    throwIfQaTooManyRequests(response);
     if (!response.ok) {
       throw new Error(`HTTP ${response.status}`);
     }
@@ -579,7 +554,6 @@ export function useAgentChatStream(callbacks?: AgentChatStreamCallbacks): {
     gameId: string,
     message: string,
     chatThreadId?: string,
-    proxyGameContext?: ProxyGameContext,
     gameSessionId?: string
   ) => void;
   stopStreaming: () => void;
@@ -745,15 +719,9 @@ export function useAgentChatStream(callbacks?: AgentChatStreamCallbacks): {
   // `ask`, `stop` e `baseReset` sono già stabili (useSseStreamFsm).
 
   const sendMessage = useCallback(
-    (
-      gameId: string,
-      message: string,
-      chatThreadId?: string,
-      proxyGameContext?: ProxyGameContext,
-      gameSessionId?: string
-    ): void => {
+    (gameId: string, message: string, chatThreadId?: string, gameSessionId?: string): void => {
       currentAnswerRef.current = ''; // reset M-4 guard for new stream
-      ask({ gameId, message, chatThreadId, proxyGameContext, gameSessionId });
+      ask({ gameId, message, chatThreadId, gameSessionId });
     },
     [ask]
   );

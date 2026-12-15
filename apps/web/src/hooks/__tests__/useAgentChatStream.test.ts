@@ -14,7 +14,7 @@ import { toast } from 'sonner';
 import { QA_TOO_MANY_REQUESTS_MESSAGE } from '@/components/chat-unified/qaStreamErrors';
 import { localTimeOf } from '@/lib/tier-limit';
 import { steppedFetch } from '@/test-utils/sse-stepped-stream';
-import { useAgentChatStream } from '../useAgentChatStream';
+import { useAgentChatStream, type StreamCitation } from '../useAgentChatStream';
 
 // Mock sonner toast
 vi.mock('sonner', () => ({
@@ -192,6 +192,40 @@ describe('useAgentChatStream', () => {
       });
 
       expect(read().body).not.toHaveProperty('chatId');
+    });
+  });
+
+  // ─── #5367 (D11): nessun proxy davanti all'API ────────────────────────────
+  //
+  // Il proxy Next verso OpenRouter non sapeva chi chiedeva, e lo accendeva una variabile pubblica
+  // insieme a un quarto argomento di `sendMessage` (il contesto del gioco). Il quarto argomento
+  // adesso è la sessione di gioco: con la variabile accesa non deve cambiare nulla.
+  describe("nessun proxy davanti all'API (#5367)", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('con NEXT_PUBLIC_USE_OPENROUTER_PROXY=true la domanda va comunque a /api/v1/agents/qa/stream', async () => {
+      vi.stubEnv('NEXT_PUBLIC_USE_OPENROUTER_PROXY', 'true');
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        body: createSSEStream([sseEvent(EventType.Complete, { totalTokens: 1 })]),
+      });
+      const { result } = renderHook(() => useAgentChatStream());
+
+      await act(async () => {
+        result.current.sendMessage('game-1', 'Quante carte?', 'thread-9', 'session-3');
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(new URL(url, 'http://localhost').pathname).toBe('/api/v1/agents/qa/stream');
+      expect(init.credentials).toBe('include');
+      expect(JSON.parse(String(init.body))).toEqual({
+        gameId: 'game-1',
+        query: 'Quante carte?',
+        chatId: 'thread-9',
+      });
     });
   });
 
@@ -1016,6 +1050,33 @@ describe('useAgentChatStream', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // #5367 (A8): l'evento Citations della chat non porta più il testo del manuale, solo da dove viene
+  // (documento, pagina). Una fonte così si legge com'è: il testo non si inventa.
+  it('una citazione senza text si legge', async () => {
+    const coup: StreamCitation = { source: 'PDF:pdf-coup', page: 14, line: 0, score: 0.9 };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: createSSEStream([
+        sseEvent(EventType.Citations, { citations: [coup] }),
+        sseEvent(EventType.Token, { token: 'Due carte.' }),
+        sseEvent(EventType.Complete, { totalTokens: 2 }),
+      ]),
+    });
+    const onComplete = vi.fn();
+    const { result } = renderHook(() => useAgentChatStream({ onComplete }));
+
+    await act(async () => {
+      result.current.sendMessage('game-1', 'Quante carte?');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+
+    expect(result.current.state.citations).toStrictEqual([coup]);
+    expect(onComplete).toHaveBeenCalledWith(
+      'Due carte.',
+      expect.objectContaining({ citations: [coup] })
+    );
   });
 
   // Un evento malformato non deve far cadere chi rende le fonti: si scarta.

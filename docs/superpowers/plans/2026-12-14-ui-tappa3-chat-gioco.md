@@ -54,7 +54,7 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
    - C8 aggiunge `signal: request.signal`. Che Next e undici chiudano davvero la richiesta a monte non è provato: lo prova lo stack -sim (D17).
    - Se non basta, «Ferma» non è garantito lato server, e serve una decisione.
 3. **[a, deciso] D14 contro il mockup: la valutazione non resta.**
-   - Lo stato 01 mostra una conversazione riaperta con «utile» premuto e «Grazie!» (`page-game-chat.html:343`).
+   - Lo stato 01 mostra una conversazione riaperta con «utile» premuto e «Grazie!» (`page-game-chat.html:344`).
    - Nessuna lettura restituisce la valutazione, e ogni POST aggiunge una riga: l'indice su `message_id` non è unico (`KbUserFeedbackConfiguration.cs:25`), e i conteggi admin (`CountOutcomesByVersionAsync`) contano anche i doppi.
    - Il piano tiene il comportamento di oggi, cioè lo stato locale (`ChatMessageList.tsx:101-128`). Una valutazione per messaggio, sostituibile ed esposta nel DTO, è un dato nuovo.
    - **Deciso dall'utente (2026-12-14):** riaprendo la conversazione la valutazione non resta, come oggi. La lettura, con le parole dell'opzione scelta («Riaprendo, pollici non premuti e niente follow-up»): riaprendo, «utile» e «non utile» ci sono sotto ogni risposta salvata, e nessuno è premuto; i follow-up non ci sono (punto 11). C16 lo fissa con un test. Le righe doppie e le statistiche admin sono #5377. Il mockup lo dice in state-01.
@@ -78,11 +78,11 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
    - **Deciso (2026-12-14, l'utente è informato):** come scritto. La scheda chat dell'hub passa ai thread, e il codice morto qui elencato si cancella.
 9. **D11: stato senza lettori.** Tolto il proxy, `debugSteps`, `executionId` e il tipo `DebugStep` di `useAgentChatStream` restano senza lettori: `InlineChatPanel.tsx:41` usa invio, stato e stop. Alla lettera D11 li tiene; si possono togliere.
 10. **Il mockup contro i vincoli e i dati.**
-    - (a) Il nome della pagina resa, «Pagina 14 del Regolamento (IT), resa dal PDF» (:816, :928; «dell'Appendice carte» a :854), non si genera con l'articolo giusto per un nome qualsiasi. Il piano usa «Pagina 14 di «Regolamento (IT)», resa dal PDF».
-    - (b) **[a, deciso]** Le righe di «Le tue conversazioni» hanno una miniatura nella tinta del gioco (:1460, e la testata del mockup la nomina). Il disegno però vuole `MeepleCard` per le entità (§ Vincoli), e il suo contratto non ha la tinta. D3 usa `MeepleCard` `list` con la copertina, o 🎲 se manca. **Deciso (2026-12-14, l'utente è informato):** `MeepleCard`.
+    - (a) Il nome della pagina resa, «Pagina 14 del Regolamento (IT), resa dal PDF» (:817, :929; «dell'Appendice carte» a :855), non si genera con l'articolo giusto per un nome qualsiasi. Il piano usa «Pagina 14 di «Regolamento (IT)», resa dal PDF».
+    - (b) **[a, deciso]** Le righe di «Le tue conversazioni» hanno una miniatura nella tinta del gioco (:1461, e la testata del mockup la nomina). Il disegno però vuole `MeepleCard` per le entità (§ Vincoli), e il suo contratto non ha la tinta. D3 usa `MeepleCard` `list` con la copertina, o 🎲 se manca. **Deciso (2026-12-14, l'utente è informato):** `MeepleCard`.
     - (c) Su desktop «resta accesa «Tu»» (state-10), ma «Tu» non c'è fino alla tappa 4 (`navigation.ts:420`).
 11. **[a, deciso] D1/D2 contro il mockup: i follow-up non restano riaprendo il thread.**
-    - Lo stato 01 mostra «Puoi anche chiedere», con due domande, sotto l'ultima risposta di una conversazione riaperta (`page-game-chat.html:326`, `:349-353`).
+    - Lo stato 01 mostra «Puoi anche chiedere», con due domande, sotto l'ultima risposta di una conversazione riaperta (`page-game-chat.html:327`, `:356-360`).
     - Il piano non salva i follow-up: arrivano con l'evento 8, dopo il Complete e dopo il salvataggio, e vivono solo nello stato dell'hook (C12, che `reset` azzera).
     - Cosa fa il piano: accetta il limite, e C19 lo fissa con un test. Salvarli col messaggio sarebbe un dato nuovo, e una scrittura in più nell'endpoint dopo il Complete.
     - **Deciso dall'utente (2026-12-14):** i follow-up non si salvano.
@@ -1686,7 +1686,7 @@ it('senza un riferimento non rende niente')
 
 **Files:**
 - Modify: `apps/web/src/components/chat-unified/VoiceMicButton.tsx`:
-  - le etichette diventano «Detta la domanda», «Chiedo il microfono…», «Ferma la dettatura», «Sto trascrivendo…» e «Dettatura non riuscita: tocca per riprovare»; spento, il microfono resta «Detta la domanda», come nel mockup (`page-game-chat.html:763`, `:1193`, `:1223`): quando il browser non detta il microfono non c'è, quindi «non disponibile» non ha uno stato suo;
+  - le etichette diventano «Detta la domanda», «Chiedo il microfono…», «Ferma la dettatura», «Sto trascrivendo…» e «Dettatura non riuscita: tocca per riprovare»; spento, il microfono resta «Detta la domanda», come nel mockup (`aria-label="Detta la domanda" disabled` in state-04, `page-game-chat.html:764` e `:793`, e in state-07, `:1194` e `:1224`): quando il browser non detta il microfono non c'è, quindi «non disponibile» non ha uno stato suo;
   - `size: 'touch'` (`h-11 w-11`);
   - ascolto `bg-foreground text-background`, errore `text-destructive-text` (mai `text-destructive` nudo: lo vieta `src/__tests__/styles/destructive-text-5133.test.ts`).
 - Create: `GC/ChatComposer.tsx`, `GC/AnswerStylePicker.tsx`

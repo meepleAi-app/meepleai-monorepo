@@ -24,7 +24,6 @@ La webapp è un **Next.js App Router** (`apps/web/src/app`). Le route sono parti
 | `(public)` | nessuno (root pubblici) | `PublicLayout` (UnifiedHeader + PublicFooter) | nessuna (accesso libero) | ~30 |
 | `(auth)` | nessuno | `<main>` + `AuthLayout` per-pagina (card centrata) | anonima (flussi di login/registrazione) | 10 |
 | `(authenticated)` | nessuno | `UserShellClient` → `DesktopShell` | **`proxy.ts` edge** (redirect unauth → `/login`) + client (`RequireRole`/`useAuth` per-pagina) | ~90 |
-| `(chat)` | `/chat` | `UserShellClient` → `DesktopShell` (sibling di authenticated) | **`proxy.ts` edge** (redirect unauth → `/login`) | 4 |
 | `admin` → `(dashboard)` | `/admin` | `AdminShell` (tema scuro) | **`proxy.ts` edge** (redirect non-admin → `/`) + cookie view-mode + `RequireRole(['Admin'])` | ~90 |
 | root | `/join/[token]`, `/offline` | proprio wrapper | variabile | 2 |
 
@@ -34,7 +33,6 @@ flowchart TD
   PROV --> PUB["(public) - PublicLayout"]
   PROV --> AUTHG["(auth) - main + AuthLayout"]
   PROV --> AUTHED["(authenticated) - UserShellClient - DesktopShell"]
-  PROV --> CHAT["(chat) - UserShellClient - DesktopShell"]
   PROV --> ADMIN["admin/(dashboard) - guard - AdminShell"]
   PROV --> ROOTP["join/[token], offline"]
 ```
@@ -71,7 +69,7 @@ IntlProvider (i18n)
 
 ### 2.2 Shell autenticata — `DesktopShell` (`components/layout/UserShell/DesktopShell.tsx`)
 
-Chrome condiviso da `(authenticated)` e `(chat)`. Composizione e regole di visibilità:
+Chrome condiviso da tutte le pagine di `(authenticated)`, `/chat` compresa. Composizione e regole di visibilità:
 
 | Elemento chrome | Viewport / condizione di visibilità |
 |---|---|
@@ -81,7 +79,6 @@ Chrome condiviso da `(authenticated)` e `(chat)`. Composizione e regole di visib
 | `EmailVerificationBanner` | **solo se** `user.emailVerified === false` (nascosto se `true`, `undefined`, o query in caricamento) |
 | `SessionBanner`, `StatusBanner` | condizionale (sessione live in corso / stato sistema) |
 | `main#main-content` | sempre — `DashboardEngineProvider` avvolge i children; padding bottom-bar rimosso su route immersive |
-| `ChatSlideOverPanel` | slide-over globale, aperto on-demand |
 | `MobileBottomBar` (5 tab) | mobile — **nascosta su route immersive** |
 | `SideDrawer` | destinazioni secondarie ("tutto il resto") su `<lg` |
 | `BackToSessionFAB` | **solo se** esiste una sessione live a cui tornare (Suspense) |
@@ -108,7 +105,7 @@ La protezione è una **difesa a due livelli**:
 | Gruppo `admin` | `admin/(dashboard)/layout.tsx` | Oltre al Layer 1 (redirect non-admin): (a) server legge il cookie `meepleai_view_mode`; se `'user'` → `redirect('/')`; (b) client `RequireRole allowedRoles={['Admin']}`. |
 | Navbar | `filterNavItemsByRole` | filtra le voci (vedi §4) — non protegge la route, solo la sua *visibilità* nel menu. |
 
-**Set delle route protette**: `apps/web/src/lib/routing/protected-routes.ts` (`PROTECTED_ROUTES`, matching boundary-aware). Include tutti i top-level `(authenticated)` + `(chat)` + `/admin`; `ADMIN_ONLY_ROUTES = ['/admin']`; `PUBLIC_ROUTES` sottrae le share pubbliche (`/library/shared`, `/game-nights/shared`, `/play-records/shared`) così i guest le raggiungono.
+**Set delle route protette**: `apps/web/src/lib/routing/protected-routes.ts` (`PROTECTED_ROUTES`, matching boundary-aware). Include tutti i top-level `(authenticated)`, `/chat` compreso, + `/admin`; `ADMIN_ONLY_ROUTES = ['/admin']`; `PUBLIC_ROUTES` sottrae le share pubbliche (`/library/shared`, `/game-nights/shared`, `/play-records/shared`) così i guest le raggiungono.
 
 **Granularità dei ruoli**: il Layer 1 (`proxy.ts`) distingue solo **autenticato vs admin**. I ruoli più fini (es. **editor** su `/editor`) sono applicati **solo lato client** (`RequireRole minRole`/`filterNavItemsByRole`) e dal backend (403) — l'edge non li enforce.
 
@@ -1105,7 +1102,7 @@ flowchart LR
 > Gli altri edge di `/dashboard`, `/discover`, `/onboarding`, `/versions` puntano tutti **fuori** dal cluster (`/library`, `/game-nights`, `/games`, `/players`, `/sessions`, `/editor`, `/`) o aprono drawer/modal/sheet senza cambio di route.
 
 ### Libreria personale, giochi privati, wishlist, play & toolbox
-_Route-group: `(authenticated)` · 16 pagine_
+_Route-group: `(authenticated)`_
 
 #### 1. Tabella route
 
@@ -1113,7 +1110,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 |---|---|---|---|
 | `/library` | DesktopShell (via `(authenticated)/layout.tsx` → UserShellClient; NO `library/layout.tsx`, MiniNavSlot non registrato #2158) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from=/library` o `/`; superadmin bypassa) + Suspense `LibraryLoadingSkeleton` | loading · empty · filtered-empty · error · default · (tab games) loading/empty/filtered-empty/error/default · (rail) loading/empty/populated/error |
 | `/library/[gameId]` | DesktopShell + `LibraryGameDetailLayout` (solo `document.title` 3-stato, NO MiniNav) | Nessun `RequireRole` a livello pagina — protezione `(authenticated)` shell/AuthProvider (gate edge via `proxy.ts`). Page `use client` | loading · error · not-found · default-libro · default (`GamePage`, un solo montaggio a ogni larghezza) · redirect (#5315: catalogo non in libreria, privato, `?tab=aiChat`) |
-| `/library/[gameId]/agent` | DesktopShell + `[gameId]` layout (altezza della finestra sotto le barre, la chat scorre dentro) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · redirect (come la pagina del gioco; librogame → `/library/[gameId]`) · chat · regole in preparazione · da caricare · da dichiarare · lista dei desideri |
+| `/library/[gameId]/agent` | DesktopShell + `[gameId]` layout (altezza della finestra sotto le barre, la chat scorre dentro) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · redirect (come la pagina del gioco: un gioco privato va alla sua chat, uno del catalogo fuori dalla libreria al catalogo) · cancello delle regole (in preparazione · da caricare · da dichiarare · lista dei desideri) · chat (conversazione nuova con le domande · conversazione aperta · risposta in arrivo · rinuncia · quota esaurita · errore) · pagina del manuale aperta da un riferimento. Il librogame monta la stessa chat (#5367) |
 | `/library/[gameId]/kb` | DesktopShell + `LibraryGameDetailLayout` (server → `KbHubContent` client) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error · empty · default · indexing-pending |
 | `/library/[gameId]/play` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`/library/[^/]+/play`: MobileBottomBar nascosta, padding bottom-bar droppato; AppTopBar resta desktop) | Nessun `RequireRole` — protezione `(authenticated)` shell (server passa gameId a `ResumePageContent`) | loading · error · first-time · single-resume · multi-campaign · stale-warning |
 | `/library/[gameId]/play/[campaignId]` | DesktopShell + `[gameId]` layout — **IMMERSIVE** (`main h-[calc(100vh - topbar)] flex-col`) | Nessun `RequireRole` — protezione `(authenticated)` shell | loading · error-fallback · campagna aperta · campagna chiusa · serata-attached vs standalone |
@@ -1124,6 +1121,7 @@ _Route-group: `(authenticated)` · 16 pagine_
 | `/library/[gameId]/toolkit/[sessionId]` | DesktopShell + `[gameId]` layout (`min-h-screen bg-muted` + ScoreInput fixed; **NON** immersive) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; throw se `!gameId\|\|!sessionId` | loading · error · active session (SSE connected/idle) |
 | `/library/private` | DesktopShell (`dynamic='force-dynamic'` — evita DOMMatrix SSR react-pdf #4133) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) + `dynamic='force-dynamic'` | loading · error · empty · no-search-results · populated (grid+pagination) |
 | `/library/private/[id]` | DesktopShell (la pagina imposta `document.title` come `/library/[gameId]`; `loading.tsx` ed `error.tsx` propri) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client` | loading · error · not-found · default (`GamePage` del gioco privato, un solo montaggio a ogni larghezza, #5315) |
+| `/library/private/[id]/agent` | DesktopShell (nessun layout di rotta; `loading.tsx` proprio ed `error.tsx` di `[id]`; la chat misura da sé l'altezza della finestra sotto le barre) | Nessun `RequireRole` — protezione `(authenticated)` shell. Page `use client`; un id che non è un gioco privato dell'utente (404, o 403 per quello di un altro) dà «non trovato» | loading · error («Riprova») · not-found · cancello delle regole · chat (gli stessi stati della chat del catalogo) · pagina del manuale aperta da un riferimento (#5367) |
 | `/library/private/[id]/toolkit/configure` | DesktopShell (`container max-w-4xl`) | Nessun `RequireRole` a livello pagina + **guardia OWNERSHIP** (`usePrivateToolkitEditor.isAccessDenied` → `AccessDeniedPanel`) | loading · access-denied · no-toolkit (create) · configured (main) |
 | `/library/private/add` | DesktopShell (standalone: header + `min-h-screen` gradient) | `RequireRole ['User','Editor','Admin']` client-side (redirect `/login?from` o `/`) | step game · step pdf (upload/processing) · step agent · complete (redirect) |
 | `/library/wishlist` | DesktopShell (`HubPageContainer` interno) | Nessun `RequireRole` — protezione `(authenticated)` shell/AuthProvider. Page `use client` | loading · error · empty · populated (grid) |
@@ -1147,14 +1145,23 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/[gameId]` → rilettura del gioco — error-state "Riprova"; condizione: stato error (anche una lettura della libreria fallita per un motivo che non è il 404)
   - `/library/[gameId]` → `/library` — `LibroGameDetailView` back (←); condizione: `renderLibroView`
   - (le schede Toolbox e Toolkit di `LibroGameDetailView` non ci sono più, #5315: portavano a `/library/{gameId}/toolbox` e `/toolkit`, due redirect alla stessa vista)
-  - `/library/[gameId]` → slide-over globale `ChatSlideOverPanel` — `ChatTabPanel onOpen` → `openChat(...)`; condizione: `renderLibroView && tab==='chat'`
+  - `/library/[gameId]` → `/library/{gameId}/agent` — `ChatTabPanel` `<Link>` (`gameChatHref`); condizione: `renderLibroView && tab==='chat'`. Fino a #5367 apriva il pannello laterale della chat, che non c'è più
   - `/library/[gameId]` → drawer `CampaignSetupDrawer` — `NanolithCampaignCTA` "Avvia libro game" in `LibroGameDetailView`; condizione: `isLibroGame===true`
-- **`/library/[gameId]/agent`** (#5315: la chat del gioco a tutta pagina)
-  - `/library/[gameId]/agent` → `/library/{gameId}` — "Torna a {titolo}" `<Link>`; condizione: gioco del catalogo in libreria
-  - `/library/[gameId]/agent` → `/library/{gameId}/kb` — "Carica il PDF ›"; condizione: regole da caricare
-  - `/library/[gameId]/agent` → `/library/{gameId}` — "Vai alla pagina del gioco ›"; condizione: regole bloccate (possesso da dichiarare)
-  - `/library/[gameId]/agent` → `/games/{gameId}`, `/library/private/{gameId}` — `router.replace`; condizione: come la pagina del gioco
-  - `/library/[gameId]/agent` → `/library/{gameId}` — `router.replace`; condizione: librogame
+- **`/library/[gameId]/agent`** (#5367: una chat per gioco, la stessa su telefono e desktop; `?thread=<id>` riapre una conversazione, `?new=1` ne apre una nuova, senza niente l'ultima)
+  - `/library/[gameId]/agent` → `/library/{gameId}` — «‹» della testata, nome accessibile "Torna a {titolo}" `<Link>`; sempre
+  - `/library/[gameId]/agent` → `/chat` — «Tutte le conversazioni» nel menu «⋯» `<Link>`; sempre, anche a regole non pronte
+  - `/library/[gameId]/agent` → `/library/{gameId}/kb` — «Carica PDF» (`RulesGate`) `<Link>`; condizione: regole da caricare
+  - `/library/[gameId]/agent` → `/library/{gameId}` — «Torna al gioco» (`RulesGate`) `<Link>`; condizione: regole non pronte, in ogni stato del cancello
+  - `/library/[gameId]/agent` → dialog `OwnershipDeclarationDialog` — «Ho il gioco» (`RulesGate`); condizione: possesso da dichiarare. A dichiarazione riuscita la pagina rilegge le regole e la libreria, e al posto del cancello compare la chat
+  - `/library/[gameId]/agent` → pannello `ManualPagePanel` — un riferimento «<nome del PDF> · p. N» sotto una risposta finita (sezione «Nel manuale»); accanto alla chat da 1024 px, a tutto schermo sotto. «Chiudi» o Esc lo chiudono
+  - `/library/[gameId]/agent` → `/library/{gameId}/agent` — `router.replace(scroll:false)` senza `?thread` né `?new`: quando la chat non mostra più ciò che l'indirizzo chiedeva (conversazione nuova, primo invio che crea il thread, thread che non si apre) lo ripulisce (`onAddressConsumed`), e un ricaricamento riapre l'ultima conversazione
+  - `/library/[gameId]/agent` → `/games/{gameId}`, `/library/private/{gameId}/agent` — `router.replace`; condizione: come la pagina del gioco (catalogo fuori dalla libreria; gioco privato dell'utente)
+- **`/library/private/[id]/agent`** (#5367: la stessa chat per un gioco privato)
+  - `/library/private/[id]/agent` → `/library/private/{id}` — «‹» della testata e «Torna al gioco»; sempre
+  - `/library/private/[id]/agent` → `/library/private/{id}` — «Carica PDF» (`RulesGate`); condizione: regole da caricare (un gioco privato non ha una pagina dei documenti: il PDF si carica nella sezione documenti della sua pagina)
+  - `/library/private/[id]/agent` → `/chat` — «Tutte le conversazioni» nel menu «⋯»; sempre
+  - `/library/private/[id]/agent` → `/library/private` — «Torna ai giochi privati» `<Link>`; condizione: gioco non trovato o non caricato
+  - `/library/private/[id]/agent` → `/library/private/{id}/agent` — `router.replace(scroll:false)` senza `?thread` né `?new`, come per il catalogo (`onAddressConsumed`)
 - **`/library/[gameId]/kb`**
   - `/library/[gameId]/kb` → link upgrade Pro (`RaptorPanel upgradeLink`) — `upgradeCta/upgradeLink`; condizione: `tier='free'` (href interno al presentational)
   - `/library/[gameId]/kb` → no-op (`handleUpload` placeholder MVP) — Upload CTA `onUpload`; condizione: wireup deferito
@@ -1190,7 +1197,7 @@ _Route-group: `(authenticated)` · 16 pagine_
   - `/library/private` → modal `DeleteConfirm` (AlertDialog) — `PrivateGameCard` Delete → `openDelete`
   - `/library/private` → modal `ProposeGameModal` (crea ShareRequest) — `PrivateGameCard` Propose → `handlePropose`
   - `/library/private` → `/library/private/{game.id}` — `KbStatusBadge` "Vai al gioco →" `<Link>`; condizione: PDF letto (`indexed`). Fino a #5315 portava a `/library/{id}/agent`
-  - `/library/private` → `/library/private/{gameId}` — `JourneyProgress` passo «Chat» `<a>`; condizione: passo attivo. Fino a #5315 portava a `/library/{id}?tab=aiChat`
+  - `/library/private` → `/library/private/{gameId}/agent` — `JourneyProgress` passo «Chat» `<a>`; condizione: passo attivo. Il passo si compie con la prima domanda fatta sul gioco (i thread di chat, #5367). Fino a #5315 portava a `/library/{id}?tab=aiChat`
 - **`/library/private/[id]`** (#5315: la pagina del gioco, `GamePage`, come `/library/[gameId]`; le sue azioni sono descritte con `GamePage` e `WhoPlaysSheet`)
   - `/library/private/[id]` → `/library/private/{id}` senza `play` — `router.replace(scroll:false)`; condizione: `?play=1` (il foglio «Chi gioca?» è già aperto)
   - `/library/private/[id]` → `/library` — error/not-found "Torna alla libreria" `<Link>`; condizione: stato error o not-found
@@ -1314,7 +1321,9 @@ _Route-group: `(authenticated)` · 16 pagine_
 | LibraryGameDetailLayout / LibraryGameHeader | `apps/web/src/app/(authenticated)/library/[gameId]/layout.tsx` | Risolve `document.title` 3-stato via useLibraryGameDetail; nessun chrome MiniNav |
 | GamePage + GamePageSections | `apps/web/src/components/features/game-page/` | La pagina del gioco (#5315): `GameBand`, poi le sezioni; una colonna su telefono, due da `lg` |
 | LibroGameDetailView | `apps/web/src/components/features/gamebook/LibroGameDetailView.tsx` | Vista libro-game (hero warm + 2 tab info/chat; toolbox e toolkit tolte con #5315) |
-| LibraryGameChatPage | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | La chat del gioco a tutta pagina (`GameChatTab`), dietro lo stato delle regole (#5315) |
+| LibraryGameChatPage | `apps/web/src/app/(authenticated)/library/[gameId]/agent/page.tsx` | La chat del gioco a tutta pagina: compone il modello del gioco (`gamePageModelFromLibrary`) e monta `GameChatPage` (#5367) |
+| PrivateGameChatPage | `apps/web/src/app/(authenticated)/library/private/[id]/agent/page.tsx` | La stessa chat per un gioco privato (`gamePageModelFromPrivate`) |
+| GameChatPage · GameChat · RulesGate | `apps/web/src/components/features/game-chat/` | `GameChatPage` legge lo stato delle regole e sceglie scheletro, cancello (`RulesGate`) o chat; `GameChat` compone la testata (`ChatTopBar`, `ThreadMenu`), la conversazione (`ChatTranscript`, `AnswerBubble`), il campo (`ChatComposer`) e la pagina del manuale (`ManualPagePanel`, `ManualPageViewer`) |
 | ToolboxLegacyRedirect | `apps/web/src/app/(authenticated)/library/[gameId]/toolbox/page.tsx` | Redirect 307 → `/library/[gameId]` (#5315) |
 | KbHubContent | `apps/web/src/app/(authenticated)/library/[gameId]/kb/_content.tsx` | Orchestratore KB user-side (status/pdfs/reindex/raptor/delete) |
 | HubDefault / EmptyState / RaptorPanel / ReindexModal / DeleteDialog / ActionsMenu | `apps/web/src/components/features/kb-hub` | Presentational KB hub |
@@ -1347,6 +1356,7 @@ flowchart LR
   LIB["/library"]
   DET["/library/[gameId]"]
   AGT["…/[gameId]/agent"]
+  PAGT["…/private/[id]/agent"]
   KB["…/[gameId]/kb"]
   PLAY["…/[gameId]/play"]
   CAMP["…/play/[campaignId]"]
@@ -1366,8 +1376,12 @@ flowchart LR
   LIB -->|"card browse / AddGameDrawer manual|catalog"| DET
   LIB -->|"tab=games entry"| GAMES
   DET -->|"back / error / close libro"| LIB
-  DET -->|"?tab=aiChat (replace)"| AGT
-  AGT -->|"Torna a … / librogame"| DET
+  DET -->|"Chiedi alle regole / ?tab=aiChat (replace)"| AGT
+  AGT -->|"Torna a …"| DET
+  AGT -->|"gioco privato (replace)"| PAGT
+  PDET -->|"Chiedi alle regole"| PAGT
+  PAGT -->|"Torna al gioco"| PDET
+  PRIV -->|"JourneyProgress Chat"| PAGT
   TBOX -->|"redirect 307"| DET
   DET -->|"non in libreria (replace)"| GAMES
   DET -->|"gioco privato (replace)"| PDET
@@ -2756,141 +2770,85 @@ flowchart LR
 _Le route `/knowledge-base`, `/n8n`, `/pipeline-builder` non hanno edge di navigazione interni al cluster: reindirizzano o linkano solo a surface esterne (`/library`, `/login`, `/`, `/editor`, `/admin/...`, `/library/[gameId]/play`) oppure operano interamente intra-pagina (pipeline-builder)._
 
 
-## Chat — `(chat)`
+## Chat — le conversazioni
 
-Esperienza chat RAG. Sibling di `(authenticated)`, stessa shell `DesktopShell`.
+La chat sta nel gioco: una per gioco, uguale su telefono e desktop, a `/library/[gameId]/agent` e `/library/private/[id]/agent` (route, stati e componenti sono nel cluster «Libreria personale, giochi privati, wishlist, play & toolbox»). Qui stanno le tre route `/chat…`, che dal #5367 sono sotto `(authenticated)`, con la stessa shell `DesktopShell`: il gruppo di route che le ospitava è stato tolto, perché Next non ammette due gruppi sullo stesso indirizzo.
 
-### Chat RAG: lista thread, thread, nuovo, crea agente
-_Route-group: `(chat)` · 4 pagine_
+### «Le tue conversazioni» e i rimandi
+_Route: `(authenticated)/chat`, `/chat/new`, `/chat/[threadId]`_
 
 #### Tabella route
 
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
-| `/chat` | `(chat)/layout.tsx` → UserShellClient → DesktopShell (chrome autenticato completo; MobileBottomBar tab `chat` attivo; route non immersiva) | Auth-gate all'edge via `proxy.ts` (`/chat` ∈ PROTECTED_ROUTES → `/login`); nessuna guardia esplicita in layout/shell; dati via React Query `enabled: !!userId` → senza utente empty-state, non redirect | loading (skeleton) · empty · error · success (griglia raggruppata in sidebar) |
-| `/chat/[threadId]` | `(chat)/layout.tsx` → UserShellClient → DesktopShell; vista `h-dvh` + `ChatNavigationContext` sticky | Nessun redirect; thread via `api.chat.getThreadById` → se null stato "Thread non trovato"; `ChatThreadView` è `dynamic(ssr:false)`, `ChatMobile` import client statico | loading · error/not-found · empty conversazione (mobile) · success (split desktop / full-screen mobile) · title-editing · sending/streaming · connection status |
-| `/chat/new` | `(chat)/layout.tsx` → UserShellClient → DesktopShell; `ChatEntryOrchestrator` (`min-h-dvh`) nel main | Nessun redirect; `NewChatView` è `dynamicImport(ssr:false)` in `<Suspense>`; legge `useSearchParams` (`?game/?gameId`, `?agent`, `?kbIds`) | loading · preparazione/auto-start · creazione · error · success (redirect a `/chat/{threadId}`) |
-| `/chat/agents/create` | `(chat)/layout.tsx` → UserShellClient → DesktopShell; wizard full-screen (`min-h-dvh`, gradient amber) nel main | Nessun redirect; `AgentCreationWizard` è `dynamic(ssr:false)` in `<Suspense>`; usa `useSearchParams` (`?gameId`, `?step`) | loading · wizard step 1–4 · submitting · submit error |
+| `/chat` | `(authenticated)/layout.tsx` → UserShellClient → DesktopShell; `ConversationsPage` (colonna larga al più 760 px; MobileBottomBar tab `chat` attivo; route non immersiva) | Auth-gate all'edge via `proxy.ts` (`/chat` ∈ PROTECTED_ROUTES → `/login`); i dati arrivano da `useMyConversations` | loading (scheletro di `MeepleCard` `list`) · vuoto («Nessuna conversazione, per ora» + «Vai alla libreria») · errore («Riprova») · elenco diviso in Oggi / Ultimi 7 giorni / Prima · finestra di rinomina · finestra di cancellazione |
+| `/chat/new` | server component: `redirect()` deciso sul solo indirizzo, nessuna lettura | come `/chat` | — (redirect: con `?game` o `?gameId` alla chat di quel gioco, `?game` vince; senza, a `/library`) |
+| `/chat/[threadId]` | client; mentre legge mostra lo scheletro della chat | come `/chat` | loading · «Questa conversazione non c’è più» (404 o 403, senza ritentare) · errore («Riprova», un solo ritentativo automatico) · redirect |
 
 #### Navigazione in uscita
 
 - **`/chat`**
-  - `/chat -> /chat/new` (Button "Nuova chat" → `router.push('/chat/new')`; solo desktop, sidebar lg+)
-  - `/chat -> /chat/{session.id}` (`MeepleChatCard` onClick → `onSessionClick`; desktop, click sul corpo della card sessione nella sidebar aside)
-  - `/chat -> /chat/{session.id}` (GridCard → `ConnectionChipStrip` chip "Messaggi" → `buildChatConnections.onMessagesClick`; desktop variant `grid`, sempre abilitato)
-  - `/chat -> /agents/{session.agentId}` (GridCard → chip "Agente" → `onAgentLinkClick`; desktop, SOLO se `session.agentId` presente)
-  - `/chat -> /chat/{session.id}` (`SessionRow` `<Link>` in `ChatListMobile`; mobile <lg)
-- **`/chat/[threadId]`**
-  - `/chat/[threadId] -> /chat/new` (`ChatThreadHeader` back `<Link>` ArrowLeft; desktop)
-  - `/chat/[threadId] -> /chat/new` (`handleDelete` → `api.chat.deleteThread` → push; click "Elimina", desktop)
-  - `/chat/[threadId] -> /chat/new` (stato errore desktop: `<Link>` "Torna alla selezione")
-  - `/chat/[threadId] -> /chat` (`ChatMobile` `MobileHeader` `onBack` → `router.push('/chat')`; mobile <lg, in loading/load-error/vista principale, + button in load-error)
-  - `/chat/[threadId] -> /library/{thread.gameId}` (`ChatNavigationContext` `getNavigationLinks`; SOLO se `thread.gameId` presente — unico link risolvibile, target agent/session omessi)
-  - `/chat/[threadId] -> drawer:AgentSettings` (`ChatThreadHeader` settings → `setSettingsOpen(true)`; SOLO se `thread.agentId != null`)
-  - `/chat/[threadId] -> slide-over:PageViewerPanel` (`viewerState` → panel; solo `onClose` cablato, nessun trigger di apertura nel file)
+  - `/chat -> /library/{gameId}/agent?thread={id}` (riga `MeepleCard` `list`, `href` di `gameChatHref`; per un gioco privato `/library/private/{id}/agent?thread={id}`)
+  - `/chat -> dialog:ConversationRenameDialog` (menu «Menu di «{titolo}»» → «Rinomina»; un titolo vuoto vale la prima domanda)
+  - `/chat -> dialog:ConversationDeleteDialog` (menu «Menu di «{titolo}»» → «Cancella»; chiede conferma, poi il fuoco va al titolo della pagina)
+  - `/chat -> /library` («Vai alla libreria», solo a elenco vuoto)
+  - `/chat -> indietro` («Indietro», solo sotto `lg`: `router.back()`, o `/library` se la pagina è la prima della scheda)
 - **`/chat/new`**
-  - `/chat/new -> /chat/{threadId}` (`handleStartChat` / `QuickStartSuggestions` onSelect → `createThreadWithContext` → push; click "Inizia Chat" o pill Quick Start)
-  - `/chat/new -> /chat/{threadId}` (auto-start direct-game-mode → `createThreadWithContext(agent[0])` → push; `isDirectGameMode && customAgents.length===1`)
-  - `/chat/new -> /chat/agents/create?gameId={id}` (`AgentSelector` → `CustomAgentGridSection` `<Link>` "Crea nuovo agent"; SOLO se `gameId!=''` E `customAgents.length>0`)
-- **`/chat/agents/create`**
-  - `/chat/agents/create -> /chat/new` (Cancel/Indietro allo step 1 → push; `step===1`)
-  - `/chat/agents/create -> /chat/new?game={gameId}` (`handleSubmit` → `api.agents.createUserAgent` → push; submit riuscito allo step 4)
+  - `/chat/new -> /library/{gameId}/agent` (`redirect()`; `?game` o `?gameId`; un id di gioco privato passa dalla rotta del catalogo, che lo manda a `/library/private/{id}/agent`)
+  - `/chat/new -> /library` (`redirect()`; senza parametro)
+- **`/chat/[threadId]`**
+  - `/chat/[threadId] -> /library/{gameId}/agent?thread={id}` o `/library/private/{id}/agent?thread={id}` (`router.replace`, `threadChatHref`; il thread ha un gioco)
+  - `/chat/[threadId] -> /chat` (`router.replace`; il thread non ha un gioco)
+  - `/chat/[threadId] -> /chat` («Le tue conversazioni» `<Link>`; stato «Questa conversazione non c’è più»)
 
 #### Superfici condizionali (show / hide / enable)
 
 ##### `/chat`
-- **ChatListMobile (vista mobile)**: mostrato solo su <lg (`lg:hidden`); fa una propria fetch `useRecentChatSessions(100)` — `apps/web/src/components/chat-unified/ChatListMobile.tsx`
-- **Layout split desktop (aside 280px + main)**: solo lg+ (`hidden lg:flex`); le griglie sessioni (`AgentGroupSection→MeepleChatCard`) stanno nella sidebar aside; il main contiene solo header + banner tier + empty-state — `apps/web/src/app/(chat)/chat/page.tsx`
-- **Banner uso tier (Alert amber + Progress)**: solo quando `limitData!=null && limitData.limit>0 && used/limit>=0.8` (≥80%); `limit=0` = illimitato → nascosto; solo nell'area main desktop — `apps/web/src/app/(chat)/chat/page.tsx`
-- **Empty state (MessageCircle + "Nessuna chat trovata")**: desktop main quando `!isLoading && groups.length===0`; mobile `ChatEmptyState` ("Nessuna chat") quando `!isLoading && !error && groups.length===0` — `apps/web/src/app/(chat)/chat/page.tsx`
-- **Skeleton loading**: quando `isLoading` → 6 righe pulse nella sidebar desktop / 4 `SessionSkeleton` nella lista mobile — `apps/web/src/app/(chat)/chat/page.tsx`
-- **Alert errore ("Errore nel caricamento delle sessioni chat")**: quando `error` → Alert destructive nel main desktop / testo rosso mobile; in errore il branch <lg mostra comunque `ChatListMobile` (che rende il proprio error) — `apps/web/src/app/(chat)/chat/page.tsx`
-- **AgentGroupSection (gruppo collassabile, sidebar desktop)**: griglia mostrata quando `expanded===true` (default true, toggle per gruppo via chevron); desktop raggruppa per agentId/agentType/none, mobile per gameTitle — `apps/web/src/app/(chat)/chat/page.tsx`
-- **Etichetta gruppo agente (desktop)**: `agentName` se agentId (fallback "Agente personalizzato"); `ANSWER_INTENT_LABELS[intentOf(agentType)]` (Auto/Tutor/Risposta secca; un valore ritirato si mostra «Auto», #5001) se agentType; "Chat generali" altrimenti — `apps/web/src/app/(chat)/chat/_lib/group-sessions-by-agent.ts`
-- **ConnectionChipStrip su MeepleChatCard (desktop grid)**: 4 slot — "Messaggi"(abilitato), "Sources"(disabilitato, non implementato), "Agente"(abilitato solo se agentId), "Archivia"(disabilitato, nessun `onArchive`) — `apps/web/src/components/ui/data-display/meeple-card/nav-items/buildChatConnections.ts`
+- **Intestazione («Le tue conversazioni» + «Le domande sulle regole, gioco per gioco.»)**: sempre; l'`h1` prende il fuoco da codice dopo una cancellazione, perché la sua riga non c'è più — `apps/web/src/components/features/conversations/ConversationsPage.tsx`
+- **«Indietro»**: solo sotto `lg` (`lg:hidden`) — `apps/web/src/components/features/conversations/ConversationsPage.tsx`
+- **Gruppi Oggi / Ultimi 7 giorni / Prima**: un gruppo c'è solo se ha almeno una conversazione; l'elenco è dalla più recente (`groupConversations`) — `apps/web/src/lib/chat/conversation-groups.ts`
+- **Riga**: copertina del gioco o 🎲; titolo di `conversationTitle` (quello dato con «Rinomina», altrimenti la prima domanda, altrimenti «Nuova conversazione»); sottotitolo «{gioco} · {quando}» — `apps/web/src/components/features/conversations/ConversationsPage.tsx`
+- **Nota «più conversazioni in ogni gioco»**: solo quando `totalCount` supera le righe mostrate — `apps/web/src/components/features/conversations/ConversationsPage.tsx`
+- **Non compaiono**: i thread vuoti o coi soli messaggi cancellati, quelli dell'assistente in partita, quelli senza gioco e quelli su un gioco cancellato (lo decide l'endpoint `GET /chat-threads/conversations`)
+- **Qui non si inizia una conversazione**: non c'è «Nuova chat»; si inizia dal gioco, con «Chiedi alle regole»
 
 ##### `/chat/[threadId]`
-- **ChatThreadView (desktop) vs ChatMobile (mobile)**: `ChatMobile` su <lg (`lg:hidden`, import statico); `ChatThreadView` (`dynamic ssr:false`) su lg+ (`hidden lg:block`) — `apps/web/src/app/(chat)/chat/[threadId]/page.tsx`
-- **ChatNavigationContext (barra entity-nav sticky)**: fa una PROPRIA `api.chat.getThreadById`; `return null` se `links.length===0`; rende al massimo il solo link Game → `/library/{gameId}` e solo con gameId presente — `apps/web/src/components/chat-unified/ChatNavigationContext.tsx`
-- **Header actions (settings/history/export/share/delete)**: passati SOLO `onTitleChange`, `onDelete`, `onSettings`(solo se agentId); History/Export/Share senza handler → bottoni non renderizzati; `AgentSettingsDrawer` montato solo se agentId; `userTier = user ? 'premium' : 'free'` — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **Titolo editabile inline (ChatThreadHeader)**: click sul titolo → input con Salva(Check)/Annulla(X); Enter salva, Escape annulla; salva solo se `trimmed!=title`; icona Pencil su hover se editableTitle — `apps/web/src/components/chat-unified/ChatThreadHeader.tsx`
-- **Badge stato connessione (Wifi/WifiOff)**: mostrato quando `streamState.connectionStatus !== 'idle'` (connected/connecting/reconnecting/disconnected/error) — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **Tab Chat / Debug + pannello Debug (desktop)**: messaggi solo se `activeTab==='chat'`; pannello Debug solo se `activeTab==='debug'`; badge conteggio se `streamState.debugSteps.length>0`; empty-hint se 0 step — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **DebugStepCard showSystemPrompt (gate ruolo)**: system prompt mostrato SOLO agli admin (`showSystemPrompt={isAdmin}`, `isAdminOrAbove(user)`) — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **ChatMessageList (flag editor/admin + TTS)**: riceve `isEditor` (`isEditorOrAbove`) e `isAdmin` per gate di affordance; controlli TTS solo se `isTtsSupported && voicePrefs.ttsEnabled` — `apps/web/src/components/chat-unified/ChatMessageList.tsx`
-- **ChatInfoPanel (sidebar destra, desktop only)**: `hidden lg:flex`; blocco agent solo se prop `agent` presente; blocco game solo se `game!=null`; blocco citazioni solo se `citations.length>0` (max 20); suggerimenti solo se `suggestedQuestions.length>0` — `apps/web/src/components/chat-unified/ChatInfoPanel.tsx`
-- **VoiceTranscriptOverlay (desktop)**: mostrato quando `voiceState !== 'idle'` — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **Banner errore inline (desktop)**: mostrato quando `error` settato e thread esiste (`role='alert'`) — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **AgentSelector (header desktop)**: `disabled` quando `isSending || streamState.isStreaming` — `apps/web/src/components/agent/AgentSelector.tsx`
-- **Percorso invio messaggio DESKTOP**: priorità `thread.gameId` → `qaStream` RAG (`POST /agents/qa/stream`) PRIMA; poi `thread.agentId && !gameId` → `sendViaSSE`; altrimenti REST `api.chat.addMessage`; welcome message iniettato se thread vuoto + agentId + gameName (solo desktop) — `apps/web/src/components/chat-unified/ChatThreadView.tsx`
-- **Percorso invio messaggio MOBILE**: priorità DIVERSA — `agentId` → `sendViaSSE` PRIMA; poi `thread.gameId` → `qaStream` RAG; altrimenti REST; nessun welcome-message; input disabled durante streaming — `apps/web/src/components/chat-unified/ChatMobile.tsx`
-- **Empty / stream-error mobile**: empty ("Inizia la conversazione…") se `messages.length===0 && !isStreaming`; banner stream-error se `streamState.error` settato — `apps/web/src/components/chat-unified/ChatMobile.tsx`
-- **QuickPromptChips (mobile)**: mostrato quando `!streamState.isStreaming && activeFollowUps.length>0` — `apps/web/src/components/chat-unified/ChatMobile.tsx`
-- **MessageBubble stato (mobile)**: styling user vs assistant; errore se `message.isError`; risposta dell'assistente in Markdown (`AssistantMarkdown`), testo dell'utente letterale (#4202); `CitationBlock` con tutte le fonti se snippets; `ContinueButton` se continuationToken — `apps/web/src/components/chat-unified/ChatMobile.tsx`
-- **Streaming UI (mobile)**: `StreamingBubble` se `isStreaming && currentAnswer`; `StreamingLoadingDots` se `isStreaming && !currentAnswer && statusMessage`; send-button con spinner se `isStreaming` — `apps/web/src/components/chat-unified/ChatMobile.tsx`
-
-##### `/chat/new`
-- **Direct game mode vs Full mode**: `isDirectGameMode` = presente `?game`/`?gameId`; Direct → `GameSelector` NASCOSTO e `selectedGameId` = il gioco dell'URL; Full → `GameSelector` mostrato e nessun gioco scelto finché non se ne clicca uno. Una chat senza gioco non esiste più (#4715) e la persona non si sceglie più all'avvio (#4730) — `apps/web/src/components/chat/entry/ChatEntryOrchestrator.tsx`
-- **GameSelector (sezione gioco)**: nascosto in direct game mode (`!isDirectGameMode`); tab "I miei giochi"(private, load al mount) / "Libreria condivisa"(shared, lazy-load al primo switch, filtro `hasKb` se `showOnlyWithKb`); ricerca client; skeleton se isLoading; empty "Nessun gioco trovato"; alert su errore fetch — `apps/web/src/components/chat/entry/GameSelector.tsx`
-- **QuickStartSuggestions**: game-specific se gameName presente, altrimenti generici (`getQuickStartSuggestions`); pill disabled quando isCreating — `apps/web/src/components/chat/entry/QuickStartSuggestions.tsx`
-- **Bottone "Inizia Chat"**: disabled se `!canStart || isCreating`; `canStart = hasGame` (un gioco scelto, o quello dell'URL); sotto, `start-needs-game` ("Scegli un gioco per iniziare la conversazione.") finché manca; spinner "Creazione in corso…" se isCreating — `apps/web/src/components/chat/entry/ChatEntryOrchestrator.tsx`
-- **Alert errore ("Errore nella creazione della conversazione")**: `role='alert'` quando `error` settato (sia nel branch spinner sia nella vista principale) — `apps/web/src/components/chat/entry/ChatEntryOrchestrator.tsx`
-- **Pre-selezione da query**: `?game/?gameId` → `selectedGameId` + direct mode; `?agent` non è più letto (#4730); `?kbIds` (csv) → `selectedKbIds` passati a `createThreadWithContext` — `apps/web/src/components/chat/entry/ChatEntryOrchestrator.tsx`
-
-##### `/chat/agents/create`
-- **Contenuto step (switch 1..4)**: step1 `GameCollectionPicker`; step2 `AgentTypePicker`; step3 `AgentNameAndKbStep` (SOLO se `state.selectedGame!=null`); step4 `AgentCreationReview` — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **Gating avanzamento (canGoNext) + bottone Next**: step1 richiede `selectedGame!=null`; step2 `agentType!=null`; step3 `agentName.trim().length>0`; step4 sempre true; Next disabled se `!canGoNext`; `handleNext` avanza solo se `canGoNext && step<4` — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **Barra navigazione step**: step 1–3 → bottone sinistro Cancel(step1)/Back(2–3) + Next; step 4 → solo Back ("Modifica"), il submit è dentro `AgentCreationReview` — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **Pre-selezione gioco da `?gameId` (+ `?step`)**: se `?gameId` matcha un gioco in libreria (`api.library.getLibrary`) → preseleziona e salta a step 2, o a `?step` se ≥2 (cap 4); guardia one-shot `didPreselect` (ref) — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **GameCollectionPicker (step1)**: skeleton (`LibraryLoading`) se isLoading; empty (`LibraryEmpty`) "Nessun gioco trovato" (con ricerca) / "Nessun gioco nella libreria" (senza); border/ring sul gioco scelto; filtro ricerca client — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **AgentTypePicker (step2)**: 4 tipi (Tutor/Arbitro/Stratega/Narratore); card selezionata con ring colorato + badge "Selezionato" (CheckCircle2) — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **AgentNameAndKbStep (step3)**: input nome obbligatorio (maxLength 100 + contatore); PDF via `api.library.getGamePdfs` (skeleton/empty `PdfsEmpty`); badge fonte "Caricato da te" se `source==='Custom'` altrimenti "Catalogo"; checkbox toggle; contatore "N PDF selezionat*" se >0 — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **Bottone submit (review, step4)**: disabled + spinner Loader2 se isSubmitting; guardia `WIZARD_TYPE_TO_BACKEND` (tipo non supportato → submitError "Tipo di agent non supportato"); alert AlertCircle se submitError — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
-- **StepIndicator**: per step completed (CheckCircle2 ambra) / active (ring-4 ambra) / pending (muted); connettori colorati fino allo step corrente — `apps/web/src/components/chat-unified/AgentCreationWizard.tsx`
+- **Scheletro della chat**: finché il thread si legge o il rimando sta partendo — `apps/web/src/app/(authenticated)/chat/[threadId]/page.tsx`
+- **«Questa conversazione non c’è più»**: quando la lettura dà 404 o 403; nessun «Riprova», che darebbe la stessa risposta — `apps/web/src/app/(authenticated)/chat/[threadId]/page.tsx`
+- **«Non è stato possibile aprire la conversazione.» + «Riprova»**: su un guasto o sulla rete, dopo un solo ritentativo — `apps/web/src/app/(authenticated)/chat/[threadId]/page.tsx`
 
 #### Componenti → file
 
 | Componente | File | Ruolo |
 |---|---|---|
-| ChatListPage | `apps/web/src/app/(chat)/chat/page.tsx` | Page lista: raggruppamento per agente (desktop), banner tier, dispatch mobile/desktop |
-| ChatListMobile | `apps/web/src/components/chat-unified/ChatListMobile.tsx` | Lista mobile raggruppata per gioco (fetch propria, limit 100) |
-| MeepleChatCard | `apps/web/src/components/chat-unified/MeepleChatCard.tsx` | Adapter MeepleCard `entity='chat' variant='grid'`; cabla ConnectionChipStrip |
-| buildChatConnections | `apps/web/src/components/ui/data-display/meeple-card/nav-items/buildChatConnections.ts` | Costruisce i 4 chip di connessione della card chat |
-| ChatThreadPage | `apps/web/src/app/(chat)/chat/[threadId]/page.tsx` | Page: `use(params)` + ChatNavigationContext + dispatch mobile/desktop |
-| ChatThreadView | `apps/web/src/components/chat-unified/ChatThreadView.tsx` | Vista split desktop (`dynamic ssr:false`): messaggi + Debug + info panel + streaming + voice |
-| ChatMobile | `apps/web/src/components/chat-unified/ChatMobile.tsx` | Vista chat mobile full-screen (import statico), priorità agentId-first |
-| ChatNavigationContext | `apps/web/src/components/chat-unified/ChatNavigationContext.tsx` | Barra entity-nav sticky; solo link Game → `/library/{gameId}` |
-| ChatThreadHeader | `apps/web/src/components/chat-unified/ChatThreadHeader.tsx` | Header: back → `/chat/new`, titolo editabile inline, azioni (settings/delete) |
-| ChatInfoPanel | `apps/web/src/components/chat-unified/ChatInfoPanel.tsx` | Sidebar destra desktop: agent/game/citazioni/domande suggerite |
-| AgentSelector (header) | `apps/web/src/components/agent/AgentSelector.tsx` | Selettore d'intento della risposta (auto/tutor/secca, ADR-098 §5); la scelta manda subito il PATCH (#5001) |
-| AgentSettingsDrawer | `apps/web/src/components/agent/settings/index.ts` | Drawer impostazioni agente (solo se agentId) |
-| PageViewerPanel | `apps/web/src/components/chat/viewer/PageViewerPanel.tsx` | Slide-over viewer pagina PDF citazione (solo `onClose` cablato) |
-| NewChatPage → NewChatView | `apps/web/src/app/(chat)/chat/new/page.tsx` · `.../chat-unified/NewChatView.tsx` | Page Suspense + `dynamicImport(ssr:false)` → orchestratore |
-| ChatEntryOrchestrator | `apps/web/src/components/chat/entry/ChatEntryOrchestrator.tsx` | Flusso nuova chat (full vs direct game mode; auto-start; creazione thread + redirect) |
-| GameSelector (entry) | `apps/web/src/components/chat/entry/GameSelector.tsx` | Picker gioco 2 tab (private / shared) + ricerca |
-| QuickStartSuggestions | `apps/web/src/components/chat/entry/QuickStartSuggestions.tsx` | Pill di prompt rapidi context-aware |
-| createThreadWithContext | `apps/web/src/components/chat/entry/ThreadCreator.ts` | Utility creazione thread (risolve agentId → `api.chat.createThread`) |
-| CreateAgentPage | `apps/web/src/app/(chat)/chat/agents/create/page.tsx` | Page Suspense + `AgentCreationWizard` `dynamic(ssr:false)` |
-| AgentCreationWizard | `apps/web/src/components/chat-unified/AgentCreationWizard.tsx` | Wizard 4 step creazione agente user-owned (sotto-step inline) |
-| useRecentChatSessions / useChatSessionLimit | `apps/web/src/hooks/queries/useChatSessions.ts` | Data hooks React Query (sessioni + limite tier), `enabled: !!userId` |
-| useAgentChatStream / qaStream | `apps/web/src/hooks/useAgentChatStream.ts` · `apps/web/src/lib/api/clients/chatClient.ts` | Streaming SSE per-agente (`sendViaSSE`) e client QA/RAG (`POST /agents/qa/stream`) |
+| ChatPage | `apps/web/src/app/(authenticated)/chat/page.tsx` | Page: monta `ConversationsPage` |
+| ConversationsPage | `apps/web/src/components/features/conversations/ConversationsPage.tsx` | «Le tue conversazioni»: gruppi, righe `MeepleCard` `chat` `list`, menu della riga, finestre di rinomina e cancellazione |
+| ConversationRenameDialog / ConversationDeleteDialog | `apps/web/src/components/features/conversations/` | Finestre condivise con la chat del gioco (menu «⋯» della testata) |
+| useMyConversations | `apps/web/src/hooks/queries/useMyConversations.ts` | Data hook React Query su `GET /chat-threads/conversations` |
+| conversationTitle · groupConversations · conversationWhen | `apps/web/src/lib/chat/conversation-title.ts` · `conversation-groups.ts` | Regola del titolo e raggruppamento per data (funzioni pure, con `now`) |
+| gameChatHref · threadChatHref · gamePageHref | `apps/web/src/lib/chat/game-chat-href.ts` | Gli indirizzi della chat del gioco e della sua pagina; li usano la pagina del gioco, il librogame, l'elenco e i rimandi |
+| NewChatRedirect | `apps/web/src/app/(authenticated)/chat/new/page.tsx` | Rimando sul server a `/library/{gameId}/agent` o `/library` |
+| ChatThreadRedirectPage | `apps/web/src/app/(authenticated)/chat/[threadId]/page.tsx` | Rimando sul client: legge il thread (`readChatThread`) e porta alla chat del suo gioco |
 
 #### Diagramma navigazione interna
 
 ```mermaid
 flowchart LR
-    L["/chat (lista)"]
+    L["/chat (elenco)"]
     N["/chat/new"]
     T["/chat/:threadId"]
-    C["/chat/agents/create"]
+    G["/library/:gameId/agent"]
+    P["/library/private/:id/agent"]
+    LIB["/library"]
 
-    L -->|"Nuova chat · desktop"| N
-    L -->|"click sessione"| T
-    N -->|"Inizia Chat / auto-start"| T
-    N -->|"Crea agent · gameId & customAgents>0"| C
-    T -->|"back / delete / errore"| N
-    C -->|"Cancel step1"| N
-    C -->|"submit step4 · ?game=id"| N
+    L -->|"click riga"| G
+    L -->|"click riga · gioco privato"| P
+    L -->|"elenco vuoto"| LIB
+    N -->|"?game / ?gameId"| G
+    N -->|"senza parametro"| LIB
+    T -->|"thread con gioco"| G
+    T -->|"thread con gioco privato"| P
+    T -->|"thread senza gioco / non c'è più"| L
 ```
 
 

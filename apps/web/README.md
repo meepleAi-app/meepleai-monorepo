@@ -14,7 +14,7 @@ apps/web/
 │   │   ├── providers.tsx                # Shared client providers (Intl, Theme, Query, Auth)
 │   │   ├── page.tsx                     # Landing page (RSC + RSC streaming)
 │   │   ├── admin/*                      # Admin dashboard routes (8 nested segments)
-│   │   ├── chat/page.tsx                # Chat experience (Zustand-powered)
+│   │   ├── chat/page.tsx                # «Le tue conversazioni» (threads of all games)
 │   │   ├── upload/page.tsx              # PDF uploads + rulebook matcher
 │   │   ├── sessions/{page.tsx,history,[id]/page.tsx}
 │   │   └── ... (30 total route segments incl. board-game-ai/, chess/, versions/, etc.)
@@ -207,21 +207,26 @@ pnpm build-storybook
 ### Chat Interface
 
 **RAG-powered Q&A**:
-- Streaming responses (SSE)
-- Citation support with source highlighting
-- Thread management (create, list, delete)
+- One chat per game, the same on phone and desktop
+- Streaming responses (SSE), stoppable
+- Every answer names the manual pages it comes from; a tap opens the page, rendered from the PDF
+- The server saves question, answer and references: reopening a conversation shows them again
+- Thread management (rename, delete, list per user)
 - Hybrid search (vector + keyword)
 
-**Components**:
-- `ChatInterface` - Main chat UI
-- `MessageList` - Message history
-- `MessageInput` - User input (with file upload)
-- `CitationPanel` - Source citations
-- `ConfidenceIndicator` - Answer confidence (0.0-1.0)
+**Components** (`src/components/features/game-chat/`, `src/components/features/conversations/`):
+- `GameChatPage` - Reads the state of the rules, then shows the skeleton, the rules gate or the chat
+- `GameChat` - The chat of a game: transcript, composer, thread menu, manual page panel
+- `ChatTranscript` / `AnswerBubble` - Questions and answers, with the «Nel manuale» references
+- `ChatComposer` - The question field (send, stop, dictation)
+- `ManualPagePanel` / `ManualPageViewer` - The manual page opened from a reference (side panel from 1024 px, full screen below)
+- `ConversationsPage` - «Le tue conversazioni»
 
 **Pages**:
-- `/chat` - Chat interface
-- `/chat/[threadId]` - Specific thread
+- `/library/[gameId]/agent` - The chat of a catalog game (`?thread=<id>` reopens a conversation, `?new=1` starts a new one)
+- `/library/private/[id]/agent` - The chat of a private game
+- `/chat` - «Le tue conversazioni»: the threads of all games
+- `/chat/new`, `/chat/[threadId]` - Redirects to the chat of the game
 
 ### Games Catalog
 

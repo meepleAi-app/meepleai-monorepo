@@ -1,28 +1,29 @@
 # Happy Path — U4 · Chat RAG & Agenti
 
-> Catalogo scenari **happy-path** per l'area U4. Solo percorso di successo. Osservabili **strutturali** (presenza risposta, ≥1 chip citazione, streaming avvenuto), **mai** testo letterale generato da LLM. Formato e legenda: [`_TEMPLATE.md`](./_TEMPLATE.md). Mappa route globale: [`_coverage-map.md`](./_coverage-map.md) § U4.
+> Catalogo scenari **happy-path** per l'area U4. Solo percorso di successo. Osservabili **strutturali** (presenza risposta, ≥1 riferimento al manuale, streaming avvenuto), **mai** testo letterale generato da LLM. Formato e legenda: [`_TEMPLATE.md`](./_TEMPLATE.md). Mappa route globale: [`_coverage-map.md`](./_coverage-map.md) § U4.
 
 ## Intestazione
 
-- **Area**: U4 — Chat RAG & Agenti (chat in-game, thread `/chat`, catalogo agenti, editor RuleSpec/proposte).
+- **Area**: U4 — Chat RAG & Agenti (chat del gioco, elenco `/chat`, catalogo agenti, editor RuleSpec/proposte).
 - **Prerequisiti dati (seed `make seed-sp4`)**:
   - Giochi con **PDF regole indicizzato** (`kbDocs[]._targetState = "indexed"`): Azul (`azul-regole-ita.pdf` + `azul-rules-en.pdf`), Catan, Wingspan, Brass, Ark Nova, Spirit Island, 7 Wonders Duel, Codenames, Carcassonne, Ticket to Ride, Pandemic, Terraforming Mars (`data.json:kbDocs[]`).
   - **marco** possiede in libreria (`Owned`) Azul + 11 altri giochi indicizzati → chat-in-game abilitabile su tutti.
   - **13 agenti RAG** seed (`data.json:agents[]`): es. `Azul Rules Expert` (owner marco, game azul, kb azul-ita+eng), `Brass Helper` (marco), `7 Wonders Duel Coach` (marco), `Catan Coach` (luca), `Wingspan Rules` (sara), `Game Night Host` (sara, standalone senza gioco).
-  - **5 thread chat** seed (`data.json:chats[]`): `Come si gioca ad Azul?`, `Come calcolo i bonus di riga?` (marco/azul), `Strategia inizio partita` (luca/catan), `Link industry obbligatorio?` (marco/brass), `Azione Guadagna cibo?` (sara/wingspan).
+  - **5 chat** seed (`data.json:chats[]`, `95-chats.sh`): `Come si gioca ad Azul?`, `Come calcolo i bonus di riga?` (marco/azul), `Strategia inizio partita` (luca/catan), `Link industry obbligatorio?` (marco/brass), `Azione Guadagna cibo?` (sara/wingspan). Sono **vuote** e nascono da `POST /chat/sessions`, non sono thread: «Le tue conversazioni» non le mostra (un thread senza messaggi non compare). Le conversazioni per gli scenari U4-01 e U4-08 nascono dalla prima domanda (U4-03).
 - **Utenti**:
   - **marco** (`marco@meepleai.test`, premium, verificato, ruolo `User`) → tutti gli scenari chat/agenti lato utente.
   - **admin** (da `infra/secrets/admin.secret`, ruolo `Admin`) → **obbligatorio** per `/editor` e `/editor/agent-proposals` (protetti da `RequireRole={['Admin','Editor']}` — un `User` vede "Access Denied").
 - **🔴 Ambiente**: l'area U4 richiede lo **stack AI completo** (`cd infra && make dev`, **non** `make dev-core`). Senza embedding/reranker/LLM la QA-stream non produce risposta né citazioni → gli scenari Flow di chat vanno marcati **⚠️ blocked-env** (spec §10).
-- **🔴 Non-determinismo LLM**: il testo della risposta cambia a ogni run. Gli osservabili sono **strutturali** (bolla risposta non-vuota, chip/card citazione presente, indicatore streaming/typing comparso, connessione "Connesso"), **mai** una stringa attesa.
+- **🔴 Non-determinismo LLM**: il testo della risposta cambia a ogni run. Gli osservabili sono **strutturali** (risposta non-vuota, ≥1 riferimento «Nel manuale» presente, «Cerco nel manuale…» e «Ferma la risposta» comparsi durante lo streaming), **mai** una stringa attesa.
 
 ### Note architetturali rilevate durante l'esplorazione (impattano gli scenari)
 
-1. **`/library/[gameId]/agent` è la chat del gioco a tutta pagina** (#5315, `app/(authenticated)/library/[gameId]/agent/page.tsx`): la pagina a schede non c'è più, e il vecchio `/library/{gameId}?tab=aiChat` delle notifiche porta qui. La chat si apre quando le regole sono pronte. L'esempio spec §5 U4-03 resta valido come *flusso*, ma l'osservabile finale (chip → PDF) usa `CitationModal` (tab "PDF originale"), non un page-jump.
+1. **`/library/[gameId]/agent` e `/library/private/[id]/agent` sono la chat del gioco** (#5315, #5367): una chat per gioco, uguale su telefono e desktop, col gioco già scelto (nessun selettore di gioco né di agente). La pagina a schede non c'è più, e il vecchio `/library/{gameId}?tab=aiChat` delle notifiche porta qui. La chat si apre quando le regole sono pronte: altrimenti al suo posto sta un cancello (`data-testid="game-chat-rules-gate"`: in preparazione, da caricare, possesso da dichiarare, lista dei desideri). Ogni risposta finita porta sotto «Nel manuale» i riferimenti «<nome del PDF> · p. N»; un tocco apre la pagina del PDF, resa in un canvas (accanto alla chat da 1024 px, a tutto schermo sotto), **mai** il testo del manuale. L'esempio spec §5 U4-03 resta valido come *flusso*; l'osservabile finale (riferimento → PDF) è il pannello «Pagina del manuale».
 2. **`/hub/agents` è un redirect** → `/agents` (`app/(authenticated)/hub/agents/page.tsx`, issue #2153). È coperto come smoke del redirect.
 3. **`/editor/agent-proposals/create` e `/editor/agent-proposals/[id]/edit` sono pagine "Feature Removed"**: le typology proposals sono state sostituite dalle Agent Definitions gestite dagli admin. Non c'è più un flusso reale di creazione/modifica proposta → coperte come smoke della pagina statica, **non** come Flow.
 4. **`/editor/agent-proposals/[id]/test`** (Test Sandbox) è ancora funzionale ma richiede una **proposta Draft esistente**; il seed SP4 non crea typology proposals → la lista è verosimilmente vuota e il test non è raggiungibile con dati seed → **⚠️ blocked-env / skip** (nessun `[id]` valido).
-5. **Chat inline (`GameChatTab` / `useGameChat`)** e **thread `/chat/[threadId]` (`ChatThreadView` / `qaStream`)** sono due UI diverse sullo stesso backend SSE (`POST /agents/qa/stream`, eventi TOKEN=7, CITATIONS, COMPLETE=4). Entrambe rendono citazioni cliccabili: inline → `CitationChip`→`CitationModal`; thread → `RuleSourceCard`/`CitationBlock` + `ChatInfoPanel`.
+5. **Una sola UI di chat, sul backend SSE `POST /agents/qa/stream`** (eventi TOKEN=7, CITATIONS, COMPLETE=4). Domanda, risposta e riferimenti li **salva il server** quando la risposta è completa: non su un errore, sulla quota o dopo «Ferma». Riaprendo la conversazione ci sono; la valutazione premuta («utile»/«non utile») e le domande «Puoi anche chiedere» no, vivono solo nella sessione. `/chat` è «Le tue conversazioni», l'elenco dei thread di tutti i giochi; `/chat/new` e `/chat/[threadId]` sono rimandi alla chat del gioco (`/chat/new?game=<id>` → la chat di quel gioco, senza → `/library`; `/chat/<threadId>` → la chat del gioco del thread, con `?thread=`). La chat inline di prima, la vista thread a due colonne e la modale delle citazioni con lo snippet del manuale non ci sono più.
+6. **Gli scenari della chat sono riscritti per #5367** (U4-01…U4-04, U4-06…U4-08). Gli scenari della sezione agenti lato utente (U4-05, U4-09…U4-12) descrivono route che #4138 ha ritirato (`/chat/agents/create`, `/agents`, `/agents/[id]`, `/hub/agents`): restano come storia, e non vanno eseguiti. Gli esiti di [`RESULTS.md`](./RESULTS.md) sono quelli del giro di luglio, sulle chat di allora.
 
 ---
 
@@ -30,14 +31,15 @@
 
 | Route | Liv. atteso | Scenario/i | Note |
 |-------|------|-----------|------|
-| `(chat)/chat` | Flow | U4-01 | Lista thread seed raggruppati per agente + apertura thread |
-| `(chat)/chat/new` | Flow | U4-02 | Entry orchestrator (game + agent picker) → crea thread |
-| `(chat)/chat/[threadId]` | Flow | U4-03, U4-04 | Streaming SSE + citazioni + apertura PDF sorgente |
-| `(chat)/chat/agents/create` | Flow | U4-05 | Wizard 4-step crea agente utente → `POST /agents/user` → redirect |
-| `(authenticated)/library/[gameId]/agent` | Flow | U4-06 (redirect), U4-07 (chat-in-game), U4-08 (citazione→PDF) | La chat del gioco a tutta pagina (`?tab=aiChat` porta qui); chat + `CitationModal` |
-| `(authenticated)/agents` | Smoke | U4-09 | Catalogo agenti (hero + filtri + grid) |
-| `(authenticated)/agents/[id]` | Smoke | U4-10, U4-11 | Dettaglio agente (hero + tabs); CTA "Gioca" → `/chat/new?agentId=` |
-| `(authenticated)/hub/agents` | Smoke | U4-12 | Redirect → `/agents` |
+| `(authenticated)/chat` | Flow | U4-01 | «Le tue conversazioni»: elenco dei thread di tutti i giochi, divisi per data; un tocco riapre la conversazione nella chat del suo gioco |
+| `(authenticated)/chat/new` | Smoke | U4-02 | Rimando: con `?game=` alla chat di quel gioco, senza a `/library` |
+| `(authenticated)/chat/[threadId]` | Smoke | U4-02 | Rimando alla chat del gioco del thread, con `?thread=` |
+| `/chat/agents/create` | skip: rimossa (#4138) | U4-05 (storia) | Il wizard 4-step è stato ritirato con la sezione agenti lato utente: la route non esiste più |
+| `(authenticated)/library/[gameId]/agent` | Flow | U4-03 (domanda + riferimenti), U4-04 (riferimento → pagina del manuale), U4-06 (redirect), U4-08 (riapertura) | La chat del gioco del catalogo (`?tab=aiChat` porta qui) |
+| `(authenticated)/library/private/[id]/agent` | Flow | U4-07 | La stessa chat per un gioco privato: riferimento senza pagina o con la pagina del PDF caricato |
+| `(authenticated)/agents` | skip: rimossa (#4138) | U4-09 (storia) | Catalogo agenti (hero + filtri + grid) |
+| `(authenticated)/agents/[id]` | skip: rimossa (#4138) | U4-10, U4-11 (storia) | Dettaglio agente (hero + tabs); CTA "Gioca" → `/chat/new?agentId=` |
+| `(authenticated)/hub/agents` | skip: rimossa (#4138) | U4-12 (storia) | Redirect → `/agents` |
 | `(authenticated)/pipeline-builder` | Smoke | U4-13 | Canvas builder RAG carica |
 | `(authenticated)/editor` | Smoke | U4-14, U4-15 | Landing editor (guard ruolo) + editor RuleSpec con `?gameId=` |
 | `(authenticated)/editor/agent-proposals` | Smoke | U4-16 | Lista proposte (empty-state legittimo) |
@@ -45,71 +47,75 @@
 | `(authenticated)/editor/agent-proposals/[id]/edit` | smoke-aggregato (U4-17) | — | Stessa pagina statica "Feature Removed"; nessun `[id]` seed → coperta con create |
 | `(authenticated)/editor/agent-proposals/[id]/test` | skip: `blocked-env` | — | Test Sandbox richiede una proposta Draft; il seed SP4 non ne crea → nessun `[id]` valido (vedi Nota 4) |
 
-Copertura: **13/14 route** con scenario esplicito o smoke-aggregato; **1 route** (`[id]/test`) marcata `skip: blocked-env` con motivo. Nessun buco silenzioso.
+Copertura: ogni route ha uno scenario, uno smoke-aggregato o un `skip` con motivo: `[id]/test` è `blocked-env`; `/chat/agents/create`, `/agents`, `/agents/[id]` e `/hub/agents` sono rimosse (#4138). Nessun buco silenzioso.
 
 ---
 
 ## Scenari
 
 ```gherkin
-Scenario U4-01 [Flow]: Lista thread chat raggruppati per agente
+Scenario U4-01 [Flow]: «Le tue conversazioni»: l'elenco e la riapertura di una conversazione
   Given sono loggato come marco@meepleai.test
-    And il seed ha creato 2 thread di marco su Azul ("Come si gioca ad Azul?", "Come calcolo i bonus di riga?")
-        e 1 thread su Brass ("Link industry obbligatorio?")
+    And ho già fatto almeno una domanda su Azul (U4-03): una conversazione senza messaggi non compare, e le chat seed (95-chats.sh) sono vuote
   When apro /chat
-  Then la lista carica (skeleton → contenuto) e mostra i thread raggruppati per agente
-    And vedo la sezione/gruppo dell'agente "Azul Rules Expert" con ≥1 card thread
-    And clicco la card "Come si gioca ad Azul?"
-  Then vengo navigato su /chat/{threadId} e la conversazione si apre
-  Osservabile ✅: header "Le tue Chat" (desktop) · ≥1 card thread visibile · click card → URL /chat/{id} + vista thread montata (data-testid="chat-thread-view")
-  Route: (chat)/chat, (chat)/chat/[threadId]
+  Then la pagina carica (scheletro → contenuto) con il titolo «Le tue conversazioni»
+    And le conversazioni sono divise in Oggi / Ultimi 7 giorni / Prima, dalla più recente
+    And ogni riga mostra il titolo (la prima domanda, o quello dato con «Rinomina») e «Azul · quando»
+    And tocco la riga della conversazione fatta in U4-03
+  Then vengo portato alla chat di Azul con quella conversazione aperta, e vedo domanda, risposta e riferimenti salvati
+  Osservabile ✅: h1 «Le tue conversazioni» · ≥1 riga sotto un gruppo (h2 del gruppo) con «Azul» nel sottotitolo · click riga → URL /library/{azulId}/agent?thread={id} · h1 della pagina «Azul» · ≥1 elemento «Domanda» e ≥1 «Risposta» (article) nella conversazione — MAI testo letterale
+  Route: (authenticated)/chat, (authenticated)/library/[gameId]/agent
   Utente: marco
 ```
 
 ```gherkin
-Scenario U4-02 [Flow]: Nuova chat dal picker gioco
+Scenario U4-02 [Smoke]: I rimandi di /chat/new e /chat/{threadId} portano alla chat del gioco
   Given sono loggato come marco@meepleai.test
-    And ho in libreria Azul con PDF regole indicizzato
-  When apro /chat/new
-  Then vedo la schermata di avvio con la selezione del gioco (griglia MeepleCard) e «Inizia Chat» disattivato
-    And seleziono il gioco "Azul" (il pulsante si attiva)
-    And avvio la conversazione (crea thread)
-  Then vengo portato in un thread /chat/{threadId} pronto a ricevere il primo messaggio
-  Osservabile ✅: griglia di selezione visibile · dopo la creazione URL = /chat/{id} · input messaggio presente e abilitato
-  Route: (chat)/chat/new
+    And conosco l'id di Azul (azulId) e l'id di una sua conversazione con messaggi (threadId, da U4-03)
+  When navigo a /chat/new?game={azulId}
+  Then vengo portato alla chat di Azul, /library/{azulId}/agent
+  When navigo a /chat/new senza parametri
+  Then vengo portato a /library, dove si sceglie il gioco
+  When navigo a /chat/{threadId}
+  Then vengo portato a /library/{azulId}/agent con la conversazione aperta
+  When navigo a /chat/{id-che-non-esiste}
+  Then vedo «Questa conversazione non c’è più» con il link «Le tue conversazioni» a /chat
+  Osservabile ✅: URL finale /library/{azulId}/agent (primo e terzo passo) · URL finale /library (secondo) · h1 «Questa conversazione non c’è più» e link verso /chat (quarto) — nessun selettore di gioco né di agente, nessuna schermata di avvio
+  Route: (authenticated)/chat/new, (authenticated)/chat/[threadId]
   Utente: marco
 ```
 
 ```gherkin
-Scenario U4-03 [Flow]: Risposta citata su una regola di gioco (SSE + citazioni)
+Scenario U4-03 [Flow]: Domanda sul gioco, risposta in streaming con i riferimenti al manuale
   Given sono loggato come marco@meepleai.test (premium, verificato)
     And lo stack AI è attivo (make dev, non dev-core)
-    And apro un thread su Azul da /chat (es. "Come si gioca ad Azul?") — Azul ha PDF regole indicizzato
-  When scrivo "Quanti punti vale completare una riga orizzontale?" e invio
-  Then compare il messaggio utente (ottimistico) e parte la risposta AI in streaming (SSE POST /agents/qa/stream)
-    And vedo l'indicatore di streaming/typing durante la generazione
-    And al termine la bolla risposta dell'assistente è non-vuota
-    And compare ≥1 citazione della fonte (card "RuleSourceCard" o chip citazione) e/o citazioni raccolte nel pannello info a destra
-  Osservabile ✅: bolla utente presente · indicatore streaming comparso (data-testid="message-streaming" o chip "Connesso"/typing) · bolla assistente con testo non-vuoto · ≥1 elemento citazione (RuleSourceCard / CitationBlock / voce in ChatInfoPanel) — MAI testo letterale
-  Route: (chat)/chat/[threadId]
+    And apro la chat di Azul (/library/{azulId}/agent, da «Chiedi alle regole» nella pagina del gioco) — Azul ha il PDF regole pronto, quindi la chat si apre
+  When scrivo nel campo «La tua domanda» "Quanti punti vale completare una riga orizzontale?" e invio
+  Then compare la domanda e parte la risposta in streaming (SSE POST /agents/qa/stream): prima «Cerco nel manuale…», poi il testo
+    And finché la risposta scrive, al posto di «Invia la domanda» c'è «Ferma la risposta»
+    And a risposta finita il campo torna pronto e la risposta ha sotto «Nel manuale» ≥1 riferimento «<nome del PDF> · p. N»
+    And sotto la risposta ci sono «Risposta utile» e «Risposta non utile»
+  Osservabile ✅: «Domanda» presente (article) · «Cerco nel manuale…» comparso · «Risposta» (article) con testo non-vuoto · «Ferma la risposta» comparso e poi sparito · ≥1 pulsante di riferimento sotto «Nel manuale» · la risposta e i riferimenti li ha già salvati il server (si rivedono in U4-08) — MAI testo letterale, e nessun testo del manuale nella pagina
+  Route: (authenticated)/library/[gameId]/agent
   Utente: marco
-  ⚠️ Richiede stack AI completo. Se AI giù → blocked-env.
+  ⚠️ Richiede stack AI completo. Se AI giù → blocked-env. Una risposta che dice di non aver trovato niente nel manuale (NO_RESULTS) è un esito legittimo, ma non ha riferimenti: ripeti con una domanda sulle regole.
 ```
 
 ```gherkin
-Scenario U4-04 [Flow]: Click su citazione apre il PDF sorgente alla pagina
-  Given ho completato U4-03 e la risposta contiene ≥1 citazione con pagina (es. [Azul, p.N])
-  When clicco sulla citazione (chip/card sorgente)
-  Then si apre il visualizzatore del PDF sorgente posizionato sulla pagina citata
-    And vedo il titolo "Sorgente — Pagina N" (PdfPageModal) oppure la modale citazione con tab "PDF originale" (CitationModal) e lo snippet citato
-  Osservabile ✅: modale/pannello PDF aperto · intestazione mostra il numero di pagina citato · rendering della pagina PDF (o tab "PDF originale" montato) · snippet citazione visibile
-  Route: (chat)/chat/[threadId]
+Scenario U4-04 [Flow]: Un riferimento apre la pagina del manuale
+  Given ho completato U4-03 e la risposta ha ≥1 riferimento con pagina («<nome del PDF> · p. N»)
+  When tocco il riferimento
+  Then si apre la pagina del PDF citata: accanto alla chat da 1024 px di larghezza, a tutto schermo sotto
+    And la pagina è disegnata dal PDF (un canvas), non è un testo copiato dal manuale
+    And «Chiudi» (o Esc) la chiude e riporta alla chat
+  Osservabile ✅: pannello «Pagina del manuale» aperto (regione con quel nome) · titolo col nome del PDF · immagine «Pagina N di «<nome del PDF>», resa dal PDF» · il riferimento toccato risulta premuto (`aria-pressed`) · «Chiudi la pagina» la chiude · nessun frammento di testo del manuale nel DOM della chat
+  Route: (authenticated)/library/[gameId]/agent
   Utente: marco
-  ⚠️ Dipende da U4-03 (richiede stack AI completo).
+  ⚠️ Dipende da U4-03 (richiede stack AI completo). Se il PDF non si può più aprire (403/404) il pannello lo dice e offre il solo «Chiudi»: è l'esito legittimo di un riferimento salvato su un PDF tolto.
 ```
 
 ```gherkin
-Scenario U4-05 [Flow]: Wizard creazione agente utente (4 step)
+Scenario U4-05 [Flow]: Wizard creazione agente utente (4 step) — STORIA, non eseguibile: la route è stata ritirata in #4138
   Given sono loggato come marco@meepleai.test
     And ho in libreria ≥1 gioco con PDF indicizzato (es. Azul)
   When apro /chat/agents/create
@@ -119,7 +125,7 @@ Scenario U4-05 [Flow]: Wizard creazione agente utente (4 step)
     And Step 4: rivedo il riepilogo e confermo la creazione
   Then l'agente viene creato (POST /api/v1/agents/user) e vengo reindirizzato a /chat/new
   Osservabile ✅: wizard a 4 step naviga avanti (step indicator avanza) · alla conferma navigazione verso /chat/new · nessun errore Console/Network · (verifica additiva) il nuovo agente compare in /agents
-  Route: (chat)/chat/agents/create
+  Route: /chat/agents/create (rimossa)
   Utente: marco
 ```
 
@@ -129,39 +135,41 @@ Scenario U4-06 [Flow]: Il link vecchio delle notifiche → la chat del gioco (#5
     And conosco l'id del gioco Azul in libreria (gameId)
   When navigo direttamente a /library/{azulId}?tab=aiChat
   Then la pagina mi porta (router.replace) a /library/{azulId}/agent
-    And si apre la chat di Azul a tutta pagina, con «Torna a Azul»
-  Osservabile ✅: URL finale /library/{azulId}/agent · h1 «Chiedi alle regole di Azul» · `data-testid="game-chat-header"` visibile
+    And si apre la chat di Azul, con la testata «Torna a Azul»
+  Osservabile ✅: URL finale /library/{azulId}/agent · h1 «Azul» · link «Torna a Azul» · `data-testid="game-chat"` visibile (o, a regole non pronte, `data-testid="game-chat-rules-gate"`)
   Route: (authenticated)/library/[gameId]/agent
   Utente: marco
 ```
 
 ```gherkin
-Scenario U4-07 [Flow]: La chat del gioco con risposta citata
+Scenario U4-07 [Flow]: La chat di un gioco privato, con riferimenti al PDF caricato
   Given sono loggato come marco@meepleai.test
-    And apro la chat di Azul (/library/{azulId}/agent)
-    And le regole di Azul sono pronte (la chat si apre)
+    And ho un gioco privato con il PDF delle regole già letto (creato in U3)
     And lo stack AI è attivo
-  When scrivo nella input "Come si assegnano i punti alla fine della partita?" e invio
-  Then compare la bolla utente e parte la risposta dell'agente (Tutor) con indicatore "Cerco nella KB"
-    And al termine la bolla agente è non-vuota
-    And per una risposta grounded compaiono ≥1 CitationChip (📖 p. N — …) e un ConfidenceBadge
-  Osservabile ✅: bolla utente presente · TypingIndicator comparso durante la generazione · bolla agente non-vuota · ≥1 CitationChip visibile (data-slot="citation-chip") · ConfidenceBadge presente — MAI testo letterale
-  Route: (authenticated)/library/[gameId]/agent
+  When apro la chat del gioco privato (/library/private/{id}/agent, da «Chiedi alle regole» nella sua pagina)
+  Then si apre la stessa chat del catalogo, con la testata nella tinta del gioco e il suo titolo come h1
+    And la chat nuova chiede «Cosa vuoi sapere su <titolo>?» e propone le domande suggerite
+    And tocco una domanda suggerita
+  Then la risposta scrive in streaming come in U4-03
+    And a risposta finita ha sotto «Nel manuale» ≥1 riferimento: «<nome del file> · p. N», o il solo nome del file se il documento non garantisce la pagina
+  Osservabile ✅: URL /library/private/{id}/agent · h1 = titolo del gioco privato · domande suggerite visibili prima della prima domanda · «Domanda» e «Risposta» (article) non vuoti dopo · ≥1 pulsante di riferimento sotto «Nel manuale» — MAI testo letterale
+  Route: (authenticated)/library/private/[id]/agent
   Utente: marco
-  ⚠️ Richiede stack AI completo. Se AI giù → blocked-env.
+  ⚠️ Richiede stack AI completo. Se AI giù → blocked-env. Un id che non è un gioco privato di marco dà «non trovato» con «Torna ai giochi privati»: non è un esito di questo scenario.
 ```
 
 ```gherkin
-Scenario U4-08 [Flow]: Anteprima citazione inline → tab "PDF originale"
-  Given ho completato U4-07 e la risposta contiene ≥1 CitationChip (📖 p. N)
-  When clicco il CitationChip
-  Then si apre la CitationModal con il tab "Snippet" attivo che mostra il testo della citazione
-    And clicco il tab "PDF originale"
-  Then il tab PDF viene montato (lazy) e mostra il documento sorgente alla pagina citata
-  Osservabile ✅: modale citazione aperta (data-slot="citation-modal") · intestazione "📖 p. N" · tab "Snippet" con testo citazione · click "PDF originale" → CitationPdfTab montato (rendering pagina o gate ownership legittimo)
+Scenario U4-08 [Flow]: Riaprendo la conversazione, domanda, risposta e riferimenti ci sono
+  Given ho completato U4-03 (la risposta ha ≥1 riferimento)
+  When ricarico la pagina /library/{azulId}/agent, oppure apro la conversazione da /chat (U4-01)
+  Then la chat riapre l'ultima conversazione, con la domanda, la risposta e gli stessi riferimenti sotto «Nel manuale»
+    And «Risposta utile» e «Risposta non utile» ci sono sotto ogni risposta, e nessuno è premuto
+    And le domande «Puoi anche chiedere» non ci sono
+    And dal menu «Menu della conversazione» scelgo «Nuova conversazione»: la chat torna a «Cosa vuoi sapere su Azul?» senza creare nulla finché non faccio una domanda
+  Osservabile ✅: «Domanda» e «Risposta» (article) presenti dopo il ricaricamento · stesso numero di pulsanti di riferimento di U4-03 · nessun pulsante di valutazione premuto (`aria-pressed` falso) · nessun «Puoi anche chiedere» · dopo «Nuova conversazione» la chat è vuota e il thread di prima resta in /chat
   Route: (authenticated)/library/[gameId]/agent
   Utente: marco
-  ⚠️ Dipende da U4-07 (richiede stack AI completo).
+  ⚠️ Dipende da U4-03 (richiede stack AI completo). Un thread salvato prima di #5367 non ha riferimenti: riaprendolo le risposte non ne mostrano.
 ```
 
 ```gherkin
@@ -193,13 +201,13 @@ Scenario U4-10 [Smoke]: Dettaglio agente con tabs
 ```
 
 ```gherkin
-Scenario U4-11 [Flow]: CTA "Gioca" dal dettaglio agente pre-seleziona l'agente in nuova chat
+Scenario U4-11 [Flow]: CTA "Gioca" dal dettaglio agente pre-seleziona l'agente in nuova chat — STORIA, non eseguibile: /agents/[id] è stata ritirata in #4138, e /chat/new è ora un rimando (U4-02)
   Given sono loggato come marco@meepleai.test
     And apro il dettaglio di un agente attivo di marco (/agents/{agentId})
   When clicco la CTA "Gioca" nell'hero dell'agente
   Then vengo portato a /chat/new con l'agente pre-selezionato (?agentId={agentId})
   Osservabile ✅: URL destinazione = /chat/new?agentId={agentId} · la schermata nuova chat si apre con l'agente pre-selezionato
-  Route: (authenticated)/agents/[id], (chat)/chat/new
+  Route: /agents/[id] (rimossa), /chat/new (rimando)
   Utente: marco
 ```
 
@@ -275,11 +283,11 @@ Scenario U4-17 [Smoke]: Pagina creazione proposta = "Feature Removed"
 
 ## Auto-verifica
 
-- **Copertura route**: le 14 route U4 di `_coverage-map.md` sono tutte in matrice. 13 hanno scenario esplicito o smoke-aggregato; 1 (`editor/agent-proposals/[id]/test`) è `skip: blocked-env` con motivo documentato (Nota 4: nessuna proposta Draft nel seed).
+- **Copertura route**: le route U4 di `_coverage-map.md` (inventario del 2026-07-10, dove le route di `/chat` portano ancora il prefisso del loro vecchio gruppo) sono tutte in matrice, più `library/private/[id]/agent`, nata con la chat del gioco (#5367). Ognuna ha uno scenario, uno smoke-aggregato o un `skip` con motivo documentato: `editor/agent-proposals/[id]/test` è `blocked-env` (Nota 4: nessuna proposta Draft nel seed); le route della sezione agenti lato utente sono rimosse (Nota 6).
 - **Ogni scenario ha ≥1 osservabile** concreto (`Osservabile ✅`) e dichiara `Route` + `Utente`.
 - **Solo happy path**: nessuno scenario negativo/errore/edge. Gli stati "Feature Removed" e gli empty-state seed sono trattati come *esiti legittimi* di smoke (pagina carica correttamente), non come fallimenti.
-- **Osservabili strutturali per l'LLM**: U4-03/04/07/08 (e il ramo generativo di U4-05) non asseriscono mai testo letterale; usano presenza bolla, indicatore streaming/typing, presenza card/chip citazione, apertura modale PDF con numero pagina.
-- **Dipendenze AI segnalate**: gli scenari che invocano `qaStream` (U4-03, U4-04, U4-07, U4-08) sono marcati "richiede stack AI completo → blocked-env se AI giù" (spec §10; `make dev`, non `dev-core`).
+- **Osservabili strutturali per l'LLM**: U4-03/04/07/08 non asseriscono mai testo letterale; usano la presenza di «Domanda» e «Risposta», «Cerco nel manuale…», «Ferma la risposta», i pulsanti di riferimento sotto «Nel manuale» e il pannello «Pagina del manuale» con la pagina disegnata dal PDF.
+- **Dipendenze AI segnalate**: gli scenari che invocano `qaStream` (U4-03, U4-04, U4-07, U4-08; U4-01 e U4-02 ne dipendono per avere una conversazione) sono marcati "richiede stack AI completo → blocked-env se AI giù" (spec §10; `make dev`, non `dev-core`).
 - **Ruoli**: gli scenari editor (U4-14…U4-17) usano **admin** perché `RequireRole={['Admin','Editor']}` / `EditorAuthGuard` bloccano un `User` — coerente con il codice.
-- **Dati marcati**: l'unico Flow che *crea* un'entità (U4-05, nuovo agente) usa il marcatore `HP-TEST-2026-07-10` nel nome (spec §7.1). Gli altri Flow riusano thread/agenti/PDF seed (additivo, non distruttivo).
+- **Dati marcati**: i Flow che *creano* dati sono U4-03 e U4-07 (una conversazione con la sua prima domanda; al primo invio nasce il thread): da «Rinomina» si dà loro il marcatore `HP-TEST-2026-07-10` (spec §7.1) e a fine giro si tolgono da `/chat` con «Cancella». Gli altri Flow riusano giochi e PDF seed (additivo, non distruttivo). U4-05, che creava un agente, è storia.
 - **Redirect verificati nel codice**: U4-06 (`library/[gameId]?tab=aiChat` → `/agent`, #5315), U4-12 (`hub/agents` → `/agents`) confermati leggendo i rispettivi `page.tsx`.

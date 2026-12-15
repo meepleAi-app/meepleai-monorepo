@@ -94,7 +94,7 @@ Chromatic archives directory cannot be found: test-results/chromatic-archives
 
 ### Option A: Fix E2E Tests First (Recommended)
 ```bash
-# Fix failing auth tests in e2e/chat.spec.ts
+# Fix the failing E2E specs first (npx playwright test lists them)
 # Then run:
 npx playwright test
 npx chromatic --playwright

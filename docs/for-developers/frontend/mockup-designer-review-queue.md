@@ -123,7 +123,7 @@ These mockups carry user-side BGG surfaces forbidden per #1903 ADR. Phase B init
 
 - [ ] `admin-mockups/design_files/sp4-upload-wizard-extended.{html,jsx}` — Step 0 source picker offers BoardGameGeek card linking to forbidden mockup
 - [ ] `admin-mockups/design_files/sp4-library-desktop.jsx` — Hero "↓ Importa BGG" CTA + empty-state CTA links to forbidden mockup
-- [ ] `admin-mockups/design_files/sp4-game-chat-tab.html` — Low-confidence chat fallback: BGG forum thread citation
+- [x] `admin-mockups/design_files/sp4-game-chat-tab.html` — Low-confidence chat fallback: BGG forum thread citation. Reclassified `forward-refactor-obsolete` in #5367: the chat tab it describes is replaced by the chat of the game (mockup `page-game-chat.html`, `/library/[gameId]/agent`)
 - [ ] `admin-mockups/design_files/sp5-profile-settings.{html,jsx}` — Connected services panel exposes BGG OAuth
 - [ ] `admin-mockups/design_files/sp3-how-it-works.jsx` — Onboarding card "Connetti BGG — Sincronizza la tua collezione BoardGameGeek"
 - [ ] `admin-mockups/design_files/settings.jsx` — BggIcon + Bio "BGG rank" + Connected services BGG entry

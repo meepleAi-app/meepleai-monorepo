@@ -8,12 +8,15 @@
  * - un gioco del catalogo che non è nella libreria: la libreria 404 (`GetGameDetailQueryHandler`, voce assente), il
  *   catalogo 200 → `/games/[id]`;
  * - un gioco privato dell'utente: la libreria 404 (la voce c'è, ma senza gioco del catalogo:
- *   `UserLibraryRepository.GetUserGameWithStatsAsync`), il privato 200 → `/library/private/[id]`, con `?play=1`;
+ *   `UserLibraryRepository.GetUserGameWithStatsAsync`), il privato 200 → `/library/private/[id]`, con `?play=1`; la chat
+ *   (`/library/[gameId]/agent`, che passa `chat`) lo manda invece alla sua chat, `/library/private/[id]/agent`, con la
+ *   conversazione che chiedeva l'indirizzo (#5367);
  * - un id che non c'è, o il gioco privato di un altro utente (403): nessuna delle tre → «non trovato». Non un rimbalzo
  *   verso `/games/[id]`, che risponderebbe a sua volta 404. «Non trovato» vuole che ogni lettura l'abbia detto: se una
  *   è fallita per un altro motivo (un guasto, la rete), `useLibraryGameDetail` dà un errore, e la pagina «Riprova».
  *
- * Il librogame resta sulla sua vista (`LibroGameDetailView`), da dovunque venga il dettaglio, come prima.
+ * Il librogame resta sulla sua vista (`LibroGameDetailView`), da dovunque venga il dettaglio, come prima. Non la sua
+ * chat: la rotta lo dà (`libro`) come sempre, ma la pagina della chat lo monta e non lo rimanda alla vista (#5367).
  *
  * Mandare altrove, o dire «non trovato», si decide solo su una risposta letta con la pagina montata (`isFresh`). Con
  * una risposta presa dalla cache di una visita di prima la pagina rilegge (`verify`): il gioco può essere stato aggiunto
@@ -25,6 +28,7 @@
  */
 
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
+import { gameChatHref, type GameChatHrefOptions } from '@/lib/chat/game-chat-href';
 import { isLibroGame } from '@/lib/games/is-libro-game';
 
 /**
@@ -59,6 +63,11 @@ export interface LibraryGameRouteParams {
   readonly tab?: string | null;
   /** `?play=1`: apre il foglio «Chi gioca?»; segue il gioco privato sulla sua pagina, che lo legge da C4. */
   readonly play?: boolean;
+  /**
+   * La rotta è la chat del gioco (#5367): un id privato va alla sua chat e non alla sua pagina, e `play` non lo segue,
+   * perché la chat non lo legge. `options` dice la conversazione da aprire: `?thread=`, `?new=1`, o l'ultima.
+   */
+  readonly chat?: { readonly options?: GameChatHrefOptions };
 }
 
 export function libraryGameRoute(
@@ -87,7 +96,9 @@ export function libraryGameRoute(
     case 'private':
       return {
         kind: 'redirect',
-        href: `/library/private/${gameId}${params.play ? '?play=1' : ''}`,
+        href: params.chat
+          ? gameChatHref({ kind: 'private', id: gameId }, params.chat.options)
+          : `/library/private/${gameId}${params.play ? '?play=1' : ''}`,
       };
     case 'catalog':
       return { kind: 'redirect', href: `/games/${gameId}` };

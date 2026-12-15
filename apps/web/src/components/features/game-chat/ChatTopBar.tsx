@@ -7,7 +7,7 @@
  *
  * Il testo eredita `text-tint-fg` dalla testata, senza colore né opacità propri: la misura di contrasto
  * (`game-tints-contrast.test.ts`) è su quella coppia, e un testo attenuato su `bg-tint` non la rispetterebbe.
- * La miniatura passa da `SafeImg` (nessuna immagine BGG nel browser, ADR-059 §5); senza copertina, un segnaposto.
+ * La miniatura passa da `SafeImg` (nessuna immagine di un host vietato nel browser, ADR-059 §5); senza copertina, un segnaposto.
  *
  * L'`h1` della pagina è il nome del gioco: la conversazione ne è il sottotitolo.
  *

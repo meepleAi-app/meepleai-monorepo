@@ -205,6 +205,43 @@ describe('KbAskEventSchema — il filo vero del backend (#4168)', () => {
     });
   });
 
+  /**
+   * #5367: quando riparte il contatore lo dice il server (`resetsAt`), come nella chat del gioco. Senza, l'avviso
+   * ricadrebbe sulla mezzanotte UTC, che non è la fine della finestra vera.
+   */
+  it('keeps when the quota counter starts again, as the backend says it', () => {
+    const parsed = KbAskEventSchema.parse({
+      type: 5,
+      data: {
+        errorMessage: 'Tier limit exceeded: AgentQuery (3/3)',
+        errorCode: 'TIER_LIMIT_EXCEEDED',
+        current: 3,
+        max: 3,
+        upgradeUrl: '/pricing',
+        resetsAt: '2026-12-15T10:30:00Z',
+      },
+    });
+
+    expect(parsed.data).toEqual({
+      message: 'Tier limit exceeded: AgentQuery (3/3)',
+      code: 'TIER_LIMIT_EXCEEDED',
+      tierLimit: { current: 3, max: 3, upgradeUrl: '/pricing', resetsAt: '2026-12-15T10:30:00Z' },
+    });
+  });
+
+  it('keeps resetsAt in the shape of the page too', () => {
+    const parsed = KbAskEventSchema.parse({
+      type: 5,
+      data: {
+        message: 'Per oggi le domande sono finite',
+        code: 'TIER_LIMIT_EXCEEDED',
+        tierLimit: { current: 3, max: 3, resetsAt: '2026-12-15T10:30:00Z' },
+      },
+    });
+
+    expect(parsed.data).toMatchObject({ tierLimit: { resetsAt: '2026-12-15T10:30:00Z' } });
+  });
+
   /** Solo per quel codice: gli altri errori restano com'erano, senza un campo in più. */
   it('does not attach the plan quota to another error', () => {
     const parsed = KbAskEventSchema.parse({

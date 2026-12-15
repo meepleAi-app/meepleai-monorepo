@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { localTimeOf } from '@/lib/tier-limit';
+
 import { DrawerShell } from '../DrawerShell';
 import type { KbAskStreamState } from '../../../../hooks/useKbAskStream';
 
@@ -470,6 +472,41 @@ describe('DrawerShell — FSM state rendering', () => {
     expect(screen.queryByText(/TIER_LIMIT_EXCEEDED/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tier limit exceeded/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Riprova/ })).not.toBeInTheDocument();
+  });
+
+  /**
+   * #5367: l'ora è quella che dice il server (`resetsAt`), nel fuso di chi legge. Le 10:30 UTC non sono in nessun fuso
+   * l'ora della mezzanotte UTC di riserva: un'ora presa dalla regola e non dal server farebbe rosso il test.
+   */
+  it('says the time the server gives for the counter to start again', () => {
+    const resetsAt = '2026-12-15T10:30:00Z';
+    const state: KbAskStreamState = {
+      ...baseState,
+      status: 'error',
+      error: {
+        kind: 'server',
+        message: 'Tier limit exceeded: AgentQuery (3/3)',
+        code: 'TIER_LIMIT_EXCEEDED',
+        tierLimit: { current: 3, max: 3, upgradeUrl: '/pricing', resetsAt },
+      },
+    };
+    render(
+      <DrawerShell
+        state={state}
+        labels={labels}
+        suggestions={[]}
+        onAsk={vi.fn()}
+        onStop={vi.fn()}
+        onReset={vi.fn()}
+        onRetry={vi.fn()}
+        onClose={vi.fn()}
+        onEmptyCta={vi.fn()}
+      />
+    );
+
+    expect(screen.getByTestId('tier-limit-exceeded')).toHaveTextContent(
+      `Il conteggio riparte alle ${localTimeOf(new Date(resetsAt))}.`
+    );
   });
 
   /** Senza i numeri (un backend che non li manda) l'avviso c'è lo stesso, e dice quando riparte. */

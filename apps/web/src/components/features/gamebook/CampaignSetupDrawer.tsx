@@ -48,6 +48,8 @@ import {
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import { createCampaign } from '@/lib/api/gamebook-campaigns';
 
+import { createCampaignErrorMessage } from './campaign-errors';
+
 // ─── Types ──────────────────────────────────────────────────────────────────
 
 type StepId = 1 | 2 | 3;
@@ -320,13 +322,7 @@ export function CampaignSetupDrawer({
               campaignTitle={trimmedTitle}
               preset={preset}
               players={players}
-              error={
-                mutation.isError
-                  ? mutation.error instanceof Error
-                    ? mutation.error.message
-                    : 'Errore creazione campagna'
-                  : null
-              }
+              error={mutation.isError ? createCampaignErrorMessage(mutation.error) : null}
             />
           )}
         </div>

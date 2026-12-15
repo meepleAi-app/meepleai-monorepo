@@ -107,6 +107,25 @@ public sealed class SessionQuotaServiceTests
         result.MaxAllowed.Should().Be(FreeTierLimit);
     }
 
+    /// <summary>
+    /// #5367 (#5286: no purchase offers, anywhere): the reason reaches the player, in the 400 of a session or a
+    /// gamebook campaign and in the 409 of a game night. It says what to do, close a session, and offers no plan. The
+    /// web recognizes the quota by the start of the text, which stays.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5367")]
+    public async Task CheckQuotaAsync_AtLimit_TheReasonOffersNoPlan()
+    {
+        var result = await _service.CheckQuotaAsync(_userId, UserTier.Free, AuthRole.Parse("user"));
+
+        result.IsAllowed.Should().BeFalse();
+        result.DenialReason.Should().StartWith("Concurrent session limit reached");
+        result.DenialReason.Should().Contain("Close an active session");
+        result.DenialReason.Should().NotContainEquivalentOf("upgrade")
+            .And.NotContainEquivalentOf("subscription")
+            .And.NotContainEquivalentOf("plan");
+    }
+
     #endregion
 
     #region GetQuotaInfoAsync — tabella dei cinque ruoli

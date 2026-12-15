@@ -86,7 +86,8 @@ public sealed class CreateSessionQuotaIntegrationTests
         using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         body.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded");
         body.RootElement.GetProperty("message").GetString()
-            .Should().StartWith("Concurrent session limit reached");
+            .Should().StartWith("Concurrent session limit reached")
+            .And.NotContainEquivalentOf("upgrade", "#5286: no purchase offers, anywhere");
 
         await using var scope = _host.Factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();

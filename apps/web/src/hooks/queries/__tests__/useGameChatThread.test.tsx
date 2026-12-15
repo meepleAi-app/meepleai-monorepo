@@ -359,6 +359,41 @@ describe('useGameChatThread — la lettura partita all’apertura', () => {
   });
 });
 
+describe('useGameChatThread — senza rete, a cache fredda', () => {
+  // La lettura aspetta la rete (`fetchStatus: 'paused'`): non è in corso, ma non ha ancora risposto. Il thread nullo è
+  // un caricamento, non una conversazione nuova, che metterebbe a schermo le domande per cominciare.
+  it.each([
+    { name: 'l’ultima', selection: LATEST },
+    { name: '?thread=', selection: T2 },
+  ])('$name: la lettura in pausa è un caricamento', async ({ selection }) => {
+    const t2 = thread('t2', '2026-12-13T10:00:00Z', ASKED);
+    getThreadsByGame.mockResolvedValue([t2]);
+    getThreadById.mockResolvedValue(t2);
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderThread(selection);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+
+      expect(result.current).toMatchObject({
+        thread: null,
+        isLoading: true,
+        isError: false,
+        missing: false,
+      });
+      expect(getThreadsByGame).not.toHaveBeenCalled();
+      expect(getThreadById).not.toHaveBeenCalled();
+
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(result.current.thread?.id).toBe('t2'));
+      expect(result.current.isLoading).toBe(false);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+});
+
 describe('useGameChatThread — una rilettura che fallisce', () => {
   it.each([
     { name: 'l’ultima', selection: LATEST, key: gameChatThreadsKey(GAME) },

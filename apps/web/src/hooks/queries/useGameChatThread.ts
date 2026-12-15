@@ -30,6 +30,10 @@ import { gameChatThreadsKey } from './useGameQuestions';
 export interface UseGameChatThreadResult {
   /** Il thread da mostrare; `null`: una conversazione nuova, o il thread non c'è ancora. */
   readonly thread: ChatThreadDto | null;
+  /**
+   * La lettura non ha ancora risposto e non c'è una copia da mostrare. Anche in pausa senza rete: allora la lettura non
+   * è in corso (`isLoading` di React Query è falso), ma il thread nullo non è una conversazione nuova.
+   */
   readonly isLoading: boolean;
   /** La lettura è fallita e non c'è niente da mostrare: non un 404 né un 403, che sono `missing`. */
   readonly isError: boolean;
@@ -149,7 +153,7 @@ export function useGameChatThread(
   if (selection.kind === 'latest') {
     return {
       thread: latest.data ?? null,
-      isLoading: latest.isLoading,
+      isLoading: latest.isPending,
       // A re-read that fails keeps what was read: the conversation stays on screen.
       isError: latest.isError && latest.data === undefined,
       missing: false,
@@ -172,7 +176,7 @@ export function useGameChatThread(
   }
   return {
     thread: byId.data ?? null,
-    isLoading: byId.isLoading,
+    isLoading: byId.isPending,
     isError: byId.isError && byId.data === undefined,
     missing: false,
     retry,

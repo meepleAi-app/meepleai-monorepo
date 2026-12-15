@@ -4,7 +4,7 @@
  * Le usano la chat (il menu della testata) e l'elenco «Le tue conversazioni»: la stessa scrittura, la stessa cache.
  * Dopo una scrittura riuscita tutti e tre i punti che mostrano il thread devono dire la stessa cosa: il dettaglio del
  * thread, l'elenco delle conversazioni e «Le tue domande» della pagina del gioco. Il dettaglio si scrive o si toglie
- * subito; i due elenchi si invalidano e si rileggono quando qualcuno li mostra.
+ * subito (la rinomina ne cambia solo il titolo); i due elenchi si invalidano e si rileggono quando qualcuno li mostra.
  */
 
 import {
@@ -77,7 +77,11 @@ export function useRenameConversation(): UseMutationResult<
       return api.chat.updateThreadTitle(threadId, toSave);
     },
     onSuccess: (thread, { threadId }) => {
-      queryClient.setQueryData(chatThreadKeys.detail(threadId), thread);
+      // Only the title: the rename changes nothing else, and a field the answer leaves out (the style, before #5367)
+      // must not overwrite the one read with the thread.
+      queryClient.setQueryData<ChatThreadDto>(chatThreadKeys.detail(threadId), cached =>
+        cached ? { ...cached, title: thread.title } : thread
+      );
       invalidateConversationLists(queryClient);
     },
   });

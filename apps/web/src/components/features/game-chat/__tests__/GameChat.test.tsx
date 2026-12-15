@@ -913,6 +913,30 @@ describe('GameChat', () => {
     expect(headerSubtitle()).toHaveTextContent('Il faro');
   });
 
+  it('rinominata una conversazione Tutor, il selettore resta «Stile: Tutor»', async () => {
+    storeThread(savedConversation('t1', { agentType: 'tutor' }));
+    // La risposta della PATCH del titolo come la dava il server prima di #5367, senza lo stile: la rinomina cambia il
+    // titolo, non lo stile della conversazione.
+    api.chat.updateThreadTitle.mockImplementation(async (threadId: string, title: string) => ({
+      ...updateThread(threadId, { title }),
+      agentType: null,
+    }));
+    const { user } = renderChat({ kind: 'thread', id: 't1' });
+    await opened(Q1);
+    expect(screen.getByRole('button', { name: 'Stile: Tutor' })).toBeInTheDocument();
+
+    await chooseInMenu(user, 'Rinomina');
+    const dialog = await screen.findByRole('dialog', { name: 'Rinomina la conversazione' });
+    const field = within(dialog).getByRole('textbox', { name: 'Titolo della conversazione' });
+    await user.clear(field);
+    await user.type(field, 'Il faro');
+    await user.click(within(dialog).getByRole('button', { name: 'Salva' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(headerSubtitle()).toHaveTextContent('Il faro');
+    expect(screen.getByRole('button', { name: 'Stile: Tutor' })).toBeInTheDocument();
+  });
+
   it('Cancella apre la conferma di C2; confermato, la chat diventa una conversazione nuova', async () => {
     storeThread(savedConversation('t1'));
     const { user } = renderChat();

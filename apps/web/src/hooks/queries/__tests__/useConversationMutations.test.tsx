@@ -102,6 +102,32 @@ describe('useRenameConversation', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['game-chat-threads'] });
   });
 
+  // La rinomina cambia il titolo e nient'altro: lo stile, i messaggi e il resto del dettaglio in cache restano quelli
+  // letti. Una risposta della PATCH che non porta lo stile (il server prima di #5367) non lo riporta ad Auto.
+  it('rinomina: nel dettaglio in cache cambia solo il titolo', async () => {
+    const { queryClient, wrapper } = setup();
+    const cached: ChatThreadDto = {
+      ...THREAD,
+      title: 'Vecchio',
+      agentType: 'tutor',
+      messageCount: 2,
+      messages: [
+        { role: 'user', content: 'Quante carte?', timestamp: '2026-12-14T10:00:00Z' },
+        { role: 'assistant', content: 'Cinque.', timestamp: '2026-12-14T10:05:00Z' },
+      ],
+    };
+    queryClient.setQueryData(chatThreadKeys.detail('t1'), cached);
+    updateThreadTitle.mockResolvedValue({ ...THREAD, title: 'Il faro', agentType: null });
+    const { result } = renderHook(() => useRenameConversation(), { wrapper });
+
+    await result.current.mutateAsync({ threadId: 't1', title: 'Il faro', firstQuestion: null });
+
+    expect(queryClient.getQueryData(chatThreadKeys.detail('t1'))).toEqual({
+      ...cached,
+      title: 'Il faro',
+    });
+  });
+
   it('le due invalidazioni toccano davvero le chiavi vere, di ogni gioco', async () => {
     const { queryClient, wrapper } = setup();
     queryClient.setQueryData(conversationsKeys.list(), { items: [] });

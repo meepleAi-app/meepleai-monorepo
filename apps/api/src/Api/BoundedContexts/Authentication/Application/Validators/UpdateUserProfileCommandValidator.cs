@@ -25,6 +25,8 @@ internal sealed class UpdateUserProfileCommandValidator : AbstractValidator<Upda
             .WithMessage(DisplayNameWithoutAddress.Message)
             .Must(DisplayNameRule.HasNoInvisibleCharacter)
             .WithMessage(DisplayNameRule.InvisibleCharacterMessage)
+            .Must(DisplayNameRule.HasAVisibleCharacter)
+            .WithMessage(DisplayNameRule.NothingVisibleMessage)
             .When(x => !string.IsNullOrWhiteSpace(x.DisplayName));
 
         RuleFor(x => x.Email)

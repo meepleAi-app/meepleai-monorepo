@@ -69,6 +69,25 @@ public sealed class MediatRPipelineArchitectureTests
     }
 
     [Fact]
+    public void TheValidatorsOfStreamingRequests_AreTheKnownGap()
+    {
+        // A streaming request (IStreamRequest) is not an IBaseRequest, and no IStreamPipelineBehavior is registered: it
+        // goes through no behavior, so its validator does not run either. #5387 decides how to turn it on. Until then
+        // the list is closed, so a new one shows up here and not in production.
+        var streamed = Registrations
+            .Where(d => d.ServiceType.IsGenericType && d.ServiceType.GetGenericTypeDefinition() == typeof(IValidator<>))
+            .Select(d => d.ServiceType.GetGenericArguments()[0])
+            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IStreamRequest<>)))
+            .Select(t => t.Name)
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+
+        streamed.Should().Equal(["PlaygroundChatCommand"],
+            "a validator of a streaming request does not run (#5387): write the rule in the handler, or turn on a " +
+            "stream behavior and remove the request from this list");
+    }
+
+    [Fact]
     public void EveryRequestThatRequiresTwoFactor_IsReachedByTheTwoFactorBehavior()
     {
         var decorated = typeof(Program).Assembly.GetTypes()

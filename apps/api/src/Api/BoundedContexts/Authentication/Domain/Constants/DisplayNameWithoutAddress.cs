@@ -15,9 +15,14 @@ internal static class DisplayNameWithoutAddress
     /// <summary>The refusal of a validator or a CSV row. It does not repeat the name, which may be an address.</summary>
     public const string Message = "The display name must not contain '@': it would show an address to other users";
 
-    /// <summary>Whether <paramref name="displayName"/> holds no «@». A missing name holds none: other rules require one.</summary>
+    /// <summary>
+    /// Whether <paramref name="displayName"/> holds no «@», nor one of the two that are drawn as an «@» (the fullwidth
+    /// and the small commercial at: #5310). A missing name holds none: other rules require one.
+    /// </summary>
     public static bool Holds(string? displayName) =>
-        displayName is null || !displayName.Contains('@', StringComparison.Ordinal);
+        displayName is null || displayName.IndexOfAny(AtSigns) < 0;
+
+    private static readonly char[] AtSigns = ['@', (char)0xFF20, (char)0xFE6B];
 
     /// <summary>The provider's name when it has one without an «@»; a generated name otherwise.</summary>
     public static string OrGenerated(string? providerName) =>

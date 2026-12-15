@@ -17,7 +17,8 @@ namespace Api.SharedKernel.Application.Behaviors;
 /// (<see cref="IRequest"/>) MediatR asks the container for <c>IPipelineBehavior&lt;TRequest, Unit&gt;</c>, and
 /// <see cref="IRequest"/> does not implement <c>IRequest&lt;Unit&gt;</c>: with <c>where TRequest : IRequest&lt;TResponse&gt;</c>
 /// the container could not close this type for those commands and left it out without a word, so none of their
-/// validators ran. <c>MediatRPipelineArchitectureTests</c> keeps every registered validator reachable.
+/// validators ran. <c>MediatRPipelineArchitectureTests</c> keeps the validator of every request reachable. A streaming
+/// request (<c>IStreamRequest</c>) goes through no behavior at all, so its validator does not run either (#5387).
 /// </remarks>
 /// <typeparam name="TRequest">The request type (Command or Query)</typeparam>
 /// <typeparam name="TResponse">The response type</typeparam>

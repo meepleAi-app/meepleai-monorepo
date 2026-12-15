@@ -52,7 +52,9 @@ internal sealed class RegisterCommandValidator : AbstractValidator<RegisterComma
             .Must(DisplayNameWithoutAddress.Holds)
             .WithMessage(DisplayNameWithoutAddress.Message)
             .Must(DisplayNameRule.HasNoInvisibleCharacter)
-            .WithMessage(DisplayNameRule.InvisibleCharacterMessage);
+            .WithMessage(DisplayNameRule.InvisibleCharacterMessage)
+            .Must(DisplayNameRule.HasAVisibleCharacter)
+            .WithMessage(DisplayNameRule.NothingVisibleMessage);
 
         RuleFor(x => x.Role)
             .Must(role => string.IsNullOrWhiteSpace(role) || ValidRoles.Contains(role.ToLowerInvariant(), StringComparer.Ordinal))

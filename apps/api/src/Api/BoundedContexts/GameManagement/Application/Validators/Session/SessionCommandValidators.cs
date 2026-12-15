@@ -93,12 +93,11 @@ internal sealed class ProposeScoreCommandValidator : AbstractValidator<ProposeSc
         RuleFor(x => x.Round)
             .GreaterThan(0).WithMessage("Round must be greater than 0");
 
+        // #5310: as ConfirmScoreProposalCommandValidator, which confirms what this proposes: 50, and no rule on Value. A
+        // guest proposes a penalty as a negative score, and a proposal the confirmation would refuse is no proposal.
         RuleFor(x => x.Dimension)
             .NotEmpty().WithMessage("Dimension is required")
-            .MaximumLength(200).WithMessage("Dimension must not exceed 200 characters");
-
-        RuleFor(x => x.Value)
-            .GreaterThanOrEqualTo(0).WithMessage("Value must be zero or greater");
+            .MaximumLength(50).WithMessage("Dimension must not exceed 50 characters");
 
         RuleFor(x => x.ProposerName)
             .MaximumLength(200).WithMessage("Proposer name must not exceed 200 characters")

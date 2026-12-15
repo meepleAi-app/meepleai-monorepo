@@ -428,13 +428,21 @@ export interface QaStreamEvent {
 
 /**
  * Async generator that streams QA responses from POST /api/v1/agents/qa/stream.
- * Yields parsed SSE events with { type, data } structure.
+ * Yields parsed SSE events with { type, data } structure; `data` is `unknown`, and
+ * `@/lib/chat/qa-stream-events` is where each event's data is read.
  *
- * StreamingEventType reference:
+ * StreamingEventType reference (see `QA_EVENT_TYPES`):
  *  0 = StateUpdate  (status, chatThreadId)
- *  4 = Complete     (answer, snippets, totalTokens, followUpQuestions)
- *  5 = Error        (message)
- *  7 = Token        (string token)
+ *  1 = Citations    (source and page of each passage, never its text)
+ *  4 = Complete     (totals and, from the chat of a game, `answerMessageId` and `references`; the answer is the
+ *                    Token events, not a field)
+ *  5 = Error        (errorCode, errorMessage)
+ *  7 = Token        (the text so far, one piece at a time)
+ *  8 = FollowUp     (questions)
+ * 29 = ContinuationAvailable (continuationToken, reason)
+ *
+ * The generator ends at `[DONE]`, skips an event whose JSON is malformed, and rejects with an `AbortError`
+ * when `signal` is aborted.
  */
 export async function* qaStream(
   request: QaStreamRequest,

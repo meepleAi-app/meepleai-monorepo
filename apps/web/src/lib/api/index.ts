@@ -68,7 +68,6 @@ import {
   createContactClient,
   createAdminContactMessagesClient,
   createAgentMemoryClient,
-  createAgentDocumentsClient,
   createInfrastructureClient,
   createSessionFlowClient,
   createAgentSessionsClient,
@@ -126,7 +125,6 @@ import {
   type ContactClient,
   type AdminContactMessagesClient,
   type AgentMemoryClient,
-  type AgentDocumentsClient,
   type InfrastructureClient,
   type SessionFlowClient,
   type AgentSessionsClient,
@@ -358,9 +356,6 @@ export interface ApiClient {
   /** Agent Memory — groups, game memory, player stats */
   agentMemory: AgentMemoryClient;
 
-  /** User-scoped agent document selection */
-  agentDocuments: AgentDocumentsClient;
-
   /** AI Infrastructure Dashboard (admin) */
   infrastructure: InfrastructureClient;
 
@@ -477,7 +472,6 @@ export function createApiClient(config?: ApiClientConfig): ApiClient {
     contact: createContactClient({ httpClient }), // Public contact form
     adminContactMessages: createAdminContactMessagesClient({ httpClient }), // #5266
     agentMemory: createAgentMemoryClient({ httpClient }), // AgentMemory
-    agentDocuments: createAgentDocumentsClient({ httpClient }), // User agent document selection
     infrastructure: createInfrastructureClient({ httpClient }), // AI Infrastructure Dashboard
     sessionFlow: createSessionFlowClient({ httpClient }), // Session Flow v2.1
     agentSessions: createAgentSessionsClient({ httpClient }), // Issue #3375 — agent launch/end

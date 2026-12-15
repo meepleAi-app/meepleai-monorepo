@@ -333,14 +333,7 @@
     "send": "Invia",
     "sources": "Fonti",
     "thinking": "Sto pensando...",
-    "title": "Chat AI",
-    "infoPanel": {
-      "linkedGameLabel": "Gioco collegato",
-      "citationsHeading": "Citazioni ({count})",
-      "suggestedQuestionsHeading": "Domande suggerite",
-      "agentSectionHeading": "Agente",
-      "agentTypeLabel": "Tipo"
-    }
+    "title": "Chat AI"
   },
   "common": {
     "all": "Tutti",
@@ -413,16 +406,6 @@
           "resolved": "Incidente risolto"
         }
       }
-    },
-    "entity": {
-      "game": "Gioco",
-      "agent": "Agente",
-      "session": "Sessione",
-      "kb": "KB",
-      "player": "Giocatori",
-      "chat": "Chat",
-      "event": "Eventi",
-      "toolkit": "Toolkit"
     }
   },
   "comments": {

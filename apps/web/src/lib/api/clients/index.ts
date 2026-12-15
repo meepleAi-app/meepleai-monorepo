@@ -52,7 +52,6 @@ export * from './adminNotificationsClient'; // Admin manual notifications
 export * from './contactClient'; // Public contact form
 export * from './adminContactMessagesClient'; // #5266 — admin list of the contact form messages
 export * from './agentMemoryClient'; // AgentMemory — groups, game memory
-export * from './agentDocumentsClient'; // User-scoped agent document selection
 export * from './infrastructureClient'; // AI Infrastructure Dashboard
 export * from './kbDocsClient'; // Issue #1592 Phase 2b — cross-game per-user KB docs listing
 export * from './kbQualityClient'; // Issue #1675 — Per-doc KB quality evaluations

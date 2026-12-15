@@ -60,7 +60,7 @@ const PRIVATE_GAME: GateGame = {
   id: 'p1',
   title: 'Draghi di Cartone',
   links: {
-    chat: null,
+    chat: '/library/private/p1/agent',
     upload: null,
     documents: null,
     catalog: null,

@@ -4,8 +4,8 @@
  * (`GamePage`) legge solo questo modello, e cambia comportamento solo dove i due tipi lo cambiano davvero.
  *
  * Cosa cambia col tipo:
- * - «Chiedi alle regole» con le regole pronte: la chat del gioco del catalogo (`/library/[id]/agent`, decisione 10 del
- *   piano); per il privato non c'è un link, si apre il pannello della chat di oggi fino alla tappa 3.
+ * - «Chiedi alle regole» con le regole pronte: la chat del gioco (decisione 10 del piano, #5367), `/library/[id]/agent`
+ *   per il catalogo e `/library/private/[id]/agent` per il privato: una chat per gioco, scritta da `gameChatHref`.
  * - Il caricamento del PDF: la pagina dei documenti (`/library/[id]/kb`) per il catalogo; per il privato il caricamento
  *   in linea della sezione «Regole e documenti», come oggi.
  * - La copertina personale si cambia solo per un gioco del catalogo nella libreria: `POST /api/v1/library/{id}/cover`
@@ -18,6 +18,7 @@
 import { catalogViewHref } from '@/app/(authenticated)/games/[id]/_lib/game-detail-route';
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { PrivateGameDto } from '@/lib/api/schemas/private-games.schemas';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 import { decodeHtmlEntities } from '@/lib/format/html-entities';
 import type { GameRulesStatus, PageRulesStatus } from '@/lib/games/game-rules-status';
 import type { GameTint } from '@/lib/games/game-tint';
@@ -40,8 +41,8 @@ export interface GamePageSpec {
 
 /** I link che cambiano col tipo del gioco; `null` dove quel tipo non ne ha uno. */
 export interface GamePageLinks {
-  /** «Chiedi alle regole» con le regole pronte. Null: il gioco privato apre il pannello della chat. */
-  readonly chat: string | null;
+  /** «Chiedi alle regole» con le regole pronte: la chat del gioco, del catalogo o privato. */
+  readonly chat: string;
   /** Dove si carica il PDF delle regole. Null: il gioco privato lo carica nella sua sezione dei documenti. */
   readonly upload: string | null;
   /** «Gestisci ›» della sezione «Regole e documenti». */
@@ -207,7 +208,7 @@ export function gamePageModelFromLibrary(detail: LibraryGameDetail): GamePageMod
       year: detail.gameYearPublished,
     }),
     links: {
-      chat: `/library/${id}/agent`,
+      chat: gameChatHref({ kind: 'catalog', id }),
       upload: `/library/${id}/kb`,
       documents: `/library/${id}/kb`,
       catalog: catalogViewHref(id),
@@ -240,7 +241,7 @@ export function gamePageModelFromPrivate(game: PrivateGameDto): GamePageModel {
       year: game.yearPublished,
     }),
     links: {
-      chat: null,
+      chat: gameChatHref({ kind: 'private', id: game.id }),
       upload: null,
       documents: null,
       catalog: null,

@@ -235,9 +235,15 @@ describe('gamePageModelFromPrivate — un gioco privato', () => {
     ).toBe('Carte & dadi – 2×');
   });
 
-  it('niente chat né caricamento su un’altra pagina: il pannello della chat e il caricamento in linea', () => {
+  it('il gioco privato ha la sua chat', () => {
+    expect(gamePageModelFromPrivate(privateGame()).links.chat).toBe(
+      `/library/private/${PRIVATE_ID}/agent`
+    );
+  });
+
+  it('niente caricamento né documenti su un’altra pagina: il caricamento è in linea, nella sua sezione', () => {
     expect(gamePageModelFromPrivate(privateGame()).links).toEqual({
-      chat: null,
+      chat: `/library/private/${PRIVATE_ID}/agent`,
       upload: null,
       documents: null,
       catalog: null,

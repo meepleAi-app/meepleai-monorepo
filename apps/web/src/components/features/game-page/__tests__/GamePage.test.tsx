@@ -24,7 +24,6 @@ import type { GamePlaySummaryDto } from '@/lib/api/schemas/live-sessions.schemas
 import type { KnowledgeBaseStatus } from '@/lib/api/schemas/knowledge-base.schemas';
 import { OwnershipResultSchema, type OwnershipResult } from '@/lib/api/schemas/ownership.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
-import { useChatPanelStore } from '@/lib/stores/chat-panel-store';
 
 import { GamePage } from '../GamePage';
 import type { GamePageModel } from '../game-page-model';
@@ -103,7 +102,7 @@ const PRIVATE: GamePageModel = {
   description: null,
   specs: [{ label: 'Giocatori', value: '2–6' }],
   links: {
-    chat: null,
+    chat: `/library/private/${PRIVATE_ID}/agent`,
     upload: null,
     documents: null,
     catalog: null,
@@ -219,7 +218,6 @@ function deferred<T>() {
 
 beforeEach(async () => {
   vi.clearAllMocks();
-  useChatPanelStore.setState({ isOpen: false, gameContext: null });
   const m = await mocks();
   m.getCurrentUser.mockResolvedValue({ success: true, user: ME });
   m.getEmbeddingStatus.mockResolvedValue(READY);
@@ -358,14 +356,12 @@ describe('GamePage — «Chiedi alle regole»', () => {
     expect(push).toHaveBeenCalledWith(`/library/${GAME_ID}/agent`);
   });
 
-  it('regole pronte, gioco privato: il pannello della chat sul gioco', async () => {
+  it('regole pronte, gioco privato: la chat del gioco privato', async () => {
     renderPage(PRIVATE);
     await screen.findByText('Regole pronte');
     fireEvent.click(askButton());
-    const { isOpen, gameContext } = useChatPanelStore.getState();
-    expect(isOpen).toBe(true);
-    expect(gameContext).toMatchObject({ id: PRIVATE_ID, name: 'Il gioco di Marco' });
-    expect(push).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith(`/library/private/${PRIVATE_ID}/agent`);
+    expect(push).toHaveBeenCalledTimes(1);
   });
 
   it('regole in preparazione: l’avviso, e nessuna chat', async () => {
@@ -379,7 +375,6 @@ describe('GamePage — «Chiedi alle regole»', () => {
 
     expect(screen.getByText('Le regole sono in preparazione')).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
-    expect(useChatPanelStore.getState().isOpen).toBe(false);
   });
 
   it('l’avviso se ne va quando le regole diventano pronte', async () => {
@@ -424,7 +419,6 @@ describe('GamePage — «Chiedi alle regole»', () => {
       `/library/${GAME_ID}/kb`
     );
     expect(push).not.toHaveBeenCalled();
-    expect(useChatPanelStore.getState().isOpen).toBe(false);
   });
 
   it('regole da caricare, gioco privato: lo dice, e il caricamento parte dall’avviso', async () => {
@@ -441,7 +435,6 @@ describe('GamePage — «Chiedi alle regole»', () => {
     // The upload of the documents section: first the copyright declaration, then the file.
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Confermo e carico');
     expect(push).not.toHaveBeenCalled();
-    expect(useChatPanelStore.getState().isOpen).toBe(false);
   });
 
   it('l’avviso delle regole da caricare non promette una notifica che il server non manda', async () => {
@@ -564,7 +557,7 @@ describe('GamePage — «Chiedi alle regole»', () => {
     expect(screen.getByTestId('game-band-rules-pending')).toBeInTheDocument();
     expect(screen.queryByText(/Regole:/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(useChatPanelStore.getState().isOpen).toBe(true);
+    expect(push).toHaveBeenCalledWith(`/library/private/${PRIVATE_ID}/agent`);
   });
 
   it('premuto durante la prima lettura dello stato aspetta la risposta, poi fa ciò che lo stato dice', async () => {
@@ -646,17 +639,27 @@ describe('GamePage — dati nelle sezioni', () => {
     ).toHaveAttribute('href', `/library/${GAME_ID}/toolkit/${SESSION_ID}`);
   });
 
-  it('«Nuova ›» apre una conversazione nuova sul gioco, solo con le regole pronte', async () => {
+  it('«Nuova conversazione» apre una conversazione pulita, solo con le regole pronte', async () => {
     renderPage();
     await screen.findByText('Regole pronte');
     const questions = screen.getByRole('region', { name: 'Le tue domande' });
-    expect(within(questions).getByRole('link', { name: /Nuova/ })).toHaveAttribute(
+    expect(within(questions).getByRole('link', { name: 'Nuova conversazione' })).toHaveAttribute(
       'href',
-      `/chat/new?game=${GAME_ID}`
+      `/library/${GAME_ID}/agent?new=1`
     );
   });
 
-  it('senza regole pronte «Nuova ›» non c’è: aprirebbe una chat che poi rifiuta', async () => {
+  it('«Nuova conversazione» del gioco privato apre la sua chat', async () => {
+    renderPage(PRIVATE);
+    await screen.findByText('Regole pronte');
+    const questions = screen.getByRole('region', { name: 'Le tue domande' });
+    expect(within(questions).getByRole('link', { name: 'Nuova conversazione' })).toHaveAttribute(
+      'href',
+      `/library/private/${PRIVATE_ID}/agent?new=1`
+    );
+  });
+
+  it('senza regole pronte «Nuova conversazione» non c’è: aprirebbe una chat che poi rifiuta', async () => {
     const m = await mocks();
     m.getEmbeddingStatus.mockResolvedValue(MISSING);
     renderPage();

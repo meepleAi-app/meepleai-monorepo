@@ -9,7 +9,7 @@
 
 import type { ReactNode } from 'react';
 
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -289,6 +289,31 @@ describe('useGameChatThread — la lettura partita all’apertura', () => {
       expect(result.current.thread).toEqual(fresh);
     }
   );
+
+  it('latest a cache calda senza rete: la lettura aspetta, e non è finita', async () => {
+    const cached = thread('t2', '2026-12-13T10:00:00Z', ASKED);
+    const fresh = thread('t3', '2026-12-14T10:00:00Z', ASKED);
+    getThreadsByGame.mockResolvedValue([cached, fresh]);
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(gameChatThreadsKey(GAME), [cached]);
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderThread(LATEST, queryClient);
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+
+      // In pausa la lettura non è in corso (`isFetching` falso), ma dall'apertura non è arrivata nessuna risposta.
+      expect(result.current).toMatchObject({ thread: cached, isSettled: false });
+      expect(getThreadsByGame).not.toHaveBeenCalled();
+
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(result.current.isSettled).toBe(true));
+      expect(result.current.thread).toEqual(fresh);
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
 
   it('latest: una rilettura che fallisce è finita anch’essa, e resta la copia in cache', async () => {
     const cached = thread('t2', '2026-12-13T10:00:00Z', ASKED);

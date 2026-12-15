@@ -272,9 +272,9 @@ describe('GameChatTab', () => {
   /**
    * #4168 (5g-b): la domanda fermata dalla quota del piano. Prima di questo test la chat in partita
    * non mostrava niente quando lo stream finiva con un errore: la domanda restava lì, senza
-   * risposta e senza un perché. Per la quota mostra l'avviso, con i numeri del piano e il link.
+   * risposta e senza un perché. Per la quota mostra l'avviso, con i numeri del piano e l'ora in cui riparte.
    */
-  it('plan quota: shows the notice with the way to the plans, and keeps the question', async () => {
+  it('plan quota: shows the notice without a way to the plans, and keeps the question', async () => {
     vi.mocked(qaStream).mockReturnValueOnce(
       mockStream([
         {
@@ -294,10 +294,9 @@ describe('GameChatTab', () => {
     fireEvent.click(screen.getByRole('button', { name: /invia/i }));
 
     const notice = await screen.findByTestId('tier-limit-exceeded');
-    expect(notice).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3)'
-    );
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    expect(notice).toHaveTextContent('Hai usato 3 domande su 3 del tuo piano');
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     expect(screen.getByText('q?')).toBeInTheDocument();
     expect(screen.queryByText(/Tier limit exceeded/)).not.toBeInTheDocument();
   });

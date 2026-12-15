@@ -294,9 +294,9 @@ describe('ChatMobile — «Continua» rifiutato o interrotto (#4389)', () => {
     ];
     await user.click(continueButton);
 
-    expect(await screen.findByTestId('tier-limit-exceeded')).toHaveTextContent('(3 su 3)');
+    expect(await screen.findByTestId('tier-limit-exceeded')).toHaveTextContent('3 domande su 3');
     expect(alertText()).toBe('');
-    expectAnswerIntact(PARTIAL, '3 su 3');
+    expectAnswerIntact(PARTIAL, '3 domande su 3');
   });
 
   /** #4388: con due risposte già aperte il backend rifiuta la continuazione con 429. */

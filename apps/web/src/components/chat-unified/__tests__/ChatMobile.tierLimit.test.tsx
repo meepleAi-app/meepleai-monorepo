@@ -3,11 +3,11 @@
  *
  * La pagina monta due viste, una per larghezza: questa e `ChatThreadView`. Il backend chiude lo
  * stream allo stesso modo per entrambe, con un evento Error di codice `TIER_LIMIT_EXCEEDED`. Anche
- * qui compare l'avviso con i numeri del piano e il link ai piani, al posto del messaggio grezzo del
- * backend dentro la bolla dell'assistente.
+ * qui compare l'avviso con i numeri del piano e l'ora in cui riparte, senza rimandi ai piani, al
+ * posto del messaggio grezzo del backend dentro la bolla dell'assistente.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
@@ -100,7 +100,7 @@ describe('ChatMobile — la quota del piano (#4168, 5g-b)', () => {
     (api.chat.addMessage as Mock).mockResolvedValue(thread);
   });
 
-  it('explains the plan quota and links to the plans, like the desktop view', async () => {
+  it('explains the plan quota and when it starts again, without a way to the plans, like the desktop view', async () => {
     qa.script = [
       {
         type: qa.EVENT.ERROR,
@@ -119,11 +119,10 @@ describe('ChatMobile — la quota del piano (#4168, 5g-b)', () => {
     await ask(user);
 
     const notice = await screen.findByTestId('tier-limit-exceeded');
-    expect(notice).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3)'
-    );
-    expect(notice).toHaveTextContent(/riparte alle \d{2}:\d{2} \(mezzanotte UTC\)/);
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    expect(notice).toHaveTextContent('Hai usato 3 domande su 3 del tuo piano');
+    expect(notice).toHaveTextContent(/Il conteggio riparte alle \d{2}:\d{2}\./);
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     expect(screen.queryByText(/Tier limit exceeded/)).not.toBeInTheDocument();
     // La domanda resta; la bolla vuota dell'assistente no.
     expect(screen.getByText('Quante carte si pescano?')).toBeInTheDocument();

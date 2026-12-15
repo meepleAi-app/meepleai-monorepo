@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -120,18 +120,20 @@ describe('ChatSlideOverPanel', () => {
 
   /**
    * #4168 (5g-b): da questo pannello passa anche la chat dei giochi privati. Una domanda fermata
-   * dalla quota del piano mostra l'avviso con il link ai piani, non il riquadro d'errore.
+   * dalla quota del piano mostra l'avviso, senza rimandi ai piani, non il riquadro d'errore.
    */
-  it('mostra la quota del piano come un avviso con il link ai piani, non come un errore', () => {
+  it('mostra la quota del piano come un avviso senza rimandi ai piani, non come un errore', () => {
     streamOutcome.error =
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3). Il conteggio riparte alle 02:00 (mezzanotte UTC).';
+      'Hai usato 3 domande su 3 del tuo piano. Il conteggio riparte alle 02:00.';
     streamOutcome.tierLimit = { current: 3, max: 3, upgradeUrl: '/pricing' };
     useChatPanelStore.getState().open();
 
     render(<ChatSlideOverPanel />);
 
-    expect(screen.getByTestId('tier-limit-exceeded')).toHaveTextContent('3 su 3');
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    const notice = screen.getByTestId('tier-limit-exceeded');
+    expect(notice).toHaveTextContent('3 domande su 3');
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     expect(screen.queryByTestId('chat-stream-error')).not.toBeInTheDocument();
   });
 

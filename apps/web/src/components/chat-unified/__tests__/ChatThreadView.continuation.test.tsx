@@ -326,7 +326,7 @@ describe('ChatThreadView — «Continua» rifiutato o interrotto (#4389)', () =>
     ];
     await user.click(continueButton);
 
-    expect(await screen.findByTestId('tier-limit-exceeded')).toHaveTextContent('(3 su 3)');
+    expect(await screen.findByTestId('tier-limit-exceeded')).toHaveTextContent('3 domande su 3');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByTestId('message-assistant')).toHaveTextContent(PARTIAL);
   });

@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { toast } from 'sonner';
 import { QA_TOO_MANY_REQUESTS_MESSAGE } from '@/components/chat-unified/qaStreamErrors';
+import { localTimeOf } from '@/lib/tier-limit';
 import { steppedFetch } from '@/test-utils/sse-stepped-stream';
 import { useAgentChatStream } from '../useAgentChatStream';
 
@@ -826,7 +827,7 @@ describe('useAgentChatStream', () => {
   /**
    * #4168 (5g-b): la domanda fermata dalla quota del piano. Il backend manda un messaggio tecnico
    * («Tier limit exceeded: AgentQuery (3/3)»): il pannello mostra la spiegazione, con i numeri del
-   * piano e l'ora in cui il conteggio riparte.
+   * piano e l'ora in cui il conteggio riparte, senza rimandi ai piani (#5286).
    */
   it('explains the plan quota for errorCode TIER_LIMIT_EXCEEDED', async () => {
     const events = [
@@ -852,11 +853,50 @@ describe('useAgentChatStream', () => {
     });
 
     const explained =
-      /^Hai usato tutte le domande di oggi previste dal tuo piano \(3 su 3\)\. Il conteggio riparte alle \d{2}:\d{2} \(mezzanotte UTC\)\.$/;
+      /^Hai usato 3 domande su 3 del tuo piano\. Il conteggio riparte alle \d{2}:\d{2}\.$/;
     expect(result.current.state.error).toMatch(explained);
     expect(onError).toHaveBeenCalledWith(expect.stringMatching(explained), NOTHING_ARRIVED);
-    // Chi sa mostrare l'avviso con il link trova i numeri accanto alla frase.
+    // Chi mostra l'avviso trova i numeri accanto alla frase.
     expect(result.current.state.tierLimit).toEqual({ current: 3, max: 3, upgradeUrl: '/pricing' });
+  });
+
+  /**
+   * #5367 (A11): il backend dice quando riparte il contatore. L'ora della frase è quella, nel fuso
+   * di chi legge, e non la mezzanotte UTC di riserva.
+   */
+  it('says when the server says the plan quota starts again', async () => {
+    const resetsAt = '2026-12-15T10:30:00Z';
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: createSSEStream([
+        sseEvent(EventType.Error, {
+          errorMessage: 'Tier limit exceeded: AgentQuery (20/20)',
+          errorCode: 'TIER_LIMIT_EXCEEDED',
+          limitType: 'AgentQuery',
+          current: 20,
+          max: 20,
+          upgradeUrl: '/pricing',
+          resetsAt,
+        }),
+      ]),
+    });
+
+    const { result } = renderHook(() => useAgentChatStream());
+
+    await act(async () => {
+      result.current.sendMessage('agent-1', 'Hi');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+
+    expect(result.current.state.error).toBe(
+      `Hai usato 20 domande su 20 del tuo piano. Il conteggio riparte alle ${localTimeOf(new Date(resetsAt))}.`
+    );
+    expect(result.current.state.tierLimit).toEqual({
+      current: 20,
+      max: 20,
+      upgradeUrl: '/pricing',
+      resetsAt,
+    });
   });
 
   it('carries no plan quota for another error', async () => {

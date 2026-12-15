@@ -3,10 +3,10 @@
  *
  * Riceve lo stesso stream della chat (`/agents/qa/stream`) attraverso `useAgentChatStream`. Una
  * domanda fermata dalla quota non è un guasto: niente riquadro rosso, ma l'avviso con i numeri del
- * piano e il link ai piani, come nelle altre viste.
+ * piano e l'ora in cui riparte, senza rimandi ai piani, come nelle altre viste.
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -42,15 +42,14 @@ vi.mock('@/hooks/useAgentChatStream', () => ({
   }),
 }));
 
-const QUOTA_SENTENCE =
-  'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3). Il conteggio riparte alle 02:00 (mezzanotte UTC).';
+const QUOTA_SENTENCE = 'Hai usato 3 domande su 3 del tuo piano. Il conteggio riparte alle 02:00.';
 
 describe('EmbeddedChatView — la quota del piano (#4168, 5g-b)', () => {
   beforeEach(() => {
     stream.state = { ...idle };
   });
 
-  it('shows the plan quota as a notice with the way to the plans, not as an error', () => {
+  it('shows the plan quota as a notice without a way to the plans, not as an error', () => {
     stream.state = {
       ...idle,
       error: QUOTA_SENTENCE,
@@ -60,10 +59,9 @@ describe('EmbeddedChatView — la quota del piano (#4168, 5g-b)', () => {
     render(<EmbeddedChatView threadId="thread-1" gameId="game-1" />);
 
     const notice = screen.getByTestId('tier-limit-exceeded');
-    expect(notice).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3)'
-    );
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    expect(notice).toHaveTextContent('Hai usato 3 domande su 3 del tuo piano');
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     // Non è un guasto: il riquadro d'errore non c'è.
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

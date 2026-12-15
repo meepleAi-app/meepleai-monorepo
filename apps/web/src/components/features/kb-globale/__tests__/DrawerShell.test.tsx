@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DrawerShell } from '../DrawerShell';
 import type { KbAskStreamState } from '../../../../hooks/useKbAskStream';
@@ -434,9 +434,10 @@ describe('DrawerShell — FSM state rendering', () => {
   /**
    * #4168 (5g-b): la quota del piano non è un guasto. Niente riquadro d'errore, niente codice in
    * chiaro, e soprattutto niente «Riprova»: riproverebbe la stessa domanda, fermata allo stesso
-   * modo fino a domani. Al suo posto l'avviso della chat, con i numeri del piano e il link ai piani.
+   * modo fino a domani. Al suo posto l'avviso della chat, con i numeri del piano e l'ora in cui
+   * riparte, senza rimandi ai piani (#5286).
    */
-  it('renders the plan quota as a notice with the way to the plans, not as a server error', () => {
+  it('renders the plan quota as a notice without a way to the plans, not as a server error', () => {
     const state: KbAskStreamState = {
       ...baseState,
       status: 'error',
@@ -462,17 +463,16 @@ describe('DrawerShell — FSM state rendering', () => {
     );
 
     const notice = screen.getByTestId('tier-limit-exceeded');
-    expect(notice).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3)'
-    );
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    expect(notice).toHaveTextContent('Hai usato 3 domande su 3 del tuo piano');
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     expect(screen.queryByTestId('drawer-state-error-server')).not.toBeInTheDocument();
     expect(screen.queryByText(/TIER_LIMIT_EXCEEDED/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Tier limit exceeded/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Riprova/ })).not.toBeInTheDocument();
   });
 
-  /** Senza i numeri (un backend che non li manda) l'avviso c'è lo stesso, e porta ai piani. */
+  /** Senza i numeri (un backend che non li manda) l'avviso c'è lo stesso, e dice quando riparte. */
   it('renders the plan quota notice even when the numbers are missing', () => {
     const state: KbAskStreamState = {
       ...baseState,
@@ -493,10 +493,10 @@ describe('DrawerShell — FSM state rendering', () => {
       />
     );
 
-    expect(screen.getByTestId('tier-limit-exceeded')).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano.'
-    );
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    const notice = screen.getByTestId('tier-limit-exceeded');
+    expect(notice).toHaveTextContent('Hai usato tutte le domande di oggi del tuo piano.');
+    expect(notice).toHaveTextContent(/Il conteggio riparte alle \d{2}:\d{2}\./);
+    expect(within(notice).queryByRole('link')).toBeNull();
   });
 
   /**

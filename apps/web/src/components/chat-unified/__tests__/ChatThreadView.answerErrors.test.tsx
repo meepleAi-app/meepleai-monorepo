@@ -12,10 +12,12 @@
  * l'id provvisorio della bolla: con quello il backend non trova la risposta.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+
+import { localTimeOf } from '@/lib/tier-limit';
 
 import { ChatThreadView } from '../ChatThreadView';
 import {
@@ -247,11 +249,11 @@ describe('ChatThreadView — risposta chiusa con un codice (#4168)', () => {
   });
 
   /**
-   * #4168 (5g-b): la quota del piano. Non è un guasto, quindi non usa il banner d'errore: spiega
-   * quante domande sono state usate, quando riparte il conteggio, e porta ai piani. La bolla vuota
-   * dell'assistente sparisce e niente viene salvato come risposta.
+   * #4168 (5g-b), #5286: la quota del piano. Non è un guasto, quindi non usa il banner d'errore:
+   * spiega quante domande sono state usate e quando riparte il conteggio, senza rimandi ai piani.
+   * La bolla vuota dell'assistente sparisce e niente viene salvato come risposta.
    */
-  it('a question stopped by the plan quota is explained, with the way to the plans', async () => {
+  it('a question stopped by the plan quota is explained, without a way to the plans', async () => {
     qa.script = [
       {
         type: qa.EVENT.ERROR,
@@ -270,17 +272,42 @@ describe('ChatThreadView — risposta chiusa con un codice (#4168)', () => {
     await ask(user);
 
     const notice = await screen.findByTestId('tier-limit-exceeded');
-    expect(notice).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3)'
-    );
-    expect(notice).toHaveTextContent(/riparte alle \d{2}:\d{2} \(mezzanotte UTC\)/);
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    expect(notice).toHaveTextContent('Hai usato 3 domande su 3 del tuo piano');
+    expect(notice).toHaveTextContent(/Il conteggio riparte alle \d{2}:\d{2}\./);
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     expect(screen.queryByText(/Tier limit exceeded/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     // La domanda resta nel thread, la bolla vuota dell'assistente no.
     expect(screen.getAllByTestId('message-user')).toHaveLength(1);
     expect(screen.queryAllByTestId('message-assistant')).toHaveLength(0);
     expect(savedAssistantMessages()).toHaveLength(0);
+  });
+
+  /** #5367 (A11): l'ora in cui riparte è quella che dice il server, nel fuso di chi legge. */
+  it('the quota notice says the hour the server gave', async () => {
+    const resetsAt = '2026-12-15T10:30:00Z';
+    qa.script = [
+      {
+        type: qa.EVENT.ERROR,
+        data: {
+          errorCode: 'TIER_LIMIT_EXCEEDED',
+          errorMessage: 'Tier limit exceeded: AgentQuery (20/20)',
+          limitType: 'AgentQuery',
+          current: 20,
+          max: 20,
+          upgradeUrl: '/pricing',
+          resetsAt,
+        },
+      },
+    ];
+    const user = userEvent.setup();
+
+    await ask(user);
+
+    expect(await screen.findByTestId('tier-limit-exceeded')).toHaveTextContent(
+      `Hai usato 20 domande su 20 del tuo piano. Il conteggio riparte alle ${localTimeOf(new Date(resetsAt))}.`
+    );
   });
 
   /**

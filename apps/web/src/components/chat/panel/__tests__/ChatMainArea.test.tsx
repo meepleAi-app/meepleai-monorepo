@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 
@@ -68,14 +68,13 @@ describe('ChatMainArea', () => {
 
   // ─── #4168 (5g-b): la quota del piano ───────────────────────
 
-  const QUOTA_SENTENCE =
-    'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3). Il conteggio riparte alle 02:00 (mezzanotte UTC).';
+  const QUOTA_SENTENCE = 'Hai usato 3 domande su 3 del tuo piano. Il conteggio riparte alle 02:00.';
 
   /**
    * Una domanda fermata dalla quota non è un guasto: niente riquadro rosso, ma l'avviso con i
-   * numeri del piano e il link ai piani, come nelle altre viste della chat.
+   * numeri del piano e l'ora in cui riparte, senza rimandi ai piani, come nelle altre viste.
    */
-  it('shows the plan quota as a notice with the way to the plans, not as an error', () => {
+  it('shows the plan quota as a notice without a way to the plans, not as an error', () => {
     render(
       <ChatMainArea
         messages={[]}
@@ -86,10 +85,10 @@ describe('ChatMainArea', () => {
       />
     );
 
-    expect(screen.getByTestId('tier-limit-exceeded')).toHaveTextContent(
-      'Hai usato tutte le domande di oggi previste dal tuo piano (3 su 3)'
-    );
-    expect(screen.getByRole('link', { name: 'Vedi i piani' })).toHaveAttribute('href', '/pricing');
+    const notice = screen.getByTestId('tier-limit-exceeded');
+    expect(notice).toHaveTextContent('Hai usato 3 domande su 3 del tuo piano');
+    expect(within(notice).queryByRole('link')).toBeNull();
+    expect(notice).not.toHaveTextContent(/piani|Premium|acquista/i);
     // Il riquadro d'errore ripeterebbe la stessa frase in rosso: non c'è.
     expect(screen.queryByTestId('chat-stream-error')).not.toBeInTheDocument();
   });

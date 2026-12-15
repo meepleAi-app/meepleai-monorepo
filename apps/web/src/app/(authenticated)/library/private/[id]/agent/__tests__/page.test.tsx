@@ -205,7 +205,11 @@ describe('/library/private/[id]/agent — la chat del gioco privato', () => {
     m.getEmbeddingStatus.mockReturnValue(new Promise(() => {}));
     renderPage();
 
-    expect(await screen.findByText('Caricamento della chat…')).toBeInTheDocument();
+    // Lo scheletro della rotta (lettura del gioco) ha lo stesso testo di quello di GameChatPage:
+    // la precondizione è che le regole siano state chieste, cioè che GameChatPage sia montata
+    // e ancora in attesa. Senza questa attesa le due assenze varrebbero anche a pagina non montata.
+    await waitFor(() => expect(m.getEmbeddingStatus).toHaveBeenCalledWith(ID));
+    expect(screen.getByText('Caricamento della chat…')).toBeInTheDocument();
     expect(screen.queryByTestId('game-chat')).not.toBeInTheDocument();
     expect(screen.queryByTestId('game-chat-rules-gate')).not.toBeInTheDocument();
   });

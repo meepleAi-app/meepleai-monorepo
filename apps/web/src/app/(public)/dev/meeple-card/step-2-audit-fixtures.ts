@@ -16,11 +16,6 @@ export interface AuditRow {
 
 export const STEP_2_AUDIT_ROWS: AuditRow[] = [
   {
-    componentName: 'MeepleChatCard',
-    bc: 'KnowledgeBase',
-    path: 'components/chat-unified/MeepleChatCard.tsx',
-  },
-  {
     componentName: 'MeepleKbCard',
     bc: 'KnowledgeBase',
     path: 'components/documents/MeepleKbCard.tsx',
@@ -92,12 +87,13 @@ export const STEP_2_AUDIT_ROWS: AuditRow[] = [
   },
 ];
 
-if (STEP_2_AUDIT_ROWS.length !== 15) {
+if (STEP_2_AUDIT_ROWS.length !== 14) {
   // Guard — spec §3.1 originally listed 17 call-sites. PR #1423
   // ("feat(dashboard,v2): Fase 1 orphan removal") removed 1 orphan
   // component (see #1434); #5315 removed the paused-session card with the old
-  // page of a private game, bringing the active fixture set to 15.
+  // page of a private game; #5367 removed the chat-session card with the lists
+  // on `chat_sessions`, bringing the active fixture set to 14.
   throw new Error(
-    `STEP_2_AUDIT_ROWS must have 15 entries (one per spec §3.1 call-site), got ${STEP_2_AUDIT_ROWS.length}`
+    `STEP_2_AUDIT_ROWS must have 14 entries (one per spec §3.1 call-site), got ${STEP_2_AUDIT_ROWS.length}`
   );
 }

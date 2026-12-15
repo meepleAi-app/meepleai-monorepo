@@ -49,7 +49,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
     { live: `SessionListItem.liveSessionId, da ${D4}` },
   ],
   'components/dashboard/session-hero.tsx': [{ live: D4 }],
-  'components/features/home/HomeFeed.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
   'components/session/BackToSessionFAB.tsx': [{ live: D4 }],

@@ -208,7 +208,7 @@ export async function mockAuthEndpoints(
  *   (or `?state=…`) which short-circuits ONLY the games source (`useLibrary`)
  *   client-side. The other 4 sources always issue REAL network calls:
  *     - `useActiveSessions(20)`      → GET /api/v1/sessions/active
- *     - `useRecentChatSessions(50)`  → GET /api/v1/users/{id}/chat-sessions/recent
+ *     - `useMyConversations()`       → GET /api/v1/chat-threads/conversations
  *     - `useAgents({scope})`         → GET /api/v1/agents?scope=my-library
  *     - `useUserKbDocs()`            → GET /api/v1/kb-docs
  *   In the visual-test prod build there is no backend; those 4 requests hang
@@ -222,7 +222,7 @@ export async function mockAuthEndpoints(
  * Each payload below therefore includes every required field (empty arrays +
  * `total`/`page`/`pageSize`), matching the exact response envelope each fetcher
  * validates. Note `page`/`pageSize` MUST be positive integers, and the chat
- * source returns a BARE array (not an envelope) per `ChatSessionArraySchema`.
+ * source counts with `totalCount`, not `total` (`ConversationListSchema`).
  *
  * Host-agnostic regexes (no `^` anchor, `(\?.*)?$` tail) match both the relative
  * URLs the browser `httpClient` issues (proxied via localhost:3000) and any
@@ -252,10 +252,13 @@ export async function mockLibraryHubSiblingSources(page: Page): Promise<void> {
       fulfillGet({ sessions: [], total: 0, page: 1, pageSize: 20 })
     );
 
-  // chat — ChatSessionArraySchema is a BARE array of ChatSessionSummaryDto
+  // chat — ConversationList { items, totalCount, page(>0), pageSize(>0) } (#5367)
   await page
     .context()
-    .route(/\/api\/v1\/users\/[^/]+\/chat-sessions\/recent(\?.*)?$/, fulfillGet([]));
+    .route(
+      /\/api\/v1\/chat-threads\/conversations(\?.*)?$/,
+      fulfillGet({ items: [], totalCount: 0, page: 1, pageSize: 50 })
+    );
 
   // agents — GetAllAgentsResponse { success, agents, count }
   await page

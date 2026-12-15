@@ -1,11 +1,16 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { renderHook } from '@testing-library/react';
 
+import type {
+  ConversationList,
+  ConversationSummary,
+} from '@/lib/api/schemas/chat-conversations.schemas';
+
 import { useHybridHubItems } from '../useHybridHubItems';
 
 const mockUseLibrary = vi.fn();
 const mockUseActiveSessions = vi.fn();
-const mockUseRecentChatSessions = vi.fn();
+const mockUseMyConversations = vi.fn();
 const mockUseAgents = vi.fn();
 const mockUseUserKbDocs = vi.fn();
 
@@ -13,8 +18,8 @@ vi.mock('../useLibrary', () => ({ useLibrary: (...args: unknown[]) => mockUseLib
 vi.mock('../useActiveSessions', () => ({
   useActiveSessions: (...args: unknown[]) => mockUseActiveSessions(...args),
 }));
-vi.mock('../useChatSessions', () => ({
-  useRecentChatSessions: (...args: unknown[]) => mockUseRecentChatSessions(...args),
+vi.mock('../useMyConversations', () => ({
+  useMyConversations: (...args: unknown[]) => mockUseMyConversations(...args),
 }));
 vi.mock('../useAgents', () => ({ useAgents: (...args: unknown[]) => mockUseAgents(...args) }));
 vi.mock('../useUserKbDocs', () => ({
@@ -74,20 +79,19 @@ const sessionDto = {
   notes: null,
   durationMinutes: 60,
 };
-const chatDto = {
+// #5367 (D9): la fonte chat è «Le tue conversazioni», i thread col loro gioco.
+const conversation: ConversationSummary = {
   id: 'c1',
-  userId: 'u',
-  gameId: 'game-1',
-  gameTitle: 'Catan',
-  agentId: null,
-  agentType: null,
-  agentName: null,
-  title: 'How to play?',
-  messageCount: 3,
-  lastMessagePreview: null,
-  createdAt: '2026-03-01T00:00:00Z',
+  title: 'Il faro e la stiva',
+  firstQuestion: 'Quante merci tiene la stiva?',
   lastMessageAt: '2026-03-01T00:10:00Z',
-  isArchived: false,
+  game: { kind: 'catalog', id: 'game-1', title: 'Porto Ventoso', tint: null, coverUrl: null },
+};
+const conversations: ConversationList = {
+  items: [conversation],
+  totalCount: 1,
+  page: 1,
+  pageSize: 50,
 };
 
 beforeEach(() => {
@@ -105,7 +109,7 @@ beforeEach(() => {
   mockUseActiveSessions.mockReturnValue(
     ok({ sessions: [sessionDto], page: 1, pageSize: 20, totalCount: 1 })
   );
-  mockUseRecentChatSessions.mockReturnValue(ok({ sessions: [chatDto], totalCount: 1 }));
+  mockUseMyConversations.mockReturnValue(ok(conversations));
   mockUseAgents.mockReturnValue(ok([]));
   mockUseUserKbDocs.mockReturnValue(ok({ items: [], total: 0, page: 1, pageSize: 20 }));
 });
@@ -120,7 +124,7 @@ describe('useHybridHubItems', () => {
     expect(result.current.sources.kb).toEqual([]);
   });
 
-  it('unwraps .items / .sessions from paginated responses; chat passes through', () => {
+  it('unwraps .items / .sessions from paginated responses', () => {
     const { result } = renderHook(() => useHybridHubItems());
     expect(result.current.sources.games[0]?.id).toBe('g1');
     expect(result.current.sources.sessions[0]?.id).toBe('s1');
@@ -189,7 +193,7 @@ describe('useHybridHubItems', () => {
   it('allFailed=true only when every remaining source errors (agents are no longer a source, #4154)', () => {
     mockUseLibrary.mockReturnValue(failed(new Error('a')));
     mockUseActiveSessions.mockReturnValue(failed(new Error('b')));
-    mockUseRecentChatSessions.mockReturnValue(failed(new Error('c')));
+    mockUseMyConversations.mockReturnValue(failed(new Error('c')));
     mockUseUserKbDocs.mockReturnValue(failed(new Error('e')));
     const { result } = renderHook(() => useHybridHubItems());
     expect(result.current.allFailed).toBe(true);
@@ -200,8 +204,37 @@ describe('useHybridHubItems', () => {
     mockUseActiveSessions.mockReturnValue(
       ok({ sessions: [sessionDto], page: 1, pageSize: 20, totalCount: 1 })
     );
-    mockUseRecentChatSessions.mockReturnValue(failed(new Error('c')));
+    mockUseMyConversations.mockReturnValue(failed(new Error('c')));
     const { result } = renderHook(() => useHybridHubItems());
+    expect(result.current.allFailed).toBe(false);
+  });
+
+  it('la fonte chat dell’hub legge le conversazioni, non chat_sessions', () => {
+    const { result } = renderHook(() => useHybridHubItems());
+
+    expect(mockUseMyConversations).toHaveBeenCalled();
+    expect(result.current.sources.chat).toEqual([
+      expect.objectContaining({
+        id: 'c1',
+        entity: 'chat',
+        title: 'Il faro e la stiva',
+        href: '/library/game-1/agent?thread=c1',
+      }),
+    ]);
+  });
+
+  it('un errore dell’elenco svuota solo la fonte chat', () => {
+    // Una rilettura fallita tiene in `data` l'elenco di prima: l'errore lo deve togliere lo stesso.
+    mockUseMyConversations.mockReturnValue({ ...failed(new Error('500')), data: conversations });
+
+    const { result } = renderHook(() => useHybridHubItems());
+
+    expect(result.current.sources.chat).toEqual([]);
+    expect(result.current.partialErrors.chat).toBeInstanceOf(Error);
+    expect(result.current.sources.games).toHaveLength(1);
+    expect(result.current.sources.sessions).toHaveLength(1);
+    expect(result.current.partialErrors.games).toBeNull();
+    expect(result.current.partialErrors.sessions).toBeNull();
     expect(result.current.allFailed).toBe(false);
   });
 

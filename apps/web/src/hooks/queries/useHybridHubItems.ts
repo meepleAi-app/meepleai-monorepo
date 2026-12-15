@@ -10,6 +10,9 @@
  * Phase 2b changes: kb source is wired via `useUserKbDocs` (BE-1 #1588). The hook
  * propagates real errors and includes it in `isLoading`.
  *
+ * Issue #5367 (D9): la fonte chat è «Le tue conversazioni» (`useMyConversations`, la stessa cache di `/chat`): i
+ * thread col loro gioco, non più le sessioni di `chat_sessions`. Ogni voce riapre il thread nella chat del gioco.
+ *
  * Issue #4154 (ADR-095 fetta 0b): la fonte «agents» non viene più interrogata e resta vuota.
  * Con ADR-094 l'agente è uno solo, di sistema: non è un oggetto della libreria dell'utente, e la
  * sua card portava a `/agents/{id}`, una rotta già ritirata. La chiave resta nella forma di
@@ -23,7 +26,7 @@ import { useMemo } from 'react';
 
 import type { HybridHubSources } from '@/lib/library/hybrid-hub.derive';
 import {
-  chatToHubItem,
+  conversationToHubItem,
   kbDocToHubItem,
   libraryEntryToHubItem,
   sessionToHubItem,
@@ -31,8 +34,8 @@ import {
 import type { HybridHubItem } from '@/lib/library/hybrid-hub.types';
 
 import { useActiveSessions } from './useActiveSessions';
-import { useRecentChatSessions } from './useChatSessions';
 import { useLibrary } from './useLibrary';
+import { useMyConversations } from './useMyConversations';
 import { useUserKbDocs } from './useUserKbDocs';
 
 export const PER_SOURCE_CAP = 20;
@@ -55,14 +58,14 @@ export function useHybridHubItems(): UseHybridHubItemsResult {
     sortDescending: true,
   });
   const sessionsQuery = useActiveSessions(PER_SOURCE_CAP);
-  const chatQuery = useRecentChatSessions(50);
+  const chatQuery = useMyConversations();
   // BE-1 #1588: state=ready, page 1, pageSize=20, sortBy=recent (K3).
   const kbQuery = useUserKbDocs();
 
   return useMemo(() => {
     const gameItems = (libraryQuery.data?.items ?? []).map(libraryEntryToHubItem);
     const sessionItems = (sessionsQuery.data?.sessions ?? []).map(sessionToHubItem);
-    const chatItems = (chatQuery.data?.sessions ?? []).map(chatToHubItem);
+    const chatItems = (chatQuery.data?.items ?? []).map(conversationToHubItem);
     const kbItems = (kbQuery.data?.items ?? []).map(kbDocToHubItem);
 
     const cap = (items: readonly HybridHubItem[]) => items.slice(0, PER_SOURCE_CAP);

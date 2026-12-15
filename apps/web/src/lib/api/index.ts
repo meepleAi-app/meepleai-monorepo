@@ -41,7 +41,6 @@ import {
   createBadgesClient,
   createRateLimitsClient,
   createEmailVerificationClient,
-  createChatSessionsClient,
   createTestResultsClient,
   createTierStrategyClient,
   createDashboardClient,
@@ -100,7 +99,6 @@ import {
   type BadgesClient,
   type RateLimitsClient,
   type EmailVerificationClient,
-  type ChatSessionsClient,
   type TestResultsClient,
   type TierStrategyClient,
   type DashboardClient,
@@ -279,9 +277,6 @@ export interface ApiClient {
   /** Email Verification (Issue #3076) */
   emailVerification: EmailVerificationClient;
 
-  /** Chat Sessions Persistence (Issue #3484) */
-  chatSessions: ChatSessionsClient;
-
   /** Test Results History & Persistence (Issue #3379) */
   testResults: TestResultsClient;
 
@@ -455,7 +450,6 @@ export function createApiClient(config?: ApiClientConfig): ApiClient {
     badges: createBadgesClient({ httpClient }), // ISSUE-2747
     rateLimits: createRateLimitsClient({ httpClient }), // ISSUE-2750
     emailVerification: createEmailVerificationClient({ httpClient }), // ISSUE-3076
-    chatSessions: createChatSessionsClient({ httpClient }), // ISSUE-3484
     testResults: createTestResultsClient({ httpClient }), // ISSUE-3379
     tierStrategy: createTierStrategyClient({ httpClient }), // ISSUE-3440
     dashboard: createDashboardClient({ httpClient }), // ISSUE-3316, ISSUE-3319

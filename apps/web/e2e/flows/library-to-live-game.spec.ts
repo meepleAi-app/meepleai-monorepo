@@ -269,8 +269,9 @@ class FakeBackend {
         pageSize: Number(url.searchParams.get('limit') ?? 1),
       });
     }
-    if (at('GET', `/api/v1/users/${USER_ID}/chat-sessions/recent`)) {
-      return json(200, []);
+    if (at('GET', '/api/v1/chat-threads/conversations')) {
+      // The chat source of the library hub (#5367): no conversation. `ConversationList`, as `useMyConversations` reads it.
+      return json(200, { items: [], totalCount: 0, page: 1, pageSize: 50 });
     }
 
     // No game books (the libro-game view, and the counters of `useLibraryGameDetail`); the endpoints answer [] for a

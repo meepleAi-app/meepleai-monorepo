@@ -11,10 +11,11 @@
  *
  * Routing:
  *   game        → GameDrawerContent    (GameExtraMeepleCard)
- *   agent       → AgentDrawerContent   (AgentExtraMeepleCard — Issue #5026)
- *   chat/chatSession → ChatDrawerContent (ChatExtraMeepleCard — Issue #5027)
+ *   chat        → ChatDrawerContent    (ChatExtraMeepleCard — Issue #5027)
  *   kb          → KbDrawerContent      (KbExtraMeepleCard — Issue #5028)
- *   others      → DrawerComingSoon     (placeholder for future implementation)
+ *   agent       → no content of its own: falls to «Tipo entità non supportato»
+ *                 (the game chat lives at /library/[gameId]/agent — #5367)
+ *   others      → their own *DrawerContent (player, session, event, toolkit, tool, …)
  */
 
 import React from 'react';
@@ -34,7 +35,6 @@ import {
   X,
 } from 'lucide-react';
 
-import { EmbeddedChatView } from '@/components/chat-unified/EmbeddedChatView';
 import { useDashboardMode } from '@/components/dashboard';
 import { Sheet, SheetClose, SheetContent, SheetTitle } from '@/components/ui/navigation/sheet';
 import { useCascadeNavigationStore } from '@/lib/stores/cascade-navigation-store';
@@ -42,7 +42,6 @@ import { cn } from '@/lib/utils';
 
 import { DrawerLoadingSkeleton, DrawerErrorState } from './drawer-states';
 import { DRAWER_TEST_IDS } from './drawer-test-ids';
-import { AgentChatDrawerLayout } from './entities/AgentChatDrawerLayout';
 import { EventDrawerContent } from './entities/EventDrawerContent';
 import { GameNightEventDrawerContent } from './entities/GameNightEventDrawerContent';
 import { PlayerDrawerContent } from './entities/PlayerDrawerContent';
@@ -54,7 +53,7 @@ import {
   ChatExtraMeepleCard,
   KbExtraMeepleCard,
 } from './EntityExtraMeepleCard';
-import { useGameDetail, useAgentDetail, useChatDetail, useKbDetail } from './hooks';
+import { useGameDetail, useChatDetail, useKbDetail } from './hooks';
 import { RelatedEntitiesSection } from '../entity-link/related-entities-section';
 
 import type { LinkEntityType } from '../entity-link/entity-link-types';
@@ -85,13 +84,6 @@ export interface ExtraMeepleCardDrawerProps {
    * Maps the MeepleEntityType to the LinkEntityType for the API call.
    */
   linkEntityType?: LinkEntityType;
-  /** When present with chatSession entity type, renders EmbeddedChatView instead of ChatDrawerContent */
-  liveChatData?: {
-    threadId: string;
-    agentId: string;
-    gameId: string;
-    gameName: string;
-  };
   className?: string;
   'data-testid'?: string;
 }
@@ -135,7 +127,6 @@ export const ExtraMeepleCardDrawer = React.memo(function ExtraMeepleCardDrawer({
   open,
   onClose,
   linkEntityType,
-  liveChatData,
   className,
   'data-testid': testId,
 }: ExtraMeepleCardDrawerProps) {
@@ -228,7 +219,6 @@ export const ExtraMeepleCardDrawer = React.memo(function ExtraMeepleCardDrawer({
             entityType={entityType}
             entityId={entityId}
             linkEntityType={linkEntityType}
-            liveChatData={liveChatData}
           />
         </div>
       </SheetContent>
@@ -244,30 +234,17 @@ function DrawerEntityRouter({
   entityType,
   entityId,
   linkEntityType,
-  liveChatData,
 }: {
   entityType: DrawerEntityType;
   entityId: string;
   linkEntityType?: LinkEntityType;
-  liveChatData?: ExtraMeepleCardDrawerProps['liveChatData'];
 }) {
   const activeTabId = useCascadeNavigationStore(s => s.activeTabId);
 
   switch (entityType) {
     case 'game':
       return <GameDrawerContent entityId={entityId} />;
-    case 'agent':
-      return <AgentDrawerContent entityId={entityId} />;
     case 'chat':
-      if (liveChatData) {
-        return (
-          <EmbeddedChatView
-            threadId={liveChatData.threadId}
-            gameId={liveChatData.gameId}
-            gameName={liveChatData.gameName}
-          />
-        );
-      }
       return <ChatDrawerContent entityId={entityId} />;
     case 'kb':
       return <KbDrawerContent entityId={entityId} />;
@@ -322,21 +299,6 @@ function GameDrawerContent({ entityId }: { entityId: string }) {
       className="w-full rounded-none border-0 shadow-none bg-transparent"
     />
   );
-}
-
-// ============================================================================
-// Agent Drawer Content
-// Fetches agent data by ID and renders AgentExtraMeepleCard.
-// ============================================================================
-
-function AgentDrawerContent({ entityId }: { entityId: string }) {
-  const { data, loading, error, retry } = useAgentDetail(entityId);
-
-  if (loading) return <DrawerLoadingSkeleton />;
-  if (error) return <DrawerErrorState error={error} onRetry={retry} />;
-  if (!data) return <DrawerLoadingSkeleton />;
-
-  return <AgentChatDrawerLayout data={data} className="h-full" />;
 }
 
 function ChatDrawerContent({ entityId }: { entityId: string }) {

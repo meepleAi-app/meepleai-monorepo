@@ -332,7 +332,7 @@ export interface CollectionDetailData {
   games: { id: string; title: string; imageUrl?: string }[];
 }
 
-/** Agent entity detail data (Issue #5026 — AgentExtraMeepleCard) */
+/** Agent entity detail data (Issue #5026), as read by `useAgentDetail` */
 export interface AgentDetailData {
   id: string;
   name: string;

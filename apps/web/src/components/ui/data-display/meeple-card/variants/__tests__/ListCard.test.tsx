@@ -92,6 +92,17 @@ describe('ListCard href e actionsSlot (#5367)', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  // La miniatura è un quadrato di 52 px con overflow nascosto: la fascia da 100 px della griglia taglierebbe l'emoji a metà.
+  it('senza copertina l’emoji sta nella miniatura della riga, non nella fascia della griglia', () => {
+    const { container } = render(<ListCard entity="chat" title="X" coverEmoji="🎲" />);
+
+    const band = container.querySelector('[data-slot="cover-emoji-band"]') as HTMLElement;
+    expect(band).not.toBeNull();
+    expect(band).toHaveTextContent('🎲');
+    expect(band.className).not.toMatch(/h-\[100px\]/);
+    expect(band.className).toMatch(/(^|\s)h-full(\s|$)/);
+  });
+
   it('senza href e senza actionsSlot la radice è quella di sempre', () => {
     const { container } = render(<ListCard entity="game" title="X" data-testid="row" />);
 

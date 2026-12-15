@@ -119,6 +119,19 @@ describe('Cover dual-mode (#1856 DEC-3)', () => {
       const band = container.querySelector('[data-slot="cover-emoji-band"]');
       expect(band).not.toBeNull();
     });
+
+    // #5367: `compact` è la miniatura quadrata di una riga `list` (ListCard la monta in 52 px con overflow nascosto).
+    // La fascia da 100 px della griglia ci centrerebbe l'emoji a 50 px, e se ne vedrebbe la metà di sopra.
+    it('compact: la fascia riempie la miniatura e l’emoji è più piccola, così si vede intera (#5367)', () => {
+      const { container } = render(<Cover entity="chat" variant="compact" coverEmoji="🎲" />);
+      const band = container.querySelector('[data-slot="cover-emoji-band"]') as HTMLElement;
+      expect(band).not.toBeNull();
+      expect(band.className).not.toMatch(/h-\[100px\]/);
+      expect(band.className).toMatch(/(^|\s)h-full(\s|$)/);
+      const emoji = screen.getByText('🎲');
+      expect(emoji.className).not.toMatch(/text-\[38px\]/);
+      expect(emoji.className).toMatch(/text-\[24px\]/);
+    });
   });
 
   describe('CoverProps backwards compat', () => {

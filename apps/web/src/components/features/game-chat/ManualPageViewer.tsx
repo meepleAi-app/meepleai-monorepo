@@ -17,7 +17,7 @@
  *
  * Un PDF diverso è un altro visore: chi lo ospita lo monta con `key={pdfId}`. Un'altra pagina dello stesso PDF no, e
  * non riscarica niente: il visore segue la pagina del riferimento, e la scelta fatta con ‹ e › vale finché il
- * riferimento è quello.
+ * riferimento è quello: se cambia, la scelta si dimentica (anche se poi il riferimento torna uguale).
  */
 
 import { useCallback, useEffect, useState, type JSX } from 'react';
@@ -99,8 +99,13 @@ export function ManualPageViewer({
   const [choice, setChoice] = useState<PageChoice | null>(null);
 
   const targetKey = `${target.pdfId}#${target.page ?? ''}`;
+  // La scelta fatta con ‹ e › vale per il riferimento con cui è stata fatta. Cambiato il riferimento si dimentica: se
+  // più tardi torna uguale a prima (p. 14, p. 9, di nuovo p. 14) chi lo tocca vuole la pagina del riferimento, non
+  // quella a cui era arrivato girando. Stato derivato in render (react.dev, «Adjusting state when a prop changes»):
+  // questo render si scarta e riparte subito, senza un frame con la pagina sbagliata.
+  if (choice !== null && choice.key !== targetKey) setChoice(null);
   const requestedPage = Math.max(1, target.page ?? 1);
-  const wantedPage = choice !== null && choice.key === targetKey ? choice.page : requestedPage;
+  const wantedPage = choice !== null ? choice.page : requestedPage;
 
   const downloaded = load.status === 'ready' && !unreadable;
   // «Oltre la fine apre l'ultima»: il numero di pagine si sa solo a documento letto.
@@ -181,7 +186,14 @@ export function ManualPageViewer({
       ) : (
         <>
           <div ref={setAreaEl} className="relative min-h-0 flex-1 p-3">
-            <div className="absolute inset-3 flex overflow-auto">
+            {/* L'area che scorre è raggiungibile col fuoco: una pagina ingrandita dentro un contenitore che scorre, ma
+                senza niente di focalizzabile, da tastiera non si può spostare (WCAG 2.1.1). */}
+            <div
+              role="region"
+              aria-label="Pagina del manuale"
+              tabIndex={0}
+              className="absolute inset-3 flex overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               {opened ? null : <OpeningPage />}
               {load.status === 'ready' ? (
                 <div

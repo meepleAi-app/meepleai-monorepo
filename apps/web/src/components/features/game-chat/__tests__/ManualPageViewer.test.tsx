@@ -233,6 +233,23 @@ describe('ManualPageViewer', () => {
     expect(fake.usePdfDocument).toHaveBeenLastCalledWith('pdf-1');
   });
 
+  it('tornare a un riferimento già aperto prima porta alla sua pagina, non a quella scelta con › allora', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(viewer());
+    await user.click(button(NAMES.next));
+    expect(screen.getByText('15 / 20')).toBeInTheDocument();
+
+    rerender(viewer({ target: { ...TARGET, page: 9 } }));
+    expect(screen.getByText('9 / 20')).toBeInTheDocument();
+
+    // Il visore ha visto cambiare il riferimento: la scelta fatta sul primo non vale più, nemmeno se torna uguale.
+    rerender(viewer());
+
+    expect(screen.getByText('14 / 20')).toBeInTheDocument();
+    expect(lastProps()).toMatchObject({ pageNumber: 14 });
+    expect(fake.mounts).toBe(1);
+  });
+
   it('403/404: «Questa pagina non si può aprire», solo «Chiudi»', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -332,6 +349,23 @@ describe('ManualPageViewer', () => {
 
     const page = screen.getByRole('img', { name: 'Pagina 14 di «Regolamento (IT)», resa dal PDF' });
     expect(within(page).getByTestId('fake-canvas')).toBeInTheDocument();
+  });
+
+  it('la pagina ingrandita si sposta da tastiera: l’area che scorre è una regione col fuoco e un nome', async () => {
+    const user = userEvent.setup();
+    render(viewer());
+
+    const region = screen.getByRole('region', { name: 'Pagina del manuale' });
+    expect(region).toHaveAttribute('tabindex', '0');
+    // Il nome e il fuoco stanno sull'elemento che scorre davvero, quello che contiene la pagina.
+    expect(within(region).getByRole('img')).toBeInTheDocument();
+    expect(region).toHaveClass('overflow-auto');
+
+    // Dopo «Chiudi la pagina» il fuoco arriva all'area che scorre: da lì le frecce scorrono la pagina.
+    await user.tab();
+    expect(button('Chiudi la pagina')).toHaveFocus();
+    await user.tab();
+    expect(region).toHaveFocus();
   });
 
   it('il nome della pagina segue la pagina che si sta guardando', async () => {

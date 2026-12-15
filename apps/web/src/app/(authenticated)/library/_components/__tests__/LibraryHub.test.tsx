@@ -336,7 +336,6 @@ function chatItem(
     subtitle: 'Catan',
     updatedAt: '2026-03-01T00:00:00Z',
     href: '/chat/c1',
-    messageCount: 3,
     ...overrides,
   };
 }

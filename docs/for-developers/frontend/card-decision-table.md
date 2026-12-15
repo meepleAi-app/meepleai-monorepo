@@ -30,7 +30,6 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/library?tab=kb`, game detail KB list | `PdfDocumentDto` | kb | `MeepleKbCard` | grid |
 | `/library?tab=sessions`, sessions grid | `GameSessionDto` | session | `MeepleSessionCard` | grid |
 | `/library?tab=chat`, dashboard recent chats | `ChatSessionSummaryDto` | chat | `MeepleChatCard` | grid |
-| `/dashboard#Prossimi`, `/dashboard#Recenti` | `GameNightSummary` | event | `MeepleEventCard` | list · compact |
 | session participant lists | `SessionPlayer` | player | `MeeplePlayerCard` | compact |
 | `/library/wishlist` | `WishlistItemDto` | game | `MeepleWishlistCard` | list |
 | game toolbox list (epic #412, not yet route-wired) | `ToolboxDto` | toolkit | `ToolboxKitCard` | grid |
@@ -40,7 +39,6 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/game-nights` (via `GameNightList`) | `GameNightSummary` | event | `MeepleGameNightCard` | grid |
 | `/game-nights/[id]` planning layout — dealt-card hand | `GameNightGame` | game | `MeepleDealtGameCard` | compact |
 | `/game-nights/[id]` planning layout — AI suggestions panel (Draft state) | ad hoc `Suggestion[]` props | agent | `MeepleAISuggestionCard` | featured |
-| game-detail chat panel (`AgentChatPanel`) PDF citations (test-only, no confirmed route) | ad hoc `PdfReference` props | kb | `MeeplePdfReferenceCard` | list |
 | `/admin/knowledge-base/vectors` | `VectorGameBreakdown` | kb | `VectorGameCard` | grid |
 
 > **Excluded — not an adapter**: `apps/web/src/components/admin/ui-library/scenes/EntityCardsScene.tsx`

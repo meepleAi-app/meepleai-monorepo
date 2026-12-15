@@ -61,11 +61,6 @@ export const STEP_2_AUDIT_ROWS: AuditRow[] = [
     path: 'components/agent/MeepleAgentCard.tsx',
   },
   {
-    componentName: 'MeepleEventCard',
-    bc: 'GameNight',
-    path: 'components/game-night/MeepleEventCard.tsx',
-  },
-  {
     componentName: 'MeepleGameNightCard',
     bc: 'GameNight',
     path: 'components/game-night/planning/MeepleGameNightCard.tsx',
@@ -87,13 +82,15 @@ export const STEP_2_AUDIT_ROWS: AuditRow[] = [
   },
 ];
 
-if (STEP_2_AUDIT_ROWS.length !== 14) {
+if (STEP_2_AUDIT_ROWS.length !== 13) {
   // Guard — spec §3.1 originally listed 17 call-sites. PR #1423
   // ("feat(dashboard,v2): Fase 1 orphan removal") removed 1 orphan
   // component (see #1434); #5315 removed the paused-session card with the old
   // page of a private game; #5367 removed the chat-session card with the lists
-  // on `chat_sessions`, bringing the active fixture set to 14.
+  // on `chat_sessions`, and with them the game-night event card, whose only
+  // importer was the unmounted dashboard feed, bringing the active fixture set
+  // to 13.
   throw new Error(
-    `STEP_2_AUDIT_ROWS must have 14 entries (one per spec §3.1 call-site), got ${STEP_2_AUDIT_ROWS.length}`
+    `STEP_2_AUDIT_ROWS must have 13 entries (one per spec §3.1 call-site), got ${STEP_2_AUDIT_ROWS.length}`
   );
 }

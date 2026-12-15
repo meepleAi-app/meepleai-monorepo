@@ -84,7 +84,6 @@ export interface SessionHubItem extends HybridHubItemBase {
 export interface ChatHubItem extends HybridHubItemBase {
   readonly entity: 'chat';
   readonly gameName?: string;
-  readonly messageCount?: number;
 }
 
 export type HybridHubItem = GameHubItem | AgentHubItem | KbHubItem | SessionHubItem | ChatHubItem;

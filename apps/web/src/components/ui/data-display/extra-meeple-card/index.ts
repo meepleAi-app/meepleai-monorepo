@@ -52,7 +52,6 @@ export type {
   GameDetailData,
   PlayerDetailData,
   CollectionDetailData,
-  ChatThreadPreview,
   KbDocumentPreview,
   ChatStatus,
   ChatDetailMessage,

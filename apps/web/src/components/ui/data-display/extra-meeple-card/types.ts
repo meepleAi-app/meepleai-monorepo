@@ -332,14 +332,6 @@ export interface CollectionDetailData {
   games: { id: string; title: string; imageUrl?: string }[];
 }
 
-/** Chat thread preview for the History tab (Issue #5026) */
-export interface ChatThreadPreview {
-  id: string;
-  createdAt: string;
-  messageCount: number;
-  firstMessagePreview: string;
-}
-
 /** KB document preview for the KB tab (Issue #5026) */
 export interface KbDocumentPreview {
   id: string;

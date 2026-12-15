@@ -68,7 +68,6 @@ function chatItem(overrides: Partial<ChatHubItem>): ChatHubItem {
     title: 'Question',
     updatedAt: '2026-04-05T00:00:00Z',
     href: '/chat/c1',
-    messageCount: 4,
     ...overrides,
   };
 }

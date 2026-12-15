@@ -35,7 +35,7 @@ const NO_RESULTS_COUNT = 2;
  * è la somma delle due costanti.
  *
  * Il nome entra con una funzione di sostituzione e non con una stringa: un titolo con `$&` o `$$` verrebbe letto come
- * un modello di sostituzione e il testo ne uscirebbe guasto (#3226, stesso accorgimento di `buildWelcomeMessage`).
+ * un modello di sostituzione e il testo ne uscirebbe guasto (#3226).
  */
 export function startingQuestions(gameTitle: string): string[] {
   const name = gameTitle.trim() || UNNAMED_GAME;

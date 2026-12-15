@@ -1,5 +1,10 @@
 import type { KnowledgeBaseStatus } from '@/lib/api/schemas/knowledge-base.schemas';
-import type { ChatKbStatus } from '@/lib/stores/chat-panel-store';
+
+/**
+ * #5248: the state of a game's KB. `no-index` is a KB whose processing ended without a chunk; `unknown` a state the
+ * server did not find or could not give; `loading` one not read yet.
+ */
+export type KbReadiness = 'ready' | 'no-index' | 'failed' | 'indexing' | 'unknown' | 'loading';
 
 /** What `useEmbeddingStatus` read about a game's KB. */
 export interface LiveKbStatus {
@@ -9,13 +14,12 @@ export interface LiveKbStatus {
 }
 
 /**
- * #5248: the state of a game's KB as the chat panel shows it, from the state read live and, when known, the PDFs
- * linked to the game.
+ * #5248: the state of a game's KB, from the state read live and, when known, the PDFs linked to the game.
  *
- * The panel used to say «ready» for a KB whose processing ended without a chunk, and «indexing» for one the server did
- * not find, one that failed, and one not read yet. A KB answers only if it has chunks.
+ * It used to say «ready» for a KB whose processing ended without a chunk, and «indexing» for one the server did not
+ * find, one that failed, and one not read yet. A KB answers only if it has chunks.
  */
-export function kbPanelStatus(live: LiveKbStatus, documentCount?: number): ChatKbStatus {
+export function kbReadiness(live: LiveKbStatus, documentCount?: number): KbReadiness {
   if (live.data) {
     const fromReadiness = fromAnswersReadiness(live.data);
     if (fromReadiness) return fromReadiness;
@@ -38,28 +42,14 @@ export function kbPanelStatus(live: LiveKbStatus, documentCount?: number): ChatK
 /**
  * #5280: what the game's answers can read now, when the server says it (`readinessErrorCode` and
  * `indexedDocumentCount`, the rules the answers use). `status` is the most recent PDF's: another user's private upload,
- * mid-way, made the panel read «indexing» for a game that answered, and with the polling now stopping it would stay so.
+ * mid-way, made the KB read «indexing» for a game that answered, and with the polling now stopping it would stay so.
  * A server before #5280, or a code this client does not know, falls back to `status`.
  */
-function fromAnswersReadiness(data: KnowledgeBaseStatus): ChatKbStatus | null {
+function fromAnswersReadiness(data: KnowledgeBaseStatus): KbReadiness | null {
   const { readinessErrorCode: code, indexedDocumentCount: indexed } = data;
   if (code === undefined || indexed === undefined) return null;
   if (code === 'DOCUMENT_PROCESSING') return 'indexing';
   if (code === 'DOCUMENTS_FAILED') return 'failed';
   if (code !== null) return null;
   return indexed > 0 ? 'ready' : 'no-index';
-}
-
-const LABELS: Record<ChatKbStatus, string> = {
-  ready: 'KB pronta',
-  'no-index': 'KB senza indice',
-  failed: 'KB in errore',
-  indexing: 'KB in indicizzazione',
-  unknown: 'Stato della KB sconosciuto',
-  loading: 'Stato della KB in caricamento',
-};
-
-/** The words for a KB state, the same in the context label and on the dot of the game in the list. */
-export function kbStatusLabel(status: ChatKbStatus): string {
-  return LABELS[status];
 }

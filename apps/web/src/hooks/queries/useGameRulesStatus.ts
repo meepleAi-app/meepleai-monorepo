@@ -2,8 +2,8 @@
  * useGameRulesStatus — lo stato delle regole di un gioco per la pagina del gioco (#5315, tappa 2 di #5297).
  *
  * Legge `GET /api/v1/knowledge-base/{id}/status` (vale anche per l'id di un gioco privato, #4349) e lo interpreta con
- * la stessa regola del pannello della chat, `kbPanelStatus` (#5280): contano `indexedDocumentCount` e
- * `readinessErrorCode`, cioè ciò che le risposte leggono per questo utente (ADR-101), non lo stato dell'ultimo PDF.
+ * la regola di `kbReadiness` (#5280): contano `indexedDocumentCount` e `readinessErrorCode`, cioè ciò che le risposte
+ * leggono per questo utente (ADR-101), non lo stato dell'ultimo PDF.
  * Non `SharedGameDetail.hasKnowledgeBase` (#5288) né `useEmbeddingStatus.isReady`.
  *
  * Una query nuova invece di `useEmbeddingStatus`: la pagina ha più lettori dello stesso stato (la fascia, «Chiedi alle
@@ -19,12 +19,11 @@ import { useCallback } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
-import { kbPanelStatus } from '@/components/chat/panel/kbPanelStatus';
 import { api } from '@/lib/api';
 import { isNotFoundError } from '@/lib/api/core/errors';
 import type { KnowledgeBaseStatus } from '@/lib/api/schemas/knowledge-base.schemas';
 import type { GameRulesStatus } from '@/lib/games/game-rules-status';
-import type { ChatKbStatus } from '@/lib/stores/chat-panel-store';
+import { kbReadiness, type KbReadiness } from '@/lib/games/kb-readiness';
 
 /** Ogni quanto si rilegge lo stato mentre un PDF è in lavorazione. */
 export const GAME_RULES_POLL_MS = 5_000;
@@ -49,18 +48,18 @@ export interface UseGameRulesStatusResult {
 }
 
 /**
- * Dallo stato del pannello della chat ai quattro stati della pagina. `failed` diventa `missing`: per chi guarda la
- * pagina l'azione utile è la stessa, ricaricare il PDF. `unknown` e `loading` non sono stati delle regole.
+ * Da `kbReadiness` ai quattro stati della pagina. `failed` diventa `missing`: per chi guarda la pagina l'azione utile è
+ * la stessa, ricaricare il PDF. `unknown` e `loading` non sono stati delle regole.
  */
-const FROM_PANEL: Partial<Record<ChatKbStatus, GameRulesStatus>> = {
+const FROM_READINESS: Partial<Record<KbReadiness, GameRulesStatus>> = {
   ready: 'ready',
   indexing: 'processing',
   'no-index': 'missing',
   failed: 'missing',
 };
 
-function panelStatusOf(data: KnowledgeBaseStatus): ChatKbStatus {
-  return kbPanelStatus({ data, error: null, isNotFound: false });
+function readinessOf(data: KnowledgeBaseStatus): KbReadiness {
+  return kbReadiness({ data, error: null, isNotFound: false });
 }
 
 /**
@@ -84,7 +83,7 @@ export function useGameRulesStatus(gameId: string | null | undefined): UseGameRu
     refetchInterval: current => {
       const { data, error } = current.state;
       if (!data || isNotFoundError(error)) return false;
-      return panelStatusOf(data) === 'indexing' ? GAME_RULES_POLL_MS : false;
+      return readinessOf(data) === 'indexing' ? GAME_RULES_POLL_MS : false;
     },
   });
 
@@ -99,7 +98,7 @@ export function useGameRulesStatus(gameId: string | null | undefined): UseGameRu
     return { status: 'locked', isLoading: false, isError: false, refetch };
   }
 
-  const status = query.data ? FROM_PANEL[panelStatusOf(query.data)] : undefined;
+  const status = query.data ? FROM_READINESS[readinessOf(query.data)] : undefined;
   return {
     status,
     isLoading: query.isLoading,

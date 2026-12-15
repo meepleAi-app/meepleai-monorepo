@@ -9,8 +9,8 @@
  *   dichiarazione di possesso. È il 404 della lettura, e solo il rifiuto dell'accesso lo dà: un guasto del server è un
  *   500, che non è nessuno dei quattro stati (`useGameRulesStatus`).
  *
- * Lo legge `useGameRulesStatus`, dalla risposta di `GET /api/v1/knowledge-base/{id}/status` come la interpreta il
- * pannello della chat (`kbPanelStatus`, #5280).
+ * Lo legge `useGameRulesStatus`, dalla risposta di `GET /api/v1/knowledge-base/{id}/status` come la interpreta
+ * `kbReadiness` (#5280).
  */
 export const GAME_RULES_STATUSES = ['ready', 'processing', 'missing', 'locked'] as const;
 

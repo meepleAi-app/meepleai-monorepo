@@ -13,10 +13,6 @@ vi.mock('@/components/layout/AppNav/MobileBottomBar', () => ({
   MobileBottomBar: () => <div data-testid="mobile-bottom-bar" />,
 }));
 
-vi.mock('@/components/chat/panel/ChatSlideOverPanel', () => ({
-  ChatSlideOverPanel: () => null,
-}));
-
 vi.mock('@/components/layout/SideDrawer/SideDrawer', () => ({
   SideDrawer: () => null,
 }));

@@ -372,14 +372,17 @@ public partial class StreamQaQueryHandlerTests
 
     /// <summary>
     /// La lettura dei riferimenti fallisce dopo l'ultimo token del seguito: la continuazione si salva lo stesso, con
-    /// il testo intero e nessun riferimento nuovo, e il Complete porta il messaggio del gettone.
+    /// il testo intero e nessun riferimento nuovo, e il Complete porta il messaggio del gettone. L'errore nel log
+    /// nomina il thread dove si salva, quello del gettone, non il <c>chatId</c> del client.
     /// </summary>
     [Fact]
     public async Task Handle_AContinuation_WhenTheReferencesCannotBeRead_RecordsTheWholeAnswerWithoutNewReferences()
     {
         var gameId = Guid.NewGuid();
         var threadId = Guid.NewGuid();
+        var clientChatId = AnEmptyThreadOfTheAsker(gameId);
         var query = new StreamQaQuery(gameId.ToString(), string.Empty, TestUserId, "User",
+            ThreadId: clientChatId,
             ResponseStyle: "continuation",
             Continuation: new AnswerContinuation(TruncatedQuestion, "First you", threadId, AnswerId));
         SetupHappyPathMocks(query.GameId, TruncatedQuestion);
@@ -402,7 +405,8 @@ public partial class StreamQaQueryHandlerTests
         var complete = CompleteOf(events);
         complete.AnswerMessageId.Should().Be(AnswerId, "the client keeps rating the same message");
         complete.References.Should().NotBeNull().And.BeEmpty();
-        TheOutageWasLoggedOnce(outage, query.GameId);
+        TheOutageWasLoggedOnce(outage, query.GameId, threadId.ToString());
+        TheOutageNeverNamed(clientChatId.ToString());
     }
 
     [Fact]

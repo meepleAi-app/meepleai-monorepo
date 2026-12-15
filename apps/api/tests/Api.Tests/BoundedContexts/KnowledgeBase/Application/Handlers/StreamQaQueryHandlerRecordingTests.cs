@@ -413,6 +413,17 @@ public partial class StreamQaQueryHandlerTests
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Once);
 
+    /// <summary>Nessun errore nel log nomina <paramref name="name"/>.</summary>
+    private void TheOutageNeverNamed(string name) =>
+        _loggerMock.Verify(
+            l => l.Log(
+                LogLevel.Error,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((state, _) => state.ToString()!.Contains(name, StringComparison.Ordinal)),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never);
+
     /// <summary>Un thread di chi chiede sul gioco, senza messaggi: lo legge la pipeline per la cronologia.</summary>
     private Guid AnEmptyThreadOfTheAsker(Guid gameId)
     {

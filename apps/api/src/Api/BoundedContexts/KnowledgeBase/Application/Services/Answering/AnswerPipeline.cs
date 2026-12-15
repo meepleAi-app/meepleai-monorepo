@@ -580,10 +580,13 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 #pragma warning disable CA1031 // Do not catch general exception types
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
+                // The thread where the answer is saved: for «Continua» the token's, not the chatId of the request
+                // (RecordInThreadAsync).
+                var savedIn = query.Continuation is { } continuation ? continuation.ThreadId : query.ThreadId;
                 _logger.LogError(
                     ex,
                     "The manual references of the answer to user {UserId} in game {GameId}, thread {ThreadId}, could not be read ({PdfCount} PDFs named): the answer goes out without them",
-                    query.UserId, query.GameId, query.ThreadId, candidates.Count);
+                    query.UserId, query.GameId, savedIn, candidates.Count);
                 return [];
             }
 #pragma warning restore CA1031

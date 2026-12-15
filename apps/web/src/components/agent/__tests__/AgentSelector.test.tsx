@@ -57,10 +57,10 @@ describe('AgentSelector', () => {
     });
     expect(screen.getByText('Spiega la regola passo passo, con un esempio')).toBeInTheDocument();
     // #5001: it says what SeccaInstruction asks for — one sentence with its citation, and on a refusal only the
-    // refusal — not «one line and the citation».
+    // refusal — not «one line and the citation». #5367 (D16): the citation is shown as the page of the manual.
     expect(
       screen.getByText(
-        'Una sola frase, con la sua citazione. Se il manuale non risponde, lo dice e basta'
+        'Una sola frase, con la pagina del manuale. Se il manuale non risponde, lo dice e basta'
       )
     ).toBeInTheDocument();
   });

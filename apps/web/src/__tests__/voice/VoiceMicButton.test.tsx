@@ -94,9 +94,12 @@ describe('VoiceMicButton', () => {
       }
     });
 
-    it('da spento dice «Dettatura non disponibile»', () => {
+    // Il nome del mockup approvato (page-game-chat.html, il microfono spento in state-04 e state-07): lo stato spento lo
+    // dice `disabled`, non il nome.
+    it('da spento dice ancora «Detta la domanda»', () => {
       renderButton({ state: 'idle', disabled: true });
-      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Dettatura non disponibile');
+      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Detta la domanda');
+      expect(screen.getByRole('button')).toBeDisabled();
     });
   });
 
@@ -121,10 +124,11 @@ describe('VoiceMicButton', () => {
       expect(button.className).not.toMatch(/red-/);
     });
 
-    it('in errore il testo è text-destructive, non un rosso fisso', () => {
+    // #5133: il rosso del testo è il token del testo, leggibile anche nel tema scuro; quello del fondo no.
+    it('in errore il testo è text-destructive-text, non un rosso fisso', () => {
       renderButton({ state: 'error' });
       const button = screen.getByRole('button');
-      expect(button).toHaveClass('text-destructive');
+      expect(button).toHaveClass('text-destructive-text');
       expect(button.className).not.toMatch(/red-/);
     });
   });

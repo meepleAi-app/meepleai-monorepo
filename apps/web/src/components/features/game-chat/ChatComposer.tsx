@@ -100,8 +100,11 @@ export function ChatComposer({
 
   const ready = state === 'ready';
   const listening = voiceState === 'listening';
+  // Dal permesso alla trascrizione la dettatura non ha finito di scrivere nel campo: una domanda partita adesso
+  // perderebbe le ultime parole.
+  const dictating = voiceState !== 'idle' && voiceState !== 'error';
   const question = value.trim();
-  const canSend = ready && !listening && question !== '';
+  const canSend = ready && !dictating && question !== '';
 
   // Se la conversazione smette di essere pronta mentre si detta, il microfono si spegne con lei: da spento non si
   // potrebbe più fermare a mano.

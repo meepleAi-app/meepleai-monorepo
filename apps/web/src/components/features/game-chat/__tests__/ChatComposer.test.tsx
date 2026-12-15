@@ -209,7 +209,7 @@ describe('ChatComposer — quota e guasto', () => {
     expect(field()).toBeDisabled();
     expect(field()).toHaveAttribute('placeholder', 'Puoi chiedere di nuovo dalle 01:00');
     expect(sendButton()).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Dettatura non disponibile' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Detta la domanda' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Stile: Auto' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Ferma la risposta' })).not.toBeInTheDocument();
   });
@@ -226,7 +226,7 @@ describe('ChatComposer — quota e guasto', () => {
     expect(field()).toBeDisabled();
     expect(field()).toHaveAttribute('placeholder', 'Chiedi una regola…');
     expect(sendButton()).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Dettatura non disponibile' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Detta la domanda' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Stile: Auto' })).toBeDisabled();
   });
 });
@@ -349,6 +349,21 @@ describe('ChatComposer — la dettatura', () => {
     expect(voice.stopListening).toHaveBeenCalledTimes(1);
     expect(voice.startListening).not.toHaveBeenCalled();
   });
+
+  // Dopo «Ferma la dettatura» il microfono trascrive ancora: una domanda partita adesso perderebbe le ultime parole, e
+  // la trascrizione arriverebbe dopo, in un campo già svuotato.
+  it.each<VoiceRecognitionState>(['requesting', 'processing'])(
+    'mentre la dettatura è in %s l’invio è spento, e Invio non manda',
+    state => {
+      voice.state = state;
+      const props = makeProps({ value: 'Quante carte?' });
+      render(<ChatComposer {...props} />);
+
+      expect(sendButton()).toBeDisabled();
+      fireEvent.keyDown(field(), { key: 'Enter' });
+      expect(props.onSend).not.toHaveBeenCalled();
+    }
+  );
 
   it('durante la dettatura il testo già scritto resta in vista, con ciò che si sente', () => {
     voice.state = 'listening';

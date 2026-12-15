@@ -31,14 +31,15 @@ const SIZE_MAP = {
   lg: { button: 'h-20 w-20', icon: 'h-8 w-8' },
 } as const;
 
-// #5367 (D14): la dettatura della chat parla italiano; il nome dice cosa succede toccando.
+// #5367 (D14): la dettatura della chat parla italiano; il nome dice cosa succede toccando. Da spento il nome resta
+// quello del mockup approvato (page-game-chat.html, state-04 e state-07): che non si possa toccare lo dice `disabled`.
 const ARIA_LABELS: Record<VoiceRecognitionState | 'disabled', string> = {
   idle: 'Detta la domanda',
   requesting: 'Chiedo il microfono…',
   listening: 'Ferma la dettatura',
   processing: 'Sto trascrivendo…',
   error: 'Dettatura non riuscita: tocca per riprovare',
-  disabled: 'Dettatura non disponibile',
+  disabled: 'Detta la domanda',
 };
 
 // ---------------------------------------------------------------------------
@@ -92,7 +93,8 @@ export function VoiceMicButton({
         effectiveState === 'requesting' && 'text-amber-500 animate-pulse',
         effectiveState === 'listening' && 'bg-foreground text-background shadow-md',
         effectiveState === 'processing' && 'text-amber-500',
-        effectiveState === 'error' && 'text-destructive animate-shake',
+        // #5133: il rosso del testo, leggibile anche nel tema scuro.
+        effectiveState === 'error' && 'text-destructive-text animate-shake',
         effectiveState === 'disabled' && 'text-muted-foreground/50 cursor-not-allowed',
         className
       )}

@@ -10,7 +10,7 @@ namespace Api.BoundedContexts.Authentication.Application.Commands.UserProfile;
 /// #5385: once the repository wrote the list, nothing bounded what reached the column. Now each interest is one of
 /// <see cref="AllowedInterests"/>, at most once, ignoring case as the allowed check does: the onboarding sends the ids in
 /// lowercase, so "Strategy" and "strategy" are the same interest. Without duplicates a valid list cannot be longer than
-/// the allowed one; the cap is what keeps a longer list from being checked item by item.
+/// the allowed one (<see cref="MaxInterests"/>); a longer list gets the cap's error alone, and its items are not checked.
 /// </remarks>
 internal sealed class SaveUserInterestsCommandValidator : AbstractValidator<SaveUserInterestsCommand>
 {
@@ -19,6 +19,9 @@ internal sealed class SaveUserInterestsCommandValidator : AbstractValidator<Save
         "Strategy", "Party", "Cooperative", "Family", "Thematic",
         "Abstract", "Card", "Dice", "Miniatures"
     };
+
+    /// <summary>The longest valid list: each allowed interest once. The cap and the per-item rule both read it.</summary>
+    internal static readonly int MaxInterests = AllowedInterests.Length;
 
     public SaveUserInterestsCommandValidator()
     {
@@ -31,24 +34,20 @@ internal sealed class SaveUserInterestsCommandValidator : AbstractValidator<Save
             .WithMessage("Interests list is required");
 
         RuleFor(x => x.Interests)
-            .Must(interests => interests.Count <= AllowedInterests.Length)
-            .WithMessage($"At most {AllowedInterests.Length} interests")
+            .Must(interests => interests.Count <= MaxInterests)
+            .WithMessage($"At most {MaxInterests} interests")
             .Must(HasNoDuplicate)
             .WithMessage("Each interest can be chosen once")
             .When(x => x.Interests is not null);
 
-        // Each item only under the cap: a longer list gets the one error above, not one per item, so a request of
-        // thousands of strings does not answer with thousands of errors.
+        // Each item only under the cap: a longer list is refused as a whole, with the cap's error alone, and its items
+        // are not walked.
         RuleForEach(x => x.Interests)
             .Must(interest => AllowedInterests.Contains(interest, StringComparer.OrdinalIgnoreCase))
             .WithMessage(interest => $"Interest '{{PropertyValue}}' is not valid. Allowed: {string.Join(", ", AllowedInterests)}")
-            .When(x => x.Interests is not null && x.Interests.Count <= AllowedInterests.Length);
+            .When(x => x.Interests is not null && x.Interests.Count <= MaxInterests);
     }
 
-    // A null item is the allowed-values rule's to refuse; the case-insensitive comparer would throw on it here.
-    private static bool HasNoDuplicate(List<string> interests)
-    {
-        var named = interests.OfType<string>().ToList();
-        return named.Distinct(StringComparer.OrdinalIgnoreCase).Count() == named.Count;
-    }
+    private static bool HasNoDuplicate(List<string> interests) =>
+        interests.Distinct(StringComparer.OrdinalIgnoreCase).Count() == interests.Count;
 }

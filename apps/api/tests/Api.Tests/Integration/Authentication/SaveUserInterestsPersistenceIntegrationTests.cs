@@ -108,6 +108,22 @@ public sealed class SaveUserInterestsPersistenceIntegrationTests : IAsyncLifetim
         (await ReadColumnAsync()).Should().Equal("party");
     }
 
+    [Fact]
+    public async Task AUserAddedWithInterests_KeepsThem()
+    {
+        // No handler does it today, but AddAsync writes every field of the user: the interests too.
+        var id = Guid.NewGuid();
+        var user = new User(id, new Email($"{id:N}@example.com"), "Luca", PasswordHash.Create("UniqueT3stPwd!"), Role.User);
+        user.UpdateInterests(["family", "party"]);
+        await RunInScopeAsync(async services =>
+        {
+            await services.GetRequiredService<IUserRepository>().AddAsync(user, Ct);
+            await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
+        });
+
+        (await ReadColumnAsync(id)).Should().Equal("family", "party");
+    }
+
     private Task SaveInterestsAsync(params string[] interests) =>
         RunInScopeAsync(services => new SaveUserInterestsCommandHandler(
                 services.GetRequiredService<IUserRepository>(),
@@ -115,12 +131,14 @@ public sealed class SaveUserInterestsPersistenceIntegrationTests : IAsyncLifetim
                 NullLogger<SaveUserInterestsCommandHandler>.Instance)
             .Handle(new SaveUserInterestsCommand(_userId, [.. interests]), Ct));
 
-    private async Task<List<string>?> ReadColumnAsync()
+    private Task<List<string>?> ReadColumnAsync() => ReadColumnAsync(_userId);
+
+    private async Task<List<string>?> ReadColumnAsync(Guid userId)
     {
         List<string>? interests = null;
         await RunInScopeAsync(async services =>
             interests = await services.GetRequiredService<MeepleAiDbContext>().Users.AsNoTracking()
-                .Where(u => u.Id == _userId).Select(u => u.Interests).SingleAsync(Ct));
+                .Where(u => u.Id == userId).Select(u => u.Interests).SingleAsync(Ct));
         return interests;
     }
 

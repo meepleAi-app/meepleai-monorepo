@@ -44,15 +44,28 @@ public sealed class SaveUserInterestsCommandValidatorTests
     }
 
     [Fact]
-    public void MoreInterestsThanThereAre_GetOneError_NotOnePerItem()
+    public void MoreInterestsThanThereAre_GetTheCapError_Alone()
     {
         var thousands = Enumerable.Range(0, 5000).Select(i => $"unknown-{i}").ToList();
 
         var result = _validator.TestValidate(Save(thousands));
 
-        result.ShouldHaveValidationErrorFor(x => x.Interests)
-            .WithErrorMessage($"At most {SaveUserInterestsCommandValidator.AllowedInterests.Length} interests");
-        result.Errors.Should().HaveCountLessThan(5, "a long list is refused as a whole, not item by item");
+        result.Errors.Should().ContainSingle("a long list is refused as a whole, its items are not walked")
+            .Which.ErrorMessage.Should().Be($"At most {SaveUserInterestsCommandValidator.MaxInterests} interests");
+    }
+
+    [Fact]
+    public void OneMoreThanTheCap_IsRefusedAsAWhole_AndTheCapIsTheItemsCheck()
+    {
+        // At the boundary: every allowed interest plus one more. The cap and the per-item rule read the same bound, so
+        // the list gets the cap's error alone, and a list of the cap's length gets its items checked.
+        var full = SaveUserInterestsCommandValidator.AllowedInterests.ToList();
+        var oneMore = full.Append("speedrun").ToList();
+        var fullWithAnUnknown = full.Skip(1).Append("speedrun").ToList();
+
+        _validator.TestValidate(Save(oneMore)).Errors.Should().ContainSingle()
+            .Which.PropertyName.Should().Be(nameof(SaveUserInterestsCommand.Interests));
+        _validator.TestValidate(Save(fullWithAnUnknown)).ShouldHaveValidationErrorFor($"Interests[{full.Count - 1}]");
     }
 
     [Fact]
@@ -65,7 +78,7 @@ public sealed class SaveUserInterestsCommandValidatorTests
     [Fact]
     public void ANullItem_IsRefused_NotAnException()
     {
-        _validator.Invoking(v => v.TestValidate(Save(["strategy", null!])))
+        _validator.Invoking(v => v.TestValidate(Save(["strategy", null!, null!])))
             .Should().NotThrow()
             .Which.ShouldHaveValidationErrorFor("Interests[1]");
     }

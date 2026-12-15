@@ -106,4 +106,32 @@ public class UserOnboardingTests
         user.OnboardingWizardSeenAt.Should().NotBeNull();
         user.OnboardingDismissedAt.Should().NotBeNull();
     }
+
+    [Fact]
+    [Trait("Issue", "5385")]
+    public void UpdateInterests_KeepsACopy_NotTheCallersList()
+    {
+        // The command's list belongs to the request: a later change to it must not reach the aggregate.
+        var user = CreateTestUser();
+        var chosen = new List<string> { "strategy" };
+
+        user.UpdateInterests(chosen);
+        chosen.Add("dice");
+
+        user.Interests.Should().Equal("strategy");
+    }
+
+    [Fact]
+    [Trait("Issue", "5385")]
+    public void RestoreInterests_KeepsACopy_NotTheStoredList()
+    {
+        // The stored list is the tracked entity's: the aggregate must not share it.
+        var user = CreateTestUser();
+        var stored = new List<string> { "strategy" };
+
+        user.RestoreInterests(stored);
+        stored.Add("dice");
+
+        user.Interests.Should().Equal("strategy");
+    }
 }

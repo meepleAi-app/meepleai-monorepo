@@ -220,7 +220,7 @@ Rilievi delle stesure che contraddicono una decisione, o che la rendono possibil
   - Un id che non è un PDF cade, ed è il caso della ricaduta vettoriale.
   - Nessun controllo «PDF del gioco»: farebbe cadere i PDF legacy che la ricaduta sui privati raggiunge (`PdfDocumentRepository.cs:69-90`).
 - A-5. **Dalla cache non c'è InlineCitation** (`AnswerPipeline.cs:220-275`): i riferimenti vengono dai passaggi, al più tre.
-- A-6. **Formato:** la chiave `References` di ogni messaggio in `MessagesJson`. Quando è vuota la chiave manca: il repository scrive con `WhenWritingNull` (`ChatThreadRepository.cs:25-29`). La colonna è testo (`ChatThreadEntity.cs:28-29`).
+- A-6. **Formato:** la chiave `References` di ogni messaggio in `MessagesJson`. Quando è vuota la chiave manca, e lo chiede il campo: `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` su `PersistenceChatMessageDto.References`. `MapToPersistence` serializza con le opzioni predefinite, che scrivono anche i null; `s_jsonOptions` (`ChatThreadRepository.cs:25-29`, con `WhenWritingNull`) vale solo in lettura. Senza quell'attributo ogni messaggio senza riferimenti scriverebbe `"References": null`: lo fissa `TheKeyOfTheReferences_IsWrittenOnlyForTheAnswerThatHasThem`. La colonna è testo (`ChatThreadEntity.cs:28-29`).
   - La lettura non lancia mai per un riferimento.
   - L'export GDPR non cambia.
   - La vista del link condiviso costruisce il DTO a mano (`GetSharedThreadQueryHandler.cs:77`), e le opzioni HTTP non hanno `WhenWritingNull` (`Program.cs:485-507`). Guadagna quindi `"references": null`, come le altre facoltative che già manda null (`agentType`, `language`). Il suo schema web è un altro, non `strict` (`share-links.schemas.ts`), e la chiave la scarta.
@@ -1103,11 +1103,15 @@ export function conversationTitle(c: { readonly title: string | null; readonly f
 // useConversationMutations.ts
 export function titleToSave(input: string, firstQuestion: string | null): string; // '' solo se input e prima domanda sono vuoti
 export function useRenameConversation(): UseMutationResult<ChatThreadDto, Error, { threadId: string; title: string; firstQuestion: string | null }>;
+  // nel dettaglio in cache, se c'è, fonde solo il titolo: stile e messaggi restano quelli della cache
 export function useDeleteConversation(): UseMutationResult<void, Error, { threadId: string }>;
 export interface ConversationRenameDialogProps { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly threadId: string;
-  readonly currentTitle: string; readonly firstQuestion: string | null; readonly tint?: GameTint | null; readonly onRenamed?: (title: string) => void }
+  readonly currentTitle: string; readonly firstQuestion: string | null; readonly tint?: GameTint | null; readonly onRenamed?: (title: string) => void;
+  readonly returnFocus?: () => HTMLElement | null }
 export interface ConversationDeleteDialogProps { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly threadId: string;
-  readonly title: string; readonly gameName: string; readonly onDeleted?: () => void }
+  readonly title: string; readonly gameName: string; readonly onDeleted?: () => void; readonly returnFocus?: () => HTMLElement | null }
+// returnFocus: dove torna il fuoco alla chiusura, chiesto in quel momento (ConversationDialogShell). Le finestre si aprono
+// da una voce di menu, senza Dialog.Trigger, e Radix da solo lascerebbe il fuoco sul body
 ```
 
 - [ ] **Test che falliscono.** `QueryClient` di `makeQueryClient`.
@@ -1257,7 +1261,7 @@ export function isAccessChangedCode(code: string | null | undefined): boolean;
 ```ts
 it.each(CINQUE_CODICI)('%s ha la sua frase', (code, phrase) => expect(qaStreamKnownErrorMessage(code)).toBe(phrase));
 it('INTERNAL_ERROR non ha una frase: la chat usa quella generica')   // toBeUndefined()
-it('NO_RESULTS col nome del gioco: la prima frase, poi il suggerimento') // noResultsLead('Porto Ventoso') === 'Non l’ho trovato nel manuale di Porto Ventoso.';
+it('NO_RESULTS col nome del gioco: la prima frase, poi il suggerimento') // noResultsLead('Porto Ventoso') === "Non l'ho trovato nel manuale di Porto Ventoso.";
                                                                      // qaStreamKnownErrorMessage('NO_RESULTS') === `Non l'ho trovato nel manuale. ${NO_RESULTS_HINT}`
 it('i codici che cambiano l’accesso')                                 // DOCUMENT_PROCESSING true; NO_RESULTS false; null false
 ```
@@ -1461,19 +1465,26 @@ it('dopo NO_RESULTS, «Prova a chiedere»: le prime due domande d’avvio (mocku
 - Produces:
 ```ts
 export interface UseGameChatThreadResult {
-  readonly thread: ChatThreadDto | null;  // null: conversazione nuova
-  readonly isLoading: boolean;
+  readonly thread: ChatThreadDto | null;  // null: conversazione nuova, o il thread non c'è ancora
+  readonly isLoading: boolean;            // isPending di React Query: vero anche con la lettura in pausa senza rete
   readonly isError: boolean;              // lettura fallita, non un 404 né un 403
   readonly missing: boolean;              // ?thread= di un altro gioco, che non c'è più (404) o di un altro utente (403)
   readonly retry: () => void;
+  readonly isSettled: boolean;            // la lettura partita all'apertura è finita (risposta o errore); vero per una nuova
 }
 export function latestThreadWithMessages(threads: readonly ChatThreadDto[]): ChatThreadDto | null;
 export function useGameChatThread(gameId: string, selection: ThreadSelection): UseGameChatThreadResult;
+// usate anche dal rimando di /chat/[threadId] (D5), sulla stessa chiave chatThreadKeys.detail:
+export function isMissingThreadError(error: unknown): boolean;                       // un 404 o un 403
+export function readChatThread(threadId: string): Promise<ChatThreadDto>;            // null del client (401) → errore
+export function retryChatThreadRead(failureCount: number, error: unknown): boolean;  // un solo nuovo tentativo, mai su 404/403
 export function useSwitchChatThreadStyle(): UseMutationResult<ChatThreadDto, Error, { threadId: string; gameId: string; intent: AnswerIntent }>;
 // thread-view.ts
 export function visibleMessages(thread: ChatThreadDto | null): ChatThreadMessageDto[];  // senza isDeleted
 export function threadHeaderTitle(thread: ChatThreadDto | null, pendingQuestion: string | null): string;
   // K11: conversationTitle({ title: thread?.title ?? null, firstQuestion: prima domanda visibile ?? pendingQuestion })
+export function questionBefore(thread: ChatThreadDto | null, messageId: string | null): string | null;
+  // la domanda che precede una risposta del thread: «Riprova» dopo un «Continua» che non finisce la rifà
 export function lastAssistantMessage(thread: ChatThreadDto | null): ChatThreadMessageDto | null;
 export function referenceNames(documents: readonly PdfDocumentDto[] | undefined): ReadonlyMap<string, string>; // id → fileName
 ```
@@ -1517,6 +1528,7 @@ export interface UseGameChatStreamOptions {
   readonly onThreadCreated: (thread: ChatThreadDto) => void;
   readonly reloadThread: (threadId: string) => Promise<ChatThreadDto | null>;
   readonly onAccessChanged: () => void;
+  readonly onQuestionReturned: (question: string) => void;  // INVALID_QUERY: la domanda torna nel campo, come con «Ferma»
 }
 export interface ContinuableAnswer { readonly messageId: string; readonly token: string }
 export interface UseGameChatStreamResult {
@@ -1630,7 +1642,8 @@ it('cambiare initialPage va alla pagina senza riscaricare il PDF') // PdfInlineV
 - Consumes: C13; `useMediaQuery` (`hooks/useMediaQuery.ts:22`); Radix `Dialog` (`WhoPlaysSheet.tsx:167-190`).
 - Produces:
 ```ts
-export interface ManualPageTarget { readonly pdfId: string; readonly page: number | null; readonly name: string }
+export interface ManualPageTarget { readonly pdfId: string; readonly page: number | null; readonly name: string;
+  readonly tap?: number }  // nuovo a ogni tocco: lo stesso riferimento, toccato di nuovo a pagina aperta, riporta alla sua pagina
 export const MANUAL_ZOOM_STEPS: readonly number[];  // [1, 1.5, 2, 3]
 export function fitPageScale(container: { width: number; height: number }, page: { width: number; height: number }): number;
 export interface ManualPageViewerProps { readonly target: ManualPageTarget; readonly gameTitle: string | null; readonly headingId: string; readonly onClose: () => void }
@@ -1673,9 +1686,9 @@ it('senza un riferimento non rende niente')
 
 **Files:**
 - Modify: `apps/web/src/components/chat-unified/VoiceMicButton.tsx`:
-  - le etichette diventano «Detta la domanda», «Chiedo il microfono…», «Ferma la dettatura», «Sto trascrivendo…», «Dettatura non riuscita: tocca per riprovare» e «Dettatura non disponibile»;
+  - le etichette diventano «Detta la domanda», «Chiedo il microfono…», «Ferma la dettatura», «Sto trascrivendo…» e «Dettatura non riuscita: tocca per riprovare»; spento, il microfono resta «Detta la domanda», come nel mockup (`page-game-chat.html:763`, `:1193`, `:1223`): quando il browser non detta il microfono non c'è, quindi «non disponibile» non ha uno stato suo;
   - `size: 'touch'` (`h-11 w-11`);
-  - ascolto `bg-foreground text-background`, errore `text-destructive`.
+  - ascolto `bg-foreground text-background`, errore `text-destructive-text` (mai `text-destructive` nudo: lo vieta `src/__tests__/styles/destructive-text-5133.test.ts`).
 - Create: `GC/ChatComposer.tsx`, `GC/AnswerStylePicker.tsx`
 - Test: `apps/web/src/__tests__/voice/VoiceMicButton.test.tsx`, `GC/__tests__/ChatComposer.test.tsx`, `GC/__tests__/AnswerStylePicker.test.tsx`
 
@@ -1740,13 +1753,22 @@ it('size touch è un bersaglio da 44 px')                        // h-11 w-11
 export function manualReferenceLabel(name: string | null, page: number | null): string; // K8: nome accessibile = testo visibile
 export interface ManualReferenceButtonProps { readonly reference: ManualReference; readonly name: string | null; readonly pressed: boolean;
   readonly onOpen: (target: ManualPageTarget, opener: HTMLButtonElement) => void }
-export interface AnswerRatingProps { readonly gameId: string; readonly threadId: string; readonly messageId: string }
+export type RatingOutcome = 'helpful' | 'not_helpful';
+export interface SavedAnswer { readonly threadId: string; readonly messageId: string }
+// lo stato delle valutazioni sta in chi monta l'elenco, per id del messaggio: la bolla si rimonta (thread riletto,
+// «Continua»), la valutazione no
+export interface AnswerRatings {
+  readonly ratedOf: (messageId: string) => RatingOutcome | null;      // la voce confermata dal server, in questa sessione
+  readonly rate: (answer: SavedAnswer, outcome: RatingOutcome) => void; // niente se un invio è in volo o la voce è già premuta
+}
+export function useAnswerRatings(gameId: string): AnswerRatings;
+export interface AnswerRatingProps { readonly rated: RatingOutcome | null; readonly onRate: (outcome: RatingOutcome) => void }
 export interface AnswerBubbleProps {
   readonly content: string; readonly references: readonly ManualReference[];
-  readonly saved: { readonly threadId: string; readonly messageId: string } | null;  // null: niente valutazione
+  readonly rating: AnswerRatingProps | null;  // null: niente valutazione
   readonly referenceNames: ReadonlyMap<string, string>; readonly openReference: ManualReference | null;
   readonly onOpenReference: (target: ManualPageTarget, opener: HTMLButtonElement) => void;
-  readonly gameId: string; readonly writing: boolean;
+  readonly writing: boolean;
   readonly finished: boolean;   // salvata, o turno done: solo allora, senza riferimenti, è tratteggiata (C-7)
   readonly continuation: { readonly onContinue: () => void; readonly disabled: boolean } | null;  // pulsante «Continua la risposta»
   readonly notice: ReactNode | null;
@@ -1785,7 +1807,7 @@ it('un Complete senza answerMessageId: riferimenti sì, valutazione no')
 it('il seguito «Puoi anche chiedere» solo a stream chiuso, dopo l’ultima risposta')
 it('conversazione vuota: «Cosa vuoi sapere su Porto Ventoso?», «Rispondo leggendo il manuale, e ti dico in che pagina guardare.», «Prova a chiedere»; un tocco invia così com’è')
 it('gioco privato: «Rispondo leggendo il PDF che hai caricato, e ti dico dove guardare.»')
-it('NO_RESULTS: «Non l’ho trovato nel manuale di Porto Ventoso.», il suggerimento, «Prova a chiedere» con le prime due domande d’avvio')
+it("NO_RESULTS: «Non l'ho trovato nel manuale di Porto Ventoso.», il suggerimento, «Prova a chiedere» con le prime due domande d’avvio")
    // la prima frase è noResultsLead(game.title), in grassetto; poi NO_RESULTS_HINT (mockup :1258)
 it('quota: la domanda resta, sotto l’avviso della quota, senza link')
 it('interrotta: il testo arrivato, «Risposta incompleta», «Riprova» rifà la domanda')
@@ -1877,10 +1899,12 @@ it('i sottotitoli della testata')
 - Consumes:
   - C1 e C2 (finestre e mutazioni), C10–C18;
   - `useGameRulesStatus`, `pageRulesStatus`, `askRulesAction`, `GamePageModel`;
-  - `useDocumentsByGame({ gameId })` per i nomi (B-8a); `useDocumentTitle`; `libraryKeys.gameDetail`.
+  - `useDocumentsByGame({ gameId })` per i nomi (B-8a); `libraryKeys.gameDetail`.
+  - Il titolo della scheda non è di `GameChatPage`: è «Chiedi alle regole · {gioco} · MeepleAI» (`pages.library.gameDetail.documentTitle.chatFormat`), la forma delle altre pagine del gioco. Sul catalogo lo dà il layout di `library/[gameId]`; la rotta privata, che quel layout non ha, lo dà da sé con la stessa chiave (C20).
 - Produces:
 ```ts
-export interface GameChatProps { readonly game: GamePageModel; readonly initialSelection: ThreadSelection; readonly onAddressConsumed: () => void } // data-testid="game-chat"
+export interface GameChatProps { readonly game: GamePageModel; readonly initialSelection: ThreadSelection; readonly onAddressConsumed: () => void;
+  readonly onAccessChanged: () => void } // data-testid="game-chat"; onAccessChanged: un rifiuto cambia l'accesso, chi ospita rilegge le regole
 export interface GameChatPageProps { readonly model: GamePageModel; readonly selection: ThreadSelection; readonly onAddressConsumed: () => void }
 ```
 
@@ -1914,7 +1938,7 @@ it('un guasto sullo stato apre la chat')
 it('regole che diventano pronte mentre la pagina è aperta: compare la chat')
 it('un rifiuto che cambia l’accesso rilegge lo stato delle regole')   // refetch dopo un Error DOCUMENT_PROCESSING
 it('dichiarato il possesso: rilegge le regole e il dettaglio della libreria')
-it('il titolo del documento: «{titolo} · Chiedi alle regole»')
+it('GameChatPage non tocca il titolo del documento')              // lo danno il layout del catalogo e la rotta privata
 ```
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/components/features/game-chat/__tests__/{GameChat,GameChatPage}.test.tsx`. Atteso: FAIL.
 - [ ] **Implementazione.**
@@ -2086,7 +2110,7 @@ it('riga di un gioco privato: link alla rotta privata; senza copertina 🎲')
 it('menu della riga «Menu di «<titolo>»» con «Rinomina» e «Cancella»; «Cancella» apre la conferma di C2')
 it('vuota: «Nessuna conversazione, per ora», «Apri un gioco della tua libreria e tocca «Chiedi alle regole»: le domande che fai finiscono qui.», «Vai alla libreria» → /library')
 it('caricamento: righe scheletro con aria-busy; errore: «Non è stato possibile leggere le tue conversazioni.» e «Riprova»')
-it('totalCount oltre le righe: «Qui ci sono le più recenti: le altre restano nella chat di ciascun gioco.»')
+it('totalCount oltre le righe: «Qui ci sono le più recenti: le altre restano in «Le tue domande» di ciascun gioco.»')
 it('«Indietro» solo sotto lg: router.back() se c’è storia, altrimenti /library')
 ```
 - [ ] **Esecuzione che fallisce:** `pnpm exec vitest run src/lib/chat src/lib/api/schemas/__tests__/chat-conversations.schemas.test.ts src/hooks/queries/__tests__/useMyConversations.test.tsx src/components/features/conversations src/components/ui/data-display/meeple-card`. Atteso: rosso.
@@ -2192,7 +2216,7 @@ Ogni file trovato ha una decisione qui sotto. Un file che i comandi trovano e qu
 **Interfaces:**
 - Consumes:
   - C1 (`threadChatHref`), D3 (`ConversationsPage`);
-  - `api.chat.getThreadById`, che dà 404 se manca e 403 se è di un altro (`KnowledgeBaseEndpoints.cs:623-648`);
+  - `api.chat.getThreadById`, che dà 404 se manca e 403 se è di un altro (`KnowledgeBaseEndpoints.cs:623-648`), letto con `readChatThread`, `retryChatThreadRead` e `isMissingThreadError` esportati da `useGameChatThread` (C11): la stessa chiave della chat, che trova la conversazione già in cache;
   - `NotFoundError`, `ForbiddenError` (`lib/api/core/errors.ts:77,87`);
   - il rimando privato di C20.
 
@@ -2481,7 +2505,7 @@ export function minimalPdf(pageCount: number): Buffer; // D-15
 export function captureScreens(page: Page, testInfo: TestInfo, name: string): Promise<void>;
   // 390×844 e 1280×860 (page.setViewportSize), chiaro e scuro (localStorage.theme e data-theme, D-14), allegate con testInfo.attach
 ```
-  Il finto salva domanda e risposta coi riferimenti alla fine dello stream, come il server (D1). Gli scenari che non sono `answer` non salvano niente.
+  Il finto salva domanda e risposta coi riferimenti alla fine dello stream, come il server (D1). Gli scenari `quota`, `no-results` e `interrupted` non salvano niente. `continuation-invalid` salva la prima risposta, tagliata e col gettone, perché «Continua» c'è solo sotto una risposta salvata (C-11); è il «Continua» rifiutato a non salvare niente.
 
 - [ ] **Test**, progetto `mobile-chrome` (390×844):
 ```ts
@@ -2499,7 +2523,7 @@ test('regole da caricare: la chat dice perché e porta al caricamento') // «Per
 test('i link vecchi portano alla chat del gioco')  // /chat/new?game=G → /library/G/agent; /chat/<t> → /library/G/agent?thread=<t>
 // scenari dei rifiuti: ognuno chiama captureScreens, che danno le schermate della PR (D-16)
 test('la quota spegne il campo e dice quando riparte')              // stream 'quota': TIER_LIMIT_TITLE, «Puoi chiedere di nuovo dalle …», nessun link
-test('NO_RESULTS col nome del gioco e «Prova a chiedere»')           // stream 'no-results': «Non l’ho trovato nel manuale di Porto Ventoso.»
+test('NO_RESULTS col nome del gioco e «Prova a chiedere»')           // stream 'no-results': «Non l'ho trovato nel manuale di Porto Ventoso.»
 test('risposta interrotta con «Riprova»')                            // stream 'interrupted': «Risposta incompleta»; «Riprova» rifà la domanda
 test('«Continua» rifiutato')                                         // stream 'continuation-invalid': «La risposta resta tagliata», niente «Continua»
 test('la pagina del manuale che non si apre (403)')                  // manualPage 'forbidden': «Questa pagina non si può aprire», solo «Chiudi»

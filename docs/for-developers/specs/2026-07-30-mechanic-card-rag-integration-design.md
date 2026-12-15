@@ -52,7 +52,7 @@ Il Mechanic Extractor produce **esattamente** conoscenza verificata su quelle se
 | **D3** | **Seam A** — iniezione a livello di prompt-assembly, per-handler, **non** reranked, **sopra** gli early-exit (§6.1). | Seam B (terzo arm nella fusione RRF). | I claim sono **autorevoli**: non devono poter essere "reranked away". Precedenza controllata. Retrieval intatto → zero regressione sui giochi scoperti. |
 | **D4** | Selezione claim **per `MechanicSection`**, via mapping `GameBookRole` → `MechanicSection` (net-new, §8). | Iniettare l'intera card sempre. | Evita prompt-bloat; allinea alla precisione dell'intent. |
 | **D5** | **Trust-flag `certified` DEFERITO** oltre la v1. Quando servirà, il campo va aggiunto **producer-side** al contratto pubblicato (boolean derivato in `SharedGameCatalog` da `MechanicAnalysis.CertificationStatus`, o snapshottato in `MechanicCardContent` con bump `schema_version` 2→3) — **mai** letto da KB sull'aggregate. | Derivare `certified` a read-time da KB via `SourceAnalysisId → MechanicAnalysis`. | ⚠️ **Correzione review (BLOCKER)**: leggere `CertificationStatus` (che vive **solo** su `MechanicAnalysis`) da KB **violerebbe** la regola di confine del banner. `PublishedMechanicCardDto` espone solo `SourceAnalysisId`, nessun campo di certificazione. Il flag non è core a R1 → deferito. |
-| **D6** | **Citation bridge (char-offset) deferito all'epic #3403**. Le citazioni dei claim (`PdfId`+`PdfPage`+`Quote` verbatim) sono emesse **direttamente** da questo spec (§7.4); l'highlight di regione arriva quando #3403 chiude il surfacing dei `CharStart/CharEnd`. | Surfacing dei `CharStart/CharEnd` qui. | Evita collisione di scope con lo spec pari-data `2026-07-30-rag-citation-region-grounding-design.md` (§5 SP-A / §6.4). |
+| **D6** | **Citation bridge (char-offset) deferito all'epic #3403**. Le citazioni dei claim (`PdfId`+`PdfPage`+`Quote` verbatim) sono emesse **direttamente** da questo spec (§7.4); dal #5367 la `Quote` resta sul server e allo stream della chat la citazione arriva senza testo (§7.4); l'highlight di regione arriva quando #3403 chiude il surfacing dei `CharStart/CharEnd`. | Surfacing dei `CharStart/CharEnd` qui. | Evita collisione di scope con lo spec pari-data `2026-07-30-rag-citation-region-grounding-design.md` (§5 SP-A / §6.4). |
 | **D7** | **Fail-open verso il RAG grezzo**, **fail-closed sulla suppression** *entro la finestra di staleness cache dichiarata* (§10). | Errore quando manca la card. | "Nessun claim pertinente" è il caso **comune**. La garanzia di suppression è *bounded-staleness* (non assoluta) per via delle cache di risposta (§6.2, §10). |
 | **D8** | **Precedenza nel prompt**: `house rule` > `claim ufficiale approvato` > `RAG grezzo`. | Claim sopra le house rule. | Le house rule sono override espliciti del gruppo. |
 
@@ -150,7 +150,7 @@ Regole di rendering:
 - Ogni claim = `[Vk] {Claim} [Page {PdfPage}]` — la pagina in formato `[Page N]` così il system prompt ("Always cite the page number in brackets, e.g. [Page 3]") la ri-emette naturalmente.
 - Header di sezione `## {SectionName}` (nome enum).
 - **Nessun `certifiedSuffix`** in v1 (D5): l'header è sempre `[Verified Rules — human-approved]`.
-- **Vietato concatenare più `Quote` verbatim** in un estratto lungo (vincolo copyright §16): il rendering usa il **`Claim` riformulato**, non la `Quote`; la `Quote` verbatim viaggia solo nella citazione strutturata (§7.4), non nel testo del prompt.
+- **Vietato concatenare più `Quote` verbatim** in un estratto lungo (vincolo copyright §16): il rendering usa il **`Claim` riformulato**, non la `Quote`; la `Quote` verbatim sta solo nella citazione strutturata del server (§7.4), non nel testo del prompt, e dal #5367 non arriva al client della chat.
 - Cap per-sezione e budget totale in §16.
 
 ### 7.3 Streaming — `StreamQaQueryHandler` (asimmetria dichiarata)
@@ -165,6 +165,7 @@ Oggi le citazioni sono costruite **solo** dai risultati di retrieval (`AskQuesti
 
 **Meccanismo richiesto**:
 - Costruire una `CitationDto` (AskQuestion) / `Snippet` (StreamQa) **direttamente** per ciascuna `PublishedMechanicCardCitationDto` iniettata (`DocumentId=PdfId`, `PageNumber=PdfPage`, snippet = `Quote` verbatim), **taggata `source=claim`**, e appenderla alla lista citazioni **prima** del matcher inline.
+- **Dal #5367 la `Quote` non arriva al client della chat.** Sul filo di `/agents/qa/stream` ogni citazione è `{ source, page, line, score }`, più `regions`, `charStart` e `charEnd` solo per il tier Full: `QaStreamWire.ForClient` toglie il testo da tutte, passaggi e claim insieme. La `Quote` resta sul server, nel testo dello `Snippet`, e la leggono il matcher inline, i follow-up e il registro delle richieste (`AiRequestLogs`). Il prompt, come prima, usa il `Claim` riformulato e mai la `Quote` (§7.2).
 - Il matcher inline (`[V1]`→citazione claim) mappa i marker `[Vk]` alle citazioni claim; i `[N]` restano sui chunk RAG.
 - **Ancora primaria** della citazione = `PdfPage` + `Quote` (robusta al re-index); `ChunkId` è opportunistica (può essere `NULL`).
 - **Sequencing #3403**: **v1 emette le `CitationDto` claim-based direttamente e NON blocca su #3403**; l'highlight di *regione* nel PDF (char-offset) arriva quando #3403 chiude il surfacing di `CharStart/CharEnd` — fino ad allora l'highlight resta best-effort substring (comportamento odierno del viewer).
@@ -181,7 +182,7 @@ I due spec, pari-data, toccano lo **stesso canale citazione**. Confine di propri
 **Contratto condiviso (3 punti da allineare — tracciati come DC-4 su #3403):**
 1. **Discriminatore di provenienza**: le citazioni acquisiscono un campo `Source` (`retrieval` | `claim`). È un requisito di *questo* spec (osservabilità §11 + rendering `[Vk]`), ma la shape DTO è di #3403 → il campo va aggiunto lì, additivo, non forkato.
 2. **DocumentId keying**: le citazioni claim portano già `PdfId` diretto (da `PublishedMechanicCardCitationDto.PdfId`) → sono **già** keyate su `PdfDocumentId`, risolvendo gratis il **DC-1** di #3403 per la loro sotto-classe. Devono usare la convenzione documentId che #3403 fissa (`PdfDocumentId`, non `VectorDocumentId`).
-3. **Copyright gating (R3/DA-4 di #3403)**: la `Quote` verbatim del claim è già sanzionata dai guardrail dell'estrattore (ADR-051 T1: ≤25 parole, ≤10 consecutive dalla source) → il **testo** è sicuro anche su `Protected`. Ma l'**highlight geometrico di regione** del claim resta gated: `regions[]` solo per `CopyrightTier=Full`; su `Protected` il claim mostra pagina + `Quote` testuale, nessun rettangolo verbatim. Coerenza copyright preservata.
+3. **Copyright gating (R3/DA-4 di #3403)**: la `Quote` verbatim del claim è già sanzionata dai guardrail dell'estrattore (ADR-051 T1: ≤25 parole, ≤10 consecutive dalla source) → il **testo** è sicuro anche su `Protected`. Ma l'**highlight geometrico di regione** del claim resta gated: `regions[]` solo per `CopyrightTier=Full`; su `Protected` nessun rettangolo verbatim. La `Quote` testuale resta sul server: dal #5367 allo stream della chat la citazione del claim arriva con la pagina e senza testo, in ogni tier (§7.4). Coerenza copyright preservata.
 
 **Sinergia (non conflitto):**
 - La `Quote` del claim è **testo verbatim esatto** (≤25 parole) → è l'input **migliore** per il Pattern-A (highlight testuale) di #3403 **SP0**, più affidabile dello snippet RAG a 150 char troncato. Le citazioni claim alzano l'hit-rate del text-highlight.
@@ -247,7 +248,7 @@ And il giocatore autenticato con accesso RAG chiede "Setup per 3 giocatori"
 When AskQuestionQueryHandler elabora la query
 Then il card-fetch avviene sopra l'early-exit no-results (§6.1) e il prompt "claims-only" viene assemblato
 And la risposta contiene il passo di setup atteso per 3 giocatori
-And emette ≥1 citazione source=claim con [Page N] + Quote verbatim
+And emette ≥1 citazione source=claim con [Page N] + Quote verbatim (lato server: sullo stream della chat la Quote non arriva al client, §7.4)
 And la metrica registra claim-block-injected=true
 ```
 **Soglia**: oracolo esplicito — il passo di setup atteso (definito nel fixture per player-count) è presente; ≥1 citazione claim-based. La query entra nel golden set e passa.

@@ -123,6 +123,10 @@ internal sealed class BulkReindexReadyCommandHandler
                     .ConfigureAwait(false);
                 enqueued++;
             }
+            // #5310: ReindexDocumentCommandValidator runs on each send since the validators of the commands without a
+            // response run, and this catch does not take its refusal. It cannot refuse one document of the batch: the
+            // id comes from the table, and the version is the one BulkReindexReadyCommandValidator has already judged
+            // with the same two rules (or Current, which is selectable).
             catch (Exception ex) when (ex is ConflictException or ProcessingQueueFullException)
             {
                 // Document went in-flight (or concurrent modification) between selection and

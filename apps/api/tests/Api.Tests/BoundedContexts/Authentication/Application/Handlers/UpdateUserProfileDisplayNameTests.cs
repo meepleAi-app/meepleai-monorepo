@@ -1,16 +1,14 @@
 using Api.BoundedContexts.Authentication.Application.Commands;
-using Api.BoundedContexts.Authentication.Application.Validators;
-using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
-using Api.SharedKernel.Application.Behaviors;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Api.Tests.BoundedContexts.Authentication.Application.Validators;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using FluentValidation;
-using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Xunit;
@@ -19,42 +17,61 @@ namespace Api.Tests.BoundedContexts.Authentication.Application.Handlers;
 
 /// <summary>
 /// #5333: the decision rested on «the profile already refuses an «@» in a name». It did not: the command returns
-/// nothing, <c>ValidationBehavior</c> is registered for <c>IRequest&lt;TResponse&gt;</c> only, and
-/// <c>UpdateUserProfileCommandValidator</c> never ran. The command goes through the mediator here as
-/// <c>PUT /users/profile</c> sends it, with the validation pipeline <c>Program</c> registers, so the test says what a
-/// user gets.
+/// nothing, and <c>ValidationBehavior</c> could not be built for it, so <c>UpdateUserProfileCommandValidator</c> never
+/// ran. #5310 turned it on, with a rule that refuses only what does harm (<see cref="DisplayNameCases"/>). The command
+/// goes through the pipeline <c>Program</c> registers (<see cref="MediatRPipelineHost"/>), as <c>PUT /users/profile</c>
+/// sends it, so the test says what a user gets.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "Authentication")]
-[Trait("Issue", "5333")]
+[Trait("Issue", "5310")]
 public class UpdateUserProfileDisplayNameTests
 {
     // Composta invece che scritta come letterale: il detector «Generic Password» di GitGuardian la rileva.
     private static readonly string ValidPassword = string.Concat("Invite", "Pwd123", "!x");
 
     [Theory]
-    [InlineData("marta.rossi@vecchio.it")]
-    [InlineData("Marta (marta.rossi@vecchio.it)")]
-    [InlineData("  DJ@Home.TV  ")]
-    public async Task TheProfile_RefusesANameWithAnAt(string name)
+    [MemberData(nameof(DisplayNameCases.Refused), MemberType = typeof(DisplayNameCases))]
+    public async Task TheProfile_RefusesANameThatDoesHarm_BeforeTheHandler(string what, string name, string refusal)
     {
+        _ = what; // names the case in the test's display name
         var (user, users, send) = Profile(name);
 
-        var refusal = await send.Should().ThrowAsync<Api.SharedKernel.Domain.Exceptions.ValidationException>();
+        // A 422 with the field (ApiExceptionHandlerMiddleware), and the handler never reached: the validator refused.
+        var refused = await send.Should().ThrowAsync<ValidationException>();
 
-        refusal.Which.Message.Should().Contain(DisplayNameWithoutAddress.Message).And.NotContain("vecchio").And.NotContain("Home");
+        refused.Which.Errors.Should().ContainSingle(e => e.PropertyName == nameof(UpdateUserProfileCommand.DisplayName))
+            .Which.ErrorMessage.Should().Be(refusal);
+        refused.Which.Message.Should().NotContain("vecchio").And.NotContain("nimda");
+        users.Verify(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         user.DisplayName.Should().Be("Marta Rossi");
-        users.Verify(r => r.UpdateAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
-    [Fact]
-    public async Task TheProfile_TakesANameWithoutAnAt()
+    [Theory]
+    [MemberData(nameof(DisplayNameCases.Taken), MemberType = typeof(DisplayNameCases))]
+    public async Task TheProfile_TakesANameThatDoesNoHarm(string what, string name)
     {
-        var (user, _, send) = Profile("Marta Bianchi");
+        _ = what;
+        var (user, _, send) = Profile(name);
 
         await send();
 
-        user.DisplayName.Should().Be("Marta Bianchi");
+        user.DisplayName.Should().Be(name.Trim());
+    }
+
+    // The frontend sends the name back with every save (ProfileSection), and an emptied field meant «leave it» before
+    // the validator ran: it still does.
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task TheProfile_LeavesTheNameAsItIs_WhenTheFieldIsBlank(string name)
+    {
+        var (user, users, send) = Profile(name);
+
+        await send();
+
+        users.Verify(r => r.GetByIdAsync(user.Id, It.IsAny<CancellationToken>()), Times.Once);
+        user.DisplayName.Should().Be("Marta Rossi");
     }
 
     private static (User User, Mock<IUserRepository> Users, Func<Task> Send) Profile(string name)
@@ -64,19 +81,13 @@ public class UpdateUserProfileDisplayNameTests
         var users = new Mock<IUserRepository>();
         users.Setup(r => r.GetByIdAsync(user.Id, It.IsAny<CancellationToken>())).ReturnsAsync(user);
 
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddMediatR(cfg =>
+        var provider = MediatRPipelineHost.Build(services =>
         {
-            cfg.RegisterServicesFromAssembly(typeof(Program).Assembly);
-            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            services.AddSingleton(users.Object);
+            services.AddSingleton(new Mock<IUnitOfWork>().Object);
         });
-        services.AddScoped<IValidator<UpdateUserProfileCommand>, UpdateUserProfileCommandValidator>();
-        services.AddSingleton(users.Object);
-        services.AddSingleton(new Mock<IUnitOfWork>().Object);
-        var provider = services.BuildServiceProvider();
 
-        return (user, users, () => provider.GetRequiredService<IMediator>().Send(
-            new UpdateUserProfileCommand { UserId = user.Id, DisplayName = name }, TestContext.Current.CancellationToken));
+        return (user, users, () => provider.SendAsync(
+            new UpdateUserProfileCommand { UserId = user.Id, DisplayName = name }));
     }
 }

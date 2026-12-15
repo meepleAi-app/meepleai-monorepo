@@ -238,7 +238,7 @@ internal static class AiEndpoints
         }
 #pragma warning restore CA1031
 
-        await LogQaRequestAsync(req, context, mediator, session, startTime, streamContext).ConfigureAwait(false);
+        await LogQaRequestAsync(req, context, mediator, logger, session, startTime, streamContext).ConfigureAwait(false);
 
         return Results.Empty;
     }
@@ -409,6 +409,7 @@ internal static class AiEndpoints
         QaRequest req,
         HttpContext context,
         IMediator mediator,
+        ILogger logger,
         SessionStatusDto session,
         DateTime startTime,
         QaStreamContext streamContext)
@@ -437,7 +438,7 @@ internal static class AiEndpoints
             ProfileVersionId: streamContext.ProfileVersionId,
             Language: streamContext.Language
         );
-        await mediator.Send(logCommand, CancellationToken.None).ConfigureAwait(false);
+        await AiRequestLogSender.SendAsync(mediator, logCommand, logger, CancellationToken.None).ConfigureAwait(false);
     }
     private static async Task<IResult> HandleQaRequest(
         QaRequest req,
@@ -540,7 +541,7 @@ internal static class AiEndpoints
         await LogQaRequestAsync(session.Principal!.Subject.Id.ToString(), req.gameId, req.query, finalResponse, latencyMs,
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             context.Request.Headers.UserAgent.ToString(),
-            qualityScores, mediator, ct).ConfigureAwait(false);
+            qualityScores, mediator, logger, ct).ConfigureAwait(false);
 
         return Results.Json(finalResponse); // CHAT-02: Return response with follow-up questions
     }
@@ -633,7 +634,7 @@ internal static class AiEndpoints
             // #1728: drill payload (citations as chunks)
             Chunks: MapSnippetsToChunks(snippets)
         );
-        await mediator.Send(logCommand, ct).ConfigureAwait(false);
+        await AiRequestLogSender.SendAsync(mediator, logCommand, logger, ct).ConfigureAwait(false);
 
         return Results.Json(resp);
     }
@@ -743,7 +744,7 @@ internal static class AiEndpoints
 #pragma warning restore CA1031
 
         var latencyMs = (int)(DateTime.UtcNow - startTime).TotalMilliseconds;
-        await LogSetupGuideRequestAsync(req.gameId, session.Principal!.Subject.Id.ToString(), context, mediator, streamContext, latencyMs, ct).ConfigureAwait(false);
+        await LogSetupGuideRequestAsync(req.gameId, session.Principal!.Subject.Id.ToString(), context, mediator, logger, streamContext, latencyMs, ct).ConfigureAwait(false);
 
         return Results.Empty;
     }
@@ -1012,6 +1013,7 @@ internal static class AiEndpoints
         string userAgent,
         QualityScores qualityScores,
         IMediator mediator,
+        ILogger logger,
         CancellationToken ct)
     {
         string? model = null;
@@ -1045,7 +1047,7 @@ internal static class AiEndpoints
             ProfileVersionId: resp.profileVersionId,
             Language: resp.language
         );
-        await mediator.Send(logCommand, ct).ConfigureAwait(false);
+        await AiRequestLogSender.SendAsync(mediator, logCommand, logger, ct).ConfigureAwait(false);
     }
 
     // Helpers for Streaming
@@ -1153,6 +1155,7 @@ internal static class AiEndpoints
         string userId,
         HttpContext context,
         IMediator mediator,
+        ILogger logger,
         SetupGuideStreamContext streamContext,
         int latencyMs,
         CancellationToken _)
@@ -1183,7 +1186,7 @@ internal static class AiEndpoints
             PromptTokens: 0, // Not tracked in streaming
             CompletionTokens: streamContext.TotalTokens
         );
-        await mediator.Send(logCommand, CancellationToken.None).ConfigureAwait(false);
+        await AiRequestLogSender.SendAsync(mediator, logCommand, logger, CancellationToken.None).ConfigureAwait(false);
     }
     private static async Task ExecuteExplainStreamingAsync(
         StreamExplainQuery query,

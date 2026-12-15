@@ -38,6 +38,10 @@ public class GetPdfDocumentsByGameQueryHandlerTests
         _documentRepositoryMock
             .Setup(r => r.FindIdsWithSearchableIndexAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<Guid>());
+        // #5363: no index is being written by default, so a Ready PDF without a searchable index is NoText.
+        _documentRepositoryMock
+            .Setup(r => r.FindIdsWithIndexBeingWrittenAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid>());
         _ragAccessServiceMock
             .Setup(r => r.CanAccessRagAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<UserRole>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -473,7 +477,8 @@ public class GetPdfDocumentsByGameQueryHandlerTests
         var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
 
         AnswersOf(result, indexed).Should().Be(PdfViewerAnswers.Read);
-        AnswersOf(result, readyWithoutIndex).Should().Be(PdfViewerAnswers.NotYet, "Ready without a searchable index is not read yet");
+        AnswersOf(result, readyWithoutIndex).Should().Be(
+            PdfViewerAnswers.NoText, "Ready, with no searchable index and none being written: nothing makes it searchable by itself");
         AnswersOf(result, inProgress).Should().Be(PdfViewerAnswers.NotYet);
         AnswersOf(result, failed).Should().Be(PdfViewerAnswers.NotYet);
         AnswersOf(result, othersIndexed).Should().Be(PdfViewerAnswers.Never, "another user's private PDF is not theirs to read");
@@ -482,6 +487,71 @@ public class GetPdfDocumentsByGameQueryHandlerTests
         AnswersOf(result, mineTakenOut).Should().Be(PdfViewerAnswers.Never, "a PDF taken out of the answers stays out");
         _documentRepositoryMock.Verify(
             r => r.FindIdsWithSearchableIndexAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Once);
+        // #5363: only the Ready PDFs the answers would read, and that have no searchable index, are asked about.
+        _documentRepositoryMock.Verify(
+            r => r.FindIdsWithIndexBeingWrittenAsync(
+                It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { readyWithoutIndex.Id })), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    // ─── #5363: NoText, il PDF pronto da cui non si è ricavato testo ───
+    // Decisione dell'utente del 2026-12-14: un PDF Ready senza indice cercabile, il cui indice non è in scrittura, non è
+    // «in attesa» (NotYet), perché nessun lavoro lo rielabora da solo. Precedenza: Never > Read > NoText > NotYet.
+
+    [Fact]
+    public async Task Handle_AReadyPdfWhoseIndexIsBeingWritten_IsNotYet()
+    {
+        var gameId = Guid.NewGuid();
+        var me = Guid.NewGuid();
+        var beingWritten = PublicPdf(gameId, b => b.ThatIsCompleted());
+        var notBeingWritten = PublicPdf(gameId, b => b.ThatIsCompleted());
+        GivenTheCatalogPdfs(gameId, beingWritten, notBeingWritten);
+        _documentRepositoryMock
+            .Setup(r => r.FindIdsWithIndexBeingWrittenAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid> { beingWritten.Id });
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        AnswersOf(result, beingWritten).Should().Be(PdfViewerAnswers.NotYet, "an index being written becomes searchable by itself");
+        AnswersOf(result, notBeingWritten).Should().Be(PdfViewerAnswers.NoText);
+    }
+
+    [Fact]
+    public async Task Handle_NeverComesBeforeNoText()
+    {
+        var gameId = Guid.NewGuid();
+        var me = Guid.NewGuid();
+        GivenADeclaredOwner(me, gameId);
+        var othersReady = new PdfDocumentBuilder().WithGameId(gameId).ThatIsCompleted().Build();
+        var takenOutReady = PublicPdf(gameId, b => b.ThatIsCompleted());
+        takenOutReady.SetActiveForRag(false);
+        GivenTheCatalogPdfs(gameId, othersReady, takenOutReady);
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        AnswersOf(result, othersReady).Should().Be(PdfViewerAnswers.Never, "another user's private PDF is never theirs to read");
+        AnswersOf(result, takenOutReady).Should().Be(PdfViewerAnswers.Never, "a PDF taken out of the answers stays out");
+    }
+
+    [Fact]
+    public async Task Handle_WithNoReadyPdfLackingAnIndex_DoesNotAskWhichIndexesAreBeingWritten()
+    {
+        var gameId = Guid.NewGuid();
+        var me = Guid.NewGuid();
+        var indexed = PublicPdf(gameId, b => b.ThatIsCompleted());
+        var inProgress = PublicPdf(gameId, b => b.ThatIsProcessing());
+        var failed = PublicPdf(gameId, b => b.ThatIsFailed());
+        GivenTheCatalogPdfs(gameId, indexed, inProgress, failed);
+        GivenSearchableIndexes(indexed);
+
+        var result = await _handler.Handle(new GetPdfDocumentsByGameQuery(gameId, me), TestContext.Current.CancellationToken);
+
+        AnswersOf(result, indexed).Should().Be(PdfViewerAnswers.Read);
+        AnswersOf(result, inProgress).Should().Be(PdfViewerAnswers.NotYet);
+        AnswersOf(result, failed).Should().Be(PdfViewerAnswers.NotYet);
+        // The common case adds no query: only a Ready PDF without a searchable index needs it.
+        _documentRepositoryMock.Verify(
+            r => r.FindIdsWithIndexBeingWrittenAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -504,6 +574,8 @@ public class GetPdfDocumentsByGameQueryHandlerTests
         // Revisione di F6: with the access denied every PDF is Never whatever its index, so the indexes are not read.
         _documentRepositoryMock.Verify(
             r => r.FindIdsWithSearchableIndexAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _documentRepositoryMock.Verify(
+            r => r.FindIdsWithIndexBeingWrittenAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -528,18 +600,19 @@ public class GetPdfDocumentsByGameQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_TheOwnerOfAPrivateGame_MayAskAboutIt_AndGetsTheThreeValues()
+    public async Task Handle_TheOwnerOfAPrivateGame_MayAskAboutIt_AndGetsTheFourValues()
     {
         var ownerId = Guid.NewGuid();
         var privateGameId = Guid.NewGuid();
         GivenAPrivateGame(privateGameId, ownerId);
         var indexed = new PdfDocumentBuilder().WithUploadedBy(ownerId).ThatIsCompleted().Build();
         var inProgress = new PdfDocumentBuilder().WithUploadedBy(ownerId).ThatIsProcessing().Build();
+        var readyWithoutIndex = new PdfDocumentBuilder().WithUploadedBy(ownerId).ThatIsCompleted().Build();
         var takenOut = new PdfDocumentBuilder().WithUploadedBy(ownerId).ThatIsCompleted().Build();
         takenOut.SetActiveForRag(false);
         _documentRepositoryMock
             .Setup(r => r.FindByPrivateGameIdAsync(privateGameId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<PdfDocument> { indexed, inProgress, takenOut });
+            .ReturnsAsync(new List<PdfDocument> { indexed, inProgress, readyWithoutIndex, takenOut });
         GivenSearchableIndexes(indexed);
         _ragAccessServiceMock.Reset();
 
@@ -548,6 +621,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
 
         AnswersOf(result, indexed).Should().Be(PdfViewerAnswers.Read);
         AnswersOf(result, inProgress).Should().Be(PdfViewerAnswers.NotYet);
+        AnswersOf(result, readyWithoutIndex).Should().Be(PdfViewerAnswers.NoText);
         AnswersOf(result, takenOut).Should().Be(PdfViewerAnswers.Never);
         // The owner of the private game: rule 4 of the access, which the branch has just checked.
         _ragAccessServiceMock.VerifyNoOtherCalls();
@@ -567,6 +641,8 @@ public class GetPdfDocumentsByGameQueryHandlerTests
         _ragAccessServiceMock.VerifyNoOtherCalls();
         _documentRepositoryMock.Verify(
             r => r.FindIdsWithSearchableIndexAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
+        _documentRepositoryMock.Verify(
+            r => r.FindIdsWithIndexBeingWrittenAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private static PdfDocument PublicPdf(Guid gameId, Func<PdfDocumentBuilder, PdfDocumentBuilder> state)

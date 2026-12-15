@@ -4,6 +4,18 @@ using Api.SharedKernel.Infrastructure.Persistence;
 namespace Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 
 /// <summary>
+/// #5367 (D9): una riga di «Le tue conversazioni». Il gioco è in una delle due colonne, come nel thread; la prima
+/// domanda è il titolo di ripiego finché il thread non è rinominato.
+/// </summary>
+internal sealed record ConversationRow(
+    Guid Id,
+    string? Title,
+    DateTime LastMessageAt,
+    Guid? SharedGameId,
+    Guid? PrivateGameId,
+    string? FirstQuestion);
+
+/// <summary>
 /// Repository interface for ChatThread aggregate.
 /// </summary>
 internal interface IChatThreadRepository : IRepository<ChatThread, Guid>
@@ -57,6 +69,17 @@ internal interface IChatThreadRepository : IRepository<ChatThread, Guid>
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #5367 (D9): le conversazioni dell'utente che si possono riaprire nella chat del gioco, dalla più recente.
+    /// Restano fuori i thread vuoti o coi soli messaggi cancellati, quelli dell'assistente in partita, quelli senza
+    /// gioco e quelli su un gioco cancellato, del catalogo o privato. Il totale conta le stesse righe.
+    /// </summary>
+    Task<(IReadOnlyList<ConversationRow> Rows, int TotalCount)> FindConversationsAsync(
+        Guid userId,
+        int page,
+        int pageSize,
         CancellationToken cancellationToken = default);
 
     /// <summary>

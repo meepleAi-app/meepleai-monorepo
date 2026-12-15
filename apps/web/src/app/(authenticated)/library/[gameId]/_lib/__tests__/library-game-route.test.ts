@@ -152,6 +152,68 @@ describe('libraryGameRoute — un id che non c’è', () => {
   });
 });
 
+describe('libraryGameRoute — la chat del gioco (#5367, tappa 3 di #5297)', () => {
+  // `/library/[gameId]/agent` passa `chat`: un id privato non va alla pagina del gioco ma alla sua chat, e porta con sé
+  // la conversazione che chiedeva l'indirizzo (`?thread=`, `?new=1`).
+  it('un id privato va alla sua chat, con il thread', () => {
+    expect(
+      libraryGameRoute(ID, fresh(detail('private')), { chat: { options: { thread: 't1' } } })
+    ).toEqual({ kind: 'redirect', href: `/library/private/${ID}/agent?thread=t1` });
+  });
+
+  it('un id privato con una conversazione nuova va alla sua chat nuova', () => {
+    expect(
+      libraryGameRoute(ID, fresh(detail('private')), { chat: { options: { fresh: true } } })
+    ).toEqual({ kind: 'redirect', href: `/library/private/${ID}/agent?new=1` });
+  });
+
+  it('senza una conversazione chiesta va alla sua chat, senza parametri', () => {
+    expect(libraryGameRoute(ID, fresh(detail('private')), { chat: {} })).toEqual({
+      kind: 'redirect',
+      href: `/library/private/${ID}/agent`,
+    });
+  });
+
+  it('?play=1 non segue la chat: la sua pagina non lo legge', () => {
+    expect(libraryGameRoute(ID, fresh(detail('private')), { chat: {}, play: true })).toEqual({
+      kind: 'redirect',
+      href: `/library/private/${ID}/agent`,
+    });
+  });
+
+  it('dalla cache di una visita di prima si rilegge prima, come per la pagina', () => {
+    expect(libraryGameRoute(ID, cached(detail('private')), { chat: {} })).toEqual({
+      kind: 'verify',
+    });
+  });
+
+  it('non cambia dove vanno gli altri: il catalogo, il non trovato, il gioco della libreria', () => {
+    const chat = { chat: { options: { thread: 't1' } } } as const;
+    const owned = detail('library');
+    expect(libraryGameRoute(ID, fresh(detail('catalog')), chat)).toEqual({
+      kind: 'redirect',
+      href: `/games/${ID}`,
+    });
+    expect(libraryGameRoute(ID, fresh(null), chat)).toEqual({ kind: 'not-found' });
+    expect(libraryGameRoute(ID, fresh(owned), chat)).toEqual({ kind: 'owned', detail: owned });
+  });
+
+  it('il librogame resta un librogame: la sua chat la monta la pagina, la rotta non lo manda altrove', () => {
+    const libro = detail('private', { gameTitle: 'Nanolith' });
+    expect(libraryGameRoute(ID, fresh(libro), { chat: {} })).toEqual({
+      kind: 'libro',
+      detail: libro,
+    });
+  });
+
+  it('l’id si codifica: non deve poter uscire dal suo segmento', () => {
+    expect(libraryGameRoute('a/b', fresh(detail('private')), { chat: {} })).toEqual({
+      kind: 'redirect',
+      href: '/library/private/a%2Fb/agent',
+    });
+  });
+});
+
 describe('libraryGameRoute — il librogame', () => {
   it('stays on its own view, wherever the detail comes from', () => {
     for (const source of ['library', 'private', 'catalog'] as const) {

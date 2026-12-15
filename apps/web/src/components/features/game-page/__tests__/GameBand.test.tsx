@@ -2,22 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PAGE_RULES_STATUSES, type PageRulesStatus } from '@/lib/games/game-rules-status';
+import { textColourClasses } from '@/test-utils/text-colour-classes';
 
 import { GameBand } from '../GameBand';
 
 const ALLOWED_COVER = 'https://covers.meepleai.app/wingspan/card.webp';
-
-/** Le utility `text-*` che non sono un colore: dimensioni e allineamento. */
-const TEXT_NOT_COLOUR =
-  /^text-(?:xs|sm|base|lg|[2-9]?xl|\[\d[^\]]*\]|left|center|right|start|end|justify)$/;
-
-/** Le classi di un elemento che danno un colore al testo, varianti comprese (`lg:text-…`, `dark:text-…`). */
-function textColourClasses(el: Element): string[] {
-  return [...el.classList].filter(c => {
-    const utility = c.split(':').pop() ?? c;
-    return utility.startsWith('text-') && !TEXT_NOT_COLOUR.test(utility);
-  });
-}
 
 function renderBand(overrides: Partial<Parameters<typeof GameBand>[0]> = {}) {
   const onPlay = vi.fn();

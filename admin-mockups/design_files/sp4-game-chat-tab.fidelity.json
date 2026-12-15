@@ -26,10 +26,12 @@
     "designer_approved_on": "2026-06-15",
     "story_path": "",
     "fixtures_path": "",
-    "design_intent": "current",
+    "design_intent": "forward-refactor-obsolete",
+    "design_intent_tracking_issue": "5367",
+    "design_intent_notes": "#5367 (tappa 3 di #5297): the chat tab this mockup describes (GameChatTab, embedded in /games/[id] and /library/[gameId]/agent) is replaced by the chat of the game, one per game and the same on phone and desktop, at /library/[gameId]/agent (/library/private/[id]/agent for a private game). Its mockup is page-game-chat.html. The low-confidence fallback with a BGG forum citation will not be built: an answer without a reference is dashed, and a refusal says the manual does not answer.",
     "viewports": [
       "desktop"
     ],
-    "obsolete_tracking_issue": ""
+    "obsolete_tracking_issue": "#5367"
   }
 }

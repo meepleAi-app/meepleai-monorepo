@@ -8,7 +8,7 @@
  * - Multi-stage progress (Extracting → Chunking → Embedding → Ready)
  * - Chunk progress display (e.g., "87/120")
  * - "Knowledge Base Ready" badge with fade-in animation
- * - "Chat Now" CTA button → /chat?gameId={id}
+ * - "Chat Now" CTA button → /chat/new?game={id}, which redirects to the game's chat
  * - Error state with "Retry Upload" button
  * - ARIA live region for screen reader announcements
  */

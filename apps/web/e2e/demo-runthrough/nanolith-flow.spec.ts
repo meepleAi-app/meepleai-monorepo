@@ -15,7 +15,7 @@ import {
  *   [2] Vede card "Nanolith" in /library
  *   [3] Click card → /library/games/{nanolithId}
  *   [4] Click CTA "Nuova campagna libro game" (NanolithCampaignCTA)
- *   [5] Apri chat con agente Nanolith Tutor → input "come si imposta la
+ *   [5] Apri la chat del gioco → input "come si imposta la
  *       partita per 4 giocatori?" → riceve risposta SSE
  *   [6] Apri "Traduci pagina" → upload pagina sample → segmentazione →
  *       seleziona paragrafo → traduci → riceve traduzione SSE
@@ -37,14 +37,14 @@ import {
  *                                 data-testid="new-campaign-submit"
  *   - GamebookPlayShell:          data-testid="gamebook-open-chat",
  *                                 data-testid="gamebook-open-translate"
- *   - ChatInputBar:               data-testid="gamebook-chat-input"
+ *   - ChatComposer:               placeholder "Chiedi una regola…"
+ *   - ChatTranscript:             role=article "Risposta"
  *   - TranslateViewer:            data-testid="page-type-select",
  *                                 data-testid="open-camera-button",
  *                                 data-testid="photo-input"
  *   - SegmentPicker:              data-testid="segment-picker",
  *                                 data-testid^="segment-picker-translate-"
  *   - TranslationPane:            data-testid="translation-pane-it"
- *   - ChatMessageBubble:          data-testid="chat-message-bubble" (data-role)
  *
  * Spec: docs/superpowers/specs/2026-05-07-libro-game-nanolith-demo-design.md
  *       docs/superpowers/plans/2026-05-08-nanolith-demo-runthrough-phase-a.md
@@ -110,32 +110,30 @@ test.describe("@demo-runthrough @gamebook-multi-config Nanolith caso d'uso end-t
     });
 
     // ----------------------------------------------------------------------
-    // [5] Q&A setup chat — apri chat slide-over, invia prompt, attendi SSE
+    // [5] Q&A setup chat — apri la chat del gioco, invia prompt, attendi SSE
     // ----------------------------------------------------------------------
-    // GamebookPlayShell exposes data-testid="gamebook-open-chat" on the CTA
-    // that calls useChatPanelStore.open()
+    // GamebookPlayShell exposes data-testid="gamebook-open-chat" on the link
+    // to the one chat of the game, /library/{gameId}/agent (#5367).
+    const playUrl = page.url();
     await page.getByTestId('gamebook-open-chat').click();
+    await page.waitForURL(/\/library\/[^/]+\/agent(?:\?|$)/, { timeout: 10_000 });
 
-    // Chat slide-over renders ChatInputBar — textarea exposes
-    // data-testid="gamebook-chat-input" for locale-independent targeting
-    // (placeholder text is i18n-coupled and would silently break if it.json changes).
-    const chatTextarea = page.getByTestId('gamebook-chat-input');
-    await expect(chatTextarea).toBeVisible({ timeout: 5_000 });
+    // The question field of the chat is found by its placeholder.
+    const chatTextarea = page.getByPlaceholder('Chiedi una regola…');
+    await expect(chatTextarea).toBeVisible({ timeout: 15_000 });
     await chatTextarea.fill(SETUP_PROMPT_4_PLAYERS);
     await chatTextarea.press('Enter');
 
-    // Wait for assistant bubble to render with non-trivial content (≥ 20 chars)
-    // ChatMessageBubble exposes data-testid="chat-message-bubble" + data-role.
-    const assistantBubble = page
-      .locator('[data-testid="chat-message-bubble"][data-role="assistant"]')
-      .last();
+    // Wait for the answer to render with non-trivial content (≥ 20 chars).
+    const assistantBubble = page.getByRole('article', { name: 'Risposta' }).last();
     await expect(assistantBubble).toBeVisible({ timeout: 30_000 });
     await expect(assistantBubble).toContainText(/.{20,}/, { timeout: 30_000 });
 
     // ----------------------------------------------------------------------
     // [6] Photo upload + segmentation + translate
     // ----------------------------------------------------------------------
-    // Open the translate page via GamebookPlayShell CTA.
+    // Back to the campaign, then open the translate page via GamebookPlayShell CTA.
+    await page.goto(playUrl);
     await page.getByTestId('gamebook-open-translate').click();
     await page.waitForURL(/\/play\/[^/]+\/translate(?:\?|$)/, { timeout: 10_000 });
 

@@ -15,8 +15,8 @@ interface VoiceMicButtonProps {
   state: VoiceRecognitionState;
   onTap: () => void;
   disabled?: boolean;
-  /** sm = 32px, md = 40px, lg = 80px (Quick Ask hero button) */
-  size?: 'sm' | 'md' | 'lg';
+  /** sm = 32px, md = 40px, touch = 44px (bersaglio minimo del tocco), lg = 80px (Quick Ask hero button) */
+  size?: 'sm' | 'md' | 'touch' | 'lg';
   className?: string;
 }
 
@@ -27,16 +27,19 @@ interface VoiceMicButtonProps {
 const SIZE_MAP = {
   sm: { button: 'h-8 w-8', icon: 'h-4 w-4' },
   md: { button: 'h-10 w-10', icon: 'h-5 w-5' },
+  touch: { button: 'h-11 w-11', icon: 'h-5 w-5' },
   lg: { button: 'h-20 w-20', icon: 'h-8 w-8' },
 } as const;
 
+// #5367 (D14): la dettatura della chat parla italiano; il nome dice cosa succede toccando. Da spento il nome resta
+// quello del mockup approvato (page-game-chat.html, state-04 e state-07): che non si possa toccare lo dice `disabled`.
 const ARIA_LABELS: Record<VoiceRecognitionState | 'disabled', string> = {
-  idle: 'Start voice input',
-  requesting: 'Requesting microphone access',
-  listening: 'Listening - tap to stop',
-  processing: 'Processing speech',
-  error: 'Voice input error - tap to retry',
-  disabled: 'Voice input unavailable',
+  idle: 'Detta la domanda',
+  requesting: 'Chiedo il microfono…',
+  listening: 'Ferma la dettatura',
+  processing: 'Sto trascrivendo…',
+  error: 'Dettatura non riuscita: tocca per riprovare',
+  disabled: 'Detta la domanda',
 };
 
 // ---------------------------------------------------------------------------
@@ -88,9 +91,10 @@ export function VoiceMicButton({
         effectiveState === 'idle' &&
           'text-muted-foreground hover:text-foreground hover:bg-muted/50',
         effectiveState === 'requesting' && 'text-amber-500 animate-pulse',
-        effectiveState === 'listening' && 'bg-red-500 text-white shadow-md',
+        effectiveState === 'listening' && 'bg-foreground text-background shadow-md',
         effectiveState === 'processing' && 'text-amber-500',
-        effectiveState === 'error' && 'text-red-500 animate-shake',
+        // #5133: il rosso del testo, leggibile anche nel tema scuro.
+        effectiveState === 'error' && 'text-destructive-text animate-shake',
         effectiveState === 'disabled' && 'text-muted-foreground/50 cursor-not-allowed',
         className
       )}
@@ -100,10 +104,10 @@ export function VoiceMicButton({
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-0 rounded-full bg-red-500/20',
+            'absolute inset-0 rounded-full bg-foreground/20',
             'motion-safe:animate-voice-pulse',
             // Reduced motion: static subtle ring instead of animation
-            'motion-reduce:bg-red-500/30'
+            'motion-reduce:bg-foreground/30'
           )}
         />
       )}

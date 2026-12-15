@@ -41,7 +41,12 @@ public interface ITierEnforcementService
 /// <param name="Current">The counter. Zero when it could not be read.</param>
 /// <param name="Max">The limit of the user's tier for the action.</param>
 /// <param name="CounterReadable">False when Redis did not answer: the count is unknown, not zero.</param>
-public sealed record TierUsageCheck(int Current, int Max, bool CounterReadable)
+/// <param name="ResetsAt">
+/// When the counter's window ends and the count starts again: the next UTC midnight, the first of the
+/// next month or the next ISO Monday, with <see cref="DateTimeKind.Utc"/>. Null for a plan without a limit
+/// and for an action the clock does not count. Issue #5367 (A11).
+/// </param>
+public sealed record TierUsageCheck(int Current, int Max, bool CounterReadable, DateTime? ResetsAt = null)
 {
     /// <summary>Admins and editors: no limit, and nothing to count.</summary>
     public bool IsUnlimited => Max == int.MaxValue;

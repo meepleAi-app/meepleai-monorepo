@@ -16,7 +16,7 @@
  * Le asserzioni leggono il corpo della `POST` che crea la partita, non solo lo schermo; la pagina live si regge sulla
  * partita che quella `POST` ha descritto.
  *
- * Le trappole di uno spec con un finto backend (vedi `chat-answer-intent.spec.ts`, #5000):
+ * Le trappole di uno spec con un finto backend (vedi `_helpers/fakeGameChatBackend.ts`, #5000):
  * - le rotte non guardano l'host (`**\/api/v1/**`): quasi tutte le chiamate sono relative (nel browser `getApiBase()` è
  *   `''`), ma i client dei librigame usano `NEXT_PUBLIC_API_BASE || 'http://localhost:8080'` (`gamebooks-list.ts`,
  *   `gamebook.ts`), e su questa macchina la 8080 è l'API vera di Docker: una rotta ristretta all'origine della pagina
@@ -269,8 +269,9 @@ class FakeBackend {
         pageSize: Number(url.searchParams.get('limit') ?? 1),
       });
     }
-    if (at('GET', `/api/v1/users/${USER_ID}/chat-sessions/recent`)) {
-      return json(200, []);
+    if (at('GET', '/api/v1/chat-threads/conversations')) {
+      // The chat source of the library hub (#5367): no conversation. `ConversationList`, as `useMyConversations` reads it.
+      return json(200, { items: [], totalCount: 0, page: 1, pageSize: 50 });
     }
 
     // No game books (the libro-game view, and the counters of `useLibraryGameDetail`); the endpoints answer [] for a

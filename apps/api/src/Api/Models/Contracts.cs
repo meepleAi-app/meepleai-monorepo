@@ -151,6 +151,31 @@ internal record RagStreamingEvent(
 // Specific data models for streaming events
 internal record StreamingStateUpdate(string message, Guid? chatThreadId = null);
 internal record StreamingCitations(IReadOnlyList<Snippet> citations);
+
+/// <summary>
+/// #5367 (D5): una citazione com'è sul filo di <c>/agents/qa/stream</c>. Dice dove nel manuale (fonte, pagina, riga,
+/// punteggio) e, per il solo tier Full, le regioni e gli offset di <see cref="Snippet"/>. Non ha il testo del
+/// frammento, che è contenuto del manuale: resta al server, per il prompt, il matcher, i follow-up e il registro admin.
+/// La costruisce <c>QaStreamWire.ForClient</c>.
+/// </summary>
+internal sealed record ClientCitation(string source, int? page, int line, float score)
+{
+    /// <summary>Come <see cref="Snippet.regions"/>: solo per il tier Full, altrimenti la chiave manca.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<CitationRegion>? regions { get; init; }
+
+    /// <summary>Come <see cref="Snippet.charStart"/>: solo per il tier Full.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? charStart { get; init; }
+
+    /// <summary>Come <see cref="Snippet.charEnd"/>: solo per il tier Full.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? charEnd { get; init; }
+}
+
+/// <summary>#5367 (D5): i dati dell'evento Citations sul filo della chat: le citazioni senza il testo del manuale.</summary>
+internal sealed record StreamingClientCitations(IReadOnlyList<ClientCitation> citations);
+
 internal record StreamingOutline(ExplainOutline outline);
 internal record StreamingScriptChunk(string chunk, int chunkIndex, int totalChunks);
 internal record StreamingComplete(
@@ -177,7 +202,25 @@ internal record StreamingComplete(
     // plan. Wire value is the enum NAME string ("Grounded"/"Partial"/"Ungrounded"), NOT the
     // GroundingStatus enum — SSE serializes C# enums numerically, so a string keeps this
     // path wire-consistent with the REST path's JsonStringEnumConverter output.
-    string GroundingStatus = "Ungrounded");
+    string GroundingStatus = "Ungrounded")
+{
+    /// <summary>
+    /// #5367 (D1): l'id del messaggio con cui la risposta è stata salvata nel thread della chat del gioco, quello che
+    /// la valutazione nomina. Manca se la risposta non è stata salvata, e su ogni altro produttore.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? AnswerMessageId { get; init; }
+
+    /// <summary>
+    /// #5367 (D2, D3): dove nel manuale, solo PDF e pagina. Sulla chat del gioco c'è sempre, vuoto per una rinuncia; se
+    /// la risposta è stata salvata, è l'insieme salvato. Manca su ogni altro produttore.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<StreamingAnswerReference>? References { get; init; }
+}
+
+/// <summary>#5367 (D2): un riferimento al manuale nel Complete: il PDF e la pagina, o null se la pagina non si sa.</summary>
+internal sealed record StreamingAnswerReference(Guid PdfId, int? Page);
 
 internal record CitationDto(
     string DocumentId,
@@ -237,6 +280,7 @@ internal record CitationRegion(int Page, double X, double Y, double Width, doubl
 // gli altri eventi di errore restano byte-identici.
 // #4168 (5g-b): limitType, current, max e upgradeUrl solo per la quota del piano
 // (TIER_LIMIT_EXCEEDED), con gli stessi nomi del 403 tier_limit_exceeded; omessi altrove.
+// #5367 (A11): resetsAt, solo per la stessa quota: quando il contatore riparte, ISO 8601 UTC con la Z. Il 403 non lo porta.
 internal record StreamingError(
     string errorMessage,
     string? errorCode = null,
@@ -244,7 +288,8 @@ internal record StreamingError(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? limitType = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? current = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? max = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? upgradeUrl = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? upgradeUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DateTime? resetsAt = null);
 internal record StreamingToken(string token); // CHAT-01: Individual LLM token
 internal record StreamingSetupStep(SetupGuideStep step); // AI-03: Individual setup step
 

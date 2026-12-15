@@ -166,8 +166,9 @@ internal sealed class AttachGamebookCampaignToGameNightCommandHandler
         }
         catch (SessionQuotaExceededException ex)
         {
-            // The tracking-session quota of CreateSessionCommand is an InvalidOperationException: the wide catch
-            // made it a 409 with its message, written for the player (limit and tier). It stays one, as on the start.
+            // The tracking-session quota of CreateSessionCommand (a QuotaExceededException since #5362: outside a
+            // night it answers 400 quota_exceeded) stays a 409 here, with its message written for the player
+            // (limit and tier), as on the start.
             throw new ConflictException(ex.Message);
         }
 

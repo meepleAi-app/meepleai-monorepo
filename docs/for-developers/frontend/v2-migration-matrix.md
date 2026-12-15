@@ -238,7 +238,8 @@ the PR review.
 | `sp4-game-detail.jsx` | `GameDetailSessionsRail` | `apps/web/src/components/features/game-detail/GameDetailSessionsRail.tsx` | `/games/[id]` | done | #702 | T A V | #1396 |
 | `sp4-game-detail.jsx` | `GameDetailAgentsList` | `apps/web/src/components/features/game-detail/GameDetailAgentsList.tsx` | `/games/[id]` | done | #702 | T A V | #1396 |
 | `sp4-game-detail.jsx` | `GameDetailKbDocList` | `apps/web/src/components/features/game-detail/GameDetailKbDocList.tsx` | `/games/[id]` | done | #702 | T A V | #1396 |
-| `sp4-game-chat-tab.html` (G1+G5) | `GameChatTabV2 + the game-chat components` | `apps/web/src/components/features/game-chat/` | `/library/[id]/agent` | done | #918 | T A V | — |
+| `sp4-game-chat-tab.html` (G1+G5) | `GameChatTabV2` + the game-chat components | `apps/web/src/components/features/game-chat/` | `/library/[id]/agent` | obsolete | #918, #5367 | — | replaced by `page-game-chat.html` (next row) |
+| `page-game-chat.html` | `GameChatPage` + the game-chat components | `apps/web/src/components/features/game-chat/` | `/library/[id]/agent`, `/library/private/[id]/agent` | done | #5367 | — | — |
 
 ### Agents index — `/agents` — 4 components — **Tier S**
 
@@ -726,7 +727,7 @@ instead.
 | `/library/private/[id]/toolkit/configure` | `sp4-toolkit-detail.html` ↻ | — |
 | `/library/proposals` · `/propose` | `sp4-add-game-bgg-step.html` | Ingestion proposta |
 | `/library/[gameId]` | `sp4-game-detail.html` + `librogame-runthrough-game-detail.html` + `librogame-runthrough-game-onboarding.html` | IA closes #871 (PR #1037); onboarding gap-coverage 2026-05-12 (pending Stage-2); libro variant audit #1551 → **0% drift** (see [libro-detail-gap-report.md](../../../admin-mockups/design_handoff/libro-detail-gap-report.md)) |
-| `/library/[gameId]/agent` | `sp4-agent-detail.html` + `sp4-game-chat-tab.html` | — |
+| `/library/[gameId]/agent` · `/library/private/[id]/agent` | `page-game-chat.html` | La chat del gioco (#5367); `sp4-game-chat-tab.html` obsoleto |
 | `/library/[gameId]/play` | `librogame-runthrough-resume-picker.html` + `sp6-libro-game-resume-state.html` | Libro-game |
 | `/library/[gameId]/play/[campaignId]` | `librogame-runthrough-play-session.html` | 4 stati v1 congelati + 3 stati SP8 companion (state-05 diary, state-06 paragrafi-drawer, state-07 end-campaign) brief 2026-05-30; nuovo jsx twin con 3 lab interattivi; deviazione narrativa dati documentata (nuovi stati riferiscono §214/Tainted Grail/Niamh, congelati §289/Eldoria/Voidstone). NOTA: precedente reference a `sp6-libro-game-index.html` rimosso 2026-06-08 #2025 (è index `/gamebook` lista manuali, NON play-session) |
 | `/library/[gameId]/play/[campaignId]/translate` | `librogame-runthrough-translate-viewer.html` + `sp6-libro-game-photo-upload.html` | Tier S done (PR #790) |
@@ -778,11 +779,12 @@ instead.
 | `/upload` | `sp4-upload-wizard-extended.html` + `sp4-add-game-pdf-dedup.html` | Dismessa (#4257): la rotta reindirizza ad `/admin/knowledge-base/upload` |
 | `/private-games/[id]` | `sp4-game-detail.html` ↻ | Reuse |
 
-### Chat `(chat)/`
+### Chat
 
 | Route | Mockup | Note |
 |-------|--------|------|
-| `/chat` · `/chat/new` · `/chat/[threadId]` | `chat-fullscreen.html` (page-mock) + `sp4-game-chat-tab.html` + `librogame-runthrough-setup-chat.html` + `nanolith-nav-chat-panel.html` | chat-fullscreen done (#491 partial, 2026-05-23) |
+| `/chat` | `page-game-chat.html` (state-10, state-11) | «Le tue conversazioni» (#5367) |
+| `/chat/new` · `/chat/[threadId]` | — | Rimandi alla chat del gioco (#5367), senza pagina propria |
 | `/chat/agents/create` | `sp4-agents-index.html` [partial] | gap dedicato per "create flow" |
 
 ### Power-user / editor (utente avanzato, non admin)

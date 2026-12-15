@@ -58,7 +58,10 @@ internal class UpdateChatThreadTitleCommandHandler : ICommandHandler<UpdateChatT
             CreatedAt: thread.CreatedAt,
             LastMessageAt: thread.LastMessageAt,
             MessageCount: thread.MessageCount,
-            Messages: messageDtos
+            Messages: messageDtos,
+            // #5367: the web puts this answer in place of the thread it holds; without the intent a «Tutor»
+            // conversation read «Stile: Auto» after a rename. As the switch (#4998) and the read by id do.
+            AgentType: thread.AgentType
         );
     }
 }

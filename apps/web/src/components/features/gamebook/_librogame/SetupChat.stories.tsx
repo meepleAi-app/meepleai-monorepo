@@ -3,11 +3,11 @@
  *
  * SetupChat story — DS-17 Phase D-2 Task 11 (sub-issue #2174).
  *
- * There is NO real standalone component for the setup-chat panel. The chat
- * panel lives inside `GamebookPlayShell` via `useChatPanelStore` (Zustand)
- * and is not exposed independently. This story uses a Template K
- * presentational mock `SetupChatMock` that renders the full chat UI from
- * the mockup, driven by a single `state` prop.
+ * There is NO real standalone component for the setup-chat panel, and
+ * `GamebookPlayShell` has no chat panel of its own since #5367: its
+ * «Apri chat con agente» link leads to the chat of the game. This story uses
+ * a Template K presentational mock `SetupChatMock` that renders the full chat
+ * UI from the mockup, driven by a single `state` prop.
  *
  * The chat panel allows Aaron to query the "Game Tutor" agent about the
  * game rules and setup, backed by the Press Start + Rules KB. Key features:

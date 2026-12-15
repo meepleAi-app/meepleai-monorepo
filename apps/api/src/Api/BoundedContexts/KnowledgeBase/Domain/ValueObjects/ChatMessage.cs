@@ -37,6 +37,12 @@ internal sealed class ChatMessage
     // #4456: il costo del turno dell'assistente; null se il messaggio non ne ha uno (domande, messaggi salvati prima)
     public decimal? CostUsd { get; private set; }
 
+    /// <summary>
+    /// #5367 (D2): where in the manual an answer comes from, one reference per PDF and page, in the order they came.
+    /// Empty for a question, for an answer without sources and for a message saved before this existed.
+    /// </summary>
+    public IReadOnlyList<AnswerReference> References { get; private set; } = [];
+
     // Known roles
     public static readonly string UserRole = "user";
     public static readonly string AssistantRole = "assistant";
@@ -188,6 +194,20 @@ internal sealed class ChatMessage
 
         ProfileVersionId = profileVersionId;
         Language = language;
+    }
+
+    /// <summary>
+    /// #5367 (D2): saves where in the manual the answer comes from. It replaces what was there, keeps one of each PDF
+    /// and page, and keeps them in the order they arrive. Only an answer has references.
+    /// </summary>
+    public void SetReferences(IEnumerable<AnswerReference> references)
+    {
+        ArgumentNullException.ThrowIfNull(references);
+
+        if (!IsAssistantMessage)
+            throw new InvalidOperationException("References can only be set on assistant messages");
+
+        References = references.Distinct().ToList();
     }
 
     /// <summary>

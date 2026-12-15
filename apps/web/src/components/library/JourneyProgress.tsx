@@ -22,9 +22,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, ChevronDown, ChevronUp, Loader2, X } from 'lucide-react';
 
-import { useRecentChatSessions } from '@/hooks/queries/useChatSessions';
+import { useGameQuestions } from '@/hooks/queries/useGameQuestions';
 import { usePdfProcessingStatus } from '@/hooks/queries/usePdfProcessingStatus';
 import { api } from '@/lib/api';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 import { cn } from '@/lib/utils';
 
 // ============================================================================
@@ -105,8 +106,9 @@ export function JourneyProgress({ gameId, className }: JourneyProgressProps) {
   // niente da creare per gioco: il percorso va da KB pronta direttamente alla
   // chat, come la checklist di attivazione del gioco privato.
 
-  // Step 5 — chat threads for this game
-  const { data: chatData } = useRecentChatSessions(50);
+  // Step 4 — the questions asked on this game (#5367): they come from the chat threads of the game, private or not.
+  // The step read `chat_sessions` before, which a private game can never have (FK to `shared_games`).
+  const { data: questions } = useGameQuestions(gameId);
 
   // ── Derived step states ────────────────────────────────────────────────
 
@@ -121,8 +123,8 @@ export function JourneyProgress({ gameId, className }: JourneyProgressProps) {
     const pdfIsIndexed = pdfStatus?.status === 'indexed';
     const pdfIsProcessing = pdfStatus?.status === 'processing' || pdfStatus?.status === 'pending';
 
-    // Step 4: at least one chat session exists for this game
-    const hasChat = !!gameId && (chatData?.sessions ?? []).some(s => s.gameId === gameId);
+    // Step 4: at least one question was asked on this game
+    const hasChat = !!gameId && (questions?.length ?? 0) > 0;
 
     // --- Build step statuses (completed/active/pending) ---
     const s1 = hasGame;
@@ -178,12 +180,11 @@ export function JourneyProgress({ gameId, className }: JourneyProgressProps) {
         id: 'chat',
         label: 'Chat',
         status: step4Status,
-        // #5315: the page of the private game, where the questions on the rules are asked. `/library/<id>?tab=aiChat`
-        // was the chat tab of a page that no longer has tabs, and only forwards a private id here.
-        href: gameId ? `/library/private/${gameId}` : undefined,
+        // #5367: the chat of the private game, where the questions on the rules are asked.
+        href: gameId ? gameChatHref({ kind: 'private', id: gameId }) : undefined,
       },
     ];
-  }, [privateGamesData, gameId, pdfStatus, pdfLoading, pdfError, chatData]);
+  }, [privateGamesData, gameId, pdfStatus, pdfLoading, pdfError, questions]);
 
   // ── Journey complete? ──────────────────────────────────────────────────
   const isComplete = steps.every(s => s.status === 'completed');

@@ -7,7 +7,8 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.DTOs;
 /// Data transfer object for a PDF document.
 /// Issue #5186: Added ProcessingState, ProgressPercentage, RetryCount, MaxRetries, CanRetry, ErrorCategory, ProcessingError for frontend status display.
 /// #5315: <c>ViewerAnswers</c>, whether the answers of whoever asked for the list read this PDF, will read it once it has
-/// a searchable index, or never (<see cref="PdfViewerAnswers"/>) — set only by <c>GET /api/v1/games/{id}/pdfs</c>, for
+/// a searchable index, will not because no text was got out of it (#5363), or never (<see cref="PdfViewerAnswers"/>) —
+/// set only by <c>GET /api/v1/games/{id}/pdfs</c>, for
 /// the caller. Null, and left out of the JSON, everywhere else: the other routes that return a PDF keep their shape, and so
 /// does the admin sandbox, which lists the PDFs for nobody in particular.
 /// </summary>

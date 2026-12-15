@@ -6,9 +6,9 @@
  * e tiene il flag nelle letture che passano dallo schema (`getThreadById`, `addMessage`…), dove il
  * parsing lo toglieva.
  *
- * Non è ciò che protegge «Le tue domande» della pagina del gioco: `getThreadsByGame` non valida la
- * risposta, quindi `toGameQuestions` legge il JSON del server così com'è, e il suo filtro sui messaggi
- * cancellati è provato in `hooks/queries/__tests__/useGameQuestions.test.tsx`.
+ * Da #5367 anche `getThreadsByGame` passa dallo schema, quindi il flag arriva a `toGameQuestions` da qui
+ * (prima la lista non era validata e il JSON del server passava così com'era). Il filtro di «Le tue
+ * domande» sui messaggi cancellati è provato in `hooks/queries/__tests__/useGameQuestions.test.tsx`.
  */
 
 import { describe, expect, it } from 'vitest';

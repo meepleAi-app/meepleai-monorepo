@@ -5,8 +5,8 @@
  * **Il difetto.** Le pagine di `/sessions/[id]` leggono una `LiveGameSession`, ma i link verso di
  * esse venivano costruiti con id di tre aggregati diversi: `LiveGameSession`, `GameSession` e la
  * `Session` di `SessionTracking`. Con l'id sbagliato la pagina risponde 404. Il nome della variabile
- * non aiuta: `HomeFeed` e `PlayPanel` scrivevano `session.id` di una `GameSession` e l'inventario
- * fatto a mano li aveva dati per giusti.
+ * non aiuta: `PlayPanel` e il feed della home scrivevano `session.id` di una `GameSession` e
+ * l'inventario fatto a mano li aveva dati per giusti.
  *
  * **Cosa controlla.** Ogni template `/sessions/${…}` scritto nel sorgente, fuori dalle pagine di
  * `sessions/[id]` (che linkano la stessa sessione della rotta) e da `lib/api` (rotte API, non
@@ -49,7 +49,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
     { live: `SessionListItem.liveSessionId, da ${D4}` },
   ],
   'components/dashboard/session-hero.tsx': [{ live: D4 }],
-  'components/features/home/HomeFeed.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
   'components/session/BackToSessionFAB.tsx': [{ live: D4 }],

@@ -11,6 +11,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetGameDocuments;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbChunkById;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbChunks;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbDocumentById;
+using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetMyConversations;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GlobalKbSearch;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.ListUserKbDocs;
@@ -301,6 +302,13 @@ internal static class KnowledgeBaseEndpoints
         .RequireSession()
         .WithTags("ChatThreads")
         .WithDescription("Retrieve user's chat threads with filtering by agentType, gameId, status, and search");
+
+        // #5367 (D9): «Le tue conversazioni», una riga per thread col suo gioco
+        group.MapGet("/chat-threads/conversations", HandleGetMyConversations)
+        .WithName("GetMyConversations")
+        .RequireSession()
+        .WithTags("ChatThreads")
+        .Produces<ChatConversationListDto>(200);
     }
 
     private static void MapChatLifecycleEndpoints(RouteGroupBuilder group)
@@ -616,6 +624,27 @@ internal static class KnowledgeBaseEndpoints
         );
 
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
+
+        return Results.Ok(result);
+    }
+
+    /// <summary>
+    /// #5367 (D9): «Le tue conversazioni». Il gestore riporta la pagina ad almeno 1 e la dimensione fra 1 e 100.
+    /// </summary>
+    private static async Task<IResult> HandleGetMyConversations(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        HttpContext context = null!,
+        IMediator mediator = null!,
+        CancellationToken ct = default)
+    {
+        var session = context.Items[nameof(SessionStatusDto)] as SessionStatusDto;
+        if (session?.Principal?.Subject?.Id is not Guid userId)
+        {
+            return Results.Unauthorized();
+        }
+
+        var result = await mediator.Send(new GetMyConversationsQuery(userId, page, pageSize), ct).ConfigureAwait(false);
 
         return Results.Ok(result);
     }

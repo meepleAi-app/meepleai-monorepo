@@ -13,6 +13,9 @@ export * from './games.schemas';
 // Chat & Knowledge Base schemas
 export * from './chat.schemas';
 
+// «Le tue conversazioni» (#5367)
+export * from './chat-conversations.schemas';
+
 // PDF & Document Processing schemas
 export * from './pdf.schemas';
 
@@ -78,9 +81,6 @@ export * from './session-quota.schemas';
 // Email Verification schemas (Issue #3076)
 export * from './email-verification.schemas';
 
-// Chat Sessions schemas (Issue #3484)
-export * from './chat-sessions.schemas';
-
 // Tier-Strategy Configuration schemas (Issue #3440)
 export * from './tier-strategy.schemas';
 
@@ -139,9 +139,6 @@ export * from './session-invite.schemas';
 
 // Ownership & RAG Access schemas
 export * from './ownership.schemas';
-
-// Agent Documents schemas (user-scoped document selection)
-export * from './agent-documents.schemas';
 
 // Indexer Versions schemas (Issue #1673)
 export * from './indexer-versions.schemas';

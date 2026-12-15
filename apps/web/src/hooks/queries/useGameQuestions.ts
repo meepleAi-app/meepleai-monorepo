@@ -3,8 +3,8 @@
  * dall'utente sul gioco, dalla più recente, ciascuna con il suo thread e l'istante in cui è stata fatta.
  *
  * Le ultime domande, non la prima domanda di ogni thread: la chat del gioco riapre l'ultimo thread dell'utente
- * (`useGameChat`), quindi i thread di un gioco sono quasi sempre uno solo, e la sua prima domanda è la più vecchia mai
- * fatta. Le domande si cercano fra tutti i thread del gioco.
+ * (`useGameChatThread`), quindi i thread di un gioco sono quasi sempre uno solo, e la sua prima domanda è la più
+ * vecchia mai fatta. Le domande si cercano fra tutti i thread del gioco.
  *
  * `GET /api/v1/chat-threads?gameId=` (`api.chat.getThreadsByGame`) vale per i giochi del catalogo e per quelli
  * privati, e porta già i messaggi di ogni thread: nessuna richiesta per thread. I thread dell'assistente in partita
@@ -34,8 +34,11 @@ export interface GameQuestion {
 /** Quante domande mostra la pagina. */
 export const GAME_QUESTIONS_LIMIT = 3;
 
-/** La stessa chiave del pannello delle conversazioni del gioco (`ChatDrawerSheet`): stessa richiesta, una cache. */
-export const gameChatThreadsKey = (gameId: string) => ['game-chat-threads', gameId] as const;
+/** La radice delle chiavi dei thread di un gioco: prefisso di quella di ogni gioco, per invalidarle tutte insieme. */
+export const gameChatThreadsKeyRoot = ['game-chat-threads'] as const;
+
+/** La chiave dei thread di un gioco: «Le tue domande» e la riapertura della chat (`useGameChatThread`) leggono la stessa richiesta, una cache. */
+export const gameChatThreadsKey = (gameId: string) => [...gameChatThreadsKeyRoot, gameId] as const;
 
 interface AskedQuestion extends GameQuestion {
   readonly instant: number;
@@ -83,7 +86,9 @@ export function useGameQuestions(
     queryFn: () => api.chat.getThreadsByGame(gameId ?? ''),
     enabled: !!gameId,
     select: toGameQuestions,
-    // The chat page does not go through this cache: a question asked there must show when the game page opens again.
+    // The chat of the game reads this same key (`useGameChatThread`) and invalidates it after each answer. It is still
+    // read again at every opening: a question asked where this cache is not invalidated (another tab, another device)
+    // must show when the game page opens again.
     staleTime: 0,
     refetchOnMount: true,
   });

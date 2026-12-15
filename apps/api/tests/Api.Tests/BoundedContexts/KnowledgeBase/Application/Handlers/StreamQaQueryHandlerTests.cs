@@ -66,6 +66,8 @@ public partial class StreamQaQueryHandlerTests
     private readonly Mock<ILogger<AnswerPipeline>> _loggerMock;
     private readonly FakeTimeProvider _fakeTimeProvider;
     private readonly Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.InMemoryContinuationTokenStore _continuations = new();
+    // #5367: the recorder of the game chat. By default it saves nothing, like a recorder that finds no thread to save in.
+    private readonly Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.RecordingChatAnswerRecorder _answerRecorder = new();
     private readonly StreamQaQueryHandler _handler;
 
     public StreamQaQueryHandlerTests()
@@ -141,6 +143,12 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.GetByGameIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<VectorDocument>());
 
+        // #5367: the references of an answer ask which of the PDFs its passages name the asker can read. By default
+        // none of them is a PDF, as with the vector id the citations fall back to above.
+        _pdfDocumentRepositoryMock
+            .Setup(x => x.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<Api.BoundedContexts.DocumentProcessing.Domain.Entities.PdfDocument>());
+
         _handler = new StreamQaQueryHandler(new AnswerPipeline(
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.PassageSearch(Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.Retrieval(
                 _searchQueryHandler, _rerankerMock.Object, _intentClassifierMock.Object),
@@ -161,6 +169,7 @@ public partial class StreamQaQueryHandlerTests
             Mock.Of<Api.Services.IFeatureFlagService>(),
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.CitedPageTrustTestDoubles.AllPagesBelieved(),
             _continuations,
+            _answerRecorder,
             _loggerMock.Object,
             _fakeTimeProvider
         ));
@@ -2444,6 +2453,7 @@ public partial class StreamQaQueryHandlerTests
             featureFlags ?? Mock.Of<Api.Services.IFeatureFlagService>(),
             pageTrust ?? Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.CitedPageTrustTestDoubles.AllPagesBelieved(),
             _continuations,
+            _answerRecorder,
             _loggerMock.Object,
             _fakeTimeProvider));
     }

@@ -5,7 +5,7 @@
  *
  * Provides a minimal chat interface embedded in the play view. Expands on tap
  * and collapses to a single-line summary. Uses a simple message list with an
- * input form (not the full ChatThreadView to keep the play page lightweight).
+ * input form (not the chat of the game, `features/game-chat`, to keep the play page lightweight).
  *
  * Issue #5587 — Live Game Session UI
  */
@@ -100,9 +100,7 @@ export function SessionChatWidget({
           className="h-4 w-4 text-amber-600 dark:text-amber-400 flex-shrink-0"
           aria-hidden="true"
         />
-        <span className="text-sm font-semibold text-foreground flex-1 truncate">
-          Chat regole
-        </span>
+        <span className="text-sm font-semibold text-foreground flex-1 truncate">Chat regole</span>
 
         {!expanded && lastAssistantMsg && (
           <span className="text-xs text-muted-foreground truncate max-w-[50%]">

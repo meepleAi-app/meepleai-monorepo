@@ -4,7 +4,6 @@ import { useState, type ReactNode } from 'react';
 
 import { usePathname } from 'next/navigation';
 
-import { ChatSlideOverPanel } from '@/components/chat/panel/ChatSlideOverPanel';
 import { AppTopBar } from '@/components/layout/AppNav/AppTopBar';
 import { isImmersiveRoute } from '@/components/layout/AppNav/immersive-routes';
 import { MobileBottomBar } from '@/components/layout/AppNav/MobileBottomBar';
@@ -80,7 +79,6 @@ export function DesktopShell({ children }: DesktopShellProps) {
         {children}
       </main>
 
-      <ChatSlideOverPanel />
       <MobileBottomBar />
       <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>

@@ -250,14 +250,10 @@ test('Alpha demo — happy path mobile', async ({ page }) => {
     await page.waitForTimeout(500);
   }
 
+  // `/chat/new?game=` redirects to the chat of the game (#5367).
   await page.goto(`/chat/new?game=${userGameId}`);
+  await page.waitForURL(url => url.pathname.endsWith('/agent'), { timeout: 60_000 });
   await page.waitForLoadState('domcontentloaded');
-  // Wait for "Preparazione..." spinner to finish (NewChatView dynamic load + thread init)
-  await page
-    .waitForFunction(() => !document.body.innerText.toLowerCase().includes('preparazione'), {
-      timeout: 60_000,
-    })
-    .catch(() => {});
   await page.waitForTimeout(2_000);
   await shot(page, '16-chat-empty');
 

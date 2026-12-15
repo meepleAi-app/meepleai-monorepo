@@ -25,6 +25,13 @@ internal static class KbIndex
     /// <summary><c>VectorDocumentEntity.IndexingStatus</c> once the embeddings are written (#4609).</summary>
     public const string CompletedStatus = "completed";
 
+    /// <summary>
+    /// <c>VectorDocumentEntity.IndexingStatus</c> while the index is being written: <c>IndexPdfCommandHandler</c> and
+    /// <c>PdfIndexingPipeline.BeginIndexingAsync</c> mark it so before the embeddings, and a completed write turns it
+    /// into <see cref="CompletedStatus"/> (#5363).
+    /// </summary>
+    public const string BeingWrittenStatus = "processing";
+
     /// <summary>The ids of the PDFs whose index is searchable, as a subquery EF inlines.</summary>
     public static IQueryable<Guid> IndexedPdfIds(MeepleAiDbContext db) => Searchable(db).Select(v => v.PdfDocumentId);
 

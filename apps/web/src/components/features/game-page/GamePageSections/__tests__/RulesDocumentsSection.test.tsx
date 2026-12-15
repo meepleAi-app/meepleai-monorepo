@@ -131,8 +131,8 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
     expect(within(section()).queryByRole('link', { name: 'Carica PDF' })).not.toBeInTheDocument();
   });
 
-  // #5315, decisioni del 2026-12-13: l'etichetta segue le risposte di chi guarda, come la fascia, a tre valori
-  // (`viewerAnswers`). Chi ha dichiarato il possesso vede anche il PDF privato di un altro (lo può scaricare), che le sue
+  // #5315, decisioni del 2026-12-13: l'etichetta segue le risposte di chi guarda, come la fascia, coi valori di
+  // `viewerAnswers` (il quarto, `NoText`, è di #5363). Chi ha dichiarato il possesso vede anche il PDF privato di un altro (lo può scaricare), che le sue
   // risposte non leggeranno mai.
   const EVERY_STATE = ['Ready', 'Pending', 'Extracting', 'Embedding', 'Failed'] as const;
 
@@ -169,8 +169,7 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
   });
 
   // Le risposte lo leggeranno quando avrà un indice cercabile: l'etichetta è quella dello stato, e mai «pronto». Un PDF
-  // `Ready` senza un indice cercabile non blocca le domande né è fallito (`DocumentReadiness`): è «in attesa», anche
-  // quando l'indice è vuoto o mai costruito e solo una reindicizzazione o un nuovo caricamento gliene darà uno.
+  // `Ready` che è `NotYet` ha l'indice in scrittura (#5363): è «in attesa».
   it('un PDF che le tue risposte leggeranno dice lo stato di elaborazione, e mai «pronto»', () => {
     expect(labelsOf('NotYet')).toEqual([
       'Ready.pdfin attesa',
@@ -179,6 +178,59 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
       'Embedding.pdfin lavorazione',
       'Failed.pdfnon riuscito',
     ]);
+  });
+
+  // #5363 (mockup page-game-chat.html, state-12): un PDF pronto il cui indice è vuoto, o non è mai stato costruito, non
+  // dice più «in attesa», che promette un'attesa che non finisce da sola. L'etichetta descrive senza dare ordini, e la
+  // riga sotto dice perché le risposte non lo leggono.
+  const NO_TEXT_EXPLANATION =
+    "Il PDF c'è, ma non ne abbiamo ricavato testo: le risposte non lo leggono.";
+
+  it('un PDF da cui non si è ricavato testo dice «nessun testo letto», e che le risposte non lo leggono', () => {
+    expect(labelsOf('NoText')).toEqual(
+      EVERY_STATE.map(state => `${state}.pdfnessun testo letto${NO_TEXT_EXPLANATION}`)
+    );
+  });
+
+  // Il `.flag` del mockup (page-game-chat.html, state-12): «nessun testo letto» non ha il peso di uno stato fra gli altri,
+  // ma quello del testo, in grassetto. Le pagine, accanto, restano dette piano.
+  it('«nessun testo letto» è in grassetto e nel colore del testo; gli altri stati no', () => {
+    renderSection({
+      documents: {
+        status: 'ready',
+        data: [
+          pdf({ viewerAnswers: 'NoText' }),
+          pdf({
+            id: '77777777-7777-4777-8777-777777777777',
+            fileName: 'Espansione.pdf',
+            viewerAnswers: 'NotYet',
+          }),
+        ],
+      },
+    });
+    const flag = within(section()).getByText('nessun testo letto');
+    expect(flag.tagName).toBe('SPAN');
+    expect(flag).toHaveClass('font-extrabold', 'text-foreground');
+    expect(flag.parentElement).toHaveTextContent('24 pagine · nessun testo letto');
+    expect(flag.parentElement).toHaveClass('text-muted-foreground');
+    expect(within(section()).getByText('24 pagine · in attesa')).not.toHaveClass('font-extrabold');
+  });
+
+  it('la spiegazione c’è solo per il PDF senza testo', () => {
+    renderSection({
+      documents: {
+        status: 'ready',
+        data: [
+          pdf({ viewerAnswers: 'NoText' }),
+          pdf({
+            id: '77777777-7777-4777-8777-777777777777',
+            fileName: 'Espansione.pdf',
+            viewerAnswers: 'NotYet',
+          }),
+        ],
+      },
+    });
+    expect(within(section()).getAllByText(NO_TEXT_EXPLANATION)).toHaveLength(1);
   });
 
   // Nessuna elaborazione lo farà leggere: il PDF privato di un altro, uno tolto dalle risposte, un gioco su cui non puoi

@@ -95,7 +95,7 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 
 | caso | cosa succede |
 |---|---|
-| la domanda arriva oltre la quota | si ferma prima della cache e prima del gateway. Nello stream: un evento `Error` con codice `TIER_LIMIT_EXCEEDED` e i campi `limitType`, `current`, `max`, `upgradeUrl`. Fuori dallo stream: `403` con `error: "tier_limit_exceeded"` e gli stessi campi |
+| la domanda arriva oltre la quota | si ferma prima della cache e prima del gateway. Nello stream: un evento `Error` con codice `TIER_LIMIT_EXCEEDED` e i campi `limitType`, `current`, `max`, `upgradeUrl`, `resetsAt`. Fuori dallo stream: `403` con `error: "tier_limit_exceeded"` e gli stessi campi, tranne `resetsAt` |
 | la risposta è stata consegnata, dal modello o **dalla cache** | il contatore cresce di uno, prima dell'evento `Complete` |
 | il gateway rifiuta (`AI_BUDGET_*`), la risposta si interrompe a metà, l'accesso è negato, la ricerca non trova niente | il contatore non cresce |
 | una domanda fra giochi | conta uno, quanti che siano i giochi |
@@ -103,7 +103,7 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 | admin ed editor | nessun limite, e il contatore non cresce |
 | Redis non risponde | la domanda passa. È voluto: la spesa la protegge il tetto del gateway, che invece blocca (`AI_BUDGET_UNAVAILABLE`) |
 
-**Il contatore** è in Redis: `tier:usage:{userId}:AgentQuery:{yyyy-MM-dd}`, dove il giorno è quello **UTC**, e scade da solo dopo due giorni. Per questo il frontend dice all'utente l'ora del suo fuso in cui il conteggio riparte, con «mezzanotte UTC» accanto.
+**Il contatore** è in Redis: `tier:usage:{userId}:AgentQuery:{yyyy-MM-dd}`, dove il giorno è quello **UTC**, e scade da solo dopo due giorni. Il momento in cui il conteggio riparte lo dà il backend, non il frontend: `TierEnforcementService.WindowEndOf` lo calcola dalla stessa finestra del contatore (per `AgentQuery`, la prossima mezzanotte UTC), e l'evento `Error` `TIER_LIMIT_EXCEEDED` lo porta come `resetsAt`, in ISO 8601 UTC con la `Z`. Il frontend lo dice nell'ora del fuso di chi legge, senza nominare l'UTC: «Il conteggio riparte alle 01:00.» nell'avviso, «Puoi chiedere di nuovo dalle 01:00» nel campo della chat. Se `resetsAt` manca o non è una data col fuso, ricade sulla prossima mezzanotte UTC (`quotaResetsAt`, `apps/web/src/lib/tier-limit.ts`).
 
 **Quando Redis è giù la quota non vale per nessuno.** Lo si vede da un warning nel log dell'API («The plan quota of user … could not be read») e dalla metrica `meepleai.answer.quota.unreadable`, che su Prometheus si chiama `meepleai_answer_quota_unreadable_checks_total` (l'exporter aggiunge l'unità e `_total`). Non c'è ancora un allarme che la legga.
 

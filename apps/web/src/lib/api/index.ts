@@ -41,7 +41,6 @@ import {
   createBadgesClient,
   createRateLimitsClient,
   createEmailVerificationClient,
-  createChatSessionsClient,
   createTestResultsClient,
   createTierStrategyClient,
   createDashboardClient,
@@ -69,7 +68,6 @@ import {
   createContactClient,
   createAdminContactMessagesClient,
   createAgentMemoryClient,
-  createAgentDocumentsClient,
   createInfrastructureClient,
   createSessionFlowClient,
   createAgentSessionsClient,
@@ -100,7 +98,6 @@ import {
   type BadgesClient,
   type RateLimitsClient,
   type EmailVerificationClient,
-  type ChatSessionsClient,
   type TestResultsClient,
   type TierStrategyClient,
   type DashboardClient,
@@ -128,7 +125,6 @@ import {
   type ContactClient,
   type AdminContactMessagesClient,
   type AgentMemoryClient,
-  type AgentDocumentsClient,
   type InfrastructureClient,
   type SessionFlowClient,
   type AgentSessionsClient,
@@ -279,9 +275,6 @@ export interface ApiClient {
   /** Email Verification (Issue #3076) */
   emailVerification: EmailVerificationClient;
 
-  /** Chat Sessions Persistence (Issue #3484) */
-  chatSessions: ChatSessionsClient;
-
   /** Test Results History & Persistence (Issue #3379) */
   testResults: TestResultsClient;
 
@@ -362,9 +355,6 @@ export interface ApiClient {
 
   /** Agent Memory — groups, game memory, player stats */
   agentMemory: AgentMemoryClient;
-
-  /** User-scoped agent document selection */
-  agentDocuments: AgentDocumentsClient;
 
   /** AI Infrastructure Dashboard (admin) */
   infrastructure: InfrastructureClient;
@@ -455,7 +445,6 @@ export function createApiClient(config?: ApiClientConfig): ApiClient {
     badges: createBadgesClient({ httpClient }), // ISSUE-2747
     rateLimits: createRateLimitsClient({ httpClient }), // ISSUE-2750
     emailVerification: createEmailVerificationClient({ httpClient }), // ISSUE-3076
-    chatSessions: createChatSessionsClient({ httpClient }), // ISSUE-3484
     testResults: createTestResultsClient({ httpClient }), // ISSUE-3379
     tierStrategy: createTierStrategyClient({ httpClient }), // ISSUE-3440
     dashboard: createDashboardClient({ httpClient }), // ISSUE-3316, ISSUE-3319
@@ -483,7 +472,6 @@ export function createApiClient(config?: ApiClientConfig): ApiClient {
     contact: createContactClient({ httpClient }), // Public contact form
     adminContactMessages: createAdminContactMessagesClient({ httpClient }), // #5266
     agentMemory: createAgentMemoryClient({ httpClient }), // AgentMemory
-    agentDocuments: createAgentDocumentsClient({ httpClient }), // User agent document selection
     infrastructure: createInfrastructureClient({ httpClient }), // AI Infrastructure Dashboard
     sessionFlow: createSessionFlowClient({ httpClient }), // Session Flow v2.1
     agentSessions: createAgentSessionsClient({ httpClient }), // Issue #3375 — agent launch/end

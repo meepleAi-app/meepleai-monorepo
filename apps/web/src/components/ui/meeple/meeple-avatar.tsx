@@ -4,8 +4,9 @@
  * Displays an animated meeple character representing the AI assistant
  * with different visual states to communicate AI activity/confidence.
  *
- * **Active consumers (transitive):**
- * - `ui/meeple/chat-message.tsx` → `chat-unified/ChatMessageList.tsx` (#292)
+ * **Consumers:** `ui/meeple/chat-message.tsx`, which has no product surface (see there). The avatar itself is
+ * shown in the admin UI library (`admin/ui-library/component-map.ts`) and the showcase
+ * (`showcase/stories/meeple-avatar.story.tsx`).
  *
  * @see docs/04-frontend/wireframes-playful-boardroom.md (lines 358-389)
  * @see docs/04-frontend/improvements/03-brainstorm-ideas.md (#2.1 AI Avatar)

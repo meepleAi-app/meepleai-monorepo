@@ -13,7 +13,7 @@ function renderButton(
     state: VoiceRecognitionState;
     onTap: () => void;
     disabled: boolean;
-    size: 'sm' | 'md' | 'lg';
+    size: 'sm' | 'md' | 'lg' | 'touch';
   }> = {}
 ) {
   const props = {
@@ -76,43 +76,60 @@ describe('VoiceMicButton', () => {
   });
 
   // ------------------------------------------------------------------
-  // aria-label per state
+  // aria-label per state (#5367, C15: le etichette sono in italiano)
   // ------------------------------------------------------------------
   describe('aria-label', () => {
-    it('has "Start voice input" for idle state', () => {
-      renderButton({ state: 'idle' });
-      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Start voice input');
+    it('le etichette sono in italiano', () => {
+      const attese: Array<[VoiceRecognitionState, string]> = [
+        ['idle', 'Detta la domanda'],
+        ['requesting', 'Chiedo il microfono…'],
+        ['listening', 'Ferma la dettatura'],
+        ['processing', 'Sto trascrivendo…'],
+        ['error', 'Dettatura non riuscita: tocca per riprovare'],
+      ];
+      for (const [state, label] of attese) {
+        const { unmount } = renderButton({ state });
+        expect(screen.getByRole('button')).toHaveAttribute('aria-label', label);
+        unmount();
+      }
     });
 
-    it('has "Requesting microphone access" for requesting state', () => {
-      renderButton({ state: 'requesting' });
-      expect(screen.getByRole('button')).toHaveAttribute(
-        'aria-label',
-        'Requesting microphone access'
-      );
-    });
-
-    it('has "Listening - tap to stop" for listening state', () => {
-      renderButton({ state: 'listening' });
-      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Listening - tap to stop');
-    });
-
-    it('has "Processing speech" for processing state', () => {
-      renderButton({ state: 'processing' });
-      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Processing speech');
-    });
-
-    it('has "Voice input error - tap to retry" for error state', () => {
-      renderButton({ state: 'error' });
-      expect(screen.getByRole('button')).toHaveAttribute(
-        'aria-label',
-        'Voice input error - tap to retry'
-      );
-    });
-
-    it('has "Voice input unavailable" when disabled', () => {
+    // Il nome del mockup approvato (page-game-chat.html, il microfono spento in state-04 e state-07): lo stato spento lo
+    // dice `disabled`, non il nome.
+    it('da spento dice ancora «Detta la domanda»', () => {
       renderButton({ state: 'idle', disabled: true });
-      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Voice input unavailable');
+      expect(screen.getByRole('button')).toHaveAttribute('aria-label', 'Detta la domanda');
+      expect(screen.getByRole('button')).toBeDisabled();
+    });
+  });
+
+  // ------------------------------------------------------------------
+  // Misura e token (#5367, C15)
+  // ------------------------------------------------------------------
+  describe('misura e token', () => {
+    it('size touch è un bersaglio da 44 px', () => {
+      renderButton({ state: 'idle', size: 'touch' });
+      expect(screen.getByRole('button')).toHaveClass('h-11', 'w-11');
+    });
+
+    it('senza size resta da 40 px', () => {
+      renderButton({ state: 'idle' });
+      expect(screen.getByRole('button')).toHaveClass('h-10', 'w-10');
+    });
+
+    it('in ascolto usa i token foreground/background, non un rosso fisso', () => {
+      renderButton({ state: 'listening' });
+      const button = screen.getByRole('button');
+      expect(button).toHaveClass('bg-foreground', 'text-background');
+      expect(button.className).not.toMatch(/red-/);
+    });
+
+    // #5133: il rosso del testo è il token del testo, leggibile anche nel tema scuro; quello del fondo no.
+    it('in errore il testo è text-destructive-text, non un rosso fisso', () => {
+      renderButton({ state: 'error' });
+      const button = screen.getByRole('button');
+      expect(button).toHaveClass('text-destructive-text');
+      expect(button.className).not.toMatch(/red-/);
     });
   });
 

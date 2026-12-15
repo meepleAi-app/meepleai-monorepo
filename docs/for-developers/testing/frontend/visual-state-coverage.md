@@ -122,7 +122,7 @@ No overlap. The state coverage gate is **declarative** (state names match), not 
 ## References
 
 - Spec: [`docs/for-developers/specs/2026-05-12-ws-d-state-coverage-design.md`](../../specs/2026-05-12-ws-d-state-coverage-design.md)
-- Roadmap: [`docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`](../../specs/2026-05-12-mockup-conformity-roadmap.md) §3 WS-D
+- Roadmap: `docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md` §3 WS-D. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`
 - Plan: [`docs/for-developers/plans/2026-05-12-ws-d-foundation.md`](../../plans/2026-05-12-ws-d-foundation.md)
 - Umbrella issue: #1066
 - Tracking issue: #1070

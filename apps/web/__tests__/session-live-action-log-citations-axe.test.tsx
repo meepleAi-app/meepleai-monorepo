@@ -4,8 +4,8 @@
  * Renders the timeline with a chat entry carrying citations[] and runs axe-core.
  * Structural a11y (roles, labels, aria) is enforced here; the color-contrast rule is
  * exercised by the E2E `Frontend - A11y E2E` job (jsdom cannot compute contrast). The
- * chip color reuses the knowledge-base token (--c-kb, same as CitationChip) which is
- * AA-compliant in both themes.
+ * chip color reuses the knowledge-base token (--c-kb), which is AA-compliant in both
+ * themes.
  */
 
 import { describe, it, expect } from 'vitest';

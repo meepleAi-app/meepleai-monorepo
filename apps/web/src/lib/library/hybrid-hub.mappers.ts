@@ -15,9 +15,11 @@
  */
 
 import type { AgentDto } from '@/lib/api/schemas/agents.schemas';
-import type { ChatSessionSummaryDto } from '@/lib/api/schemas/chat-sessions.schemas';
+import type { ConversationSummary } from '@/lib/api/schemas/chat-conversations.schemas';
 import type { GameSessionDto } from '@/lib/api/schemas/games.schemas';
 import type { UserLibraryEntry } from '@/lib/api/schemas/library.schemas';
+import { conversationTitle } from '@/lib/chat/conversation-title';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 
 import { isKbEntry } from './library-filters';
 
@@ -115,15 +117,18 @@ export function sessionToHubItem(session: GameSessionDto): SessionHubItem {
   };
 }
 
-export function chatToHubItem(chat: ChatSessionSummaryDto): ChatHubItem {
+/**
+ * #5367 (D9): una conversazione di «Le tue conversazioni», cioè un thread col suo gioco. Il titolo è lo stesso
+ * dell'elenco (`conversationTitle`), e il link riapre il thread nella chat del gioco, del catalogo o privato.
+ */
+export function conversationToHubItem(c: ConversationSummary): ChatHubItem {
   return {
-    id: chat.id,
+    id: c.id,
     entity: 'chat',
-    title: chat.title ?? `Chat ${chat.id.slice(0, 8)}`,
-    subtitle: chat.gameTitle ?? chat.agentName ?? undefined,
-    updatedAt: chat.lastMessageAt ?? chat.createdAt,
-    href: `/chat/${chat.id}`,
-    gameName: chat.gameTitle ?? undefined,
-    messageCount: chat.messageCount,
+    title: conversationTitle(c),
+    subtitle: c.game.title,
+    updatedAt: c.lastMessageAt,
+    href: gameChatHref(c.game, { thread: c.id }),
+    gameName: c.game.title,
   };
 }

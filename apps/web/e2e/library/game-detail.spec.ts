@@ -131,9 +131,8 @@ test.describe('La pagina del gioco della libreria', () => {
     await expect(page).toHaveURL(new RegExp(`/library/${game.gameId}/agent$`), {
       timeout: 30_000,
     });
-    await expect(
-      page.getByRole('heading', { level: 1, name: `Chiedi alle regole di ${game.title}` })
-    ).toBeVisible();
+    // La testata della chat (#5367): l'`h1` è il titolo del gioco, come nella pagina del gioco.
+    await expect(page.getByRole('heading', { level: 1, name: game.title })).toBeVisible();
     await expect(page.getByRole('link', { name: `Torna a ${game.title}` })).toHaveAttribute(
       'href',
       `/library/${game.gameId}`

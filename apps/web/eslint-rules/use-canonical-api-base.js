@@ -17,8 +17,9 @@
  * guarda il NOME e non il sintomo:
  *
  *   - `useGameStateSignalR.ts` costruiva `undefined/hubs/gamestate`.
- *   - `AgentChatPanel.tsx` ricadeva su `http://localhost:8080`, cioe' in staging mandava il
- *     browser dell'utente alla sua propria macchina. In sviluppo funzionava per coincidenza.
+ *   - il pannello della chat dell'agente (tolto con #5367) ricadeva su `http://localhost:8080`,
+ *     cioe' in staging mandava il browser dell'utente alla sua propria macchina. In sviluppo
+ *     funzionava per coincidenza.
  *   - `app/api/metrics/bgg-attempt/route.ts` ricadeva su `localhost:8080` **server-side**, dove
  *     dentro il container `web` non ascolta nessuno: il beacon del contatore
  *     `meepleai_bgg_url_attempted_render_total_attempts_total` (SLO=0, P1 di conformita' ToS

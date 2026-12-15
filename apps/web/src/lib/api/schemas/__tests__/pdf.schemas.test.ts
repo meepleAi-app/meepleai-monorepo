@@ -260,6 +260,7 @@ describe('PdfDocumentDtoSchema', () => {
 
   // #5315, decisione del 2026-12-13 («tre valori»): `GET /api/v1/games/{id}/pdfs` dice se le risposte di chi chiede
   // leggono il PDF, lo leggeranno a elaborazione finita o mai, con i nomi dell'enum del backend (`PdfViewerAnswers`).
+  // #5363 aggiunge `NoText`: il PDF è pronto, ma non se ne è ricavato testo da leggere.
   describe('viewerAnswers', () => {
     const base = {
       id: '550e8400-e29b-41d4-a716-446655440000',
@@ -272,7 +273,7 @@ describe('PdfDocumentDtoSchema', () => {
       pageCount: null,
     };
 
-    it.each(['Read', 'NotYet', 'Never'] as const)('legge «%s»', value => {
+    it.each(['Read', 'NotYet', 'NoText', 'Never'] as const)('legge «%s»', value => {
       expect(PdfDocumentDtoSchema.parse({ ...base, viewerAnswers: value }).viewerAnswers).toBe(
         value
       );

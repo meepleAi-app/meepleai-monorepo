@@ -99,12 +99,13 @@ internal static class SessionCommandEndpoints
         .WithTags("SessionTracking")
         .WithSummary("Create a new collaborative game session")
         .Produces(201)
-        .Produces(400)
+        .Produces(400)  // validation, and #5362 the tracking-session quota of the caller's tier: {"error":"quota_exceeded"}
         .Produces(401)
         .Produces(403)  // #5315: gameNightEventId of a night the caller does not sit at (organizer, RSVP member, accepted email guest)
         .Produces(404)  // gameNightEventId of a night that does not exist
-        .Produces(422)  // #5338: a participant other than the owner linked to a userId that is not the caller's
-        .Produces(409); // a night that takes no more games (not Published/InProgress, or 5 open sessions), or a concurrent attach
+        .Produces(409)  // a night that takes no more games (not Published/InProgress, or 5 open sessions), or a concurrent attach
+        .Produces(422); // #5338: a participant other than the owner linked to a userId that is not the caller's;
+                        // #5362: the game's rulebook is not ready yet: {"error":"kb_not_ready"} (CreateSessionCommandHandler)
     }
 
     /// <summary>

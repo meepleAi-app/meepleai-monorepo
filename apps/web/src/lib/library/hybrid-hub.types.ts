@@ -21,8 +21,9 @@
  * `href` is the canonical navigation target rendered by the grid card click.
  * Final URL shapes are still subject to routing decisions in Phase 2; the
  * mappers stick to current public routes (`/library/{gameId}`,
- * `/agents/{id}`, `/knowledge-base/{id}`, `/sessions/{id}`, `/chat/{id}`)
- * and any redirect can be done at the routing layer later.
+ * `/agents/{id}`, `/knowledge-base/{id}`, `/sessions/{id}`, and the chat of
+ * the game `/library/{gameId}/agent?thread={id}`, #5367) and any redirect can
+ * be done at the routing layer later.
  */
 
 import type { GameStateType } from '@/lib/api/schemas/library.schemas';
@@ -83,7 +84,6 @@ export interface SessionHubItem extends HybridHubItemBase {
 export interface ChatHubItem extends HybridHubItemBase {
   readonly entity: 'chat';
   readonly gameName?: string;
-  readonly messageCount?: number;
 }
 
 export type HybridHubItem = GameHubItem | AgentHubItem | KbHubItem | SessionHubItem | ChatHubItem;

@@ -90,7 +90,6 @@ const items: HybridHubItem[] = [
     subtitle: 'Catan',
     updatedAt: '2026-03-01T00:00:00Z',
     href: '/chat/c1',
-    messageCount: 3,
   },
   // #4081: due agenti che differiscono SOLO per isSystemDefined, cosi' il chip non puo'
   // dipendere da nient'altro (nome, gioco, stato).

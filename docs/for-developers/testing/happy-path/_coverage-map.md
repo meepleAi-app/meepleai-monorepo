@@ -66,7 +66,7 @@
 | `(authenticated)/knowledge-base` | Smoke |
 | `(authenticated)/knowledge-base/global` | Smoke |
 | `(authenticated)/knowledge-base/[id]` | Smoke |
-| `(authenticated)/knowledge-base/[id]/pdf` | Flow |
+| `(authenticated)/knowledge-base/[id]/pdf` | — (tolta con #5367: era uno stub) |
 | `(authenticated)/kb/[id]` | Smoke |
 | `(public)/library/shared/[token]` | Smoke |
 | `(authenticated)/gamebook` | Smoke |

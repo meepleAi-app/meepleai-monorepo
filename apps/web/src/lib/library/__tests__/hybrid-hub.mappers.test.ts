@@ -1,16 +1,13 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import type { AgentDto } from '@/lib/api/schemas/agents.schemas';
-import type { ChatSessionSummaryDto } from '@/lib/api/schemas/chat-sessions.schemas';
+import type { ConversationSummary } from '@/lib/api/schemas/chat-conversations.schemas';
 import type { GameSessionDto } from '@/lib/api/schemas/games.schemas';
 import type { UserLibraryEntry } from '@/lib/api/schemas/library.schemas';
 
 import {
   agentToHubItem,
-  chatToHubItem,
+  conversationToHubItem,
   kbDocToHubItem,
   libraryEntryToHubItem,
   sessionToHubItem,
@@ -275,71 +272,46 @@ describe('sessionToHubItem', () => {
   });
 });
 
-const baseChat: ChatSessionSummaryDto = {
+// #5367 (D9): la scheda chat dell'hub legge i thread, non più `chat_sessions`.
+const baseConversation: ConversationSummary = {
   id: '00000000-0000-0000-0000-0000000000e1',
-  userId: '00000000-0000-0000-0000-000000000099',
-  gameId: '00000000-0000-0000-0000-0000000000aa',
-  gameTitle: 'Catan',
-  agentId: '00000000-0000-0000-0000-0000000000b1',
-  agentType: 'Tutor',
-  agentName: 'Catan Tutor',
-  title: 'How does the longest road work?',
-  messageCount: 8,
-  lastMessagePreview: 'The road must consist of...',
-  createdAt: '2026-04-22T10:00:00Z',
-  lastMessageAt: '2026-04-22T10:15:00Z',
-  isArchived: false,
+  title: 'Il faro e la stiva',
+  firstQuestion: 'Quante merci tiene la stiva?',
+  lastMessageAt: '2026-12-14T09:20:00Z',
+  game: {
+    kind: 'catalog',
+    id: '00000000-0000-0000-0000-0000000000aa',
+    title: 'Porto Ventoso',
+    tint: null,
+    coverUrl: null,
+  },
 };
 
-describe('chatToHubItem', () => {
-  it('maps a ChatSessionSummaryDto to a ChatHubItem with entity="chat"', () => {
-    const result = chatToHubItem(baseChat);
-    expect(result.entity).toBe('chat');
-    expect(result.id).toBe(baseChat.id);
-    expect(result.title).toBe('How does the longest road work?');
-    expect(result.subtitle).toBe('Catan');
-    expect(result.gameName).toBe('Catan');
-    expect(result.messageCount).toBe(8);
-    expect(result.href).toBe(`/chat/${baseChat.id}`);
+describe('conversationToHubItem', () => {
+  it('una conversazione diventa una voce chat: titolo, gioco, quando, link al thread', () => {
+    const { id, game, lastMessageAt } = baseConversation;
+    expect(conversationToHubItem(baseConversation)).toEqual({
+      id,
+      entity: 'chat',
+      title: 'Il faro e la stiva',
+      subtitle: 'Porto Ventoso',
+      updatedAt: lastMessageAt,
+      href: `/library/${game.id}/agent?thread=${id}`,
+      gameName: 'Porto Ventoso',
+    });
   });
 
-  // #5300: `/chats/{id}` era un 404. Il primo segmento dell'href deve essere una cartella di
-  // `app/` (anche dentro un gruppo di rotte) con una pagina dinamica sotto.
-  it('links to a route that exists', () => {
-    const [, segment, id] = chatToHubItem(baseChat).href!.split('/');
-    expect(id).toBe(baseChat.id);
-    const app = join(process.cwd(), 'src', 'app');
-    const candidates = [
-      join(app, segment),
-      ...readdirSync(app)
-        .filter(name => name.startsWith('('))
-        .map(group => join(app, group, segment)),
-    ];
-    const hasDynamicPage = (dir: string) =>
-      existsSync(dir) &&
-      readdirSync(dir).some(
-        name => /^\[[^.\]]+\]$/.test(name) && existsSync(join(dir, name, 'page.tsx'))
-      );
-    expect(candidates.some(hasDynamicPage)).toBe(true);
+  it('senza titolo, la prima domanda', () => {
+    const item = conversationToHubItem({ ...baseConversation, title: null });
+    expect(item.title).toBe('Quante merci tiene la stiva?');
   });
 
-  it('prefers lastMessageAt over createdAt for updatedAt', () => {
-    const result = chatToHubItem(baseChat);
-    expect(result.updatedAt).toBe('2026-04-22T10:15:00Z');
-  });
-
-  it('falls back to createdAt when lastMessageAt is null', () => {
-    const result = chatToHubItem({ ...baseChat, lastMessageAt: null });
-    expect(result.updatedAt).toBe('2026-04-22T10:00:00Z');
-  });
-
-  it('uses agentName as subtitle when gameTitle is null', () => {
-    const result = chatToHubItem({ ...baseChat, gameTitle: null });
-    expect(result.subtitle).toBe('Catan Tutor');
-  });
-
-  it('uses a short-id fallback title when title is null', () => {
-    const result = chatToHubItem({ ...baseChat, title: null });
-    expect(result.title).toBe('Chat 00000000');
+  it('gioco privato: href sulla rotta privata', () => {
+    const { id, game } = baseConversation;
+    const item = conversationToHubItem({
+      ...baseConversation,
+      game: { ...game, kind: 'private' },
+    });
+    expect(item.href).toBe(`/library/private/${game.id}/agent?thread=${id}`);
   });
 });

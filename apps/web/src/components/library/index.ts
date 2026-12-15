@@ -5,12 +5,9 @@
  */
 
 export { AddToLibraryButton, type AddToLibraryButtonProps } from './AddToLibraryButton';
-export { FavoriteToggle, type FavoriteToggleProps } from './FavoriteToggle';
 export { QuotaStatusBar, type QuotaStatusBarProps } from './QuotaStatusBar';
 export { QuotaStickyHeader, type QuotaStickyHeaderProps } from './QuotaStickyHeader';
 export { LibraryFilters, type LibraryFiltersProps } from './LibraryFilters';
-export { EditNotesModal, type EditNotesModalProps } from './EditNotesModal';
-export { RemoveGameDialog, type RemoveGameDialogProps } from './RemoveGameDialog';
 export { MeepleLibraryGameCard, MeepleLibraryGameCardSkeleton } from './MeepleLibraryGameCard';
 
 // Dynamic import to prevent DOMMatrix SSR error with react-pdf (Issue #4133)
@@ -32,15 +29,6 @@ export { ShareLibraryModal } from './ShareLibraryModal';
 
 // View Mode Toggle (Issue #2866)
 export { ViewModeToggle, type ViewModeToggleProps, type ViewMode } from './ViewModeToggle';
-
-// Game Table Components (replaces legacy game-detail — Issue #3513)
-export {
-  GameTableLayout,
-  GameTableDrawer,
-  GameTableZoneTools,
-  GameTableZoneKnowledge,
-  GameStatsPanel,
-} from './game-table';
 
 // Shelf Components — vetrina layout for library browse pages
 export { ShelfCard, type ShelfCardProps, type ManaPip, type ManaPipType } from './ShelfCard';

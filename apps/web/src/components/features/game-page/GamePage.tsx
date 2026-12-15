@@ -40,7 +40,6 @@ import { useGamePlaySummary } from '@/hooks/queries/useGamePlaySummary';
 import { useGameQuestions } from '@/hooks/queries/useGameQuestions';
 import { useGameRulesStatus } from '@/hooks/queries/useGameRulesStatus';
 import { libraryKeys } from '@/hooks/queries/useLibrary';
-import { useChatPanel } from '@/hooks/useChatPanel';
 import type { GamePlayActiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { OwnershipResult } from '@/lib/api/schemas/ownership.schemas';
 import type { PageRulesStatus } from '@/lib/games/game-rules-status';
@@ -112,7 +111,6 @@ function Notice({
 export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JSX.Element {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { open: openChatPanel } = useChatPanel();
   const { data: currentUser } = useCurrentUser();
 
   const rules = useGameRulesStatus(model.id);
@@ -149,21 +147,7 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
   const status = pageRulesStatus(rules.status, model.ownership);
 
   const openChat = () => {
-    if (model.links.chat) {
-      router.push(model.links.chat);
-      return;
-    }
-    // A private game asks in today's chat panel until stage 3 (decision 9). The panel reads the KB state live: the one
-    // passed here is only its first label.
-    const docs = documents.data;
-    openChatPanel({
-      id: model.id,
-      name: model.title,
-      pdfCount: docs?.length ?? 0,
-      ...(docs ? { documentCount: docs.length } : {}),
-      kbStatus: status === 'ready' ? 'ready' : 'loading',
-      ...(model.coverUrl ? { imageUrl: model.coverUrl } : {}),
-    });
+    router.push(model.links.chat);
   };
 
   const ask = (current: PageRulesStatus | undefined) => {
@@ -298,9 +282,8 @@ export function GamePage({ model, sheetOpenOnMount = false }: GamePageProps): JS
           />
           <QuestionsSection
             questions={sectionData(questions)}
-            newConversationHref={
-              status === 'ready' ? `/chat/new?game=${encodeURIComponent(model.id)}` : null
-            }
+            game={model}
+            canStartNew={status === 'ready'}
           />
         </div>
         <div className="flex min-w-0 flex-col gap-4">

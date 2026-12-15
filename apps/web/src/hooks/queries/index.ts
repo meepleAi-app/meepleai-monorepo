@@ -42,16 +42,6 @@ export {
   libraryKeys,
 } from './useLibrary';
 
-// Agent Data hooks — KB docs & chat threads (Phase 0: Game Table Detail)
-export {
-  useAgentKbDocs,
-  useAgentThreads,
-  useGameThreads,
-  agentDataKeys,
-  mapKbDocs,
-  mapThreads,
-} from './useAgentData';
-
 // Agent Documents queries and mutations (Issue #2399)
 export {
   useAgentDocuments,
@@ -190,9 +180,6 @@ export {
   usePreviewEmailTemplate,
   emailTemplateKeys,
 } from './useEmailTemplates';
-
-// Game Memory — house rules & notes (US-53)
-export { useGameMemory, useAddHouseRule, gameMemoryKeys } from './useGameMemory';
 
 // Feature Flags queries
 export { useUserFeatures, featureFlagKeys } from './useFeatureFlags';

@@ -19,9 +19,9 @@
       "gzippedBytes": 684000,
       "note": "Baseline 2026-05-17 (was 660649 from 2026-04-29). +3.5% drift from #979 promotion."
     },
-    "/chat/[threadId]": {
-      "gzippedBytes": 659000,
-      "note": "Baseline 2026-05-17 (was 631411 from 2026-04-29). +4.3% drift from #979 promotion."
+    "/library/[gameId]/agent": {
+      "gzippedBytes": 697000,
+      "note": "Baseline 2026-12-15, measured 696124 in the local build of #5367 (was 659000, the /chat/[threadId] baseline of 2026-05-17). #5367 moved the game chat here from /chat/[threadId], now a redirect, and the key followed it. On main-dev 13ae9448da /chat/[threadId] measured 693033: the move adds +0.45%, the rest is drift since 2026-05-17, with the CI gate off since 2026-07-21."
     },
     "/knowledge-base/global": {
       "gzippedBytes": 1024000,

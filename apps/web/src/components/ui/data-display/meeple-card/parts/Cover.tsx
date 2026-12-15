@@ -59,16 +59,24 @@ export function Cover({ entity, variant, imageUrl, alt, coverEmoji, coverFocal }
 
   const emoji = coverEmoji ?? entityIcon[entity];
 
+  // #5367: `compact` is the square thumbnail of a `list` row (ListCard mounts it in 52 px with overflow hidden). The
+  // grid's squat 100 px band would centre the emoji at 50 px there and show only its top half, so in the thumbnail the
+  // band fills the square and the emoji is smaller.
+  const isThumbnail = variant === 'compact';
+
   return (
     <div className={`relative overflow-hidden ${aspectRatioClass[variant]}`}>
       {usePlaceholder ? (
         <div
           data-slot="cover-emoji-band"
-          className="flex h-[100px] w-full items-center justify-center"
+          className={`flex ${isThumbnail ? 'h-full' : 'h-[100px]'} w-full items-center justify-center`}
           style={{ background: bandGradient }}
           aria-hidden="true"
         >
-          <span className="text-[38px]" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,.3))' }}>
+          <span
+            className={isThumbnail ? 'text-[24px]' : 'text-[38px]'}
+            style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,.3))' }}
+          >
             {emoji}
           </span>
         </div>

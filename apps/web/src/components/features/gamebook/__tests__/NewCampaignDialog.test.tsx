@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { ApiError } from '@/lib/api/core/errors';
 import * as client from '@/lib/api/gamebook-campaigns';
 
 import { NewCampaignDialog } from '../NewCampaignDialog';
@@ -51,6 +52,33 @@ describe('NewCampaignDialog', () => {
       expect(client.createCampaign).toHaveBeenCalledWith({ gameId: 'g1', title: 'My Title' })
     );
     await waitFor(() => expect(pushSpy).toHaveBeenCalledWith('/library/g1/play/new-c1'));
+  });
+
+  // #5367: la quota delle partite si riconosce dal codice; il messaggio del server (in inglese, con un'offerta) non va
+  // a schermo.
+  it('oltre la quota delle partite: la frase della quota, non il messaggio del server', async () => {
+    vi.mocked(client.createCampaign).mockRejectedValueOnce(
+      new ApiError({
+        message:
+          'Concurrent session limit reached (3 sessions for Free tier). Close an active session or upgrade your subscription.',
+        statusCode: 400,
+        code: 'quota_exceeded',
+      })
+    );
+
+    wrap(<NewCampaignDialog gameId="g1" trigger={<button>Apri</button>} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apri' }));
+    fireEvent.change(screen.getByTestId('new-campaign-title-input'), {
+      target: { value: 'My Title' },
+    });
+    fireEvent.click(screen.getByTestId('new-campaign-submit'));
+
+    expect(
+      await screen.findByText(
+        "Hai raggiunto il limite di partite in corso. Chiudine una per iniziarne un'altra."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/upgrade/i)).not.toBeInTheDocument();
   });
 
   it('disables submit when title is empty', () => {

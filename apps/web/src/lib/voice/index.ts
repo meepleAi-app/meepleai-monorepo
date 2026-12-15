@@ -6,7 +6,7 @@
  *
  * @example
  * import { createSpeechRecognitionProvider, DEFAULT_VOICE_CONFIG } from '@/lib/voice';
- * import { sanitizeForTts, findBestVoice } from '@/lib/voice';
+ * import { isSpeechRecognitionSupported } from '@/lib/voice';
  */
 
 // Types
@@ -29,9 +29,6 @@ export { createSpeechRecognitionProvider } from './providers/provider-factory';
 export { WebSpeechProvider } from './providers/web-speech-provider';
 
 // Utilities
-export { detectLanguage } from './utils/language-detection';
-export type { DetectedLanguage } from './utils/language-detection';
-export { sanitizeForTts } from './utils/text-sanitizer';
 export {
   findBestVoice,
   getSpeechRecognitionConstructor,

@@ -41,6 +41,7 @@ internal sealed class ContinuationJoiner
     /// </summary>
     private const int MinRewriteStem = 12;
 
+    private readonly string _partial;
     private readonly string _tail;
     private readonly string _tailIndent;
 
@@ -51,9 +52,11 @@ internal sealed class ContinuationJoiner
     private readonly StringBuilder _delivered = new();
     private string _held = string.Empty;
     private bool _decided;
+    private bool _replaced;
 
     internal ContinuationJoiner(string? partialAnswer)
     {
+        _partial = partialAnswer ?? string.Empty;
         _tail = UnfinishedLastLine(partialAnswer);
         var tailBody = _tail.TrimStart();
         _tailIndent = _tail[..(_tail.Length - tailBody.Length)];
@@ -93,6 +96,13 @@ internal sealed class ContinuationJoiner
 
     /// <summary>Il testo del seguito che è uscito, cioè ciò che si accoda dopo l'eventuale sostituzione.</summary>
     internal string Delivered => _delivered.ToString();
+
+    /// <summary>
+    /// Il testo intero della risposta continuata, cioè quello che il client ha a schermo (#5367): la parte già
+    /// consegnata, senza la riga incompleta se il raccordo l'ha sostituita, seguita da <see cref="Delivered"/>. È ciò
+    /// che il server salva come risposta del messaggio.
+    /// </summary>
+    internal string Whole => (_replaced ? _partial[..^_tail.Length] : _partial) + Delivered;
 
     /// <summary>Un pezzo del seguito; ritorna ciò che si può mostrare adesso, anche niente.</summary>
     internal JoinStep Push(string chunk)
@@ -144,6 +154,7 @@ internal sealed class ContinuationJoiner
     private JoinStep Decide(string? replace, string text)
     {
         _decided = true;
+        _replaced = replace is not null;
         _held = string.Empty;
         _delivered.Append(text);
         return new JoinStep(replace, text);

@@ -1,0 +1,46 @@
+{
+  "_comment": "Tappa 3 di #5297 (#5367): la chat del gioco (una per gioco, telefono e desktop, con la pagina del manuale aperta dai riferimenti), l'elenco «Le tue conversazioni» e l'etichetta del PDF con l'indice vuoto (#5363). Approvato dall'utente il 2026-12-14, con tre scelte: niente «Vedi i piani» nell'avviso della quota; «Ferma» non salva la risposta e rimette la domanda nel campo; l'etichetta di #5363 è «nessun testo letto». Gli stati dello schema, con le sezioni del mockup e le storie di story_path (i loro canonicalStates): default = state-01-default, state-03-thread-controls, state-05-manual-page, state-09-private, state-10-conversations e state-12-documents-empty-index, storia Default; empty = state-02-new-conversation (conversazione nuova), state-06-rules-not-ready (regole non pronte) e state-11-conversations-empty (elenco vuoto), storia NewConversation; loading = storia RulesLoading, lo scheletro della pagina mentre le regole si leggono, che il mockup non disegna (nel mockup carica solo la pagina del manuale, in state-05-manual-page); sse = state-04-answer-streaming (risposta in arrivo), storia AnswerStreaming; error = state-05-manual-page (la pagina che non si apre) e state-08-refusal (risposta non trovata, rinuncia del modello, risposta interrotta, «Continua» rifiutato), storia NoResults; quota-hard = state-07-quota (quota delle domande esaurita), senza storia.",
+  "mockup": {
+    "source": "admin-mockups/design_files/page-game-chat.html",
+    "states": [
+      "default",
+      "empty",
+      "loading",
+      "sse",
+      "error",
+      "quota-hard"
+    ]
+  },
+  "acceptance": {
+    "visual_diff_max_px": 5,
+    "color_delta_e_max": 3,
+    "tokens_used": "canonical_only",
+    "legacy_token_names_forbidden": true,
+    "states_covered": [
+      "default",
+      "empty",
+      "loading",
+      "sse",
+      "error",
+      "quota-hard"
+    ],
+    "a11y_axe": "AA",
+    "a11y_violations_max": 0,
+    "responsive_breakpoints": [
+      375,
+      768,
+      1024,
+      1440
+    ],
+    "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-14, #5367)",
+    "designer_approved_on": "2026-12-14",
+    "story_path": "apps/web/src/app/(authenticated)/library/[gameId]/agent/page.stories.tsx",
+    "fixtures_path": "",
+    "design_intent": "current",
+    "viewports": [
+      "mobile",
+      "desktop"
+    ],
+    "obsolete_tracking_issue": ""
+  }
+}

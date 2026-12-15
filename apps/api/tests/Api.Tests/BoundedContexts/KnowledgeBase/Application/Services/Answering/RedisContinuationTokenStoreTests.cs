@@ -72,6 +72,25 @@ public sealed class RedisContinuationTokenStoreTests : IAsyncLifetime
         redeemed.Grant.Should().Be(grant);
     }
 
+    /// <summary>
+    /// #5367: dietro il gettone c'è anche il messaggio della risposta tagliata, se si è salvata nel thread: è lì che la
+    /// continuazione scrive la risposta intera.
+    /// </summary>
+    [Fact]
+    public async Task ARedeemedGrant_KeepsTheMessageIdOfTheSavedAnswer()
+    {
+        var store = Store();
+        var answerMessageId = Guid.NewGuid();
+        var grant = GrantOf() with { AnswerMessageId = answerMessageId };
+
+        var token = (await store.IssueAsync(grant, Ct))!;
+        var redeemed = await store.RedeemAsync(token, Owner, Game, Ct);
+
+        redeemed.Should().NotBeNull();
+        redeemed!.Grant.AnswerMessageId.Should().Be(answerMessageId, "the continuation extends that message");
+        redeemed.Grant.Should().Be(grant);
+    }
+
     [Fact]
     public async Task TwoIssues_GiveTwoDifferentTokens()
     {

@@ -26,10 +26,12 @@
     "designer_approved_on": "2026-06-15",
     "story_path": "",
     "fixtures_path": "",
-    "design_intent": "current",
+    "design_intent": "forward-refactor-obsolete",
+    "design_intent_tracking_issue": "5367",
+    "design_intent_notes": "#5367 (tappa 3 di #5297): the citation overlay of the game chat tabs (GameChatTab → CitationModal) and the placeholder route knowledge-base/[id]/pdf are gone. A reference under an answer, «nome del PDF · p. N», opens the page of the manual rendered from the PDF the reader may download: full screen on phone, beside the answer on desktop. Its mockup is state-05-manual-page of page-game-chat.html.",
     "viewports": [
       "desktop"
     ],
-    "obsolete_tracking_issue": ""
+    "obsolete_tracking_issue": "#5367"
   }
 }

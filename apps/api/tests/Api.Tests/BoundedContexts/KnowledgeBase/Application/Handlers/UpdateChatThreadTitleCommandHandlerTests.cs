@@ -54,6 +54,27 @@ public class UpdateChatThreadTitleCommandHandlerTests
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #5367: the web puts the answer of the rename in place of the thread it holds. Without the intent, a «Tutor»
+    /// conversation read «Stile: Auto» after a rename, until the thread was read again; the next answer still came in
+    /// Tutor. The answer carries the intent, as the switch of #4998 and the read by id do.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5367")]
+    public async Task Handle_ReturnsTheThreadWithItsIntent()
+    {
+        var thread = new ChatThread(Guid.NewGuid(), Guid.NewGuid(), gameId: Guid.NewGuid(), agentType: "tutor");
+        _mockRepository
+            .Setup(r => r.GetByIdAsync(thread.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(thread);
+
+        var result = await _handler.Handle(
+            new UpdateChatThreadTitleCommand(thread.Id, "Seguaci"), TestContext.Current.CancellationToken);
+
+        result.Title.Should().Be("Seguaci");
+        result.AgentType.Should().Be("tutor", "a rename leaves the intent as it was, and says so");
+    }
+
     [Fact]
     public async Task Handle_WithNonExistentThread_ThrowsInvalidOperationException()
     {

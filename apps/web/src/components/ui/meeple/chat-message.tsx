@@ -4,10 +4,9 @@
  * Displays chat messages with role-based layout, confidence badges,
  * citations, typing indicators, and feedback buttons following Playful Boardroom design.
  *
- * **Active consumers:**
- * - `chat-unified/ChatMessageList.tsx` — composed via `toChatMessageProps` adapter (#292).
- *   Citations + TTS + strategy badge + technical details panel remain in the
- *   orchestrator (ChatMessageList) — ChatMessage handles bubble/avatar/feedback.
+ * **Consumers:** no product surface. The chat of a game draws its own bubble
+ * (`features/game-chat/AnswerBubble.tsx`); `ChatMessage` is shown in the admin UI library
+ * (`admin/ui-library/component-map.ts`) and the showcase (`showcase/stories/chat-message.story.tsx`).
  *
  * @see docs/04-frontend/wireframes-playful-boardroom.md (Page 4 - Chat AI)
  * @see docs/development/chat-message-api-compatibility.md (#292 spike findings)

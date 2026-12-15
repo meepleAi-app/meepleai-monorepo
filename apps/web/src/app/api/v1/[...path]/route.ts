@@ -98,6 +98,9 @@ async function proxyRequest(request: NextRequest, method: string) {
       headers,
       body,
       credentials: 'include',
+      // #5367 (D6): se il browser annulla (es. «Ferma» in chat), l'annullamento
+      // raggiunge l'API; senza, l'API completa e salva una risposta fermata.
+      signal: request.signal,
     });
 
     // SSE streaming: pipe the response body directly instead of buffering
@@ -131,6 +134,10 @@ async function proxyRequest(request: NextRequest, method: string) {
 
     return nextResponse;
   } catch (error) {
+    // Un annullamento del browser non è un guasto del proxy: niente log di errore.
+    if (request.signal.aborted) {
+      return new NextResponse(null, { status: 499 });
+    }
     logger.error('[API Proxy] Error:', error);
     return NextResponse.json(
       { error: 'Proxy error', message: error instanceof Error ? error.message : 'Unknown error' },

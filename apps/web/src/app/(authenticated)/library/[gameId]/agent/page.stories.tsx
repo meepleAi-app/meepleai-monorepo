@@ -94,7 +94,10 @@ const CARGO_ANSWER = message(
   [{ pdfId: RULEBOOK_ID, page: 9 }]
 );
 
-/** `ChatThreadDto` della conversazione, con i messaggi che il server ha salvato. */
+/**
+ * `ChatThreadDto` della conversazione, con i messaggi che il server ha salvato. `lastMessageAt` c'è sempre, come nel DTO
+ * del server: l'ultima attività, che per un thread senza messaggi è la creazione.
+ */
 function thread(messages: ReadonlyArray<ReturnType<typeof message>>) {
   return {
     id: THREAD_ID,
@@ -104,7 +107,7 @@ function thread(messages: ReadonlyArray<ReturnType<typeof message>>) {
     agentType: 'auto',
     title: THREAD_TITLE,
     createdAt: THREAD_AT,
-    lastMessageAt: messages.length > 0 ? THREAD_AT : null,
+    lastMessageAt: THREAD_AT,
     messageCount: messages.length,
     messages,
   };
@@ -227,7 +230,7 @@ function noResultsStream(): Response {
     sseEvent(QA_EVENT_TYPES.ERROR, {
       errorCode: 'NO_RESULTS',
       errorMessage: 'No relevant passage found.',
-    }) + 'data: [DONE]\n\n',
+    }),
     { headers: STREAM_HEADERS }
   );
 }

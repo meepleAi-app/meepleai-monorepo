@@ -126,15 +126,22 @@ function DocumentList({ documents }: { readonly documents: readonly PdfDocumentD
   return (
     <ul className="flex flex-col divide-y divide-border">
       {documents.map(doc => {
-        const details = [doc.pageCount ? `${doc.pageCount} pagine` : null, statusLabel(doc)].filter(
-          (part): part is string => part !== null
-        );
+        const label = statusLabel(doc);
         return (
           <li key={doc.id} className="flex items-center gap-2 py-2 first:pt-0 last:pb-0">
             <FileText aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{doc.fileName}</span>
-              <span className="block text-muted-foreground">{details.join(' · ')}</span>
+              <span className="block text-muted-foreground">
+                {doc.pageCount ? `${doc.pageCount} pagine · ` : null}
+                {/* The `.flag` of the mockup (state-12): not one state among the others, so it has the weight of
+                    the text. */}
+                {doc.viewerAnswers === 'NoText' ? (
+                  <span className="font-extrabold text-foreground">{label}</span>
+                ) : (
+                  label
+                )}
+              </span>
               {doc.viewerAnswers === 'NoText' ? (
                 <span className="block text-muted-foreground">{NO_TEXT_EXPLANATION}</span>
               ) : null}

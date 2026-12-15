@@ -192,6 +192,30 @@ describe('RulesDocumentsSection — gioco del catalogo', () => {
     );
   });
 
+  // Il `.flag` del mockup (page-game-chat.html, state-12): «nessun testo letto» non ha il peso di uno stato fra gli altri,
+  // ma quello del testo, in grassetto. Le pagine, accanto, restano dette piano.
+  it('«nessun testo letto» è in grassetto e nel colore del testo; gli altri stati no', () => {
+    renderSection({
+      documents: {
+        status: 'ready',
+        data: [
+          pdf({ viewerAnswers: 'NoText' }),
+          pdf({
+            id: '77777777-7777-4777-8777-777777777777',
+            fileName: 'Espansione.pdf',
+            viewerAnswers: 'NotYet',
+          }),
+        ],
+      },
+    });
+    const flag = within(section()).getByText('nessun testo letto');
+    expect(flag.tagName).toBe('SPAN');
+    expect(flag).toHaveClass('font-extrabold', 'text-foreground');
+    expect(flag.parentElement).toHaveTextContent('24 pagine · nessun testo letto');
+    expect(flag.parentElement).toHaveClass('text-muted-foreground');
+    expect(within(section()).getByText('24 pagine · in attesa')).not.toHaveClass('font-extrabold');
+  });
+
   it('la spiegazione c’è solo per il PDF senza testo', () => {
     renderSection({
       documents: {

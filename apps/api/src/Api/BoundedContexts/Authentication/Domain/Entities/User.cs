@@ -929,9 +929,10 @@ public sealed class User : AggregateRoot<Guid>
     /// Issue #124: Invitation system onboarding wizard.
     /// </summary>
     /// <param name="interests">List of interest tags selected by the user</param>
+    /// <remarks>#5385: a copy, so the caller's list cannot change the aggregate afterwards.</remarks>
     public void UpdateInterests(List<string>? interests)
     {
-        Interests = interests;
+        Interests = interests?.ToList();
     }
 
     #region Onboarding
@@ -1194,6 +1195,19 @@ public sealed class User : AggregateRoot<Guid>
         OnboardingCompleted = onboardingCompleted;
         OnboardingSkipped = onboardingSkipped;
         OnboardingCompletedAt = onboardingCompletedAt;
+    }
+
+    /// <summary>
+    /// Restores the onboarding interests from persistence layer.
+    /// </summary>
+    /// <remarks>
+    /// #5385: without it a loaded user had no interests, and once the repository wrote them, every other update of the
+    /// user (preferences, profile, role…) would have written NULL over the saved ones. Not <see cref="UpdateInterests"/>:
+    /// a stored row is taken as it is, whatever rule the command applies to a new list.
+    /// </remarks>
+    internal void RestoreInterests(IEnumerable<string>? interests)
+    {
+        Interests = interests?.ToList();
     }
 
     #endregion

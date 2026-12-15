@@ -289,4 +289,25 @@ public sealed class ChatThreadIntentEndpointsIntegrationTests
         json.RootElement.GetProperty("agentType").GetString().Should().Be("secca");
         (await StoredAgentTypeAsync(threadId)).Should().Be("secca");
     }
+
+    /// <summary>
+    /// #5367: the web puts the answer of the rename in place of the thread it holds. It came without the intent, so a
+    /// «Tutor» conversation read «Stile: Auto» after «Rinomina» while the server kept answering in Tutor. It lives here
+    /// because the other two routes that answer with the intent are tested here.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5367")]
+    public async Task Rename_AnswersWithTheIntentOfTheThread()
+    {
+        var threadId = await CreateThreadAsync("tutor");
+
+        var renamed = await SendAsync(HttpMethod.Patch, $"/api/v1/chat-threads/{threadId}", new { title = "Seguaci" });
+
+        renamed.StatusCode.Should().Be(HttpStatusCode.OK, await renamed.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await renamed.Content.ReadAsStringAsync());
+        json.RootElement.GetProperty("title").GetString().Should().Be("Seguaci");
+        json.RootElement.GetProperty("agentType").GetString()
+            .Should().Be("tutor", "a rename does not change the intent");
+        (await StoredAgentTypeAsync(threadId)).Should().Be("tutor");
+    }
 }

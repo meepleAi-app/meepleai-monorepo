@@ -240,6 +240,50 @@ public sealed class MyConversationsEndpointTests
         list.GetProperty("totalCount").GetInt32().Should().Be(1);
     }
 
+    /// <summary>
+    /// A thread on no game, neither of the catalog nor private, cannot be reopened in the chat of a game. It is left
+    /// out by the query, before the count: were it let through, the handler would skip the row and the total would
+    /// count a row the list does not show.
+    /// </summary>
+    [Fact]
+    public async Task AConversationWithoutAGame_IsLeftOut()
+    {
+        var gameId = await SeedCatalogGameAsync("Carcassonne");
+        var now = DateTime.UtcNow;
+        var kept = await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "Resta?", now.AddHours(-2)));
+        await SaveThreadAsync(
+            _userId, gameId: null, isPrivate: false, t => Exchange(t, "E senza gioco?", now.AddHours(-1)));
+
+        var list = await GetConversationsAsync();
+
+        IdsOf(list).Should().Equal(kept);
+        list.GetProperty("totalCount").GetInt32().Should().Be(1, "the thread without a game is not counted either");
+    }
+
+    /// <summary>
+    /// The library entry that gives a catalog game its personal cover is the caller's. Another user's entry on the
+    /// same game, with a cover of their own, does not reach the caller's row: the caller, with no entry, gets the cover
+    /// every card of the game has.
+    /// </summary>
+    [Fact]
+    public async Task ACatalogConversation_NeverCarriesTheLibraryCoverOfAnotherUser()
+    {
+        var gameId = await SeedCatalogGameAsync("Carcassonne", game => game.PdfCoverR2Key = $"pdf-covers/{game.Id:N}");
+        var otherUser = await CreateOtherUserAsync();
+        await SeedLibraryEntryAsync(
+            gameId, customCoverR2Key: $"user-covers/{otherUser:N}/{gameId:N}", userId: otherUser);
+        await SaveThreadAsync(
+            _userId, gameId, isPrivate: false, t => Exchange(t, "Di chi è la copertina?", DateTime.UtcNow));
+
+        var row = SingleRow(await GetConversationsAsync());
+
+        var coverUrl = row.GetProperty("game").GetProperty("coverUrl").GetString();
+        coverUrl.Should().NotContain(otherUser.ToString("N"), "another user's personal cover is theirs");
+        var expectedCover = await ExpectedCatalogCoverAsync(gameId);
+        expectedCover.Should().Contain("pdf-covers", "the caller has no entry, so the cover of the game wins");
+        coverUrl.Should().Be(expectedCover);
+    }
+
     [Fact]
     public async Task AConversationWithOnlyDeletedMessages_IsLeftOut()
     {
@@ -283,7 +327,7 @@ public sealed class MyConversationsEndpointTests
         thread.RecordExchange(question, answeredAt.AddSeconds(-5), "Una risposta.", answeredAt, [], null, null);
 
     private async Task<Guid> SaveThreadAsync(
-        Guid userId, Guid gameId, bool isPrivate, Action<ChatThread> fill, Guid? liveSessionId = null)
+        Guid userId, Guid? gameId, bool isPrivate, Action<ChatThread> fill, Guid? liveSessionId = null)
     {
         using var scope = _hostFixture.Factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IChatThreadRepository>();
@@ -364,7 +408,7 @@ public sealed class MyConversationsEndpointTests
         return game.Id;
     }
 
-    private async Task SeedLibraryEntryAsync(Guid sharedGameId, string customCoverR2Key)
+    private async Task SeedLibraryEntryAsync(Guid sharedGameId, string customCoverR2Key, Guid? userId = null)
     {
         using var scope = _hostFixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -372,7 +416,7 @@ public sealed class MyConversationsEndpointTests
         db.UserLibraryEntries.Add(new UserLibraryEntryEntity
         {
             Id = Guid.NewGuid(),
-            UserId = _userId,
+            UserId = userId ?? _userId,
             SharedGameId = sharedGameId,
             AddedAt = DateTime.UtcNow,
             CustomCoverR2Key = customCoverR2Key,

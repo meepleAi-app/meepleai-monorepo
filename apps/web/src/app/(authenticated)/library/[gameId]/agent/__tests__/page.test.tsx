@@ -21,6 +21,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { NotFoundError, ServerError } from '@/lib/api/core/errors';
 import type { ChatThreadDto } from '@/lib/api/schemas/chat.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
@@ -225,16 +226,21 @@ async function servePrivate(): Promise<Api> {
   return m;
 }
 
-function renderPage() {
+/** Il client dei test: i default di produzione, senza ritentativi. */
+function makeTestQueryClient() {
   const queryClient = makeQueryClient();
   const defaults = queryClient.getDefaultOptions();
   queryClient.setDefaultOptions({ ...defaults, queries: { ...defaults.queries, retry: false } });
-  render(
+  return queryClient;
+}
+
+function renderPage(queryClient = makeTestQueryClient()) {
+  const { unmount } = render(
     <QueryClientProvider client={queryClient}>
       <LibraryGameChatPage />
     </QueryClientProvider>
   );
-  return { user: userEvent.setup() };
+  return { user: userEvent.setup(), unmount };
 }
 
 beforeEach(async () => {
@@ -308,6 +314,26 @@ describe('/library/[gameId]/agent — la chat del gioco', () => {
     expect(await screen.findByTestId('game-chat')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Nanolith' })).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('/library/[gameId]/agent — lo stato delle regole', () => {
+  it('rilegge lo stato delle regole a ogni apertura, anche con una risposta in cache (#5308)', async () => {
+    const m = await serveOwned();
+    m.getEmbeddingStatus.mockResolvedValue(READY);
+    // Una lettura di un'altra pagina è già in cache: la chat si apre su di lei, e non per questo la tiene per buona.
+    const queryClient = makeTestQueryClient();
+    queryClient.setQueryData(gameRulesStatusKeys.byGame(ID), READY);
+
+    const first = renderPage(queryClient);
+    expect(await screen.findByTestId('game-chat')).toBeInTheDocument();
+    await waitFor(() => expect(m.getEmbeddingStatus).toHaveBeenCalledTimes(1));
+    expect(m.getEmbeddingStatus).toHaveBeenCalledWith(ID);
+
+    first.unmount();
+    renderPage(queryClient);
+    expect(await screen.findByTestId('game-chat')).toBeInTheDocument();
+    await waitFor(() => expect(m.getEmbeddingStatus).toHaveBeenCalledTimes(2));
   });
 });
 

@@ -9,8 +9,8 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Queries;
 /// gioco privato risponde come uno inesistente. Su un gioco del catalogo (#5281) l'elenco dà i PDF
 /// che chi chiede può scaricare (ADR-101 §10): i pubblici, i suoi, e tutti se ha dichiarato di
 /// possedere il gioco; senza chi chiede, solo i pubblici. Con chi chiede, ogni PDF dice anche se le sue risposte lo
-/// leggono, lo leggeranno quando avrà un indice cercabile o mai (<c>PdfDocumentDto.ViewerAnswers</c>, #5315); senza, il
-/// dato manca.
+/// leggono, lo leggeranno quando avrà un indice cercabile, non lo leggono perché non se ne è ricavato testo (#5363) o mai
+/// (<c>PdfDocumentDto.ViewerAnswers</c>, #5315); senza, il dato manca.
 /// </param>
 /// <param name="RequesterIsAdmin">
 /// Chi chiede è un admin (#5281): su un gioco del catalogo vede tutti i PDF, come la sandbox dell'admin. In

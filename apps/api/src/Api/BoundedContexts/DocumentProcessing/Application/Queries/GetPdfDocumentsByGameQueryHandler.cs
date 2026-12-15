@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Application.DTOs;
 using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
+using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
@@ -73,25 +74,28 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
 
     /// <summary>
     /// The listed PDFs, each saying whether the requester's answers read it now, will read it once it has a searchable
-    /// index, or never as things stand (<see cref="PdfViewerAnswers"/>; #5315, decided by the user on 2026-12-13: «tre
-    /// valori»). The list is wider than the answers: it is what the requester may download, everything for an admin. The
-    /// game page labelled a PDF «pronto» by its processing state, so a declared owner saw «pronto» on another user's
-    /// private PDF while the band of the same page, which follows the answers, said the rules were missing; and with a
-    /// boolean, «not read» could not tell «not yet» from «never».
+    /// index, will not because no text was got out of it, or never as things stand (<see cref="PdfViewerAnswers"/>;
+    /// #5315, decided by the user on 2026-12-13: «tre valori»; #5363, decided on 2026-12-14, the fourth). The list is
+    /// wider than the answers: it is what the requester may download, everything for an admin. The game page labelled a
+    /// PDF «pronto» by its processing state, so a declared owner saw «pronto» on another user's private PDF while the band
+    /// of the same page, which follows the answers, said the rules were missing; and with a boolean, «not read» could not
+    /// tell «not yet» from «never».
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The rule is the answers', split by whether the processing can change it. <c>Never</c>, in every processing state:
-    /// the requester may not ask about the game (<see cref="IRagAccessService.CanAccessRagAsync"/>: an admin, a catalog
-    /// game whose rules are open to everyone, a declared owner, the owner of the private game — otherwise the answers
-    /// refuse every question); the PDF is not visible to them (<see cref="PdfVisibility.IsVisibleTo"/>: public, or their
-    /// own upload — no admin override, ADR-101); or it was taken out of the answers (<c>IsActiveForRag</c>, #5289).
-    /// <c>Read</c>: none of those, and its index is searchable (<see cref="IPdfDocumentRepository.FindIdsWithSearchableIndexAsync"/>,
-    /// that is <c>KbIndex</c>: completed, at least one chunk), whatever its processing state — a queued or failed reindex
-    /// leaves the old index. <c>NotYet</c>: none of those, and no searchable index yet — processing, failed, <c>Ready</c>
-    /// with no index or an empty one (the demo seed, a share-request copy waiting for its job), an index being written.
-    /// Not every one gets there on its own (revisione di F6): a failed PDF waits for a retry, and an index that is empty
-    /// or was never built, with no job coming, for a reindex or a new upload.
+    /// The rule is the answers', split by whether the processing can change it, in this order. <c>Never</c>, in every
+    /// processing state: the requester may not ask about the game (<see cref="IRagAccessService.CanAccessRagAsync"/>: an
+    /// admin, a catalog game whose rules are open to everyone, a declared owner, the owner of the private game — otherwise
+    /// the answers refuse every question); the PDF is not visible to them (<see cref="PdfVisibility.IsVisibleTo"/>: public,
+    /// or their own upload — no admin override, ADR-101); or it was taken out of the answers (<c>IsActiveForRag</c>,
+    /// #5289). <c>Read</c>: none of those, and its index is searchable
+    /// (<see cref="IPdfDocumentRepository.FindIdsWithSearchableIndexAsync"/>, that is <c>KbIndex</c>: completed, at least
+    /// one chunk), whatever its processing state — a queued or failed reindex leaves the old index. <c>NoText</c> (#5363):
+    /// none of those, the PDF is <c>Ready</c>, and its index is not being written
+    /// (<see cref="IPdfDocumentRepository.FindIdsWithIndexBeingWrittenAsync"/>) — it was never built (the demo seed, a
+    /// share-request copy waiting for its job), it is empty, it was left <c>pending</c> (#4725) or it is <c>failed</c>.
+    /// Nothing reprocesses those by itself: only a reindex or a new upload gives them an index. <c>NotYet</c>: the rest —
+    /// processing, failed, or <c>Ready</c> with an index being written. A failed PDF waits for a retry.
     /// </para>
     /// <para>
     /// It is what <c>AnswerPipeline</c> checks before a question (<c>RagAccessGuard</c>, then <c>ReadinessOfAsync</c>) and
@@ -103,9 +107,11 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
     /// </para>
     /// <para>
     /// One call to the access check for the game, and one query for the indexes of the whole list, skipped when the access
-    /// is denied: none per PDF. The access check runs queries of its own (<c>RagAccessService</c>, up to the rule that
-    /// lets the requester in), and its ownership rule reads again the declaration that <c>HasDeclaredOwnershipAsync</c>
-    /// may have just read: a fixed cost per request, left as is.
+    /// is denied: none per PDF. A second query, for the indexes being written, runs only when a <c>Ready</c> PDF the
+    /// answers would read has no searchable index, and asks about those PDFs only: the common case adds none. The access
+    /// check runs queries of its own (<c>RagAccessService</c>, up to the rule that lets the requester in), and its
+    /// ownership rule reads again the declaration that <c>HasDeclaredOwnershipAsync</c> may have just read: a fixed cost
+    /// per request, left as is.
     /// </para>
     /// <para>
     /// With nobody asking (the admin sandbox) there are no answers to describe: the field is null, and the JSON leaves it
@@ -141,29 +147,58 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
                 .ConfigureAwait(false)
             : new HashSet<Guid>();
 
+        bool IsVisible(PdfDocument doc) => PdfVisibility.IsVisibleTo(doc.IsPublic, doc.UploadedByUserId, viewer);
+        static bool IsReady(PdfDocument doc) => doc.ProcessingState == PdfProcessingState.Ready;
+
+        // #5363: whether an index is being written tells NoText from NotYet only for a Ready PDF the answers would read
+        // and that has no searchable index. Asked only when there is one: the common case adds no query.
+        var readyWithoutIndex = documents
+            .Where(doc => mayAsk && IsVisible(doc) && doc.IsActiveForRag && !searchable.Contains(doc.Id) && IsReady(doc))
+            .Select(doc => doc.Id)
+            .ToList();
+        IReadOnlySet<Guid> beingWritten = readyWithoutIndex.Count > 0
+            ? await _documentRepository
+                .FindIdsWithIndexBeingWrittenAsync(readyWithoutIndex, cancellationToken)
+                .ConfigureAwait(false)
+            : new HashSet<Guid>();
+
         return documents
             .Select(doc => MapToDto(
                 doc,
                 viewerAnswers: AnswersOf(
                     mayAsk,
-                    PdfVisibility.IsVisibleTo(doc.IsPublic, doc.UploadedByUserId, viewer),
+                    IsVisible(doc),
                     doc.IsActiveForRag,
-                    searchable.Contains(doc.Id))))
+                    searchable.Contains(doc.Id),
+                    processingIsDone: IsReady(doc),
+                    indexIsBeingWritten: beingWritten.Contains(doc.Id))))
             .ToList();
     }
 
     /// <summary>
-    /// The three values from the facts of one PDF for one requester: first what no processing changes (<c>Never</c>),
-    /// then whether its index is searchable already (<c>Read</c>) or not yet (<c>NotYet</c>).
+    /// The four values from the facts of one PDF for one requester, in this order: first what no processing changes
+    /// (<c>Never</c>), then whether its index is searchable already (<c>Read</c>), then whether the PDF is done with no
+    /// index on its way (<c>NoText</c>), and otherwise not yet (<c>NotYet</c>).
     /// </summary>
-    private static PdfViewerAnswers AnswersOf(bool mayAsk, bool visible, bool isActiveForRag, bool hasSearchableIndex)
+    private static PdfViewerAnswers AnswersOf(
+        bool mayAsk,
+        bool visible,
+        bool isActiveForRag,
+        bool hasSearchableIndex,
+        bool processingIsDone,
+        bool indexIsBeingWritten)
     {
         if (!mayAsk || !visible || !isActiveForRag)
         {
             return PdfViewerAnswers.Never;
         }
 
-        return hasSearchableIndex ? PdfViewerAnswers.Read : PdfViewerAnswers.NotYet;
+        if (hasSearchableIndex)
+        {
+            return PdfViewerAnswers.Read;
+        }
+
+        return processingIsDone && !indexIsBeingWritten ? PdfViewerAnswers.NoText : PdfViewerAnswers.NotYet;
     }
 
     /// <summary>

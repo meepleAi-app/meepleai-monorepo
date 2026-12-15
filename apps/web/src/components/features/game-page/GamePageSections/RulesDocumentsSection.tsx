@@ -6,17 +6,19 @@
  * un gioco privato risponde solo al proprietario), ciascuno con le pagine e lo stato.
  *
  * L'elenco è ciò che l'utente può scaricare, più largo di ciò che le sue risposte leggono: chi ha dichiarato il possesso
- * vede anche i PDF privati degli altri, l'admin tutti. Per questo (decisioni dell'utente del 2026-12-13) lo stato di un
- * PDF segue le risposte di chi guarda, come la fascia, con i tre valori di `viewerAnswers`:
+ * vede anche i PDF privati degli altri, l'admin tutti. Per questo (decisioni dell'utente del 2026-12-13, e del
+ * 2026-12-14 per `NoText`) lo stato di un PDF segue le risposte di chi guarda, come la fascia, coi valori di
+ * `viewerAnswers`:
  *
  * - `Read`, le leggono adesso: «pronto», qualunque sia lo stato di elaborazione (una rielaborazione in coda o fallita
  *   lascia cercabile l'indice di prima).
  * - `NotYet`, le leggeranno quando avrà un indice cercabile: l'etichetta dello stato di elaborazione, mai «pronto». Un
- *   PDF `Ready` senza un indice cercabile non blocca le domande e non è fallito (`DocumentReadiness`): è «in attesa».
- *   Limite (revisione di F6): non tutti ci arrivano da soli. In lavorazione o con l'indice in scrittura sì; un PDF
- *   fallito aspetta un nuovo tentativo, e un `Ready` con l'indice vuoto o mai costruito una reindicizzazione o un nuovo
- *   caricamento. Lì «in attesa» promette un'attesa che non finisce da sola, e se nessun altro PDF è letto sta accanto
- *   alla fascia «Regole da caricare» con il suo «Carica PDF».
+ *   PDF `Ready` che è `NotYet` ha l'indice in scrittura: è «in attesa». Un PDF fallito aspetta un nuovo tentativo.
+ * - `NoText` (#5363, mockup `page-game-chat.html`, state-12), il PDF è pronto ma non se ne è ricavato testo: l'indice è
+ *   vuoto, mai costruito o non finito, e nessun lavoro lo rielabora da solo. «nessun testo letto», e sotto una riga che
+ *   dice perché le risposte non lo leggono. Descrive senza dare ordini: il PDF può essere di un altro, che chi guarda non
+ *   può sostituire, e una scansione senza testo ricaricata così com'è darebbe di nuovo un indice vuoto. L'azione resta
+ *   «Carica PDF», con la regola qui sotto.
  * - `Never`, nessuna elaborazione lo farà leggere (di un altro, tolto dalle risposte, un gioco su cui non puoi fare
  *   domande senza dichiarare il possesso): «non usato per le tue risposte», in ogni stato di elaborazione.
  *
@@ -89,6 +91,13 @@ const STATUS_LABEL: Record<KbDisplayStatus, string> = {
 /** Un PDF che le risposte di chi guarda non leggeranno mai, così come stanno le cose (`viewerAnswers` `Never`). */
 const NEVER_READ_BY_YOUR_ANSWERS = 'non usato per le tue risposte';
 
+/** Un PDF pronto da cui non si è ricavato testo (`viewerAnswers` `NoText`, #5363). */
+const NO_TEXT_READ = 'nessun testo letto';
+
+/** La riga sotto un PDF `NoText`: perché le risposte non lo leggono (mockup `page-game-chat.html`, state-12). */
+const NO_TEXT_EXPLANATION =
+  "Il PDF c'è, ma non ne abbiamo ricavato testo: le risposte non lo leggono.";
+
 function statusLabel(doc: PdfDocumentDto): string {
   const status = mapProcessingStateToDisplayStatus(doc.processingState);
   switch (doc.viewerAnswers) {
@@ -100,8 +109,11 @@ function statusLabel(doc: PdfDocumentDto): string {
     // No processing makes the answers read it: the processing state says nothing the viewer can wait for.
     case 'Never':
       return NEVER_READ_BY_YOUR_ANSWERS;
-    // Read once it has a searchable index: its state, never «pronto». A `Ready` PDF without one says «in attesa», also
-    // when its index is empty or was never built and only a reindex or a new upload gives it one (the limit above).
+    // Ready, and no text was got out of it: nothing to wait for, and the label does not promise it.
+    case 'NoText':
+      return NO_TEXT_READ;
+    // Read once it has a searchable index: its state, never «pronto». A `Ready` PDF that is `NotYet` has its index
+    // being written, and says «in attesa».
     case 'NotYet':
       return status === 'indexed' ? STATUS_LABEL.none : STATUS_LABEL[status];
     // Not known (another route, or the backend before #5315): the processing state.
@@ -123,6 +135,9 @@ function DocumentList({ documents }: { readonly documents: readonly PdfDocumentD
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{doc.fileName}</span>
               <span className="block text-muted-foreground">{details.join(' · ')}</span>
+              {doc.viewerAnswers === 'NoText' ? (
+                <span className="block text-muted-foreground">{NO_TEXT_EXPLANATION}</span>
+              ) : null}
             </span>
           </li>
         );

@@ -136,6 +136,24 @@ internal class PdfDocumentRepository : RepositoryBase, IPdfDocumentRepository
         return indexed.ToHashSet();
     }
 
+    public async Task<IReadOnlySet<Guid>> FindIdsWithIndexBeingWrittenAsync(
+        IEnumerable<Guid> pdfIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(pdfIds);
+        var idList = pdfIds.ToList();
+        if (idList.Count == 0)
+            return new HashSet<Guid>();
+
+        var beingWritten = await DbContext.VectorDocuments
+            .AsNoTracking()
+            .Where(v => idList.Contains(v.PdfDocumentId) && v.IndexingStatus == KbIndex.BeingWrittenStatus)
+            .Select(v => v.PdfDocumentId)
+            .Distinct()
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return beingWritten.ToHashSet();
+    }
+
     public async Task<IReadOnlyList<PdfDocument>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
     {
         var idList = ids.ToList();

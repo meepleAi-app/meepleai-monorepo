@@ -16,6 +16,13 @@ internal interface IPdfDocumentRepository : IRepository<PdfDocument, Guid>
     /// with at least one chunk, of a PDF active for RAG) — what the search reads, whatever the PDF's processing state.
     /// </summary>
     Task<IReadOnlySet<Guid>> FindIdsWithSearchableIndexAsync(IEnumerable<Guid> pdfIds, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #5363: which of <paramref name="pdfIds"/> have an index being written (a vector_document in
+    /// <c>KbIndex.BeingWrittenStatus</c>) — the ones on their way to a searchable index. An empty list asks nothing of
+    /// the database.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> FindIdsWithIndexBeingWrittenAsync(IEnumerable<Guid> pdfIds, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<PdfDocument>> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken = default); // Issue #2732: Quota queries
     Task<bool> ExistsByContentHashAsync(string contentHash, Guid? gameId, Guid? privateGameId, CancellationToken cancellationToken = default);
 

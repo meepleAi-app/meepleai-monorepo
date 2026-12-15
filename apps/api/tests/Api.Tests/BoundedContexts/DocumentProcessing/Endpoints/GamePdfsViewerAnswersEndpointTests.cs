@@ -23,15 +23,17 @@ public sealed class GamePdfsViewerAnswersHostFixture(SharedTestcontainersFixture
 
 /// <summary>
 /// #5315, decisioni dell'utente del 2026-12-13: <c>GET /api/v1/games/{id}/pdfs</c> dice per ogni PDF se le risposte di chi
-/// chiede lo leggono (<c>viewerAnswers</c>), a tre valori.
+/// chiede lo leggono (<c>viewerAnswers</c>). #5363 (decisione del 2026-12-14) aggiunge il quarto valore, <c>NoText</c>.
 /// <list type="bullet">
 /// <item><c>Read</c>: lo leggono adesso. Chi chiede può fare domande sul gioco (<c>RagAccessService</c>), il PDF è suo o
 /// pubblico (nessuna eccezione per l'admin, ADR-101), attivo per le risposte, e ha un indice cercabile (<c>KbIndex</c>:
 /// completato, almeno un chunk), qualunque sia lo stato di elaborazione.</item>
 /// <item><c>NotYet</c>: lo leggeranno quando avrà un indice cercabile. Tutto il resto c'è, manca l'indice: in lavorazione,
-/// fallito, <c>Ready</c> senza indice o con l'indice vuoto, indice in scrittura. Non sempre ci arriva da solo (revisione
-/// di F6): in lavorazione e con l'indice in scrittura sì, ma un PDF fallito aspetta un nuovo tentativo, e uno
-/// <c>Ready</c> senza indice o con l'indice vuoto una reindicizzazione o un nuovo caricamento.</item>
+/// fallito, <c>Ready</c> con l'indice in scrittura. In lavorazione e con l'indice in scrittura ci arriva da solo; un PDF
+/// fallito aspetta un nuovo tentativo.</item>
+/// <item><c>NoText</c>: il PDF è <c>Ready</c>, senza indice cercabile, e il suo indice non è in scrittura: mai costruito,
+/// vuoto, <c>pending</c> orfano (#4725) o <c>failed</c>. Nessun lavoro lo rielabora da solo: serve una reindicizzazione o
+/// un nuovo caricamento.</item>
 /// <item><c>Never</c>: nessuna elaborazione lo farà leggere, così come stanno le cose: il PDF privato di un altro, uno
 /// tolto dalle risposte, un gioco su cui chi chiede non può fare domande senza dichiarare il possesso. In ogni stato di
 /// elaborazione.</item>
@@ -61,6 +63,7 @@ public sealed class GamePdfsViewerAnswersEndpointTests
     private const string Field = "viewerAnswers";
     private const string Read = "Read";
     private const string NotYet = "NotYet";
+    private const string NoText = "NoText";
     private const string Never = "Never";
 
     /// <summary>Chi ha caricato un PDF, per le righe della teoria.</summary>
@@ -109,7 +112,9 @@ public sealed class GamePdfsViewerAnswersEndpointTests
     /// <summary>
     /// La regola su un PDF del gioco del catalogo, per chi ha dichiarato di possedere il gioco: vede nell'elenco anche i
     /// PDF privati degli altri, perché li può scaricare (#5281), ma le sue risposte non li leggeranno mai, in nessuno stato
-    /// di elaborazione. La fascia conta i PDF che l'elenco dice letti.
+    /// di elaborazione. Un PDF <c>Ready</c> senza indice cercabile è <c>NoText</c>, salvo che il suo indice sia in scrittura
+    /// (<c>NotYet</c>) o che le risposte non lo leggano comunque (<c>Never</c>, che viene prima). La fascia conta i PDF che
+    /// l'elenco dice letti.
     /// </summary>
     [Theory]
     [InlineData(Uploader.Other, true, "Ready", KbIndex.CompletedStatus, 3, true, Read)]        // pubblico, indicizzato
@@ -119,9 +124,14 @@ public sealed class GamePdfsViewerAnswersEndpointTests
     [InlineData(Uploader.Other, true, "Extracting", null, 0, true, NotYet)]                    // in lavorazione
     [InlineData(Uploader.Me, false, "Embedding", null, 0, true, NotYet)]                       // mio, in lavorazione
     [InlineData(Uploader.Other, true, "Failed", null, 0, true, NotYet)]                        // fallito
-    [InlineData(Uploader.Other, true, "Ready", null, 0, true, NotYet)]                         // Ready, nessun indice
-    [InlineData(Uploader.Other, true, "Ready", KbIndex.CompletedStatus, 0, true, NotYet)]      // Ready, indice vuoto
     [InlineData(Uploader.Other, true, "Ready", "processing", 3, true, NotYet)]                 // indice in scrittura
+    [InlineData(Uploader.Other, true, "Ready", null, 0, true, NoText)]                         // Ready, nessun indice (era NotYet)
+    [InlineData(Uploader.Other, true, "Ready", KbIndex.CompletedStatus, 0, true, NoText)]      // indice vuoto (era NotYet)
+    [InlineData(Uploader.Other, true, "Ready", "pending", 0, true, NoText)]                    // pending orfano (#4725) — «Da verificare» 4
+    [InlineData(Uploader.Other, true, "Ready", "failed", 3, true, NoText)]                     // rielaborazione fallita — «Da verificare» 4
+    [InlineData(Uploader.Me, false, "Ready", null, 0, true, NoText)]                           // mio, nessun indice
+    [InlineData(Uploader.Other, false, "Ready", null, 0, true, Never)]                         // privato di un altro
+    [InlineData(Uploader.Other, true, "Ready", null, 0, false, Never)]                         // tolto dalle risposte
     [InlineData(Uploader.Other, false, "Ready", KbIndex.CompletedStatus, 3, true, Never)]      // privato di un altro, pronto
     [InlineData(Uploader.Other, false, "Extracting", null, 0, true, Never)]                    // privato di un altro, in lavorazione
     [InlineData(Uploader.Other, false, "Failed", null, 0, true, Never)]                        // privato di un altro, fallito
@@ -226,8 +236,8 @@ public sealed class GamePdfsViewerAnswersEndpointTests
 
     /// <summary>
     /// Il gioco privato del proprietario: il PDF indicizzato lo leggono le sue risposte, quelli in lavorazione o falliti
-    /// li leggeranno quando avranno un indice cercabile (quello fallito dopo un nuovo tentativo), quello tolto dalle
-    /// risposte mai.
+    /// li leggeranno quando avranno un indice cercabile (quello fallito dopo un nuovo tentativo), quello pronto da cui non
+    /// si è ricavato un indice è <c>NoText</c>, quello tolto dalle risposte mai.
     /// </summary>
     [Fact]
     public async Task ForTheOwnerOfAPrivateGame_EachPdfSaysWhetherTheirAnswersReadIt()
@@ -239,6 +249,8 @@ public sealed class GamePdfsViewerAnswersEndpointTests
             _me, sharedGameId: null, privateGameId, isPublic: false, state: "Embedding", indexStatus: null, chunks: 0);
         var failed = await SeedPdfAsync(
             _me, sharedGameId: null, privateGameId, isPublic: false, state: "Failed", indexStatus: null, chunks: 0);
+        var readyWithoutIndex = await SeedPdfAsync(
+            _me, sharedGameId: null, privateGameId, isPublic: false, state: "Ready", indexStatus: null, chunks: 0);
         var takenOut = await SeedPdfAsync(
             _me, sharedGameId: null, privateGameId, isPublic: false, isActiveForRag: false);
 
@@ -247,6 +259,7 @@ public sealed class GamePdfsViewerAnswersEndpointTests
         AnswersOf(pdfs, indexed).Should().Be(Read);
         AnswersOf(pdfs, inProgress).Should().Be(NotYet);
         AnswersOf(pdfs, failed).Should().Be(NotYet);
+        AnswersOf(pdfs, readyWithoutIndex).Should().Be(NoText);
         AnswersOf(pdfs, takenOut).Should().Be(Never);
         (await BandIndexedCountAsync(privateGameId, _myToken)).Should().Be(ReadCount(pdfs));
     }

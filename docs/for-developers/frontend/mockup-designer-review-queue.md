@@ -70,7 +70,7 @@ Spec-panel critique with 4 experts (Cockburn lead · Adzic · Wiegers · Fowler)
 
 - 4 of 6 `/games/[id]/*` sub-tab routes (rules, reviews, strategies, chat) — PRD f3 #1929 shipped ahead of mockups
 - 3 of 4 `/games?tab=*` query variants (catalogo, trending, community)
-- 5 of 5 `/editor/agent-proposals/*` routes — entire domain uncovered
+- ~~5 of 5 `/editor/agent-proposals/*` routes — entire domain uncovered~~ (route ritirate in #4138, `18677f594f`: non c'è più un buco da coprire; i mockup `sp4-editor-proposals-*` sono `forward-refactor-obsolete`)
 - 5 of 5 `/hub/*` routes — contradiction (LIVE but obsolete)
 - 4 of 4 sessions sub-routes (`/sessions/[id]/{notes,scoreboard,players,join}`)
 - `/profile/achievements`, `/knowledge-base/global` (e `/knowledge-base/[id]/pdf`, il segnaposto tolto in #5367)

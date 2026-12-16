@@ -4,7 +4,7 @@
 
 ## Intestazione
 
-- **Area**: U4 — Chat RAG & Agenti (chat del gioco, elenco `/chat`, editor RuleSpec/proposte; il catalogo agenti lato utente è storia, #4138).
+- **Area**: U4 — Chat RAG & Agenti (chat del gioco, elenco `/chat`, editor RuleSpec; il catalogo agenti lato utente e le proposte dell'editor sono storia, #4138).
 - **Prerequisiti dati (seed `make seed-sp4`)**:
   - Giochi con **PDF regole indicizzato** (`kbDocs[]._targetState = "indexed"`): Azul (`azul-regole-ita.pdf` + `azul-rules-en.pdf`), Catan, Wingspan, Brass, Ark Nova, Spirit Island, 7 Wonders Duel, Codenames, Carcassonne, Ticket to Ride, Pandemic, Terraforming Mars (`data.json:kbDocs[]`).
   - **marco** possiede in libreria (`Owned`) Azul + 11 altri giochi indicizzati → chat-in-game abilitabile su tutti.
@@ -12,7 +12,7 @@
   - **5 chat** seed (`data.json:chats[]`, `95-chats.sh`): `Come si gioca ad Azul?`, `Come calcolo i bonus di riga?` (marco/azul), `Strategia inizio partita` (luca/catan), `Link industry obbligatorio?` (marco/brass), `Azione Guadagna cibo?` (sara/wingspan). Sono **vuote** e nascono da `POST /chat/sessions`, non sono thread: «Le tue conversazioni» non le mostra (un thread senza messaggi non compare). Le conversazioni per gli scenari U4-01 e U4-08 nascono dalla prima domanda (U4-03).
 - **Utenti**:
   - **marco** (`marco@meepleai.test`, premium, verificato, ruolo `User`) → tutti gli scenari chat/agenti lato utente.
-  - **admin** (da `infra/secrets/admin.secret`, ruolo `Admin`) → **obbligatorio** per `/editor` e `/editor/agent-proposals` (protetti da `RequireRole={['Admin','Editor']}` — un `User` vede "Access Denied").
+  - **admin** (da `infra/secrets/admin.secret`, ruolo `Admin`) → **obbligatorio** per `/editor` (protetto da `RequireRole allowedRoles={['Admin','Editor']}`: un `User` viene rimandato a `/`, il valore di default di `unauthorizedRedirect` in `RequireRole.tsx`).
 - **🔴 Ambiente**: l'area U4 richiede lo **stack AI completo** (`cd infra && make dev`, **non** `make dev-core`). Senza embedding/reranker/LLM la QA-stream non produce risposta né citazioni → gli scenari Flow di chat vanno marcati **⚠️ blocked-env** (spec §10).
 - **🔴 Non-determinismo LLM**: il testo della risposta cambia a ogni run. Gli osservabili sono **strutturali** (risposta non-vuota, ≥1 riferimento «Nel manuale» presente, «Cerco nel manuale…» e «Ferma la risposta» comparsi durante lo streaming), **mai** una stringa attesa.
 
@@ -20,10 +20,10 @@
 
 1. **`/library/[gameId]/agent` e `/library/private/[id]/agent` sono la chat del gioco** (#5315, #5367): una chat per gioco, uguale su telefono e desktop, col gioco già scelto (nessun selettore di gioco né di agente). La pagina a schede non c'è più, e il vecchio `/library/{gameId}?tab=aiChat` delle notifiche porta qui. La chat si apre quando le regole sono pronte: altrimenti al suo posto sta un cancello (`data-testid="game-chat-rules-gate"`: in preparazione, da caricare, possesso da dichiarare, lista dei desideri). Ogni risposta finita porta sotto «Nel manuale» i riferimenti «<nome del PDF> · p. N»; un tocco apre la pagina del PDF, resa in un canvas (accanto alla chat da 1024 px, a tutto schermo sotto), **mai** il testo del manuale. L'esempio spec §5 U4-03 resta valido come *flusso*; l'osservabile finale (riferimento → PDF) è il pannello «Pagina del manuale».
 2. **`/hub/agents` non c'è più**: era un redirect a `/agents` (#2153), e #4138 li ha ritirati tutti e due con la sezione agenti lato utente (`app/(authenticated)/hub/agents` non esiste). Lo smoke del redirect, U4-12, resta come storia (Nota 6).
-3. **`/editor/agent-proposals/create` e `/editor/agent-proposals/[id]/edit` sono pagine "Feature Removed"**: le typology proposals sono state sostituite dalle Agent Definitions gestite dagli admin. Non c'è più un flusso reale di creazione/modifica proposta → coperte come smoke della pagina statica, **non** come Flow.
-4. **`/editor/agent-proposals/[id]/test`** (Test Sandbox) è ancora funzionale ma richiede una **proposta Draft esistente**; il seed SP4 non crea typology proposals → la lista è verosimilmente vuota e il test non è raggiungibile con dati seed → **⚠️ blocked-env / skip** (nessun `[id]` valido).
+3. **Le proposte di tipologia dell'editor non ci sono più**: `/editor/agent-proposals` e le sottopagine `create`, `[id]/edit` e `[id]/test` sono state ritirate in #4138 (`18677f594f`) con le tipologie di agente (`app/(authenticated)/editor/agent-proposals` non esiste). Dell'area editor resta `/editor` (U4-14, U4-15). Gli smoke di U4-16 e U4-17 restano come storia (Nota 6).
+4. **La Test Sandbox è uscita con le proposte** (Nota 3): non serve più una proposta Draft nel seed.
 5. **Una sola UI di chat, sul backend SSE `POST /agents/qa/stream`** (eventi TOKEN=7, CITATIONS, COMPLETE=4). Domanda, risposta e riferimenti li **salva il server** quando la risposta è completa: non su un errore, sulla quota o dopo «Ferma». Riaprendo la conversazione ci sono; la valutazione premuta («utile»/«non utile») e le domande «Puoi anche chiedere» no, vivono solo nella sessione. `/chat` è «Le tue conversazioni», l'elenco dei thread di tutti i giochi; `/chat/new` e `/chat/[threadId]` sono rimandi alla chat del gioco (`/chat/new?game=<id>` → la chat di quel gioco, senza → `/library`; `/chat/<threadId>` → la chat del gioco del thread, con `?thread=`). La chat inline di prima, la vista thread a due colonne e la modale delle citazioni con lo snippet del manuale non ci sono più.
-6. **Gli scenari della chat sono riscritti per #5367** (U4-01…U4-04, U4-06…U4-08). Gli scenari della sezione agenti lato utente (U4-05, U4-09…U4-12) descrivono route che #4138 ha ritirato (`/chat/agents/create`, `/agents`, `/agents/[id]`, `/hub/agents`): restano come storia, e non vanno eseguiti. Gli esiti di [`RESULTS.md`](./RESULTS.md) sono quelli del giro di luglio, sulle chat di allora.
+6. **Gli scenari della chat sono riscritti per #5367** (U4-01…U4-04, U4-06…U4-08). Gli scenari della sezione agenti lato utente (U4-05, U4-09…U4-12) e delle proposte dell'editor (U4-16, U4-17) descrivono route che #4138 ha ritirato (`/chat/agents/create`, `/agents`, `/agents/[id]`, `/hub/agents`, `/editor/agent-proposals` e le sue sottopagine): restano come storia, e non vanno eseguiti. Gli esiti di [`RESULTS.md`](./RESULTS.md) sono quelli del giro di luglio, sulle chat di allora.
 
 ---
 
@@ -42,12 +42,12 @@
 | `(authenticated)/hub/agents` | skip: rimossa (#4138) | U4-12 (storia) | Redirect → `/agents` |
 | `(authenticated)/pipeline-builder` | Smoke | U4-13 | Canvas builder RAG carica |
 | `(authenticated)/editor` | Smoke | U4-14, U4-15 | Landing editor (guard ruolo) + editor RuleSpec con `?gameId=` |
-| `(authenticated)/editor/agent-proposals` | Smoke | U4-16 | Lista proposte (empty-state legittimo) |
-| `(authenticated)/editor/agent-proposals/create` | Smoke | U4-17 | Pagina "Feature Removed" (flusso rimosso) |
-| `(authenticated)/editor/agent-proposals/[id]/edit` | smoke-aggregato (U4-17) | — | Stessa pagina statica "Feature Removed"; nessun `[id]` seed → coperta con create |
-| `(authenticated)/editor/agent-proposals/[id]/test` | skip: `blocked-env` | — | Test Sandbox richiede una proposta Draft; il seed SP4 non ne crea → nessun `[id]` valido (vedi Nota 4) |
+| `(authenticated)/editor/agent-proposals` | skip: rimossa (#4138) | U4-16 (storia) | Lista delle proposte di tipologia |
+| `(authenticated)/editor/agent-proposals/create` | skip: rimossa (#4138) | U4-17 (storia) | Pagina "Feature Removed" |
+| `(authenticated)/editor/agent-proposals/[id]/edit` | skip: rimossa (#4138) | — | Pagina "Feature Removed" |
+| `(authenticated)/editor/agent-proposals/[id]/test` | skip: rimossa (#4138) | — | Test Sandbox di una proposta Draft |
 
-Copertura: ogni route ha uno scenario, uno smoke-aggregato o un `skip` con motivo: `[id]/test` è `blocked-env`; `/chat/agents/create`, `/agents`, `/agents/[id]` e `/hub/agents` sono rimosse (#4138). Nessun buco silenzioso.
+Copertura: ogni route ha uno scenario o un `skip` con motivo: `/chat/agents/create`, `/agents`, `/agents/[id]`, `/hub/agents` e le proposte dell'editor (`/editor/agent-proposals` e sottopagine) sono rimosse (#4138). Nessun buco silenzioso.
 
 ---
 
@@ -256,24 +256,24 @@ Scenario U4-15 [Flow]: Editor RuleSpec carica lo spec di un gioco
 ```
 
 ```gherkin
-Scenario U4-16 [Smoke]: Lista proposte agente (editor)
+Scenario U4-16 [Smoke]: Lista proposte agente (editor) — STORIA, non eseguibile: la route è stata ritirata in #4138
   Given sono loggato come admin (autorizzato all'editor)
   When apro /editor/agent-proposals
   Then supero il guard e vedo la pagina "My Typology Proposals" con il pulsante "Create Proposal"
     And la lista carica (skeleton → contenuto): con il seed SP4 non ci sono proposte → empty-state "No proposals yet"
   Osservabile ✅: intestazione "My Typology Proposals" · pulsante "Create Proposal" presente · empty-state "No proposals yet" (o tabella proposte se presenti) · nessun errore Console/Network
-  Route: (authenticated)/editor/agent-proposals
+  Route: (authenticated)/editor/agent-proposals (rimossa)
   Utente: admin
 ```
 
 ```gherkin
-Scenario U4-17 [Smoke]: Pagina creazione proposta = "Feature Removed"
+Scenario U4-17 [Smoke]: Pagina creazione proposta = "Feature Removed" — STORIA, non eseguibile: la route è stata ritirata in #4138
   Given sono loggato come admin
   When apro /editor/agent-proposals/create
   Then la pagina statica "Feature Removed" spiega che le typology proposals sono sostituite dalle Agent Definitions
     And è presente il pulsante "Back to Proposals" che riporta a /editor/agent-proposals
   Osservabile ✅: titolo "Feature Removed" visibile · testo che rimanda alle Agent Definitions · click "Back to Proposals" → /editor/agent-proposals · (stessa pagina statica vale per .../[id]/edit — smoke-aggregato)
-  Route: (authenticated)/editor/agent-proposals/create (+ [id]/edit smoke-aggregato)
+  Route: (authenticated)/editor/agent-proposals/create (rimossa), [id]/edit (rimossa)
   Utente: admin
 ```
 
@@ -281,11 +281,11 @@ Scenario U4-17 [Smoke]: Pagina creazione proposta = "Feature Removed"
 
 ## Auto-verifica
 
-- **Copertura route**: le route U4 di `_coverage-map.md` (inventario del 2026-07-10, dove le route di `/chat` portano ancora il prefisso del loro vecchio gruppo) sono tutte in matrice, più `library/private/[id]/agent`, nata con la chat del gioco (#5367). Ognuna ha uno scenario, uno smoke-aggregato o un `skip` con motivo documentato: `editor/agent-proposals/[id]/test` è `blocked-env` (Nota 4: nessuna proposta Draft nel seed); le route della sezione agenti lato utente sono rimosse (Nota 6).
+- **Copertura route**: le route U4 di `_coverage-map.md` (inventario del 2026-07-10, dove le route di `/chat` portano ancora il prefisso del loro vecchio gruppo) sono tutte in matrice, più `library/private/[id]/agent`, nata con la chat del gioco (#5367). Ognuna ha uno scenario o un `skip` con motivo documentato: le route della sezione agenti lato utente e delle proposte dell'editor sono rimosse (Note 3 e 6).
 - **Ogni scenario ha ≥1 osservabile** concreto (`Osservabile ✅`) e dichiara `Route` + `Utente`.
-- **Solo happy path**: nessuno scenario negativo/errore/edge. Gli stati "Feature Removed" e gli empty-state seed sono trattati come *esiti legittimi* di smoke (pagina carica correttamente), non come fallimenti.
+- **Solo happy path**: nessuno scenario negativo/errore/edge. Gli empty-state seed sono trattati come *esiti legittimi* di smoke (pagina carica correttamente), non come fallimenti.
 - **Osservabili strutturali per l'LLM**: U4-03/04/07/08 non asseriscono mai testo letterale; usano la presenza di «Domanda» e «Risposta», «Cerco nel manuale…», «Ferma la risposta», i pulsanti di riferimento sotto «Nel manuale» e il pannello «Pagina del manuale» con la pagina disegnata dal PDF.
 - **Dipendenze AI segnalate**: gli scenari che invocano `qaStream` (U4-03, U4-04, U4-07, U4-08; U4-01 e U4-02 ne dipendono per avere una conversazione) sono marcati "richiede stack AI completo → blocked-env se AI giù" (spec §10; `make dev`, non `dev-core`).
-- **Ruoli**: gli scenari editor (U4-14…U4-17) usano **admin** perché `RequireRole={['Admin','Editor']}` / `EditorAuthGuard` bloccano un `User` — coerente con il codice.
+- **Ruoli**: gli scenari editor (U4-14, U4-15) usano **admin** perché `RequireRole allowedRoles={['Admin','Editor']}` rimanda un `User` a `/` — coerente con il codice.
 - **Dati marcati**: i Flow che *creano* dati sono U4-03 e U4-07 (una conversazione con la sua prima domanda; al primo invio nasce il thread): da «Rinomina» si dà loro il marcatore `HP-TEST-2026-07-10` (spec §7.1) e a fine giro si tolgono da `/chat` con «Cancella». Gli altri Flow riusano giochi e PDF seed (additivo, non distruttivo). U4-05, che creava un agente, è storia.
 - **Redirect verificati nel codice**: U4-06 (`library/[gameId]?tab=aiChat` → `/agent`, #5315) confermato leggendo il `page.tsx`. Il redirect `hub/agents` → `/agents` di U4-12 è storia, come la route.

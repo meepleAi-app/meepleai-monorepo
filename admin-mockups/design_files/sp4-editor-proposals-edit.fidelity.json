@@ -26,10 +26,12 @@
     "designer_approved_on": "2026-06-15",
     "story_path": "",
     "fixtures_path": "",
-    "design_intent": "current",
+    "design_intent": "forward-refactor-obsolete",
+    "design_intent_tracking_issue": "4138",
+    "design_intent_notes": "#4138 (18677f594f): /editor/agent-proposals and its sub-pages (create, [id]/edit, [id]/test) are retired with the agent typologies; there is one system agent (ADR-094). No route is left for this mockup to describe; of the editor area only /editor (the RuleSpec editor) remains.",
     "viewports": [
       "desktop"
     ],
-    "obsolete_tracking_issue": ""
+    "obsolete_tracking_issue": "#4138"
   }
 }

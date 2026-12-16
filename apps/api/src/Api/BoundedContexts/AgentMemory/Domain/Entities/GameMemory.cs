@@ -71,8 +71,9 @@ internal sealed class GameMemory : AggregateRoot<Guid>
     /// Updates the description of an existing house rule (#1464). Throws when the rule is unknown.
     /// </summary>
     /// <remarks>
-    /// #5386: the total may not pass <see cref="HouseRuleLimits.MaxTotalLength"/> by growing. An edit that does not grow
-    /// it always goes through, so rules stored above the cap can be brought back within it.
+    /// #5386: the total may not pass <see cref="HouseRuleLimits.MaxTotalLength"/> by growing: an edit that does not grow
+    /// it passes the total check, so a memory stored above the cap can be brought back within it. The edited rule must
+    /// still fit <see cref="HouseRuleLimits.MaxLength"/>: a rule stored longer than that can only be edited down to it.
     /// </remarks>
     public void UpdateHouseRule(Guid ruleId, string newDescription)
     {

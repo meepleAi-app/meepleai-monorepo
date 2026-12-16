@@ -11,8 +11,10 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant;
 /// </summary>
 /// <remarks>
 /// The rules go into the prompt as a JSON list, and the JSON writer spells an invisible character as <c>\uXXXX</c>: six
-/// characters for one. So those are dropped, and every white space but the line break becomes a plain space. What is
-/// left reaches the model at most twice its length (a line break or a quote is escaped with a backslash).
+/// characters for one that says nothing. So those are dropped, and every white space but the line break becomes a plain
+/// space. A line break or a quote costs two characters. A character outside the basic plane (an emoji, a styled letter)
+/// is content and stays: the writer spells it as two <c>\uXXXX</c>, twelve characters for the two it counts. So what
+/// reaches the model is bounded at six times the limits, not at their value: bounded, where it was not before.
 /// </remarks>
 internal static class AssistantHouseRules
 {

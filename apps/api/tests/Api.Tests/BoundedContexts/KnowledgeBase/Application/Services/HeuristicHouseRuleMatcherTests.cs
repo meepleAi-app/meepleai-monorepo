@@ -202,4 +202,25 @@ public class HeuristicHouseRuleMatcherTests
             .And.HaveLength(Api.SharedKernel.Domain.Validation.HouseRuleLimits.MaxLength)
             .And.EndWith("…");
     }
+
+    // #5386: the rule is chosen on the text the prompt gets. Words past the cut would choose a rule whose prompt text
+    // does not say them.
+    [Fact]
+    [Trait("Issue", "5386")]
+    public async Task FindMatchingHouseRuleAsync_WordsOnlyPastTheCut_DoNotMatch()
+    {
+        var memory = GameMemory.Create(Guid.NewGuid(), Guid.NewGuid());
+        var rules = (List<HouseRule>)typeof(GameMemory)
+            .GetField("_houseRules", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(memory)!;
+        rules.Add(HouseRule.Restore(Guid.NewGuid(), new string('x', 2100) + " fireball costs mana", DateTime.UtcNow, HouseRuleSource.UserAdded));
+        _repo.Setup(r => r.GetByGameAndOwnerAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(memory);
+
+        var result = await CreateSut().FindMatchingHouseRuleAsync(
+            Guid.NewGuid(), Guid.NewGuid(), "fireball costs mana", CancellationToken.None);
+
+        result.Should().BeNull();
+    }
 }

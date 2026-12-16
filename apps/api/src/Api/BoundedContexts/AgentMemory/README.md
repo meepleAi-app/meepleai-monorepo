@@ -10,7 +10,7 @@ Cosa arriva davvero a un prompt (#5386):
 
 Limiti delle house rule, per gioco e proprietario (`HouseRuleLimits`, #5386):
 - al massimo 20 regole, 6000 caratteri in totale e 2000 per regola;
-- il dominio li applica a ogni aggiunta e modifica; una modifica che non fa crescere il totale passa sempre;
+- il dominio li applica a ogni aggiunta e modifica. Una modifica che non fa crescere il totale supera il controllo del totale, ma la regola modificata deve stare nei 2000 caratteri: una regola salvata più lunga si può solo accorciare fino a 2000;
 - il prompt dell'assistente usa gli stessi limiti, per le righe salvate prima del tetto.
 
 ## Funzionalita Principali

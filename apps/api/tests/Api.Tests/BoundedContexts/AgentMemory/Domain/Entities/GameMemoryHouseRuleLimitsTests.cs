@@ -100,6 +100,20 @@ public sealed class GameMemoryHouseRuleLimitsTests
     }
 
     [Fact]
+    public void ARuleStoredLongerThanARuleMayBe_CanOnlyBeEditedDownToTheLimit()
+    {
+        // The total check lets an edit through when it does not grow the total; the rule's own limit still holds.
+        var memory = RestoredMemory([new string('a', HouseRuleLimits.MaxLength + 600)]);
+        var rule = memory.HouseRules[0].Id;
+
+        memory.Invoking(m => m.UpdateHouseRule(rule, new string('b', HouseRuleLimits.MaxLength + 100)))
+            .Should().Throw<HouseRuleLimitExceededException>("shorter, but still longer than a rule may be");
+        memory.UpdateHouseRule(rule, new string('c', HouseRuleLimits.MaxLength));
+
+        memory.HouseRules[0].Description.Should().HaveLength(HouseRuleLimits.MaxLength);
+    }
+
+    [Fact]
     public void TheRefusal_IsNotAnInvalidOperationException()
     {
         // UpdateHouseRuleCommandHandler reads an InvalidOperationException as «rule not found» (404).

@@ -328,6 +328,7 @@ public sealed class SessionAssistantToolsetTests
 
         var json = System.Text.Json.JsonSerializer.Serialize(result);
         json.Should().Contain("Marco", "the tool still answers with the state");
-        json.Should().NotContain("tessera blu").And.NotContain("HouseRules");
+        json.Should().NotContain("tessera blu");
+        json.Should().NotContainEquivalentOf("houseRules", "the tool writes camelCase; the field must be gone, not only empty");
     }
 }

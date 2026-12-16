@@ -77,7 +77,7 @@ public sealed class AssistantHouseRulesTests
     }
 
     [Fact]
-    public void InvisibleCharacters_AreDropped_SoTheJsonCannotGrowSixfold()
+    public void InvisibleCharacters_AreDropped_TheyWouldReachTheModelAsSixCharacterEscapes()
     {
         // The prompt carries the rules as a JSON list, and the writer spells a control or private-use character as
         // \uXXXX. A rule of such characters would cost six times its counted length.
@@ -89,6 +89,22 @@ public sealed class AssistantHouseRulesTests
         budgeted.Rules.Should().Equal("Vale doppio");
         var json = JsonSerializer.Serialize(budgeted.Rules, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
         json.Should().Be("[\"Vale doppio\"]");
+    }
+
+    [Fact]
+    public void EmojiAreContent_AndStay_SoTheJsonIsBoundedAtSixTimesTheCap()
+    {
+        // Outside the basic plane a character counts two and the JSON writer spells it in twelve: three rules of a
+        // thousand dice are at the cap, arrive as written, and the list is at most six times the total long.
+        var dice = string.Concat(Enumerable.Repeat(Cp(0x1F3B2), 1000));
+        var rules = new[] { dice, dice, dice };
+
+        var budgeted = AssistantHouseRules.ForModel(rules);
+
+        budgeted.Rules.Should().Equal(rules);
+        budgeted.Cut.Should().BeFalse();
+        var json = JsonSerializer.Serialize(budgeted.Rules, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        json.Length.Should().BeLessThanOrEqualTo((6 * HouseRuleLimits.MaxTotalLength) + 16);
     }
 
     [Fact]

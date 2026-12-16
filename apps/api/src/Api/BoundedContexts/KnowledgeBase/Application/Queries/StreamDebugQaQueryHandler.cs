@@ -496,25 +496,21 @@ internal class StreamDebugQaQueryHandler : IStreamingQueryHandler<StreamDebugQaQ
     private async Task<DocumentReadiness> CheckDocumentsReadyAsync(
         Guid gameId, List<Guid>? documentIds, PdfViewer viewer, CancellationToken ct)
     {
-        IReadOnlyList<DocumentProcessing.Domain.Entities.PdfDocument>? documents;
+        List<Guid>? pdfIds = null;
 
         if (documentIds?.Count > 0)
         {
             // documentIds are VectorDocument.Ids (from GameDocumentDto returned by GetGameDocumentsQuery).
             // Resolve to PdfDocument.Ids via the VectorDocument aggregate before querying the PDF repo.
             var vectorDocs = await _vectorDocumentRepository.FindVectorDocumentsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
-            var pdfIds = vectorDocs
+            pdfIds = vectorDocs
                 .Where(vd => documentIds.Contains(vd.Id))
                 .Select(vd => vd.PdfDocumentId)
                 .ToList();
-            documents = await _pdfDocumentRepository.GetByIdsAsync(pdfIds, ct).ConfigureAwait(false);
-        }
-        else
-        {
-            documents = await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
         }
 
-        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
+        // #5398: only the columns the rule reads, in one query. No ids means the PDFs of the game.
+        return await _pdfDocumentRepository.ReadinessOfGameAsync(gameId, pdfIds, viewer, ct).ConfigureAwait(false);
     }
 
     private RagStreamingEvent CreateEvent(StreamingEventType type, object? data)

@@ -551,9 +551,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
     /// <summary>
     /// #5367 (D2, D3): i riferimenti al manuale di una risposta. Si chiede al repository quali dei PDF nominati dalle
-    /// corrispondenze in linea e dai passaggi esistono, e se ne tengono quelli che chi chiede può leggere
-    /// (<see cref="PdfVisibility.IsVisibleTo"/>): un id che non è un PDF, come quello del documento vettoriale su cui
-    /// ricade una citazione, cade qui. Poi la regola di <see cref="AnswerReferences.Select"/>.
+    /// corrispondenze in linea e dai passaggi esistono e chi chiede può leggere (<see cref="PdfVisibility.VisibleTo"/>):
+    /// un id che non è un PDF, come quello del documento vettoriale su cui ricade una citazione, cade qui. Poi la regola
+    /// di <see cref="AnswerReferences.Select"/>. #5398: del PDF si leggono solo gli id, non la riga intera.
     /// </summary>
     /// <returns>
     /// I riferimenti. Se la lettura dei PDF fallisce, un elenco vuoto: si legge dopo l'ultimo token, con la risposta già
@@ -576,10 +576,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             var viewer = PdfViewer.Of(query.UserId);
             try
             {
-                var pdfs = await _pdfDocumentRepository.GetByIdsAsync(candidates, cancellationToken).ConfigureAwait(false);
-                readable.UnionWith(pdfs
-                    .Where(pdf => PdfVisibility.IsVisibleTo(pdf.IsPublic, pdf.UploadedByUserId, viewer))
-                    .Select(pdf => pdf.Id));
+                readable.UnionWith(await _pdfDocumentRepository
+                    .FindIdsVisibleToAsync(candidates, viewer, cancellationToken).ConfigureAwait(false));
             }
 #pragma warning disable CA1031 // Do not catch general exception types
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -996,11 +994,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     {
         // #4244: the PDFs of the game, shared or private. Before, only the shared catalogue was
         // looked at, so for a private game this guard passed whatever the state of its PDFs.
-        var documents = pdfDocumentIds is null
-            ? await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false)
-            : await _pdfDocumentRepository.GetByIdsAsync(pdfDocumentIds, ct).ConfigureAwait(false);
-
-        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
+        // #5398: only the columns the rule reads, in one query.
+        return await _pdfDocumentRepository.ReadinessOfGameAsync(gameId, pdfDocumentIds, viewer, ct).ConfigureAwait(false);
     }
 
     /// <summary>

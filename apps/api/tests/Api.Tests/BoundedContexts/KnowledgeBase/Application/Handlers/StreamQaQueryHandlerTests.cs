@@ -144,10 +144,10 @@ public partial class StreamQaQueryHandlerTests
             .ReturnsAsync(new List<VectorDocument>());
 
         // #5367: the references of an answer ask which of the PDFs its passages name the asker can read. By default
-        // none of them is a PDF, as with the vector id the citations fall back to above.
+        // none of them is a PDF, as with the vector id the citations fall back to above. #5398: only their ids.
         _pdfDocumentRepositoryMock
-            .Setup(x => x.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<Api.BoundedContexts.DocumentProcessing.Domain.Entities.PdfDocument>());
+            .Setup(x => x.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid>());
 
         _handler = new StreamQaQueryHandler(new AnswerPipeline(
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.PassageSearch(Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.Retrieval(

@@ -5,6 +5,7 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.DocumentProcessing.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Api.Infrastructure.Persistence;
@@ -168,6 +169,61 @@ internal class PdfDocumentRepository : RepositoryBase, IPdfDocumentRepository
         return entities.Select(MapToDomain).ToList();
     }
 
+    public async Task<IReadOnlySet<Guid>> FindIdsVisibleToAsync(
+        IEnumerable<Guid> ids, PdfViewer viewer, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        ArgumentNullException.ThrowIfNull(viewer);
+        var idList = ids.Distinct().ToList();
+        if (idList.Count == 0)
+            return new HashSet<Guid>();
+
+        var visible = await DbContext.PdfDocuments
+            .AsNoTracking()
+            .Where(p => idList.Contains(p.Id))
+            .Where(PdfVisibility.VisibleTo(viewer))
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return visible.ToHashSet();
+    }
+
+    public async Task<IReadOnlyList<PdfReadinessRow>> GetReadinessRowsAsync(
+        Guid gameId, IReadOnlyCollection<Guid>? pdfIds, CancellationToken cancellationToken = default)
+    {
+        var pdfs = DbContext.PdfDocuments.AsNoTracking();
+        if (pdfIds is null)
+        {
+            pdfs = pdfs.Where(p => p.SharedGameId == gameId || p.PrivateGameId == gameId);
+        }
+        else
+        {
+            var idList = pdfIds.Distinct().ToList();
+            if (idList.Count == 0)
+                return Array.Empty<PdfReadinessRow>();
+
+            pdfs = pdfs.Where(p => idList.Contains(p.Id));
+        }
+
+        var indexed = KbIndex.IndexedPdfIds(DbContext);
+        var rows = await pdfs
+            .Select(p => new
+            {
+                p.Id,
+                p.IsPublic,
+                p.UploadedByUserId,
+                p.ProcessingState,
+                p.IsActiveForRag,
+                HasSearchableIndex = indexed.Contains(p.Id),
+            })
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        return rows
+            .Select(r => new PdfReadinessRow(
+                r.Id, r.IsPublic, r.UploadedByUserId, StateOf(r.ProcessingState), r.IsActiveForRag, r.HasSearchableIndex))
+            .ToList();
+    }
+
     public async Task<IReadOnlyList<PdfDocument>> FindByUserIdAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var entities = await DbContext.PdfDocuments
@@ -294,6 +350,15 @@ internal class PdfDocumentRepository : RepositoryBase, IPdfDocumentRepository
 
         return entity != null ? MapToDomain(entity) : null;
     }
+
+    /// <summary>
+    /// The stored processing state as the aggregate reads it (<see cref="MapToDomain"/>): a value the domain does not
+    /// know, or none, is <c>Pending</c>.
+    /// </summary>
+    private static PdfProcessingState StateOf(string? stored) =>
+        !string.IsNullOrWhiteSpace(stored) && Enum.TryParse<PdfProcessingState>(stored, ignoreCase: true, out var parsed)
+            ? parsed
+            : PdfProcessingState.Pending;
 
     private static PdfDocument MapToDomain(Api.Infrastructure.Entities.PdfDocumentEntity entity)
     {

@@ -801,11 +801,10 @@ internal class AskQuestionQueryHandler : IQueryHandler<AskQuestionQuery, QaRespo
     private async Task<DocumentReadiness> CheckDocumentsReadyAsync(
         Guid gameId, List<Guid>? documentIds, PdfViewer viewer, CancellationToken ct)
     {
-        // #4244: the PDFs of the game, shared or private (see GameDocuments).
-        var documents = documentIds?.Count > 0
-            ? await _pdfDocumentRepository.GetByIdsAsync(documentIds, ct).ConfigureAwait(false)
-            : await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false);
-
-        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
+        // #4244: the PDFs of the game, shared or private (see GameDocuments); #5398: only the columns the rule reads.
+        // An empty list of documents filters nothing here: the PDFs of the game.
+        return await _pdfDocumentRepository
+            .ReadinessOfGameAsync(gameId, documentIds?.Count > 0 ? documentIds : null, viewer, ct)
+            .ConfigureAwait(false);
     }
 }

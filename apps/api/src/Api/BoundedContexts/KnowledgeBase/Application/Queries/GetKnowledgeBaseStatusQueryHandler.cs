@@ -161,8 +161,8 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
                 .ConfigureAwait(false);
 
             // #5280: the rule that refuses or flags a question (AnswerPipeline, AskQuestionQueryHandler), on the PDFs
-            // FindPdfsOfGameAfterAccessCheckAsync gives them: the game's, by SharedGameId, or by PrivateGameId for a private
-            // game (the ids do not overlap). Only the columns the rule reads: the panel polls this every 2 s while
+            // GameDocuments.ReadinessOfGameAsync reads for them: the game's, by SharedGameId, or by PrivateGameId for a
+            // private game (the ids do not overlap). Only the columns the rule reads: the panel polls this every 2 s while
             // something is in progress, and a whole row carries the extracted text (review of #5280).
             var documents = (await _dbContext.PdfDocuments
                     .AsNoTracking()

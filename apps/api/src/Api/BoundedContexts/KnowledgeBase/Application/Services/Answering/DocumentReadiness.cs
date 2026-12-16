@@ -53,7 +53,8 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
 
     /// <summary>
     /// The same rule on the three facts it reads of each PDF: for a caller that polls it and must not load whole PDF
-    /// rows, extracted text included, every time (#5280, the KB status of the chat panel).
+    /// rows, extracted text included, every time (#5280, the KB status of the chat panel), and since #5398 for the three
+    /// paths that answer (<see cref="GameDocuments.ReadinessOfGameAsync"/>).
     /// </summary>
     public static DocumentReadiness OfFacts(IReadOnlyCollection<PdfReadinessFacts>? documents, PdfViewer viewer)
     {

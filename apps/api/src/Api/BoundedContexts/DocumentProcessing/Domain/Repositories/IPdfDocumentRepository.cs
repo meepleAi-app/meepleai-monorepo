@@ -1,5 +1,6 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Infrastructure.Persistence;
 
 namespace Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
@@ -10,6 +11,28 @@ internal interface IPdfDocumentRepository : IRepository<PdfDocument, Guid>
     Task<IReadOnlyList<PdfDocument>> FindByPrivateGameIdAsync(Guid privateGameId, CancellationToken cancellationToken = default); // Issue #3664
     Task<IReadOnlyList<PdfDocument>> FindByStateAsync(PdfProcessingState state, CancellationToken cancellationToken = default); // Issue #96
     Task<IReadOnlyList<PdfDocument>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #5398: which of <paramref name="ids"/> are PDFs that <paramref name="viewer"/> may read (<c>PdfVisibility</c>: the
+    /// public ones and their own). Only the ids are read: the references of an answer need nothing else, and a whole row
+    /// carries the extracted text. An id that is not a PDF is left out; an empty list asks nothing of the database.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> FindIdsVisibleToAsync(
+        IEnumerable<Guid> ids, PdfViewer viewer, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// #5398: what the rule that refuses a question while a PDF is processed reads of the PDFs it is answered from, in
+    /// one query and only those columns: the PDFs of the game, by <c>SharedGameId</c> or <c>PrivateGameId</c> (the ids
+    /// of the two kinds of game do not overlap), or the PDFs <paramref name="pdfIds"/> names when the question names
+    /// some, whatever their game (an empty list names none). Every PDF is there, whoever may read it: who may is the
+    /// rule's to decide.
+    /// <para>
+    /// <b>Only for callers that have already passed the RAG access check for the game</b>: it reads the PDFs of a
+    /// private game (see <c>GameDocuments</c>).
+    /// </para>
+    /// </summary>
+    Task<IReadOnlyList<PdfReadinessRow>> GetReadinessRowsAsync(
+        Guid gameId, IReadOnlyCollection<Guid>? pdfIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// #5288: which of <paramref name="pdfIds"/> have a searchable index (<c>KbIndex</c>: a completed vector_document

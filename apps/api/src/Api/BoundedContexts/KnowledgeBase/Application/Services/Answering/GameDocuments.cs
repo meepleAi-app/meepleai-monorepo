@@ -1,4 +1,3 @@
-using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
@@ -26,48 +25,44 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// Extension methods, not interface members: they go through the repository methods, so the test
 /// doubles that configure those keep driving the lookup.
 /// </para>
+/// <para>
+/// #5398: the PDFs of a game for the readiness come from one query on both ids
+/// (<see cref="IPdfDocumentRepository.GetReadinessRowsAsync"/>), which serves only this path.
+/// </para>
 /// </remarks>
 internal static class GameDocuments
 {
-    /// <summary>The PDFs of the game, shared or private.</summary>
-    public static async Task<IReadOnlyList<PdfDocument>> FindPdfsOfGameAfterAccessCheckAsync(
+    /// <summary>
+    /// Whether a question on <paramref name="gameId"/> can be answered from its PDFs, for <paramref name="viewer"/>: the
+    /// PDFs of the game, shared or private, or those <paramref name="pdfIds"/> names when the question names some (an
+    /// empty list names none).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// #5288: a PDF with a searchable index does not block a question, nor make the game look failed: a queued reindex
+    /// no longer stops the answers while the index they read is there.
+    /// </para>
+    /// <para>
+    /// #5398: one query, and only the columns the rule reads (<see cref="IPdfDocumentRepository.GetReadinessRowsAsync"/>).
+    /// Before, the whole rows of the game's PDFs, extracted text included, in up to three lookups for a private game, and
+    /// the index in a fourth, before every answer.
+    /// </para>
+    /// </remarks>
+    public static async Task<DocumentReadiness> ReadinessOfGameAsync(
         this IPdfDocumentRepository pdfDocuments,
         Guid gameId,
-        CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(pdfDocuments);
-
-        var ofSharedGame = await pdfDocuments.FindByGameIdAsync(gameId, cancellationToken).ConfigureAwait(false);
-        if (ofSharedGame is { Count: > 0 })
-        {
-            return ofSharedGame;
-        }
-
-        return await pdfDocuments.FindByPrivateGameIdAsync(gameId, cancellationToken).ConfigureAwait(false) ?? [];
-    }
-
-    /// <summary>
-    /// #5288: the readiness of <paramref name="documents"/> for <paramref name="viewer"/>, knowing which of them the
-    /// search can already read. A PDF with a searchable index does not block a question, nor make the game look failed:
-    /// a queued reindex no longer stops the answers while the index they read is there.
-    /// </summary>
-    public static async Task<DocumentReadiness> ReadinessOfAsync(
-        this IPdfDocumentRepository pdfDocuments,
-        IReadOnlyCollection<PdfDocument>? documents,
+        IReadOnlyCollection<Guid>? pdfIds,
         PdfViewer viewer,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(pdfDocuments);
 
-        if (documents is null or { Count: 0 })
-        {
-            return DocumentReadiness.Of(documents, viewer);
-        }
-
-        var indexed = await pdfDocuments
-            .FindIdsWithSearchableIndexAsync(documents.Select(d => d.Id), cancellationToken)
-            .ConfigureAwait(false);
-        return DocumentReadiness.Of(documents, viewer, indexed);
+        var rows = await pdfDocuments.GetReadinessRowsAsync(gameId, pdfIds, cancellationToken).ConfigureAwait(false);
+        return DocumentReadiness.OfFacts(
+            rows?
+                .Select(r => new PdfReadinessFacts(r.IsPublic, r.UploadedByUserId, r.State, r.IsActiveForRag, r.HasSearchableIndex))
+                .ToList(),
+            viewer);
     }
 
     /// <summary>The vector documents of the game, shared or private.</summary>

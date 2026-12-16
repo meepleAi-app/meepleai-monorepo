@@ -394,7 +394,8 @@ public partial class StreamQaQueryHandlerTests
         var events = await CollectEventsAsync(query);
 
         _pdfDocumentRepositoryMock.Verify(
-            r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Once,
+            r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
+            Times.Once,
             "the passage names a PDF, so the read that fails is tried");
         events.Should().NotContain(
             e => e.Type == StreamingEventType.Error,

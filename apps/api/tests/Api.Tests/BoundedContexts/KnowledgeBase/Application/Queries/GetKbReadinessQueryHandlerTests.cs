@@ -199,7 +199,8 @@ public sealed class GetKbReadinessQueryHandlerTests : IAsyncLifetime
     [Fact]
     public async Task TheRepository_FindsTheSearchablyIndexedPdfs_OnPostgres()
     {
-        // #5288: what the answer paths ask before refusing a question (GameDocuments.ReadinessOfAsync).
+        // #5288: which PDFs of the list have a searchable index (GetPdfDocumentsByGameQueryHandler). The answer paths read
+        // the same KbIndex inside their readiness query since #5398 (PdfDocumentRepository.GetReadinessRowsAsync).
         var indexedGame = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 3);
         var emptyIndexGame = await _fixture.SeedGameWithIndexedPdfAsync(_dbContext!, vectorCount: 0);
         var pdfIds = await _dbContext!.PdfDocuments

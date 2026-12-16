@@ -119,7 +119,7 @@ public sealed class CatalogKbFlagProjectionIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task AReadyPublicPdfWithNoIndex_DoesNotRaiseTheFlag()
     {
-        // The demo seed's rows, a share-request copy waiting for its job: Ready, and nothing to search.
+        // The demo seed's rows, a share-request copy made before #5279: Ready, and nothing to search.
         var game = await AddGameAsync(hasKb: false);
         await AddPdfAsync(game, isPublic: true, indexStatus: null);
 

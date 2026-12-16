@@ -142,8 +142,8 @@ internal sealed class GetUserGamebooksQueryHandler
     ///                   whose only PDF failed (decided in review of #5288)
     ///   - "ready"     → fallback for an entry with no PDF counted (none uploaded,
     ///                   all taken out of the search, or only Ready PDFs that nothing
-    ///                   will index: the demo seed, an old share-request copy, an
-    ///                   empty index). Not a statement about the
+    ///                   will index: the demo seed, an empty index, a
+    ///                   share-request copy made before #5279). Not a statement about the
     ///                   KB: kept by the #5288 decision because it unlocks
     ///                   <c>/library/{gameId}/play</c>, which skips the KB gate (#2917)
     /// </summary>

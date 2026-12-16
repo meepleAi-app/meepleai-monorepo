@@ -8,9 +8,10 @@ namespace Api.BoundedContexts.UserLibrary.Infrastructure.Persistence;
 /// When a library game "has a KB" for the library's user (#5267, #5281): at least one PDF of the shared game, not
 /// tied to a private game, that the user may read, has a vector_document that is completed with at least one chunk.
 /// That is what the vector search can find for them. The PDF's processing state is not: a <c>Ready</c> PDF can have
-/// no index (the demo seed, a share-request copy), and a reindex through the queued pipeline puts an indexed PDF back
-/// to <c>Pending</c> while its completed index stays searchable. A reindex through <c>IndexPdfCommandHandler</c> marks
-/// the index <c>processing</c> instead, and the game leaves the list until it completes.
+/// no index (the demo seed, a share-request copy made before #5279), and a reindex through the queued pipeline puts
+/// an indexed PDF back to <c>Pending</c> while its completed index stays searchable. A reindex through
+/// <c>IndexPdfCommandHandler</c> marks the index <c>processing</c> instead, and the game leaves the list until it
+/// completes.
 /// </summary>
 /// <remarks>
 /// <para>

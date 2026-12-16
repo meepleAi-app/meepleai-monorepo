@@ -512,7 +512,7 @@ public sealed class DiscoverEndpointsIntegrationTests
     public async Task RecentKbDocs_ListsTheSearchableIndexes_NotTheReadyState()
     {
         // #5288: «recently indexed» is a searchable index (KbIndex), whatever the PDF's state. A Ready PDF with no index
-        // (a seed, a share-request copy waiting for its job), an empty index or a PDF taken out of the search is nothing
+        // (a seed, a share-request copy made before #5279), an empty index or a PDF taken out of the search is nothing
         // the answers read; a PDF back in the queue for a reindex keeps its index, and the search still reads it.
         using var scope = _factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();

@@ -29,7 +29,8 @@ public sealed class GetGamesWithKbKbStatusTests
     [InlineData(false, "Ready", "PROCESSING", "processing")]
     // A "pending" index is legacy: an old ReEmbed import left it, and nothing picks it up (#4725).
     [InlineData(false, "Ready", "pending", "failed")]
-    [InlineData(false, "Ready", null, "failed")]        // the demo seed, an old share-request copy: nothing indexes it
+    // The demo seed, a share-request copy made before #5279: nothing indexes it.
+    [InlineData(false, "Ready", null, "failed")]
     [InlineData(false, "Ready", "completed", "failed")] // an empty index
     [InlineData(false, "Ready", "failed", "failed")]
     // The other states describe the processing, whatever the index.

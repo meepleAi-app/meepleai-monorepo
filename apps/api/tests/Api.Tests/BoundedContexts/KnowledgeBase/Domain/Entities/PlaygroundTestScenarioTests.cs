@@ -268,7 +268,8 @@ public class PlaygroundTestScenarioTests
     {
         { "no messages", [], ScenarioCategory.RulesQuery, "A description" },
         { "a null message", [null!], ScenarioCategory.RulesQuery, "A description" },
-        { "an unknown role", [new ScenarioMessage { Role = "narrator", Content = "Once upon a time" }], ScenarioCategory.RulesQuery, "A description" },
+        // With a user message beside it: alone, the role would be refused as "no user message", not as unknown.
+        { "an unknown role", [new ScenarioMessage { Role = "narrator", Content = "Once upon a time" }, new ScenarioMessage { Role = "user", Content = "And then?" }], ScenarioCategory.RulesQuery, "A description" },
         { "an empty message", [new ScenarioMessage { Role = "user", Content = "  " }], ScenarioCategory.RulesQuery, "A description" },
         { "an undefined category", CreateValidMessages(), (ScenarioCategory)99, "A description" },
         { "an empty description", CreateValidMessages(), ScenarioCategory.RulesQuery, " " },
@@ -292,7 +293,8 @@ public class PlaygroundTestScenarioTests
     public void Create_RefusesAnUndefinedCategory_AndAnUnknownRole()
     {
         var create = (ScenarioCategory category, string role) => PlaygroundTestScenario.Create(
-            "Test Scenario", "A description", category, [new ScenarioMessage { Role = role, Content = "Hi" }], Guid.NewGuid());
+            "Test Scenario", "A description", category,
+            [new ScenarioMessage { Role = role, Content = "Hi" }, new ScenarioMessage { Role = "user", Content = "Hi" }], Guid.NewGuid());
 
         create.Invoking(c => c((ScenarioCategory)99, "user")).Should().Throw<ArgumentException>();
         create.Invoking(c => c(ScenarioCategory.Greeting, "narrator")).Should().Throw<ArgumentException>();

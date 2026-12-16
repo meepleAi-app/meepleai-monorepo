@@ -2,10 +2,10 @@
  * #5387 — the scenario form and the API's contract.
  *
  * The form edits one user message and an optional system message, the two the playground takes when a scenario
- * runs (the chat endpoint does not read a system message yet: a separate defect). A scenario holds a list of messages: an edit replaces the first user and the first system message and
- * keeps every other message where it was, and keeps the category the scenario had. Pure functions, so the body
- * that reaches the API is tested against the same file the backend test sends
- * (tests/fixtures/contracts/playground-scenario-*.json).
+ * runs (the chat endpoint does not read a system message yet: #5423). A scenario holds a list of messages: an edit
+ * replaces the first user and the first system message and keeps every other message where it was, and keeps the
+ * category the scenario had. Pure functions, so the body that reaches the API is tested against the same file the
+ * backend test sends (tests/fixtures/contracts/playground-scenario-*.json).
  */
 import type {
   CreatePlaygroundTestScenario,

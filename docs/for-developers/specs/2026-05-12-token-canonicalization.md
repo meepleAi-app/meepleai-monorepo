@@ -230,7 +230,7 @@ I 9 layer (color, typography, spacing, radius, motion, glass, shadow, z-index, t
 
 - Mockup source: [`admin-mockups/design_files/`](../../../admin-mockups/design_files/)
 - De-versioning spec (parent): [`2026-05-11-design-system-deversioning.md`](./2026-05-11-design-system-deversioning.md)
-- Existing audit: [`2026-05-11-mockup-conformity.md`](../audits/2026-05-11-mockup-conformity.md)
+- Audit existing at the time: `2026-05-11-mockup-conformity.md`. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/audits/2026-05-11-mockup-conformity.md`
 - Token system v1 audit: [`v2-a11y-token-audit.md`](../frontend/v2-a11y-token-audit.md)
 - next-themes attribute config: https://github.com/pacocoursey/next-themes#with-attribute
 

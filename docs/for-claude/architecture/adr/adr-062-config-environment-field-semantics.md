@@ -97,7 +97,7 @@ A panel discussion across architectural, production-reliability, and service-bou
 
 **Architecture (Fowler-style)**: the repository `GetByKeyAsync` is already a well-designed lookup that supports both env-agnostic defaults and per-env overrides. The bug in #2116 was not a design failure of the repository — it was a code-side misuse: writing under a hardcoded `"Production"` for a flag that is conceptually env-agnostic. The current-env per-row idiom is a workaround, not a design improvement. Aligning with the repository's intent is the cleaner path.
 
-**Production reliability (Nygard-style)**: the per-env per-row idiom guarantees that read and write always agree (no 23505), but at the cost of cross-env drift (the Production seed row becomes orphan when Development writes its own row, as documented in the [post-#2116 ops smoke checklist](../../../for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md)). The `"All"` + override pattern eliminates orphan rows: there is at most one canonical row per Key, and any environment-specific divergence is an explicit override.
+**Production reliability (Nygard-style)**: the per-env per-row idiom guarantees that read and write always agree (no 23505), but at the cost of cross-env drift (the Production seed row becomes orphan when Development writes its own row, as documented in the post-#2116 ops smoke checklist, removed in #3436 and readable with `git show 9c21b71656^:docs/for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md`). The `"All"` + override pattern eliminates orphan rows: there is at most one canonical row per Key, and any environment-specific divergence is an explicit override.
 
 **Service boundaries (Newman-style)**: distinguishing the three idioms by intent — not by accident — makes the architecture self-documenting. Caller-provided remains the right choice when an admin actively scopes a flag per env (A/B testing, staging-only experiments). Current-env per-row is justified for values that genuinely diverge by environment design (e.g., env-specific external API endpoints), not for global feature flags.
 
@@ -258,11 +258,11 @@ Convention added to `CLAUDE.md` § Known Pitfalls — new handlers MUST follow t
 
 The two recent bugfixes (#2159, #2261) remain on `main-dev` with Idiom 3. Migration to Idiom 1 is scheduled as a follow-up — see "Migration Path" above (PR M1 = code reclassification, PR M2 = data UPDATE). Both are non-urgent: the Idiom 3 code works correctly, the migration is a hygiene improvement aligning with this ADR.
 
-Until M1 + M2 land, the orphan-row issue on non-Production deploys is mitigated by the [post-#2116 smoke checklist](../../../for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md).
+Until M1 + M2 land, the orphan-row issue on non-Production deploys was mitigated by the post-#2116 smoke checklist. The checklist was removed in #3436: read it with `git show 9c21b71656^:docs/for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md`.
 
 ## References
 
 - Audit: [`docs/for-developers/audits/2026-06-11-config-key-environment-asymmetry-audit.md`](../../../for-developers/audits/2026-06-11-config-key-environment-asymmetry-audit.md)
-- Ops checklist: [`docs/for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md`](../../../for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md)
+- Ops checklist: `docs/for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md`. The file was removed in #3436: read it with `git show 9c21b71656^:docs/for-developers/operations/2026-06-11-issue-2116-post-deploy-smoke.md`
 - Repository read logic: [`apps/api/src/Api/BoundedContexts/SystemConfiguration/Infrastructure/Persistence/ConfigurationRepository.cs:49-78`](../../../../apps/api/src/Api/BoundedContexts/SystemConfiguration/Infrastructure/Persistence/ConfigurationRepository.cs)
-- Pattern reference (correct Idiom 1 usage): [`apps/api/src/Api/BoundedContexts/SystemConfiguration/Application/Commands/UpdatePdfUploadLimitsCommandHandler.cs:25`](../../../../apps/api/src/Api/BoundedContexts/SystemConfiguration/Application/Commands/UpdatePdfUploadLimitsCommandHandler.cs)
+- Pattern reference (correct Idiom 1 usage): [`apps/api/src/Api/BoundedContexts/SystemConfiguration/Application/Commands/UpdatePdfTierUploadLimitsCommandHandler.cs:29`](../../../../apps/api/src/Api/BoundedContexts/SystemConfiguration/Application/Commands/UpdatePdfTierUploadLimitsCommandHandler.cs). The handler cited first, `UpdatePdfUploadLimitsCommandHandler.cs`, was removed in #4449.

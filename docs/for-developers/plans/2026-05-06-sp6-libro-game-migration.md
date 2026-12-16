@@ -715,7 +715,7 @@ Verdict transitions: ⚠️ APPROVE WITH AMENDMENTS → ✅ APPROVED FOR EXECUTI
 
 ## Refs
 
-- SP6 mockups: [`sp6-libro-game-index.html`](../../../admin-mockups/design_files/sp6-libro-game-index.html) + [`sp6-libro-game-photo-upload.html`](../../../admin-mockups/design_files/sp6-libro-game-photo-upload.html)
+- SP6 mockups: `sp6-libro-game-index.html` + `sp6-libro-game-photo-upload.html`. Both were removed in #2317 (#2152): read them with `git show 787881e806^:admin-mockups/design_files/sp6-libro-game-index.html` and `git show 787881e806^:admin-mockups/design_files/sp6-libro-game-photo-upload.html`
 - [v2-migration-matrix.md](../frontend/v2-migration-matrix.md)
 - Pattern parents:
   - PR #717 Wave 4 D1 (Tier S blueprint, single-shot)

@@ -1,6 +1,6 @@
 # Mechanic Card Citations — Rich Inline-Citation UX (ME-M2.1, #530)
 
-Parent ADR: [ADR-051](../for-claude/architecture/adr/adr-051-*.md). Backend contract:
+Parent ADR: [ADR-051](../for-claude/architecture/adr/adr-051-mechanic-extractor-ip-policy.md). Backend contract:
 `GET /api/v1/games/{sharedGameId}/card` → `PublishedMechanicCardDto`.
 
 This is the frontend for the tooltip citation badge + responsive PDF source panel +

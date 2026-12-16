@@ -6,7 +6,7 @@
 
 ## Overview
 
-The frontend hosts **three parallel entity color systems** that initially appeared redundant but are **semantically distinct** and individually optimised for different contrast directions. WS-A originally proposed merging them into a single source of truth (per [`2026-05-12-mockup-conformity-roadmap.md`](../specs/2026-05-12-mockup-conformity-roadmap.md) §3 WS-A). After investigation, this convergence is **not feasible without regressing WCAG 2.1 AA compliance** across 11 consumers. This document records the rationale for keeping the three systems separate.
+The frontend hosts **three parallel entity color systems** that initially appeared redundant but are **semantically distinct** and individually optimised for different contrast directions. WS-A originally proposed merging them into a single source of truth (per `2026-05-12-mockup-conformity-roadmap.md` §3 WS-A, removed with the visual-gate suite in #1343: `git show 15d26f57cd^:docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`). After investigation, this convergence is **not feasible without regressing WCAG 2.1 AA compliance** across 11 consumers. This document records the rationale for keeping the three systems separate.
 
 ## The three systems
 
@@ -110,4 +110,4 @@ The major token canonicalization work (DS-1..DS-16 series, PR #1044–#1065) ach
 - Issue #807 — a11y AA token contrast audit (runtime CSS vars)
 - Issue #636 — Wave B.1/B.2/B.3 EntityBadge a11y exclusions audit (EntityBadge palette)
 - Issue #756 — Wave D.3 text-on-light a11y hotfix (text-on-light palette)
-- Spec: [`2026-05-12-mockup-conformity-roadmap.md`](../specs/2026-05-12-mockup-conformity-roadmap.md) §3 WS-A
+- Spec: `2026-05-12-mockup-conformity-roadmap.md` §3 WS-A. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`

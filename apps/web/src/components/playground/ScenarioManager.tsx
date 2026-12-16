@@ -29,6 +29,7 @@ import type {
   UpdatePlaygroundTestScenario,
 } from '@/lib/api/schemas/playground-scenarios.schemas';
 
+import { scenarioFailure } from './playground-errors';
 import {
   emptyScenarioForm,
   formProblem,
@@ -44,18 +45,18 @@ interface ScenarioManagerProps {
   onRunScenario: (scenario: PlaygroundTestScenarioDto) => void;
 }
 
-/** The server's reason, when it gave one (a taken name, a refused field); the fallback otherwise. */
-function reasonOf(error: unknown, fallback: string): string {
-  return error instanceof Error && error.message ? `${fallback}: ${error.message}` : fallback;
-}
-
 export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioManagerProps) {
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editing, setEditing] = useState<PlaygroundTestScenarioDto | null>(null);
   const [form, setForm] = useState<ScenarioFormData>(emptyScenarioForm);
 
-  const { data: scenarios = [], isLoading } = useQuery({
+  const {
+    data: scenarios = [],
+    isLoading,
+    isError,
+    error: loadError,
+  } = useQuery({
     queryKey: ['playground-scenarios', agentDefinitionId],
     queryFn: () => playgroundScenariosApi.getAll({ agentDefinitionId }),
     enabled: !!agentDefinitionId,
@@ -68,7 +69,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       toast.success('Scenario created');
       closeDialog();
     },
-    onError: error => toast.error(reasonOf(error, 'Failed to create scenario')),
+    onError: error => toast.error(scenarioFailure(error, 'Failed to create scenario')),
   });
 
   const updateMutation = useMutation({
@@ -79,7 +80,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       toast.success('Scenario updated');
       closeDialog();
     },
-    onError: error => toast.error(reasonOf(error, 'Failed to update scenario')),
+    onError: error => toast.error(scenarioFailure(error, 'Failed to update scenario')),
   });
 
   const deleteMutation = useMutation({
@@ -88,7 +89,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       queryClient.invalidateQueries({ queryKey: ['playground-scenarios'] });
       toast.success('Scenario deleted');
     },
-    onError: error => toast.error(reasonOf(error, 'Failed to delete scenario')),
+    onError: error => toast.error(scenarioFailure(error, 'Failed to delete scenario')),
   });
 
   const closeDialog = () => {
@@ -110,7 +111,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
   };
 
   const handleSave = () => {
-    const problem = formProblem(form);
+    const problem = formProblem(form, editing?.messages);
     if (problem) {
       toast.error(problem);
       return;
@@ -147,7 +148,14 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
         <div className="text-sm text-muted-foreground text-center py-4">Loading scenarios...</div>
       )}
 
-      {!isLoading && scenarios.length === 0 && (
+      {/* #5387: a list that failed is not an empty list: saying "No scenarios yet" hid every scenario. */}
+      {isError && (
+        <div role="alert" className="text-sm text-destructive text-center py-8">
+          {scenarioFailure(loadError, 'Could not load the scenarios')}
+        </div>
+      )}
+
+      {!isLoading && !isError && scenarios.length === 0 && (
         <div className="text-sm text-muted-foreground text-center py-8">
           No scenarios yet. Create one to get started.
         </div>

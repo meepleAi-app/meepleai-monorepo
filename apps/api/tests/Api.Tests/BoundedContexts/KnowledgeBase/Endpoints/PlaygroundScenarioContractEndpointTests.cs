@@ -141,32 +141,67 @@ public sealed class PlaygroundScenarioContractEndpointTests
     }
 
     [Fact]
-    public async Task AMissingList_ANullMessage_AndAMissingCategory_Return422_Not500()
+    public async Task WhatTheValidatorsRefuse_Is422_Not500_OnCreateAndOnUpdate()
     {
-        var missingList = Contract("playground-scenario-create.json");
-        missingList.Remove("messages");
-        var nullMessage = Contract("playground-scenario-create.json");
-        nullMessage["messages"]!.AsArray().Add(null);
-        var missingCategory = Contract("playground-scenario-create.json");
-        missingCategory.Remove("category");
+        var id = await CreateAsync(Contract("playground-scenario-create.json"));
 
-        foreach (var (what, body) in new[] { ("missing list", missingList), ("null message", nullMessage), ("missing category", missingCategory) })
+        foreach (var (method, url, file) in new[]
         {
-            using var response = await SendAsync(HttpMethod.Post, ScenariosUrl, body);
-            response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, what);
+            (HttpMethod.Post, ScenariosUrl, "playground-scenario-create.json"),
+            (HttpMethod.Put, $"{ScenariosUrl}/{id}", "playground-scenario-update.json"),
+        })
+        {
+            foreach (var (what, body) in RefusedBodies(file))
+            {
+                using var response = await SendAsync(method, url, body);
+                response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity, $"{method} with {what}");
+            }
         }
     }
 
     [Fact]
-    public async Task AFieldTheApiDoesNotKnow_Returns400_InsteadOfBeingDropped()
+    public async Task AFieldTheApiDoesNotKnow_Returns400_InsteadOfBeingDropped_OnCreateAndOnUpdate()
     {
         // The editor's old body: userMessage was silently dropped, and the scenario saved without it.
-        var oldBody = Contract("playground-scenario-create.json");
-        oldBody["userMessage"] = "How do I set up the board in Catan?";
+        var id = await CreateAsync(Contract("playground-scenario-create.json"));
+        var oldCreate = Contract("playground-scenario-create.json");
+        oldCreate["userMessage"] = "How do I set up the board in Catan?";
+        var oldUpdate = Contract("playground-scenario-update.json");
+        oldUpdate["systemMessage"] = "Answer in one sentence.";
+        var unknownInAMessage = Contract("playground-scenario-update.json");
+        unknownInAMessage["messages"]![0]!["text"] = "Answer in one sentence.";
 
-        using var response = await SendAsync(HttpMethod.Post, ScenariosUrl, oldBody);
+        using var created = await SendAsync(HttpMethod.Post, ScenariosUrl, oldCreate);
+        using var updated = await SendAsync(HttpMethod.Put, $"{ScenariosUrl}/{id}", oldUpdate);
+        using var updatedMessage = await SendAsync(HttpMethod.Put, $"{ScenariosUrl}/{id}", unknownInAMessage);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        created.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        updated.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        updatedMessage.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    /// <summary>Bodies the validators refuse; each one, mapped before MediatR or saved, was a 400, a 500 or a silent default.</summary>
+    private static IEnumerable<(string What, JsonObject Body)> RefusedBodies(string file)
+    {
+        var missingList = Contract(file);
+        missingList.Remove("messages");
+        yield return ("a missing list", missingList);
+
+        var nullMessage = Contract(file);
+        nullMessage["messages"]!.AsArray().Add(null);
+        yield return ("a null message", nullMessage);
+
+        var missingCategory = Contract(file);
+        missingCategory.Remove("category");
+        yield return ("a missing category, which bound to Greeting", missingCategory);
+
+        var nullTag = Contract(file);
+        nullTag["tags"] = new JsonArray("rules", null);
+        yield return ("a null tag", nullTag);
+
+        var noUserMessage = Contract(file);
+        noUserMessage["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = "Answer briefly." });
+        yield return ("no user message", noUserMessage);
     }
 
     [Fact]

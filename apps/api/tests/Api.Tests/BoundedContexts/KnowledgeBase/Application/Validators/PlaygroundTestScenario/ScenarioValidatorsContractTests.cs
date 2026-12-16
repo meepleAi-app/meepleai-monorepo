@@ -68,6 +68,27 @@ public sealed class ScenarioValidatorsContractTests
         _create.TestValidate(Create(messages: [user, tooLongAssistant])).ShouldHaveValidationErrorFor("Messages[1].Content");
     }
 
+    [Fact]
+    public void AScenarioWithoutAUserMessage_IsRefused_ItCouldNeverRun()
+    {
+        List<ScenarioMessage> noUser = [new() { Role = "system", Content = "Answer briefly" }];
+        List<ScenarioMessage> upperCaseUser = [new() { Role = "system", Content = "Answer briefly" }, new() { Role = "User", Content = "Hi" }];
+
+        _create.TestValidate(Create(messages: noUser)).ShouldHaveValidationErrorFor(x => x.Messages);
+        _update.TestValidate(Update(messages: noUser)).ShouldHaveValidationErrorFor(x => x.Messages);
+        _create.TestValidate(Create(messages: upperCaseUser)).ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Fact]
+    public void ANullTag_IsRefused_OnCreateAndUpdate()
+    {
+        var create = Create() with { Tags = ["rules", null!] };
+        var update = Update() with { Tags = ["rules", null!] };
+
+        _create.TestValidate(create).ShouldHaveValidationErrorFor("Tags[1]");
+        _update.TestValidate(update).ShouldHaveValidationErrorFor("Tags[1]");
+    }
+
     private static ScenarioMessage Message(string role, int length) => new() { Role = role, Content = new string('m', length) };
 
     private static List<ScenarioMessage>? MessagesOrDefault(List<ScenarioMessage>? messages, bool withoutMessages) =>

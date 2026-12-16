@@ -83,6 +83,7 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
         List<string>? tags = null)
     {
         EnsureContent(name, description, category);
+        EnsureTags(tags);
 
         return new PlaygroundTestScenario(
             Guid.NewGuid(), name, description, category,
@@ -100,6 +101,7 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
         // #5387: the same rules as Create. Update checked only the name: an empty message list, a role outside the
         // three, an undefined category or an empty description could be saved by a direct request.
         EnsureContent(name, description, category);
+        EnsureTags(tags);
         var checkedMessages = CheckedMessages(messages);
 
         Name = name.Trim();
@@ -124,9 +126,17 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
             throw new ArgumentException($"Scenario category {(int)category} is not defined", nameof(category));
     }
 
+    /// <summary>#5387: a null tag was stored, and the list that returned it failed the frontend's schema whole.</summary>
+    private static void EnsureTags(List<string>? tags)
+    {
+        if (tags is not null && tags.Exists(t => t is null))
+            throw new ArgumentException("A tag cannot be null", nameof(tags));
+    }
+
     /// <summary>
     /// #5387: at least one message, none null, each with one of <see cref="AllowedRoles"/> (stored lowercase) and some
-    /// content. Rows stored before are not read through here: EF builds them without this check.
+    /// content, and one of them a user message. Rows stored before are not read through here: EF builds them without
+    /// this check.
     /// </summary>
     private static List<ScenarioMessage> CheckedMessages(List<ScenarioMessage>? messages)
     {
@@ -148,6 +158,9 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
 
             checkedMessages.Add(message with { Role = role });
         }
+
+        if (!checkedMessages.Exists(m => string.Equals(m.Role, "user", StringComparison.Ordinal)))
+            throw new ArgumentException("A scenario needs a user message, the one the playground sends when it runs", nameof(messages));
 
         return checkedMessages;
     }

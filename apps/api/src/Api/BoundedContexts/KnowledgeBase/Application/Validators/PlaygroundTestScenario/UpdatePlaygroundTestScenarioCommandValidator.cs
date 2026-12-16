@@ -31,7 +31,11 @@ internal sealed class UpdatePlaygroundTestScenarioCommandValidator
         RuleFor(x => x.Messages)
             .NotNull().WithMessage("Messages cannot be null")
             .Must(m => m != null && m.Count > 0).WithMessage("At least one message is required")
-            .Must(m => m == null || m.Count <= 50).WithMessage("Cannot have more than 50 messages");
+            .Must(m => m == null || m.Count <= 50).WithMessage("Cannot have more than 50 messages")
+            // #5387: the user message is what the playground sends when the scenario runs; without one, the
+            // scenario saves and every run gets the chat's 422.
+            .Must(m => m == null || m.Count == 0 || m.Exists(ScenarioMessageValidator.IsUserMessage))
+            .WithMessage("A scenario needs a user message, the one the playground sends when it runs");
 
         // #5387: a null element is refused here; the endpoint keeps it null for this rule instead of throwing.
         RuleForEach(x => x.Messages)
@@ -46,6 +50,7 @@ internal sealed class UpdatePlaygroundTestScenarioCommandValidator
             .Must(t => t == null || t.Count <= 20).WithMessage("Cannot have more than 20 tags");
 
         RuleForEach(x => x.Tags)
+            .NotNull().WithMessage("A tag cannot be null")
             .MaximumLength(50).WithMessage("Tag must not exceed 50 characters")
             .When(x => x.Tags != null);
     }

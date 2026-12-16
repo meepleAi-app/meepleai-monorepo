@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { ChatInterface } from '@/components/playground/ChatInterface';
 import { ComparisonView } from '@/components/playground/ComparisonView';
 import { DebugPanel } from '@/components/playground/DebugPanel';
+import { chatFailure } from '@/components/playground/playground-errors';
 import { RagContextViewer } from '@/components/playground/RagContextViewer';
 import { runMessages } from '@/components/playground/scenario-form';
 import { ScenarioManager } from '@/components/playground/ScenarioManager';
@@ -198,7 +199,8 @@ export default function AgentPlaygroundPage() {
       );
 
       if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
+        // #5387: a refused message (empty, over 4000 characters) is a 422 that says why.
+        throw await chatFailure(response);
       }
 
       const reader = response.body?.getReader();

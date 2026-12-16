@@ -45,7 +45,8 @@ internal sealed class UpdatePlaygroundTestScenarioCommandHandler
             request.ExpectedOutcome,
             request.Tags);
 
-        await _repository.UpdateAsync(scenario, cancellationToken).ConfigureAwait(false);
+        await CreatePlaygroundTestScenarioCommandHandler
+            .SaveWithTheNameCheckedAsync(() => _repository.UpdateAsync(scenario, cancellationToken)).ConfigureAwait(false);
 
         _logger.LogInformation(
             "Updated PlaygroundTestScenario {ScenarioId} '{Name}'",

@@ -10,9 +10,18 @@
 import { z } from 'zod';
 
 /** One message of a scenario, as the API returns it. */
+/**
+ * #5387: rows saved before the API checked them can hold a null role, content or tag. One such row failed the whole
+ * list, and the tab showed none of the agent's scenarios: a null reads as empty, a null tag is dropped.
+ */
+const textOrEmpty = z
+  .string()
+  .nullable()
+  .transform(value => value ?? '');
+
 export const ScenarioMessageSchema = z.object({
-  role: z.string(),
-  content: z.string(),
+  role: textOrEmpty,
+  content: textOrEmpty,
   delayMs: z.number().int().nullable().optional(),
 });
 
@@ -24,7 +33,9 @@ export const PlaygroundTestScenarioSchema = z.object({
   messages: z.array(ScenarioMessageSchema),
   expectedOutcome: z.string().nullable().optional(),
   agentDefinitionId: z.string().nullable().optional(),
-  tags: z.array(z.string()),
+  tags: z
+    .array(z.string().nullable())
+    .transform(tags => tags.filter((tag): tag is string => tag !== null)),
   createdBy: z.string(),
   createdAt: z.string(),
   updatedAt: z.string().nullable().optional(),

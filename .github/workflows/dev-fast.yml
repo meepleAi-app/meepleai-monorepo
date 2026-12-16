@@ -48,6 +48,9 @@ on:
       # del backend leggono dal repository (vedi il filtro `backend` più sotto).
       - 'tests/llm-eval/session-assistant/prompts/**'
       - 'tests/llm-eval/session-assistant/scenarios.json'
+      # #5387: i corpi che l'editor degli scenari manda, letti dal test del front-end (vedi il
+      # filtro `frontend` più sotto) e da quello degli endpoint.
+      - 'tests/fixtures/contracts/**'
   workflow_dispatch:
 
 concurrency:
@@ -103,6 +106,11 @@ jobs:
               # TermsVersion.Current. Senza la riga, una PR solo backend che cambia la versione salta
               # `frontend-tests`, e la deriva la trova la prima PR front-end successiva, che non c'entra.
               - 'apps/api/src/Api/BoundedContexts/Authentication/Domain/Constants/TermsVersion.cs'
+              # #5387: scenario-form.test.ts confronta il corpo dell'editor con questi file, gli stessi che
+              # PlaygroundScenarioContractEndpointTests manda agli endpoint. Senza la riga, una PR solo
+              # backend che li cambia salta `frontend-tests`, e la deriva la trova la prima PR front-end
+              # successiva, che non c'entra.
+              - 'tests/fixtures/contracts/**'
             backend:
               - 'apps/api/**'
               # #4138: FrontendModelRoutingMirrorTests (backend unit) confronta questo file con

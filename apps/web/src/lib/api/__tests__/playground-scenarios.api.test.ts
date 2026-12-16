@@ -63,6 +63,19 @@ describe('playgroundScenariosApi (#5387)', () => {
     );
   });
 
+  it('reads a row saved before the API checked it, instead of failing the whole list', () => {
+    const oldRow = {
+      ...listAsTheApiSendsIt.scenarios[0],
+      messages: [{ role: 'user', content: null, delayMs: null }],
+      tags: ['rules', null],
+    };
+
+    const parsed = PlaygroundTestScenarioListSchema.parse({ scenarios: [oldRow] });
+
+    expect(parsed.scenarios[0].messages[0].content).toBe('');
+    expect(parsed.scenarios[0].tags).toEqual(['rules']);
+  });
+
   it('reads the scenarios out of the envelope, through the list schema', async () => {
     mockGet.mockResolvedValueOnce(PlaygroundTestScenarioListSchema.parse(listAsTheApiSendsIt));
 

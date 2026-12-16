@@ -136,4 +136,17 @@ describe('the scenario form and the API contract (#5387)', () => {
       formProblem({ ...valid, userMessage: 'x'.repeat(SCENARIO_LIMITS.userMessageMax) })
     ).toBeNull();
   });
+
+  it('counts the messages an edit would save, a new system message included', () => {
+    const full = Array.from({ length: SCENARIO_LIMITS.messagesMax }, (_, i) => ({
+      role: i === 0 ? 'user' : 'assistant',
+      content: `m${i}`,
+    }));
+    const form = { ...scenarioToForm(stored({ messages: full })) };
+
+    expect(formProblem(form, full)).toBeNull();
+    expect(formProblem({ ...form, systemMessage: 'Be brief.' }, full)).toMatch(
+      /more than 50 messages/
+    );
+  });
 });

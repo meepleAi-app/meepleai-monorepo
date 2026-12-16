@@ -1,8 +1,8 @@
 /**
  * #5387 — the scenario form and the API's contract.
  *
- * The form edits one user message and an optional system message, the two the playground uses when a scenario
- * runs. A scenario holds a list of messages: an edit replaces the first user and the first system message and
+ * The form edits one user message and an optional system message, the two the playground takes when a scenario
+ * runs (the chat endpoint does not read a system message yet: a separate defect). A scenario holds a list of messages: an edit replaces the first user and the first system message and
  * keeps every other message where it was, and keeps the category the scenario had. Pure functions, so the body
  * that reaches the API is tested against the same file the backend test sends
  * (tests/fixtures/contracts/playground-scenario-*.json).
@@ -26,6 +26,7 @@ export const SCENARIO_LIMITS = {
   expectedOutcomeMax: 2000,
   tagsMax: 20,
   tagMax: 50,
+  messagesMax: 50,
 } as const;
 
 /** A scenario made from the form has no category of its own. */
@@ -160,8 +161,14 @@ export function formToUpdate(
   };
 }
 
-/** What the API would refuse with a 422, said before sending; null when the form can be saved. */
-export function formProblem(form: ScenarioFormData): string | null {
+/**
+ * What the API would refuse with a 422, said before sending; null when the form can be saved. On an edit, pass the
+ * scenario's messages: a new system message can take the list past the cap.
+ */
+export function formProblem(
+  form: ScenarioFormData,
+  existing?: readonly ScenarioMessageDto[]
+): string | null {
   const name = form.name.trim();
   const tags = parseTags(form.tags);
   if (name.length < SCENARIO_LIMITS.nameMin)
@@ -182,5 +189,7 @@ export function formProblem(form: ScenarioFormData): string | null {
     return `Cannot have more than ${SCENARIO_LIMITS.tagsMax} tags`;
   if (tags.some(tag => tag.length > SCENARIO_LIMITS.tagMax))
     return `A tag must not exceed ${SCENARIO_LIMITS.tagMax} characters`;
+  if (formToMessages(form, existing).length > SCENARIO_LIMITS.messagesMax)
+    return `A scenario cannot have more than ${SCENARIO_LIMITS.messagesMax} messages`;
   return null;
 }

@@ -40,5 +40,8 @@ internal sealed class ScenarioMessageValidator : AbstractValidator<ScenarioMessa
             .WithMessage("Delay must be between 0 and 30000 milliseconds");
     }
 
+    /// <summary>Whether <paramref name="message"/> is a user message, whatever the case of its role.</summary>
+    internal static bool IsUserMessage(ScenarioMessage? message) => message is not null && IsUser(message.Role);
+
     private static bool IsUser(string? role) => string.Equals(role?.Trim(), "user", StringComparison.OrdinalIgnoreCase);
 }

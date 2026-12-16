@@ -2,6 +2,7 @@ using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Authentication.Application.Attributes;
 using Api.BoundedContexts.Authentication.Application.Behaviors;
 using Api.BoundedContexts.Authentication.Application.Commands;
+using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.Extensions;
 using Api.SharedKernel.Application.Behaviors;
 using Api.Tests.Constants;
@@ -15,7 +16,8 @@ using Xunit;
 namespace Api.Tests.Architecture;
 
 /// <summary>
-/// #5310: every validator registered for a request runs, and so does every <c>[RequireTwoFactor]</c>.
+/// #5310: every validator registered for a request runs, and so does every <c>[RequireTwoFactor]</c>; #5387: the
+/// validators of streaming requests too.
 /// <para>
 /// For a request MediatR asks the container for <c>IPipelineBehavior&lt;TRequest, TResponse&gt;</c>, with
 /// <c>TResponse</c> = <see cref="MediatR.Unit"/> for a command without a response, and the container closes each open behavior
@@ -69,22 +71,32 @@ public sealed class MediatRPipelineArchitectureTests
     }
 
     [Fact]
-    public void TheValidatorsOfStreamingRequests_AreTheKnownGap()
+    [Trait("Issue", "5387")]
+    public void EveryValidatorOfAStreamingRequest_IsReachedByTheStreamValidationBehavior()
     {
-        // A streaming request (IStreamRequest) is not an IBaseRequest, and no IStreamPipelineBehavior is registered: it
-        // goes through no behavior, so its validator does not run either. #5387 decides how to turn it on. Until then
-        // the list is closed, so a new one shows up here and not in production.
+        // A streaming request (IStreamRequest) is not an IBaseRequest: MediatR sends it through the stream pipeline,
+        // which none of the request behaviors reaches. Until #5387 that pipeline was empty, and the validator of the
+        // playground chat never ran. The check is the container's again: MakeGenericType on (request, item).
         var streamed = Registrations
             .Where(d => d.ServiceType.IsGenericType && d.ServiceType.GetGenericTypeDefinition() == typeof(IValidator<>))
             .Select(d => d.ServiceType.GetGenericArguments()[0])
-            .Where(t => t.GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IStreamRequest<>)))
-            .Select(t => t.Name)
+            .Where(t => StreamItemOf(t) is not null)
             .Distinct()
+            .ToList();
+
+        streamed.Should().Contain(typeof(PlaygroundChatCommand), "the playground chat is the request #5387 is about");
+        Registrations.Should().Contain(
+            d => d.ServiceType == typeof(IStreamPipelineBehavior<,>) && d.ImplementationType == typeof(StreamValidationBehavior<,>),
+            "the validators of streaming requests run only if the stream behavior is in the pipeline");
+
+        var unreached = streamed
+            .Where(request => !ClosesStream(request))
+            .Select(request => request.FullName)
             .Order(StringComparer.Ordinal);
 
-        streamed.Should().Equal(["PlaygroundChatCommand"],
-            "a validator of a streaming request does not run (#5387): write the rule in the handler, or turn on a " +
-            "stream behavior and remove the request from this list");
+        string.Join(Environment.NewLine, unreached).Should().BeEmpty(
+            "the container leaves out a stream behavior it cannot close on (request, item), so the validators of these "
+            + "streaming requests never run; do not constrain StreamValidationBehavior to IBaseRequest");
     }
 
     [Fact]
@@ -119,6 +131,25 @@ public sealed class MediatRPipelineArchitectureTests
 
         behaviors.Should().NotBeEmpty();
         behaviors[0].Should().Be(typeof(ValidationBehavior<,>));
+    }
+
+    private static Type? StreamItemOf(Type request) =>
+        request.GetInterfaces()
+            .Where(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IStreamRequest<>))
+            .Select(i => i.GetGenericArguments()[0])
+            .SingleOrDefault();
+
+    private static bool ClosesStream(Type request)
+    {
+        try
+        {
+            typeof(StreamValidationBehavior<,>).MakeGenericType(request, StreamItemOf(request)!);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static bool IsInThePipeline(Type openBehavior) =>

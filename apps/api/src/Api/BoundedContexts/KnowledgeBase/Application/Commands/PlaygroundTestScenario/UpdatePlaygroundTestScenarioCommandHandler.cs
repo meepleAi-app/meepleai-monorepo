@@ -34,11 +34,14 @@ internal sealed class UpdatePlaygroundTestScenarioCommandHandler
         if (scenario is null)
             throw new NotFoundException($"PlaygroundTestScenario with ID '{request.Id}' not found");
 
+        await CreatePlaygroundTestScenarioCommandHandler
+            .EnsureNameIsFreeAsync(_repository, request.Name, request.Id, cancellationToken).ConfigureAwait(false);
+
         scenario.Update(
             request.Name,
             request.Description,
-            request.Category,
-            request.Messages,
+            request.Category ?? throw new ArgumentException("Category is required", nameof(request)),
+            request.Messages!,
             request.ExpectedOutcome,
             request.Tags);
 

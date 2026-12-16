@@ -82,17 +82,11 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
         Guid? agentDefinitionId = null,
         List<string>? tags = null)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Scenario name cannot be empty", nameof(name));
-        if (string.IsNullOrWhiteSpace(description))
-            throw new ArgumentException("Scenario description cannot be empty", nameof(description));
-        ArgumentNullException.ThrowIfNull(messages);
-        if (messages.Count == 0)
-            throw new ArgumentException("At least one message is required", nameof(messages));
+        EnsureContent(name, description, category);
 
         return new PlaygroundTestScenario(
             Guid.NewGuid(), name, description, category,
-            messages, createdBy, expectedOutcome, agentDefinitionId, tags);
+            CheckedMessages(messages), createdBy, expectedOutcome, agentDefinitionId, tags);
     }
 
     public void Update(
@@ -103,16 +97,59 @@ public sealed class PlaygroundTestScenario : AggregateRoot<Guid>
         string? expectedOutcome,
         List<string>? tags)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Scenario name cannot be empty", nameof(name));
+        // #5387: the same rules as Create. Update checked only the name: an empty message list, a role outside the
+        // three, an undefined category or an empty description could be saved by a direct request.
+        EnsureContent(name, description, category);
+        var checkedMessages = CheckedMessages(messages);
 
         Name = name.Trim();
-        Description = description?.Trim() ?? string.Empty;
+        Description = description.Trim();
         Category = category;
-        _messagesJson = JsonSerializer.Serialize(messages ?? new List<ScenarioMessage>());
+        _messagesJson = JsonSerializer.Serialize(checkedMessages);
         ExpectedOutcome = expectedOutcome?.Trim();
         _tagsJson = JsonSerializer.Serialize(tags ?? new List<string>());
         UpdatedAt = DateTime.UtcNow;
+    }
+
+    /// <summary>The roles a scenario message can have, lowercase.</summary>
+    public static readonly IReadOnlyList<string> AllowedRoles = ["user", "assistant", "system"];
+
+    private static void EnsureContent(string name, string description, ScenarioCategory category)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Scenario name cannot be empty", nameof(name));
+        if (string.IsNullOrWhiteSpace(description))
+            throw new ArgumentException("Scenario description cannot be empty", nameof(description));
+        if (!Enum.IsDefined(category))
+            throw new ArgumentException($"Scenario category {(int)category} is not defined", nameof(category));
+    }
+
+    /// <summary>
+    /// #5387: at least one message, none null, each with one of <see cref="AllowedRoles"/> (stored lowercase) and some
+    /// content. Rows stored before are not read through here: EF builds them without this check.
+    /// </summary>
+    private static List<ScenarioMessage> CheckedMessages(List<ScenarioMessage>? messages)
+    {
+        ArgumentNullException.ThrowIfNull(messages);
+        if (messages.Count == 0)
+            throw new ArgumentException("At least one message is required", nameof(messages));
+
+        var checkedMessages = new List<ScenarioMessage>(messages.Count);
+        foreach (var message in messages)
+        {
+            if (message is null)
+                throw new ArgumentException("A scenario message cannot be null", nameof(messages));
+
+            var role = message.Role?.Trim().ToLowerInvariant() ?? string.Empty;
+            if (!AllowedRoles.Contains(role, StringComparer.Ordinal))
+                throw new ArgumentException("A scenario message role must be user, assistant or system", nameof(messages));
+            if (string.IsNullOrWhiteSpace(message.Content))
+                throw new ArgumentException("A scenario message cannot be empty", nameof(messages));
+
+            checkedMessages.Add(message with { Role = role });
+        }
+
+        return checkedMessages;
     }
 
     public void Deactivate()

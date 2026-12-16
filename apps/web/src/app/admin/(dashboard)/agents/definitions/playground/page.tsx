@@ -10,6 +10,7 @@ import { ChatInterface } from '@/components/playground/ChatInterface';
 import { ComparisonView } from '@/components/playground/ComparisonView';
 import { DebugPanel } from '@/components/playground/DebugPanel';
 import { RagContextViewer } from '@/components/playground/RagContextViewer';
+import { runMessages } from '@/components/playground/scenario-form';
 import { ScenarioManager } from '@/components/playground/ScenarioManager';
 import {
   Button,
@@ -247,14 +248,17 @@ export default function AgentPlaygroundPage() {
   };
 
   const handleRunScenario = async (scenario: PlaygroundTestScenarioDto) => {
+    // #5387: a scenario holds a list of messages; the run takes its first user and system message.
+    const { userMessage, systemMessage: scenarioSystemMessage } = runMessages(scenario);
+
     // Apply scenario system message override if provided
-    if (scenario.systemMessage) {
-      setSystemMessage(scenario.systemMessage);
+    if (scenarioSystemMessage) {
+      setSystemMessage(scenarioSystemMessage);
     }
 
     // Add user message and send
-    addMessage({ role: 'user', content: scenario.userMessage });
-    await handleSendMessage(scenario.userMessage);
+    addMessage({ role: 'user', content: userMessage });
+    await handleSendMessage(userMessage);
   };
 
   const handleClearChat = () => {

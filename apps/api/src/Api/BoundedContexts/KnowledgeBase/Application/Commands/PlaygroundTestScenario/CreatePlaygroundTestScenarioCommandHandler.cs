@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Commands.PlaygroundTestScenario;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
+using Api.Middleware.Exceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -13,6 +14,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Commands.PlaygroundTestS
 internal sealed class CreatePlaygroundTestScenarioCommandHandler
     : IRequestHandler<CreatePlaygroundTestScenarioCommand, PlaygroundTestScenarioDto>
 {
+    /// <summary>The 409 code of a name another scenario has (#5387).</summary>
+    public const string NameTakenCode = "scenario_name_taken";
+
     private readonly IPlaygroundTestScenarioRepository _repository;
     private readonly ILogger<CreatePlaygroundTestScenarioCommandHandler> _logger;
 
@@ -29,12 +33,13 @@ internal sealed class CreatePlaygroundTestScenarioCommandHandler
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await EnsureNameIsFreeAsync(_repository, request.Name, exceptId: null, cancellationToken).ConfigureAwait(false);
 
         var scenario = Domain.Entities.PlaygroundTestScenario.Create(
             request.Name,
             request.Description,
-            request.Category,
-            request.Messages,
+            request.Category ?? throw new ArgumentException("Category is required", nameof(request)),
+            request.Messages!,
             request.CreatedBy,
             request.ExpectedOutcome,
             request.AgentDefinitionId,
@@ -47,6 +52,21 @@ internal sealed class CreatePlaygroundTestScenarioCommandHandler
             scenario.Id, scenario.Name, request.CreatedBy);
 
         return MapToDto(scenario);
+    }
+
+    /// <summary>
+    /// #5387: the name is unique across every scenario, deactivated ones and those of other agents included, and the
+    /// database refused a taken one with a 500 the admin could not read. Now a 409 that says why.
+    /// </summary>
+    internal static async Task EnsureNameIsFreeAsync(
+        IPlaygroundTestScenarioRepository repository, string name, Guid? exceptId, CancellationToken cancellationToken)
+    {
+        if (await repository.NameIsTakenAsync(name, exceptId, cancellationToken).ConfigureAwait(false))
+        {
+            throw new ConflictException(
+                NameTakenCode,
+                "Another scenario already has this name, possibly a deleted one or one of another agent. Choose another name.");
+        }
     }
 
     internal static PlaygroundTestScenarioDto MapToDto(Domain.Entities.PlaygroundTestScenario scenario)

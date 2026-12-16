@@ -416,6 +416,76 @@ public sealed class ChatThreadAnswersEndpointTests
             .Should().Be(0, "the thread the client named is not the one of the token, and it stays as it was");
     }
 
+    // #5399: the history of «Continua» is the thread of the token up to the question of the answer it extends. That
+    // exchange is already saved, and the prompt carries its question and the partial answer on their own.
+
+    private const string EarlierQuestion = "How many victory points is the longest road card worth?";
+    private const string EarlierAnswer = "Two victory points.";
+
+    [Fact]
+    public async Task Continua_SeesTheExchangeItContinuesOnlyOnce()
+    {
+        await SeedRulebookAsync();
+        var threadId = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = Answer(EarlierAnswer);
+        await StreamQaAsync(EarlierQuestion, threadId);
+        _hostFixture.Llm.Script = AnswerEndingWith("length", "Each player", " draws");
+        var truncated = await StreamQaAsync(Question, threadId);
+
+        // The chat sends the chatId of the thread it is in, the thread of the token too.
+        _hostFixture.Llm.Script = Answer(" five cards.");
+        await ContinueAsync(new
+        {
+            gameId = _gameId.ToString(),
+            query = string.Empty,
+            chatId = threadId,
+            continuationToken = OfferedToken(truncated),
+        });
+
+        var prompts = _hostFixture.Llm.UserPrompts;
+        prompts.Should().HaveCount(3);
+        var continuation = prompts[2];
+        OccurrencesOf(Question, continuation).Should().Be(1, continuation);
+        OccurrencesOf(EarlierQuestion, continuation).Should().Be(1, continuation);
+        OccurrencesOf(EarlierAnswer, continuation).Should().Be(1, continuation);
+        OccurrencesOf("assistant: Each player draws", continuation)
+            .Should().Be(0, "the partial answer is the text to continue, not a turn of the history: " + continuation);
+        continuation.Should().Contain("Each player draws");
+    }
+
+    [Fact]
+    public async Task Continua_WithAnotherThreadAsChatId_TakesTheHistoryOfTheThreadOfTheToken()
+    {
+        const string otherQuestion = "What ends the game?";
+        const string otherAnswer = "The game ends when the deck runs out.";
+        await SeedRulebookAsync();
+        var first = await CreateThreadAsync(_token);
+        var second = await CreateThreadAsync(_token);
+        _hostFixture.Llm.Script = Answer(EarlierAnswer);
+        await StreamQaAsync(EarlierQuestion, first);
+        _hostFixture.Llm.Script = AnswerEndingWith("length", "Each player", " draws");
+        var truncated = await StreamQaAsync(Question, first);
+        _hostFixture.Llm.Script = Answer(otherAnswer);
+        await StreamQaAsync(otherQuestion, second);
+
+        _hostFixture.Llm.Script = Answer(" five cards.");
+        await ContinueAsync(new
+        {
+            gameId = _gameId.ToString(),
+            query = string.Empty,
+            chatId = second,
+            continuationToken = OfferedToken(truncated),
+        });
+
+        var prompts = _hostFixture.Llm.UserPrompts;
+        prompts.Should().HaveCount(4);
+        var continuation = prompts[3];
+        OccurrencesOf(EarlierQuestion, continuation).Should().Be(1, continuation);
+        OccurrencesOf(EarlierAnswer, continuation).Should().Be(1, continuation);
+        continuation.Should().NotContain(otherQuestion, "the thread the client named is not the one of the token")
+            .And.NotContain(otherAnswer);
+    }
+
     [Fact]
     public async Task Continua_OfAnAnswerAskedOutsideAThread_SavesNothing()
     {

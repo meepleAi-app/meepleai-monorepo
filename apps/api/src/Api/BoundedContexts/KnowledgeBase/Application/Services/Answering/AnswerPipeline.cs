@@ -133,9 +133,12 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // dal gettone. Vale per la validazione, la lingua, la cache, il recupero e il prompt: il client
         // la manda vuota, e con la domanda vuota la lingua la decideva l'interfaccia e il recupero
         // cercava «».
+        // #5399: anche il thread, da cui vengono cronologia e intento e in cui si salva: quello della risposta tagliata,
+        // non il chatId della richiesta. Un gettone senza thread vuol dire nessuna cronologia e intento auto, come la
+        // prima metà.
         if (query.Continuation is { } continuation)
         {
-            query = query with { Query = continuation.OriginalQuery };
+            query = query with { Query = continuation.OriginalQuery, ThreadId = continuation.ThreadId };
         }
 
         // Bug B5: streaming QA must enforce per-game RAG access before any retrieval/LLM work
@@ -210,7 +213,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // goes into the key: the cache is shared by every user, and an answer shaped by one
         // conversation must not be served to a question asked in another, or in none.
         var thread = await LoadChatThreadContextAsync(
-            query.ThreadId, query.GameId, query.UserId, cancellationToken).ConfigureAwait(false);
+            query.ThreadId, query.GameId, query.UserId, query.Continuation?.AnswerMessageId, cancellationToken)
+            .ConfigureAwait(false);
         var chatHistoryContext = thread.History;
 
         var cacheKey = QaCacheKey(query, profile, language.Language, chatHistoryContext, thread.Intent);
@@ -580,13 +584,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 #pragma warning disable CA1031 // Do not catch general exception types
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // The thread where the answer is saved: for «Continua» the token's, not the chatId of the request
-                // (RecordInThreadAsync).
-                var savedIn = query.Continuation is { } continuation ? continuation.ThreadId : query.ThreadId;
+                // The thread where the answer is saved: for «Continua» the token's, which StreamAsync put in the query.
                 _logger.LogError(
                     ex,
                     "The manual references of the answer to user {UserId} in game {GameId}, thread {ThreadId}, could not be read ({PdfCount} PDFs named): the answer goes out without them",
-                    query.UserId, query.GameId, savedIn, candidates.Count);
+                    query.UserId, query.GameId, query.ThreadId, candidates.Count);
                 return [];
             }
 #pragma warning restore CA1031
@@ -764,9 +766,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         source.StartsWith("PDF:", StringComparison.Ordinal) ? source["PDF:".Length..] : source;
 
     /// <summary>
-    /// What the pipeline takes from the chat thread named by the request: the history for the prompt and, since
-    /// #4404, the intent of the answer. Both come from the same thread and both obey the same rule — it must be
-    /// the asker's own, on the same game (#4242) — so a thread that is not theirs shapes nothing.
+    /// What the pipeline takes from the chat thread of the question (for «Continua», the token's, #5399): the history
+    /// for the prompt and, since #4404, the intent of the answer. Both come from the same thread and both obey the same
+    /// rule — it must be the asker's own, on the same game (#4242) — so a thread that is not theirs shapes nothing.
     /// </summary>
     /// <param name="History">The history to put in the prompt, or empty.</param>
     /// <param name="Intent">One of <see cref="AnswerIntent.All"/>; <c>auto</c> when there is no usable thread.</param>
@@ -776,12 +778,16 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     /// <summary>
-    /// Loads chat thread context if ThreadId provided.
+    /// Loads chat thread context if ThreadId provided. #5399: for «Continua», <c>historyBefore</c> is the answer being
+    /// continued, and the history stops before its question, as the first half saw it
+    /// (<see cref="ChatContextDomainService.BuildChatHistoryContext(Domain.Entities.ChatThread, Guid?)"/>); null for a
+    /// question.
     /// </summary>
     private async Task<ChatThreadContext> LoadChatThreadContextAsync(
         Guid? threadId,
         string gameId,
         Guid userId,
+        Guid? historyBefore,
         CancellationToken cancellationToken)
     {
         if (!threadId.HasValue)
@@ -816,7 +822,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             _logger.LogInformation(
                 "Including chat history from thread {ThreadId}: {MessageCount} messages",
                 threadId.Value, thread.MessageCount);
-            return new ChatThreadContext(_chatContextService.BuildChatHistoryContext(thread), intent);
+            return new ChatThreadContext(_chatContextService.BuildChatHistoryContext(thread, historyBefore), intent);
         }
 
         return new ChatThreadContext(string.Empty, intent);

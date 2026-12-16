@@ -309,7 +309,8 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
       target: ContinuableAnswer,
       chatId: string
     ): Promise<void> => {
-      // Il messaggio da prolungare lo nomina il gettone, lato server; il thread porta lo stile e la cronologia.
+      // Il messaggio da prolungare, lo stile e la cronologia li prende il server dal thread del gettone (#5399): il
+      // chatId nel corpo non conta per la continuazione. Qui serve a rileggere il thread, dopo.
       const finished = await readStream(controller, start, {
         gameId: optionsRef.current.gameId,
         query: '',

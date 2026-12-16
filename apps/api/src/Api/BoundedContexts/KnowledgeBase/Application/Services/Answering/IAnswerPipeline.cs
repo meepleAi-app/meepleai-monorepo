@@ -27,7 +27,10 @@ internal interface IAnswerPipeline
 /// <param name="UserId">Chi chiede: il passo 1 controlla il suo accesso al gioco.</param>
 /// <param name="UserRole">Il ruolo con cui si valuta l'accesso.</param>
 /// <param name="AcceptLanguage">L'header della richiesta: decide la lingua quando la domanda è troppo corta per dirlo.</param>
-/// <param name="ThreadId">La chat da cui prendere la cronologia.</param>
+/// <param name="ThreadId">
+/// La chat da cui prendere cronologia e intento, e in cui salvare la risposta. In una continuazione non conta: vale il
+/// thread di <paramref name="Continuation"/> (#5399).
+/// </param>
 /// <param name="DocumentIds">I documenti a cui restringere il recupero.</param>
 /// <param name="ResponseStyle">«concise», «detailed» o «continuation».</param>
 /// <param name="Continuation">#4389: la continuazione già riscattata dal suo gettone, o <c>null</c> se la richiesta non ne è una.</param>
@@ -50,10 +53,15 @@ internal sealed record AnswerRequest(
 /// </summary>
 /// <param name="OriginalQuery">La domanda della risposta tagliata.</param>
 /// <param name="PartialAnswer">Il testo già consegnato, da proseguire.</param>
-/// <param name="ThreadId">#5367: il thread della risposta tagliata. Il <c>chatId</c> del client non conta.</param>
+/// <param name="ThreadId">
+/// #5367: il thread della risposta tagliata. Il <c>chatId</c> del client non conta. #5399: da qui vengono anche cronologia
+/// e intento della continuazione, con la cronologia ferma prima della domanda di <paramref name="AnswerMessageId"/>; null
+/// vuol dire nessuna cronologia e intento <c>auto</c>, come la prima metà, chiesta fuori da un thread.
+/// </param>
 /// <param name="AnswerMessageId">
 /// #5367: il messaggio in cui la risposta tagliata si è salvata, dove si salva la risposta intera; null se non si è
-/// salvata, e allora la continuazione non scrive niente.
+/// salvata, e allora la continuazione non scrive niente. #5399: con null la cronologia è il thread intero, che in quel
+/// caso non contiene lo scambio.
 /// </param>
 internal sealed record AnswerContinuation(
     string OriginalQuery,

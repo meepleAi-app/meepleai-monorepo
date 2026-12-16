@@ -59,8 +59,11 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-frontend/**'
               - '.github/actions/setup-playwright/**'
+              # #5387: i corpi del contratto degli scenari, letti dai test dei due lati.
+              - 'tests/fixtures/contracts/**'
             backend:
               - 'apps/api/**'
+              - 'tests/fixtures/contracts/**'
               - 'global.json'
             python:
               - 'apps/orchestration-service/**'

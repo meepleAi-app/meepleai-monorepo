@@ -1,0 +1,12 @@
+{
+  "name": "Catan setup",
+  "description": "How the board is set up before the first turn",
+  "category": "Custom",
+  "messages": [
+    { "role": "system", "content": "Answer in two sentences." },
+    { "role": "user", "content": "How do I set up the board in Catan?" }
+  ],
+  "expectedOutcome": "Mentions the hexes, the number tokens and the robber",
+  "agentDefinitionId": "00000000-0000-0000-0000-0000000005a1",
+  "tags": ["rules", "catan"]
+}

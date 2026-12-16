@@ -10,8 +10,6 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Validators.PlaygroundTes
 internal sealed class CreatePlaygroundTestScenarioCommandValidator
     : AbstractValidator<CreatePlaygroundTestScenarioCommand>
 {
-    private static readonly string[] s_allowedRoles = { "user", "assistant", "system" };
-
     public CreatePlaygroundTestScenarioCommandValidator()
     {
         RuleFor(x => x.Name)
@@ -24,30 +22,22 @@ internal sealed class CreatePlaygroundTestScenarioCommandValidator
             .MaximumLength(2000).WithMessage("Description must not exceed 2000 characters");
 
         RuleFor(x => x.Category)
+            .NotNull().WithMessage("Category is required")
             .IsInEnum().WithMessage("Invalid scenario category");
 
         RuleFor(x => x.Messages)
             .NotNull().WithMessage("Messages cannot be null")
             .Must(m => m != null && m.Count > 0).WithMessage("At least one message is required")
-            .Must(m => m == null || m.Count <= 50).WithMessage("Cannot have more than 50 messages");
+            .Must(m => m == null || m.Count <= 50).WithMessage("Cannot have more than 50 messages")
+            // #5387: the user message is what the playground sends when the scenario runs; without one, the
+            // scenario saves and every run gets the chat's 422.
+            .Must(m => m == null || m.Count == 0 || m.Exists(ScenarioMessageValidator.IsUserMessage))
+            .WithMessage("A scenario needs a user message, the one the playground sends when it runs");
 
+        // #5387: a null element is refused here; the endpoint keeps it null for this rule instead of throwing.
         RuleForEach(x => x.Messages)
-            .ChildRules(msg =>
-            {
-                msg.RuleFor(m => m.Role)
-                    .NotEmpty().WithMessage("Message role is required")
-                    .Must(r => s_allowedRoles.Contains(r, StringComparer.OrdinalIgnoreCase))
-                    .WithMessage("Message role must be one of: user, assistant, system");
-
-                msg.RuleFor(m => m.Content)
-                    .NotEmpty().WithMessage("Message content is required")
-                    .MaximumLength(5000).WithMessage("Message content must not exceed 5000 characters");
-
-                msg.RuleFor(m => m.DelayMs)
-                    .InclusiveBetween(0, 30000)
-                    .When(m => m.DelayMs.HasValue)
-                    .WithMessage("Delay must be between 0 and 30000 milliseconds");
-            });
+            .NotNull().WithMessage("A message cannot be null")
+            .SetValidator(new ScenarioMessageValidator());
 
         RuleFor(x => x.CreatedBy)
             .NotEqual(Guid.Empty).WithMessage("CreatedBy is required");
@@ -60,6 +50,7 @@ internal sealed class CreatePlaygroundTestScenarioCommandValidator
             .Must(t => t == null || t.Count <= 20).WithMessage("Cannot have more than 20 tags");
 
         RuleForEach(x => x.Tags)
+            .NotNull().WithMessage("A tag cannot be null")
             .MaximumLength(50).WithMessage("Tag must not exceed 50 characters")
             .When(x => x.Tags != null);
     }

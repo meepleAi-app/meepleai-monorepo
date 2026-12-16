@@ -261,4 +261,77 @@ public class PlaygroundTestScenarioTests
         ((int)ScenarioCategory.RagValidation).Should().Be(6);
         ((int)ScenarioCategory.Custom).Should().Be(7);
     }
+
+    // #5387: Update checked only the name. A direct request could save an empty list, a role outside the three, an
+    // undefined category, an empty description: the same rules as Create now.
+    public static TheoryData<string, List<ScenarioMessage>?, ScenarioCategory, string> RefusedUpdates => new()
+    {
+        { "no messages", [], ScenarioCategory.RulesQuery, "A description" },
+        { "a null message", [null!], ScenarioCategory.RulesQuery, "A description" },
+        // With a user message beside it: alone, the role would be refused as "no user message", not as unknown.
+        { "an unknown role", [new ScenarioMessage { Role = "narrator", Content = "Once upon a time" }, new ScenarioMessage { Role = "user", Content = "And then?" }], ScenarioCategory.RulesQuery, "A description" },
+        { "an empty message", [new ScenarioMessage { Role = "user", Content = "  " }], ScenarioCategory.RulesQuery, "A description" },
+        { "an undefined category", CreateValidMessages(), (ScenarioCategory)99, "A description" },
+        { "an empty description", CreateValidMessages(), ScenarioCategory.RulesQuery, " " },
+        { "no user message", [new ScenarioMessage { Role = "system", Content = "Answer briefly" }], ScenarioCategory.RulesQuery, "A description" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedUpdates))]
+    [Trait("Issue", "5387")]
+    public void Update_RefusesWhatCreateRefuses(string what, List<ScenarioMessage>? messages, ScenarioCategory category, string description)
+    {
+        var scenario = PlaygroundTestScenario.Create("Test Scenario", "A test description", ScenarioCategory.Greeting, CreateValidMessages(), Guid.NewGuid());
+
+        scenario.Invoking(s => s.Update("Test Scenario", description, category, messages!, null, null))
+            .Should().Throw<ArgumentException>(what);
+        scenario.Description.Should().Be("A test description", "a refused update changes nothing");
+    }
+
+    [Fact]
+    [Trait("Issue", "5387")]
+    public void Create_RefusesAnUndefinedCategory_AndAnUnknownRole()
+    {
+        var create = (ScenarioCategory category, string role) => PlaygroundTestScenario.Create(
+            "Test Scenario", "A description", category,
+            [new ScenarioMessage { Role = role, Content = "Hi" }, new ScenarioMessage { Role = "user", Content = "Hi" }], Guid.NewGuid());
+
+        create.Invoking(c => c((ScenarioCategory)99, "user")).Should().Throw<ArgumentException>();
+        create.Invoking(c => c(ScenarioCategory.Greeting, "narrator")).Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    [Trait("Issue", "5387")]
+    public void ANullTag_IsRefused_OnCreateAndUpdate()
+    {
+        var scenario = PlaygroundTestScenario.Create("Test Scenario", "A test description", ScenarioCategory.Greeting, CreateValidMessages(), Guid.NewGuid());
+
+        scenario.Invoking(s => s.Update("Test Scenario", "A test description", ScenarioCategory.Greeting, CreateValidMessages(), null, ["rules", null!]))
+            .Should().Throw<ArgumentException>();
+        FluentActions.Invoking(() => PlaygroundTestScenario.Create(
+                "Test Scenario", "A test description", ScenarioCategory.Greeting, CreateValidMessages(), Guid.NewGuid(), tags: ["rules", null!]))
+            .Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    [Trait("Issue", "5387")]
+    public void Create_RefusesAScenarioWithoutAUserMessage()
+    {
+        FluentActions.Invoking(() => PlaygroundTestScenario.Create(
+                "Test Scenario", "A test description", ScenarioCategory.Greeting,
+                [new ScenarioMessage { Role = "assistant", Content = "Hello" }], Guid.NewGuid()))
+            .Should().Throw<ArgumentException>().WithMessage("*user message*");
+    }
+
+    [Fact]
+    [Trait("Issue", "5387")]
+    public void Roles_AreStoredLowercase()
+    {
+        var scenario = PlaygroundTestScenario.Create(
+            "Test Scenario", "A description", ScenarioCategory.Greeting,
+            [new ScenarioMessage { Role = " System ", Content = "Be brief" }, new ScenarioMessage { Role = "USER", Content = "Hi" }],
+            Guid.NewGuid());
+
+        scenario.Messages.Select(m => m.Role).Should().Equal("system", "user");
+    }
 }

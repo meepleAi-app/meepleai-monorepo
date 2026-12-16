@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.Filters;
 using Api.Infrastructure.Serialization;
@@ -28,29 +27,39 @@ internal static class AgentPlaygroundEndpoints
             ILogger<Program> logger,
             CancellationToken ct) =>
         {
-            // Set SSE headers
-            context.Response.ContentType = "text/event-stream";
-            context.Response.Headers["Cache-Control"] = "no-cache";
-            context.Response.Headers["Connection"] = "keep-alive";
-
             var command = new PlaygroundChatCommand(
                 AgentDefinitionId: agentId,
-                Message: request.Message,
+                Message: request.Message ?? string.Empty,
                 GameId: Guid.TryParse(request.GameId, out var gid) ? gid : null,
                 Strategy: request.Strategy,
                 ModelOverride: request.ModelOverride,
                 ProviderOverride: request.ProviderOverride);
 
+            // #5387: the first event is read before the response starts. The validation (StreamValidationBehavior) runs
+            // at the first MoveNextAsync, so a refused request leaves from here and the middleware answers 422 with the
+            // errors, instead of a 200 stream carrying an error event. The same pattern as SessionAssistantEndpoints.
+            var events = mediator.CreateStream(command, ct).GetAsyncEnumerator(ct);
+            await using var disposal = events.ConfigureAwait(false);
+            if (!await events.MoveNextAsync().ConfigureAwait(false))
+            {
+                return;
+            }
+
+            context.Response.ContentType = "text/event-stream";
+            context.Response.Headers["Cache-Control"] = "no-cache";
+            context.Response.Headers["Connection"] = "keep-alive";
+
             try
             {
-                await foreach (var @event in mediator.CreateStream(command, ct).ConfigureAwait(false))
+                do
                 {
                     await context.Response.WriteAsync(
-                        $"data: {System.Text.Json.JsonSerializer.Serialize(@event, SseJsonOptions.Default)}\n\n",
+                        $"data: {System.Text.Json.JsonSerializer.Serialize(events.Current, SseJsonOptions.Default)}\n\n",
                         ct).ConfigureAwait(false);
 
                     await context.Response.Body.FlushAsync(ct).ConfigureAwait(false);
                 }
+                while (await events.MoveNextAsync().ConfigureAwait(false));
             }
             catch (OperationCanceledException ex)
             {
@@ -82,8 +91,12 @@ internal static class AgentPlaygroundEndpoints
     }
 }
 
+/// <remarks>
+/// #5387: no data annotations. Nothing ran them (the API registers no annotation validation), and they disagreed with
+/// the validator; <c>PlaygroundChatCommandValidator</c> holds the rules, and now runs.
+/// </remarks>
 internal sealed record PlaygroundChatRequest(
-    [Required, MinLength(1), MaxLength(4000)] string Message,
+    string? Message,
     string? GameId = null,
     string? Strategy = null,
     string? ModelOverride = null,

@@ -31,6 +31,15 @@ internal static class MediatRPipelineExtensions
         typeof(NotificationDedupePipelineBehavior<,>), // #2383 (ADR-068/072): swallow 23505 on UX_notifications_user_source_event_id
     ];
 
+    /// <summary>
+    /// The open behaviors of the streaming requests (<c>IStreamRequest</c>), which go through a pipeline of their own: none
+    /// of <see cref="OpenBehaviors"/> reaches them.
+    /// </summary>
+    internal static readonly IReadOnlyList<Type> OpenStreamBehaviors =
+    [
+        typeof(StreamValidationBehavior<,>), // #5387: the validators of streaming requests run too
+    ];
+
     public static IServiceCollection AddMediatRPipeline(this IServiceCollection services, string? licenseKey)
     {
         services.AddMediatR(cfg =>
@@ -39,6 +48,11 @@ internal static class MediatRPipelineExtensions
             foreach (var behavior in OpenBehaviors)
             {
                 cfg.AddOpenBehavior(behavior);
+            }
+
+            foreach (var behavior in OpenStreamBehaviors)
+            {
+                cfg.AddOpenStreamBehavior(behavior);
             }
 
             if (!string.IsNullOrWhiteSpace(licenseKey))

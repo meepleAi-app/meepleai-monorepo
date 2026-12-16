@@ -29,93 +29,34 @@ import type {
   UpdatePlaygroundTestScenario,
 } from '@/lib/api/schemas/playground-scenarios.schemas';
 
+import { scenarioFailure } from './playground-errors';
+import {
+  emptyScenarioForm,
+  formProblem,
+  formToCreate,
+  formToUpdate,
+  runMessages,
+  scenarioToForm,
+  type ScenarioFormData,
+} from './scenario-form';
+
 interface ScenarioManagerProps {
   agentDefinitionId: string;
   onRunScenario: (scenario: PlaygroundTestScenarioDto) => void;
 }
 
-interface ScenarioFormData {
-  name: string;
-  description: string;
-  userMessage: string;
-  systemMessage: string;
-  expectedTopics: string;
-  tags: string;
-}
-
-const emptyForm: ScenarioFormData = {
-  name: '',
-  description: '',
-  userMessage: '',
-  systemMessage: '',
-  expectedTopics: '',
-  tags: '',
-};
-
-function formToCreate(
-  form: ScenarioFormData,
-  agentDefinitionId: string
-): CreatePlaygroundTestScenario {
-  return {
-    name: form.name.trim(),
-    description: form.description.trim(),
-    agentDefinitionId,
-    userMessage: form.userMessage.trim(),
-    systemMessage: form.systemMessage.trim() || undefined,
-    expectedTopics: form.expectedTopics.trim()
-      ? form.expectedTopics
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-      : undefined,
-    tags: form.tags.trim()
-      ? form.tags
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-      : undefined,
-  };
-}
-
-function formToUpdate(form: ScenarioFormData): UpdatePlaygroundTestScenario {
-  return {
-    name: form.name.trim(),
-    description: form.description.trim(),
-    userMessage: form.userMessage.trim(),
-    systemMessage: form.systemMessage.trim() || undefined,
-    expectedTopics: form.expectedTopics.trim()
-      ? form.expectedTopics
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-      : undefined,
-    tags: form.tags.trim()
-      ? form.tags
-          .split(',')
-          .map(s => s.trim())
-          .filter(Boolean)
-      : undefined,
-  };
-}
-
-function scenarioToForm(scenario: PlaygroundTestScenarioDto): ScenarioFormData {
-  return {
-    name: scenario.name,
-    description: scenario.description,
-    userMessage: scenario.userMessage,
-    systemMessage: scenario.systemMessage ?? '',
-    expectedTopics: scenario.expectedTopics.join(', '),
-    tags: scenario.tags.join(', '),
-  };
-}
-
 export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioManagerProps) {
   const queryClient = useQueryClient();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<ScenarioFormData>(emptyForm);
+  const [editing, setEditing] = useState<PlaygroundTestScenarioDto | null>(null);
+  const [form, setForm] = useState<ScenarioFormData>(emptyScenarioForm);
 
-  const { data: scenarios = [], isLoading } = useQuery({
+  const {
+    data: scenarios = [],
+    isLoading,
+    isError,
+    error: loadError,
+  } = useQuery({
     queryKey: ['playground-scenarios', agentDefinitionId],
     queryFn: () => playgroundScenariosApi.getAll({ agentDefinitionId }),
     enabled: !!agentDefinitionId,
@@ -128,7 +69,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       toast.success('Scenario created');
       closeDialog();
     },
-    onError: () => toast.error('Failed to create scenario'),
+    onError: error => toast.error(scenarioFailure(error, 'Failed to create scenario')),
   });
 
   const updateMutation = useMutation({
@@ -139,7 +80,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       toast.success('Scenario updated');
       closeDialog();
     },
-    onError: () => toast.error('Failed to update scenario'),
+    onError: error => toast.error(scenarioFailure(error, 'Failed to update scenario')),
   });
 
   const deleteMutation = useMutation({
@@ -148,35 +89,36 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       queryClient.invalidateQueries({ queryKey: ['playground-scenarios'] });
       toast.success('Scenario deleted');
     },
-    onError: () => toast.error('Failed to delete scenario'),
+    onError: error => toast.error(scenarioFailure(error, 'Failed to delete scenario')),
   });
 
   const closeDialog = () => {
     setIsDialogOpen(false);
-    setEditingId(null);
-    setForm(emptyForm);
+    setEditing(null);
+    setForm(emptyScenarioForm);
   };
 
   const openCreate = () => {
-    setEditingId(null);
-    setForm(emptyForm);
+    setEditing(null);
+    setForm(emptyScenarioForm);
     setIsDialogOpen(true);
   };
 
   const openEdit = (scenario: PlaygroundTestScenarioDto) => {
-    setEditingId(scenario.id);
+    setEditing(scenario);
     setForm(scenarioToForm(scenario));
     setIsDialogOpen(true);
   };
 
   const handleSave = () => {
-    if (!form.name.trim() || !form.userMessage.trim()) {
-      toast.error('Name and user message are required');
+    const problem = formProblem(form, editing?.messages);
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
-    if (editingId) {
-      updateMutation.mutate({ id: editingId, data: formToUpdate(form) });
+    if (editing) {
+      updateMutation.mutate({ id: editing.id, data: formToUpdate(form, editing) });
     } else {
       createMutation.mutate(formToCreate(form, agentDefinitionId));
     }
@@ -206,7 +148,14 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
         <div className="text-sm text-muted-foreground text-center py-4">Loading scenarios...</div>
       )}
 
-      {!isLoading && scenarios.length === 0 && (
+      {/* #5387: a list that failed is not an empty list: saying "No scenarios yet" hid every scenario. */}
+      {isError && (
+        <div role="alert" className="text-sm text-destructive text-center py-8">
+          {scenarioFailure(loadError, 'Could not load the scenarios')}
+        </div>
+      )}
+
+      {!isLoading && !isError && scenarios.length === 0 && (
         <div className="text-sm text-muted-foreground text-center py-8">
           No scenarios yet. Create one to get started.
         </div>
@@ -253,7 +202,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
               <CardContent className="pt-0">
                 <p className="text-xs text-muted-foreground mb-2">{scenario.description}</p>
                 <div className="text-xs bg-muted rounded p-2 mb-2 line-clamp-2">
-                  {scenario.userMessage}
+                  {runMessages(scenario).userMessage}
                 </div>
                 {scenario.tags.length > 0 && (
                   <div className="flex flex-wrap gap-1">
@@ -274,7 +223,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
       <Dialog open={isDialogOpen} onOpenChange={open => !open && closeDialog()}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingId ? 'Edit Scenario' : 'New Scenario'}</DialogTitle>
+            <DialogTitle>{editing ? 'Edit Scenario' : 'New Scenario'}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -288,7 +237,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1 block">Description</label>
+              <label className="text-sm font-medium mb-1 block">Description *</label>
               <Input
                 value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
@@ -317,11 +266,12 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
             </div>
 
             <div>
-              <label className="text-sm font-medium mb-1 block">Expected Topics</label>
-              <Input
-                value={form.expectedTopics}
-                onChange={e => setForm(f => ({ ...f, expectedTopics: e.target.value }))}
-                placeholder="Comma-separated: setup, board, pieces"
+              <label className="text-sm font-medium mb-1 block">Expected Outcome</label>
+              <Textarea
+                value={form.expectedOutcome}
+                onChange={e => setForm(f => ({ ...f, expectedOutcome: e.target.value }))}
+                placeholder="What a good answer contains"
+                rows={2}
               />
             </div>
 
@@ -340,7 +290,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
               Cancel
             </Button>
             <Button onClick={handleSave} disabled={isSaving}>
-              {isSaving ? 'Saving...' : editingId ? 'Update' : 'Create'}
+              {isSaving ? 'Saving...' : editing ? 'Update' : 'Create'}
             </Button>
           </DialogFooter>
         </DialogContent>

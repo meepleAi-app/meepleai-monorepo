@@ -20,6 +20,9 @@ on:
       - 'global.json'
       - '.github/workflows/dev-async.yml'
       - '.github/actions/**'
+      # #5387: i corpi dell'editor degli scenari, che PlaygroundScenarioContractEndpointTests
+      # (Integration) manda agli endpoint: vedi il filtro `backend` più sotto.
+      - 'tests/fixtures/contracts/**'
   workflow_dispatch:
 
 # `cancel-in-progress: false` NON accoda una fila. A gruppo occupato GitHub mette la nuova run
@@ -69,6 +72,9 @@ jobs:
               - 'apps/api/src/Api/BoundedContexts/Authentication/Domain/Constants/TermsVersion.cs'
             backend:
               - 'apps/api/**'
+              # #5387: una PR solo front-end che cambia i corpi del contratto deve far girare il test degli
+              # endpoint che li manda, che gira solo qui (Category=Integration).
+              - 'tests/fixtures/contracts/**'
               - 'global.json'
               - '.github/workflows/dev-async.yml'
               - '.github/actions/setup-backend/**'

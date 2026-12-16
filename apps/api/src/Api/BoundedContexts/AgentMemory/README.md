@@ -2,7 +2,16 @@
 
 ## Responsabilita
 
-Gestisce la memoria persistente degli agenti AI relativa ai giochi e ai gruppi di gioco. Fornisce il contesto necessario affinche gli agenti possano personalizzare le risposte in base alla storia di gioco, alle regole della casa e alle preferenze del gruppo.
+Gestisce la memoria persistente degli agenti AI relativa ai giochi e ai gruppi di gioco.
+
+Cosa arriva davvero a un prompt (#5386):
+- le house rule vanno tutte nel contesto dell'assistente della partita live, e una sola, quella che corrisponde alla domanda, nella Q&A non in streaming;
+- le note e le preferenze del gruppo non arrivano a nessun prompt. Il vecchio `AgentMemoryContextBuilder`, che le avrebbe portate, non aveva chiamanti ed è stato tolto. Se debbano arrivarci si decide in una issue a parte.
+
+Limiti delle house rule, per gioco e proprietario (`HouseRuleLimits`, #5386):
+- al massimo 20 regole, 6000 caratteri in totale e 2000 per regola;
+- il dominio li applica a ogni aggiunta e modifica; una modifica che non fa crescere il totale passa sempre;
+- il prompt dell'assistente usa gli stessi limiti, per le righe salvate prima del tetto.
 
 ## Funzionalita Principali
 

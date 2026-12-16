@@ -1,3 +1,5 @@
+using Api.BoundedContexts.AgentMemory.Domain.Models;
+using Api.BoundedContexts.AgentMemory.Domain.Enums;
 using Api.BoundedContexts.AgentMemory.Domain.Entities;
 using Api.BoundedContexts.AgentMemory.Infrastructure.Persistence;
 using Api.Infrastructure;
@@ -110,5 +112,41 @@ public sealed class GroupMemoryRepositoryMembershipTests : IDisposable
         var result = await _repo.GetGroupIdsForUserAsync(Guid.Empty, TestContext.Current.CancellationToken);
 
         result.Should().BeEmpty();
+    }
+
+    // #5386: the handler parses the complexity with Enum.Parse, which turns «99» into a value no level has. The domain
+    // refuses it now; a value stored before reads as no preference, so the group still loads.
+    [Fact]
+    [Trait("Issue", "5386")]
+    public void UpdatePreferences_AComplexityOutsideTheEnum_IsRefused()
+    {
+        var group = GroupMemory.Create(Guid.NewGuid(), "Il gruppo");
+
+        group.Invoking(g => g.UpdatePreferences(new GroupPreferences { PreferredComplexity = (PreferredComplexity)99 }))
+            .Should().Throw<Api.SharedKernel.Domain.Exceptions.DomainException>();
+        group.UpdatePreferences(new GroupPreferences { PreferredComplexity = PreferredComplexity.Heavy });
+        group.Preferences!.PreferredComplexity.Should().Be(PreferredComplexity.Heavy);
+    }
+
+    [Fact]
+    [Trait("Issue", "5386")]
+    public async Task AComplexityStoredOutsideTheEnum_ReadsAsNoPreference_AndTheGroupLoads()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var group = GroupMemory.Create(Guid.NewGuid(), "Il gruppo");
+        await _repo.AddAsync(group, ct);
+        await _db.SaveChangesAsync(ct);
+        _db.ChangeTracker.Clear();
+        // A row written before the domain refused the value: the context reads without tracking, so it is updated by hand.
+        var entity = await _db.GroupMemories.SingleAsync(g => g.Id == group.Id, ct);
+        entity.PreferencesJson = "{\"MaxDurationTicks\":null,\"PreferredComplexity\":99,\"CustomNotes\":\"serate lunghe\"}";
+        _db.GroupMemories.Update(entity);
+        await _db.SaveChangesAsync(ct);
+        _db.ChangeTracker.Clear();
+
+        var loaded = await _repo.GetByIdAsync(group.Id, ct);
+
+        loaded!.Preferences!.PreferredComplexity.Should().BeNull();
+        loaded.Preferences.CustomNotes.Should().Be("serate lunghe");
     }
 }

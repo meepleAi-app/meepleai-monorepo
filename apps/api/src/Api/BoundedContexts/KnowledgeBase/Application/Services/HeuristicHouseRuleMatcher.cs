@@ -1,5 +1,6 @@
 using Api.BoundedContexts.AgentMemory.Domain.Repositories;
 using Microsoft.Extensions.Logging;
+using Api.SharedKernel.Domain.Validation;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 
@@ -39,7 +40,8 @@ internal sealed class HeuristicHouseRuleMatcher(
                     logger.LogDebug(
                         "[HouseRuleMatcher] Matched rule (overlap={Overlap:P0}): {Rule}",
                         overlap, rule.Description);
-                    return rule.Description;
+                    // #5386: a rule stored before the cap can be longer than a rule may be; the prompt takes at most that.
+                    return HouseRuleLimits.Clamp(rule.Description);
                 }
             }
         }

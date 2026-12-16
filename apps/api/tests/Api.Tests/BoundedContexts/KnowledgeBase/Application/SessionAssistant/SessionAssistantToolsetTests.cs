@@ -313,4 +313,21 @@ public sealed class SessionAssistantToolsetTests
 
         _scores.Single().PlayerName.Should().Be(AssistantNames.ForModel(InjectedName));
     }
+
+    // #5386: the house rules are in the static context of every turn; stato_partita sent the model another full copy on
+    // each call, a copy the owner can make long. The tool's result has the state without them.
+    [Fact]
+    [Trait("Issue", "5386")]
+    public async Task StatoPartita_DoesNotSendTheHouseRulesAgain()
+    {
+        _reader.Setup(r => r.GetStateAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(State() with { HouseRules = ["Ogni tessera blu vale doppio."] });
+        var stato = Toolset().CreateTools().OfType<AIFunction>().Single(t => t.Name == "stato_partita");
+
+        var result = await stato.InvokeAsync(new AIFunctionArguments(), Ct);
+
+        var json = System.Text.Json.JsonSerializer.Serialize(result);
+        json.Should().Contain("Marco", "the tool still answers with the state");
+        json.Should().NotContain("tessera blu").And.NotContain("HouseRules");
+    }
 }

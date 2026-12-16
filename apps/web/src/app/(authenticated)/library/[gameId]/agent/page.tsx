@@ -24,6 +24,11 @@
  * Dove porta un id che non è un gioco del catalogo nella libreria lo decide `libraryGameRoute`, come per la pagina del
  * gioco: un gioco privato va alla sua chat (`/library/private/[id]/agent`) con la conversazione chiesta, uno del
  * catalogo fuori dalla libreria al catalogo. Il librogame monta la chat, come ogni gioco: non torna alla sua vista.
+ *
+ * Anche il thread di un gioco uscito dalla libreria finisce sul catalogo, senza la conversazione (#5400). «Le tue
+ * conversazioni» non lo elenca più, quindi ci arriva solo da un link che porta il thread (`/chat/[threadId]`, un
+ * segnalibro). Il thread resta: rimesso il gioco nella libreria, da `/games/[id]`, la conversazione torna nell'elenco e
+ * qui.
  */
 
 'use client';

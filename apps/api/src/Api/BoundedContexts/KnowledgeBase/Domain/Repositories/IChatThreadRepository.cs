@@ -74,7 +74,9 @@ internal interface IChatThreadRepository : IRepository<ChatThread, Guid>
     /// <summary>
     /// #5367 (D9): le conversazioni dell'utente che si possono riaprire nella chat del gioco, dalla più recente.
     /// Restano fuori i thread vuoti o coi soli messaggi cancellati, quelli dell'assistente in partita, quelli senza
-    /// gioco e quelli su un gioco cancellato, del catalogo o privato. Il totale conta le stesse righe.
+    /// gioco, quelli su un gioco cancellato, del catalogo o privato, e quelli su un gioco del catalogo per cui l'utente
+    /// non ha una voce di libreria, in nessuno stato (#5400: la chat lo manda al catalogo). Un gioco privato non chiede
+    /// una voce. Il totale conta le stesse righe.
     /// </summary>
     Task<(IReadOnlyList<ConversationRow> Rows, int TotalCount)> FindConversationsAsync(
         Guid userId,

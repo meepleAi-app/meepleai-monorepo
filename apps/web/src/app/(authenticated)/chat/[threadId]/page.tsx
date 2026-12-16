@@ -5,6 +5,10 @@
  * usano i link di oggi (le notifiche, i segnalibri), legge il thread e porta lì con `?thread=` (`threadChatHref`): alla
  * chat del catalogo o a quella privata. Un thread senza gioco va a «Le tue conversazioni».
  *
+ * Il thread di un gioco del catalogo uscito dalla libreria va alla stessa chat, che lo manda al catalogo
+ * (`/games/[id]`) senza la conversazione (#5400): è la regola di `libraryGameRoute`, e «Le tue conversazioni» per
+ * questo non lo elenca. Il thread resta: rimesso il gioco nella libreria, il link riapre la conversazione.
+ *
  * Il rimando è sul client perché il gioco lo dice solo il thread. La lettura è quella della chat, sulla stessa chiave
  * (`chatThreadKeys.detail`) e con la stessa regola: un 404 (non c'è più) e un 403 (è di un altro utente) sono una
  * risposta, e la pagina lo dice senza ritentare e senza portare altrove; un guasto si richiede una volta, poi offre

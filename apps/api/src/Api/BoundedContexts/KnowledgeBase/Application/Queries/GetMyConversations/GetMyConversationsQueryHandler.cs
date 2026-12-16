@@ -62,7 +62,8 @@ internal sealed class GetMyConversationsQueryHandler : IQueryHandler<GetMyConver
             .ToDictionaryAsync(g => g.Id, cancellationToken)
             .ConfigureAwait(false);
 
-        // La copertina dell'utente (L3) vince su quella dell'admin: serve la sua voce di libreria, una per gioco.
+        // La voce di libreria del chiamante, una per gioco: tiene la riga (#5400), e la sua copertina (L3) vince su
+        // quella dell'admin.
         var libraryEntries = await _db.UserLibraryEntries
             .AsNoTracking()
             .Where(e => e.UserId == query.UserId && e.SharedGameId != null && sharedGameIds.Contains(e.SharedGameId.Value))
@@ -80,7 +81,8 @@ internal sealed class GetMyConversationsQueryHandler : IQueryHandler<GetMyConver
         {
             var game = await GameOfAsync(row, sharedGames, libraryEntries, privateGames).ConfigureAwait(false);
 
-            // Il gioco cancellato fra la lettura delle righe e quella dei giochi: la riga non si può più riaprire.
+            // Il gioco cancellato, o il gioco del catalogo uscito dalla libreria del chiamante (#5400), fra la lettura
+            // delle righe e quella dei giochi: la riga non si può più riaprire.
             if (game is null)
             {
                 continue;
@@ -100,12 +102,13 @@ internal sealed class GetMyConversationsQueryHandler : IQueryHandler<GetMyConver
     {
         if (row.SharedGameId is { } sharedGameId)
         {
-            if (!sharedGames.TryGetValue(sharedGameId, out var game))
+            // Il repository chiede la voce del chiamante (#5400); qui manca se il gioco è uscito dalla libreria dopo.
+            if (!sharedGames.TryGetValue(sharedGameId, out var game)
+                || !libraryEntries.TryGetValue(sharedGameId, out var entry))
             {
                 return null;
             }
 
-            libraryEntries.TryGetValue(sharedGameId, out var entry);
             var coverUrl = await CoverUrlResolver
                 .ResolveForUserAsync(game, entry, CoverContext.Card, _blobStorage)
                 .ConfigureAwait(false);

@@ -1004,5 +1004,33 @@ public class ApiExceptionHandlerMiddlewareTests
     {
         return JsonDocument.Parse(responseBody);
     }
-}
 
+    /// <summary>
+    /// #5386: the house-rule cap has its own code, so a client can say why the rule was refused. The status stays the 400
+    /// of every <c>DomainException</c>.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_HouseRuleLimitExceededException_Returns400WithItsCode()
+    {
+        var exception = new Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException(
+            "A game's memory cannot hold more than 20 house rules.");
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("house_rules_limit");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("A game's memory cannot hold more than 20 house rules.");
+    }
+}

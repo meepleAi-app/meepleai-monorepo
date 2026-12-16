@@ -1,7 +1,9 @@
 using Api.BoundedContexts.AgentMemory.Domain.Enums;
+using Api.BoundedContexts.AgentMemory.Domain.Exceptions;
 using Api.BoundedContexts.AgentMemory.Domain.Models;
 using Api.BoundedContexts.GameManagement.Domain.Models;
 using Api.SharedKernel.Domain.Entities;
+using Api.SharedKernel.Domain.Validation;
 
 namespace Api.BoundedContexts.AgentMemory.Domain.Entities;
 
@@ -43,21 +45,53 @@ internal sealed class GameMemory : AggregateRoot<Guid>
         };
     }
 
+    /// <summary>
+    /// Adds a house rule. #5386: within <see cref="HouseRuleLimits"/>, the count and the total, since every rule goes
+    /// into the live assistant's prompt.
+    /// </summary>
     public void AddHouseRule(string description, HouseRuleSource source)
     {
-        _houseRules.Add(HouseRule.Create(description, source));
+        var rule = HouseRule.Create(description, source);
+        if (_houseRules.Count >= HouseRuleLimits.MaxCount)
+        {
+            throw new HouseRuleLimitExceededException(
+                $"A game's memory cannot hold more than {HouseRuleLimits.MaxCount} house rules.");
+        }
+
+        if (TotalLength() + rule.Description.Length > HouseRuleLimits.MaxTotalLength)
+        {
+            throw new HouseRuleLimitExceededException(
+                $"The house rules of a game cannot exceed {HouseRuleLimits.MaxTotalLength} characters in total.");
+        }
+
+        _houseRules.Add(rule);
     }
 
     /// <summary>
     /// Updates the description of an existing house rule (#1464). Throws when the rule is unknown.
     /// </summary>
+    /// <remarks>
+    /// #5386: the total may not pass <see cref="HouseRuleLimits.MaxTotalLength"/> by growing: an edit that does not grow
+    /// it passes the total check, so a memory stored above the cap can be brought back within it. The edited rule must
+    /// still fit <see cref="HouseRuleLimits.MaxLength"/>: a rule stored longer than that can only be edited down to it.
+    /// </remarks>
     public void UpdateHouseRule(Guid ruleId, string newDescription)
     {
         if (ruleId == Guid.Empty) throw new ArgumentException("RuleId cannot be empty.", nameof(ruleId));
         var rule = _houseRules.FirstOrDefault(r => r.Id == ruleId)
             ?? throw new InvalidOperationException($"House rule {ruleId} not found.");
-        rule.UpdateDescription(newDescription);
+
+        var growth = (newDescription?.Length ?? 0) - rule.Description.Length;
+        if (growth > 0 && TotalLength() + growth > HouseRuleLimits.MaxTotalLength)
+        {
+            throw new HouseRuleLimitExceededException(
+                $"The house rules of a game cannot exceed {HouseRuleLimits.MaxTotalLength} characters in total.");
+        }
+
+        rule.UpdateDescription(newDescription!);
     }
+
+    private int TotalLength() => _houseRules.Sum(r => r.Description.Length);
 
     /// <summary>
     /// Removes an existing house rule by id (#1464). No-op if the rule is unknown

@@ -153,7 +153,10 @@ internal sealed class GroupMemoryRepository : RepositoryBase, IGroupMemoryReposi
                 var preferences = new GroupPreferences
                 {
                     MaxDuration = prefs.MaxDurationTicks.HasValue ? TimeSpan.FromTicks(prefs.MaxDurationTicks.Value) : null,
-                    PreferredComplexity = prefs.PreferredComplexity.HasValue ? (PreferredComplexity)prefs.PreferredComplexity.Value : null,
+                    // #5386: a value outside the enum, stored before the domain refused it, reads as no preference.
+                    PreferredComplexity = prefs.PreferredComplexity is { } stored && Enum.IsDefined((PreferredComplexity)stored)
+                        ? (PreferredComplexity)stored
+                        : null,
                     CustomNotes = prefs.CustomNotes,
                 };
                 memory.UpdatePreferences(preferences);

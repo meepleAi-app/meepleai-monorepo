@@ -20,6 +20,24 @@ internal sealed record AssistantSessionState(
     IReadOnlyList<AssistantScoreCell> Scores,
     IReadOnlyList<string> HouseRules);
 
+/// <summary>
+/// #5386: what stato_partita returns: the state without the house rules, which every turn already carries in its static
+/// context (<see cref="AssistantConversation"/>).
+/// </summary>
+internal sealed record AssistantStateForModel(
+    Guid? GameId,
+    string? GameName,
+    string Status,
+    bool CanRecordScores,
+    bool CanAdvanceTurn,
+    IReadOnlyList<AssistantPlayer> Players,
+    Guid? CurrentTurnPlayerId,
+    int CurrentTurnIndex,
+    int CurrentRound,
+    string? CurrentPhase,
+    IReadOnlyList<string> Dimensions,
+    IReadOnlyList<AssistantScoreCell> Scores);
+
 internal sealed record AssistantPlayer(Guid Id, string Name, int Total, bool IsActive);
 
 internal sealed record AssistantScoreCell(Guid PlayerId, int Round, string Dimension, int Value);

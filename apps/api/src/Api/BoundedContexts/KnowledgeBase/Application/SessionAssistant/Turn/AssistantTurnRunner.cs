@@ -188,6 +188,13 @@ internal sealed class AssistantTurnRunner
 
         var reader = _directory.CreateReader(command.LiveSessionId, command.UserId);
         var state = await reader.GetStateAsync(cancellationToken).ConfigureAwait(false);
+        if (AssistantHouseRules.ForModel(state.HouseRules).Cut)
+        {
+            // #5386: a memory stored before the cap. The prompt carries what fits; the host is not told, the log is.
+            _logger.LogWarning(
+                "Session assistant: the house rules of game {GameId} exceed the prompt budget and were cut for live session {LiveSessionId}",
+                state.GameId, command.LiveSessionId);
+        }
 
         // L'id del messaggio dell'assistente nasce prima del ciclo: le proposte lo citano.
         var messageId = Guid.NewGuid();

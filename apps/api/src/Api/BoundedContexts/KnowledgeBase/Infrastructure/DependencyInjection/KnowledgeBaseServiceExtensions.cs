@@ -538,9 +538,6 @@ internal static class KnowledgeBaseServiceExtensions
         // RAG enhancements orchestrator — feature flag integration for advanced RAG features
         services.AddScoped<IRagEnhancementService, RagEnhancementService>();
 
-        // Agent Memory context builder — injects house rules, group preferences into RAG prompts
-        services.AddScoped<IAgentMemoryContextBuilder, AgentMemoryContextBuilder>();
-
         // R1 (issue #3416, ADR-088): read-time provider for approved mechanic-card claim injection into RAG.
         services.AddScoped<
             Application.Services.MechanicClaimInjection.IMechanicCardProvider,

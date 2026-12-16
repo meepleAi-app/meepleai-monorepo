@@ -1,3 +1,4 @@
+using Api.BoundedContexts.AgentMemory.Domain.Models;
 using Api.BoundedContexts.AgentMemory.Domain.Entities;
 using Api.BoundedContexts.AgentMemory.Domain.Enums;
 using Api.BoundedContexts.AgentMemory.Domain.Repositories;
@@ -177,5 +178,49 @@ public class HeuristicHouseRuleMatcherTests
         foreach (var desc in descriptions)
             memory.AddHouseRule(desc, HouseRuleSource.UserAdded);
         return memory;
+    }
+
+    // #5386: a rule stored before the cap can be longer than a rule may be. The Q&A prompt takes it cut to the limit.
+    [Fact]
+    [Trait("Issue", "5386")]
+    public async Task FindMatchingHouseRuleAsync_ARuleStoredLongerThanTheLimit_ComesBackCut()
+    {
+        var longRule = "Fireball costs 2 mana instead of standard 3 " + new string('x', 3000);
+        var memory = GameMemory.Create(Guid.NewGuid(), Guid.NewGuid());
+        var rules = (List<HouseRule>)typeof(GameMemory)
+            .GetField("_houseRules", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(memory)!;
+        rules.Add(HouseRule.Restore(Guid.NewGuid(), longRule, DateTime.UtcNow, HouseRuleSource.UserAdded));
+        _repo.Setup(r => r.GetByGameAndOwnerAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(memory);
+
+        var result = await CreateSut().FindMatchingHouseRuleAsync(
+            Guid.NewGuid(), Guid.NewGuid(), "how much mana does fireball cost", CancellationToken.None);
+
+        result.Should().StartWith("Fireball costs 2 mana")
+            .And.HaveLength(Api.SharedKernel.Domain.Validation.HouseRuleLimits.MaxLength)
+            .And.EndWith("…");
+    }
+
+    // #5386: the rule is chosen on the text the prompt gets. Words past the cut would choose a rule whose prompt text
+    // does not say them.
+    [Fact]
+    [Trait("Issue", "5386")]
+    public async Task FindMatchingHouseRuleAsync_WordsOnlyPastTheCut_DoNotMatch()
+    {
+        var memory = GameMemory.Create(Guid.NewGuid(), Guid.NewGuid());
+        var rules = (List<HouseRule>)typeof(GameMemory)
+            .GetField("_houseRules", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .GetValue(memory)!;
+        rules.Add(HouseRule.Restore(Guid.NewGuid(), new string('x', 2100) + " fireball costs mana", DateTime.UtcNow, HouseRuleSource.UserAdded));
+        _repo.Setup(r => r.GetByGameAndOwnerAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(memory);
+
+        var result = await CreateSut().FindMatchingHouseRuleAsync(
+            Guid.NewGuid(), Guid.NewGuid(), "fireball costs mana", CancellationToken.None);
+
+        result.Should().BeNull();
     }
 }

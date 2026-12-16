@@ -489,6 +489,12 @@ internal class ApiExceptionHandlerMiddleware
                 "quota_exceeded",
                 quotaEx.Message
             ),
+            // #5386: the house-rule cap has its own code, as the quota does, so a client can say why the rule was refused.
+            Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException houseRulesEx => (
+                StatusCodes.Status400BadRequest,
+                Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException.Code,
+                houseRulesEx.Message
+            ),
             DomainException domainEx => (
                 StatusCodes.Status400BadRequest,
                 "domain_error",

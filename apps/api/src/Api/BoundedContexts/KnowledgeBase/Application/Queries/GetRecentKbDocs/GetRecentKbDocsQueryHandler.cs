@@ -22,8 +22,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRecentKbDocs;
 /// <remarks>
 /// <para><b>Filter</b> (#5288): a searchable index (<c>KbIndex</c>: a completed
 /// vector_document with at least one chunk, of a PDF active for RAG), whatever
-/// the PDF's processing state. A first ingest in flight or failed has none; a
-/// Ready PDF without one (a seed, a share-request copy waiting for its job) is
+/// the PDF's processing state. A first ingest in flight or failed has none (a
+/// share-request copy made since #5279 is one: <c>Pending</c>, its job queued);
+/// a Ready PDF without one (a seed, a share-request copy made before #5279) is
 /// nothing the answers read; a reindex in the queue keeps its index and stays.</para>
 ///
 /// <para><b>Cache</b>: Redis 5min via HybridCache (PR #732 §3.2 caching matrix).

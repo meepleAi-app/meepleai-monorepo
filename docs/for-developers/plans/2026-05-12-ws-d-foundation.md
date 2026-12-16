@@ -1381,7 +1381,7 @@ git commit -m "feat(ci): state-coverage-check workflow (refs #1070)"
 
 - [ ] **Step 13.1: Write the doc**
 
-```markdown
+````markdown
 # Visual State Coverage
 
 > **Issue:** #1070 (WS-D Mockup Conformity Roadmap, umbrella #1066)
@@ -1497,7 +1497,7 @@ No overlap. The state coverage gate is **declarative** (state names match), not 
 - Roadmap: [`docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`](../specs/2026-05-12-mockup-conformity-roadmap.md) §3 WS-D
 - Umbrella issue: #1066
 - Tracking issue: #1070
-```
+````
 
 - [ ] **Step 13.2: Commit**
 

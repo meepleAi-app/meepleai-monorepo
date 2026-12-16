@@ -7,7 +7,8 @@ namespace Api.Infrastructure.Persistence;
 /// #5267, #5280: when a PDF's index is searchable — its vector_document is <c>completed</c> with at least one chunk,
 /// and the PDF is active for RAG (#5289: a PDF taken out of the search keeps its vectors, and the search does not read
 /// them). That is what the vector search can find. The PDF's processing state is not: a <c>Ready</c> PDF can have no index
-/// (the demo seed, a share-request copy waiting for its job), and a reindex through the queued pipeline puts an indexed
+/// (the demo seed, a share-request copy made before #5279, which took the source's state; since #5279 a copy starts
+/// <c>Pending</c> with its processing job queued), and a reindex through the queued pipeline puts an indexed
 /// PDF back to <c>Pending</c> while its completed index stays searchable. A reindex through
 /// <c>IndexPdfCommandHandler</c> marks the index <c>processing</c> instead, and the PDF stops counting until it
 /// completes.

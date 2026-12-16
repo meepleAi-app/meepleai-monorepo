@@ -4,14 +4,14 @@
 >
 > **Come leggere questo documento**
 > 1. Parti dall'**Architettura** (§1–§7): la spina dorsale (route-group, shell, provider, guardie, regole di visibilità della navbar) che vale trasversalmente su *tutte* le pagine.
-> 2. Poi la **Mappa per cluster** (§8): 22 cluster funzionali che coprono ~180 route, ciascuno con tabella route, edge di navigazione, superfici condizionali `show/hide/enable` e componenti→file.
+> 2. Poi la **Mappa per cluster** (§8): i cluster funzionali delle route di `apps/web/src/app`, ciascuno con tabella route, edge di navigazione, superfici condizionali `show/hide/enable` e componenti→file.
 > 3. L'**Indice componenti→file** (§9) è la vista inversa: da componente ai punti d'uso.
 > 4. La **Copertura design / handoff** (§11) mappa le route alle fonti di mockup/prototipo, segnalando route "morte" ancora descritte dal design, path divergenti e gap noti.
 > 5. Il **sitemap visuale navigabile** è pubblicato come Artifact web (link fornito in chat).
 >
 > _Generato via `/sc:spec-panel` con lente expert-panel (Cockburn = flussi/attori · Fowler = confini componenti · Nygard = stati/failure · Wiegers = completezza). Discovery esaustiva con verifica avversariale di completezza. Sorgente di verità = codice in `apps/web/src`._
 
-> **Statistiche di copertura**: **224 route** mappate · **668 edge** di navigazione · **891 componenti** indicizzati · **5 route immersive** · **22/22 cluster** arricchiti dalla verifica avversariale di completezza.
+> **Statistiche di copertura**: non stanno in questo testo, perché invecchiano a ogni route aggiunta o tolta. Le route di oggi: `git ls-files 'apps/web/src/app/**/page.tsx' | wc -l`. I conteggi della generazione del 2026-07-15 restano nella storia del file (`git show 572e28f12a:docs/for-developers/frontend/site-map.md`).
 
 ---
 
@@ -148,7 +148,6 @@ Sorgente unica: `config/navigation.ts` → `UNIFIED_NAV_ITEMS`, consumata via ho
 | `notifications` | Notifiche | `/notifications` | 4 | `authOnly` | `hideFromMainNav` (user pill) |
 | `game-nights` | Serate | `/game-nights` | 5 | `authOnly` | overflow |
 | `profile` | Profilo | `/profile` | 6 | `authOnly` | `hideFromMainNav` (user pill), bottom-bar |
-| `agents` | Agenti | `/agents` | 7 | `authOnly` | gruppo `strumenti` |
 | `sessions` | Sessioni | `/sessions` | 8 | `authOnly` | top-bar, gruppo `strumenti` |
 | `play-records` | Sessioni recenti | `/play-records` | 9 | `authOnly` | gruppo `strumenti` |
 | `players` | Giocatori | `/players` | 10 | `authOnly` | gruppo `strumenti` |
@@ -156,7 +155,7 @@ Sorgente unica: `config/navigation.ts` → `UNIFIED_NAV_ITEMS`, consumata via ho
 | `admin` | Admin Hub | `/admin` | 12 | `authOnly` + `minRole: admin` | gruppo `admin` |
 | `hub` | **Games** | `/games` | 13 | `authOnly` | top-bar + bottom-bar |
 | `toolkit` | Toolkit | `/toolkit` | 14 | `authOnly` | top-bar, gruppo `strumenti` |
-| `editor` | Editor Agenti | `/editor` | 15 | `authOnly` + `minRole: editor` | gruppo `strumenti` |
+| `editor` | Editor Regole | `/editor` | 15 | `authOnly` + `minRole: editor` | gruppo `strumenti` |
 
 ---
 
@@ -186,6 +185,8 @@ flowchart LR
 ```
 
 Destinazioni effettive (dopo il consolidamento route Epic #5033): `game → /library/[id]?tab=agent`, `kb/agent/session card → /library/[id]`, `chat → /chat`, `session list → /sessions`.
+
+⚠️ Le destinazioni `agent` del grafo (le voci `agent` di `kb`, `session`, `chat` e `toolkit` in `config/entity-navigation.ts`, con `buildHref: id => /agents/${id}`) puntano a `/agents/[id]`, ritirata in #4138: **ROUTE ORFANA → 404**.
 
 ---
 
@@ -933,7 +934,7 @@ _Route-group: `(authenticated)` · 9 pagine_
   - `/dashboard -> /game-nights/[id]` (ref attività amico `gameOrEventType!=='game'`; default con attività)
 - **`/discover`**
   - `/discover -> /games/[id]` (card "trending" Row1 / "games" Row2 → `resolveCardHref` → `router.push`; solo se `item.id`; telemetry `discover_card_clicked`)
-  - `/discover -> /agents/[id]` (card "agents" Row3; solo se `item.id`)
+  - `/discover -> /agents/[id]` (card "agents" Row3; solo se `item.id`) ⚠️ **ROUTE ORFANA → 404** (`/agents/[id]` ritirata in #4138)
   - `/discover -> /toolkits/[id]` (card "toolkits" Row4; solo se `item.id`)
   - `/discover -> /knowledge-base/[id]` (card "kbs" Row5; solo se `item.id`)
   - `/discover -> /players/[id]` (card "people" Row6; solo se `item.id`)
@@ -1402,20 +1403,19 @@ flowchart LR
 _Nota: `KB`, `TRANS`, `WISH` non hanno edge di navigazione route-to-route interni al cluster (solo modal/drawer o azioni no-nav). `/games/{id}` e `/sessions/{id}/live` sono destinazioni fuori dal cluster mostrate come riferimento._
 
 ### Catalogo /games (hub multi-tab), dettaglio gioco & /hub legacy
-_Route-group: `(authenticated)` · 11 pagine_
+_Route-group: `(authenticated)`_
 
 #### 1. Tabella route
 
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
 | `/games` | DesktopShell + MiniNavSlot (registrato qui) | `proxy.ts` edge auth (`/games` ∈ `PROTECTED_ROUTES` → `/login`); nessun role guard; Suspense(fallback=null) per `useSearchParams()` | suspense-fallback · discover · catalogo · trending · community |
-| `/games/[id]` | DesktopShell | `proxy.ts` edge auth; boundary `gameId` → `string\|null`; FSM `deriveGameDetailUiState`; `?state=` override solo non-prod/visual-test | loading · error · not-found · default/success · per-tab lazy (agents/stats/documents) |
+| `/games/[id]` | DesktopShell | `proxy.ts` edge auth; boundary `gameId` → `string\|null`; FSM `deriveGameDetailUiState`; `?state=` override solo non-prod/visual-test | loading · error · not-found · default/success · per-tab lazy (stats/documents) |
 | `/games/[id]/card` | DesktopShell + `<main data-slot='mechanic-card'>` annidato (2 `<main>`) | `proxy.ts` edge auth; `gameId` → `string\|null`; `notFound()` quando data===null | loading · error · not-found (404) · success · empty-sections |
 | `/games/[id]/faqs` | DesktopShell + `DetailPageContainer` (NO MiniNavSlot, header inline #2158) | `proxy.ts` edge auth; `useEffect` bail se `!gameId` | loading · error · empty · content (paginato) |
 | `/games/[id]/rules` | DesktopShell + `DetailPageContainer` (NO MiniNavSlot) | `proxy.ts` edge auth; `useEffect` bail se `!gameId` | loading · error · empty · content (versioni) |
 | `/games/[id]/sessions` | DesktopShell + `DetailPageContainer` (NO MiniNavSlot) | `proxy.ts` edge auth; `useEffect` bail se `!gameId` | loading · error · empty · content (righe sessione) |
 | `/hub` | Gruppo `(authenticated)`, `redirect()` a render → nessun chrome visibile | `proxy.ts` edge auth (`/hub` PROTECTED); `redirect()` incondizionato | redirect (no render) |
-| `/hub/agents` | Gruppo `(authenticated)`, `redirect()` a render | `proxy.ts` edge auth; `redirect()` incondizionato | redirect (no render) |
 | `/hub/games/[id]` | Gruppo `(authenticated)`, async `redirect()` a render | `proxy.ts` edge auth; async server component await params poi `redirect()` | redirect (no render) |
 | `/hub/toolkits` | Gruppo `(authenticated)`, `redirect()` a render | `proxy.ts` edge auth; `redirect()` incondizionato | redirect (no render) |
 | `/private-games/[id]` | DesktopShell + container `max-w-2xl` proprio | `proxy.ts` edge auth (`/private-games` PROTECTED); async await params; `usePrivateGame` not-found | loading · not-found/error · detail · pdf sub-states (no-pdf/processing/completed) |
@@ -1429,7 +1429,7 @@ _Route-group: `(authenticated)` · 11 pagine_
   - `/games -> /games?tab=community` (MiniNav tab click)
   - `/games -> /library` (`ComingSoonTab` fallback Link 'Vai alla tua libreria'; solo tab community — #2192 dead-end fix)
   - `/games -> /games/{id}` (`DiscoverHub` card Row1 trending / Row2 new-games → `resolveCardHref('trending'|'games')` → `router.push`; discover tab, `item.id` presente)
-  - `/games -> /agents/{id}` (`DiscoverHub` Row3 popular-agents → `resolveCardHref('agents')`; discover tab, entity ∈ {all,agents})
+  - `/games -> /agents/{id}` (`DiscoverHub` Row3 popular-agents → `resolveCardHref('agents')`; discover tab, entity ∈ {all,agents}) ⚠️ **ROUTE ORFANA → 404** (`/agents/[id]` ritirata in #4138)
   - `/games -> /toolkits/{id}` (`DiscoverHub` Row4 recommended-toolkits; discover tab, entity ∈ {all,toolkits})
   - `/games -> /knowledge-base/{id}` (`DiscoverHub` Row5 recent-kb; discover tab, entity ∈ {all,kbs})
   - `/games -> /players/{id}` (`DiscoverHub` Row6 top-contributors; discover tab, entity ∈ {all,people})
@@ -1448,7 +1448,6 @@ _Route-group: `(authenticated)` · 11 pagine_
   - `/games/[id] -> /games/{id}/faqs` (`GameDetailFaqList` viewAllHref; info tab inline + faqs tab)
   - `/games/[id] -> /games/{id}/rules` (`GameDetailRulesAccordion` viewAllHref; rules tab)
   - `/games/[id] -> /games/{id}/sessions` (`GameDetailSessionsRail` viewAllHref; sessions tab, own)
-  - `/games/[id] -> /agents/new` (`AgentsList` empty-state ctaCreate; agents tab, query vuota)
   - `/games/[id] -> /library/{id}/agent` (`GameDetailChatTab` openHref; tab chat, solo own (`?vista=catalogo`); sempre un link, #5315: la chat del gioco dice da sé lo stato delle regole)
   - `/games/[id] -> /knowledge-base/{kbId}` (`GameDetailKbDocList` doc href; documents tab, per KB in `sharedGameDetail.kbs`)
   - `/games/[id] -> modal:navigator.share` (Hero Share CTA → `navigator.share`; solo se disponibile — non route change)
@@ -1467,8 +1466,6 @@ _Route-group: `(authenticated)` · 11 pagine_
   - `/games/[id]/sessions -> /sessions/{session.id}` (SessionRow 'View' Button asChild `<Link>`; per riga)
 - **`/hub`**
   - `/hub -> /games?tab=discover` (`redirect()` incondizionato, server; sempre)
-- **`/hub/agents`**
-  - `/hub/agents -> /agents` (`redirect()` incondizionato, server; sempre)
 - **`/hub/games/[id]`**
   - `/hub/games/[id] -> /games/{id}` (`redirect()` dopo await params, server; sempre, id inoltrato)
 - **`/hub/toolkits`**
@@ -1508,7 +1505,7 @@ _Route-group: `(authenticated)` · 11 pagine_
 - **Sessions tab body**: community → niente (tab bloccata, #5315); altrimenti `GameDetailSessionsRail` con `safeDetail.recentSessions` (dati reali) + viewAllHref + onNewSession — `.../GameDetailView.tsx`
 - **Stats tab body**: community → niente (tab bloccata, #5315); altrimenti statsKpiCards (winRate/timesPlayed/lastPlayed) + leaderboard (loading→pulse, error→error card, else `GameDetailLeaderboard`) — `.../GameDetailView.tsx`
 - **House rules list (info tab)**: `GameDetailHouseRulesList` solo quando `!isCommunityVariant` (own); dati da memoryQuery (gated own+info+libraryEntryId); CRUD via add/update/removeHouseRule (no nav) — `.../GameDetailView.tsx`
-- **useGameAgents (agents tab)**: lazy, `enabled: !!gameId && detailQuery.isSuccess && data!=null && tab==='agents'` (Cell 4 guard evita fetch `/api/v1/agents/undefined`); AgentsState loading/error(retry)/empty(ctaCreate)/success — `.../GameDetailView.tsx`
+- **Tab agenti**: ritirata in #4138 con `useGameAgents`; la tab è `chat` e porta solo l'anteprima della conversazione (voce sotto) — `.../GameDetailView.tsx`
 - **Chat tab body** (#5315): community → `GameDetailCommunityGate` «Chiedi alle regole» (onAdd=handleAddToLibrary, l'etichetta dell'hero); own (`?vista=catalogo`) → `GameDetailChatTab` `messages={[]}` (preview, non thread live: la riga vuota dice che le domande si fanno nella chat del gioco), openHref `/library/{id}/agent`, sempre un link — `.../GameDetailView.tsx`
 - **useSharedGameDetail (documents tab)**: lazy, `enabled: !!gameId && tab==='documents'` (SWR 60s); mappa kbs→doc list (status='indexed', sizeFormatted='—', pages=0 placeholder fino a #2311); empty quando `kbStatus==='ready'` ma lista vuota → telemetry `documents_tab_empty_when_kb_ready` — `.../GameDetailView.tsx`
 - **useGameLeaderboard (stats tab)**: lazy, `enabled: !!gameId && isSuccess && data!=null && !!libraryEntryId && tab==='stats'` (own only) — `.../GameDetailView.tsx`
@@ -1573,7 +1570,7 @@ _Route-group: `(authenticated)` · 11 pagine_
 | GameDetailHero | `apps/web/src/components/features/game-detail/GameDetailHero.tsx` | Cover + CTA bar per variant (Play/Edit vs AddToLibrary/Similar + Back + Share + favorite/badge) |
 | GameDetailTabsAnimated | `apps/web/src/components/features/game-detail/GameDetailTabsAnimated.tsx` | Tablist (`role=tablist`) che guida lo stato tab |
 | GameDetailCommunityGate | `apps/web/src/components/features/game-detail/GameDetailCommunityGate.tsx` | Gate tab locked (sessions/stats) in variant community |
-| GameDetailAgentsList / GameDetailChatTab | `apps/web/src/components/features/game-detail/GameDetailAgentsList.tsx` | Lista agents (AgentsState FSM) + CTA chat preview inline |
+| GameDetailChatTab | `apps/web/src/components/features/game-detail/GameDetailChatTab.tsx` | CTA anteprima chat inline |
 | GameDetailHouseRulesList | `apps/web/src/components/features/game-detail/GameDetailHouseRulesList.tsx` | CRUD house-rules (own, info tab) |
 | GameDetailLeaderboard / GameDetailKbDocList | `apps/web/src/components/features/game-detail/GameDetailLeaderboard.tsx` | Leaderboard stats + lista doc KB |
 | MechanicCardPage | `apps/web/src/app/(authenticated)/games/[id]/card/page.tsx` | Shell sottile: normalizza sharedGameId → MechanicCardView |
@@ -1586,7 +1583,6 @@ _Route-group: `(authenticated)` · 11 pagine_
 | GameSessionsPage / SessionRow | `apps/web/src/app/(authenticated)/games/[id]/sessions/page.tsx` | Self-contained: `api.games.getSessions`, righe + View link |
 | DetailPageContainer | `apps/web/src/components/layout/PageContainer.tsx` | Container width-constrained per subroute |
 | HubIndexPage | `apps/web/src/app/(authenticated)/hub/page.tsx` | `redirect('/games?tab=discover')` — retirement /hub (#2190) |
-| HubAgentsLegacyRedirect | `apps/web/src/app/(authenticated)/hub/agents/page.tsx` | `redirect('/agents')` |
 | HubGameDetailLegacyRedirect | `apps/web/src/app/(authenticated)/hub/games/[id]/page.tsx` | async `redirect` → `/games/{id}` |
 | HubToolkitsLegacyRedirect | `apps/web/src/app/(authenticated)/hub/toolkits/page.tsx` | `redirect('/toolkits')` |
 | PrivateGameDetailClient | `apps/web/src/components/private-game/PrivateGameDetailClient.tsx` | Fetch `usePrivateGame`, header + sezione PDF |
@@ -1605,7 +1601,7 @@ flowchart LR
     GID -->|"viewAll (own)"| SES["/games/{id}/sessions"]
 ```
 
-_Nodi senza archi interni al cluster (solo edge esterni): `/games/{id}/card` (how-it-works, legal/takedown, modali, not-found), `/hub/agents` (→ /agents), `/hub/toolkits` (→ /toolkits), `/private-games/{id}` (→ /chat). Le back-link di `faqs`/`rules`/`sessions` puntano a `/library/{id}` (fuori cluster), quindi non generano archi di ritorno interni. I tab di `/games` (`?tab=…`) restano sulla stessa route (query state, non route change)._
+_Nodi senza archi interni al cluster (solo edge esterni): `/games/{id}/card` (how-it-works, legal/takedown, modali, not-found), `/hub/toolkits` (→ /toolkits), `/private-games/{id}` (→ /chat). Le back-link di `faqs`/`rules`/`sessions` puntano a `/library/{id}` (fuori cluster), quindi non generano archi di ritorno interni. I tab di `/games` (`?tab=…`) restano sulla stessa route (query state, non route change)._
 
 ### Serate di gioco (GameNight): lista, creazione, live, riepilogo
 _Route-group: `(authenticated)` · 5 pagine_
@@ -2048,7 +2044,6 @@ _Route-group: `(authenticated)` · 11 pagine_
 - **`/players/[id]`**
   - `/players/[id] -> /players (PlayerHero onBack → router.push)`
   - `/players/[id] -> /players (NotFoundShell Link CTA)`
-  - `/players/[id] -> /agents (FavoriteAgentCard onClick; condizione: safeProfile.favoriteAgentName != null, doppio gate; di fatto sempre null)`
   - `/players/[id] -> /players/{id}?tab=<key> (PlayerTabs onChange → router.replace scroll:false; condizione: tab=sessions default → param rimosso)`
   - `/players/[id] -> /players/{id}/games (GamesTabPanel 'viewAll' Link; condizione: tab games && ranked.length>0)`
   - `/players/[id] -> /players/{id}/sessions (SessionsTabPanel 'viewAll' Link; condizione: tab sessions && totalSessions>0)`
@@ -2140,7 +2135,7 @@ _Route-group: `(authenticated)` · 11 pagine_
 - GamesTabPanel empty vs list: `ranked.length===0` → empty; altrimenti lista + Link viewAll — `apps/web/src/app/(authenticated)/players/[id]/_components/GamesTabPanel.tsx`
 - SessionsTabPanel empty vs count: `totalSessions===0` → empty; altrimenti conteggio + Link viewAll — `apps/web/src/app/(authenticated)/players/[id]/_components/SessionsTabPanel.tsx`
 - ToolkitsTabPanel: sempre placeholder 'coming soon' (BE non espone toolkit per-player) — `apps/web/src/app/(authenticated)/players/[id]/_components/ToolkitsTabPanel.tsx`
-- FavoriteAgentCard onClick: wired solo se `favoriteAgentName != null` (gate in PlayerDetailView E ri-gate in PlayerOverviewRegion) — `apps/web/src/app/(authenticated)/players/[id]/_components/PlayerOverviewRegion.tsx`
+- FavoriteAgentCard onClick: mai collegato, perché `PlayerDetailView` passa `onFavoriteAgentClick={undefined}` da quando la sezione `/agents` è ritirata (#4138); `PlayerOverviewRegion` lo inoltra solo se `favoriteAgentName != null` — `apps/web/src/app/(authenticated)/players/[id]/_components/PlayerOverviewRegion.tsx`
 - PlayerConnectionBar pips (6, game/session/event/agent/toolkit/chat): pip 1 game (`gameCount===0` isEmpty) e pip 2 session (`totalSessions===0` isEmpty) con count reale; pip 3-6 sempre `isEmpty=true` (BE non espone conteggi) — `apps/web/src/app/(authenticated)/players/[id]/_components/PlayerConnectionBar.tsx`
 - achievementCount: `useAchievements().data.filter(isUnlocked).length`; graceful 0 se loading/error — `apps/web/src/app/(authenticated)/players/[id]/_components/PlayerDetailView.tsx`
 
@@ -2251,82 +2246,25 @@ flowchart LR
   PLstats -->|"back"| PLid
 ```
 
-### Agenti AI (user) & Editor proposte agente (minRole editor)
+### Editor delle regole (minRole editor)
 _Route-group: `(authenticated)`_
 
-> **Storia (#4138, #5367)**: `/agents`, `/agents/[id]`, `/hub/agents`, `/editor/agent-proposals`, `/editor/agent-proposals/create`, `/editor/agent-proposals/[id]/edit`, `/editor/agent-proposals/[id]/test` e `AgentCreationSheet` sono stati ritirati in #4138 (`18677f594f`, «ritiro della sezione agenti lato utente»; le proposte erano di tipologie di agente, a loro volta ritirate): né `app/(authenticated)/agents`, né `app/(authenticated)/hub/agents`, né `app/(authenticated)/editor/agent-proposals` esistono più. Di tutto ciò che questa sezione descrive resta viva la sola `/editor`. Il titolo, le righe, gli edge, le superfici e i componenti che nominano le route ritirate, con `/chat/new?agentId=` e il `/chat/{threadId}` dopo la creazione di un agente, descrivono lo stato di prima; `/chat/new` è oggi un rimando alla chat del gioco (sezione «Chat — le conversazioni»). Il rifacimento della sezione, e delle righe dell'indice componenti→file che la nominano, spetta al seguito di #4138.
+> **Storia (#4138)**: qui stavano anche la sezione agenti lato utente (`/agents`, `/agents/[id]`, `/hub/agents`, `/chat/agents/create`, `AgentCreationSheet`) e le proposte di tipologia dell'editor (`/editor/agent-proposals`, `/create`, `/[id]/edit`, `/[id]/test`), ritirate in #4138 (`18677f594f`). Il testo di prima: `git show 572e28f12a:docs/for-developers/frontend/site-map.md`.
 
 #### Tabella route
 
 | Route | Shell | Guardie | Stati principali |
 |---|---|---|---|
-| `/agents` | `DesktopShell` → `UserShellClient`; `AgentsLibraryView` bare `<div flex flex-col gap-6 pb-24>` (no PageContainer) + `AgentCreationSheet` Sheet globale | Nessuna guardia esplicita: authOnly demandato allo shell (voce nav `agents` authOnly ma la pagina non verifica il ruolo → ogni utente autenticato). Side-effect `recentsStore.push(section-agents)` on mount | loading · empty · filtered-empty · error · default (grid) · (dev/visual) override `?state=` |
-| `/agents/[id]` | `DesktopShell` → `UserShellClient`; `AgentDetailView` hero+tabs, tab-panel in `<DetailPageContainer>`; segment error boundary `error.tsx` | Thin shell, nessuna guardia di ruolo; `agentId` normalizzato string\|null (mai `'undefined'`); `useAgent` gated da `!!agentId`; agentId null → FSM `not-found` | loading · error · not-found · default · knowledge (standalone/loading/error/empty/success) · history · performance · settings (editable/read-only) · segment error boundary |
 | `/editor` | `DesktopShell` → `UserShellClient`; `RequireRole(['Admin','Editor'])`+Suspense, `EditorClient` lazy in `<HubPageContainer p-6>`; fallback → `<main>` nudo | `RequireRole` client-side (redirect `/login?from=` o `/`, bypass superadmin) **+** `canUseEditor` early-returns ridondanti (`!user`/`!permessi`/`!gameId`); lock esclusivo #2055 (init/release + sendBeacon) | auth-check loading · dynamic loading · redirect · fallback !user/!permessi/!gameId · rulespec loading · editor (rich/json) · saving · error · conflict (modal) |
-| `/editor/agent-proposals` | `DesktopShell` → `UserShellClient`; server component (metadata) → `ProposalsClient` in `<HubPageContainer p-6>` | `EditorAuthGuard` inline (`useAuth`+`canUseEditor`): pannello **Access Denied in-place, NO redirect**; concede superadmin/admin/editor, nega user/creator | auth loading · unauthorized (Access Denied) · list loading · error · empty · default · filtered-empty (incl. Pending/Rejected no-op) |
-| `/editor/agent-proposals/create` | `DesktopShell` → `UserShellClient`; `<FormPageContainer p-6>` | **Nessuna guardia** (stub statico "Feature Removed"; raggiungibile anche da non-editor) | static (feature removed) |
-| `/editor/agent-proposals/[id]/edit` | `DesktopShell` → `UserShellClient`; `<FormPageContainer p-6>` | **Nessuna guardia** (stub statico; param `[id]` non letto) | static (feature removed) |
-| `/editor/agent-proposals/[id]/test` | `DesktopShell` → `UserShellClient`; `<HubPageContainer p-6>` | `EditorAuthGuard` inline (`canUseEditor`), ma ⚠️ avvolge SOLO il ramo success: `loading` e `not-found` resi **PRIMA** del guard → visibili anche senza autorizzazione | loading (pre-guard) · not-found (pre-guard) · unauthorized · empty chat · default (sandbox) · testing · submitting |
 
 #### Navigazione in uscita
 
-- **`/agents`**
-  - `-> /agents/{id}` (Link su ogni MeepleCard agent in `AgentsResultsGrid`; solo se `effectiveKind==='default'`)
-  - `-> drawer:AgentCreationSheet` (CTA hero "Crea Agente" `AgentsHero.onCreateAgent`; nessun cambio route)
-  - `-> drawer:AgentCreationSheet` (CTA empty-state `EmptyAgents.onCtaClick`; SOLO kind `empty` — `filtered-empty`→clearFilters, `error`→retry)
-  - `-> /chat/{threadId}` (submit success `AgentCreationSheet` → `useCreateAgentFlow.onSuccess`; creazione agente riuscita)
-- **`/agents/[id]`**
-  - `-> /agents` (CTA back `AgentHero.ctaBack`; anche `NotFoundShell` e `error.tsx` linkano `/agents`)
-  - `-> /chat/new?agentId={agentId}` (CTA hero "Play"; solo `variant==='active'`, #2199)
-  - `-> /library/{gameId}/play/setup-wizard` (CTA hero "Setup" banner draft; solo `variant==='draft'` && `gameId` presente)
-  - `-> /agents/{agentId}/unarchive` (CTA hero "Unarchive" banner archived; solo `variant==='archived'`) ⚠️ **ROUTE ORFANA → 404**
-  - `-> /agents/{agentId}/archive` (`AgentDangerZone` Archive; solo `variant==='active'` + tab settings) ⚠️ **ROUTE ORFANA → 404**
-  - `-> navigator.share` (CTA hero "Share"; bottone sempre reso, `navigator.share` solo se disponibile, altrimenti no-op)
 - **`/editor`**
   - `-> /versions?gameId={gameId}` (Link "Storico Versioni"; editor caricato)
   - `-> /` (Link "Home" header + "Torna alla home" negli early-return)
   - `-> modal:ConflictResolutionModal` (`open={showConflictModal}`; conflitto ottimistico al save; nessun cambio route)
-- **`/editor/agent-proposals`**
-  - `-> /editor/agent-proposals/create` (CTA "Create Proposal" `handleCreate`)
-  - `-> /admin/agent-definitions/{id}` ("View" su riga `ProposalsTable.handleView`; per ogni proposta — cross-nav verso superficie **ADMIN**)
-- **`/editor/agent-proposals/create`**
-  - `-> /editor/agent-proposals` (CTA "Back to Proposals")
-- **`/editor/agent-proposals/[id]/edit`**
-  - `-> /editor/agent-proposals` (CTA "Back to Proposals")
-- **`/editor/agent-proposals/[id]/test`**
-  - `-> /editor/agent-proposals` (CTA "Back" `handleBack`; anche submit success → toast + push)
-  - `-> /editor/agent-proposals/{id}/edit` (CTA "Edit Proposal" `handleEdit`; destinazione ora stub "Feature Removed")
 
 #### Superfici condizionali (show / hide / enable)
-
-##### `/agents`
-- `AgentsResultsGrid` vs `EmptyAgents` (FSM 5 stati): `effectiveKind==='default'` → `AgentsResultsGrid`; altrimenti `EmptyAgents`. `realKind`: `loading` se `agentsQuery.isLoading && fixtureAgents==null`; `error` se `isError`; `empty` se `agents.length===0`; `filtered-empty` se `filtered.length===0`; else `default`. `effectiveKind = stateOverride ?? realKind` — `apps/web/src/app/(authenticated)/agents/_components/AgentsLibraryView.tsx`
-- `EmptyAgents` (4 kind): `loading` → 6 skeleton desktop / 3 mobile (aria-busy); `empty` → 🤖 + CTA create (role=status); `filtered-empty` → 🔎 + CTA clearFilters (role=status); `error` → ⚠️ + CTA retry (role=alert); mai `default` — `apps/web/src/components/features/agents/EmptyAgents.tsx`
-- `?state=` URL override: attivo SOLO se `STATE_OVERRIDE_ENABLED` (`NODE_ENV!=='production'` || `IS_VISUAL_TEST_BUILD`); valori `loading|empty|filtered-empty|error` sovrascrivono `realKind`; in produzione disabilitato — `apps/web/src/app/(authenticated)/agents/_components/AgentsLibraryView.tsx`
-- `fixtureAgents` (visual-test short-circuit): caricati SOLO se `IS_VISUAL_TEST_BUILD===true` (bypassano la query reale); `agents = fixtureAgents ?? agentsQuery.data ?? []` — `apps/web/src/app/(authenticated)/agents/_components/AgentsLibraryView.tsx`
-- `handleClearFilters`: resetta `query=''` e `status='all'` (sort preservato); se `stateOverride!=null` fa `router.push(pathname)` per rimuovere `?state=` — `apps/web/src/app/(authenticated)/agents/_components/AgentsLibraryView.tsx`
-- `AgentFilters`: search `<input type=search>` debounce trailing 300ms (clear × immediato, bypassa debounce); status `role=tablist` 4 tab (all/attivo/in-setup/archiviato) roving tabindex; sort `<select>` (recent/alpha/used); resultCount live — `apps/web/src/components/features/agents/AgentFilters.tsx`
-- `AgentCreationSheet` (Sheet side=right, 480px desktop / bottom-sheet mobile): montato sempre, open solo se `creationSheetOpen===true`. Su `/agents` montato bare (`isOpen/onClose`) → `skipGameSelection/skipKBUpload=false`, nessun `initialGameId/initialDocumentIds`: i rami read-only sono **codice morto** qui — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › 4 sezioni collassabili (Gioco/Knowledge Base/Configura Agente/Costi & Slot): toggle expand/collapse (`expandedSections`, tutte true default; Chevron + aria-expanded) — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › sezione Gioco: `skipGameSelection===true` → badge blu read-only; altrimenti `<GameSelector>` (se selezionato && !in collezione → banner amber "verrà aggiunto"; se in collezione → banner verde). Su `/agents` sempre ramo GameSelector — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › sezione Knowledge Base: `skipKBUpload && initialDocumentIds.length>0` → riepilogo KB read-only verde; altrimenti drop-zone PDF (opacity-50 + pointer-events-none se `!selectedGameId` + hint). Su `/agents` sempre drop-zone — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › sezione Configura Agente: input Nome (maxLength 100, placeholder "Esperto di {gameTitle}") + TypologySelector + StrategySelector + ModelSelector; tutti disabled durante `isCreating` — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › sezione Costi & Slot: reso solo se `slotsData` presente. Barra: `available===0` rossa / `===1` amber / else verde; `available===0` banner rosso "Nessuno slot disponibile", `===1` "Ultimo slot disponibile!"; + `<CostPreview>` — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › footer: "Crea e Inizia Chat" disabled a meno che `canCreate = selectedGameId!=null && hasAvailableSlots && !isCreating` (durante `isCreating` spinner "Creazione..."); "Annulla" e X disabled durante `isCreating` (`handleClose` blocca se creating e resetta il form) — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-- `AgentCreationSheet` › file upload item: stato per-file uploading (barra %)/processing (spinner "Elaborazione...")/completed (check verde)/error (AlertCircle rosso); solo PDF; bottone Rimuovi (Trash2) — `apps/web/src/components/agent/config/AgentCreationSheet.tsx`
-
-##### `/agents/[id]`
-- FSM shell (`deriveAgentDetailUiState`): `loading` → LoadingShell (aria-busy); `error` → ErrorShell (`onRetry=refetch`); `not-found` → NotFoundShell (agentId null O data assente); `default` → hero+tabs. `realKind` bypassato a `default` quando `fixture!=null`; `effectiveKind = stateOverride ?? realKind` — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- `?state=` URL override: attivo solo se `NODE_ENV!=='production'` || `IS_VISUAL_TEST_BUILD`; valori `loading|error|not-found` sovrascrivono `realKind` — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- visual fixture short-circuit: caricata solo se `IS_VISUAL_TEST_BUILD && stateOverride==null`; `?fixture=standalone` → fixture `standalone`, altrimenti `default`; `agentData = fixture ?? agentQuery.data ?? null` — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- `AgentHero` CTA matrix (`deriveAgentVariant`): Play solo se `variant==='active' && ctaPlay`; Setup solo banner draft && `gameId`; Unarchive solo banner archived; Share SEMPRE reso; Back se `ctaBack`. CTA assenti → bottone NON reso (no placeholder disabled) — `apps/web/src/components/features/agent-detail/AgentHero.tsx`
-- `AgentTabs` — tab bloccati: `performance` e `history` `locked=true` se `variant==='draft'`. Tab locked = `<button disabled>` (opacity-55 + 🔒) escluso dalla keyboard nav (`orderedKeys` filtra `!locked`); onClick no-op — `apps/web/src/components/features/agent-detail/AgentTabs.tsx`
-- Body pannello performance/history (fallback lock): `isDraft` → `LockedTabPanel` (🔒); non raggiungibile in draft perché il tab è disabled — fallback difensivo — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- Sub-hook Knowledge (`useAgentKbDocs` + `KbDocList`): `kbEnabled = !!agentId && isSuccess && data!=null && data.gameId!=null && tab==='knowledge'`; se `gameId==null` → `{kind:'standalone'}` senza query; altrimenti loading/error/empty/success — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- Sub-hook History (`useAgentThreads` + `ChatHistoryTimeline`): `threadsEnabled = !!agentId && isSuccess && data!=null && tab==='history'` → loading/error/empty/success; in draft il tab è locked (timeline non montata) — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- Sub-hook Settings (`useAgentConfig` + `AgentSettingsForm`): `configEnabled = ... && tab==='settings'`; `isArchived` → read-only (`archived`); `!gameId` → read-only (`standalone`); else editable. `onSave`: no-op se pending; se `!gameId` → `toast.error`; altrimenti `updateConfig.mutate` (form attualmente display-only, edit follow-up #2727) — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
-- `AgentDangerZone`: HARD-GUARD, ritorna `null` per ogni `variant!=='active'` (`AgentDangerZone.tsx:51`); reso solo active + tab settings; `onArchive` → `/agents/{id}/archive` [orfana] — `apps/web/src/components/features/agent-detail/AgentDangerZone.tsx`
-- Body pannello performance (non-draft): `invocationCount>0` → "{n} invocazioni totali", altrimenti label empty — `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx`
 
 ##### `/editor`
 - `RequireRole` gate: loading → spinner "Verifica autorizzazioni..."; unauth → `replace('/login?from='+pathname)`; ruolo insufficiente → `replace('/')`; solo se autorizzato renderizza i children — `apps/web/src/components/auth/RequireRole.tsx`
@@ -2341,82 +2279,18 @@ _Route-group: `(authenticated)`_
 - Preview panel: `isValid` && contenuto → rich HTML sanitizzato / json `RuleSpecPreview`; altrimenti "Correggi gli errori per visualizzare l'anteprima" — `apps/web/src/app/(authenticated)/editor/editor-client.tsx`
 - `ConflictResolutionModal`: open solo se `showConflictModal`; `onResolve('local'|'remote'|'merge')` → aggiorna stato locale; se `choice!=='remote'` salva via `updateRuleSpecWithETag`; se `remote` aggiorna solo l'ETag — `apps/web/src/components/editor/`
 
-##### `/editor/agent-proposals`
-- `EditorAuthGuard`: `authLoading` → "Loading..."; `!user || !canUseEditor(role)` → pannello "Access Denied" (in-place, no redirect); else header + CTA + `ProposalsList` — `apps/web/src/app/(authenticated)/editor/agent-proposals/client.tsx`
-- `ProposalsList` (query stato): `isLoading` → skeleton (pulse h-12 + h-64); `error` → box rosso "Failed to load proposals"; `proposals.length===0` → empty "No proposals yet"; else `ProposalsFilters` + `ProposalsTable` — `apps/web/src/app/(authenticated)/editor/agent-proposals/_components/ProposalsList.tsx`
-- `ProposalsFilters` + logica filtro: 5 bottoni status (all/Draft/PendingReview label "Pending"/Approved/Rejected) + search, MA `matchesStatus` mappa SOLO `all`, `Approved↔isActive`, `Draft↔!isActive`: selezionare **Pending o Rejected non matcha nulla → tabella vuota**; search filtra name/description (case-insensitive) — `apps/web/src/app/(authenticated)/editor/agent-proposals/_components/ProposalsFilters.tsx`
-- `ProposalsTable`: post-filtro vuoto → "No definitions match your filters"; `StatusBadge = isActive ? 'Approved' : 'Draft'`; ogni riga name/description/strategy/created/updated + sola azione "View" → `/admin/agent-definitions/{id}` — `apps/web/src/app/(authenticated)/editor/agent-proposals/_components/ProposalsTable.tsx`
-
-##### `/editor/agent-proposals/create`
-- Contenuto statico: nessuna superficie condizionale; rende sempre "Feature Removed" (typology proposals sostituite da Agent Definitions gestite dagli admin) + bottone ritorno — `apps/web/src/app/(authenticated)/editor/agent-proposals/create/page.tsx`
-
-##### `/editor/agent-proposals/[id]/edit`
-- Contenuto statico: nessuna superficie condizionale; rende sempre "Feature Removed" + bottone ritorno (il fratello `/test` linka comunque qui con "Edit Proposal", ma è uno stub) — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/edit/page.tsx`
-
-##### `/editor/agent-proposals/[id]/test`
-- Stato loading (pre-guard): `authLoading || isLoading` → "Loading..." reso PRIMA di `EditorAuthGuard` — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx`
-- Stato not-found/error (pre-guard): `error || !typology` → "Proposal Not Found" reso PRIMA di `EditorAuthGuard` (messaggio = `error.message` se disponibile) — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx`
-- `EditorAuthGuard`: loading → "Loading..."; `!user || !canUseEditor(role)` → "Access Denied"; else contenuto sandbox — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx`
-- Area messaggi chat: `messages.length===0` → "No messages yet / Send a test question to start"; else bubble (user destra / assistant sinistra); `testMutation.isPending` → bubble spinner; `confidenceScore` mostrato solo se `!==undefined` — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx`
-- Input Send + sample questions: Send disabled se `!inputValue.trim() || testMutation.isPending`; input disabled durante pending; 4 bottoni sample-question disabled durante pending (onClick riempie l'input) — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx`
-- Bottone "Submit for Approval": disabled se `submitMutation.isPending`; onClick apre `confirm()` NATIVO → `submitForApproval` (Draft→PendingReview) → invalida query + `toast.success` + redirect; onError → `toast.error` — `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx`
-
 #### Componenti → file
 
 | Componente | File | Ruolo |
 |---|---|---|
-| `AgentsPage` (thin shell) | `apps/web/src/app/(authenticated)/agents/page.tsx` | Wrapper client: monta `AgentsLibraryView` + `AgentCreationSheet`; side-effect recents on mount |
-| `AgentsLibraryView` | `apps/web/src/app/(authenticated)/agents/_components/AgentsLibraryView.tsx` | Orchestratore: `useAgents({})` + pipeline filter/match/sort/stats + FSM 5 stati + `?state=` override + fixture visual-test + clearFilters |
-| `AgentsHero` | `apps/web/src/components/features/agents/AgentsHero.tsx` | Hero puro (eyebrow+title+subtitle+4 stat) con CTA "Crea Agente" |
-| `AgentFilters` | `apps/web/src/components/features/agents/AgentFilters.tsx` | Search debounced 300ms + status tablist + sort select + result count |
-| `AgentsResultsGrid` | `apps/web/src/components/features/agents/AgentsResultsGrid.tsx` | Grid CSS auto-fit di `MeepleCard(entity='agent',variant='grid')` in `<Link href=/agents/{id}>`; nessun prop `connections` |
-| `EmptyAgents` | `apps/web/src/components/features/agents/EmptyAgents.tsx` | Superfici loading/empty/filtered-empty/error con CTA differenziate (create/clear/retry) |
-| `AgentCreationSheet` | `apps/web/src/components/agent/config/AgentCreationSheet.tsx` | Wizard single-page 4 sezioni collassabili (Gioco→KB→Config→Costi) in Sheet; `useCreateAgentFlow` → redirect `/chat/{threadId}` |
-| `AgentPage` (thin shell) | `apps/web/src/app/(authenticated)/agents/[id]/page.tsx` | Normalizza `agentId` string\|null da `useParams` e delega ad `AgentDetailView` |
-| `AgentDetailView` | `apps/web/src/app/(authenticated)/agents/[id]/_components/AgentDetailView.tsx` | Orchestratore: FSM 5 stati, variant matrix, 4 sub-hook tab-gated, mapper discriminated union, wiring hero/tabs/panels/danger-zone |
-| `AgentHero` (detail) | `apps/web/src/components/features/agent-detail/AgentHero.tsx` | Hero con badge variant + banner draft/archived + CTA back/play/setup/unarchive/share |
-| `AgentTabs` | `apps/web/src/components/features/agent-detail/AgentTabs.tsx` | Tablist 5 tab (identity/knowledge/performance/history/settings); tab locked = disabled + esclusi da keyboard nav |
-| `AgentDangerZone` | `apps/web/src/components/features/agent-detail/AgentDangerZone.tsx` | Sezione archive; ritorna `null` se `variant!=='active'` |
-| `AgentDetailError` | `apps/web/src/app/(authenticated)/agents/[id]/error.tsx` | Segment error boundary: card "Errore dettaglio agente" + Riprova (reset) + link `/agents` |
 | `EditorPage` (guard shell) | `apps/web/src/app/(authenticated)/editor/page.tsx` | `RequireRole(['Admin','Editor'])` + Suspense + dynamic import `EditorClient` (#2245) |
 | `EditorClient` | `apps/web/src/app/(authenticated)/editor/editor-client.tsx` | Editor RuleSpec: rich/json, autosave debounce 2s, undo/redo, lock ottimistico ETag, conflitti, validazione, preview |
 | `RequireRole` | `apps/web/src/components/auth/RequireRole.tsx` | Gate ruolo client-side (`getCurrentUser`) con redirect `/login?from` + `/` e bypass superadmin |
 | `RuleSpecLockStore` | `apps/web/src/stores/RuleSpecLockStore.ts` | Zustand store lock/conflitto/ETag (#2055) |
-| `EditorProposalsPage` | `apps/web/src/app/(authenticated)/editor/agent-proposals/page.tsx` | Server component: metadata + delega a `ProposalsClient` |
-| `ProposalsClient` | `apps/web/src/app/(authenticated)/editor/agent-proposals/client.tsx` | `EditorAuthGuard` (`useAuth`) + header + CTA Create + `ProposalsList` |
-| `ProposalsList` | `apps/web/src/app/(authenticated)/editor/agent-proposals/_components/ProposalsList.tsx` | Query `getMyProposals` + stati loading/error/empty + filtro client-side |
-| `ProposalsTable` | `apps/web/src/app/(authenticated)/editor/agent-proposals/_components/ProposalsTable.tsx` | Righe `AgentDefinitionDto` con `StatusBadge` + azione View → `/admin/agent-definitions/{id}` |
-| `ProposalsFilters` / `StatusBadge` | `apps/web/src/app/(authenticated)/editor/agent-proposals/_components/` | Filtri status/search + badge stato (Approved/Draft) |
-| `CreateProposalPage` | `apps/web/src/app/(authenticated)/editor/agent-proposals/create/page.tsx` | Stub statico "Feature Removed" + "Back to Proposals" |
-| `EditProposalPage` | `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/edit/page.tsx` | Stub statico "Feature Removed" + "Back to Proposals" |
-| `TestSandboxPage` / `EditorAuthGuard` (inline) | `apps/web/src/app/(authenticated)/editor/agent-proposals/[id]/test/page.tsx` | Sandbox chat per testare tipologia Draft (test + submit for approval); guard inline `canUseEditor` |
-| `agentTypologiesApi` | `apps/web/src/lib/api/agent-typologies.api.ts` | Client API: `getById` / `test` / `submitForApproval` / `getMyProposals` |
 
 #### Navigazione interna al cluster
 
-```mermaid
-flowchart LR
-  AG["/agents"]
-  AGID["/agents/[id]"]
-  ED["/editor"]
-  AP["/editor/agent-proposals"]
-  APC[".../create"]
-  APE[".../[id]/edit"]
-  APT[".../[id]/test"]
-  ORF(["/agents/[id]/archive|unarchive<br/>ROUTE ORFANA → 404"])
-
-  AG -->|"card grid (default)"| AGID
-  AGID -->|"back"| AG
-  AGID -.->|"Archive (active) / Unarchive (archived)"| ORF
-
-  AP -->|"Create Proposal"| APC
-  APC -->|"back"| AP
-  APE -->|"back"| AP
-  APT -->|"back / submit success"| AP
-  APT -->|"Edit Proposal (→ stub)"| APE
-
-  ED -. "nessun edge interno al cluster<br/>(→ /versions, /, modal)" .- ED
-```
+Nessun edge interno al cluster: `/editor` porta a `/versions?gameId=` e a `/`, oppure apre `ConflictResolutionModal`.
 
 ### Toolkit di gioco (sessioni tool, storico, template, stats)
 _Route-group: `(authenticated)` · 8 pagine_
@@ -4785,14 +4659,14 @@ flowchart LR
 
 > Vista inversa: da componente/superficie ai file e alle route che lo usano. Ordinato per numero di route d'uso.
 
-_Sono elencati i **74 componenti condivisi** (usati in ≥2 route). I componenti a uso singolo compaiono nella tabella "Componenti→file" della rispettiva pagina in §8 e sono ricercabili nell'Artifact. Indice completo: 891 voci._
+_Sono elencati i componenti condivisi (usati in ≥2 route) alla generazione del 2026-07-15. I componenti a uso singolo compaiono nella tabella "Componenti→file" della rispettiva pagina in §8 e sono ricercabili nell'Artifact._
 
 | Componente | File | # route | Route d'uso |
 |---|---|---:|---|
 | Btn | `apps/web/src/components/ui/btn` | 8 | `/reset-password`, `/setup-account`, `/verification-pending`, `/welcome`, `/invitation-expired`, `/contact`, `/how-it-works`, `/how-it-works/game-comprehension` |
 | adminClient (getAllPdfs, getPdfStatusDistribution, getPdfStorageHealth, reindexPdf, bulkDeletePdfs, purgeStaleDocuments, cleanupOrphans) | `apps/web/src/lib/api/clients/adminClient.ts` | 8 | `/admin/knowledge-base/documents`, `/admin/knowledge-base/embedding`, `/admin/knowledge-base/games`, `/admin/knowledge-base/settings`, `/admin/knowledge-base/snapshots`, `/admin/knowledge-base/vectors`, `/admin/knowledge-base/mechanic-extractor`, `/admin/knowledge-base/mechanic-extractor/metrics` |
-| api.liveSessions.getByCode / api.sessionTracking.joinByCode+getByCode | `apps/web/src/lib/api` | 6 | `/sessions/join`, `/sessions/[id]/join`, `/sessions/[id]/notes`, `/chat/agents/create`, `/admin/config/tiers`, `/admin/notifications/compose` |
 | AdminHubTabBar | `apps/web/src/components/admin/layout/AdminHubTabBar.tsx` | 6 | `/admin/analytics`, `/admin/ai`, `/admin/monitor`, `/admin/monitor/operations`, `/admin/config`, `/admin/content` |
+| api.liveSessions.getByCode / api.sessionTracking.joinByCode+getByCode | `apps/web/src/lib/api` | 5 | `/sessions/join`, `/sessions/[id]/join`, `/sessions/[id]/notes`, `/admin/config/tiers`, `/admin/notifications/compose` |
 | AuthCard | `apps/web/src/components/ui/auth-card/auth-card.tsx` | 5 | `/login`, `/register`, `/reset-password`, `/verify-email`, `/verification-pending` |
 | HubPageContainer | `apps/web/src/components/layout/PageContainer.tsx` | 5 | `/versions`, `/notifications/preferences`, `/games/[id]/faqs`, `/game-nights/new`, `/n8n` |
 | AdminTabPersistence | `apps/web/src/components/admin/layout/AdminTabPersistence.tsx` | 5 | `/admin/analytics`, `/admin/ai`, `/admin/monitor`, `/admin/config`, `/admin/content` |
@@ -4805,11 +4679,11 @@ _Sono elencati i **74 componenti condivisi** (usati in ≥2 route). I componenti
 | StructuredData + learningResourceSchema | `apps/web/src/components/legal/StructuredData` | 3 | `/how-it-works/game-comprehension`, `/terms`, `/privacy` |
 | LegalLocaleProvider / LegalLocaleToggle | `apps/web/src/components/legal/LegalLocaleToggle.tsx` | 3 | `/terms`, `/privacy`, `/cookies` |
 | useGameNightInvitation / useRespondToInvitation / useAuthUser | `apps/web/src/hooks/*` | 3 | `/invites/[token]`, `/join/event/[code]`, `/shared-games` |
-| MeepleCard | `apps/web/src/components/ui/data-display/meeple-card` | 3 | `/library/shared/[token]`, `/dev/meeple-card`, `/chat/agents/create` |
 | GamebookPlayShell | `apps/web/src/components/features/gamebook` | 3 | `/library/[gameId]/play/[campaignId]`, `/library/[gameId]/play/[campaignId]/encounter`, `/library/[gameId]/play/[campaignId]/translate` |
 | CampaignCloseSelector / SerataSpineStrip / SerataResumeButton / ResumeBooksList | `apps/web/src/components/features/gamebook/` | 3 | `/library/[gameId]/play/[campaignId]`, `/gamebook`, `/gamebook/upload` |
 | GameNightContextBar | `apps/web/src/components/game-night/GameNightContextBar.tsx` | 3 | `/game-nights/[id]`, `/game-nights/[id]/live`, `/game-nights/[id]/summary` |
 | InviteUserDialog | `apps/web/src/components/admin/invitations/InviteUserDialog.tsx` | 3 | `/admin/overview`, `/admin/users`, `/admin/users/invitations` |
+| MeepleCard | `apps/web/src/components/ui/data-display/meeple-card` | 2 | `/library/shared/[token]`, `/dev/meeple-card` |
 | Divider | `apps/web/src/components/ui/divider` | 2 | `/login`, `/how-it-works` |
 | assertSafeRelativeOrFallback | `apps/web/src/lib/url-safety` | 2 | `/login`, `/welcome` |
 | InputField | `apps/web/src/components/ui/input-field` | 2 | `/reset-password`, `/setup-account` |
@@ -4905,6 +4779,7 @@ Route i cui mockup descrivono una pagina funzionante, mentre l'implementazione �
 | `/admin/secrets` come route standalone | `SecretsPanel` embedded in `/admin/monitor/services` | `sp5-admin-secrets.html` |
 | RAG index backup/restore come route dedicata | nessuna route; solo "seeding" coperto | `sp5-admin-rag-backup.html` |
 | Slack integration | zero occorrenze "Slack" nel site-map; ~½ mockup senza route | `sp5-admin-integrations.html` |
+| `/editor/agent-proposals`, `/create`, `/[id]/edit`, `/[id]/test` | ritirate in #4138: nessuna route | `sp4-editor-proposals-{index,new,edit,test}.html` (`forward-refactor-obsolete`) |
 
 ### 11.3 Path divergenti mockup ↔ implementazione
 

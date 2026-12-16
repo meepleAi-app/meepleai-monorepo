@@ -147,4 +147,4 @@ The bridge intentionally does not alias:
 
 - Spec: [`docs/for-developers/specs/2026-05-12-token-canonicalization.md`](../specs/2026-05-12-token-canonicalization.md)
 - Parent spec: [`docs/for-developers/specs/2026-05-11-design-system-deversioning.md`](../specs/2026-05-11-design-system-deversioning.md)
-- Mockup audit (Stage 1): [`docs/for-developers/audits/2026-05-11-mockup-conformity.md`](../audits/2026-05-11-mockup-conformity.md)
+- Mockup audit (Stage 1): `docs/for-developers/audits/2026-05-11-mockup-conformity.md`. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/audits/2026-05-11-mockup-conformity.md`

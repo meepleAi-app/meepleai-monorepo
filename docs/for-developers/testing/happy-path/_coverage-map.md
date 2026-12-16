@@ -81,17 +81,17 @@
 | `(chat)/chat` | Flow |
 | `(chat)/chat/[threadId]` | Flow |
 | `(chat)/chat/new` | Flow |
-| `(chat)/chat/agents/create` | Flow |
+| `(chat)/chat/agents/create` | — (tolta con #4138) |
 | `(authenticated)/library/[gameId]/agent` | Flow |
-| `(authenticated)/agents` | Smoke |
-| `(authenticated)/agents/[id]` | Smoke |
+| `(authenticated)/agents` | — (tolta con #4138) |
+| `(authenticated)/agents/[id]` | — (tolta con #4138) |
 | `(authenticated)/editor` | Smoke |
-| `(authenticated)/editor/agent-proposals` | Smoke |
-| `(authenticated)/editor/agent-proposals/create` | Flow |
-| `(authenticated)/editor/agent-proposals/[id]/edit` | Flow |
-| `(authenticated)/editor/agent-proposals/[id]/test` | Flow |
+| `(authenticated)/editor/agent-proposals` | — (tolta con #4138) |
+| `(authenticated)/editor/agent-proposals/create` | — (tolta con #4138) |
+| `(authenticated)/editor/agent-proposals/[id]/edit` | — (tolta con #4138) |
+| `(authenticated)/editor/agent-proposals/[id]/test` | — (tolta con #4138) |
 | `(authenticated)/pipeline-builder` | Smoke |
-| `(authenticated)/hub/agents` | Smoke |
+| `(authenticated)/hub/agents` | — (tolta con #4138) |
 
 ## U5 — Game Night (6)
 

@@ -140,5 +140,5 @@ The full byCluster JSON has 308 buckets; the long tail (215 buckets with ≤2 vi
 
 - Parent spec: [`2026-05-12-token-canonicalization.md`](../specs/2026-05-12-token-canonicalization.md)
 - De-versioning spec: [`2026-05-11-design-system-deversioning.md`](../specs/2026-05-11-design-system-deversioning.md)
-- Mockup conformity audit (Stage 1): [`2026-05-11-mockup-conformity.md`](./2026-05-11-mockup-conformity.md)
+- Mockup conformity audit (Stage 1): `2026-05-11-mockup-conformity.md`. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/audits/2026-05-11-mockup-conformity.md`
 - Bridge map: [`../frontend/token-bridge-map.md`](../frontend/token-bridge-map.md)

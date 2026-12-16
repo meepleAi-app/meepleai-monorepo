@@ -17,7 +17,7 @@
 
 - **Bundle**: `scripts/build-claude-design-bundle.sh sp8` → `claude-design-bundle/sp8-mobile/`.
 - **Sessione**: caricare i file del bundle su claude.ai/design, canvas **375px**, incollare il system-prompt SP8 (primo messaggio), poi i 5 prompt-turno del runbook.
-- **Handoff / prova visiva**: [`claude-design-handoff/2026-07-15-sp8-mobile/`](../../../claude-design-handoff/2026-07-15-sp8-mobile/) — 13 screenshot dei turni library-mobile (default → overflow → filtri → bulk → tablet) + README con mapping screenshot→gap.
+- **Handoff / prova visiva**: [`admin-mockups/claude-design-handoff/2026-07-15-sp8-mobile/`](../../../admin-mockups/claude-design-handoff/2026-07-15-sp8-mobile/) — 13 screenshot dei turni library-mobile (default → overflow → filtri → bulk → tablet) + README con mapping screenshot→gap.
 - **Finding infra (fixato in questa PR)**: i mockup referenziano gli asset come sibling (`href="tokens.css"`) ma lo script li poneva un livello sopra (`mockups/` vs root). Lo script ora **mirrora** `tokens/components/data` dentro `mockups/` così i path relativi risolvono senza intervento manuale.
 - **Peso bundle ~720KB** (companion `.html` 146KB): ~3× il target ~250KB. Se satura il context → split in 2 sessioni (A library + B companion).
 

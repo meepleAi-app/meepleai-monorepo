@@ -245,9 +245,10 @@ public sealed class UserGamebookViewRepositoryIntegrationTests : IAsyncLifetime
 
     /// <summary>
     /// #5288: the card's status is also what opens <c>/library/{gameId}/play</c>, which skips the KB gate (#2917). A game
-    /// whose only PDFs are <c>Ready</c> without a searchable index — the demo seed, an old share-request copy, an empty
-    /// index: nothing will index them — counts none, so the card falls back to "ready" and stays playable, as before
-    /// #5288. Counted as indexing, it would wait for an index that never comes (review of #5288).
+    /// whose only PDFs are <c>Ready</c> without a searchable index — the demo seed, a
+    /// share-request copy made before #5279, an empty index: nothing will index them — counts none, so the card falls
+    /// back to "ready" and stays playable, as before #5288. Counted as indexing, it would wait for an index that never
+    /// comes (review of #5288).
     /// </summary>
     [Theory]
     [InlineData(false)]

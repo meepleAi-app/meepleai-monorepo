@@ -856,9 +856,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         }
 
         // La chat ha sempre uno stile: senza una scelta dell'utente, sintetico.
+        // #5408: e porta sempre i riferimenti al manuale a parte (#5367, D3): il testo non scrive segni di pagina,
+        // qualunque sia lo stile del profilo, che resta a decidere la domanda singola e la ricerca fra giochi.
         var prompt = AnswerPromptBuilder.Build(
             profile, language, context, queryText, responseStyle ?? "concise", continuationContext, hasVerifiedRules,
-            intent: intent);
+            intent: intent, referencesAttached: true);
 
         // Enrich with chat history if available
         var userPrompt = !string.IsNullOrWhiteSpace(chatHistoryContext)

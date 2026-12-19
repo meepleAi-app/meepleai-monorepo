@@ -360,15 +360,35 @@ public sealed class AgentProfileFieldEffectTests
     [Theory]
     [InlineData(CitationStyle.PageReferencesInText)]
     [InlineData(CitationStyle.StructuredEvents)]
-    public async Task CitationStyle_DecidesTheCitationInstruction(CitationStyle style)
+    public async Task CitationStyle_DecidesTheCitationInstruction_OfTheSingleQuestion(CitationStyle style)
     {
+        // #5408: the single question has no references beside the answer, so the profile's style decides there.
         await PublishAsync(c => Modified(c, citationStyle: style));
 
-        await AskAsync(Question);
+        await AskSingleAsync(Question);
 
         _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.CitationInstruction(style));
         _hostFixture.Llm.LastSystemPrompt.Should().NotContain(AnswerPromptBuilder.CitationInstruction(
             style == CitationStyle.PageReferencesInText ? CitationStyle.StructuredEvents : CitationStyle.PageReferencesInText));
+    }
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public async Task Chat_NeverAsksForPageMarkers_WhateverTheCitationStyle(CitationStyle style)
+    {
+        // #5408: the game chat shows the manual references under every answer (#5367, D3), and the Italian answers
+        // carried «[Page N]» in English on top of them, copied from the example the prompt gave.
+        await PublishAsync(c => Modified(c, citationStyle: style));
+
+        await AskAsync(Question);
+
+        _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        _hostFixture.Llm.LastSystemPrompt.Should()
+            .NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.PageReferencesInText))
+            .And.NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.StructuredEvents));
+        // The passages keep their marker: what changes is what the answer is asked to write.
+        CountOf(_hostFixture.Llm.LastUserPrompt, "[Page ").Should().BeGreaterThan(0);
     }
 
     // ─── La domanda singola (/knowledge-base/ask) ───────────────────────────────

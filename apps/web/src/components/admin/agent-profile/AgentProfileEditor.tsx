@@ -33,6 +33,13 @@ const CITATION_STYLES: Record<string, string> = {
   StructuredEvents: 'Structured citation events',
 };
 
+/**
+ * #5408: la chat del gioco mostra i riferimenti al manuale sotto ogni risposta (#5367, D3) e non chiede segni di
+ * pagina nel testo, qualunque sia lo stile: lo stile vale per la domanda singola e per la ricerca fra i giochi.
+ */
+const CITATION_STYLE_HINT =
+  'Not used by the game chat, which shows the manual references under the answer and writes no page markers in the text. It applies to the single question and to the search across games.';
+
 const READ_ONLY_RETRIEVAL =
   'Read-only until the answer evaluation is in place: the effect of these settings shows only when many questions are measured, and nothing measures it yet. They unlock together with the evaluation.';
 
@@ -272,6 +279,7 @@ export function AgentProfileEditor() {
           options={Object.entries(CITATION_STYLES).map(([value, label]) => ({ value, label }))}
           display={v => CITATION_STYLES[v] ?? v}
           onChange={v => set('citationStyle', v)}
+          hint={CITATION_STYLE_HINT}
         />
       </Section>
 
@@ -506,6 +514,7 @@ function SelectField({
   options,
   display,
   onChange,
+  hint,
 }: {
   label: string;
   value: string;
@@ -513,18 +522,30 @@ function SelectField({
   options: { value: string; label: string }[];
   display: (value: string) => string;
   onChange: (value: string) => void;
+  hint?: string;
 }) {
   const id = useId();
+  const hintId = `${id}-hint`;
   return (
     <div className="space-y-1">
       <Label htmlFor={id}>{label}</Label>
-      <NativeSelect id={id} value={value} onChange={onChange}>
+      <NativeSelect
+        id={id}
+        value={value}
+        onChange={onChange}
+        describedBy={hint ? hintId : undefined}
+      >
         {options.map(o => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
       </NativeSelect>
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       <PublishedValue value={display(published)} current={display(value)} />
     </div>
   );
@@ -535,17 +556,20 @@ function NativeSelect({
   value,
   onChange,
   children,
+  describedBy,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
+  describedBy?: string;
 }) {
   return (
     <select
       id={id}
       value={value}
       onChange={e => onChange(e.target.value)}
+      aria-describedby={describedBy}
       className="block h-9 w-full max-w-md rounded-md border border-input bg-background px-2 text-sm text-foreground"
     >
       {children}

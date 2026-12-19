@@ -278,6 +278,26 @@ public partial class StreamQaQueryHandlerTests
     }
 
     [Fact]
+    public async Task Handle_References_KeepTheAskersOwnPdfThatIsNotPublic()
+    {
+        // #5398: the visibility rule went into the query, and the pipeline passes who reads. The asker's own upload is
+        // theirs to open: references asked for nobody would leave it out, and the other test sees only an argument.
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        SetupHappyPathMocks(query.GameId, query.Query);
+        ThePdfsAre(id => new PdfDocumentBuilder().WithId(id).WithUploadedBy(TestUserId).Build());
+        _answerRecorder.NextAnswerId = AnswerId;
+
+        var events = await CollectEventsAsync(query);
+
+        var cited = Guid.Parse(FirstCitation(events).source["PDF:".Length..]);
+        _answerRecorder.Answers.Should().ContainSingle().Which.References.Should().Equal(
+            [new AnswerReference(cited, 1)], "a PDF the asker uploaded is theirs to open, public or not");
+        CompleteOf(events).References.Should().Equal(new StreamingAnswerReference(cited, 1));
+    }
+
+    [Fact]
     public async Task Handle_References_LeaveOutAnIdThatIsNotAPdf()
     {
         var gameId = Guid.NewGuid();

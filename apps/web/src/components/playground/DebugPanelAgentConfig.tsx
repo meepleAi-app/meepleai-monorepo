@@ -14,6 +14,8 @@ import type {
 } from '@/lib/agent/playground-sse-parser';
 import { cn } from '@/lib/utils';
 
+import { PreRedactionNote } from './PreRedactionNote';
+
 /** #5423: where the system prompt's base came from. */
 const PROMPT_SOURCE_LABELS: Record<NonNullable<PromptTemplateInfo['source']>, string> = {
   agent: "Agent's template",
@@ -324,6 +326,7 @@ export function DebugPanelAgentConfig({
                   {systemPromptExpanded ? 'Show less' : 'Show more'}
                 </button>
               )}
+              <PreRedactionNote />
             </div>
           </CardContent>
         </Card>

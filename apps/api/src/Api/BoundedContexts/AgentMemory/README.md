@@ -16,9 +16,9 @@ Limiti delle house rule, per gioco e proprietario (`HouseRuleLimits`, #5386):
 Limiti delle note e del glossario, per gioco e proprietario (`GameMemoryLimits`, #5421). Stanno nella stessa riga delle house rule, e l'assistente della partita live la legge e la deserializza intera a ogni turno e a ogni chiamata dei suoi strumenti:
 - al massimo 20 note, di 5000 caratteri ciascuna;
 - al massimo 100 voci di glossario, tutte le lingue insieme. Un termine arriva a 200 caratteri, una definizione a 2000 (misurati dopo il trim, come si salvano), la lingua a 16;
-- il dominio li applica a ogni aggiunta, con l'errore 400 `game_memory_limit`. I validatori danno il 422 per una nota o una voce troppo lunga;
+- il dominio li applica a ogni aggiunta, con l'errore 400 `game_memory_limit`. I validatori danno il 422 per una nota o una voce troppo lunga, misurata come la misura il dominio;
 - una riga salvata oltre i limiti si carica com'è, e rifiuta solo le aggiunte nuove. Non ci sono rotte per modificare o togliere note e voci (#5418);
-- un termine già presente nella stessa lingua resta un doppione (409) anche a glossario pieno.
+- un termine già presente nella stessa lingua resta un doppione (409) anche a glossario pieno. Il confronto è sul termine com'è salvato, dopo il trim, e senza distinguere maiuscole e minuscole.
 
 ## Funzionalita Principali
 

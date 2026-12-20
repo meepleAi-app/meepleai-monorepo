@@ -137,6 +137,18 @@ public sealed class GameMemoryNotesAndGlossaryLimitsTests
     }
 
     [Fact]
+    public void ATermWithSpacesAround_IsADuplicateOfTheTermStored()
+    {
+        // The term is stored trimmed: compared untrimmed, « Meeple » was a second, identical «Meeple».
+        var memory = NewMemory();
+        memory.AddGlossaryEntry("Meeple", "Pedina", "it", GlossaryEntrySource.UserDefined);
+
+        memory.Invoking(m => m.AddGlossaryEntry(" Meeple  ", "Pedina", "it", GlossaryEntrySource.UserDefined))
+            .Should().Throw<InvalidOperationException>().WithMessage("*already exists*");
+        memory.GlossaryEntries.Should().ContainSingle();
+    }
+
+    [Fact]
     public void AMemoryStoredAboveTheCaps_StillLoads_AndRefusesANewNoteAndANewEntry()
     {
         // Stored before the caps: thirty notes longer than a note may be, and a glossary of 150 entries with long fields.

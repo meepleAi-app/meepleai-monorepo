@@ -132,19 +132,20 @@ internal sealed class GameMemory : AggregateRoot<Guid>
     /// </summary>
     /// <remarks>
     /// #5421: within <see cref="GameMemoryLimits"/>, every language together. A duplicate is still a duplicate when the
-    /// glossary is full: the handler answers it with a 409, which says the term is there already.
+    /// glossary is full: the handler answers it with a 409, which says the term is there already. The entry is compared as
+    /// it is stored, trimmed: untrimmed, « Meeple » was a second «Meeple».
     /// </remarks>
     public void AddGlossaryEntry(string term, string definition, string language, GlossaryEntrySource source)
     {
+        var entry = GlossaryEntry.Create(term, definition, language, source);
         if (_glossaryEntries.Any(e =>
-            string.Equals(e.Term, term, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(e.Language, language, StringComparison.OrdinalIgnoreCase)))
+            string.Equals(e.Term, entry.Term, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(e.Language, entry.Language, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException(
-                $"Glossary term '{term}' already exists for language '{language}'.");
+                $"Glossary term '{entry.Term}' already exists for language '{entry.Language}'.");
         }
 
-        var entry = GlossaryEntry.Create(term, definition, language, source);
         if (_glossaryEntries.Count >= GameMemoryLimits.MaxGlossaryEntries)
         {
             throw new GameMemoryLimitExceededException(

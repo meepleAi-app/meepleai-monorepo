@@ -29,9 +29,6 @@ internal static class GameMemoryLimits
     /// <summary>The longest glossary definition, as stored (trimmed).</summary>
     public const int MaxDefinitionLength = 2000;
 
-    /// <summary>
-    /// The longest language code. A term already in the glossary is a new entry under another language, so an unbounded
-    /// code would also multiply the entries of one term.
-    /// </summary>
+    /// <summary>The longest language code: like the term and the definition, it is stored in every entry.</summary>
     public const int MaxLanguageLength = 16;
 }

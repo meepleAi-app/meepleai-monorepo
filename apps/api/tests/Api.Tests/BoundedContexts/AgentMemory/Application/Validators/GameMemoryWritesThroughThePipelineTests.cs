@@ -59,6 +59,20 @@ public sealed class GameMemoryWritesThroughThePipelineTests
     }
 
     [Fact]
+    public async Task ATermAndADefinitionAtTheLimits_WithSpacesAround_ReachTheHandler()
+    {
+        // The domain measures them after the trim, as it stores them: a trailing newline from a paste is not refused.
+        var (probe, provider) = Pipeline<AddGlossaryEntryCommand>();
+
+        await provider.SendAsync(Entry(
+            "  " + new string('t', GameMemoryLimits.MaxTermLength) + " ",
+            new string('d', GameMemoryLimits.MaxDefinitionLength) + "\n",
+            "it"));
+
+        probe.Received.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task ANoteLongerThanANoteMayBe_IsRefused_BeforeTheHandler_AndOneAtTheLimitReachesIt()
     {
         var (probe, provider) = Pipeline<AddMemoryNoteCommand>();

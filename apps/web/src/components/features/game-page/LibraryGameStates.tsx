@@ -43,6 +43,13 @@ function BackLink({ back }: { readonly back: LibraryGameBack }): JSX.Element {
   );
 }
 
+/**
+ * Il contenitore di uno stato. #5406: sulle rotte della chat la shell riempie la finestra, e `main` è una colonna flex;
+ * lì un figlio con `mx-auto` non si allarga più da solo, si stringe al contenuto e va al centro (circa 400 px a 1280).
+ * `w-full` lo tiene largo quanto sulla pagina del gioco, dove `main` non è flex e non cambia niente.
+ */
+const STATE_CLASS = 'mx-auto w-full max-w-6xl px-4 py-8';
+
 function StateTitle({ children }: { readonly children: ReactNode }): JSX.Element {
   return <h1 className="mb-1 text-base font-bold leading-tight">{children}</h1>;
 }
@@ -53,7 +60,7 @@ export function LibraryGameNotFound({
   readonly back?: LibraryGameBack;
 } = {}): JSX.Element {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8" data-testid="not-found-state">
+    <div className={STATE_CLASS} data-testid="not-found-state">
       <Alert>
         <StateTitle>Gioco non trovato</StateTitle>
         <AlertDescription>Questo gioco non esiste, o non è nella tua libreria.</AlertDescription>
@@ -77,7 +84,7 @@ function ErrorState({
   readonly back: LibraryGameBack;
 }): JSX.Element {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8" data-testid="error-state">
+    <div className={STATE_CLASS} data-testid="error-state">
       <Alert variant="destructive">
         <StateTitle>{title}</StateTitle>
         <AlertDescription>{description}</AlertDescription>

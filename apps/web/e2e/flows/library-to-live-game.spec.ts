@@ -28,7 +28,12 @@
  * - il controllo finale sta nello smontaggio del fixture, che un test saltato non crea: un `afterEach` girerebbe anche
  *   sui progetti saltati e leggerebbe un finto che non c'è;
  * - lo stream della partita (`useSessionStream`) si riapre da sé un secondo dopo ogni chiusura, `retry:` o no: il finto
- *   lo tiene aperto, senza eventi.
+ *   lo tiene aperto, senza eventi;
+ * - un build con `NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED=1` (quello del gate a11y e delle baseline dei mockup) mostra i
+ *   fixture visivi al posto dei dati del finto: `/games/[id]` non porta più alla libreria, e la pagina live è la partita
+ *   finta, con gli stessi giocatori (Marco, Luca, Giulia). Lo spec vuole un build senza quel flag (#5405): le
+ *   asserzioni che il flag fa cadere lo dicono nel messaggio (`WITHOUT_VISUAL_FIXTURES`), e l'avvio controlla il nome
+ *   provvisorio della partita, `Sessione <id>`, che il fixture non ha.
  *
  * Su una PR verso `main-dev` Playwright non gira: lo spec si fa girare in locale
  * (`pnpm exec playwright test e2e/flows/library-to-live-game.spec.ts --project=mobile-chrome`). Il percorso contro
@@ -52,6 +57,12 @@ const COMPANION = { userId: '4a3c2b1d-0e9f-4a8b-9c6d-5e4f3a2b1c0d', displayName:
 const RECENT_GUEST = { userId: null, displayName: 'Nonna Pina' } as const;
 const GUEST_NAME = 'Luca';
 const NOW = '2026-12-13T12:00:00Z';
+/**
+ * The message of the assertions that a build with `NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED=1` makes fail (#5405): with
+ * the flag the pages show their visual fixtures, not the fake backend.
+ */
+const WITHOUT_VISUAL_FIXTURES =
+  'this spec needs a build without NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED: with the flag the pages show their visual fixtures, not the fake backend (#5405)';
 /** Quiet this long, the page has stopped asking (Playwright's `networkidle` waits 500 ms). */
 const QUIET_MS = 1_000;
 const SETTLE_MAX_MS = 15_000;
@@ -721,6 +732,12 @@ async function playFromTheSheet(
   await expect(page).toHaveURL(new RegExp(`/sessions/${SESSION_ID}/live$`));
   expect(backend.bodiesOf('POST', '/api/v1/live-sessions')).toEqual([start]);
   await expect(page.getByRole('heading', { level: 1, name: start.gameName })).toBeVisible();
+  // The live page of this game, not the visual fixture: the fixture seats the same players, but its session is not
+  // named after the id of the one the fake created (`Sessione <id>`, SessionLiveView).
+  await expect(
+    page.locator('[data-slot="session-live-top-bar"]'),
+    WITHOUT_VISUAL_FIXTURES
+  ).toHaveAttribute('aria-label', new RegExp(SESSION_ID.slice(0, 8)));
 }
 
 test.describe('from the library to a started game, on the phone (#5315)', () => {
@@ -808,7 +825,7 @@ test.describe('the old addresses lead to the same start (#5315, «Link vecchi»)
     const paths = recordPaths(page);
     await page.goto(`/games/${GAME_ID}`);
 
-    await expect(page).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
+    await expect(page, WITHOUT_VISUAL_FIXTURES).toHaveURL(new RegExp(`/library/${GAME_ID}$`));
     await expect(page.getByRole('button', { name: 'Gioca adesso' })).toBeVisible();
     expect(paths).toEqual([`/games/${GAME_ID}`, `/library/${GAME_ID}`]);
   });
@@ -827,7 +844,10 @@ test.describe('the old addresses lead to the same start (#5315, «Link vecchi»)
     // if either decided wrong, the two pages would send the user to each other, and the page would never stop asking.
     expect(await backend.settled(), 'the page stops asking the fake backend').toBe(true);
     expect(paths).toEqual([`/library/${GAME_ID}`, `/games/${GAME_ID}`]);
-    await expect(page.getByRole('heading', { level: 1, name: 'Catan' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Catan' }),
+      WITHOUT_VISUAL_FIXTURES
+    ).toBeVisible();
   });
 });
 

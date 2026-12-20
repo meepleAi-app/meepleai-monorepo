@@ -4,6 +4,7 @@
  */
 
 import { render, screen, within } from '@testing-library/react';
+
 import { describe, expect, it } from 'vitest';
 
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
@@ -67,6 +68,25 @@ describe('PdfList', () => {
     expect(screen.getByText('Catan-Regolamento.pdf')).toBeInTheDocument();
     expect(screen.getByText('Catan-Espansione-Marinai.pdf')).toBeInTheDocument();
     expect(screen.getByText('Catan-Errata.pdf')).toBeInTheDocument();
+  });
+
+  it('says «1 pagina» for a single page (#5407)', () => {
+    render(<PdfList documents={[{ ...mockDocs[0], pageCount: 1 }]} />);
+
+    expect(screen.getByText('1 pagina')).toBeInTheDocument();
+  });
+
+  it('shows no stray «0» when the page count is zero (#5407)', () => {
+    render(<PdfList documents={[{ ...mockDocs[0], pageCount: 0 }]} />);
+
+    // `{0 && …}` renders a bare text node «0»: walk the text nodes, not the elements.
+    const row = screen.getByTestId(`pdf-item-${mockDocs[0].id}`);
+    const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const texts: string[] = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode())
+      texts.push(node.textContent?.trim() ?? '');
+    expect(texts).not.toContain('0');
+    expect(screen.queryByText(/pagin/)).toBeNull();
   });
 
   it('displays page count when available', () => {

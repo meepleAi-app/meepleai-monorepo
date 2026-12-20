@@ -17,6 +17,7 @@ import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { PdfDocumentDtoSchema, type PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
+import { EnglishIntl } from '@/test-utils/intl-wrapper';
 
 import { RulesDocumentsSection, type RulesDocumentsSectionProps } from '../RulesDocumentsSection';
 
@@ -100,6 +101,29 @@ beforeEach(() => {
 });
 
 describe('RulesDocumentsSection — gioco del catalogo', () => {
+  it('con il browser in inglese la scheda resta in italiano: «1 pagina · pronto» (#5407)', () => {
+    // La pagina del gioco è scritta in italiano nel codice: una parola che seguisse la lingua del browser darebbe
+    // «1 page · pronto».
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <RulesDocumentsSection
+          game={CATALOG}
+          documents={{ status: 'ready', data: [pdf({ pageCount: 1 })] }}
+        />
+      </QueryClientProvider>,
+      { wrapper: EnglishIntl }
+    );
+
+    expect(screen.getByText(/1 pagina · pronto/)).toBeInTheDocument();
+  });
+
+  it('una pagina sola è «1 pagina», non «1 pagine» (#5407)', () => {
+    renderSection({ documents: { status: 'ready', data: [pdf({ pageCount: 1 })] } });
+
+    expect(screen.getByText(/1 pagina · pronto/)).toBeInTheDocument();
+    expect(screen.queryByText(/1 pagine/)).toBeNull();
+  });
+
   it('elenca i PDF con pagine e stato', () => {
     renderSection({
       documents: {

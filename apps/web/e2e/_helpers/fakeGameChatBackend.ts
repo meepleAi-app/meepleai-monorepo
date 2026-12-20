@@ -57,6 +57,13 @@ export interface FakeGameChatOptions {
   readonly stream?: FakeStreamScenario;
   /** `forbidden`: il download del manuale (`GET /pdfs/{id}/download`) risponde 403. */
   readonly manualPage?: 'ok' | 'forbidden';
+  /**
+   * #5406: `paused`, una partita in pausa di questo gioco (`GET /sessions/current` risponde 200), che monta la barra della
+   * mano contestuale in fondo al telefono. In pausa lo store non apre il diario SSE. Il default è `none`, 204.
+   */
+  readonly currentSession?: 'none' | 'paused';
+  /** #5406: `false` mostra il banner della verifica dell'email sopra la pagina. Il default è `true`. */
+  readonly emailVerified?: boolean;
 }
 
 const USER_ID = 'd15a0000-0000-4111-8111-000000000001';
@@ -181,6 +188,8 @@ export class FakeGameChatBackend {
   private readonly privateGame: boolean;
   private readonly stream: FakeStreamScenario;
   private readonly manualPage: NonNullable<FakeGameChatOptions['manualPage']>;
+  private readonly currentSession: NonNullable<FakeGameChatOptions['currentSession']>;
+  private readonly emailVerified: boolean;
 
   /** Quando riparte la quota dello scenario `quota`: fra due ore, al minuto. */
   readonly quotaResetsAt: Date;
@@ -193,6 +202,8 @@ export class FakeGameChatBackend {
     this.privateGame = options.privateGame ?? false;
     this.stream = options.stream ?? 'answer';
     this.manualPage = options.manualPage ?? 'ok';
+    this.currentSession = options.currentSession ?? 'none';
+    this.emailVerified = options.emailVerified ?? true;
     const inTwoHours = Date.now() + 2 * 60 * 60 * 1000;
     this.quotaResetsAt = new Date(inTwoHours - (inTwoHours % 60_000));
   }
@@ -291,7 +302,7 @@ export class FakeGameChatBackend {
           role: 'User',
           onboardingCompleted: true,
           onboardingSkipped: false,
-          emailVerified: true,
+          emailVerified: this.emailVerified,
         },
         expiresAt: '2099-01-01T00:00:00Z',
       });
@@ -301,6 +312,17 @@ export class FakeGameChatBackend {
         expiresAt: '2099-01-01T00:00:00Z',
         lastSeenAt: null,
         remainingMinutes: 60,
+      });
+    }
+    if (at('GET', '/api/v1/sessions/current') && this.currentSession === 'paused') {
+      return json(200, {
+        sessionId: 'd15a0000-0000-4111-8111-0000000000f1',
+        gameId: this.game.id,
+        status: 'Paused',
+        sessionCode: 'PV42',
+        sessionDate: '2026-12-19T20:00:00Z',
+        updatedAt: null,
+        gameNightEventId: null,
       });
     }
     if (at('GET', '/api/v1/status-banner') || at('GET', '/api/v1/sessions/current')) {

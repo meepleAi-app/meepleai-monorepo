@@ -47,8 +47,8 @@ describe('ToolsSection — gioco del catalogo', () => {
     ).toHaveAttribute('href', `/library/${GAME_ID}/toolkit/${SESSION_ID}`);
   });
 
-  // The subtitle is `muted-foreground`: on the dark `bg-muted` it is 4.43:1, under AA. Hovered, the row turns to the
-  // page background, where it is 6.1:1 dark and 6.4:1 light.
+  // The subtitle is `muted-foreground`: on the dark `bg-muted` it was 4.43:1, under AA, until #5396 (5.01:1 now).
+  // Hovered, the row turns to the page background, where it is 6.90:1 dark and 6.4:1 light.
   it('passandoci sopra il sottotitolo resta leggibile (AA) anche nel tema scuro', () => {
     render(<ToolsSection game={CATALOG} active={{ status: 'ready', data: ACTIVE }} />);
     const link = within(section()).getByRole('link', { name: /Segnapunti della partita in corso/ });

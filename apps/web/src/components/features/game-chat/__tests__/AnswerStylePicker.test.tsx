@@ -101,9 +101,9 @@ describe('AnswerStylePicker', () => {
     expect(screen.queryByRole('group', { name: 'Stile delle risposte' })).not.toBeInTheDocument();
   });
 
-  // Tema scuro: `text-muted-foreground` su `bg-muted` fa 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 (la stessa coppia di
-  // ManualReferenceButton, D16). jsdom non calcola i contrasti, quindi si fissa la coppia: dove il fondo diventa
-  // `bg-muted`, in hover e da aperto, il testo prende il colore pieno.
+  // Tema scuro: `text-muted-foreground` su `bg-muted` faceva 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 (la stessa coppia di
+  // ManualReferenceButton, D16); da #5396 fa 5,01:1. jsdom non calcola i contrasti, quindi si fissa la coppia: dove
+  // il fondo diventa `bg-muted`, in hover e da aperto, il testo prende il colore pieno, che segnala lo stato.
   it('in hover e da aperto il fondo è muted, e il testo non è attenuato', async () => {
     const { user } = renderPicker();
     const trigger = screen.getByRole('button', { name: 'Stile: Auto' });

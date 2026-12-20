@@ -51,6 +51,7 @@ import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { api } from '@/lib/api';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 import type { PageRulesStatus } from '@/lib/games/game-rules-status';
+import { italianPageCount } from '@/lib/i18n/italian-message';
 import {
   mapProcessingStateToDisplayStatus,
   type KbDisplayStatus,
@@ -133,7 +134,9 @@ function DocumentList({ documents }: { readonly documents: readonly PdfDocumentD
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{doc.fileName}</span>
               <span className="block text-muted-foreground">
-                {doc.pageCount ? `${doc.pageCount} pagine · ` : null}
+                {/* #5407: «1 pagina», not «1 pagine». In Italian like the rest of the page, whatever the browser's
+                    language. */}
+                {doc.pageCount ? `${italianPageCount(doc.pageCount)} · ` : null}
                 {/* The `.flag` of the mockup (state-12): not one state among the others, so it has the weight of
                     the text. */}
                 {doc.viewerAnswers === 'NoText' ? (

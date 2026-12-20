@@ -60,7 +60,6 @@
     "e2e/epic-1-meeple-card.spec.ts": 3,
     "e2e/epic-4-pdf-status.spec.ts": 5,
     "e2e/error-states.chromatic.spec.ts": 4,
-    "e2e/errors/offline-warning.spec.ts": 2,
     "e2e/fixtures/robust-selectors.ts": 17,
     "e2e/flows/admin-embedding-flow.spec.ts": 4,
     "e2e/flows/admin-user-onboarding.spec.ts": 2,

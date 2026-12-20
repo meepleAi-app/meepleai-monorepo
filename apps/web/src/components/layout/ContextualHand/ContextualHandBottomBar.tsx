@@ -126,9 +126,6 @@ export function ContextualHandBottomBar() {
           </div>
         </div>
       )}
-
-      {/* Spacer so page content doesn't hide behind bottom bar */}
-      <div className="md:hidden h-16" aria-hidden="true" />
     </>
   );
 }

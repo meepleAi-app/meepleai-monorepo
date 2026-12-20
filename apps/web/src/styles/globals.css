@@ -717,7 +717,7 @@
   --secondary: 142 76% 45%;         /* Green for visibility */
   --secondary-foreground: 0 0% 10%; /* WCAG AA: Dark text on lighter secondary for 8.1:1 contrast (Issue #587, gate #601) */
   --muted: 0 0% 20%;                /* Neutral muted background */
-  --muted-foreground: 0 0% 60%;     /* #999999 - Neutral muted text */
+  --muted-foreground: 0 0% 64%;     /* #a3a3a3 — WCAG AA (#5396): 5.01:1 on bg-muted, 5.38 on card/popover, 6.90 on --background, 7.51 on the page */
   --accent: 45 93% 56%;             /* #fbbf24 - Amber for visibility */
   --accent-foreground: 0 0% 10%;
   --destructive: 0 72% 51%;         /* Red for errors */

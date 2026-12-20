@@ -326,7 +326,12 @@ const meta = {
   decorators: [
     Story => (
       <OwnQueryClient>
-        <Story />
+        {/* #5406: la pagina riempie il posto che la shell le lascia (`fillsViewport`), e non si dà più un'altezza da
+            sé. Qui la shell non c'è: questo contenitore ne fa le veci, alto quanto la finestra e a colonna flex, così la
+            conversazione scorre dentro la chat come nell'app. */}
+        <div className="flex h-dvh min-h-0 flex-col">
+          <Story />
+        </div>
       </OwnQueryClient>
     ),
   ],

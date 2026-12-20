@@ -336,6 +336,7 @@
     "title": "Chat AI"
   },
   "common": {
+    "pageCount": "{count, plural, one {# pagina} other {# pagine}}",
     "all": "Tutti",
     "back": "Indietro",
     "cancel": "Annulla",
@@ -711,7 +712,7 @@
     },
     "processing": "Elaborazione in corso...",
     "requirements": {
-      "pages": "Massimo {max} pagine",
+      "pages": "Massimo {max, plural, one {# pagina} other {# pagine}}",
       "quality": "PDF di alta qualità (non scansioni)",
       "text": "Testo selezionabile",
       "title": "Requisiti"
@@ -4323,7 +4324,7 @@
       "statusCompleted": "Elaborazione completata",
       "statusFailed": "Elaborazione fallita",
       "statusCancelled": "Elaborazione annullata",
-      "progress": "{processed} / {total} pagine",
+      "progress": "{processed} / {total, plural, one {# pagina} other {# pagine}}",
       "confidence": "Confidenza media",
       "errorMessage": "Errore: {message}",
       "noFilesSelected": "Nessun file selezionato",
@@ -4403,9 +4404,9 @@
           "progressSubtitle": "Puoi tenere il telefono in tasca.",
           "progressLabel": "{processedPages, plural, =0 {0 di {totalPages}} one {1 di {totalPages}} other {{processedPages} di {totalPages}}}",
           "partialTitle": "Quasi pronto",
-          "partialSubtitle": "{ok} pagine ok, {retake} da riscattare per qualità migliore.",
+          "partialSubtitle": "{ok, plural, one {# pagina ok} other {# pagine ok}}, {retake} da riscattare per qualità migliore.",
           "completeTitle": "Manuale pronto!",
-          "completeSubtitle": "{total} pagine indicizzate, {high} ad alta confidenza.",
+          "completeSubtitle": "{total, plural, one {# pagina indicizzata} other {# pagine indicizzate}}, {high} ad alta confidenza.",
           "lowConfidenceLabel": "Bassa confidenza — riscatta consigliato",
           "retakeAria": "Riscatta pagina {pageNumber}",
           "retakeButton": "📷 Riscatta",

@@ -146,8 +146,8 @@ describe('QuestionsSection', () => {
     ]);
   });
 
-  // The date is `muted-foreground`: on the dark `bg-muted` it is 4.43:1, under AA. Hovered, the row turns to the page
-  // background, where it is 6.1:1 dark and 6.4:1 light.
+  // The date is `muted-foreground`: on the dark `bg-muted` it was 4.43:1, under AA, until #5396 (5.01:1 now).
+  // Hovered, the row turns to the page background, where it is 6.90:1 dark and 6.4:1 light.
   it('passandoci sopra la data resta leggibile (AA) anche nel tema scuro', () => {
     render(
       <QuestionsSection

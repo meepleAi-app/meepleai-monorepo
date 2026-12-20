@@ -28,7 +28,7 @@
  *                counter + 3-chip strip (pages / qa / sessions, count > 0).
  *                Click → onClick(gamebookId).
  *   - indexing → Cover with desaturated overlay + spinner pill + progress
- *                "{indexed} di {total} pagine" + LinearProgress bar. Click
+ *                "Indicizzazione… {indexed}/{total}" + LinearProgress bar. Click
  *                disabled (status pill provides feedback, no navigation).
  *   - error    → Cover + title + meta + ErrorPill (button, fires onRetry…
  *                actually click on the whole card fires onClick — retry is
@@ -67,7 +67,7 @@ export interface GamebookCardLabels {
   readonly qaCount: string;
   /** Pre-resolved "X sessioni" label. */
   readonly sessionsCount: string;
-  /** Pre-resolved "{indexed} di {total} pagine" indexing progress text. */
+  /** Pre-resolved indexing progress text ("Indicizzazione… {indexed}/{total}"). */
   readonly indexingProgress: string;
   /** Inline retry button label inside error pill (e.g. "Riprova"). */
   readonly errorRetry: string;

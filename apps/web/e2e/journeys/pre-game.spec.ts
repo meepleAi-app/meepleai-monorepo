@@ -4,7 +4,11 @@
  * Tests the complete pre-game workflow for users preparing to play:
  * 1. AI Chat - Ask setup questions
  * 2. Checklist - Mark setup items completed (future feature)
- * 3. Regolamento (Rules) - View/access rulebook PDF
+ * 3. Regolamento (Rules) - Find the rulebook on the page of the game, in «should complete full pre-game workflow
+ *    (chat → rules)». Its page opens from a reference of the chat: `flows/library-to-rules-question.spec.ts`.
+ *    The test that opened it from the «Rules» tab of `/games/{id}` is gone (#5404): that tab shows the rule specs
+ *    and no longer lists or opens the PDFs, and its mocks were routes on the absolute API host, while the browser
+ *    has asked relative paths since February 2026.
  *
  * The chat of the game (#5367) runs on the fake backend of the chat, held in memory (`FakeGameChatBackend`, in
  * `_helpers/fakeGameChatBackend.ts`, the one of `flows/library-to-rules-question.spec.ts`): the game page and its chat
@@ -23,58 +27,6 @@ import {
   fakeThreadId,
 } from '../_helpers/fakeGameChatBackend';
 import { expect, test, type Page } from '../fixtures';
-import { WaitHelper } from '../helpers/WaitHelper';
-import { AuthHelper, USER_FIXTURES } from '../pages';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
-
-// UUIDs: the library client refuses any other id before asking, and the chat says «Gioco non trovato».
-const MOCK_GAME = {
-  id: '5b2f7c1e-8d4a-4e6b-9f30-1a2b3c4d5e6f',
-  title: 'Wingspan',
-  bggId: 266192,
-  minPlayers: 1,
-  maxPlayers: 5,
-  minPlayTimeMinutes: 40,
-  maxPlayTimeMinutes: 70,
-  complexity: 2.44,
-  yearPublished: 2019,
-  description: 'Bird collection and habitat building game',
-  thumbnailUrl: 'https://cf.geekdo-images.com/wingspan-thumb.jpg',
-  imageUrl: 'https://cf.geekdo-images.com/wingspan-full.jpg',
-};
-
-const MOCK_BGG_DETAILS = {
-  bggId: 266192,
-  name: 'Wingspan',
-  yearPublished: 2019,
-  description: MOCK_GAME.description,
-  thumbnailUrl: MOCK_GAME.thumbnailUrl,
-  imageUrl: MOCK_GAME.imageUrl,
-  minPlayers: 1,
-  maxPlayers: 5,
-  playingTime: 70,
-  minPlayTime: 40,
-  maxPlayTime: 70,
-  publishers: ['Stonemaier Games'],
-  designers: ['Elizabeth Hargrave'],
-  categories: ['Animals', 'Card Game'],
-  mechanics: ['Set Collection', 'Hand Management', 'Dice Rolling'],
-};
-
-const MOCK_PDF = {
-  id: '6c3a8d2f-9e5b-4f7c-8a41-2b3c4d5e6f70',
-  gameId: MOCK_GAME.id,
-  fileName: 'wingspan_rulebook.pdf',
-  filePath: '/pdfs/wingspan_rulebook.pdf',
-  fileSizeBytes: 2048000,
-  processingStatus: 'Completed',
-  uploadedAt: new Date().toISOString(),
-  processedAt: new Date().toISOString(),
-  pageCount: 12,
-  documentType: 'base',
-  isPublic: false,
-};
 
 /** The game of the chat tests: a catalog game of the fake backend, in the library, with its rules ready. */
 const CHAT_GAME = FAKE_CATALOG_GAME;
@@ -97,105 +49,9 @@ async function askTheChat(page: Page, question: string): Promise<void> {
 }
 
 test.describe('Journey 1: Pre-Game Assistance', () => {
-  // The service worker of the PWA would send the requests past `page.route`.
-  test.use({ serviceWorkers: 'block' });
-
-  test.beforeEach(async ({ page }) => {
-    const authHelper = new AuthHelper(page);
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-
-    // Auth: Mock authenticated session (skip OAuth)
-    await authHelper.mockAuthenticatedSession(USER_FIXTURES.user);
-
-    // Mock: BGG API (external)
-    await page.route(`${API_BASE}/api/v1/bgg/games/${MOCK_GAME.bggId}`, async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(MOCK_BGG_DETAILS),
-      });
-    });
-
-    // Mock: Games endpoints (for test isolation)
-    await page.route(`${API_BASE}/api/v1/games/${MOCK_GAME.id}`, async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(MOCK_GAME),
-      });
-    });
-
-    // Mock: Game PDFs (Rules tab)
-    await page.route(`${API_BASE}/api/v1/games/${MOCK_GAME.id}/pdfs`, async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([MOCK_PDF]),
-      });
-    });
-
-    // Mock: Game Rules (for Rules tab)
-    await page.route(`${API_BASE}/api/v1/games/${MOCK_GAME.id}/rules`, async route => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([]),
-      });
-    });
-
-    // Mock: PDF Download
-    await page.route(`${API_BASE}/api/v1/pdfs/${MOCK_PDF.id}/download`, async route => {
-      // Minimal valid PDF
-      const pdfContent =
-        '%PDF-1.4\n1 0 obj\n<<\n/Type /Catalog\n/Pages 2 0 R\n>>\nendobj\nxref\n0 2\ntrailer\n<<\n/Size 2\n/Root 1 0 R\n>>\nstartxref\n50\n%%EOF';
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/pdf',
-        body: pdfContent,
-      });
-    });
-  });
-
-  test('should access rulebook PDF from Rules tab', async ({ page }) => {
-    await test.step('Navigate to game detail page', async () => {
-      await page.goto(`/games/${MOCK_GAME.id}`);
-      await expect(page).toHaveURL(new RegExp(`/games/${MOCK_GAME.id}`));
-
-      // Verify game loaded
-      await expect(page.locator(`text=${MOCK_GAME.title}`).first()).toBeVisible({ timeout: 10000 });
-    });
-
-    await test.step('Navigate to Rules tab', async () => {
-      // Click Rules tab
-      const rulesTab = page.getByRole('tab', { name: /rules/i });
-      await rulesTab.click();
-
-      // Wait for tab content
-      const waitHelper = new WaitHelper(page);
-      await waitHelper.waitForNetworkIdle(3000);
-    });
-
-    await test.step('Verify rulebook PDF is listed', async () => {
-      // Check PDF appears in Rules tab
-      await expect(page.locator(`text=${MOCK_PDF.fileName}`)).toBeVisible({ timeout: 5000 });
-      await expect(page.locator('text=12 pages')).toBeVisible();
-    });
-
-    await test.step('View PDF rulebook', async () => {
-      // Find and click View PDF button
-      const viewButton = page.getByRole('button', { name: /view pdf|visualizza|view/i }).first();
-      await viewButton.click();
-
-      // Wait for PDF viewer modal
-      const waitHelper = new WaitHelper(page);
-      await waitHelper.waitForDOMStable('body', 3000);
-
-      // Verify PDF viewer opened
-      await expect(page.locator(`text=${MOCK_PDF.fileName}`).last()).toBeVisible({ timeout: 5000 });
-    });
-
-    console.log('✅ Journey 1 (Regolamento): Rulebook PDF access successful');
-  });
+  // The service worker of the PWA would send the requests past `page.route`. Reduced motion, as the removed
+  // `beforeEach` asked with `emulateMedia`.
+  test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
   test('should ask setup question via AI chat', async ({ page }) => {
     const backend = new FakeGameChatBackend(page);

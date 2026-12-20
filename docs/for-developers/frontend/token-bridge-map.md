@@ -33,8 +33,8 @@ Map legacy custom property names (used across ~167 v2 components + ~36 legacy no
 | `--card-foreground` | `--text` | Card text |
 | `--popover` | `--bg-card` | Popovers, dropdowns |
 | `--popover-foreground` | `--text` | |
-| `--muted` | `--bg-muted` | Muted background |
-| `--muted-foreground` | `--text-muted` | Muted text |
+| `--muted` | `--bg-muted` | Muted background. Not bridged today: `globals.css` declares HSL triplets in both themes, and the contrasts are computed on those (#5396) |
+| `--muted-foreground` | `--text-muted` | Muted text. Not bridged today: `globals.css` declares `30 12% 35%` (light) and `0 0% 64%` (dark, #5396), and the contrasts are computed on those, not on `--text-muted` |
 | `--nh-bg-base` | `--bg` | Warm-modern palette (deprecated) |
 | `--nh-bg-surface` | `--bg-card` | |
 | `--nh-bg-surface-end` | `--bg-muted` | |

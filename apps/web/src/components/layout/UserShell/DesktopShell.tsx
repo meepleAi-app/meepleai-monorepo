@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { AppTopBar } from '@/components/layout/AppNav/AppTopBar';
-import { isImmersiveRoute } from '@/components/layout/AppNav/immersive-routes';
+import { fillsViewport, isImmersiveRoute } from '@/components/layout/AppNav/immersive-routes';
 import { MobileBottomBar } from '@/components/layout/AppNav/MobileBottomBar';
 import { MobileTopBar } from '@/components/layout/AppNav/MobileTopBar';
 import { SideDrawer } from '@/components/layout/SideDrawer/SideDrawer';
@@ -40,14 +40,25 @@ interface DesktopShellProps {
  *
  * The bottom-bar clearance padding is dropped on immersive routes, where the
  * bottom bar hides itself (kept in sync via {@link isImmersiveRoute}).
+ *
+ * #5406: on the routes that fill the window ({@link fillsViewport}, the chat of a
+ * game) the root is as tall as the window, not taller, and `main` is a flex
+ * column that can shrink (`min-h-0`): the page takes what is left under the bars
+ * and the banners, and the document does not scroll. The bottom padding stays,
+ * so the page still ends above the bottom bar on the phone.
+ *
+ * The bottom padding is the height of `MobileBottomBar`, the same token
+ * (`--size-mobile-nav-height`, #5406): with `pb-16` it was 64 px against a bar of
+ * 68, and the last 4 px of every page ended under the bar.
  */
 export function DesktopShell({ children }: DesktopShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
   const immersive = isImmersiveRoute(pathname);
+  const fills = fillsViewport(pathname);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)]">
+    <div className={cn('flex flex-col bg-[var(--bg)]', fills ? 'h-dvh' : 'min-h-dvh')}>
       <AppTopBar />
       <MobileTopBar onHamburgerClick={() => setDrawerOpen(true)} />
 
@@ -73,7 +84,8 @@ export function DesktopShell({ children }: DesktopShellProps) {
         id="main-content"
         className={cn(
           'flex-1 overflow-y-auto overflow-x-clip min-w-0',
-          !immersive && 'pb-16 md:pb-0'
+          fills && 'flex min-h-0 flex-col',
+          !immersive && 'pb-[var(--size-mobile-nav-height)] md:pb-0'
         )}
       >
         {children}

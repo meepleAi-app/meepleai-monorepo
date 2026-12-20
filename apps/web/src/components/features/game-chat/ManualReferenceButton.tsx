@@ -13,8 +13,8 @@
  * la distanza la fa `gap`) ma entra nel nome accessibile: così è quello di `manualReferenceLabel`.
  *
  * La pagina è attenuata (`text-muted-foreground`) a riposo e prende il colore del testo da premuto: il fondo premuto è
- * `bg-muted`, e la pagina attenuata lì, nel tema scuro, fa 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 (axe,
- * `e2e/a11y/game-chat.spec.ts`).
+ * `bg-muted`, e il colore pieno segnala lo stato. Attenuata lì, nel tema scuro, faceva 4,43:1, sotto il 4,5:1 di WCAG
+ * 1.4.3 (axe, `e2e/a11y/game-chat.spec.ts`): era il token di prima, schiarito da #5396 (ora 5,01:1).
  */
 
 import type { JSX } from 'react';

@@ -111,3 +111,33 @@ describe('ListCard href e actionsSlot (#5367)', () => {
     expect(screen.getByTestId('row').parentElement).toBe(container);
   });
 });
+
+// #5410: la copertina sta accanto al titolo, nella stessa riga e nello stesso link. Un testo alternativo uguale al
+// titolo lo ripeteva nel nome accessibile («Il faro Il faro …»): la copertina è decorativa, `alt=""`.
+describe('ListCard cover is decorative (#5410)', () => {
+  const props = {
+    entity: 'chat' as const,
+    title: 'Il faro',
+    subtitle: 'Porto Ventoso · ieri',
+    imageUrl: 'https://cdn.example.com/porto.webp',
+  };
+
+  it('a link row is named by its title once, and its cover has an empty alt', () => {
+    const { container } = render(<ListCard {...props} href="/x" />);
+    expect(screen.getByRole('link', { name: 'Il faro Porto Ventoso · ieri' })).toBeInTheDocument();
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
+  });
+
+  it('a row without href has an empty alt too', () => {
+    const { container } = render(<ListCard {...props} />);
+    expect(container.querySelector('img')).toHaveAttribute('alt', '');
+    expect(screen.queryByRole('img')).toBeNull();
+  });
+
+  it('a button row without ariaLabel is named by its title once', () => {
+    render(<ListCard {...props} onClick={vi.fn()} />);
+    expect(
+      screen.getByRole('button', { name: 'Il faro Porto Ventoso · ieri' })
+    ).toBeInTheDocument();
+  });
+});

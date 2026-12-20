@@ -67,8 +67,8 @@ export function QuestionsSection({
               <li key={`${question.threadId}-${index}`}>
                 <Link
                   href={gameChatHref(game, { thread: question.threadId })}
-                  // `hover:bg-background`, not `bg-muted`: the date stays `muted-foreground`, which on the dark muted is
-                  // 4.43:1 (#999 on #333), under AA; on the background it is 6.1:1 dark and 6.4:1 light.
+                  // `hover:bg-background`, not `bg-muted`: the date stays `muted-foreground`, which on the dark muted was
+                  // 4.43:1 until #5396 (5.01:1 now, a thin margin); on the background it is 6.90:1 dark and 6.4:1 light.
                   className="flex items-center gap-2 rounded-lg p-3 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <span className="min-w-0 flex-1">

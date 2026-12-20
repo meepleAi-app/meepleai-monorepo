@@ -46,7 +46,8 @@ function ToolLink({
     <SectionCard className="p-0">
       <Link
         href={href}
-        // `hover:bg-background`, not `bg-muted`: the subtitle stays `muted-foreground`, 4.43:1 on the dark muted.
+        // `hover:bg-background`, not `bg-muted`: the subtitle stays `muted-foreground`, 6.90:1 there in the dark theme
+        // (on the dark muted 5.01:1 since #5396, 4.43:1 before).
         className="flex items-center gap-2 rounded-lg p-3 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         {icon}

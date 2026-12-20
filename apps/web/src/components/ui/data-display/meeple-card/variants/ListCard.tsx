@@ -52,11 +52,13 @@ export function ListCard(props: MeepleCardProps) {
         style={{ background: entityHsl(entity) }}
       />
       <div className="h-[52px] w-[52px] flex-shrink-0 overflow-hidden rounded-lg">
+        {/* #5410: the cover sits next to the title, in the same row and the same link: an alt text would repeat the
+            title in the accessible name («Il faro Il faro …»). It is decorative. */}
         <Cover
           entity={entity}
           variant="compact"
           imageUrl={imageUrl}
-          alt={title}
+          alt=""
           gameId={id}
           coverEmoji={coverEmoji}
         />

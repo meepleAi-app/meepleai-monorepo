@@ -273,11 +273,9 @@ describe('ConversationsPage', () => {
     expect(rowLink('Gli animali notturni contano a fine partita?')).toHaveTextContent(
       'Foresta Antica · 28 nov'
     );
-    // La copertina passa da SafeImg, dentro la riga.
-    expect(within(faro).getByRole('img')).toHaveAttribute(
-      'src',
-      'https://cdn.example.com/porto.webp'
-    );
+    // La copertina passa da SafeImg, dentro la riga. È decorativa (#5410): `alt=""`, quindi niente ruolo img.
+    expect(faro.querySelector('img')).toHaveAttribute('src', 'https://cdn.example.com/porto.webp');
+    expect(faro.querySelector('img')).toHaveAttribute('alt', '');
     expect(getMyConversations).toHaveBeenCalledTimes(1);
   });
 
@@ -322,12 +320,13 @@ describe('ConversationsPage', () => {
 
     const drago = rowLink('Il drago rosso può volare due volte nello stesso turno?');
     expect(drago).toHaveAttribute('href', '/library/private/p1/agent?thread=c3');
-    // Una copertina vuota vale assente.
-    expect(within(drago).queryByRole('img')).not.toBeInTheDocument();
+    // Una copertina vuota vale assente. Si cerca il tag, non il ruolo: una copertina decorativa non ha ruolo img
+    // (#5410), e `queryByRole('img')` passerebbe anche con la copertina.
+    expect(drago.querySelector('img')).toBeNull();
     expect(within(drago).getByText('🎲')).toBeInTheDocument();
 
     const animali = rowLink('Gli animali notturni contano a fine partita?');
-    expect(within(animali).queryByRole('img')).not.toBeInTheDocument();
+    expect(animali.querySelector('img')).toBeNull();
     expect(within(animali).getByText('🎲')).toBeInTheDocument();
   });
 

@@ -82,6 +82,12 @@ describe('GameRulesTab', () => {
       expect(screen.getByText(/24 pagine/)).toBeInTheDocument();
     });
 
+    it('says «1 pagina» for a single page (#5407)', () => {
+      render(<GameRulesTab gameId="game-1" documents={[createMockDocument({ pageCount: 1 })]} />);
+      expect(screen.getByText('1 pagina')).toBeInTheDocument();
+      expect(screen.queryByText(/1 pagine/)).toBeNull();
+    });
+
     it('shows processing state for active documents', () => {
       const doc = createMockDocument({
         fileName: 'processing.pdf',

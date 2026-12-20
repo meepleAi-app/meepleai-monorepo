@@ -86,6 +86,18 @@ public sealed class PlaygroundChatThroughThePipelineTests
         probe.Received.Should().ContainSingle().Which.SystemMessage.Should().Be(systemMessage);
     }
 
+    // Blank counts as no override (the agent's prompt is used), so its length is not an override's length either.
+    [Fact]
+    public async Task ABlankSystemMessageLongerThanTheLimit_ReachesTheHandler_AsNoOverride()
+    {
+        var (probe, provider) = Pipeline();
+        var systemMessage = new string(' ', PlaygroundLimits.AgentPromptMaxLength + 1);
+
+        await ReadAllAsync(provider, Chat("Hi") with { SystemMessage = systemMessage });
+
+        probe.Received.Should().ContainSingle();
+    }
+
     private static PlaygroundChatCommand Chat(string message) => new(AgentDefinitionId: Guid.NewGuid(), Message: message);
 
     private static async Task<List<RagStreamingEvent>> ReadAllAsync(ServiceProvider provider, PlaygroundChatCommand command)

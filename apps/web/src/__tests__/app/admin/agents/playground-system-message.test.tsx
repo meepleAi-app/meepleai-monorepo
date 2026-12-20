@@ -7,7 +7,7 @@
  * message, or none, and leaves the panel alone. These read the body the page hands to fetch.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -43,12 +43,24 @@ vi.mock('@/hooks/useAdminConfig', () => ({
 }));
 
 // The chat, the panels and the scenario list stand in as buttons: what is under test is the body the page sends.
+// The chat's stand-in also keeps the reason not to send it was given, which the real chat checks before it sends.
+const chat = vi.hoisted(() => ({ sendBlockedReason: undefined as string | null | undefined }));
+
 vi.mock('@/components/playground/ChatInterface', () => ({
-  ChatInterface: ({ onSendMessage }: { onSendMessage: (message: string) => Promise<void> }) => (
-    <button type="button" onClick={() => void onSendMessage('How many cards?')}>
-      send from the chat
-    </button>
-  ),
+  ChatInterface: ({
+    onSendMessage,
+    sendBlockedReason,
+  }: {
+    onSendMessage: (message: string) => Promise<void>;
+    sendBlockedReason?: string | null;
+  }) => {
+    chat.sendBlockedReason = sendBlockedReason;
+    return (
+      <button type="button" onClick={() => void onSendMessage('How many cards?')}>
+        send from the chat
+      </button>
+    );
+  },
 }));
 
 const withSystemMessage = scenario('Referee in one sentence', [
@@ -105,13 +117,17 @@ function sentBodies(): Record<string, unknown>[] {
   return fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
 }
 
-async function renderWithAgent(name = 'Referee') {
-  const user = userEvent.setup();
+function renderPage() {
   render(
     <QueryClientProvider client={makeQueryClient()}>
       <AgentPlaygroundPage />
     </QueryClientProvider>
   );
+}
+
+async function renderWithAgent(name = 'Referee') {
+  const user = userEvent.setup();
+  renderPage();
   await chooseAgent(user, name);
   return user;
 }
@@ -210,6 +226,16 @@ describe('the panel’s system message', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('over the limit, tells the chat why it cannot send, before the chat clears its field', async () => {
+    await renderWithAgent();
+
+    fireEvent.change(systemMessageField(), { target: { value: 'x'.repeat(10_001) } });
+    expect(chat.sendBlockedReason).toEqual(expect.stringContaining('10000'));
+
+    fireEvent.change(systemMessageField(), { target: { value: 'x'.repeat(10_000) } });
+    expect(chat.sendBlockedReason).toBeNull();
+  });
+
   it('is cleared when another agent is chosen, since it replaces that agent’s prompt', async () => {
     const user = await renderWithAgent('Referee');
     fireEvent.change(systemMessageField(), { target: { value: 'The panel’s prompt.' } });
@@ -217,5 +243,28 @@ describe('the panel’s system message', () => {
     await chooseAgent(user, 'Tutor');
 
     expect(systemMessageField().value).toBe('');
+  });
+
+  it('is kept when the first agent is chosen, if it was written before', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    fireEvent.change(systemMessageField(), { target: { value: 'The panel’s prompt.' } });
+
+    await chooseAgent(user, 'Referee');
+
+    expect(systemMessageField().value).toBe('The panel’s prompt.');
+  });
+
+  it('does not outlive the page, so it cannot reach another agent after coming back', async () => {
+    await renderWithAgent('Referee');
+    fireEvent.change(systemMessageField(), { target: { value: 'The panel’s prompt.' } });
+
+    cleanup();
+    const user = await renderWithAgent('Tutor');
+    expect(systemMessageField().value).toBe('');
+
+    await user.click(screen.getByRole('button', { name: 'send from the chat' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(sentBodies()[0]).not.toHaveProperty('systemMessage');
   });
 });

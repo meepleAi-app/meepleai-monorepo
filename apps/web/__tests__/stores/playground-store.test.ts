@@ -216,12 +216,15 @@ describe('playground-store', () => {
   });
 
   it('drops a system message saved before #5423, and keeps the rest of what was saved', async () => {
+    // The store holds other values than the saved ones, so the assertions read what rehydration brought back.
+    act(() => usePlaygroundStore.setState({ strategy: 'SingleModel', currentAgentId: null }));
     localStorage.setItem(
       'playground-storage',
       JSON.stringify({
         state: {
           systemMessage: 'A prompt that never reached the model',
-          strategy: 'MultiModelConsensus',
+          strategy: 'RetrievalOnly',
+          currentAgentId: 'agent-referee',
         },
         version: 0,
       })
@@ -232,7 +235,8 @@ describe('playground-store', () => {
     });
 
     expect(usePlaygroundStore.getState().systemMessage).toBe('');
-    expect(usePlaygroundStore.getState().strategy).toBe('MultiModelConsensus');
+    expect(usePlaygroundStore.getState().strategy).toBe('RetrievalOnly');
+    expect(usePlaygroundStore.getState().currentAgentId).toBe('agent-referee');
   });
 
   // ─── Session ─────────────────────────────────

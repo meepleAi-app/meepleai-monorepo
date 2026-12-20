@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Download, RotateCcw, Trash2 } from 'lucide-react';
@@ -142,6 +142,13 @@ export default function AgentPlaygroundPage() {
     setProviderOverride,
     resetOverrides,
   } = usePlaygroundStore();
+
+  // #5423: the override replaces the prompt of the agent it was written for, and the page forgets which agent that was
+  // when it unmounts, while the store lives on across client-side navigation. So the override goes with the page.
+  useEffect(() => () => usePlaygroundStore.getState().setSystemMessage(''), []);
+
+  // The chat checks this before it clears its field and shows the message, so a refused send loses nothing.
+  const sendBlockedReason = systemMessageProblem(chosenSystemMessage(systemMessage, undefined));
 
   const apiClient = useApiClient();
 
@@ -569,7 +576,11 @@ export default function AgentPlaygroundPage() {
       {/* Main Layout */}
       <div className="grid grid-cols-3 gap-6">
         <div className="col-span-2">
-          <ChatInterface agentId={selectedAgentId} onSendMessage={handleSendMessage} />
+          <ChatInterface
+            agentId={selectedAgentId}
+            onSendMessage={handleSendMessage}
+            sendBlockedReason={sendBlockedReason}
+          />
         </div>
         <div>
           <Tabs defaultValue="debug" className="w-full">

@@ -150,7 +150,7 @@ export function ScenarioManager({ agentDefinitionId, onRunScenario }: ScenarioMa
 
       {/* #5387: a list that failed is not an empty list: saying "No scenarios yet" hid every scenario. */}
       {isError && (
-        <div role="alert" className="text-sm text-destructive text-center py-8">
+        <div role="alert" className="text-sm text-destructive-text text-center py-8">
           {scenarioFailure(loadError, 'Could not load the scenarios')}
         </div>
       )}

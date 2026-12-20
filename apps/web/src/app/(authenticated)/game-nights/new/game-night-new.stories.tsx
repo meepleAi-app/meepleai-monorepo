@@ -155,7 +155,7 @@ export const Frame05_Step3Typing: Story = {
 };
 
 export const Frame06_Step3Filled: Story = {
-  name: '06 · Step 3 — 6 invitati (5 reg + 1 email NEW)',
+  name: '06 · Step 3 — 5 invitati (4 reg + 1 email NEW)',
   args: { state: MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED },
   parameters: { msw: { handlers: mswForSp7CreateState('default') } },
 };

@@ -18,7 +18,10 @@
 
 import { http, HttpResponse } from 'msw';
 
-import type { GameCandidateOption } from '@/components/features/game-night-create';
+import type {
+  GameCandidateOption,
+  GameNightCreateWizardLabels,
+} from '@/components/features/game-night-create';
 import type { UserSearchResult } from '@/lib/api/schemas/auth.schemas';
 import type { RegularDto } from '@/lib/api/schemas/game-nights.schemas';
 import { initialWizardState } from '@/lib/game-nights/wizard-reducer';
@@ -175,26 +178,95 @@ export const MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP: WizardState = {
   games: { decideAtGroup: true, selected: [] },
 };
 
-// ── Labels (i18n stub — orchestrator would inject via buildWizardLabels) ──
-export const MOCK_SP7_CREATE_LABELS = {
+// ── Labels: the Italian strings of src/locales/it.json (gameNightCreate.*) ──
+// Typed against the wizard's contract, so a missing label fails typecheck.
+// Until #5413 step1…preview were `{} as never`: every story from step 3 on
+// died on `labels.inviteeCount is not a function`, and the compiler could
+// not say so.
+const plural = (count: number, one: string, other: string) => (count === 1 ? one : other);
+
+export const MOCK_SP7_CREATE_LABELS: GameNightCreateWizardLabels = {
   title: 'Nuova serata',
-  subtitle: 'Pianifica una serata con il tuo gruppo',
-  nav: { back: 'Indietro', next: 'Avanti', submit: 'Crea serata', cancel: 'Annulla' },
+  subtitle: 'Pianifica una serata di gioco in 4 step.',
+  nav: { back: 'Indietro', next: 'Avanti', submit: 'Crea evento', cancel: 'Annulla' },
   steps: {
     step1: 'Quando',
     step2: 'Dove',
     step3: 'Chi',
     step4: 'Cosa',
-    progress: (c: number, t: number) => `Step ${c}/${t}`,
+    progress: (current, total) => `Step ${current} di ${total}`,
   },
-  a11y: { wizardLabel: 'Wizard creazione serata', stepperLabel: 'Indicatore step' },
-  // sub-component labels stubbed minimally — real wiring see _content.tsx buildWizardLabels()
-  step1: {} as never,
-  step2: {} as never,
-  step3: {} as never,
-  step4: {} as never,
-  preview: {} as never,
-} as never;
+  a11y: {
+    wizardLabel: 'Wizard creazione serata',
+    stepperLabel: 'Avanzamento creazione serata',
+  },
+  step1: {
+    label: 'Data e ora',
+    helper: 'Almeno 1 ora nel futuro.',
+    conflictWarningTitle: 'Hai già un impegno',
+    conflictWarningBody: count =>
+      `${plural(count, 'Un evento si sovrappone', `${count} eventi si sovrappongono`)} a questo orario.`,
+    conflictRoleOrganizer: 'Organizzi',
+    conflictRoleInvitee: 'Invitato',
+    continueAnyway: 'Continua comunque',
+    checking: 'Verifica conflitti in corso…',
+  },
+  step2: {
+    label: 'Dove giocate',
+    kindHome: 'Casa mia',
+    kindFriend: 'Casa di un amico',
+    kindOnline: 'Online',
+    kindTbd: 'Da definire',
+    detailsLabel: 'Dettagli',
+    detailsPlaceholder: 'Indirizzo, link Zoom, indicazioni…',
+    detailsHelper: 'Visibili solo agli invitati.',
+  },
+  step3: {
+    label: 'Chi invitare',
+    searchPlaceholder: "Cerca un giocatore o digita un'email…",
+    searchAriaLabel: 'Cerca un giocatore',
+    regularsTitle: 'I tuoi abituali',
+    regularsHelper: 'Ordinati per frequenza nelle ultime serate.',
+    regularsEmpty: 'Nessun giocatore abituale ancora.',
+    addRegular: 'Aggiungi',
+    remove: 'Rimuovi',
+    addEmail: 'Invita per email',
+    emailInvalid: 'Email non valida',
+    emailDuplicate: 'Email già aggiunta',
+    inviteeCount: count => `${count} ${plural(count, 'invitato', 'invitati')}`,
+    limitWarning: max => `Massimo ${max} invitati totali.`,
+    searching: 'Ricerca in corso…',
+  },
+  step4: {
+    label: 'Cosa giocate',
+    decideAtGroupLabel: 'Lascia decidere al gruppo',
+    decideAtGroupHelper: 'Decideremo i giochi insieme la sera.',
+    selectedCount: count => `${count} ${plural(count, 'gioco selezionato', 'giochi selezionati')}`,
+    libraryHeader: 'Dalla tua libreria',
+    libraryEmpty: 'La tua libreria è vuota. Aggiungi giochi per consigliarli.',
+    selectGame: name => `Seleziona ${name}`,
+    deselectGame: name => `Deseleziona ${name}`,
+    searchLabel: 'Cerca nella tua libreria',
+    searchEmpty: query => `Nessun gioco della tua libreria corrisponde a «${query}».`,
+  },
+  preview: {
+    title: 'Anteprima invito',
+    subtitle: 'Quello che vedranno gli invitati.',
+    rsvpAccept: '✓ Partecipo',
+    rsvpDecline: '✗ Non posso',
+    noDate: 'Data da scegliere',
+    noLocation: 'Luogo da definire',
+    gamesTbd: 'Giochi: da decidere al gruppo',
+    gamesNone: 'Nessun gioco selezionato',
+    sectionWhen: 'Quando',
+    sectionWhere: 'Dove',
+    sectionWhat: 'Cosa',
+    sectionWho: 'Chi',
+    kindHome: 'Casa mia',
+    kindFriend: 'Casa di un amico',
+    kindOnline: 'Online',
+  },
+};
 
 // ── MSW handlers ─────────────────────────────────────────────────────────
 export function mswForSp7CreateState(state: Sp7CreateState) {

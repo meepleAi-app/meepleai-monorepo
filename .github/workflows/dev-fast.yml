@@ -57,6 +57,10 @@ on:
       # #5412: il workflow del link check, che docs-linkcheck-targets.bats legge da qui (vedi il
       # filtro `infra` più sotto). Senza queste righe quei due filtri non scatterebbero mai da soli.
       - '.github/workflows/docs-linkcheck.yml'
+      # #5394: i mockup, che il gate BGG di `frontend-static` scandisce (vedi il filtro `mockups`
+      # più sotto). Senza la riga una PR che tocca solo i mockup non avvierebbe il gate, e la
+      # crescita la troverebbe la prima PR front-end successiva, che non c'entra.
+      - 'admin-mockups/**'
   workflow_dispatch:
 
 concurrency:
@@ -73,6 +77,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
+      mockups: ${{ steps.filter.outputs.mockups }}
       backend: ${{ steps.filter.outputs.backend }}
       orchestration: ${{ steps.filter.outputs.orchestration }}
       migrations: ${{ steps.filter.outputs.migrations }}
@@ -122,6 +127,12 @@ jobs:
               # deletes it skips `frontend-tests`, and the broken link is found by the next
               # front-end PR, which has nothing to do with it.
               - 'docs/for-developers/frontend/bundle-size-budget.md'
+            # #5394: the BGG gate of `frontend-static` scans admin-mockups/design_files and
+            # reads the *.fidelity.json beside each mockup. A mockups-only PR runs
+            # `frontend-static` and no Vitest shard: this is a separate filter, not a line of
+            # `frontend`, so that it does not wake the four shards.
+            mockups:
+              - 'admin-mockups/**'
             backend:
               - 'apps/api/**'
               # #4138: FrontendModelRoutingMirrorTests (backend unit) confronta questo file con
@@ -222,7 +233,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: changes
-    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    # #5394: also on a mockups-only PR, for the BGG gate below.
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.mockups == 'true' || github.event_name == 'workflow_dispatch'
     defaults:
       run:
         working-directory: apps/web
@@ -271,8 +283,7 @@ jobs:
       # Come #4058: in `ci.yml` gira solo alla promozione, e intanto la misura era salita
       # da 313 a 327 senza che una PR verso `main-dev` lo vedesse. Il tetto vive in un solo
       # posto, lo script `lint:bgg-mockups:gate` di `apps/web/package.json`, che chiama
-      # anche `ci.yml`. Limite: i `paths` di questo workflow non includono `admin-mockups/**`,
-      # quindi una PR che tocca solo i mockup resta vista alla promozione.
+      # anche `ci.yml`. Una PR che tocca solo i mockup avvia questo job col filtro `mockups`.
       - name: BGG user-side copy gate (#5394)
         run: pnpm lint:bgg-mockups:gate
 
@@ -400,12 +411,23 @@ jobs:
           STATIC="${{ needs.frontend-static.result }}"
           TESTS="${{ needs.frontend-tests.result }}"
           FRONTEND_CHANGED="${{ needs.changes.outputs.frontend }}"
+          MOCKUPS_CHANGED="${{ needs.changes.outputs.mockups }}"
           EVENT="${{ github.event_name }}"
-          echo "event=$EVENT frontend-static=$STATIC frontend-tests=$TESTS frontend-changed=$FRONTEND_CHANGED"
+          echo "event=$EVENT frontend-static=$STATIC frontend-tests=$TESTS frontend-changed=$FRONTEND_CHANGED mockups-changed=$MOCKUPS_CHANGED"
           # Skip early only for PRs that don't touch frontend (upstream jobs
           # legitimately skipped). workflow_dispatch always runs upstream
           # regardless of frontend-changed, so we must verify their results.
           if [[ "$FRONTEND_CHANGED" != "true" ]] && [[ "$EVENT" != "workflow_dispatch" ]]; then
+            # #5394: a mockups-only PR runs frontend-static (the BGG gate) and no
+            # shard, so its result is read here rather than passed over.
+            if [[ "$MOCKUPS_CHANGED" == "true" ]]; then
+              if [[ "$STATIC" != "success" ]]; then
+                echo "frontend-static did not succeed (result=$STATIC)"
+                exit 1
+              fi
+              echo "Mockups-only PR — frontend-static passed, shards legitimately skipped."
+              exit 0
+            fi
             echo "No frontend changes on PR — aggregator passes (upstream legitimately skipped)."
             exit 0
           fi

@@ -6,8 +6,8 @@ namespace Api.BoundedContexts.Authentication.Application.Validators;
 /// <summary>
 /// #5310: what a display name a user writes, at registration or in the profile, must not hold. Only what does harm: an
 /// «@» (<see cref="Domain.Constants.DisplayNameWithoutAddress"/>), a character nobody sees, a name made of those alone,
-/// and more than <see cref="MaxLength"/> characters once the spaces at the sides are gone, which is what the handlers
-/// store.
+/// the brackets of a tag (#5455), and more than <see cref="MaxLength"/> characters once the spaces at the sides are
+/// gone, which is what the handlers store.
 /// </summary>
 /// <remarks>
 /// It replaces the pattern <c>^[a-zA-Z0-9\s\-_\.]+$</c>, which refused «José», «D'Amico», «Tom &amp; Jerry» and every
@@ -24,6 +24,8 @@ internal static class DisplayNameRule
         "Display name must not contain control or formatting characters";
 
     public const string NothingVisibleMessage = "Display name must contain at least one visible character";
+
+    public const string MarkupMessage = "Display name must not contain '<' or '>'";
 
     // The two joiners are format characters (Cf) that a name rightly holds: the zero-width joiner builds an emoji out of
     // several (the rainbow flag is a white flag, a joiner and a rainbow), and both shape the letters of scripts such as
@@ -93,6 +95,17 @@ internal static class DisplayNameRule
     /// </summary>
     public static bool HasAVisibleCharacter(string? displayName) =>
         displayName is null || displayName.EnumerateRunes().Any(IsVisible);
+
+    /// <summary>
+    /// #5455: whether <paramref name="displayName"/> holds no <c>&lt;</c> nor <c>&gt;</c>, the brackets of a tag. The
+    /// name reaches other users' pages and the emails, and an escape forgotten on one of those is enough for a tag in
+    /// it to run. A lone «&lt;3» is refused too: the price of a rule that reads characters, not tags. The fullwidth
+    /// brackets pass, since no parser reads them as markup.
+    /// </summary>
+    public static bool HasNoMarkup(string? displayName) =>
+        displayName is null || displayName.IndexOfAny(MarkupBrackets) < 0;
+
+    private static readonly char[] MarkupBrackets = ['<', '>'];
 
     private static int RegionFlagLength(Rune[] runes, int start)
     {

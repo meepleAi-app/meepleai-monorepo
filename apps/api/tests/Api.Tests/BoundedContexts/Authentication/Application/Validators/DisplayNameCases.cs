@@ -30,6 +30,8 @@ public static class DisplayNameCases
         { "a zero-width non-joiner, as Persian writes it", "Mi" + Cp(0x200C) + "ra" },
         { "one character", "M" },
         { "100 characters, and spaces at the sides", "  " + new string('m', DisplayNameRule.MaxLength) + "  " },
+        // #5455: only the ASCII brackets are markup; the fullwidth ones are drawn alike and no browser parses them.
+        { "fullwidth angle brackets", "Marta " + Cp(0xFF1C) + "3" + Cp(0xFF1E) },
     };
 
     /// <summary>(what it is, the name, the refusal).</summary>
@@ -50,6 +52,10 @@ public static class DisplayNameCases
         { "a Hangul filler", "Marta" + Cp(0x3164), DisplayNameRule.InvisibleCharacterMessage },
         { "joiners alone", Cp(0x200D) + Cp(0x200C), DisplayNameRule.NothingVisibleMessage },
         { "combining marks alone", Cp(0x0301) + Cp(0x0308), DisplayNameRule.NothingVisibleMessage },
+        // #5455: markup. #5388 dropped the ASCII pattern, and these passed with it.
+        { "a script tag", "<script>alert('xss')</script>", DisplayNameRule.MarkupMessage },
+        { "an HTML tag", "Marta <b>Rossi</b>", DisplayNameRule.MarkupMessage },
+        { "a lone bracket, the price of the rule", "Marta <3", DisplayNameRule.MarkupMessage },
     };
 
     private static string ScotlandFlag => Cp(0x1F3F4) + Tags("gbsct") + Cp(0xE007F);

@@ -2,8 +2,9 @@
  * ContextualHandBottomBar — #5406: the bar is fixed, and adds nothing to the flow of the page.
  *
  * It rendered a 64 px spacer after the bar, inside `main`, so that the pages with a game in progress did not end
- * under it. `main` already keeps 64 px at the bottom for `MobileBottomBar` (`pb-16`), so the spacer added 64 px of
- * empty page, and on the chat of the game, which fills the window, it pushed the question field under the bottom bar.
+ * under it. `main` already keeps room at the bottom for `MobileBottomBar` (then `pb-16`, now the bar's own height,
+ * `--size-mobile-nav-height`), so the spacer added 64 px of empty page, and on the chat of the game, which fills the
+ * window, it pushed the question field under the bottom bar.
  */
 
 import { render, screen } from '@testing-library/react';

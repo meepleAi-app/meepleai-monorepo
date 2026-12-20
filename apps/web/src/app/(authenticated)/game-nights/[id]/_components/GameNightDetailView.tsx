@@ -70,8 +70,10 @@ import { GameNightEditDrawer } from './GameNightEditDrawer';
 
 /**
  * Mobile-only sticky action bar (#2989 Screen C). Pins its children just above
- * the fixed MobileBottomBar (`bottom-16` ≈ the shell's `pb-16` clearance, which
- * also owns the screen-edge safe-area) at <md and collapses to normal document
+ * the fixed MobileBottomBar at <md: its offset is the bar's own height,
+ * `--size-mobile-nav-height` (#5406), the token that also sizes the bar and the
+ * shell's bottom clearance. With `bottom-16` the 72 px bar covered its bottom
+ * 8 px. Collapses to normal document
  * flow at md+. `z-30` keeps it above page content but below the `z-40`
  * MobileBottomBar. Callers pass a surface `className` (glass / border) — the
  * children may be bare controls that need a backdrop.
@@ -89,7 +91,7 @@ function MobileStickyBar({
     <div
       data-testid={testId}
       className={cn(
-        'fixed inset-x-0 bottom-16 z-30 p-3',
+        'fixed inset-x-0 bottom-[var(--size-mobile-nav-height)] z-30 p-3',
         'md:static md:inset-x-auto md:bottom-auto md:z-auto md:p-0',
         className
       )}

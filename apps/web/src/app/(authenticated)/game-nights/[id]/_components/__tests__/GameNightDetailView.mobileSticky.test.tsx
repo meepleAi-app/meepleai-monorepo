@@ -5,7 +5,8 @@ import { GameNightDetailView } from '../GameNightDetailView';
 
 // #2989 Screen C mobile parity: on <768px the guest RSVP action bar and the
 // host "Invia inviti" (Draft) CTA are lifted into a thumb-reachable sticky
-// bottom bar that clears the fixed MobileBottomBar (bottom-16), collapsing back
+// bottom bar that clears the fixed MobileBottomBar (offset by the bar's own height,
+// `--size-mobile-nav-height`, #5406), collapsing back
 // to inline flow at md+. This removes the decision-3c deferral documented in
 // GameNightDetailView (the previous inline placement).
 
@@ -110,7 +111,9 @@ function mockDetail(overrides: Record<string, unknown>) {
 // screens and collapses to normal flow at md+.
 function expectMobileSticky(el: HTMLElement) {
   expect(el.className).toContain('fixed');
-  expect(el.className).toContain('bottom-16');
+  // The bar's own height: with `bottom-16` the 72 px MobileBottomBar covered 8 px of it (#5406).
+  expect(el.className).toContain('bottom-[var(--size-mobile-nav-height)]');
+  expect(el.className).not.toMatch(/\bbottom-16\b/);
   expect(el.className).toContain('md:static');
 }
 

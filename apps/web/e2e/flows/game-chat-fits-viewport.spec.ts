@@ -11,7 +11,12 @@
  * 68 px contro i 64 che `main` teneva liberi (`pb-16`): ora l'altezza della barra e il margine sono lo stesso token,
  * `--size-mobile-nav-height`.
  *
- * Si arriva dalla pagina del gioco scorsa fino in fondo, come chi tocca «Chiedi alle regole» dopo aver letto la pagina.
+ * Si arriva dalla pagina del gioco toccando «Chiedi alle regole», come fa chi la usa. Ogni caso del telefono asserisce
+ * prima la condizione che promette (la mano della partita, il banner, nessuno dei due): se il finto smettesse di
+ * produrla, il caso diventerebbe in silenzio quello senza partita. La chat appena aperta è più bassa della finestra,
+ * quindi c'è anche una conversazione più alta: deve scorrere dentro la chat, col campo sempre sopra la barra. Sul
+ * desktop si misura anche uno stato della rotta (gioco non trovato, lettura fallita): dentro `main` a colonna flex
+ * resta largo quanto sulla pagina del gioco.
  *
  * Su una PR verso `main-dev` Playwright non gira: lo spec si fa girare in locale
  * (`pnpm exec playwright test e2e/flows/game-chat-fits-viewport.spec.ts --project=mobile-chrome --project=desktop-chrome`).
@@ -24,7 +29,7 @@ import {
   FAKE_CATALOG_GAME,
   type FakeGameChatOptions,
 } from '../_helpers/fakeGameChatBackend';
-import { chatBackendTest as test, questionField } from '../_helpers/gameChatSpecKit';
+import { askAndWait, chatBackendTest as test, questionField } from '../_helpers/gameChatSpecKit';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -36,11 +41,10 @@ async function box(page: Page, locator: ReturnType<Page['locator']>) {
   return b;
 }
 
-/** Dalla pagina del gioco, scorsa fino in fondo, alla chat col campo della domanda. */
-async function openChatFromTheBottomOfTheGamePage(page: Page): Promise<void> {
+/** Dalla pagina del gioco alla chat col campo della domanda, con «Chiedi alle regole». */
+async function openChatFromTheGamePage(page: Page): Promise<void> {
   await page.goto(`/library/${GAME.id}`);
   await expect(page.getByRole('button', { name: 'Chiedi alle regole' })).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await page.getByRole('button', { name: 'Chiedi alle regole' }).click();
   await expect(page).toHaveURL(new RegExp(`/library/${GAME.id}/agent$`));
   await expect(questionField(page)).toBeVisible();
@@ -57,15 +61,62 @@ async function expectDocumentFits(page: Page, where: string): Promise<void> {
   expect(await page.evaluate(() => window.scrollY), `${where}: scrollY`).toBe(0);
 }
 
-const PHONE_CASES: ReadonlyArray<{ readonly name: string; readonly options: FakeGameChatOptions }> =
-  [
-    {
-      name: 'a paused game (the contextual hand at the bottom)',
-      options: { currentSession: 'paused' },
+/** La mano della partita in corso, fissa in fondo al telefono. */
+const handNav = (page: Page) => page.getByRole('navigation', { name: 'Azioni partita' });
+const emailBanner = (page: Page) => page.getByTestId('email-verification-banner');
+
+const PHONE_CASES: ReadonlyArray<{
+  readonly name: string;
+  readonly options: FakeGameChatOptions;
+  /** La condizione che il caso promette, asserita prima di misurare. */
+  readonly expectCase: (page: Page) => Promise<void>;
+}> = [
+  {
+    name: 'a paused game (the contextual hand at the bottom)',
+    options: { currentSession: 'paused' },
+    expectCase: async page => {
+      await expect(handNav(page)).toBeVisible();
     },
-    { name: 'no game in progress', options: {} },
-    { name: 'the email verification banner', options: { emailVerified: false } },
-  ];
+  },
+  {
+    name: 'no game in progress',
+    options: {},
+    expectCase: async page => {
+      await expect(handNav(page)).toHaveCount(0);
+      await expect(emailBanner(page)).toHaveCount(0);
+    },
+  },
+  {
+    name: 'the email verification banner',
+    options: { emailVerified: false },
+    expectCase: async page => {
+      await expect(emailBanner(page)).toBeVisible();
+    },
+  },
+];
+
+/** Il contenitore che scorre la conversazione, dentro la chat: il più alto fra quelli con `overflow-y` che scorre. */
+async function conversationScroll(page: Page) {
+  return page.getByTestId('game-chat').evaluate(chat => {
+    const scrollers = Array.from(chat.querySelectorAll<HTMLElement>('*')).filter(el =>
+      ['auto', 'scroll'].includes(getComputedStyle(el).overflowY)
+    );
+    const el = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+    return el ? { scrollHeight: el.scrollHeight, clientHeight: el.clientHeight } : null;
+  });
+}
+
+/** Le domande della conversazione lunga: si fanno finché la conversazione non supera il suo contenitore. */
+const LONG_CONVERSATION = [
+  'Come si vince?',
+  'Quante carte si pescano?',
+  'Si può giocare in due?',
+  'Quanto dura una partita?',
+  'Chi comincia?',
+  'Cosa succede se il mazzo finisce?',
+  'Si possono scambiare carte?',
+  'Come si conta il punteggio?',
+] as const;
 
 test.describe('the game chat fits the phone (#5406)', () => {
   test.skip(
@@ -74,10 +125,11 @@ test.describe('the game chat fits the phone (#5406)', () => {
     'Phone in Chromium only (mobile-chrome, 390×844)'
   );
 
-  for (const { name, options } of PHONE_CASES) {
+  for (const { name, options, expectCase } of PHONE_CASES) {
     test(`with ${name}`, async ({ page, chatBackend }, testInfo: TestInfo) => {
       await chatBackend(options);
-      await openChatFromTheBottomOfTheGamePage(page);
+      await openChatFromTheGamePage(page);
+      await expectCase(page);
 
       await expectDocumentFits(page, name);
 
@@ -131,6 +183,51 @@ test.describe('the game chat fits the phone (#5406)', () => {
       }
     });
   }
+
+  test('with a conversation taller than the window, it scrolls inside the chat', async ({
+    page,
+    chatBackend,
+  }, testInfo: TestInfo) => {
+    await chatBackend({ currentSession: 'paused' });
+    await openChatFromTheGamePage(page);
+    await expect(handNav(page)).toBeVisible();
+
+    let asked = 0;
+    for (const question of LONG_CONVERSATION) {
+      await askAndWait(page, question);
+      asked += 1;
+      const scroll = await conversationScroll(page);
+      if (scroll && scroll.scrollHeight > scroll.clientHeight) break;
+    }
+
+    await expectDocumentFits(page, 'long conversation');
+    const scroll = await conversationScroll(page);
+    expect(scroll, 'the chat has a scrolling conversation').not.toBeNull();
+    // Without `min-h-0` on the page, the chat grows with its content and the conversation never scrolls.
+    expect(
+      scroll!.scrollHeight,
+      `the conversation scrolls inside the chat after ${asked} questions`
+    ).toBeGreaterThan(scroll!.clientHeight);
+
+    const bottomBar = await box(page, page.getByTestId('mobile-bottom-bar'));
+    const chat = await box(page, page.getByTestId('game-chat'));
+    const field = await box(page, questionField(page));
+    expect(chat.y + chat.height, 'the chat ends at the bottom bar').toBeLessThanOrEqual(
+      bottomBar.y + 0.5
+    );
+    expect(chat.y + chat.height, 'the chat reaches the bottom bar').toBeGreaterThanOrEqual(
+      bottomBar.y - 0.5
+    );
+    expect(field.y + field.height, 'the field ends above the bottom bar').toBeLessThanOrEqual(
+      bottomBar.y + 0.5
+    );
+    testInfo.annotations.push({
+      type: 'measure',
+      description: `long conversation: ${asked} questions, scrollHeight ${scroll!.scrollHeight} / clientHeight ${
+        scroll!.clientHeight
+      }; field bottom ${field.y + field.height}, bottom bar at y ${bottomBar.y}`,
+    });
+  });
 });
 
 test.describe('the game chat fits the desktop window (#5406)', () => {
@@ -145,7 +242,14 @@ test.describe('the game chat fits the desktop window (#5406)', () => {
     chatBackend,
   }) => {
     await chatBackend({ currentSession: 'paused' });
-    await openChatFromTheBottomOfTheGamePage(page);
+    await openChatFromTheGamePage(page);
+    // The paused game reached the shell: its hand is mounted, and hidden from `md` up, where it takes no room.
+    const hiddenHand = page.getByRole('navigation', {
+      name: 'Azioni partita',
+      includeHidden: true,
+    });
+    await expect(hiddenHand).toBeAttached();
+    await expect(hiddenHand).toBeHidden();
 
     await expectDocumentFits(page, 'desktop');
     const topBar = await box(page, page.getByTestId('app-top-bar'));
@@ -159,4 +263,29 @@ test.describe('the game chat fits the desktop window (#5406)', () => {
       'the chat reaches the bottom of the window'
     ).toBeGreaterThanOrEqual(innerHeight - 0.5);
   });
+
+  // On the chat routes `main` is a flex column: a state with `mx-auto` and no `w-full` shrank to its content, about
+  // 400 px in the middle of the page, while on the game page it is as wide as the column.
+  for (const status of [404, 500] as const) {
+    test(`a ${status} state on the chat route is as wide as on the game page`, async ({
+      page,
+      chatBackend,
+    }) => {
+      await chatBackend();
+      for (const path of [`/api/v1/library/games/${GAME.id}`, `/api/v1/shared-games/${GAME.id}`]) {
+        await page.route(`**${path}`, route =>
+          route.fulfill({ status, contentType: 'application/json', body: '{}' })
+        );
+      }
+      const state = page.getByTestId(status === 404 ? 'not-found-state' : 'error-state');
+
+      await page.goto(`/library/${GAME.id}`);
+      const onThePage = await box(page, state);
+      await page.goto(`/library/${GAME.id}/agent`);
+      const onTheChat = await box(page, state);
+
+      expect(onTheChat.width, 'state width on the chat route').toBeCloseTo(onThePage.width, 0);
+      expect(onTheChat.x, 'state left edge on the chat route').toBeCloseTo(onThePage.x, 0);
+    });
+  }
 });

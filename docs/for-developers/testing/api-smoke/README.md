@@ -184,7 +184,7 @@ The reindex endpoint is intentionally idempotent for unknown or empty gameIds. I
 5. `thread.CloseThread()` su ognuno
 6. Persist via `IUnitOfWork.SaveChangesAsync` (ChatThreadRepository usa Unit-of-Work pattern, non auto-save)
 
-### Tier quota gate
+### Tier quota gate (storia)
 
 Storia: `CreateUserAgentCommandHandler` rifiutava un agente oltre `MaxAgentSlots` (free-tier=1) con `TierQuotaExceededException`, 402 `error="AGENT_SLOT_QUOTA_EXCEEDED"`. Il gestore non esiste più, e l'eccezione, che nessuno lanciava, è stata tolta con #5397.
 

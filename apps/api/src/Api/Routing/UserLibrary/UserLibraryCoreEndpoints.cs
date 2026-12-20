@@ -240,11 +240,12 @@ internal static class UserLibraryCoreEndpoints
         })
         .RequireAuthenticatedUser()
         .Produces<UserLibraryEntryDto>(201)
+        .Produces(400)  // #5397: the library full, QuotaExceededException: 400 with error "quota_exceeded"
         .Produces(401)
         .Produces(409)
         .WithTags("Library")
         .WithSummary("Add game to library")
-        .WithDescription("Adds a game to user's library with optional notes and favorite status. Returns 409 if game already in library.");
+        .WithDescription("Adds a game to user's library with optional notes and favorite status. Returns 409 if game already in library, and 400 with error \"quota_exceeded\" if the library is full for the user's plan (#5397).");
     }
 
     private static void MapRemoveGameFromLibraryEndpoint(RouteGroupBuilder group)

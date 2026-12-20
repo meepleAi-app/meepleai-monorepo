@@ -85,7 +85,7 @@ public sealed class AddRulebookCommandHandlerSizeCapTests
         var refused = await Assert.ThrowsAsync<TierLimitExceededException>(() => handler.Handle(
             new AddRulebookCommand(gameId, userId, file.Object), TestContext.Current.CancellationToken));
 
-        refused.Message.Should().Contain("exceeds your plan's limit (50 MB)")
-            .And.NotContainEquivalentOf("upgrade");
+        // The whole text: any offer, however worded, changes it.
+        refused.Message.Should().Be("The file is larger than your plan's limit (50 MB). Upload a file of up to 50 MB.");
     }
 }

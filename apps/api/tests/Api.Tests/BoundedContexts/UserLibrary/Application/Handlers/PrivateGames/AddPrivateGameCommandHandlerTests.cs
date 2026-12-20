@@ -196,7 +196,8 @@ public sealed class AddPrivateGameCommandHandlerTests
         exception.ErrorCode.Should().Be("PRIVATE_GAME_QUOTA_EXCEEDED");
         exception.MaxAllowed.Should().Be(TierLimits.FreeTier.MaxPrivateGames);
         // #5397 (#5286): the reason says what to do and offers no plan.
-        exception.Message.Should().Contain("Delete one").And.NotContainEquivalentOf("upgrade");
+        exception.Message.Should().EndWith("the maximum on your current plan. Delete one to add another.")
+            .And.NotContainEquivalentOf("upgrade").And.NotContainEquivalentOf("premium");
         _privateGameRepositoryMock.Verify(
             r => r.AddAsync(It.IsAny<PrivateGame>(), It.IsAny<CancellationToken>()),
             Times.Never);

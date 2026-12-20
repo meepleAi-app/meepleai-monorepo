@@ -28,7 +28,10 @@ public sealed class SaveCompleteSessionStateCommandHandlerTests
         var session = LiveGameSession.Create(Guid.NewGuid(), creatorId, "Catan", TimeProvider.System);
         var sessions = new Mock<ILiveSessionRepository>();
         sessions.Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>())).ReturnsAsync(session);
+        // Only the creator's plan refuses: a handler that asked about someone else would be let through and fail.
         var tier = new Mock<ITierEnforcementService>();
+        tier.Setup(t => t.CanPerformAsync(It.IsAny<Guid>(), TierAction.SaveSession, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         tier.Setup(t => t.CanPerformAsync(creatorId, TierAction.SaveSession, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
         var mediator = new Mock<IMediator>(MockBehavior.Strict);

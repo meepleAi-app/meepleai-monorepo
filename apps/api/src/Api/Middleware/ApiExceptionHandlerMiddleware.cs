@@ -482,9 +482,10 @@ internal class ApiExceptionHandlerMiddleware
                 validationEx.Message
             ),
             // #5315: la quota esaurita ha un codice suo, così il client la riconosce da un dato del contratto e non dal
-            // testo, che è del server e in inglese. Oggi la lanciano l'avvio di una partita live (quota delle partite)
-            // e l'aggiunta di un gioco alla libreria (#5397, `LibraryQuota`): il client sa quale, dalla chiamata che fa.
-            // Lo stato resta il 400 di ogni DomainException.
+            // testo, che è del server e in inglese. Oggi la lanciano l'avvio di una partita live (quota delle partite),
+            // la creazione di una sessione o di una campagna (`SessionQuotaExceededException`, #5362) e l'aggiunta di un
+            // gioco alla libreria (#5397, `LibraryQuota`): il client sa quale, dalla chiamata che fa. Lo stato resta il
+            // 400 di ogni DomainException.
             QuotaExceededException quotaEx => (
                 StatusCodes.Status400BadRequest,
                 "quota_exceeded",

@@ -33,7 +33,9 @@ namespace Api.Tests.Integration.UserLibrary;
 /// — email univoca per chiamata — e i giochi referenziati sono id inesistenti (<c>Guid.NewGuid()</c>),
 /// quindi nessuna collisione fra test. I test del link scaduto (#4544) leggono e scrivono solo la
 /// riga del link che hanno creato, cercata per token; quelli delle gare (#4558) anche, e l'unico
-/// conteggio (i link attivi di un utente) e' filtrato per il proprio utente.
+/// conteggio (i link attivi di un utente) e' filtrato per il proprio utente. Il test della libreria
+/// piena (#5397) crea giochi di catalogo veri, con titoli univoci, e conta le voci di libreria del
+/// solo utente che ha creato: neanche lui collide con gli altri.
 /// </para>
 /// </summary>
 public sealed class UserLibraryEndpointsHostFixture(SharedTestcontainersFixture shared)

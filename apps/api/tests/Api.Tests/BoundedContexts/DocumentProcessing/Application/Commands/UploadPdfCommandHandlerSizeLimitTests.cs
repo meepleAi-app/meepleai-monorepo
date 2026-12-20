@@ -70,8 +70,8 @@ public sealed class UploadPdfCommandHandlerSizeLimitTests
             new UploadPdfCommand(Guid.NewGuid().ToString(), null, null, Guid.NewGuid(), file.Object),
             TestContext.Current.CancellationToken));
 
-        refused.Message.Should().Contain("exceeds your plan's limit (50 MB)")
-            .And.NotContainEquivalentOf("upgrade");
+        // The whole text: any offer, however worded, changes it.
+        refused.Message.Should().Be("The file is larger than your plan's limit (50 MB). Upload a file of up to 50 MB.");
     }
 
     private static async Task<PdfUploadResult> UploadAsync(

@@ -25,7 +25,8 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// #5333: a night's invitees are a relation the organizer makes alone. <c>POST /game-nights</c> takes any user ids,
 /// and a draft invites them without telling them (<c>PreInvite</c>): once its hour passed, the list returned the
 /// whole address of whoever the organizer picked. So the drafts are left out, the address is masked as
-/// <c>/users/search</c> masks it (#4727), and the name goes through <see cref="PlayerDisplayNames.ForPublic"/>,
+/// <c>/users/search</c> masks it (#4727; since #5374 the domain too, <see cref="DataMasking.MaskEmailForDisplay"/>),
+/// and the name goes through <see cref="PlayerDisplayNames.ForPublic"/>,
 /// falling back to the masked address. The pending invitees of a published night stay. A cancelled night counts
 /// only who accepted it: a draft can be cancelled without ever being published, and its invitees were never told.
 /// </para>
@@ -131,7 +132,7 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
             .Select(group =>
             {
                 var user = userById[group.Key];
-                var maskedEmail = DataMasking.MaskEmail(user.Email);
+                var maskedEmail = DataMasking.MaskEmailForDisplay(user.Email);
                 return new RegularDto(
                     Id: user.Id,
                     DisplayName: PlayerDisplayNames.ForPublic(user.DisplayName, user.Email, maskedEmail),

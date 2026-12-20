@@ -146,6 +146,7 @@ Per Wiegers R1 (testability) and Adzic G1 (executable scenarios). All endpoints 
 | **Response 429** | Rate limit exceeded (10 req/sec per user) |
 | **Performance** | < 100ms p95 with pg_trgm GIN index. Without index: < 500ms acceptable for V1. |
 | **Reuses** | `Api.BoundedContexts.Administration.Application.Queries.SearchUsersQuery` |
+| **Privacy** (2026-12-20, #4727 · #5333 · #5374) | Only the display name is matched, among the active accounts. A generated name (`Player-` + 7 hex digits) is matched only written whole. A term with an `@` answers `[]` without reading the database, and `usePlayerSearch` does not send it: the search no longer says whether an address has an account — inviting by email is the wizard's button. `email` is masked domain included (`j***@e***.com`, `DataMasking.MaskEmailForDisplay`), in `/game-nights/regulars` too. |
 
 ### 7b.2 `GET /api/v1/game-nights/regulars?limit={N}`
 

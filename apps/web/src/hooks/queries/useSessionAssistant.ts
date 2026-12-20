@@ -102,6 +102,13 @@ export const ASSISTANT_UNAVAILABLE_CODE = 'assistant_unavailable';
  */
 export const ASSISTANT_TURN_IN_PROGRESS_CODE = 'turn_in_progress';
 
+/** #5420: how long after the announced restart the panel is read again, for a clock a little behind. */
+const AFTER_QUOTA_RESET_MS = 500;
+/** When the announced restart is already past for this clock: read again, but not in a loop. */
+const QUOTA_RESET_PAST_RETRY_MS = 60_000;
+/** Past this, `setTimeout` fires at once: a restart further away is read again at this distance. */
+const MAX_TIMER_MS = 2_147_483_647;
+
 function upsert(
   proposals: readonly AssistantProposalDto[],
   proposal: AssistantProposalDto
@@ -161,6 +168,23 @@ export function useSessionAssistant(
     setMessages(messagesOf(panel.data));
     setProposals(panel.data.proposals);
   }, [panel.data]);
+
+  // #5420: with the plan quota over, the input is off and nothing else reads the panel again. The
+  // notice says when the count restarts: at that moment the read comes back by itself. Re-armed by
+  // every read, so a clock ahead of the server's retries every minute, not in a loop.
+  const quotaResetsAt =
+    panel.data?.availability.code === 'tier_limit_exceeded'
+      ? (panel.data.availability.quota?.resetsAt ?? null)
+      : null;
+  const { refetch, dataUpdatedAt } = panel;
+  useEffect(() => {
+    if (quotaResetsAt === null) return;
+    const until = Date.parse(quotaResetsAt) - Date.now();
+    if (Number.isNaN(until)) return;
+    const wait = until > 0 ? until + AFTER_QUOTA_RESET_MS : QUOTA_RESET_PAST_RETRY_MS;
+    const timer = setTimeout(() => void refetch(), Math.min(wait, MAX_TIMER_MS));
+    return () => clearTimeout(timer);
+  }, [quotaResetsAt, dataUpdatedAt, refetch]);
 
   /**
    * Reads the panel again and shows exactly that. Not an invalidation: when the server did not

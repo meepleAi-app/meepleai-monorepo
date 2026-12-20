@@ -31,11 +31,14 @@ namespace Api.Tests.Integration.KnowledgeBase.SessionAssistant;
 public sealed class SessionAssistantLimitsHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "assistant_limits")
 {
-    // Letto alla costruzione: la fixture di collezione ha già avviato il contenitore.
-    private readonly string _redisAddress = shared.RedisConnectionString;
-    private IConnectionMultiplexer? _redis;
+    // L'indirizzo si legge alla costruzione: la fixture di collezione ha già avviato il contenitore. La
+    // connessione nasce alla prima richiesta, una sola anche se due scope la chiedono insieme.
+    private readonly Lazy<IConnectionMultiplexer> _redis = ConnectOnFirstUse(shared.RedisConnectionString);
 
-    private IConnectionMultiplexer Redis => _redis ??= ConnectionMultiplexer.Connect(_redisAddress);
+    private IConnectionMultiplexer Redis => _redis.Value;
+
+    private static Lazy<IConnectionMultiplexer> ConnectOnFirstUse(string address) =>
+        new(() => ConnectionMultiplexer.Connect(address), LazyThreadSafetyMode.ExecutionAndPublication);
 
     internal ScriptedChatGateway Llm { get; } = new();
 
@@ -63,6 +66,14 @@ public sealed class SessionAssistantLimitsHostFixture(SharedTestcontainersFixtur
                 sp.GetRequiredService<IMemoryCache>(),
                 sp.GetRequiredService<ILogger<TierEnforcementService>>()));
         }));
+
+    protected override async ValueTask StopDependenciesAsync()
+    {
+        if (_redis.IsValueCreated)
+        {
+            await _redis.Value.DisposeAsync();
+        }
+    }
 }
 
 /// <summary>
@@ -178,6 +189,34 @@ public sealed class SessionAssistantTurnLimitsIntegrationTests(SessionAssistantL
         var availability = await AvailabilityAsync(table.SessionId);
         availability.GetProperty("code").GetString().Should().Be(
             "tier_limit_exceeded", "i turni contati sono il primo e il terzo: il 429 non ha consumato la quota");
+    }
+
+    /// <summary>
+    /// Il posto è per host, non per indirizzo: dietro il proxy di Next.js tutti gli host arrivano dallo stesso IP, e
+    /// una partizione per IP metterebbe in fila i turni di tutti. Qui le due richieste vengono dallo stesso client.
+    /// </summary>
+    [Fact(Timeout = 120_000)]
+    public async Task AnOpenTurn_DoesNotHoldUpTheTurnOfAnotherHost()
+    {
+        var table = await StartedTableAsync();
+        var (otherHost, otherToken) = await SessionAssistantTestData.SeedHostAsync(host.Factory, Ct);
+        var otherTable = await SessionAssistantTestData.CreateTableAsync(
+            host.Factory, otherHost, start: true, Ct, "Luca", "Sara");
+        host.Llm.Reset(Says("Tocca a Sara."), Says("Tocca a Giulia."));
+        var held = host.Llm.HoldNextCall();
+
+        var first = AskAsync(table.SessionId);
+        await held.Entered.WaitAsync(Patience, Ct);
+
+        var (otherStatus, otherEvents, otherBody) = await SessionAssistantTestData.AskAsync(
+            _client, otherToken, otherTable.SessionId, "A chi tocca?", Ct);
+
+        otherStatus.Should().Be(HttpStatusCode.OK, otherBody);
+        otherEvents[^1].GetProperty("type").GetString().Should().Be("done", otherBody);
+
+        held.Release();
+        var (firstStatus, _, firstBody) = await first;
+        firstStatus.Should().Be(HttpStatusCode.OK, firstBody);
     }
 
     /// <summary>

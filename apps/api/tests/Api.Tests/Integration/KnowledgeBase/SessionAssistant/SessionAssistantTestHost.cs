@@ -67,6 +67,7 @@ internal sealed class ScriptedChatGateway
     private readonly ConcurrentQueue<LlmChatRequest> _requests = new();
     private readonly Mock<ILlmService> _mock = new();
     private HeldChatCall? _held;
+    private HeldChatCall? _lastHeld;
 
     public ScriptedChatGateway()
     {
@@ -95,12 +96,15 @@ internal sealed class ScriptedChatGateway
     {
         var held = new HeldChatCall();
         Interlocked.Exchange(ref _held, held)?.Release();
+        Interlocked.Exchange(ref _lastHeld, held)?.Release();
         return held;
     }
 
     public void Reset(params LlmCompletionResult[] script)
     {
+        // Anche una chiamata già entrata: un test che fallisce prima di rilasciarla non lascia un turno appeso.
         Interlocked.Exchange(ref _held, null)?.Release();
+        Interlocked.Exchange(ref _lastHeld, null)?.Release();
         _requests.Clear();
         _script.Clear();
         foreach (var response in script)

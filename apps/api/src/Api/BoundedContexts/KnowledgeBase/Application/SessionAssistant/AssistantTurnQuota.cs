@@ -15,8 +15,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant;
 /// <param name="Exceeded">La quota è finita: il turno si ferma qui. Mai vero se il contatore non si è letto.</param>
 /// <param name="Counts">Falso per chi non ha un limite (admin, editor): il loro contatore non cresce.</param>
 /// <param name="ResetsAt">Quando il contatore riparte, in UTC. Nullo per chi non ha un limite.</param>
+/// <param name="CounterReadable">Falso se Redis non ha risposto: allora <c>Current</c> è 0 e la quota non ferma.</param>
 internal sealed record AssistantTurnQuotaCheck(
-    Guid UserId, int Current, int Max, bool Exceeded, bool Counts, DateTime? ResetsAt)
+    Guid UserId, int Current, int Max, bool Exceeded, bool Counts, DateTime? ResetsAt, bool CounterReadable)
 {
     /// <summary>Il 403 <c>tier_limit_exceeded</c> che gli altri limiti del piano usano già.</summary>
     public TierLimitExceededException ToException() => new(AssistantTurnQuota.LimitType, Current, Max);
@@ -55,34 +56,39 @@ internal sealed class AssistantTurnQuota
     }
 
     /// <summary>
-    /// Legge il contatore dell'host. Non lancia: il turno decide di rifiutare, il pannello di dirlo.
+    /// Legge il contatore dell'host. Non lancia e non avvisa: il turno decide di rifiutare, il pannello di dirlo, e
+    /// una lettura del pannello con Redis giù non è un turno passato senza verifica.
     /// </summary>
     public async Task<AssistantTurnQuotaCheck> CheckAsync(Guid userId, CancellationToken cancellationToken)
     {
         var usage = await _tiers.CheckUsageAsync(userId, TierAction.SessionAgentQuery, cancellationToken)
             .ConfigureAwait(false);
 
-        if (!usage.CounterReadable)
-        {
-            // Redis non risponde. Il turno passa, come la domanda della chat: la spesa la protegge il tetto del
-            // gateway, che invece blocca. Ma non passa in silenzio.
-            _logger.LogWarning(
-                "The session query quota of user {UserId} could not be read (limit {Max}): the assistant turn goes through unchecked",
-                userId, usage.Max);
-            MeepleAiMetrics.RecordSessionAssistantQuotaUnreadable();
-        }
-
         return new AssistantTurnQuotaCheck(
-            userId, usage.Current, usage.Max, usage.Exceeded, Counts: !usage.IsUnlimited, usage.ResetsAt);
+            userId, usage.Current, usage.Max, usage.Exceeded, Counts: !usage.IsUnlimited, usage.ResetsAt,
+            usage.CounterReadable);
     }
 
-    /// <summary>Conta un turno ammesso. Non per chi non ha un limite.</summary>
+    /// <summary>
+    /// Conta un turno ammesso. Non per chi non ha un limite. Se il contatore non si è letto, il turno passa senza
+    /// verifica: è qui che lo si dice, una volta per turno.
+    /// </summary>
     public async Task CountAdmittedTurnAsync(AssistantTurnQuotaCheck check, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(check);
         if (!check.Counts)
         {
             return;
+        }
+
+        if (!check.CounterReadable)
+        {
+            // Redis non risponde. Il turno passa, come la domanda della chat: la spesa la protegge il tetto del
+            // gateway, che invece blocca. Ma non passa in silenzio.
+            _logger.LogWarning(
+                "The session query quota of user {UserId} could not be read (limit {Max}): the assistant turn goes through unchecked",
+                check.UserId, check.Max);
+            MeepleAiMetrics.RecordSessionAssistantQuotaUnreadable();
         }
 
         await _tiers.RecordUsageAsync(check.UserId, TierAction.SessionAgentQuery, cancellationToken).ConfigureAwait(false);

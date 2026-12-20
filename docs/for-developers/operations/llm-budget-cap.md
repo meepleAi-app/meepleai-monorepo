@@ -124,11 +124,11 @@ L'assistente in partita (`POST /live-sessions/{id}/assistant`) non passa dal pas
 | il turno è ammesso | il contatore cresce di uno subito, qualunque sia l'esito: risposta, errore del provider, tetto del gateway a metà ciclo, client che si disconnette |
 | il turno è rifiutato prima (non è l'host, partita chiusa, assistente spento) | il contatore non cresce |
 | admin ed editor | nessun limite, e il contatore non cresce |
-| Redis non risponde | il turno passa, con un warning («The session query quota of user … could not be read») e la metrica `meepleai.session_assistant.quota.unreadable`, su Prometheus `meepleai_session_assistant_quota_unreadable_checks_total` |
+| Redis non risponde | il turno passa, con un warning («The session query quota of user … could not be read») e la metrica `meepleai.session_assistant.quota.unreadable`, su Prometheus `meepleai_session_assistant_quota_unreadable_checks_total`. Uno per turno ammesso: le letture del pannello non avvisano e non contano |
 
-**La quota** è quella delle query di sessione del piano (`TierDefinition.Limits.MaxSessionQueries`, «Query sessione» nella pagina dei piani dell'admin), la stessa che consuma l'arbitro delle dispute. Il contatore è `tier:usage:{userId}:SessionAgentQuery:{yyyy-MM-dd}`, giorno UTC. Il pannello (`GET /live-sessions/{id}/assistant`) legge la stessa quota con lo stesso codice del turno e, quando è finita, risponde `availability.code: "tier_limit_exceeded"` con `quota.used`, `quota.max` e `quota.resetsAt`.
+**La quota** è quella delle query di sessione del piano (`TierDefinition.Limits.MaxSessionQueries`, «Query sessione» nella pagina dei piani dell'admin), la stessa che consuma l'arbitro delle dispute. Il contatore è `tier:usage:{userId}:SessionAgentQuery:{yyyy-MM-dd}`, giorno UTC. Il pannello (`GET /live-sessions/{id}/assistant`) legge la stessa quota con lo stesso codice del turno e, quando è finita, risponde `availability.code: "tier_limit_exceeded"` con `quota.used`, `quota.max` e `quota.resetsAt`. A quel momento il frontend rilegge il pannello da sé, perché il campo è disabilitato e nient'altro lo rileggerebbe.
 
-**Verificare e contare sono due momenti** anche qui, ma due turni dello stesso host non arrivano insieme: li ferma prima la politica di concorrenza, che però conta per replica.
+**Verificare e contare sono due momenti** anche qui. Due turni dello stesso host non arrivano insieme, perché li ferma prima la politica di concorrenza (per replica). Una disputa all'arbitro, che verifica all'inizio e conta alla fine, può invece intrecciarsi con un turno e far superare la quota di uno: è accettato, come per la chat.
 
 ## KbQuality
 

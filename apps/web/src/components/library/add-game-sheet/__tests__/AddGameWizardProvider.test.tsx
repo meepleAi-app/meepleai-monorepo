@@ -10,7 +10,6 @@ import type { ReactNode } from 'react';
 
 import { AddGameWizardProvider, useAddGameWizard } from '../AddGameWizardProvider';
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';
-import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
 // Mock framer-motion
 vi.mock('framer-motion', () => ({
@@ -42,12 +41,9 @@ const queryClient = new QueryClient({
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
-    // #5407: the PDF list of the wizard reads its page counts from the catalogue.
-    <ItalianIntl>
-      <QueryClientProvider client={queryClient}>
-        <AddGameWizardProvider>{children}</AddGameWizardProvider>
-      </QueryClientProvider>
-    </ItalianIntl>
+    <QueryClientProvider client={queryClient}>
+      <AddGameWizardProvider>{children}</AddGameWizardProvider>
+    </QueryClientProvider>
   );
 }
 

@@ -3,13 +3,7 @@
  * Issue #4820: Step 2 Knowledge Base & PDF Management
  */
 
-import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
-
-import { ItalianIntl } from '@/test-utils/intl-wrapper';
-
-// #5407: the page counts of the PDF lists are plurals of the catalogue, so these screens need a provider.
-const render = (...args: Parameters<typeof rtlRender>) =>
-  rtlRender(args[0], { wrapper: ItalianIntl, ...args[1] });
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';

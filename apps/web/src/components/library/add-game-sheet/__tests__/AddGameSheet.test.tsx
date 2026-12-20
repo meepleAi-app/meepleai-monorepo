@@ -4,13 +4,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render as rtlRender, screen, fireEvent, act } from '@testing-library/react';
-
-import { ItalianIntl } from '@/test-utils/intl-wrapper';
-
-// #5407: the page counts of the PDF lists are plurals of the catalogue, so these screens need a provider.
-const render = (...args: Parameters<typeof rtlRender>) =>
-  rtlRender(args[0], { wrapper: ItalianIntl, ...args[1] });
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { AddGameSheet } from '../AddGameSheet';
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';
 

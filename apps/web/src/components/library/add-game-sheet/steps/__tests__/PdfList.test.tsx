@@ -3,12 +3,8 @@
  * Issue #4820: Step 2 Knowledge Base & PDF Management
  */
 
-import { render as rtlRender, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 
-import { ItalianIntl } from '@/test-utils/intl-wrapper';
-
-// #5407: the page count is a plural of the catalogue.
-const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ItalianIntl });
 import { describe, expect, it } from 'vitest';
 
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';

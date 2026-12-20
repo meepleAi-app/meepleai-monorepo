@@ -9,8 +9,8 @@
 
 import { FileText, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 
-import { useTranslation } from '@/hooks/useTranslation';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
+import { italianPageCount } from '@/lib/i18n/italian-message';
 import { cn } from '@/lib/utils';
 
 export interface PdfListProps {
@@ -48,7 +48,6 @@ function formatFileSize(bytes: number): string {
 }
 
 export function PdfList({ documents, loading, className }: PdfListProps) {
-  const { t } = useTranslation();
   if (loading) {
     return (
       <div
@@ -97,10 +96,8 @@ export function PdfList({ documents, loading, className }: PdfListProps) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-slate-200">{doc.fileName}</p>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {/* #5407: a plural of the catalogue; a count of 0 renders nothing, not a bare «0». */}
-                {doc.pageCount ? (
-                  <span>{t('common.pageCount', { count: doc.pageCount })}</span>
-                ) : null}
+                {/* #5407: «1 pagina», in Italian like the rest of the step; a count of 0 renders nothing, not a bare «0». */}
+                {doc.pageCount ? <span>{italianPageCount(doc.pageCount)}</span> : null}
                 <span>{formatFileSize(doc.fileSizeBytes)}</span>
               </div>
             </div>

@@ -7,14 +7,10 @@
  * Issue M3: Connect KB documents to game detail
  */
 
-import { render as rtlRender, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import { GameRulesTab } from '../GameRulesTab';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
-import { ItalianIntl } from '@/test-utils/intl-wrapper';
-
-// #5407: the page count is a plural of the catalogue.
-const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ItalianIntl });
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),

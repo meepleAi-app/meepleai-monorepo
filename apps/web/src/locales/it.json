@@ -555,6 +555,8 @@
       "sessions": "Partite",
       "settings": "Impostazioni",
       "theme": "Tema",
+      "themeDark": "Scuro",
+      "themeLight": "Chiaro",
       "title": "Tu",
       "toolkit": "Toolkit",
       "wishlist": "Wishlist"

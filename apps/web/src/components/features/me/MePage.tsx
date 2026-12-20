@@ -6,13 +6,16 @@
  * Sul telefono «Tu» è la scheda in basso che prende il posto del menu ☰, quindi qui trova tutto ciò che non è un
  * gioco né una serata: in cima l'intestazione con iniziali, nome ed email (porta a `/profile`); poi le voci di tutti
  * i giorni (`ME_DAILY_LINKS`, con il numero delle notifiche non lette); sotto «Altro» quelle rare
- * (`ME_MORE_LINKS` filtrate per ruolo); in fondo il tema e «Esci». Da `lg` in su ha due colonne: le voci di tutti i
- * giorni, il tema e «Esci» a sinistra, «Altro» a destra.
+ * (`ME_MORE_LINKS` filtrate per ruolo); in fondo il tema (con il tema attuale accanto) e «Esci». Da `lg` in su ha due
+ * colonne: nella prima riga le voci di tutti i giorni a sinistra e «Altro» a destra, nella seconda il tema e «Esci»
+ * a sinistra.
  *
  * Mockup approvato: `admin-mockups/design_files/page-library-home-and-nav.html`, `state-04-tu`. I link e le
  * etichette vengono dalla stessa configurazione del menu dell'avatar (`config/navigation.ts`): una voce aggiunta
- * lì compare in entrambi. Il DOM resta nell'ordine del telefono (voci, «Altro», tema, «Esci»); la griglia di `lg`
- * rimette tema e «Esci» sotto le voci di tutti i giorni.
+ * lì compare in entrambi. Il DOM è nell'ordine del telefono (voci, «Altro», tema, «Esci») e la griglia di `lg` lo
+ * segue per righe (riga 1: voci, «Altro»; riga 2: tema, «Esci»): l'ordine del focus è quello della lettura, su
+ * entrambi i layout. Niente `order-*` né `row-span-*`: un elemento che scavalca una riga rimette il focus in disordine
+ * (WCAG 2.4.3), e `MePage.test.tsx` lo verifica sulle classi.
  */
 
 import type { JSX } from 'react';
@@ -20,15 +23,16 @@ import type { JSX } from 'react';
 import { ChevronRight, LogOut, SunMoon } from 'lucide-react';
 import Link from 'next/link';
 
-import { ThemeToggle } from '@/components/ui/navigation/ThemeToggle';
+import { ThemeToggle, useThemeToggle } from '@/components/ui/navigation/ThemeToggle';
 import { ME_DAILY_LINKS, ME_MORE_LINKS, linksForRole, type MeLink } from '@/config/navigation';
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import { useLogout } from '@/hooks/useLogout';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useNotificationStore, selectUnreadCount } from '@/stores/notification/store';
 
-const ROW =
-  'flex min-h-[46px] items-center gap-3 px-3 text-sm font-bold text-foreground transition-colors';
+// Niente colore del testo qui: ogni riga porta il suo (`text-foreground`, `text-destructive-text`). Due classi
+// `text-*` di colore sullo stesso elemento le decide l'ordine del CSS compilato, non quello della stringa.
+const ROW = 'flex min-h-[46px] items-center gap-3 px-3 text-sm font-bold transition-colors';
 const ROW_INTERACTIVE =
   'hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 const LIST = 'overflow-hidden rounded-lg border border-border bg-card divide-y divide-border';
@@ -62,7 +66,7 @@ function LinkRow({ link, unreadCount }: LinkRowProps): JSX.Element {
         aria-label={
           unread > 0 ? t('navigation.me.notificationsUnread', { count: unread }) : undefined
         }
-        className={`${ROW} ${ROW_INTERACTIVE}`}
+        className={`${ROW} ${ROW_INTERACTIVE} text-foreground`}
       >
         <Icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{t(link.labelKey)}</span>
@@ -85,6 +89,7 @@ export function MePage(): JSX.Element {
   const { data: user } = useCurrentUser();
   const { logout, isPending: isLoggingOut } = useLogout();
   const unreadCount = useNotificationStore(selectUnreadCount);
+  const theme = useThemeToggle();
 
   const moreLinks = linksForRole(ME_MORE_LINKS, user?.role);
   const name = user?.displayName?.trim() || user?.email || '';
@@ -120,7 +125,7 @@ export function MePage(): JSX.Element {
 
       <div
         data-testid="me-columns"
-        className="mt-4 grid gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-6"
+        className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start lg:gap-x-6"
       >
         <ul data-testid="me-daily" className={`${LIST} lg:col-start-1 lg:row-start-1`}>
           {ME_DAILY_LINKS.map(link => (
@@ -128,7 +133,7 @@ export function MePage(): JSX.Element {
           ))}
         </ul>
 
-        <section data-testid="me-more" className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <section data-testid="me-more" className="lg:col-start-2 lg:row-start-1">
           <h2 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
             {t('navigation.me.more')}
           </h2>
@@ -140,13 +145,23 @@ export function MePage(): JSX.Element {
         </section>
 
         <ul data-testid="me-account" className={`${LIST} lg:col-start-1 lg:row-start-2`}>
-          <li className={ROW}>
+          <li className={`${ROW} text-foreground`}>
             <SunMoon
               aria-hidden="true"
               className="h-[18px] w-[18px] shrink-0 text-muted-foreground"
             />
             <span className="min-w-0 flex-1">{t('navigation.me.theme')}</span>
-            <ThemeToggle size="sm" showLabel />
+            {/* Il tema di adesso, come nel mockup; il pulsante accanto è l'unico elemento interattivo della riga
+                e si chiama con l'azione («Attiva tema scuro»). Prima del montaggio il tema non si sa: niente valore. */}
+            {theme.mounted && (
+              <span
+                data-testid="me-theme-value"
+                className="text-xs font-bold text-muted-foreground"
+              >
+                {theme.isDark ? t('navigation.me.themeDark') : t('navigation.me.themeLight')}
+              </span>
+            )}
+            <ThemeToggle />
           </li>
           <li>
             <button

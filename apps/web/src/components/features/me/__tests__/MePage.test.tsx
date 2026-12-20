@@ -113,6 +113,53 @@ describe('MePage — la pagina «Tu» (#5464)', () => {
       expect(screen.getByTestId('me-daily')).toHaveClass('lg:col-start-1');
       expect(screen.getByTestId('me-more')).toHaveClass('lg:col-start-2');
     });
+
+    it('su desktop tema e «Esci» stanno a sinistra, nella riga sotto le voci e «Altro»', () => {
+      renderPage();
+
+      expect(screen.getByTestId('me-account')).toHaveClass('lg:col-start-1', 'lg:row-start-2');
+      expect(screen.getByTestId('me-daily')).toHaveClass('lg:row-start-1');
+      expect(screen.getByTestId('me-more')).toHaveClass('lg:row-start-1');
+    });
+
+    // WCAG 2.4.3: il focus segue il DOM, non la griglia. Se la posizione sulla griglia di un elemento non cresce
+    // con la sua posizione nel DOM (per righe, poi per colonne), chi tabula salta avanti e indietro.
+    it('su desktop l’ordine sulla griglia (per righe) è quello del DOM: l’ordine del focus è quello della lettura', () => {
+      renderPage();
+
+      const placement = (el: HTMLElement) => {
+        const classes = Array.from(el.classList);
+        const start = (axis: 'row' | 'col') => {
+          const match = classes.find(c => new RegExp(`^lg:${axis}-start-\\d+$`).test(c));
+          return match ? Number(match.split('-').at(-1)) : Number.NaN;
+        };
+        return { row: start('row'), col: start('col'), classes };
+      };
+
+      // The direct children of the grid, in DOM order.
+      const children = Array.from(screen.getByTestId('me-columns').children) as HTMLElement[];
+      expect(children.map(child => child.getAttribute('data-testid'))).toEqual([
+        'me-daily',
+        'me-more',
+        'me-account',
+      ]);
+
+      const cells = children.map(placement);
+      for (const cell of cells) {
+        expect(Number.isInteger(cell.row) && Number.isInteger(cell.col)).toBe(true);
+        // Nothing that moves an element out of its DOM position, or makes it cover two rows or columns.
+        expect(cell.classes.filter(c => /(^|:)(order-|row-span-|col-span-)/.test(c))).toEqual([]);
+      }
+      // The grid has no `grid-rows-*`, `grid-flow-*`: the rows are the implicit ones, in reading order.
+      expect(
+        Array.from(screen.getByTestId('me-columns').classList).filter(c =>
+          /(^|:)grid-(rows|flow)-/.test(c)
+        )
+      ).toEqual([]);
+
+      const rowMajor = [...cells].sort((a, b) => a.row - b.row || a.col - b.col);
+      expect(rowMajor).toEqual(cells);
+    });
   });
 
   describe("l'intestazione", () => {
@@ -285,6 +332,53 @@ describe('MePage — la pagina «Tu» (#5464)', () => {
 
       await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true));
       expect(screen.getByRole('button', { name: 'Attiva tema chiaro' })).toBeDefined();
+    });
+
+    it('«Esci» è rosso: ha il colore di pericolo e nessun altro colore del testo', () => {
+      renderPage();
+
+      const classes = Array.from(screen.getByRole('button', { name: 'Esci' }).classList);
+      expect(classes).toContain('text-destructive-text');
+      // Due classi di colore sullo stesso elemento: vince quella che sta dopo nel CSS compilato, non nella stringa.
+      expect(classes).not.toContain('text-foreground');
+      expect(classes.filter(c => /^text-(foreground|muted-foreground|primary)/.test(c))).toEqual(
+        []
+      );
+    });
+
+    it('la riga «Tema» mostra il tema di adesso, «Chiaro», e il pulsante offre «scuro»', async () => {
+      renderPage();
+
+      const value = await screen.findByTestId('me-theme-value');
+      expect(value.textContent).toBe('Chiaro');
+      expect(within(screen.getByTestId('me-account')).getByText('Tema')).toBeDefined();
+      expect(screen.getByRole('button', { name: 'Attiva tema scuro' })).toBeDefined();
+    });
+
+    it('la riga «Tema» mostra «Scuro» quando il tema è scuro, e il pulsante offre «chiaro»', async () => {
+      window.localStorage.setItem('theme', 'dark');
+      renderPage();
+
+      await waitFor(() => expect(screen.getByTestId('me-theme-value').textContent).toBe('Scuro'));
+      expect(screen.getByRole('button', { name: 'Attiva tema chiaro' })).toBeDefined();
+    });
+
+    it('un clic sul pulsante cambia il valore mostrato, da «Chiaro» a «Scuro»', async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Attiva tema scuro' }));
+
+      await waitFor(() => expect(screen.getByTestId('me-theme-value').textContent).toBe('Scuro'));
+    });
+
+    it('la riga «Tema» ha un solo elemento interattivo', () => {
+      renderPage();
+
+      const row = within(screen.getByTestId('me-account')).getByText('Tema').closest('li');
+      expect(row).not.toBeNull();
+      expect(within(row as HTMLElement).getAllByRole('button')).toHaveLength(1);
+      expect(within(row as HTMLElement).queryAllByRole('link')).toHaveLength(0);
     });
 
     it('«Esci» chiama logoutAction e poi manda a /login', async () => {

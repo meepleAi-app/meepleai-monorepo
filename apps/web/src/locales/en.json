@@ -564,6 +564,8 @@
       "sessions": "Sessions",
       "settings": "Settings",
       "theme": "Theme",
+      "themeDark": "Dark",
+      "themeLight": "Light",
       "title": "You",
       "toolkit": "Toolkit",
       "wishlist": "Wishlist"

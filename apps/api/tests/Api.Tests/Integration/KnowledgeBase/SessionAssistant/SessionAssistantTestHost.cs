@@ -57,19 +57,29 @@ public sealed class SessionAssistantHostFixture(SharedTestcontainersFixture shar
         }));
 }
 
-/// <summary>Il gateway con un copione: una risposta per chiamata, nell'ordine dato, e le richieste ricevute.</summary>
+/// <summary>
+/// Il gateway con un copione: una risposta per chiamata, nell'ordine dato, e le richieste ricevute. Su richiesta
+/// trattiene la prossima chiamata finché il test non la rilascia (#5420: un turno che resta aperto).
+/// </summary>
 internal sealed class ScriptedChatGateway
 {
     private readonly ConcurrentQueue<LlmCompletionResult> _script = new();
     private readonly ConcurrentQueue<LlmChatRequest> _requests = new();
     private readonly Mock<ILlmService> _mock = new();
+    private HeldChatCall? _held;
 
     public ScriptedChatGateway()
     {
         _mock.Setup(g => g.ChatAsync(It.IsAny<LlmChatRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((LlmChatRequest request, CancellationToken _) =>
+            .Returns(async (LlmChatRequest request, CancellationToken cancellationToken) =>
             {
                 _requests.Enqueue(request);
+                var held = Interlocked.Exchange(ref _held, null);
+                if (held is not null)
+                {
+                    await held.WaitForReleaseAsync(cancellationToken);
+                }
+
                 return _script.TryDequeue(out var next)
                     ? next
                     : LlmCompletionResult.CreateFailure("The test script has no more responses.");
@@ -80,8 +90,17 @@ internal sealed class ScriptedChatGateway
 
     public IReadOnlyList<LlmChatRequest> Requests => [.. _requests];
 
+    /// <summary>La prossima chiamata (una sola) entra, si fa registrare e aspetta <see cref="HeldChatCall.Release"/>.</summary>
+    public HeldChatCall HoldNextCall()
+    {
+        var held = new HeldChatCall();
+        Interlocked.Exchange(ref _held, held)?.Release();
+        return held;
+    }
+
     public void Reset(params LlmCompletionResult[] script)
     {
+        Interlocked.Exchange(ref _held, null)?.Release();
         _requests.Clear();
         _script.Clear();
         foreach (var response in script)
@@ -97,6 +116,23 @@ internal sealed class ScriptedChatGateway
         };
 
     public static LlmCompletionResult Says(string text) => LlmCompletionResult.CreateSuccess(text);
+}
+
+/// <summary>Una chiamata al gateway trattenuta: <see cref="Entered"/> si completa quando arriva.</summary>
+internal sealed class HeldChatCall
+{
+    private readonly TaskCompletionSource _entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task Entered => _entered.Task;
+
+    public void Release() => _released.TrySetResult();
+
+    internal async Task WaitForReleaseAsync(CancellationToken cancellationToken)
+    {
+        _entered.TrySetResult();
+        await _released.Task.WaitAsync(cancellationToken);
+    }
 }
 
 /// <summary>L'hub della sessione, finto: conta i messaggi trasmessi ai gruppi, per nome del metodo.</summary>

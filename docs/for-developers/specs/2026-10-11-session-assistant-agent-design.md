@@ -235,10 +235,14 @@ La risposta finale si bufferizza, perché passa da `FinalizeAsync` **prima** di 
    - `done`, con `responseId` e versione del profilo;
    - `error`, con un codice, al posto di `done`. Con `budget_paused`, `turn_timeout` e `assistant_unavailable` per un rifiuto del provider il ciclo si è fermato a metà: messaggi e proposte già create sono stati salvati, le proposte sono state inviate e `answer` porta il testo di ripiego. Un errore imprevisto dà `assistant_unavailable` da solo, senza `answer`: di quel turno non è stato salvato nulla.
 
-   I controlli del passo 1 avvengono prima del primo evento: se falliscono la risposta è un errore HTTP in JSON (`400` per una domanda vuota o troppo lunga, `403`, `404`, `409` con `assistant_disabled`, `assistant_model_without_tools` o `session_state_invalid`), non uno stream.
+   I controlli del passo 1 avvengono prima del primo evento: se falliscono la risposta è un errore HTTP in JSON (`400` per una domanda vuota o troppo lunga, `403`, `404`, `409` con `assistant_disabled`, `assistant_model_without_tools` o `session_state_invalid`), non uno stream. Dal #5420 ci sono anche il `403 tier_limit_exceeded` della quota del piano e il `429` di un secondo turno aperto (sotto).
 5. **Salvataggio**: i due messaggi del turno e le proposte, in un solo salvataggio. Le proposte citano il messaggio dell'assistente con `message_id`. Le citazioni stanno in `CitationsJson`, che il messaggio aveva già, nella forma `CitationDto` filtrata per tier: dopo un ricaricamento il pannello mostra ciò che ha mostrato il turno (A5). Le righe di costo le scrive il gateway.
 
-**Quota per piano**: fuori dal pilota. Arriva con la fetta 5g di ADR-095, non ancora consegnata; fino ad allora vale il tetto globale. L'host del pilota è uno solo.
+**Quota per piano e un turno alla volta** (#5420). Prima valeva solo il tetto globale, e il ciclo di un turno arriva a quattro chiamate al modello. Ora:
+
+- **Un turno aperto per host**: la rotta del turno ha la sua politica di concorrenza (`SessionAssistantTurn`, un permesso per utente, nessuna esenzione). Il secondo turno riceve `429` prima che il turno cominci, senza chiamate al modello e senza contare nella quota. Il permesso dura tutto lo stream. Il conto è nella memoria di ogni processo dell'API, quindi vale per replica.
+- **La quota del piano**: i turni si contano sulle query di sessione (`TierAction.SessionAgentQuery`, il campo «Query sessione» dei piani), le stesse dell'arbitro delle dispute, per utente e per giorno UTC. Oltre la quota il turno risponde `403 tier_limit_exceeded` con `limitType: "SessionAgentQuery"`, `current` e `max`, prima del primo evento. Il turno si conta quando è ammesso, dopo gli altri controlli e qualunque sia l'esito: un client che si disconnette a metà ha già fatto partire le chiamate. Admin ed editor non hanno limite, e il loro contatore non cresce. Se Redis non risponde il turno passa, con un warning e la metrica `meepleai.session_assistant.quota.unreadable`.
+- **Il pannello applica la stessa regola** (`AssistantTurnQuota`, lo stesso codice del turno): a quota finita dice `enabled: false`, `code: "tier_limit_exceeded"` e `quota` con `used`, `max` e `resetsAt`, e il frontend lo scrive nell'ora di chi legge.
 
 ### 6.3 Limiti ed errori
 
@@ -250,7 +254,7 @@ La risposta finale si bufferizza, perché passa da `FinalizeAsync` **prima** di 
 | **Il modello dichiara un'azione senza aver creato la proposta** («ho segnato 5 punti a Marco») | È il rischio più insidioso, perché l'host crede che il punteggio sia registrato. Il prompt vieta di dichiarare azioni compiute. Un controllo finale cerca affermazioni di questo tipo in un turno senza proposte, aggiunge un avviso e registra la metrica `claimed_action_without_proposal`. Il caso è nel set di valutazione. Lo spike ha mostrato una seconda forma, che il controllo copre allo stesso modo: il modello dice di aver **preparato una proposta** che non ha creato (§7.1) |
 | Il tetto rifiuta un giro a metà ciclo | Il ciclo si ferma: `error budget_paused` e «assistente in pausa» |
 | Il provider fallisce | Il gateway applica fallback e circuit breaker a ogni giro (§3.1) |
-| Un secondo turno mentre il primo è in corso | Il frontend disabilita l'invio durante un turno. Il repo non ha un lock distribuito, e il pilota non ne aggiunge uno: anche due turni concorrenti producono solo proposte, che la conferma protegge |
+| Un secondo turno mentre il primo è in corso | Il frontend disabilita l'invio durante un turno, ma la pagina monta due pannelli e l'host può aprire due schede. Dal #5420 la rotta rifiuta il secondo con `429` («C'è già una domanda in corso»), per replica. Con più repliche due turni possono ancora scrivere lo stesso thread: è #5426 |
 | Tempo | Una scadenza per turno, configurabile nel profilo. Il valore iniziale è 15 s, dal p95 misurato nello spike (§7.1) |
 
 ---

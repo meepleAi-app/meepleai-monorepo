@@ -40,4 +40,17 @@ internal static partial class MeepleAiMetrics
         name: "meepleai.session_assistant.proposals.resolved.total",
         unit: "proposals",
         description: "Session assistant proposals resolved by the host or the domain, by outcome, kind and profile version");
+
+    /// <summary>
+    /// #5420: le letture della quota dei turni fatte senza poter leggere il contatore, perché Redis non ha risposto. È
+    /// voluto che il turno passi, come la domanda della chat (<see cref="AnswerQuotaUnreadable"/>): la spesa la protegge
+    /// il tetto del gateway. Ma finché Redis è giù la quota non vale per nessuno, e questo contatore lo mostra.
+    /// Prometheus: <c>meepleai_session_assistant_quota_unreadable_checks_total</c>.
+    /// </summary>
+    public static readonly Counter<long> SessionAssistantQuotaUnreadable = Meter.CreateCounter<long>(
+        name: "meepleai.session_assistant.quota.unreadable",
+        unit: "checks",
+        description: "Session assistant quota reads made without the counter (Redis did not answer)");
+
+    public static void RecordSessionAssistantQuotaUnreadable() => SessionAssistantQuotaUnreadable.Add(1);
 }

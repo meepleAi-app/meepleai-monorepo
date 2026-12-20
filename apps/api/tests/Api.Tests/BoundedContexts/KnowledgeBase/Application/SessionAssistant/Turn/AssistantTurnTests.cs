@@ -12,7 +12,9 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant;
 using Api.Middleware.Exceptions;
 using Api.Services;
+using Api.SharedKernel.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Api.SharedKernel.Services;
 using Api.Tests.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.Tests.Constants;
 using FluentAssertions;
@@ -53,6 +55,8 @@ public sealed class AssistantTurnTests
     private readonly Mock<ILlmService> _gateway = new();
     private readonly Mock<IAssistantRuleSourceFactory> _ruleSources = new();
     private readonly Mock<IAssistantRuleSource> _rules = new();
+    private readonly Mock<ITierEnforcementService> _tiers = new();
+    private readonly List<string> _sequence = [];
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 10, 12, 20, 0, 0, TimeSpan.Zero));
     private readonly List<LlmChatRequest> _requests = [];
     private readonly List<AssistantProposal> _addedProposals = [];
@@ -76,6 +80,9 @@ public sealed class AssistantTurnTests
         _proposals.Setup(p => p.ListByThreadAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _proposals.Setup(p => p.ListOpenBySessionAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _ruleSources.Setup(f => f.Create(It.IsAny<AssistantRuleScope>())).Returns(_rules.Object);
+        Quota(current: 0);
+        _tiers.Setup(t => t.RecordUsageAsync(It.IsAny<Guid>(), It.IsAny<TierAction>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _sequence.Add("counted")).Returns(Task.CompletedTask);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -105,11 +112,20 @@ public sealed class AssistantTurnTests
             .ReturnsAsync(new PublishedAgentProfile(
                 version ?? VersionId, 3, AgentProfileTests.Content(model: "deepseek-flash", assistant: assistant)));
 
+    /// <summary>#5420: la quota dei turni del proprietario, cioè quella delle query di sessione del suo piano.</summary>
+    private void Quota(int current, int max = 30, bool readable = true) =>
+        _tiers.Setup(t => t.CheckUsageAsync(Owner, TierAction.SessionAgentQuery, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TierUsageCheck(current, max, readable, new DateTime(2026, 10, 13, 0, 0, 0, DateTimeKind.Utc)));
+
     private void Script(params LlmCompletionResult[] turns)
     {
         var queue = new Queue<LlmCompletionResult>(turns);
         _gateway.Setup(g => g.ChatAsync(It.IsAny<LlmChatRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<LlmChatRequest, CancellationToken>((request, _) => _requests.Add(request))
+            .Callback<LlmChatRequest, CancellationToken>((request, _) =>
+            {
+                _requests.Add(request);
+                _sequence.Add("model");
+            })
             .ReturnsAsync(() => queue.Count > 0 ? queue.Dequeue() : LlmCompletionResult.CreateFailure("script finished"));
     }
 
@@ -134,6 +150,7 @@ public sealed class AssistantTurnTests
         _ruleSources.Object,
         Grounded(),
         _unitOfWork.Object,
+        new AssistantTurnQuota(_tiers.Object, NullLogger<AssistantTurnQuota>.Instance),
         _time,
         NullLogger<AssistantTurnRunner>.Instance));
 
@@ -221,6 +238,106 @@ public sealed class AssistantTurnTests
         var act = () => AskAsync(language: new string('x', AssistantTurnRunner.MaxLanguageLength + 1));
 
         await act.Should().ThrowAsync<ValidationException>();
+    }
+
+    // ─── La quota del piano (#5420) ─────────────────────────────────────────────
+
+    /// <summary>
+    /// #5420: i turni si contano sulle query di sessione del piano. Oltre la quota il rifiuto è il 403
+    /// <c>tier_limit_exceeded</c> degli altri limiti del piano, prima di qualunque chiamata al modello.
+    /// </summary>
+    [Fact]
+    public async Task AHostOverTheQuota_IsRefusedWithTheTierLimit_BeforeAnyModelCall()
+    {
+        Quota(current: 30, max: 30);
+
+        var act = () => AskAsync();
+
+        var refusal = (await act.Should().ThrowAsync<TierLimitExceededException>()).Which;
+        refusal.LimitType.Should().Be(nameof(TierAction.SessionAgentQuery));
+        refusal.Current.Should().Be(30);
+        refusal.Max.Should().Be(30);
+        _gateway.Verify(g => g.ChatAsync(It.IsAny<LlmChatRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+        _tiers.Verify(t => t.RecordUsageAsync(It.IsAny<Guid>(), It.IsAny<TierAction>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Decisione 2 di #5420: il turno si conta all'ammissione, non a turno salvato. Un client che si disconnette
+    /// dopo aver fatto partire le chiamate ha già speso, e contandolo dopo il salvataggio non lo si conterebbe.
+    /// </summary>
+    [Fact]
+    public async Task AnAdmittedTurn_IsCountedOnce_BeforeTheModelIsCalled()
+    {
+        Script(Says("Tocca a Giulia."));
+
+        await AskAsync("A chi tocca?");
+
+        _tiers.Verify(t => t.RecordUsageAsync(Owner, TierAction.SessionAgentQuery, It.IsAny<CancellationToken>()), Times.Once);
+        _sequence.Should().StartWith("counted", "il turno si conta quando supera i controlli, prima della prima chiamata");
+    }
+
+    [Fact]
+    public async Task ATurnThatFails_IsStillCounted()
+    {
+        Script(Refuses(LlmAnswerErrorCodes.ProviderUnavailable));
+
+        var events = await AskAsync();
+
+        events[^1].Code.Should().Be("assistant_unavailable");
+        _tiers.Verify(t => t.RecordUsageAsync(Owner, TierAction.SessionAgentQuery, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// La quota viene dopo i controlli della sessione e del profilo, come nel pannello: un turno che quei controlli
+    /// rifiutano non si conta, e risponde con il suo codice anche a quota finita.
+    /// </summary>
+    [Fact]
+    public async Task ATurnRefusedByTheProfile_IsNotCounted_AndKeepsItsCode_EvenOverTheQuota()
+    {
+        Publish(SessionAssistantSettings.Disabled);
+        Quota(current: 30, max: 30);
+
+        var act = () => AskAsync();
+
+        (await act.Should().ThrowAsync<ConflictException>()).Which.ErrorCode.Should().Be("assistant_disabled");
+        _tiers.Verify(t => t.RecordUsageAsync(It.IsAny<Guid>(), It.IsAny<TierAction>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SomeoneWhoIsNotTheOwner_IsNotCounted()
+    {
+        var act = () => AskAsync(user: Guid.NewGuid());
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _tiers.Verify(t => t.RecordUsageAsync(It.IsAny<Guid>(), It.IsAny<TierAction>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>Admin ed editor non hanno un limite nel piano: il loro contatore non cresce, come nella chat.</summary>
+    [Fact]
+    public async Task AHostWithoutALimit_IsNotCounted()
+    {
+        Quota(current: 0, max: int.MaxValue);
+        Script(Says("Tocca a Giulia."));
+
+        var events = await AskAsync("A chi tocca?");
+
+        events[^1].Type.Should().Be("done");
+        _tiers.Verify(t => t.RecordUsageAsync(It.IsAny<Guid>(), It.IsAny<TierAction>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Decisione 4 di #5420: se Redis non risponde il turno passa, come la domanda della chat. Resta il tetto globale
+    /// del gateway, che invece blocca.
+    /// </summary>
+    [Fact]
+    public async Task WhenTheCounterCannotBeRead_TheTurnGoesThrough()
+    {
+        Quota(current: 0, max: 30, readable: false);
+        Script(Says("Tocca a Giulia."));
+
+        var events = await AskAsync("A chi tocca?");
+
+        events[^1].Type.Should().Be("done");
     }
 
     // ─── Il turno riuscito ──────────────────────────────────────────────────────

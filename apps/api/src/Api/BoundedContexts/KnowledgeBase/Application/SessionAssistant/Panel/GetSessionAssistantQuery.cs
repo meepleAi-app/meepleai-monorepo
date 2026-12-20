@@ -9,9 +9,16 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant.Panel;
 
 /// <summary>
 /// Se l'assistente risponde e, se no, perché: lo stesso codice che darebbe il turno
-/// (<c>assistant_disabled</c>, <c>assistant_model_without_tools</c> o <c>session_state_invalid</c>).
+/// (<c>assistant_disabled</c>, <c>assistant_model_without_tools</c>, <c>session_state_invalid</c> o, dal #5420,
+/// <c>tier_limit_exceeded</c>). <c>Quota</c> c'è solo con quest'ultimo.
 /// </summary>
-internal sealed record SessionAssistantAvailabilityDto(bool Enabled, string? Code);
+internal sealed record SessionAssistantAvailabilityDto(bool Enabled, string? Code, SessionAssistantQuotaDto? Quota = null);
+
+/// <summary>
+/// #5420: la quota del piano finita. <c>Used</c> e <c>Max</c> sono le query di sessione di oggi, turni e dispute
+/// insieme; <c>ResetsAt</c> è quando il conteggio riparte, in UTC.
+/// </summary>
+internal sealed record SessionAssistantQuotaDto(int Used, int Max, DateTime ResetsAt);
 
 /// <summary>
 /// Un messaggio della conversazione: <c>Role</c> è <c>user</c> o <c>assistant</c>. <c>Citations</c> sono le fonti
@@ -48,19 +55,22 @@ internal sealed class GetSessionAssistantQueryHandler : IQueryHandler<GetSession
     private readonly IChatThreadRepository _threads;
     private readonly IAssistantProposalRepository _proposals;
     private readonly IAssistantRulesReadiness _rules;
+    private readonly AssistantTurnQuota _quota;
 
     public GetSessionAssistantQueryHandler(
         IAssistantSessionDirectory directory,
         SessionAssistantAvailability availability,
         IChatThreadRepository threads,
         IAssistantProposalRepository proposals,
-        IAssistantRulesReadiness rules)
+        IAssistantRulesReadiness rules,
+        AssistantTurnQuota quota)
     {
         _directory = directory ?? throw new ArgumentNullException(nameof(directory));
         _availability = availability ?? throw new ArgumentNullException(nameof(availability));
         _threads = threads ?? throw new ArgumentNullException(nameof(threads));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _rules = rules ?? throw new ArgumentNullException(nameof(rules));
+        _quota = quota ?? throw new ArgumentNullException(nameof(quota));
     }
 
     public async Task<SessionAssistantPanelDto> Handle(GetSessionAssistantQuery query, CancellationToken cancellationToken)
@@ -73,7 +83,8 @@ internal sealed class GetSessionAssistantQueryHandler : IQueryHandler<GetSession
             throw new ForbiddenException("Only the session host can read the session assistant.");
         }
 
-        var availability = await AvailabilityAsync(access, query.Language, cancellationToken).ConfigureAwait(false);
+        var availability = await AvailabilityAsync(access, query.UserId, query.Language, cancellationToken)
+            .ConfigureAwait(false);
         // The notice only means something while the assistant answers: with it off or the game over, the panel
         // shows the reason instead and ignores the flag, so the probe's queries are not spent.
         bool? rulesLoaded = availability.Enabled
@@ -96,9 +107,12 @@ internal sealed class GetSessionAssistantQueryHandler : IQueryHandler<GetSession
             availability, messages, proposals.Select(AssistantProposalDto.From).ToList(), rulesLoaded);
     }
 
-    /// <summary>Nell'ordine dei controlli del turno: prima lo stato della sessione, poi il profilo.</summary>
+    /// <summary>
+    /// Nell'ordine dei controlli del turno: prima lo stato della sessione, poi il profilo, poi la quota del piano
+    /// (#5420). La quota si legge e basta: si conta solo un turno ammesso.
+    /// </summary>
     private async Task<SessionAssistantAvailabilityDto> AvailabilityAsync(
-        AssistantSessionAccess access, string? language, CancellationToken cancellationToken)
+        AssistantSessionAccess access, Guid userId, string? language, CancellationToken cancellationToken)
     {
         if (!access.AcceptsQuestions)
         {
@@ -106,6 +120,21 @@ internal sealed class GetSessionAssistantQueryHandler : IQueryHandler<GetSession
         }
 
         var result = await _availability.CheckAsync(language, cancellationToken).ConfigureAwait(false);
-        return new SessionAssistantAvailabilityDto(result.Enabled, result.Code);
+        if (!result.Enabled)
+        {
+            return new SessionAssistantAvailabilityDto(Enabled: false, result.Code);
+        }
+
+        // La condizione è quella del turno, Exceeded e basta: il momento della ripartenza è un dettaglio dell'avviso.
+        var quota = await _quota.CheckAsync(userId, cancellationToken).ConfigureAwait(false);
+        if (!quota.Exceeded)
+        {
+            return new SessionAssistantAvailabilityDto(result.Enabled, result.Code);
+        }
+
+        return new SessionAssistantAvailabilityDto(
+            Enabled: false,
+            AssistantTurnQuota.ExceededCode,
+            quota.ResetsAt is { } resetsAt ? new SessionAssistantQuotaDto(quota.Current, quota.Max, resetsAt) : null);
     }
 }

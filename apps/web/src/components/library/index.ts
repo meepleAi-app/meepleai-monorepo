@@ -4,9 +4,6 @@
  * Components for user game library management.
  */
 
-export { AddToLibraryButton, type AddToLibraryButtonProps } from './AddToLibraryButton';
-export { QuotaStatusBar, type QuotaStatusBarProps } from './QuotaStatusBar';
-export { QuotaStickyHeader, type QuotaStickyHeaderProps } from './QuotaStickyHeader';
 export { LibraryFilters, type LibraryFiltersProps } from './LibraryFilters';
 export { MeepleLibraryGameCard, MeepleLibraryGameCardSkeleton } from './MeepleLibraryGameCard';
 

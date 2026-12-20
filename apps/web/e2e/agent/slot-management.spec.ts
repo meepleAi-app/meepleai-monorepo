@@ -138,28 +138,6 @@ test.describe('Slot Management', () => {
     expect(endSessionCalled).toBe(true);
   });
 
-  test('should show upgrade CTA for locked slots', async ({ page }) => {
-    // Verify locked slots section exists
-    const lockedSlotCard = page.locator('[data-testid="locked-slot-card"]');
-    await expect(lockedSlotCard).toBeVisible();
-
-    // Verify premium benefits are listed
-    await expect(lockedSlotCard).toContainText('+3 additional');
-    await expect(lockedSlotCard).toContainText('Priority model');
-
-    // Verify upgrade button exists
-    const upgradeButton = page.locator('button:has-text("Upgrade")');
-    await expect(upgradeButton).toBeVisible();
-
-    // Click upgrade button
-    await upgradeButton.click();
-
-    // Verify pricing modal opens
-    const pricingModal = page.locator('[data-testid="pricing-modal"]');
-    await expect(pricingModal).toBeVisible();
-    await expect(pricingModal).toContainText('Premium');
-  });
-
   test('should handle end session error gracefully', async ({ page }) => {
     // Mock end session API with error
     await page.route('**/api/v1/agent-sessions/*/end', async route => {

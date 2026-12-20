@@ -1,7 +1,6 @@
 // Session Components - Consolidated Barrel Export
 
 // Session cards (formerly components/sessions/)
-export { SessionQuotaBar, type SessionQuotaBarProps } from './SessionQuotaBar';
 export {
   MeepleSessionCard,
   MeepleSessionCardSkeleton,

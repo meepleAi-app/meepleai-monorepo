@@ -2,7 +2,7 @@
  * useSessionQuota - TanStack Query hooks for session quota data (Issue #3075)
  *
  * Provides automatic caching and real-time quota information for game sessions.
- * Used by SessionQuotaBar and SessionQuotaSection components.
+ * Its query keys are shared with useActiveSessions, which invalidates them.
  */
 
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';

@@ -26,7 +26,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e/storybook',
-  testMatch: '*.snapshot.spec.ts',
+  // `*.render.spec.ts`: the sweep that renders every story file (#5413), the CI guard.
+  testMatch: ['*.snapshot.spec.ts', '*.render.spec.ts'],
   // Visual snapshots prefer sequential to avoid flakey diffs from parallel render races.
   fullyParallel: false,
   forbidOnly: !!process.env.CI,

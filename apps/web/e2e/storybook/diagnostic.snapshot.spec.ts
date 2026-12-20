@@ -52,6 +52,9 @@ const ERROR_SUBSTRINGS = [
   'No QueryClient set',
   'router mocks',
   'IntlProvider',
+  // #5413: the crash of every story under next 16.4 with @storybook/nextjs 10.5.7
+  // (`parentRenderTree` missing from the layout-router context mock).
+  'Cannot read properties of undefined',
 ];
 
 for (const { name, slug } of STORIES) {
@@ -60,12 +63,13 @@ for (const { name, slug } of STORIES) {
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(500);
 
-    const rootChildren = await page.locator('#storybook-root > *').count();
-    expect(rootChildren, `${name} should render content`).toBeGreaterThan(0);
-
+    // #5413: the text first, so a red names the cause instead of «0 children».
     const bodyText = await page.locator('body').innerText();
     for (const needle of ERROR_SUBSTRINGS) {
       expect(bodyText, `${name} should not show "${needle}" error`).not.toContain(needle);
     }
+
+    const rootChildren = await page.locator('#storybook-root > *').count();
+    expect(rootChildren, `${name} should render content`).toBeGreaterThan(0);
   });
 }

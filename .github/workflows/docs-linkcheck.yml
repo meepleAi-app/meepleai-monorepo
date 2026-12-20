@@ -1,12 +1,11 @@
 name: Docs Link Check
 
 on:
+  # Every PR, no `paths` filter (#5412): a PR that deletes or renames a file
+  # breaks the links that point at it without touching docs/, and those links
+  # sat there until an unrelated PR edited the document (#5364). The job exits
+  # after the checkout when there is nothing to check.
   pull_request:
-    paths:
-      - 'docs/**'
-      - 'CLAUDE.md'
-      - '.github/workflows/docs-linkcheck.yml'
-      - '.lycheeignore'
   workflow_dispatch:
     inputs:
       full_scan:
@@ -43,39 +42,23 @@ jobs:
       - name: Determine files to check
         id: files
         env:
+          EVENT_NAME: ${{ github.event_name }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           FULL_SCAN: ${{ github.event.inputs.full_scan || 'false' }}
+        # Full scan on dispatch, on full_scan=true, and on a PR that deletes or
+        # renames any file; otherwise the docs the PR adds or modifies. The rules
+        # and their tests: infra/scripts/docs-linkcheck-targets.sh and
+        # infra/scripts/tests/docs-linkcheck-targets.bats.
         run: |
           set -euo pipefail
-          if [[ "$FULL_SCAN" == "true" ]] || [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
-            echo "Mode: full scan (excluding .docs-archive/)"
-            git ls-files 'docs/**/*.md' 'CLAUDE.md' > .lychee-targets.txt
-          else
-            # Filter: A=Added, M=Modified. R=Renamed excluded — pure renames don't change file
-            # content, so re-checking them creates false positives when archived files retain
-            # relative links to currently-active docs/ siblings (those siblings haven't moved).
-            echo "Mode: PR-diff scan (base=$BASE_SHA head=$HEAD_SHA)"
-            git diff --name-only --diff-filter=AM "$BASE_SHA" "$HEAD_SHA" -- 'docs/**/*.md' 'CLAUDE.md' > .lychee-targets.txt || true
-          fi
-          # Exclude legitimate archive trees only (dead by definition).
-          # The 6-tree exclusion previously here (#1013, #1002) was retired by
-          # #1014 — all broken refs in docs/for-developers/{deployment,security,
-          # testing,plans}/, docs/for-claude/, and docs/superpowers/ (non-archive)
-          # have been fixed or stripped. See `scripts/quality/scan-broken-links.py`
-          # for the local equivalent of this gate.
-          if [[ -f .lychee-targets.txt ]]; then
-            grep -vE '^\.docs-archive/|^docs/superpowers/.*archive/' .lychee-targets.txt > .lychee-targets.filtered.txt || true
-            mv .lychee-targets.filtered.txt .lychee-targets.txt
-          fi
-          count=$(wc -l < .lychee-targets.txt)
-          echo "count=$count" >> "$GITHUB_OUTPUT"
-          echo "Will check $count file(s):"
-          cat .lychee-targets.txt || true
+          bash infra/scripts/docs-linkcheck-targets.sh >> "$GITHUB_OUTPUT"
+          echo "Will check $(wc -l < .lychee-targets.txt) file(s):"
+          cat .lychee-targets.txt
 
       - name: Skip if no doc changes
         if: steps.files.outputs.count == '0'
-        run: echo "No docs/CLAUDE.md changes in this PR — skipping link check."
+        run: echo "No docs/CLAUDE.md changes and nothing deleted or renamed in this PR — skipping link check."
 
       - name: Restore lychee cache
         if: steps.files.outputs.count != '0'
@@ -130,5 +113,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: context.issue.number,
-              body: `## Docs link check failed\n\n${body}\n\n_The check scans only files changed in this PR. Pre-existing broken links elsewhere in \`docs/\` are tracked separately. To scan everything: trigger this workflow manually with \`full_scan=true\`._`
+              body: `## Docs link check failed\n\n${body}\n\n_The check scans the docs this PR changes, or every doc when the PR deletes or renames a file (#5412). To scan everything: trigger this workflow manually with \`full_scan=true\`._`
             });

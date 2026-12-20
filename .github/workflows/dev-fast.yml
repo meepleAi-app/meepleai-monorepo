@@ -193,6 +193,9 @@ jobs:
               # #4978: k6-run-scenarios.bats runs tests/k6/utils/run-scenarios.sh, which
               # decides whether the K6 job of test-performance.yml is red.
               - 'tests/k6/utils/run-scenarios.sh'
+              # #5412: docs-linkcheck-targets.bats checks that the link-check workflow runs on
+              # every PR and calls the script that chooses the files.
+              - '.github/workflows/docs-linkcheck.yml'
               - 'apps/web/scripts/install-git-hooks.mjs'
               - 'apps/web/package.json'
               - '.github/workflows/dev-fast.yml'

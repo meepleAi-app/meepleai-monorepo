@@ -321,13 +321,21 @@ export function createLibraryClient({ httpClient }: CreateLibraryClientParams): 
      * La libreria come home (#5464, tappa 4 di #5297): i giochi dell'utente, del catalogo e privati, con il necessario
      * per la griglia (copertina, tinta, regole pronte, ultima partita, partita in corso). Il filtro e l'ordine sono
      * del client: il server manda l'elenco intero.
+     *
+     * Un `null` dal client HTTP (401 senza sessione, 204 senza corpo) **non** è una libreria vuota: la pagina
+     * direbbe «La tua libreria è vuota» con «+ Aggiungi un gioco» e la terrebbe in cache due minuti. Si lancia, e
+     * la pagina mostra l'errore con «Riprova». Come `getGameDetail`; `getLibrary`, che torna un elenco vuoto, è di
+     * prima.
      */
     async getLibraryHome(): Promise<LibraryHomeResponse> {
       const data = await httpClient.get<LibraryHomeResponse>(
         '/api/v1/library/home',
         LibraryHomeResponseSchema
       );
-      return data ?? { games: [] };
+      if (!data) {
+        throw new Error('Library home: no data (no session or an empty response)');
+      }
+      return data;
     },
 
     /**

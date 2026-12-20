@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/data-display/badge';
 import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { api } from '@/lib/api';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 import { useAddGameWizardStore, type SelectedGameData } from '@/lib/stores/add-game-wizard-store';
 
 import { CustomGameForm, type CustomGameValues } from './CustomGameForm';
@@ -133,6 +134,8 @@ export function GameSourceStep() {
           playingTimeMinutes: values.playingTimeMinutes ?? null,
           description: values.description ?? null,
         });
+        // La home «I miei giochi» (#5464) elenca i giochi privati: quello nuovo deve comparirci.
+        void invalidateLibraryHome();
 
         setSelectedGame({
           gameId: result.id,
@@ -225,7 +228,9 @@ export function GameSourceStep() {
       {/* No results after search */}
       {!loading && !error && results.length === 0 && debouncedTerm.trim() && !showCustomForm && (
         <div className="text-center py-4">
-          <p className="text-sm text-muted-foreground">Nessun risultato per &quot;{debouncedTerm}&quot;</p>
+          <p className="text-sm text-muted-foreground">
+            Nessun risultato per &quot;{debouncedTerm}&quot;
+          </p>
         </div>
       )}
 

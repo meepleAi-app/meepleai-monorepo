@@ -40,6 +40,7 @@ import type {
   AddPrivateGameRequest,
 } from '@/lib/api/schemas/private-games.schemas';
 import type { GameTint } from '@/lib/games/game-tint';
+import { invalidateLibraryHome, libraryHomeKey } from '@/lib/library/library-home-cache';
 import {
   libraryFixtures,
   parseLibraryStateOverride,
@@ -69,6 +70,8 @@ export const libraryKeys = {
   privateGame: (id: string) => [...libraryKeys.all, 'privateGame', id] as const,
   privateGames: (params?: Record<string, unknown>) =>
     [...libraryKeys.all, 'privateGames', { params }] as const,
+  // La home «I miei giochi» (#5464): vedi `lib/library/library-home-cache.ts` e `useLibraryHome`.
+  home: () => libraryHomeKey,
 };
 
 /**
@@ -280,6 +283,10 @@ export function useAddGameToLibrary(): UseMutationResult<
 
       return { previousGameStatus, previousQuota, previousCollectionStatus };
     },
+    onSuccess: () => {
+      // La home «I miei giochi» (#5464) non ha una scrittura ottimistica: si rinnova solo se il gioco è entrato.
+      void invalidateLibraryHome(queryClient);
+    },
     onError: (_err, { gameId }, context) => {
       // Rollback to previous data on error
       if (context?.previousGameStatus) {
@@ -435,6 +442,10 @@ export function useRemoveGameFromLibrary(): UseMutationResult<void, Error, strin
         previousCollectionStatus,
       };
     },
+    onSuccess: () => {
+      // La home «I miei giochi» (#5464) non ha una scrittura ottimistica: si rinnova solo se il gioco è uscito.
+      void invalidateLibraryHome(queryClient);
+    },
     onError: (_err, gameId, context) => {
       // Rollback to previous data on error
       if (context?.previousLibrary) {
@@ -505,6 +516,8 @@ export function useUpdateLibraryEntry(): UseMutationResult<
       // Invalidate library list and stats
       queryClient.invalidateQueries({ queryKey: libraryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
+      // La home «I miei giochi» (#5464)
+      void invalidateLibraryHome(queryClient);
       // Invalidate game status
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(variables.gameId) });
     },
@@ -531,6 +544,10 @@ export function useToggleLibraryFavorite(): UseMutationResult<
   return useMutation({
     mutationFn: async ({ gameId, isFavorite }: { gameId: string; isFavorite: boolean }) => {
       return api.library.updateEntry(gameId, { isFavorite });
+    },
+    onSuccess: () => {
+      // La home «I miei giochi» (#5464) non ha una scrittura ottimistica: si rinnova solo se la scrittura è riuscita.
+      void invalidateLibraryHome(queryClient);
     },
     onMutate: async ({ gameId, isFavorite }) => {
       // Cancel any outgoing refetches to avoid overwriting optimistic update
@@ -660,6 +677,8 @@ export function useUpdateGameState(): UseMutationResult<
       // Invalidate library list and stats
       queryClient.invalidateQueries({ queryKey: libraryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
+      // La home «I miei giochi» (#5464)
+      void invalidateLibraryHome(queryClient);
       // Invalidate game status
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(variables.gameId) });
     },

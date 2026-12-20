@@ -6,6 +6,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { GameSourceStep } from '../GameSourceStep';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';
 
 // Mock the api module
@@ -125,5 +127,52 @@ describe('GameSourceStep', () => {
     render(<GameSourceStep />);
     expect(screen.getByText('Catan')).toBeInTheDocument();
     expect(screen.getByText('Selezionato')).toBeInTheDocument();
+  });
+
+  // #5464: la home «I miei giochi» elenca anche i giochi privati e non si rilegge al ritorno sulla pagina
+  // (`refetchOnMount: false`): il gioco personalizzato creato qui deve segnarla da rileggere, uno rifiutato no.
+  describe('home della libreria (#5464)', () => {
+    const homeIsInvalidated = () =>
+      getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+    function fillAndSubmitCustomGame() {
+      render(<GameSourceStep />);
+      fireEvent.click(screen.getByText('Crea gioco personalizzato'));
+      fireEvent.change(screen.getByLabelText('Nome gioco *'), {
+        target: { value: 'Il mio gioco' },
+      });
+      fireEvent.change(screen.getByLabelText('Min giocatori *'), { target: { value: '2' } });
+      fireEvent.change(screen.getByLabelText('Max giocatori *'), { target: { value: '4' } });
+      fireEvent.click(screen.getByText('Crea gioco'));
+    }
+
+    beforeEach(() => {
+      getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+    });
+
+    it('un gioco personalizzato creato la rinnova', async () => {
+      vi.mocked(api.library.addPrivateGame).mockResolvedValueOnce({
+        id: 'private-1',
+        title: 'Il mio gioco',
+        minPlayers: 2,
+        maxPlayers: 4,
+      } as never);
+      expect(homeIsInvalidated()).toBe(false);
+
+      fillAndSubmitCustomGame();
+
+      await waitFor(() => expect(homeIsInvalidated()).toBe(true));
+    });
+
+    it('una creazione rifiutata non la tocca', async () => {
+      vi.mocked(api.library.addPrivateGame).mockRejectedValueOnce(new Error('rifiutata'));
+
+      fillAndSubmitCustomGame();
+
+      expect(
+        await screen.findByText('Errore nella creazione del gioco. Riprova.')
+      ).toBeInTheDocument();
+      expect(homeIsInvalidated()).toBe(false);
+    });
   });
 });

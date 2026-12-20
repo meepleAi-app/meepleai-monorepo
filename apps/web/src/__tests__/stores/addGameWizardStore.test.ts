@@ -7,6 +7,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { toast } from '@/components/layout';
 import { api } from '@/lib/api';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 import {
   useAddGameWizardStore,
   type CustomGameData,
@@ -336,12 +338,8 @@ describe('addGameWizardStore', () => {
 
     it('submitWizard handles custom game submission via private game API', async () => {
       const customData: CustomGameData = { name: 'My Custom Game' };
-      const {
-        selectCustomGame,
-        setCustomGameData,
-        setStep,
-        submitWizard,
-      } = useAddGameWizardStore.getState();
+      const { selectCustomGame, setCustomGameData, setStep, submitWizard } =
+        useAddGameWizardStore.getState();
 
       // Mock window.location.href
       delete (window as { location?: unknown }).location;
@@ -368,7 +366,9 @@ describe('addGameWizardStore', () => {
       });
 
       // Should show success toast
-      expect(toast.success).toHaveBeenCalledWith(ADD_GAME_WIZARD_MESSAGES.gameAdded('My Custom Game'));
+      expect(toast.success).toHaveBeenCalledWith(
+        ADD_GAME_WIZARD_MESSAGES.gameAdded('My Custom Game')
+      );
 
       // Should reset store
       const { isCustomGame } = useAddGameWizardStore.getState();
@@ -400,12 +400,8 @@ describe('addGameWizardStore', () => {
 
     it('submitWizard handles PDF association when uploaded', async () => {
       const mockGame: Game = { id: '1', title: 'Catan', createdAt: '2024-01-01' };
-      const {
-        selectSharedGame,
-        setUploadedPdf,
-        setStep,
-        submitWizard,
-      } = useAddGameWizardStore.getState();
+      const { selectSharedGame, setUploadedPdf, setStep, submitWizard } =
+        useAddGameWizardStore.getState();
 
       // Mock window.location.href
       delete (window as { location?: unknown }).location;
@@ -450,11 +446,59 @@ describe('addGameWizardStore', () => {
     });
   });
 
+  // #5464: la home «I miei giochi» (`/library`) legge l'elenco in cache e non lo rilegge al ritorno sulla pagina
+  // (`refetchOnMount: false`). Il gioco aggiunto dal wizard deve segnarla da rileggere; uno rifiutato no.
+  describe('home della libreria (#5464)', () => {
+    const homeIsInvalidated = () =>
+      getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+    beforeEach(() => {
+      delete (window as { location?: unknown }).location;
+      window.location = { href: '' } as Location;
+      getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+    });
+
+    it('un gioco privato aggiunto la rinnova', async () => {
+      vi.mocked(api.library.addPrivateGame).mockResolvedValueOnce({ id: 'private-entry' } as any);
+      const { selectCustomGame, setCustomGameData, setStep, submitWizard } =
+        useAddGameWizardStore.getState();
+      selectCustomGame();
+      setCustomGameData({ name: 'My Custom Game' });
+      setStep(4);
+      expect(homeIsInvalidated()).toBe(false);
+
+      await submitWizard();
+
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it('un gioco del catalogo aggiunto la rinnova', async () => {
+      vi.mocked(api.library.addGame).mockResolvedValueOnce({ id: 'entry' } as any);
+      const { selectSharedGame, setStep, submitWizard } = useAddGameWizardStore.getState();
+      selectSharedGame({ id: '1', title: 'Catan', createdAt: '2024-01-01' } as Game);
+      setStep(4);
+
+      await submitWizard();
+
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it("un'aggiunta rifiutata non la tocca", async () => {
+      vi.mocked(api.library.addGame).mockRejectedValueOnce(new Error('Quota exceeded'));
+      const { selectSharedGame, setStep, submitWizard } = useAddGameWizardStore.getState();
+      selectSharedGame({ id: '1', title: 'Catan', createdAt: '2024-01-01' } as Game);
+      setStep(4);
+
+      await submitWizard();
+
+      expect(homeIsInvalidated()).toBe(false);
+    });
+  });
+
   describe('Reset', () => {
     it('reset clears all state', () => {
       const mockGame: Game = { id: '1', title: 'Catan', createdAt: '2024-01-01' };
-      const { selectSharedGame, setUploadedPdf, setStep, reset } =
-        useAddGameWizardStore.getState();
+      const { selectSharedGame, setUploadedPdf, setStep, reset } = useAddGameWizardStore.getState();
 
       // Set some state
       selectSharedGame(mockGame);

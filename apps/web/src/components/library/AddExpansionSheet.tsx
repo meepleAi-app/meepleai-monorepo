@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/na
 import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { api } from '@/lib/api';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 
 const DEBOUNCE_MS = 400;
 
@@ -146,6 +147,8 @@ export function AddExpansionSheet({
         maxPlayers: 4,
         yearPublished: selectedResult.yearPublished ?? undefined,
       });
+      // La home «I miei giochi» (#5464) elenca i giochi privati: l'espansione c'è anche se il passo 2 fallisce.
+      void invalidateLibraryHome();
 
       // Step 2: Create entity link: expansion -> base game
       await api.library.createEntityLink({

@@ -6,6 +6,8 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';
 
 // Mock the API module
@@ -292,6 +294,54 @@ describe('GameInfoStep', () => {
 
     // Should NOT show success state
     expect(screen.queryByTestId('success-state')).not.toBeInTheDocument();
+  });
+
+  // --- La home «I miei giochi» (#5464) ---
+  // `/library` legge l'elenco in cache e non lo rilegge al ritorno sulla pagina (`refetchOnMount: false`):
+  // un gioco aggiunto o cambiato qui deve segnarla da rileggere, una scrittura rifiutata no.
+
+  describe('home della libreria (#5464)', () => {
+    const homeIsInvalidated = () =>
+      getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+    beforeEach(() => {
+      getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+    });
+
+    it('un gioco del catalogo aggiunto la rinnova', async () => {
+      initializeWithGame(mockCatalogGame);
+      mockApi.library.addGame.mockResolvedValueOnce({ id: 'entry-new' });
+      expect(homeIsInvalidated()).toBe(false);
+
+      render(<GameInfoStep {...defaultProps} />);
+      fireEvent.click(screen.getByTestId('save-button'));
+
+      expect(await screen.findByTestId('success-state')).toBeInTheDocument();
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it('un gioco privato modificato e aggiunto la rinnova', async () => {
+      initializeWithGame(mockCustomGame);
+      mockApi.library.updatePrivateGame.mockResolvedValueOnce({});
+      mockApi.library.addGame.mockResolvedValueOnce({ id: 'entry-custom' });
+
+      render(<GameInfoStep {...defaultProps} />);
+      fireEvent.click(screen.getByTestId('save-button'));
+
+      expect(await screen.findByTestId('success-state')).toBeInTheDocument();
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it("un'aggiunta rifiutata non la tocca", async () => {
+      initializeWithGame(mockCatalogGame);
+      mockApi.library.addGame.mockRejectedValueOnce(new Error('Quota exceeded'));
+
+      render(<GameInfoStep {...defaultProps} />);
+      fireEvent.click(screen.getByTestId('save-button'));
+
+      expect(await screen.findByTestId('save-error')).toBeInTheDocument();
+      expect(homeIsInvalidated()).toBe(false);
+    });
   });
 
   // --- No game selected ---

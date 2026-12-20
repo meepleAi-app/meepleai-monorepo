@@ -13,6 +13,7 @@ import { renderWithQuery } from '@/__tests__/utils/query-test-utils';
 import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { ApiError, ValidationError } from '@/lib/api/core/errors';
 import { PaginatedPrivateGamesResponseSchema } from '@/lib/api/schemas/private-games.schemas';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
 import { makeQueryClient } from '@/lib/queryClient';
 
 const library = vi.hoisted(() => ({
@@ -368,5 +369,66 @@ describe('PrivateGamesClient and the page of the game (#5315, review of C4)', ()
 
     expect(await within(confirm).findByText(/could not be deleted/)).toBeInTheDocument();
     expect(queryClient.getQueryData(libraryKeys.privateGame(GAME_ID))).toEqual(page.items[0]);
+  });
+});
+
+describe('PrivateGamesClient and the library home (#5464)', () => {
+  // `/library` lists the private games too and keeps its read in the cache (`refetchOnMount: false`): after an
+  // edit or a deletion that read goes stale (the old title, or a link to a game that is gone).
+  function withTheHomeRead(): QueryClient {
+    const queryClient = makeQueryClient();
+    queryClient.setQueryData(libraryHomeKey, { games: [] });
+    return queryClient;
+  }
+  const homeIsInvalidated = (queryClient: QueryClient) =>
+    queryClient.getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+  it('an edited game marks the home to be read again', async () => {
+    library.updatePrivateGame.mockResolvedValue({ ...page.items[0], title: 'Tile Empires' });
+    const queryClient = withTheHomeRead();
+    await choose('Edit', queryClient);
+    const dialog = await screen.findByRole('dialog');
+    expect(homeIsInvalidated(queryClient)).toBe(false);
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(homeIsInvalidated(queryClient)).toBe(true);
+  });
+
+  it('a deleted game marks the home to be read again: no dead link to it', async () => {
+    const queryClient = withTheHomeRead();
+    await choose('Delete', queryClient);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(homeIsInvalidated(queryClient)).toBe(false);
+
+    await userEvent.click(within(confirm).getByTestId('confirm-delete-btn'));
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(homeIsInvalidated(queryClient)).toBe(true);
+  });
+
+  it('a refused edit leaves the home as it is', async () => {
+    library.updatePrivateGame.mockRejectedValueOnce(refused(500));
+    const queryClient = withTheHomeRead();
+    await choose('Edit', queryClient);
+    const dialog = await screen.findByRole('dialog');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }));
+
+    expect(await within(dialog).findByText(/could not be saved/)).toBeInTheDocument();
+    expect(homeIsInvalidated(queryClient)).toBe(false);
+  });
+
+  it('a refused deletion leaves the home as it is', async () => {
+    library.deletePrivateGame.mockRejectedValueOnce(refused(500));
+    const queryClient = withTheHomeRead();
+    await choose('Delete', queryClient);
+    const confirm = await screen.findByRole('alertdialog');
+
+    await userEvent.click(within(confirm).getByTestId('confirm-delete-btn'));
+
+    expect(await within(confirm).findByText(/could not be deleted/)).toBeInTheDocument();
+    expect(homeIsInvalidated(queryClient)).toBe(false);
   });
 });

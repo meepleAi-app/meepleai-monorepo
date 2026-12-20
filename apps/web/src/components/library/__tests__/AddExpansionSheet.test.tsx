@@ -21,6 +21,8 @@ vi.mock('@/lib/api', () => ({
 }));
 
 import { api } from '@/lib/api';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 import { AddExpansionSheet } from '../AddExpansionSheet';
 
 const mockSearch = vi.mocked(api.sharedGames.search);
@@ -289,6 +291,47 @@ describe('AddExpansionSheet', () => {
     vi.advanceTimersByTime(200); // Less than 400ms — debounce not yet expired
 
     expect(mockSearch).toHaveBeenCalledTimes(1); // Still only the initial call
+  });
+
+  // #5464: la home «I miei giochi» elenca anche i giochi privati e non si rilegge al ritorno sulla pagina
+  // (`refetchOnMount: false`): l'espansione creata deve segnarla da rileggere, una creazione rifiutata no.
+  describe('home della libreria (#5464)', () => {
+    const homeIsInvalidated = () =>
+      getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+    async function selectAndAdd() {
+      render(<AddExpansionSheet {...defaultProps} />);
+      fireEvent.change(screen.getByTestId('search-input'), { target: { value: 'Seafarers' } });
+      vi.advanceTimersByTime(400);
+      await waitFor(() => expect(screen.getByText('Catan: Seafarers')).toBeInTheDocument());
+      fireEvent.click(screen.getByText('Catan: Seafarers'));
+      fireEvent.click(await screen.findByTestId('add-button'));
+    }
+
+    beforeEach(() => {
+      getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+      mockSearch.mockResolvedValue(makeCatalogResponse());
+    });
+
+    it("un'espansione creata la rinnova", async () => {
+      mockAddPrivateGame.mockResolvedValue(makePrivateGameDto());
+      mockCreateEntityLink.mockResolvedValue(makeEntityLinkDto());
+      expect(homeIsInvalidated()).toBe(false);
+
+      await selectAndAdd();
+
+      await waitFor(() => expect(mockCreateEntityLink).toHaveBeenCalled());
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it('una creazione rifiutata non la tocca', async () => {
+      mockAddPrivateGame.mockRejectedValue(new Error('Server error'));
+
+      await selectAndAdd();
+
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(homeIsInvalidated()).toBe(false);
+    });
   });
 
   it('calls onClose when the close button is clicked', () => {

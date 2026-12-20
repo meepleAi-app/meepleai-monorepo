@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toast } from '@/components/layout';
 import { ApiError } from '@/lib/api/core/errors';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 
 import { GameCreationStep } from '../GameCreationStep';
 
@@ -79,5 +81,38 @@ describe('GameCreationStep — private games at the limit (#5397)', () => {
     await waitFor(() =>
       expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Creazione fallita: Title is required')
     );
+  });
+});
+
+// #5464: la home «I miei giochi» elenca anche i giochi privati e non si rilegge al ritorno sulla pagina
+// (`refetchOnMount: false`): il gioco creato qui deve segnarla da rileggere, uno rifiutato no.
+describe('GameCreationStep — la home della libreria (#5464)', () => {
+  const homeIsInvalidated = () =>
+    getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+  beforeEach(() => {
+    addPrivateGame.mockReset();
+    getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+  });
+
+  it('un gioco privato creato la rinnova', async () => {
+    addPrivateGame.mockResolvedValue({ id: 'private-1' });
+    expect(homeIsInvalidated()).toBe(false);
+
+    const onComplete = renderUserStep();
+
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    expect(homeIsInvalidated()).toBe(true);
+  });
+
+  it('una creazione rifiutata non la tocca', async () => {
+    addPrivateGame.mockRejectedValue(
+      new ApiError({ message: 'Title is required', statusCode: 422, code: 'validation_error' })
+    );
+
+    renderUserStep();
+
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalled());
+    expect(homeIsInvalidated()).toBe(false);
   });
 });

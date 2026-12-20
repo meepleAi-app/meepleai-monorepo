@@ -168,6 +168,18 @@ describe('libraryClient.getLibraryHome', () => {
     await expect(client.getLibraryHome()).resolves.toEqual({ games: [] });
   });
 
+  it('un 401 (senza sessione) non è una libreria vuota: lancia', async () => {
+    const { client } = clientAnswering(() => new Response(null, { status: 401 }));
+
+    await expect(client.getLibraryHome()).rejects.toThrow(/no data/);
+  });
+
+  it('un 204 (senza corpo) non è una libreria vuota: lancia', async () => {
+    const { client } = clientAnswering(() => new Response(null, { status: 204 }));
+
+    await expect(client.getLibraryHome()).rejects.toThrow(/no data/);
+  });
+
   it('una risposta fuori contratto è un errore di schema, non una griglia con dati inventati', async () => {
     const { client } = clientAnswering(() => json(200, { games: [game({ isPrivate: 'sì' })] }));
 

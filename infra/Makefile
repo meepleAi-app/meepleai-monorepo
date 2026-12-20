@@ -1,17 +1,24 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose -f docker-compose.yml
 
+# #5452 — il pacchetto locale delle copertine BGG (fuori dal repository, ADR-059 §7). Se c'è, dev,
+# dev-core e dev-from-snapshot lo montano in sola lettura nell'API e il seed lo legge. Senza
+# manifest.csv il file compose non si aggiunge: compose creerebbe sull'host una cartella vuota.
+BGG_COVERS_DIR ?= ../../meepleai-bgg-covers-package
+export BGG_COVERS_DIR
+BGG_COVERS_COMPOSE := $(if $(wildcard $(BGG_COVERS_DIR)/manifest.csv),-f compose.bgg-covers.yml)
+
 # === Environments ===
 
 dev: ## Start full local development (all profiles)
 	@bash scripts/seed-status.sh --brief || true
-	$(COMPOSE) -f compose.dev.yml \
+	$(COMPOSE) -f compose.dev.yml $(BGG_COVERS_COMPOSE) \
 		--profile ai --profile monitoring --profile automation \
 		--profile proxy --profile storage up -d
 
 dev-core: ## Start core only (postgres, redis, api, web)
 	@bash scripts/seed-status.sh --brief || true
-	$(COMPOSE) -f compose.dev.yml up -d
+	$(COMPOSE) -f compose.dev.yml $(BGG_COVERS_COMPOSE) up -d
 
 dev-down: ## Stop dev environment
 	$(COMPOSE) -f compose.dev.yml --profile ai --profile monitoring \
@@ -294,6 +301,9 @@ seed-index: ## Bake: indicizza tutti i PDF e produce snapshot locale
 	@bash scripts/seed-index-dump.sh
 	@echo "::notice:: snapshot pronto in data/snapshots/ — lancia 'make seed-index-publish' per caricarlo"
 
+bgg-covers-export: ## Add to the local BGG cover package the covers re-hosted since (#5452)
+	@bash scripts/bgg-covers-export.sh
+
 seed-index-publish: ## Upload snapshot più recente a seed blob bucket
 	@bash scripts/seed-index-publish.sh
 
@@ -303,7 +313,7 @@ dev-from-snapshot: ## Dev env con seed pre-indicizzato (veloce, consume flow)
 	$(COMPOSE) -f compose.dev.yml up -d postgres
 	@bash scripts/wait-for-healthy.sh postgres 60
 	@bash scripts/snapshot-restore.sh
-	@SKIP_CATALOG_SEED=true $(COMPOSE) -f compose.dev.yml --profile ai up -d
+	@SKIP_CATALOG_SEED=true $(COMPOSE) -f compose.dev.yml $(BGG_COVERS_COMPOSE) --profile ai up -d
 	@echo "::notice:: dev env pronto (snapshot $$(cat data/snapshots/.latest))"
 
 dev-from-snapshot-force: ## Come dev-from-snapshot ma azzera il volume postgres

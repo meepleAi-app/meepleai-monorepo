@@ -8,10 +8,26 @@
  * because no CI built Storybook. This sweep is that guard.
  *
  * It reads the built index (`/index.json`), takes the first story of each
- * file, and opens it in a fresh context. A story fails when Storybook shows
- * its error display, when its root stays empty, or when it gives no outcome
+ * file, and opens it in a fresh context. The verdict is Storybook's own: a
+ * listener installed before any page script hears the preview channel, and
+ * the sweep waits for `storyFinished`, which the preview emits after the
+ * render, the play function and afterEach, on its error path too. A story
+ * fails when Storybook shows its error display, when the channel reports an
+ * exception (`storyThrewException`, `storyErrored`,
+ * `playFunctionThrewException`, `unhandledErrorsWhilePlaying`,
+ * `storyMissing`), when `storyFinished` says `error`, when `#storybook-root`
+ * still has no child after the story finished, or when no outcome comes
  * within STORY_TIMEOUT_MS (measured on the Node side: a story can block the
  * page's main thread, and then no in-page wait ever returns).
+ *
+ * The empty root is a verdict of its own because Storybook does not give one:
+ * `storyFinished` says `success` once React's render call returns, even when
+ * the whole tree suspended and nothing ever committed. The global decorators
+ * always commit something (next-themes puts its `<script>` there), so a root
+ * with no child at all means the tree above them never rendered. A story that
+ * draws only into a portal, or renders `null` inside the providers, is not
+ * caught, and neither is one that draws its error as ordinary UI: the sweep
+ * guards that stories run, not what they show.
  *
  * KNOWN_BROKEN lists the stories that are broken for reasons of their own.
  * It can only get shorter, and the test enforces all three directions:
@@ -28,7 +44,7 @@ import { expect, test, type Browser } from '@playwright/test';
 /** Story id → why it is broken and where that is tracked (#5446). */
 const KNOWN_BROKEN: Readonly<Record<string, string>> = {
   'authenticated-sp4-kb-detail--default': '#5446: React #438, use() receives undefined',
-  'authenticated-sp4-kb-hub--default': '#5446: the page blocks, no outcome in 30 s',
+  'authenticated-sp4-kb-hub--default': '#5446: nothing commits, empty #storybook-root',
   'authenticated-sp4-toolkit-play--default': '#5446: Session ID is required',
   'pages-landingpage--default': '#5446: React #482, an async component rendered as a client one',
   'public-sp3-shared-games--default': '#5446: React #482, the page is an async server component',
@@ -39,6 +55,8 @@ const KNOWN_BROKEN: Readonly<Record<string, string>> = {
 };
 
 const STORY_TIMEOUT_MS = 30_000;
+/** After `storyFinished`, how long a root with no child may take to commit one. */
+const COMMIT_GRACE_MS = 5_000;
 const CONCURRENCY = 4;
 
 interface IndexEntry {
@@ -52,14 +70,63 @@ interface Outcome {
   readonly ok: boolean;
   readonly detail: string;
   /**
-   * No verdict on the story: no error display and an empty root when time ran out,
-   * or a navigation that failed in the network stack (`page.goto: net::…`).
+   * No verdict on the story: no outcome from Storybook when time ran out, or a
+   * navigation that failed in the network stack (`page.goto: net::…`).
    */
   readonly stalled?: boolean;
 }
 
+/**
+ * Runs in the page before any of its scripts (Playwright serialises it: no
+ * closure over this module). The preview assigns `__STORYBOOK_ADDONS_CHANNEL__`
+ * once while it boots; the setter attaches the listeners at that moment, so no
+ * event of the first render can go by unheard.
+ */
+function listenToStorybook(): void {
+  interface Sweep {
+    finished: string | null;
+    errors: string[];
+  }
+  interface Channel {
+    on(event: string, listener: (payload: unknown) => void): void;
+  }
+  const sweep: Sweep = { finished: null, errors: [] };
+  (window as unknown as { __storybookSweep: Sweep }).__storybookSweep = sweep;
+  const describe = (payload: unknown): string => {
+    if (Array.isArray(payload)) return payload.map(describe).join('; ');
+    if (payload !== null && typeof payload === 'object') {
+      const o = payload as { message?: unknown; description?: unknown; title?: unknown };
+      return String(o.message ?? o.description ?? o.title ?? JSON.stringify(payload)).split(
+        '\n'
+      )[0];
+    }
+    return String(payload);
+  };
+  let channel: Channel | undefined;
+  Object.defineProperty(window, '__STORYBOOK_ADDONS_CHANNEL__', {
+    configurable: true,
+    get: () => channel,
+    set: (value: Channel) => {
+      channel = value;
+      value.on('storyFinished', payload => {
+        sweep.finished = String((payload as { status?: unknown } | null)?.status ?? 'unknown');
+      });
+      for (const event of [
+        'storyErrored',
+        'storyThrewException',
+        'playFunctionThrewException',
+        'unhandledErrorsWhilePlaying',
+        'storyMissing',
+      ]) {
+        value.on(event, payload => sweep.errors.push(`${event}: ${describe(payload)}`));
+      }
+    },
+  });
+}
+
 async function renderStory(browser: Browser, baseURL: string, id: string): Promise<Outcome> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addInitScript(listenToStorybook);
   const page = await context.newPage();
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -67,21 +134,51 @@ async function renderStory(browser: Browser, baseURL: string, id: string): Promi
   const attempt = (async (): Promise<Outcome> => {
     await page.goto(`${baseURL}/iframe.html?id=${encodeURIComponent(id)}&viewMode=story`);
     await page.waitForFunction(
-      () =>
-        document.body.classList.contains('sb-show-errordisplay') ||
-        document.querySelector('#storybook-root > *') !== null,
+      () => {
+        const sweep = (
+          window as unknown as {
+            __storybookSweep?: { finished: string | null; errors: string[] };
+          }
+        ).__storybookSweep;
+        return (
+          document.body.classList.contains('sb-show-errordisplay') ||
+          (sweep !== undefined &&
+            (sweep.finished !== null || sweep.errors.some(e => e.startsWith('storyMissing'))))
+        );
+      },
       undefined,
       { timeout: STORY_TIMEOUT_MS }
     );
-    // An effect or a lazy chunk can still throw right after the first paint.
+    // A lazy chunk may still be on its way: give the root time to commit a child.
+    await page
+      .waitForFunction(
+        () =>
+          document.body.classList.contains('sb-show-errordisplay') ||
+          document.querySelector('#storybook-root > *') !== null,
+        undefined,
+        { timeout: COMMIT_GRACE_MS }
+      )
+      .catch(() => undefined);
+    // An effect can still throw right after the story finished.
     await page.waitForTimeout(500);
-    const state = await page.evaluate(() => ({
-      error: document.body.classList.contains('sb-show-errordisplay'),
-      message: document.querySelector('#error-message')?.textContent?.trim() ?? '',
-      children: document.querySelectorAll('#storybook-root > *').length,
-    }));
-    if (state.error) return { id, ok: false, detail: state.message || 'error display' };
-    if (state.children === 0) return { id, ok: false, detail: 'empty #storybook-root' };
+    const state = await page.evaluate(() => {
+      const sweep = (
+        window as unknown as { __storybookSweep: { finished: string | null; errors: string[] } }
+      ).__storybookSweep;
+      return {
+        errorDisplay: document.body.classList.contains('sb-show-errordisplay'),
+        message: document.querySelector('#error-message')?.textContent?.trim() ?? '',
+        finished: sweep.finished,
+        errors: [...sweep.errors],
+        children: document.querySelectorAll('#storybook-root > *').length,
+      };
+    });
+    if (state.errorDisplay) return { id, ok: false, detail: state.message || 'error display' };
+    if (state.errors.length > 0) return { id, ok: false, detail: state.errors[0] };
+    if (state.finished === 'error') return { id, ok: false, detail: 'storyFinished: error' };
+    if (state.children === 0) {
+      return { id, ok: false, detail: 'empty #storybook-root: nothing committed' };
+    }
     return { id, ok: true, detail: '' };
   })().catch((error: unknown) => ({
     id,
@@ -109,8 +206,14 @@ async function renderStory(browser: Browser, baseURL: string, id: string): Promi
   return outcome;
 }
 
+// The sweep has its own retry, for stalls only. The config's CI retries would
+// rerun the whole sweep: a story that breaks one time in three would pass as
+// flaky, and a real red would cost three sweeps of the step's budget.
+test.describe.configure({ retries: 0 });
+
 test('every story file renders its first story (#5413)', async ({ browser, baseURL, request }) => {
-  test.setTimeout(30 * 60_000);
+  // Inside the 25 minutes of the CI step, which also builds Storybook (up to 10).
+  test.setTimeout(8 * 60_000);
   if (!baseURL) throw new Error('baseURL is required');
 
   const response = await request.get(`${baseURL}/index.json`);

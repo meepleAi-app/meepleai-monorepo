@@ -4,7 +4,7 @@
  * Two kinds of spec use it, and only one is a CI gate:
  *
  * - CI GATE (#5413): the `storybook-smoke` job of `.github/workflows/ci.yml` runs
- *   `diagnostic.snapshot.spec.ts` (7 stories, no screenshot) and
+ *   `diagnostic.snapshot.spec.ts` (the stories in its `STORIES`, no screenshot) and
  *   `all-stories.render.spec.ts` (the first story of every story file), naming
  *   both files. They check that stories render, not how they look.
  * - LOCAL DEVELOPER TOOL — the screenshot specs, DESCOPED FROM CI on 2026-07-15
@@ -72,8 +72,9 @@ export default defineConfig({
   webServer: {
     command: 'pnpm build-storybook && pnpm exec http-server storybook-static -p 6007 -s',
     url: 'http://127.0.0.1:6007',
-    // build-storybook can take ~2-3 min cold; safety margin for CI.
-    timeout: 5 * 60 * 1000,
+    // build-storybook took 7 min 40 s on a Windows dev box on 2026-12-20 (#5413),
+    // well past the ~2-3 min this used to assume: 10 min, and the CI step allows for it.
+    timeout: 10 * 60 * 1000,
     reuseExistingServer: !process.env.CI,
   },
 });

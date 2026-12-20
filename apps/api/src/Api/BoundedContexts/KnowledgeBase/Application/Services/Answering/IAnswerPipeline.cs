@@ -35,6 +35,10 @@ internal interface IAnswerPipeline
 /// <param name="ResponseStyle">«concise», «detailed» o «continuation».</param>
 /// <param name="Continuation">#4389: la continuazione già riscattata dal suo gettone, o <c>null</c> se la richiesta non ne è una.</param>
 /// <param name="Trial">#4169 (6c-3): la bozza da provare al posto della versione pubblicata; di solito <c>null</c>.</param>
+/// <param name="ReferencesAttached">
+/// #5408: chi chiede mostra i riferimenti al manuale sotto la risposta (la chat del gioco, #5367 D3), quindi il testo non
+/// scrive segni di pagina, qualunque sia lo stile del profilo. Senza, decide il profilo.
+/// </param>
 internal sealed record AnswerRequest(
     string GameId,
     string Query,
@@ -45,7 +49,8 @@ internal sealed record AnswerRequest(
     IReadOnlyList<Guid>? DocumentIds = null,
     string? ResponseStyle = null,
     AnswerContinuation? Continuation = null,
-    AnswerTrial? Trial = null);
+    AnswerTrial? Trial = null,
+    bool ReferencesAttached = false);
 
 /// <summary>
 /// #4389: ciò che una continuazione prosegue, letto dal gettone riscattato e non dal client: la domanda

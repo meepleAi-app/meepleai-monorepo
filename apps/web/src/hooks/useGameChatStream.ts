@@ -288,11 +288,13 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
         chatId = created.id;
       }
 
-      // `responseStyle` non si manda: il server legge lo stile dal thread (C-2).
+      // `responseStyle` non si manda: il server legge lo stile dal thread (C-2). I riferimenti al manuale stanno sotto
+      // la risposta, quindi il testo non scrive segni di pagina (#5408).
       const finished = await readStream(controller, start, {
         gameId,
         query: start.question,
         chatId,
+        referencesAttached: true,
       });
       if (finished === null) return;
       setFollowUps(finished.followUps);
@@ -316,6 +318,7 @@ export function useGameChatStream(options: UseGameChatStreamOptions): UseGameCha
         query: '',
         chatId,
         continuationToken: target.token,
+        referencesAttached: true,
       });
       if (finished === null) return;
       // Una continuazione non porta follow-up: restano quelli della domanda. Il gettone torna solo se non è speso.

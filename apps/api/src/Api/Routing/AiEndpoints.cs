@@ -325,6 +325,7 @@ internal static class AiEndpoints
             ThreadId: req.chatId,
             DocumentIds: req.documentIds,
             ResponseStyle: responseStyle,
+            ReferencesAttached: req.referencesAttached,
             // #4389, #5367: la continuazione, con il thread e il messaggio che prolunga, viene dal gettone, non dal client.
             Continuation: continuation is null
                 ? null

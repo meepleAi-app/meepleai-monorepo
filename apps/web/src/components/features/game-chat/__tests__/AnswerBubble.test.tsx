@@ -63,6 +63,19 @@ describe('AnswerBubble', () => {
     expect(screen.getByText('Poi si pesca.')).toBeInTheDocument();
   });
 
+  it('mentre scrive, un segno di pagina ancora aperto in fondo non si vede (#5408)', () => {
+    render(bubble({ writing: true, content: 'Si pescano due carte [Pag' }));
+
+    expect(answer()).toHaveTextContent('Si pescano due carte');
+    expect(answer()).not.toHaveTextContent('[');
+  });
+
+  it('mentre scrive solo un segno di pagina, la bolla cerca ancora nel manuale (#5408)', () => {
+    render(bubble({ writing: true, content: '[Page 3]' }));
+
+    expect(screen.getByText('Cerco nel manuale…')).toBeInTheDocument();
+  });
+
   it('mentre scrive la risposta non è tratteggiata', () => {
     render(bubble({ writing: true, content: 'Al massimo' }));
 

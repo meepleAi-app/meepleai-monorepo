@@ -18,7 +18,10 @@ internal record QaRequest(
     SearchMode searchMode = SearchMode.Hybrid, // AI-14: Default to hybrid search
     IReadOnlyList<Guid>? documentIds = null, // #2051: filter by document, VectorDocument ids as GetGameDocuments returns them (null or empty = all); translated to PDF ids by the pipeline (#4243)
     string responseStyle = "concise",
-    string? continuationToken = null);
+    string? continuationToken = null,
+    // #5408: the client shows the references of the answer below it, so the text writes no page markers. Only the
+    // game chat sets it; the single question, the search across games and the admin test panels keep the profile.
+    bool referencesAttached = false);
 internal record QaResponse(
     string answer,
     IReadOnlyList<Snippet> snippets,

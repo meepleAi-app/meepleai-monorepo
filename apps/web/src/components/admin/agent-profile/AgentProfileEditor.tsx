@@ -35,10 +35,11 @@ const CITATION_STYLES: Record<string, string> = {
 
 /**
  * #5408: la chat del gioco mostra i riferimenti al manuale sotto ogni risposta (#5367, D3) e non chiede segni di
- * pagina nel testo, qualunque sia lo stile: lo stile vale per la domanda singola e per la ricerca fra i giochi.
+ * pagina nel testo, qualunque sia lo stile. Lo stile vale per la domanda singola, la ricerca fra i giochi, il pannello
+ * RAG dell'admin e la prova di una bozza: nessuno di questi mostra i riferimenti a parte.
  */
 const CITATION_STYLE_HINT =
-  'Not used by the game chat, which shows the manual references under the answer and writes no page markers in the text. It applies to the single question and to the search across games.';
+  'Not used by the game chat, which shows the manual references under the answer and writes no page markers in the text. It applies to the single question, the search across games, the RAG test panel and the draft trial.';
 
 const READ_ONLY_RETRIEVAL =
   'Read-only until the answer evaluation is in place: the effect of these settings shows only when many questions are measured, and nothing measures it yet. They unlock together with the evaluation.';

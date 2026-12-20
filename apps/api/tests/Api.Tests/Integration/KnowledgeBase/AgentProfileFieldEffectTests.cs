@@ -375,13 +375,14 @@ public sealed class AgentProfileFieldEffectTests
     [Theory]
     [InlineData(CitationStyle.PageReferencesInText)]
     [InlineData(CitationStyle.StructuredEvents)]
-    public async Task Chat_NeverAsksForPageMarkers_WhateverTheCitationStyle(CitationStyle style)
+    public async Task GameChat_NeverAsksForPageMarkers_WhateverTheCitationStyle(CitationStyle style)
     {
         // #5408: the game chat shows the manual references under every answer (#5367, D3), and the Italian answers
-        // carried «[Page N]» in English on top of them, copied from the example the prompt gave.
+        // carried «[Page N]» in English on top of them, copied from the example the prompt gave. It says so with the
+        // flag, as useGameChatStream sends it.
         await PublishAsync(c => Modified(c, citationStyle: style));
 
-        await AskAsync(Question);
+        await AskAsync(Question, referencesAttached: true);
 
         _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
         _hostFixture.Llm.LastSystemPrompt.Should()
@@ -389,6 +390,21 @@ public sealed class AgentProfileFieldEffectTests
             .And.NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.StructuredEvents));
         // The passages keep their marker: what changes is what the answer is asked to write.
         CountOf(_hostFixture.Llm.LastUserPrompt, "[Page ").Should().BeGreaterThan(0);
+    }
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public async Task QaStream_WithoutTheReferencesAttached_FollowsTheCitationStyle(CitationStyle style)
+    {
+        // #5408: the same stream serves the admin RAG panel, the catalog wizard and the RAG dashboard, which show no
+        // references beside the answer: there the profile's style still decides.
+        await PublishAsync(c => Modified(c, citationStyle: style));
+
+        await AskAsync(Question);
+
+        _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.CitationInstruction(style))
+            .And.NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
     }
 
     // ─── La domanda singola (/knowledge-base/ask) ───────────────────────────────
@@ -1196,7 +1212,8 @@ public sealed class AgentProfileFieldEffectTests
 
     private async Task<List<JsonElement>> AskAsync(
         string query, string? acceptLanguage = null, Guid? chatId = null, string? token = null,
-        IReadOnlyList<Guid>? documentIds = null, string? continuationToken = null, string? responseStyle = null)
+        IReadOnlyList<Guid>? documentIds = null, string? continuationToken = null, string? responseStyle = null,
+        bool? referencesAttached = null)
     {
         // Il thread e il filtro entrano nel corpo solo quando ci sono: le altre domande restano
         // quelle di sempre.
@@ -1209,6 +1226,7 @@ public sealed class AgentProfileFieldEffectTests
         if (documentIds is not null) payload["documentIds"] = documentIds;
         if (continuationToken is not null) payload["continuationToken"] = continuationToken;
         if (responseStyle is not null) payload["responseStyle"] = responseStyle;
+        if (referencesAttached is not null) payload["referencesAttached"] = referencesAttached;
         var request = TestSessionHelper.CreateAuthenticatedRequest(
             HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token, payload);
         if (acceptLanguage is not null)

@@ -392,7 +392,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
         var (systemPrompt, userPrompt) = BuildLlmPrompts(
             profile.Content, language, query.Query, ragSnippets, thread.History,
-            query.ResponseStyle, query.Continuation?.PartialAnswer, verifiedBlock, thread.Intent);
+            query.ResponseStyle, query.Continuation?.PartialAnswer, verifiedBlock, thread.Intent, query.ReferencesAttached);
 
         // Step 4: Stream tokens from LLM.
         // #3850: la rinuncia esce nella lingua della risposta. Il localizzatore trattiene solo ciò che
@@ -839,7 +839,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         string? responseStyle,
         string? continuationContext,
         VerifiedRulesBlock verifiedBlock,
-        string intent)
+        string intent,
+        bool referencesAttached)
     {
         var context = string.Join("\n\n", snippets.Select(s =>
             // #4819: said outright when the page is not known: a passage without any marker would read as part of
@@ -856,11 +857,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         }
 
         // La chat ha sempre uno stile: senza una scelta dell'utente, sintetico.
-        // #5408: e porta sempre i riferimenti al manuale a parte (#5367, D3): il testo non scrive segni di pagina,
-        // qualunque sia lo stile del profilo, che resta a decidere la domanda singola e la ricerca fra giochi.
+        // #5408: la chat del gioco mostra i riferimenti al manuale a parte (#5367, D3) e lo dice con il flag: il testo
+        // non scrive segni di pagina, qualunque sia lo stile del profilo. Senza il flag decide il profilo.
         var prompt = AnswerPromptBuilder.Build(
             profile, language, context, queryText, responseStyle ?? "concise", continuationContext, hasVerifiedRules,
-            intent: intent, referencesAttached: true);
+            intent: intent, referencesAttached: referencesAttached);
 
         // Enrich with chat history if available
         var userPrompt = !string.IsNullOrWhiteSpace(chatHistoryContext)
@@ -1031,6 +1032,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     ///   <item>la risposta parziale da continuare (#4279): «Continua» manda una domanda vuota, e tutte
     ///   le continuazioni di un gioco avevano la stessa chiave;</item>
     ///   <item>lo stile (#4279): cambia le istruzioni al modello.</item>
+    ///   <item>i riferimenti a parte (#5408): tolgono dalle istruzioni lo stile di citazione del profilo.</item>
     /// </list>
     /// Chi aggiunge qualcosa al prompt lo aggiunge qui. Tutto entra nell'hash, così la chiave e i tag
     /// con cui la cache invalida per gioco restano quelli di sempre.
@@ -1055,6 +1057,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             $"history:{Fingerprint(chatHistoryContext)}",
             $"documents:{Fingerprint(DocumentFilterOf(query.DocumentIds))}",
             $"continues:{Fingerprint(query.Continuation?.PartialAnswer)}",
+            // #5408: con i riferimenti a parte il testo non porta segni di pagina; senza, li porta come vuole il profilo.
+            $"refs:{(query.ReferencesAttached ? "attached" : "inline")}",
             query.Query);
 
         return _cache.GenerateQaCacheKey(query.GameId, shape);

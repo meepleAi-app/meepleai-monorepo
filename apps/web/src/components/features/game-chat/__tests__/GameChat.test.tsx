@@ -478,6 +478,7 @@ describe('GameChat', () => {
       gameId: 'g1',
       query: FIRST_STARTING_QUESTION,
       chatId: 'new-1',
+      referencesAttached: true,
     });
 
     await act(() => scripted().push(token('Metti il porto al centro.')));

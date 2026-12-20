@@ -1320,6 +1320,37 @@ public partial class StreamQaQueryHandlerTests
             .Should().Equal("intent:auto", "intent:tutor", "intent:secca");
     }
 
+    /// <summary>
+    /// #5408: only the game chat shows the references below the answer, and says so with the flag. With it the answer is
+    /// asked to write no page markers; without it the profile's citation style decides, as for the admin RAG panel. The
+    /// two answers differ, so the key keeps them apart: one served to the other would carry the wrong markers.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_TheReferencesAttachedFlag_ReachesThePromptAndTheCacheKey(bool attached)
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var thread = CreateChatThread(Guid.NewGuid(), gameId, messageCount: 1);
+        string? shape = null;
+        _cacheMock
+            .Setup(x => x.GenerateQaCacheKey(It.IsAny<string>(), It.IsAny<string>()))
+            .Callback<string, string>((_, s) => shape = s)
+            .Returns<string, string>((game, _) => $"{game}:refs");
+
+        var request = await ModelRequestOfAsync(
+            new StreamQaQuery(gameId, "Quante carte si pescano?", TestUserId, "User", ThreadId: thread.Id,
+                ReferencesAttached: attached),
+            thread,
+            withHistory: false);
+
+        if (attached)
+            request.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        else
+            request.SystemPrompt.Should().NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        shape.Should().NotBeNull().And.Contain(attached ? "|refs:attached|" : "|refs:inline|");
+    }
+
     [Fact]
     public async Task Handle_ThreadIdWithDifferentGame_IgnoresChatHistory()
     {

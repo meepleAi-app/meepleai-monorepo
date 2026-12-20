@@ -95,6 +95,9 @@ export function AnswerBubble({
   notice,
 }: AnswerBubbleProps): JSX.Element {
   const showReferences = !writing && references.length > 0;
+  // #5408: i segni di pagina che il modello scrive ancora nel testo; i riferimenti sono sotto. Mentre scrive, anche un
+  // segno ancora aperto in fondo, e la bolla aspetta il manuale finché resta solo quello.
+  const shown = withoutPageMarkers(content, writing);
   return (
     <article
       aria-label="Risposta"
@@ -103,11 +106,10 @@ export function AnswerBubble({
       className="group flex flex-col gap-3"
     >
       <div className={ANSWER_BOX}>
-        {writing && content === '' ? (
+        {writing && shown === '' ? (
           <Searching />
         ) : (
-          // #5408: i segni di pagina che il modello scrive ancora nel testo; i riferimenti sono sotto.
-          <AssistantMarkdown content={withoutPageMarkers(content)} className="break-words" />
+          <AssistantMarkdown content={shown} className="break-words" />
         )}
 
         {continuation !== null && !writing ? (

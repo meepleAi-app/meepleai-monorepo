@@ -60,8 +60,23 @@ const ERROR_SUBSTRINGS = [
 for (const { name, slug } of STORIES) {
   test(`Diagnostic: ${name} renders without provider errors`, async ({ page }) => {
     await page.goto(`/iframe.html?id=${slug}&viewMode=story`);
+    // #5413: wait for an outcome Storybook commits, the story's DOM or its error
+    // display, not for a fixed delay. `networkidle` does not count the fetch of
+    // mockServiceWorker.js, which the MSW loader awaits before the story renders:
+    // with that script slow (a loaded machine, a cold start) the root was still
+    // empty after networkidle + 500 ms, and nothing named the cause.
+    await page
+      .waitForFunction(
+        () =>
+          document.body.classList.contains('sb-show-errordisplay') ||
+          document.querySelector('#storybook-root > *') !== null,
+        undefined,
+        { timeout: 20_000 }
+      )
+      .catch(() => {
+        // No outcome in time: the assertions below say which one is missing.
+      });
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
 
     // #5413: the text first, so a red names the cause instead of «0 children».
     const bodyText = await page.locator('body').innerText();

@@ -1,0 +1,42 @@
+{
+  "_comment": "Tappa 4 di #5297 (#5464): la libreria come home (griglia delle copertine con i giochi privati, ricerca, filtri «Tutti», «Regole pronte», «Giocati di recente», pallino delle regole pronte), la navigazione a tre sezioni Giochi · Serate · Tu (barra in basso sul telefono, AppTopBar su desktop, senza il menu ☰), la pagina «Tu» e la barra della partita in corso letta dal server. Approvato dall'utente il 2026-12-20, compresa la rimozione della mano della partita (ContextualHandBottomBar, #5440). Gli stati dello schema coprono le sezioni del mockup così: default = state-01-default, state-02-filters (filtri con risultati), state-03-live-bar, state-04-tu e state-05-desktop-menus; empty = state-06-empty (libreria vuota) e la ricerca senza risultati di state-02-filters; loading = state-07-loading; error = state-08-error.",
+  "mockup": {
+    "source": "admin-mockups/design_files/page-library-home-and-nav.html",
+    "states": [
+      "default",
+      "empty",
+      "loading",
+      "error"
+    ]
+  },
+  "acceptance": {
+    "visual_diff_max_px": 5,
+    "color_delta_e_max": 3,
+    "tokens_used": "canonical_only",
+    "legacy_token_names_forbidden": true,
+    "states_covered": [
+      "default",
+      "empty",
+      "loading",
+      "error"
+    ],
+    "a11y_axe": "AA",
+    "a11y_violations_max": 0,
+    "responsive_breakpoints": [
+      375,
+      768,
+      1024,
+      1440
+    ],
+    "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-20, #5464)",
+    "designer_approved_on": "2026-12-20",
+    "story_path": "",
+    "fixtures_path": "",
+    "design_intent": "current",
+    "viewports": [
+      "mobile",
+      "desktop"
+    ],
+    "obsolete_tracking_issue": ""
+  }
+}

@@ -94,7 +94,10 @@ export function LibraryHome(): JSX.Element {
   const [now] = useState(() => new Date());
 
   const games = data?.games ?? [];
-  const isEmpty = !isPending && !isError && games.length === 0;
+  // L'errore occupa la pagina solo se non c'è nulla da mostrare: una rilettura in secondo piano che fallisce
+  // (finestra rimessa a fuoco, «Riprova» dopo un dato già arrivato) lascia la griglia che c'era.
+  const failed = isError && data === undefined;
+  const isEmpty = !isPending && !failed && data !== undefined && games.length === 0;
   const visible = filterLibraryHome(games, filter, query);
   const trimmedQuery = query.trim();
 
@@ -120,7 +123,7 @@ export function LibraryHome(): JSX.Element {
             ))}
           </div>
         </div>
-      ) : isError ? (
+      ) : failed ? (
         <div className="flex flex-col items-start gap-3">
           <div
             role="alert"

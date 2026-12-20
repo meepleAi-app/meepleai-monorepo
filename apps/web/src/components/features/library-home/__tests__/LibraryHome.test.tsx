@@ -18,6 +18,7 @@ import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LibraryHomeResponseSchema } from '@/lib/api/schemas/library-home.schemas';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
 import { makeQueryClient } from '@/lib/queryClient';
 
 const getLibraryHome = vi.hoisted(() => vi.fn());
@@ -100,7 +101,7 @@ function renderHome() {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return render(<LibraryHome />, { wrapper });
+  return { ...render(<LibraryHome />, { wrapper }), queryClient };
 }
 
 /** La scheda di un gioco, trovata per il suo nome accessibile (il titolo, più «, regole pronte» e «, gioco privato»). */
@@ -240,6 +241,60 @@ describe('LibraryHome — le schede', () => {
     const wingspan = card('Wingspan');
     expect(wingspan.querySelector('[data-slot="menu-placeholder"]')).not.toBeNull();
     expect(wingspan.className).toContain('[&_[data-slot=menu-placeholder]]:hidden');
+  });
+
+  describe('la tinta del gioco senza copertina', () => {
+    // «Un gioco senza copertina usa la sua tinta» (mockup). La `MeepleCard` senza immagine disegna una fascia con
+    // l'emoji (`cover-emoji-band`, 100px sul colore dell'entità); la scheda la ritocca per `data-slot`: `bg-tint`
+    // dallo scope `data-tint` della scheda, a tutta l'area della copertina. jsdom non applica il CSS: qui si fissa
+    // il contratto del DOM (la fascia sta dentro lo scope giusto, la regola c'è); il colore che ne esce lo misura
+    // il browser (Storybook, `getComputedStyle`), come nel report del task.
+    const COVER = 'https://covers.meepleai.app/wingspan/cover.webp';
+
+    it('ogni scheda senza copertina ha la fascia dentro lo scope della sua tinta', async () => {
+      answerWith(rawLibrary());
+      renderHome();
+      await waitForGrid();
+
+      const tints = new Map([
+        ['Wingspan', 'Bosco'],
+        ['Brass: Birmingham', 'Notte'],
+        ['Azul', 'Petrolio'],
+        ['Draghi di casa', 'Terracotta'],
+      ]);
+      for (const [title, tint] of tints) {
+        const link = card(title);
+        const band = link.querySelector('[data-slot="cover-emoji-band"]');
+        expect(band, title).not.toBeNull();
+        // `bg-tint` risolve sul `[data-tint]` più vicino: è quello della scheda, non uno più in alto.
+        expect(band?.closest('[data-tint]'), title).toBe(link);
+        expect(link, title).toHaveAttribute('data-tint', tint);
+      }
+    });
+
+    it("la regola riempie l'area della copertina con la tinta e toglie lo sfondo dell'entità", async () => {
+      answerWith(rawLibrary());
+      renderHome();
+      await waitForGrid();
+
+      const classes = card('Wingspan').className;
+      expect(classes).toContain('[&_[data-slot=cover-emoji-band]]:bg-tint!');
+      expect(classes).toContain('[&_[data-slot=cover-emoji-band]]:bg-none!');
+      expect(classes).toContain('[&_[data-slot=cover-emoji-band]]:h-full!');
+    });
+
+    it("con una copertina la fascia non c'è: la regola non ha niente da colorare e il gioco mostra la sua immagine", async () => {
+      answerWith({
+        games: [rawGame({ coverUrl: COVER }), rawGame({ gameId: 'g2', title: 'Azul' })],
+      });
+      renderHome();
+      await waitForGrid();
+
+      const withCover = card('Wingspan');
+      expect(withCover.querySelector('[data-slot="cover-emoji-band"]')).toBeNull();
+      expect(withCover.querySelector('img')).toHaveAttribute('src', COVER);
+      expect(card('Azul').querySelector('[data-slot="cover-emoji-band"]')).not.toBeNull();
+    });
   });
 
   it('«privato» si vede solo sul gioco privato', async () => {
@@ -451,6 +506,34 @@ describe('LibraryHome — gli altri stati', () => {
     );
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tutti' })).toBeNull();
+  });
+
+  it("una rilettura in secondo piano che fallisce lascia la griglia che c'era, senza pannello d'errore", async () => {
+    answerWith(rawLibrary());
+    const { queryClient } = renderHome();
+    await waitForGrid();
+    const titles = cardTitles();
+    expect(titles.length).toBeGreaterThan(0);
+
+    // La finestra torna a fuoco, o un gioco è appena stato aggiunto: la lettura riparte e il server non risponde.
+    getLibraryHome.mockRejectedValue(new Error('boom'));
+    await queryClient.invalidateQueries({ queryKey: libraryHomeKey });
+    await waitFor(() => expect(queryClient.getQueryState(libraryHomeKey)?.status).toBe('error'));
+
+    expect(queryClient.getQueryData(libraryHomeKey)).toBeDefined();
+    expect(screen.queryByText('Non riesco a caricare la tua libreria')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(cardTitles()).toEqual(titles);
+    expect(screen.getByRole('searchbox', { name: 'Cerca un gioco' })).toBeInTheDocument();
+  });
+
+  it("senza nessun dato, invece, l'errore occupa la pagina e la griglia non c'è", async () => {
+    getLibraryHome.mockRejectedValue(new Error('boom'));
+    renderHome();
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
   });
 
   it("l'errore lo dice e «Riprova» rilegge la libreria", async () => {

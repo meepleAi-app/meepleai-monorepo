@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { MeepleCard } from '@/components/ui/data-display/meeple-card';
 import { parseLastCompleted, type LibraryHomeGame } from '@/lib/api/schemas/library-home.schemas';
 import { formatPlayedOn } from '@/lib/games/played-on';
+import { cn } from '@/lib/utils';
 
 import type { LibraryHomeFilter } from './library-home-filters';
 
@@ -71,12 +72,23 @@ export function LibraryHomeGrid({ games, filter, now }: LibraryHomeGridProps): J
             href={gameHref(entry)}
             aria-label={cardLabel(entry)}
             data-slot="library-grid-card"
-            // Lo scope della tinta: le utility della tinta (`bg-tint`, `text-tint-fg`…) dei discendenti leggono da qui.
+            // Lo scope della tinta: dentro la scheda, `bg-tint` è il colore di QUESTO gioco (vedi sotto).
             data-tint={entry.tint}
-            // `MeepleCard` senza `href` disegna in alto a destra un «⋯» che compare al passaggio e non fa niente
-            // (`MenuPlaceholder`, decorativo e `aria-hidden`): qui lì sta il pallino «regole pronte», e il
-            // mockup non ha alcun menu sulla card. Si nasconde per `data-slot`, senza toccare la `MeepleCard`.
-            className="relative block rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_[data-slot=menu-placeholder]]:hidden"
+            // Due ritocchi alla `MeepleCard` per `data-slot`, senza toccarla:
+            // - senza `href` disegna in alto a destra un «⋯» che compare al passaggio e non fa niente
+            //   (`MenuPlaceholder`, decorativo e `aria-hidden`): qui lì sta il pallino «regole pronte», e il
+            //   mockup non ha alcun menu sulla card. Si nasconde.
+            // - senza copertina (o con una che non si carica, o di un host che non si disegna) la scheda mostra la
+            //   fascia con l'emoji, e il mockup dice «un gioco senza copertina usa la sua tinta»: la fascia
+            //   prende `bg-tint` dallo scope qui sopra e riempie l'area della copertina, invece di restare un
+            //   nastro di 100px sul colore dell'entità. Con una copertina quella fascia non c'è e la regola non
+            //   scatta. Si fa qui e non con un blocco sopra la scheda perché la scheda è un contesto di
+            //   sovrapposizione suo: un blocco sopra coprirebbe anche il badge «Gioco».
+            className={cn(
+              'relative block rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              '[&_[data-slot=menu-placeholder]]:hidden',
+              '[&_[data-slot=cover-emoji-band]]:h-full! [&_[data-slot=cover-emoji-band]]:bg-none! [&_[data-slot=cover-emoji-band]]:bg-tint!'
+            )}
           >
             <MeepleCard
               entity="game"

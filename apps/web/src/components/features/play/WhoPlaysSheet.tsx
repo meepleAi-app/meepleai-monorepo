@@ -52,6 +52,7 @@ import type { GameTint } from '@/lib/games/game-tint';
 import { cn } from '@/lib/utils';
 
 import {
+  CLOSE_ONE_TO_START_ANOTHER,
   DEFAULT_SCORING,
   MAX_PLAYERS,
   addGuest,
@@ -538,7 +539,8 @@ function StartErrorAlert({ error }: { readonly error: StartError }): JSX.Element
       <span aria-hidden="true">⚠️</span>
       <span>
         <b className="block">{title}</b>
-        {reason}Chiudine una per iniziarne un&apos;altra, oppure passa a Premium.{' '}
+        {reason}
+        {CLOSE_ONE_TO_START_ANOTHER}{' '}
         <Link
           href="/sessions"
           className="font-extrabold text-foreground underline-offset-2 hover:underline"

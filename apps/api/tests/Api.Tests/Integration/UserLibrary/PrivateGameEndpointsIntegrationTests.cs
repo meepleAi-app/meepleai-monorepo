@@ -501,6 +501,8 @@ public sealed class PrivateGameEndpointsIntegrationTests : IClassFixture<Private
         var body = await response.Content.ReadAsStringAsync();
         response.StatusCode.Should().Be(HttpStatusCode.PaymentRequired, body);
         body.Should().Contain("PRIVATE_GAME_QUOTA_EXCEEDED");
+        // #5397 (#5286): the body reaches other clients of the API, and offers no plan.
+        body.Should().NotContainEquivalentOf("upgrade");
         (await dbContext.PrivateGames.AsNoTracking().CountAsync(g => g.OwnerId == userId)).Should().Be(3);
     }
 

@@ -2258,6 +2258,7 @@
           "emptyResultsSubtitle": "Try a different title or check the spelling.",
           "toastAdded": "\"{gameName}\" added to your library!",
           "toastError": "Could not add \"{gameName}\". Please try again.",
+          "toastLibraryFull": "You have reached your plan's limit of games in the library. Remove one to add another.",
           "emptyManualCta": "Add manually",
           "blockedMessage": "You already have \"{gameTitle}\" in your library.",
           "blockedCta": "Go to game page",

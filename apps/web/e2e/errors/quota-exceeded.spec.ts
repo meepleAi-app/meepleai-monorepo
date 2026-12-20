@@ -6,7 +6,7 @@
  * - Library full - cannot add game
  * - Session limit reached - cannot create session
  * - Quota exceeded modal/message display
- * - Upgrade prompts and removal options
+ * - Removal options (no plan is offered: #5286, #5397)
  */
 
 import { test, expect } from '../fixtures';
@@ -107,16 +107,15 @@ async function setupQuotaExceededMocks(
     } else if (method === 'POST') {
       if (libraryFull && tier !== 'Premium') {
         await route.fulfill({
-          status: 403,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({
-            error: 'Quota exceeded',
-            message: `Library is full (${quotaStatus.library.current}/${quotaStatus.library.max}). Upgrade your plan or remove a game to add more.`,
+            error: 'quota_exceeded',
+            message: `Game library limit reached (${quotaStatus.library.max} games for ${tier} tier). Remove a game from your library to add another.`,
             quotaType: 'library',
             current: quotaStatus.library.current,
             max: quotaStatus.library.max,
             tier,
-            upgradeOptions: tier === 'Free' ? ['Normal', 'Premium'] : ['Premium'],
           }),
         });
       } else {
@@ -150,11 +149,11 @@ async function setupQuotaExceededMocks(
     } else if (method === 'POST') {
       if (sessionsFull && tier !== 'Premium') {
         await route.fulfill({
-          status: 403,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({
-            error: 'Quota exceeded',
-            message: `Session limit reached (${quotaStatus.sessions.current}/${quotaStatus.sessions.max}). Upgrade to create more sessions.`,
+            error: 'quota_exceeded',
+            message: `Session limit reached (${quotaStatus.sessions.max} active sessions for ${tier} tier). Close an active session to start a new one.`,
             quotaType: 'sessions',
             current: quotaStatus.sessions.current,
             max: quotaStatus.sessions.max,
@@ -231,29 +230,6 @@ test.describe('ERR-14: Quota Exceeded Actions', () => {
 
         // Should show quota exceeded message
         await expect(page.getByText(/quota.*exceeded|library.*full|limit.*reached/i)).toBeVisible();
-      }
-    });
-
-    test('should offer upgrade option when library quota exceeded', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Should show upgrade button/link
-        await expect(
-          page
-            .getByRole('button', { name: /upgrade/i })
-            .or(page.getByRole('link', { name: /upgrade|pricing/i }))
-        ).toBeVisible();
       }
     });
 
@@ -372,91 +348,9 @@ test.describe('ERR-14: Quota Exceeded Actions', () => {
         }
       }
     });
-
-    test('should navigate to upgrade page from modal', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      // Mock pricing page
-      await page.route(`${API_BASE}/api/v1/pricing**`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            plans: [
-              { id: 'normal', name: 'Normal', price: 9.99 },
-              { id: 'premium', name: 'Premium', price: 19.99 },
-            ],
-          }),
-        });
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Click upgrade
-        const upgradeButton = page
-          .getByRole('button', { name: /upgrade/i })
-          .or(page.getByRole('link', { name: /upgrade/i }));
-
-        if (await upgradeButton.isVisible()) {
-          await upgradeButton.click();
-
-          // Should navigate to pricing/upgrade page
-          await page.waitForURL(/pricing|upgrade|subscription/i, { timeout: 5000 }).catch(() => {
-            // May just close modal and show upgrade info inline
-          });
-        }
-      }
-    });
   });
 
   test.describe('Tier-specific Behavior', () => {
-    test('should show Normal tier upgrade for Free users', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Should mention Normal tier as option
-        await expect(page.getByText(/normal|standard/i)).toBeVisible();
-      }
-    });
-
-    test('should show Premium upgrade for Normal users', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Normal',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Should mention Premium tier
-        await expect(page.getByText(/premium|unlimited/i)).toBeVisible();
-      }
-    });
-
     test('should not show quota exceeded for Premium users', async ({ page }) => {
       await setupQuotaExceededMocks(page, {
         tier: 'Premium',

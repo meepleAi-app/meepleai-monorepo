@@ -72,7 +72,7 @@ internal sealed class RebuildRaptorCommandHandler : ICommandHandler<RebuildRapto
         {
             throw new TierFeatureLockedException(
                 feature: "RaptorRebuild",
-                message: "RAPTOR summary rebuild requires a premium subscription.");
+                message: "RAPTOR summary rebuild is not available on your current plan.");
         }
 
         // If IRaptorIndexer is not available in this environment, return gracefully

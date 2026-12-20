@@ -96,7 +96,7 @@ Per un gioco nella libreria la pagina del gioco è `/library/[gameId]` (#5315): 
 
 | ID | L'utente può… | Dove | Stato | Note |
 |---|---|---|---|---|
-| GAM-01 | aggiungere il gioco alla propria libreria | `/games/[id]` | ⚠️ | Dopo l'aggiunta si passa a `/library/[id]`. La UI raggiungibile non mostra e non controlla il limite di libreria: `useLibraryQuota` è usato solo da componenti 👻. Non è verificato se il limite lo applichi il backend. |
+| GAM-01 | aggiungere il gioco alla propria libreria | `/games/[id]` | ⚠️ | Dopo l'aggiunta si passa a `/library/[id]`. La UI raggiungibile non mostra il limite di libreria prima di aggiungere: `useLibraryQuota` è usato solo da componenti 👻. Il backend lo applica: con la libreria piena risponde 400 `quota_exceeded` (test d'integrazione di #5397), e la pagina, come il drawer di `/library`, lo dice con una frase sua, senza offrire un piano. |
 | GAM-02 | aggiungere, modificare e togliere house rules | `/games/[id]` (Info) | ✅ | Solo se il gioco è in libreria. Le legge l'AI in sessione. Da #5315 anche nella sezione «Regole della casa» di `/library/[gameId]` (`useGameMemory`); la scheda segnaposto di prima non c'è più. |
 | GAM-03 | avviare una nuova sessione sul gioco | `/library/[gameId]`, `/games/[id]` | ✅ | «Gioca adesso» della pagina del gioco apre il foglio «Chi gioca?» (SES-02). Su `/games/[id]`, dove un gioco in libreria arriva solo con `?vista=catalogo`, «Gioca ora» e «Nuova partita» portano a `/library/[gameId]?play=1`, che apre lo stesso foglio (#5315). |
 | GAM-04 | vedere la propria percentuale di vittorie, le partite giocate e la classifica del gioco | `/games/[id]` | ✅ | `useGameLeaderboard` |
@@ -250,7 +250,7 @@ La chat è quella del gioco (#5367, tappa 3 di #5297): una per gioco, uguale su 
 | X-01 | cercare ovunque con Cmd/Ctrl+K | ovunque | ❌ | La palette si apre, ma riceve `dataSources={{}}` (`app/providers.tsx`) e quindi non trova mai niente. |
 | X-02 | passare dal tema chiaro a quello scuro | menu utente | ✅ | Solo dopo l'accesso. |
 | X-03 | cambiare lingua dell'app | — | ⛔ | Esistono solo `it` ed `en`, scelte in base al browser. Fuori dalle pagine legali non c'è un selettore (vedi SET-07). |
-| X-04 | vedere i propri consumi rispetto ai limiti del piano | — | 👻 | `UsageWidget`, `QuotaStatusBar`, `LibraryQuotaBadge`, `SessionQuotaBar` e `DowngradeTierModal` non sono montati. `GET /users/me/usage` non ha una UI. Le uniche quote visibili sono quella delle domande della chat, quando finisce (AI-04), e quella del librogame (GBK-01). |
+| X-04 | vedere i propri consumi rispetto ai limiti del piano | — | 👻 | `DowngradeTierModal` non è montato; `UsageWidget`, `QuotaStatusBar`, `LibraryQuotaBadge` e `SessionQuotaBar`, mai montati, sono stati tolti con #5397. `GET /users/me/usage` non ha una UI. Le uniche quote visibili sono quella delle domande della chat, quando finisce (AI-04), e quella del librogame (GBK-01). |
 
 ---
 

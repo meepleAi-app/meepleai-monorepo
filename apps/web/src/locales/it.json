@@ -2278,6 +2278,7 @@
           "emptyResultsSubtitle": "Prova con un titolo diverso o controlla l'ortografia.",
           "toastAdded": "«{gameName}» aggiunto alla tua libreria!",
           "toastError": "Impossibile aggiungere «{gameName}». Riprova.",
+          "toastLibraryFull": "Hai raggiunto il limite di giochi in libreria del tuo piano. Togline uno per aggiungerne un altro.",
           "emptyManualCta": "Aggiungi manualmente",
           "blockedMessage": "Hai già «{gameTitle}» in libreria.",
           "blockedCta": "Vai alla scheda",

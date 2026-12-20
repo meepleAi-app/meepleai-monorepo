@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
+using Api.SharedKernel.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -31,7 +33,9 @@ namespace Api.Tests.Integration.UserLibrary;
 /// — email univoca per chiamata — e i giochi referenziati sono id inesistenti (<c>Guid.NewGuid()</c>),
 /// quindi nessuna collisione fra test. I test del link scaduto (#4544) leggono e scrivono solo la
 /// riga del link che hanno creato, cercata per token; quelli delle gare (#4558) anche, e l'unico
-/// conteggio (i link attivi di un utente) e' filtrato per il proprio utente.
+/// conteggio (i link attivi di un utente) e' filtrato per il proprio utente. Il test della libreria
+/// piena (#5397) crea giochi di catalogo veri, con titoli univoci, e conta le voci di libreria del
+/// solo utente che ha creato: neanche lui collide con gli altri.
 /// </para>
 /// </summary>
 public sealed class UserLibraryEndpointsHostFixture(SharedTestcontainersFixture shared)
@@ -196,6 +200,69 @@ public sealed class UserLibraryEndpointsIntegrationTests : IClassFixture<UserLib
         (response.StatusCode == HttpStatusCode.BadRequest ||
             response.StatusCode == HttpStatusCode.NotFound ||
             response.StatusCode == HttpStatusCode.Unauthorized).Should().BeTrue($"Expected BadRequest, NotFound, or Unauthorized, got {response.StatusCode}");
+    }
+
+    /// <summary>
+    /// #5397 (D1 b): a full library is refused as a quota, with its own code, so the web says it in its own words and
+    /// never shows the server's text. The text, for the other clients of the API, offers no plan, and it does not say
+    /// «already in», which the endpoint would turn into a 409 «already in your library».
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5397")]
+    public async Task AddGameToLibrary_WithTheLibraryFull_Is400QuotaExceeded_WithoutAnOffer()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
+        var limit = (await scope.ServiceProvider.GetRequiredService<ITierEnforcementService>()
+            .GetLimitsAsync(userId)).MaxLibraryGames;
+        limit.Should().BeInRange(1, 100, "the free plan has a small library");
+        for (var i = 0; i < limit; i++)
+        {
+            dbContext.UserLibraryEntries.Add(new UserLibraryEntryEntity
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SharedGameId = AddCatalogGame(dbContext, $"Owned {i}"),
+                AddedAt = DateTime.UtcNow,
+            });
+        }
+        var oneMore = AddCatalogGame(dbContext, "One more");
+        await dbContext.SaveChangesAsync();
+
+        var response = await _client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/library/games/{oneMore}", sessionToken, new { IsFavorite = false }));
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
+        using (var json = JsonDocument.Parse(body))
+        {
+            json.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded", body);
+        }
+        body.Should().NotContainEquivalentOf("upgrade").And.NotContainEquivalentOf("subscription");
+        (await dbContext.UserLibraryEntries.AsNoTracking().CountAsync(e => e.UserId == userId)).Should().Be(limit);
+    }
+
+    private static Guid AddCatalogGame(MeepleAiDbContext dbContext, string title)
+    {
+        var game = new SharedGameEntity
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            Description = "Integration test game",
+            ImageUrl = string.Empty,
+            ThumbnailUrl = string.Empty,
+            YearPublished = 2024,
+            MinPlayers = 2,
+            MaxPlayers = 4,
+            PlayingTimeMinutes = 45,
+            MinAge = 8,
+            Status = 1,
+            CreatedBy = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+        };
+        dbContext.SharedGames.Add(game);
+        return game.Id;
     }
 
     // ========================================

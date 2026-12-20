@@ -60,7 +60,7 @@ describe('NewCampaignDialog', () => {
     vi.mocked(client.createCampaign).mockRejectedValueOnce(
       new ApiError({
         message:
-          'Concurrent session limit reached (3 sessions for Free tier). Close an active session or upgrade your subscription.',
+          'Concurrent session limit reached (3 sessions for Free tier). Close an active session to start a new one.',
         statusCode: 400,
         code: 'quota_exceeded',
       })

@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { Label } from '@/components/ui/primitives/label';
 import { api } from '@/lib/api';
+import { isPrivateGameQuotaError, PRIVATE_GAMES_FULL_MESSAGE } from '@/lib/library/add-game-errors';
 
 interface GameCreationStepProps {
   pdfId?: string | null; // Optional for user wizard (Issue #4)
@@ -194,6 +195,12 @@ export function GameCreationStep({
       toast.success(`Gioco "${gameName}" creato con successo!`);
       onComplete(gameId, gameName.trim());
     } catch (err) {
+      // #5397: the private games at the limit are said in the app's words, without «Creazione fallita:», which would
+      // say the app failed.
+      if (isPrivateGameQuotaError(err)) {
+        toast.error(PRIVATE_GAMES_FULL_MESSAGE);
+        return;
+      }
       const message = err instanceof Error ? err.message : 'Errore sconosciuto';
       toast.error(`Creazione fallita: ${message}`);
     } finally {

@@ -55,7 +55,7 @@ internal sealed class SaveCompleteSessionStateCommandHandler
         {
             throw new TierLimitExceededException(
                 nameof(TierAction.SaveSession),
-                "Session save is not available on your current plan. Upgrade to Premium to save sessions.");
+                "Session save is not available on your current plan.");
         }
 
         // 2. If status is InProgress, pause first

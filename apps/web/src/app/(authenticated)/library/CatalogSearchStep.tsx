@@ -35,6 +35,7 @@ import { useBatchGameStatus } from '@/hooks/queries/useBatchGameStatus';
 import { useAddGameToLibrary, useDeclareOwnership } from '@/hooks/queries/useLibrary';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { SharedGame } from '@/lib/api';
+import { isLibraryQuotaError } from '@/lib/library/add-game-errors';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -328,8 +329,13 @@ export function CatalogSearchStep({
       try {
         try {
           await addMutation.mutateAsync({ gameId });
-        } catch {
-          toast.error(t('pages.library.addGame.catalog.toastError', { gameName }));
+        } catch (error) {
+          // #5397: with the library full, «try again» would ask for an add that cannot succeed.
+          toast.error(
+            isLibraryQuotaError(error)
+              ? t('pages.library.addGame.catalog.toastLibraryFull')
+              : t('pages.library.addGame.catalog.toastError', { gameName })
+          );
           return;
         }
         toast.success(t('pages.library.addGame.catalog.toastAdded', { gameName }));

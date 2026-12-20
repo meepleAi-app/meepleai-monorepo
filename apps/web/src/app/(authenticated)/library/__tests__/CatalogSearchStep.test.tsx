@@ -17,6 +17,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
 
+import { ApiError } from '@/lib/api/core/errors';
 import { renderWithIntl } from '@/__tests__/fixtures/common-fixtures';
 
 import { CatalogSearchStep } from '../CatalogSearchStep';
@@ -134,6 +135,9 @@ const I18N_MESSAGES: Record<string, string> = {
     'Try a different title or check the spelling.',
   'pages.library.addGame.catalog.toastAdded': '"{gameName}" added to your library!',
   'pages.library.addGame.catalog.toastError': 'Could not add "{gameName}". Please try again.',
+  // #5397 — the library full: what to do, not «try again»
+  'pages.library.addGame.catalog.toastLibraryFull':
+    "You have reached your plan's limit of games in the library. Remove one to add another.",
   // #2269 P0-1 (M1) — empty state bridge to manual step
   'pages.library.addGame.catalog.emptyManualCta': 'Add manually',
   // #2269 P0-2 (M2) — already-in-library inline alert
@@ -352,6 +356,33 @@ describe('CatalogSearchStep', () => {
         expect(toast.error).toHaveBeenCalledWith('Could not add "Catan". Please try again.');
       });
       // Un'aggiunta fallita non prosegue: niente passo successivo e niente dichiarazione (#4155).
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(declareAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  // #5397: con la libreria piena il server risponde 400 `quota_exceeded`. «Riprova» inviterebbe a ripetere un'aggiunta
+  // che non può riuscire: si dice cosa fare, riconosciuto dal codice e non dal testo del server.
+  describe('library full (#5397)', () => {
+    it('says what to do, not «try again», and does not go on', async () => {
+      mutateAsync.mockRejectedValueOnce(
+        new ApiError({
+          message: 'Game library limit reached (5 games for free tier). Upgrade your subscription.',
+          statusCode: 400,
+          code: 'quota_exceeded',
+        })
+      );
+      const user = userEvent.setup();
+      const { onSelect } = renderStep();
+
+      await user.click(screen.getByTestId('catalog-card-g1-select-btn'));
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith(
+          "You have reached your plan's limit of games in the library. Remove one to add another."
+        );
+      });
+      expect(toast.error).toHaveBeenCalledTimes(1);
       expect(onSelect).not.toHaveBeenCalled();
       expect(declareAsync).not.toHaveBeenCalled();
     });

@@ -18,7 +18,13 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { ReactElement } from 'react';
+import { toast } from '@/components/layout/Toast';
+import { ApiError } from '@/lib/api/core/errors';
 import type { RuleSpec } from '@/lib/api/schemas';
+
+vi.mock('@/components/layout/Toast', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn() },
+}));
 
 // ─── next/navigation mocks ────────────────────────────────────────────────
 
@@ -395,6 +401,7 @@ function resetAll() {
   routerPush.mockClear();
   routerReplace.mockClear();
   addToLibraryMutate.mockReset();
+  vi.mocked(toast.error).mockClear();
 
   // Reset detail mock to default (loading=false, no data, no error)
   detailMockState.data = undefined;
@@ -732,6 +739,51 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
     expect(routerReplace).toHaveBeenCalledWith(`/library/${VALID_GAME_ID}`);
     // The catalog page of a game in the library sends the user on: it does not stay in the history.
     expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  // #5397 (#5286): the server's text is in English and offered a plan. The library full is recognized by its code
+  // and said in the app's words; any other refusal still shows the server's message.
+  it("#5397: the library full is said in the app's words, with no plan to buy", () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    addToLibraryMutate.mockImplementation(
+      (_vars: unknown, options?: { onError?: (error: unknown) => void }) =>
+        options?.onError?.(
+          new ApiError({
+            message:
+              'Game library limit reached (5 games for free tier). Upgrade your subscription.',
+            statusCode: 400,
+            code: 'quota_exceeded',
+          })
+        )
+    );
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      'Hai raggiunto il limite di giochi in libreria del tuo piano. Togline uno per aggiungerne un altro.'
+    );
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
+  it("#5397: another refusal of the add still shows the server's message", () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    addToLibraryMutate.mockImplementation(
+      (_vars: unknown, options?: { onError?: (error: unknown) => void }) =>
+        options?.onError?.(
+          new ApiError({ message: 'Game not found', statusCode: 404, code: 'not_found' })
+        )
+    );
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Game not found');
   });
 
   // #5315: two ways to see a given state of the page, both of which replace the read: they send nobody anywhere.

@@ -114,7 +114,7 @@ internal sealed class CreatePauseSnapshotCommandHandler
         if (!limits.SessionSaveEnabled)
         {
             throw new ConflictException(
-                "Il salvataggio della sessione non è disponibile nel piano gratuito. Passa a Premium per salvare le partite.");
+                "Il salvataggio della sessione non è disponibile nel tuo piano.");
         }
 
         _logger.LogInformation(

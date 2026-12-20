@@ -110,6 +110,22 @@ async function measureActions(page: Page, where: string): Promise<void> {
     // Il bersaglio finisce dove comincia la scheda, non sopra.
     expect(c.y + c.height, `${section}: bottom vs first card`).toBeLessThanOrEqual(card.y + 0.5);
 
+    // Fra l'ultima lettera dell'etichetta e «›» resta uno spazio. In un `inline-flex` lo spazio del testo cade.
+    const gap = await control.evaluate(el => {
+      const label = Array.from(el.childNodes).find(
+        node => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''
+      );
+      const arrow = el.querySelector('[aria-hidden="true"]');
+      if (!label || !arrow) return -1;
+      const text = label.textContent ?? '';
+      const start = text.search(/\S/);
+      const range = document.createRange();
+      range.setStart(label, start);
+      range.setEnd(label, start + text.trim().length);
+      return arrow.getBoundingClientRect().left - range.getBoundingClientRect().right;
+    });
+    expect(gap, `${section}: space before the arrow`).toBeGreaterThanOrEqual(2);
+
     const cx = c.x + c.width / 2;
     expect(await hitsControl(page, control, cx, c.y + 2), `${section}: top edge`).toBe(true);
     expect(

@@ -28,6 +28,8 @@ describe('GamePageSection action (#5409)', () => {
     // I margini negativi riprendono i 20 px in più: 12 sopra e 8 sotto, quanto il `gap-2` che separa la riga dalla
     // prima scheda. Simmetrici (10 + 10), il bersaglio coprirebbe la scheda per 2 px.
     expect(link).toHaveClass('-mt-3', '-mb-2');
+    // In un `inline-flex` lo spazio fra l'etichetta e «›» cade: lo rimette il gap.
+    expect(link).toHaveClass('gap-1');
     // L'azione si allinea a destra e regge un figlio flex.
     expect(link.parentElement).toHaveClass('ml-auto', 'flex');
   });

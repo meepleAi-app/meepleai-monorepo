@@ -56,6 +56,7 @@ public static class DisplayNameCases
         { "a script tag", "<script>alert('xss')</script>", DisplayNameRule.MarkupMessage },
         { "an HTML tag", "Marta <b>Rossi</b>", DisplayNameRule.MarkupMessage },
         { "a lone bracket, the price of the rule", "Marta <3", DisplayNameRule.MarkupMessage },
+        { "a closing bracket alone", "Marta :>", DisplayNameRule.MarkupMessage },
     };
 
     private static string ScotlandFlag => Cp(0x1F3F4) + Tags("gbsct") + Cp(0xE007F);

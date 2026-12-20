@@ -412,6 +412,11 @@ export interface QaStreamRequest {
   chatId?: string;
   responseStyle?: 'concise' | 'detailed';
   continuationToken?: string;
+  /**
+   * #5408: the references of the answer are shown below it, so the text writes no page markers. The game chat
+   * sends it; without it the agent profile decides how the answer cites its pages.
+   */
+  referencesAttached?: boolean;
 }
 
 export const QA_EVENT_TYPES = {

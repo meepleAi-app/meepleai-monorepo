@@ -36,8 +36,10 @@ internal class UpdateMessageCommandHandler : ICommandHandler<UpdateMessageComman
     {
         ArgumentNullException.ThrowIfNull(request);
         // Load thread
-        var thread = await _threadRepository.GetByIdAsync(request.ThreadId, cancellationToken)
-.ConfigureAwait(false) ?? throw new InvalidOperationException($"Chat thread {request.ThreadId} not found");
+        // #5401 (#2568): the endpoint does not read the thread first, so this is where its 404 comes from: a
+        // NotFoundException is a 404 by its type, whatever its text says.
+        var thread = await _threadRepository.GetByIdAsync(request.ThreadId, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("ChatThread", request.ThreadId.ToString());
 
         // Verify user owns the thread
         if (thread.UserId != request.UserId)
@@ -49,7 +51,7 @@ internal class UpdateMessageCommandHandler : ICommandHandler<UpdateMessageComman
         var message = thread.GetMessageById(request.MessageId);
         if (message == null)
         {
-            throw new KeyNotFoundException($"Message {request.MessageId} not found in thread {request.ThreadId}");
+            throw new NotFoundException("ChatMessage", request.MessageId.ToString());
         }
 
         // Store original for audit

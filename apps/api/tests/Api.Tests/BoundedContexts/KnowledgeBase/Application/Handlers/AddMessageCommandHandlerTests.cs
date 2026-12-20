@@ -3,6 +3,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.Constants;
 using Moq;
@@ -89,8 +90,13 @@ public class AddMessageCommandHandlerTests
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #5401 (#2568): a thread that is not there is a <see cref="NotFoundException"/>, a 404 by its type, not an
+    /// <see cref="InvalidOperationException"/> that is a 404 only while its text says «not found».
+    /// </summary>
     [Fact]
-    public async Task Handle_WithNonExistentThread_ThrowsInvalidOperationException()
+    [Trait("Issue", "5401")]
+    public async Task Handle_WithNonExistentThread_ThrowsNotFoundException()
     {
         // Arrange
         var threadId = Guid.NewGuid();
@@ -102,8 +108,10 @@ public class AddMessageCommandHandlerTests
 
         // Act & Assert
         Func<Task> act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
-        var exception = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
-        exception.Message.Should().Contain("not found");
+        var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
+        exception.ResourceType.Should().Be("ChatThread");
+        exception.ResourceId.Should().Be(threadId.ToString());
+        _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

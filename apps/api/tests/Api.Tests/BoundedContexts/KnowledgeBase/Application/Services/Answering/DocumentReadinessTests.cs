@@ -3,6 +3,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.BoundedContexts.DocumentProcessing.TestHelpers;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Xunit;
 
@@ -46,8 +47,8 @@ public sealed class DocumentReadinessTests
     {
         var reindexed = Pending();
 
-        DocumentReadiness.Of([Ready(), reindexed], Asker, new HashSet<Guid> { reindexed.Id }).ErrorCode.Should().BeNull();
-        DocumentReadiness.Of([Ready(), reindexed], Asker).ErrorCode
+        PdfReadiness.Of([Ready(), reindexed], Asker, new HashSet<Guid> { reindexed.Id }).ErrorCode.Should().BeNull();
+        PdfReadiness.Of([Ready(), reindexed], Asker).ErrorCode
             .Should().Be(DocumentReadiness.ProcessingErrorCode, "without the index it is still to be processed");
     }
 
@@ -57,8 +58,8 @@ public sealed class DocumentReadinessTests
         // A failed reindex leaves the old index: the answers read it.
         var failedReindex = Failed();
 
-        DocumentReadiness.Of([failedReindex], Asker, new HashSet<Guid> { failedReindex.Id }).ErrorCode.Should().BeNull();
-        DocumentReadiness.Of([failedReindex], Asker).ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
+        PdfReadiness.Of([failedReindex], Asker, new HashSet<Guid> { failedReindex.Id }).ErrorCode.Should().BeNull();
+        PdfReadiness.Of([failedReindex], Asker).ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
     }
 
     // #5289: a PDF taken out of the search is not part of anyone's answer, so it neither blocks nor flags it.
@@ -68,7 +69,7 @@ public sealed class DocumentReadinessTests
         var takenOut = InProgress();
         takenOut.SetActiveForRag(false);
 
-        var readiness = DocumentReadiness.Of([Ready(), takenOut], Asker);
+        var readiness = PdfReadiness.Of([Ready(), takenOut], Asker);
 
         readiness.ErrorCode.Should().BeNull();
         readiness.Total.Should().Be(1);
@@ -80,13 +81,13 @@ public sealed class DocumentReadinessTests
         var takenOut = Ready();
         takenOut.SetActiveForRag(false);
 
-        DocumentReadiness.Of([Failed(), takenOut], Asker).ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
+        PdfReadiness.Of([Failed(), takenOut], Asker).ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
     }
 
     [Fact]
     public void AReadyPdf_AndAFailedOne_CanBeAnswered()
     {
-        var readiness = DocumentReadiness.Of([Ready(), Failed()], Asker);
+        var readiness = PdfReadiness.Of([Ready(), Failed()], Asker);
 
         readiness.CanAnswer.Should().BeTrue();
         readiness.ErrorCode.Should().BeNull();
@@ -95,7 +96,7 @@ public sealed class DocumentReadinessTests
     [Fact]
     public void APdfInProgress_StopsTheQuestion_AndOnlyItIsCounted()
     {
-        var readiness = DocumentReadiness.Of([Ready(), Failed(), InProgress()], Asker);
+        var readiness = PdfReadiness.Of([Ready(), Failed(), InProgress()], Asker);
 
         readiness.ErrorCode.Should().Be(DocumentReadiness.ProcessingErrorCode);
         readiness.ErrorMessage.Should().StartWith("1 of 3 documents are still being processed");
@@ -104,13 +105,13 @@ public sealed class DocumentReadinessTests
     [Fact]
     public void APendingPdf_IsStillToBeProcessed()
     {
-        DocumentReadiness.Of([Ready(), Pending()], Asker).ErrorCode.Should().Be(DocumentReadiness.ProcessingErrorCode);
+        PdfReadiness.Of([Ready(), Pending()], Asker).ErrorCode.Should().Be(DocumentReadiness.ProcessingErrorCode);
     }
 
     [Fact]
     public void OnlyFailedPdfs_SayTheyFailed()
     {
-        var readiness = DocumentReadiness.Of([Failed(), Failed()], Asker);
+        var readiness = PdfReadiness.Of([Failed(), Failed()], Asker);
 
         readiness.ErrorCode.Should().Be(DocumentReadiness.FailedErrorCode);
         readiness.ErrorMessage.Should().NotContain("still being processed");
@@ -120,14 +121,14 @@ public sealed class DocumentReadinessTests
     public void FailedPdfs_AndOneInProgress_AreStillWaitingForIt()
     {
         // The one in progress may still give the game content to answer from.
-        DocumentReadiness.Of([Failed(), InProgress()], Asker).ErrorCode.Should().Be(DocumentReadiness.ProcessingErrorCode);
+        PdfReadiness.Of([Failed(), InProgress()], Asker).ErrorCode.Should().Be(DocumentReadiness.ProcessingErrorCode);
     }
 
     [Fact]
     public void AGameWithoutPdfs_IsNotBlockedHere()
     {
-        DocumentReadiness.Of([], Asker).CanAnswer.Should().BeTrue();
-        DocumentReadiness.Of(null, Asker).CanAnswer.Should().BeTrue();
+        PdfReadiness.Of([], Asker).CanAnswer.Should().BeTrue();
+        PdfReadiness.Of(null, Asker).CanAnswer.Should().BeTrue();
     }
 
     [Fact]
@@ -135,7 +136,7 @@ public sealed class DocumentReadinessTests
     public void SomeoneElsesPrivatePdfInProgress_IsIgnored()
     {
         // The retrieval never reads it for me: it must not block my question on a catalog game.
-        var readiness = DocumentReadiness.Of(
+        var readiness = PdfReadiness.Of(
             [Ready(), PrivateOf(SomeoneElse, new PdfDocumentBuilder().ThatIsProcessing())], Asker);
 
         readiness.CanAnswer.Should().BeTrue();
@@ -147,7 +148,7 @@ public sealed class DocumentReadinessTests
     public void SomeoneElsesPrivateFailedPdf_DoesNotSayTheGameFailed()
     {
         // Counted, it alone made "the processing of the documents of this game failed" the answer of every asker.
-        var readiness = DocumentReadiness.Of(
+        var readiness = PdfReadiness.Of(
             [PrivateOf(SomeoneElse, new PdfDocumentBuilder().ThatIsFailed())], Asker);
 
         readiness.Should().Be(new DocumentReadiness(Total: 0, InProgress: 0, Failed: 0));
@@ -159,7 +160,7 @@ public sealed class DocumentReadinessTests
     public void MyOwnPrivatePdfInProgress_Counts()
     {
         // The retrieval reads my own PDF for me, so answering now would use part of it.
-        var readiness = DocumentReadiness.Of(
+        var readiness = PdfReadiness.Of(
             [Ready(), PrivateOf(Me, new PdfDocumentBuilder().ThatIsProcessing())], Asker);
 
         readiness.ErrorCode.Should().Be(DocumentReadiness.ProcessingErrorCode);
@@ -172,9 +173,9 @@ public sealed class DocumentReadinessTests
     {
         var publicInProgress = Public(new PdfDocumentBuilder().WithUploadedBy(SomeoneElse).ThatIsProcessing());
 
-        DocumentReadiness.Of([Ready(), publicInProgress], Asker).ErrorCode
+        PdfReadiness.Of([Ready(), publicInProgress], Asker).ErrorCode
             .Should().Be(DocumentReadiness.ProcessingErrorCode);
-        DocumentReadiness.Of([Ready(), publicInProgress], PdfViewer.PublicOnly).ErrorCode
+        PdfReadiness.Of([Ready(), publicInProgress], PdfViewer.PublicOnly).ErrorCode
             .Should().Be(DocumentReadiness.ProcessingErrorCode);
     }
 
@@ -182,7 +183,7 @@ public sealed class DocumentReadinessTests
     [Trait("Issue", "5281")]
     public void NobodyAsking_IgnoresEveryPrivatePdf()
     {
-        var readiness = DocumentReadiness.Of(
+        var readiness = PdfReadiness.Of(
             [
                 Ready(),
                 PrivateOf(Me, new PdfDocumentBuilder().ThatIsProcessing()),
@@ -198,7 +199,7 @@ public sealed class DocumentReadinessTests
     [Trait("Issue", "5281")]
     public void AMissingViewer_IsRefused()
     {
-        var act = () => DocumentReadiness.Of([Ready()], null!);
+        var act = () => PdfReadiness.Of([Ready()], null!);
 
         act.Should().Throw<ArgumentNullException>();
     }

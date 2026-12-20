@@ -63,7 +63,7 @@ public sealed class SeedBadswormPersonaMockPdfsIntegrationTests(PersonaSeedHostF
         foreach (var gameId in new[] { sevenWonders, spiritIsland, catan })
         {
             // #5281: asked as the persona, whose own PDFs count: a mock PDF left by the seed would block it.
-            DocumentReadiness.Of(await pdfs.FindByGameIdAsync(gameId, Ct), PdfViewer.User(userId)).CanAnswer
+            PdfReadiness.Of(await pdfs.FindByGameIdAsync(gameId, Ct), PdfViewer.User(userId)).CanAnswer
                 .Should().BeTrue("the persona seed must leave no PDF that blocks the answers of a shared game");
         }
     }

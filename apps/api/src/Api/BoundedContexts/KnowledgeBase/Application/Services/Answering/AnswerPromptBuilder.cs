@@ -17,6 +17,22 @@ internal static class AnswerPromptBuilder
         "A section titled '[Verified Rules — human-approved]' may precede the Context; it is human-approved "
         + "rulebook content and counts as provided context — you MAY answer from it and cite its [Page N].";
 
+    /// <summary>#5408: <see cref="VerifiedRulesInstruction"/> dove la pagina non si scrive nel testo.</summary>
+    internal const string VerifiedRulesInstructionWithoutPages =
+        "A section titled '[Verified Rules — human-approved]' may precede the Context; it is human-approved "
+        + "rulebook content and counts as provided context — you MAY answer from it.";
+
+    /// <summary>
+    /// #5408: le citazioni quando la risposta porta i riferimenti al manuale a parte, come nella chat del gioco
+    /// (#5367, D3). Le risposte in italiano ci scrivevano in più «[Page N]», in inglese, copiato dall'esempio del
+    /// prompt: il prompt del profilo del seed chiede le pagine fra parentesi. Sul modello di
+    /// <see cref="NumberedCitationInstruction"/>, dice di prevalere su quella richiesta. Il contesto tiene i suoi
+    /// «[Page N]» (#4819): è la risposta a non doverli scrivere.
+    /// </summary>
+    internal const string AttachedReferencesInstruction =
+        "Do not write page markers in the text, in any language or form (such as [Page N] or [Pagina N]), even if "
+        + "asked elsewhere: the manual references are shown with the answer.";
+
     /// <summary>
     /// #3855: autorizza la regola del gruppo e ne vieta la parafrasi. Senza, il modello la riassumeva
     /// cambiandone il senso, e le attaccava una pagina inventata del regolamento.
@@ -68,6 +84,11 @@ internal static class AnswerPromptBuilder
     /// <param name="hasVerifiedRules">Se il contesto comincia con le regole verificate.</param>
     /// <param name="houseRule">La regola del gruppo che corrisponde alla domanda, se c'è.</param>
     /// <param name="intent">L'intento della chat (#4404): <c>auto</c>, <c>tutor</c>, <c>secca</c>; fuori elenco o <c>null</c> vale <c>auto</c>.</param>
+    /// <param name="referencesAttached">
+    /// #5408: la risposta esce con i riferimenti al manuale a parte, come nella chat del gioco. Allora le citazioni non
+    /// le decide lo stile del profilo: il testo non porta segni di pagina (<see cref="AttachedReferencesInstruction"/>).
+    /// Senza, come la domanda singola, vale lo stile del profilo.
+    /// </param>
     internal static AnswerPrompt Build(
         AgentProfileContent profile,
         string answerLanguage,
@@ -77,7 +98,8 @@ internal static class AnswerPromptBuilder
         string? continuationContext,
         bool hasVerifiedRules,
         string? houseRule = null,
-        string? intent = null)
+        string? intent = null,
+        bool referencesAttached = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
@@ -87,7 +109,7 @@ internal static class AnswerPromptBuilder
 
         var system = new StringBuilder(profile.SystemPrompts[promptLanguage].Trim())
             .Append("\n\n")
-            .Append(CitationInstruction(profile.CitationStyle));
+            .Append(referencesAttached ? AttachedReferencesInstruction : CitationInstruction(profile.CitationStyle));
         if (responseStyle is not null)
         {
             system.Append('\n').Append(ResponseStyleInstruction(responseStyle));
@@ -103,7 +125,7 @@ internal static class AnswerPromptBuilder
 
         if (hasVerifiedRules)
         {
-            system.Append('\n').Append(VerifiedRulesInstruction);
+            system.Append('\n').Append(referencesAttached ? VerifiedRulesInstructionWithoutPages : VerifiedRulesInstruction);
         }
 
         if (!string.IsNullOrWhiteSpace(houseRule))

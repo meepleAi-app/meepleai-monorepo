@@ -1,6 +1,8 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
+using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Infrastructure.Entities;
 using Api.Middleware.Exceptions;
 using Api.Models;
@@ -392,7 +394,8 @@ public partial class StreamQaQueryHandlerTests
         var events = await CollectEventsAsync(query);
 
         _pdfDocumentRepositoryMock.Verify(
-            r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Once,
+            r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
+            Times.Once,
             "the passage names a PDF, so the read that fails is tried");
         events.Should().NotContain(
             e => e.Type == StreamingEventType.Error,
@@ -427,5 +430,131 @@ public partial class StreamQaQueryHandlerTests
         _answerRecorder.Continuations.Should().BeEmpty("there is no saved answer to extend");
         _answerRecorder.Answers.Should().BeEmpty();
         CompleteOf(events).AnswerMessageId.Should().BeNull();
+    }
+
+    // ─── #5399: cronologia e intento vengono dal thread del gettone ─────────────
+    //
+    // La continuazione nasce dal contesto della risposta che prolunga: il thread del gettone, letto fino alla domanda di
+    // quella risposta. Il chatId della richiesta non conta, come per il salvataggio.
+
+    /// <summary>
+    /// A thread of the asker on the game, on <paramref name="intent"/>, that the repository returns and whose history
+    /// joins the prompt as «History of the <paramref name="intent"/> thread».
+    /// </summary>
+    private ChatThread AThreadOfTheAskerOn(string gameId, string intent)
+    {
+        var thread = CreateChatThread(Guid.NewGuid(), gameId, messageCount: 1);
+        thread.SwitchAgent(intent);
+        _chatThreadRepositoryMock
+            .Setup(r => r.GetByIdAsync(thread.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(thread);
+        _chatContextServiceMock.Setup(x => x.ShouldIncludeChatHistory(thread)).Returns(true);
+        _chatContextServiceMock
+            .Setup(x => x.BuildChatHistoryContext(thread, It.IsAny<Guid?>()))
+            .Returns($"History of the {intent} thread");
+        _chatContextServiceMock
+            .Setup(x => x.EnrichPromptWithHistory(It.IsAny<string>(), It.IsAny<string>()))
+            .Returns<string, string>((prompt, history) => $"{history}\n{prompt}");
+        return thread;
+    }
+
+    /// <summary>The request of the one model call the test made.</summary>
+    private LlmAnswerRequest TheOneModelRequest() =>
+        _llmServiceMock.Invocations
+            .Where(i => i.Method.Name == nameof(ILlmService.GenerateAnswerStreamAsync))
+            .Select(i => (LlmAnswerRequest)i.Arguments[0])
+            .Should().ContainSingle("the question went all the way to the model").Subject;
+
+    [Fact]
+    public async Task Handle_AContinuation_TakesHistoryAndIntentFromTheThreadOfTheToken_NotFromTheChatId()
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var tutor = AThreadOfTheAskerOn(gameId, "tutor");
+        var secca = AThreadOfTheAskerOn(gameId, "secca");
+        var query = new StreamQaQuery(gameId, string.Empty, TestUserId, "User",
+            ThreadId: secca.Id,
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "First you", tutor.Id, AnswerId));
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+
+        await CollectEventsAsync(query);
+
+        var request = TheOneModelRequest();
+        request.SystemPrompt.Should().Contain(AnswerIntent.DefaultInstructionFor("tutor")!)
+            .And.NotContain(AnswerIntent.DefaultInstructionFor("secca")!);
+        request.UserPrompt.Should().Contain("History of the tutor thread")
+            .And.NotContain("History of the secca thread");
+        _chatContextServiceMock.Verify(
+            x => x.BuildChatHistoryContext(tutor, AnswerId), Times.Once,
+            "the history stops before the question of the answer being continued");
+        _chatThreadRepositoryMock.Verify(
+            r => r.GetByIdAsync(secca.Id, It.IsAny<CancellationToken>()), Times.Never,
+            "the thread of the chatId is not read");
+    }
+
+    /// <summary>
+    /// #5399: the thread of the token is the <c>chatId</c> the client sent for the first half, which nobody checked when
+    /// the token was issued. Now history and intent are read from it, so it goes through the same rule as the thread of
+    /// a question: a thread of another user, or of another game, gives neither.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Handle_AContinuationWhoseTokenNamesAThreadNotOfTheAskerOnTheGame_HasNoHistoryNorItsIntent(
+        bool ofAnotherUser, bool onAnotherGame)
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var foreign = CreateChatThread(
+            Guid.NewGuid(),
+            onAnotherGame ? Guid.NewGuid().ToString() : gameId,
+            messageCount: 1,
+            ownerId: ofAnotherUser ? Guid.NewGuid() : null,
+            agentType: "tutor");
+        _chatThreadRepositoryMock
+            .Setup(r => r.GetByIdAsync(foreign.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(foreign);
+        _chatContextServiceMock.Setup(x => x.ShouldIncludeChatHistory(foreign)).Returns(true);
+        _chatContextServiceMock
+            .Setup(x => x.BuildChatHistoryContext(foreign, It.IsAny<Guid?>()))
+            .Returns("Someone else's conversation");
+        var query = new StreamQaQuery(gameId, string.Empty, TestUserId, "User",
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "First you", foreign.Id, AnswerId));
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+
+        await CollectEventsAsync(query);
+
+        var request = TheOneModelRequest();
+        request.UserPrompt.Should().NotContain("Someone else's conversation");
+        request.SystemPrompt.Should().NotContain(AnswerIntent.DefaultInstructionFor("tutor")!);
+        _chatContextServiceMock.Verify(
+            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>(), It.IsAny<Guid?>()), Times.Never);
+        // The thread was looked up: without it the «never» above would hold also if the token's thread were not read.
+        _chatThreadRepositoryMock.Verify(
+            r => r.GetByIdAsync(foreign.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_AContinuationWithoutAThreadInTheToken_HasNoHistory_EvenWithAChatId()
+    {
+        // The first half was asked outside a thread: no history and the intent auto. So is the second half.
+        var gameId = Guid.NewGuid().ToString();
+        var secca = AThreadOfTheAskerOn(gameId, "secca");
+        var query = new StreamQaQuery(gameId, string.Empty, TestUserId, "User",
+            ThreadId: secca.Id,
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "First you", ThreadId: null, AnswerMessageId: null));
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+
+        await CollectEventsAsync(query);
+
+        var request = TheOneModelRequest();
+        request.SystemPrompt.Should().NotContain(AnswerIntent.DefaultInstructionFor("secca")!)
+            .And.NotContain(AnswerIntent.DefaultInstructionFor("tutor")!);
+        request.UserPrompt.Should().NotContain("History of the secca thread")
+            .And.Contain("PREVIOUS PARTIAL ANSWER (continue from here):\nFirst you");
+        _chatThreadRepositoryMock.Verify(
+            r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never,
+            "the token names no thread, and the chatId does not count");
     }
 }

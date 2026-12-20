@@ -191,15 +191,25 @@ internal class ChatThreadRepository : RepositoryBase, IChatThreadRepository
         //   un primo invio finito in errore, in quota o con «Ferma», non ha niente da riaprire (D4);
         // - almeno un messaggio non cancellato, letto dal testo come lo scrive MapToPersistence. Un messaggio
         //   salvato prima che il DTO avesse la chiave non è cancellato;
-        // - il gioco c'è ancora. Un gioco privato si cancella in modo logico (la cascata del thread scatta solo su
-        //   una cancellazione fisica), e il filtro di query di PrivateGames lo esclude.
+        // - il gioco c'è ancora, e la chat del gioco lo apre. Un gioco privato si cancella in modo logico (la cascata
+        //   del thread scatta solo su una cancellazione fisica), e il filtro di query di PrivateGames lo esclude. Un
+        //   gioco del catalogo chiede in più una voce di libreria del chiamante, in qualunque stato, la lista dei
+        //   desideri compresa (#5400): senza, la rotta della chat lo manda a /games/{id}, dove la conversazione non
+        //   c'è. Togliere il gioco dalla libreria cancella la voce e lascia i thread: rimesso il gioco, la riga torna.
         // Stanno tutti prima del conteggio, così il totale conta le righe che l'elenco mostra.
+        // I giochi del catalogo nella libreria del chiamante: una sottoquery, non una lista letta prima.
+        var libraryGameIds = DbContext.UserLibraryEntries
+            .Where(e => e.UserId == userId && e.SharedGameId != null)
+            .Select(e => e.SharedGameId);
+
         var query = DbContext.ChatThreads
             .AsNoTracking()
             .Where(t => t.UserId == userId && t.LiveSessionId == null && t.MessagesJson != "[]")
             .Where(t => t.MessagesJson.Contains(NotDeletedMessageMarker) || !t.MessagesJson.Contains(DeletedKeyMarker))
             .Where(t =>
-                (t.GameId != null && DbContext.SharedGames.Any(g => g.Id == t.GameId && !g.IsDeleted))
+                (t.GameId != null
+                    && DbContext.SharedGames.Any(g => g.Id == t.GameId && !g.IsDeleted)
+                    && libraryGameIds.Contains(t.GameId))
                 || (t.PrivateGameId != null && DbContext.PrivateGames.Any(p => p.Id == t.PrivateGameId)));
 
         var totalCount = await query.CountAsync(cancellationToken).ConfigureAwait(false);

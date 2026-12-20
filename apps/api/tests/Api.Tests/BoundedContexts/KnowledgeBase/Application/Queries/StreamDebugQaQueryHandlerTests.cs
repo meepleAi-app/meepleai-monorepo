@@ -317,8 +317,8 @@ public class StreamDebugQaQueryHandlerTests
 
     private void SetupEmptyDocuments()
     {
-        _pdfDocumentRepository.FindByGameIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Api.BoundedContexts.DocumentProcessing.Domain.Entities.PdfDocument>());
+        _pdfDocumentRepository.GetReadinessRowsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Api.BoundedContexts.DocumentProcessing.Domain.Repositories.PdfReadinessRow>());
     }
 
     private void SetupGameWithoutAgent()

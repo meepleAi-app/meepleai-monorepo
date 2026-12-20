@@ -29,7 +29,7 @@ internal class ReopenThreadCommandHandler : ICommandHandler<ReopenThreadCommand,
         // Retrieve thread
         var thread = await _threadRepository.GetByIdAsync(command.ThreadId, cancellationToken).ConfigureAwait(false);
         if (thread == null)
-            throw new InvalidOperationException($"Thread with ID {command.ThreadId} not found");
+            throw new NotFoundException("ChatThread", command.ThreadId.ToString());
 
         // Issue #3224: pre-check state so an already-active thread maps to 409 (not 500); the
         // domain guard in ReopenThread() stays as defense-in-depth.

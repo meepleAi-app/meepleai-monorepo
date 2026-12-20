@@ -1,7 +1,9 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
+using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.Services;
 using Api.SharedKernel.Domain.ValueObjects;
@@ -266,11 +268,33 @@ public partial class StreamQaQueryHandlerTests
         var events = await CollectEventsAsync(query);
 
         _pdfDocumentRepositoryMock.Verify(
-            r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce,
+            r => r.FindIdsVisibleToAsync(
+                It.IsAny<IEnumerable<Guid>>(), It.Is<PdfViewer>(v => v.UserId == TestUserId), It.IsAny<CancellationToken>()),
+            Times.AtLeastOnce,
             "the passage names a PDF, and whether the asker reads it is asked");
         _answerRecorder.Answers.Should().ContainSingle().Which.References.Should().BeEmpty(
             "another user's PDF that is not public is not the asker's to open");
         CompleteOf(events).References.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Handle_References_KeepTheAskersOwnPdfThatIsNotPublic()
+    {
+        // #5398: the visibility rule went into the query, and the pipeline passes who reads. The asker's own upload is
+        // theirs to open: references asked for nobody would leave it out, and the other test sees only an argument.
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        SetupHappyPathMocks(query.GameId, query.Query);
+        ThePdfsAre(id => new PdfDocumentBuilder().WithId(id).WithUploadedBy(TestUserId).Build());
+        _answerRecorder.NextAnswerId = AnswerId;
+
+        var events = await CollectEventsAsync(query);
+
+        var cited = Guid.Parse(FirstCitation(events).source["PDF:".Length..]);
+        _answerRecorder.Answers.Should().ContainSingle().Which.References.Should().Equal(
+            [new AnswerReference(cited, 1)], "a PDF the asker uploaded is theirs to open, public or not");
+        CompleteOf(events).References.Should().Equal(new StreamingAnswerReference(cited, 1));
     }
 
     [Fact]
@@ -283,9 +307,9 @@ public partial class StreamQaQueryHandlerTests
         SetupHappyPathMocks(query.GameId, query.Query);
         var asked = new List<Guid>();
         _pdfDocumentRepositoryMock
-            .Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
-            .Callback<IEnumerable<Guid>, CancellationToken>((ids, _) => asked.AddRange(ids))
-            .ReturnsAsync(Array.Empty<PdfDocument>());
+            .Setup(r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<Guid>, PdfViewer, CancellationToken>((ids, _, _) => asked.AddRange(ids))
+            .ReturnsAsync(new HashSet<Guid>());
         _answerRecorder.NextAnswerId = AnswerId;
 
         var events = await CollectEventsAsync(query);
@@ -293,6 +317,37 @@ public partial class StreamQaQueryHandlerTests
         asked.Should().Contain(Guid.Parse(FirstCitation(events).source["PDF:".Length..]));
         _answerRecorder.Answers.Should().ContainSingle().Which.References.Should().BeEmpty();
         CompleteOf(events).References.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// #5398: a fresh answer reads no whole PDF row. It read the rows of the game's PDFs for the readiness and those of
+    /// the PDFs its passages name for the references, extracted text included, to keep a few columns of them, the second
+    /// time between the last token and the Complete. Now the repository reads those columns only.
+    /// </summary>
+    [Fact]
+    public async Task Handle_AFreshAnswer_ReadsNoWholePdfRow()
+    {
+        var gameId = Guid.NewGuid();
+        var query = new StreamQaQuery(
+            gameId.ToString(), "How do I win?", TestUserId, "User", ThreadId: AnEmptyThreadOfTheAsker(gameId));
+        SetupHappyPathMocks(query.GameId, query.Query);
+        TheAskerCanReadEveryPdf();
+        _answerRecorder.NextAnswerId = AnswerId;
+
+        var events = await CollectEventsAsync(query);
+
+        CompleteOf(events).References.Should().NotBeNullOrEmpty("the passage names a PDF the asker reads: its references were read");
+        _pdfDocumentRepositoryMock.Invocations.Select(i => i.Method.Name).Should().NotContain(
+            [
+                nameof(IPdfDocumentRepository.GetByIdsAsync),
+                nameof(IPdfDocumentRepository.FindByGameIdAsync),
+                nameof(IPdfDocumentRepository.FindByPrivateGameIdAsync),
+                nameof(IPdfDocumentRepository.FindIdsWithSearchableIndexAsync),
+            ],
+            "those load whole rows, or ask in a query of their own what the readiness query brings");
+        _pdfDocumentRepositoryMock.Verify(
+            r => r.GetReadinessRowsAsync(gameId, null, It.IsAny<CancellationToken>()), Times.Once,
+            "the readiness of the game's PDFs is one read of the columns of the rule");
     }
 
     [Fact]
@@ -335,13 +390,13 @@ public partial class StreamQaQueryHandlerTests
         SetupHappyPathMocks(query.GameId, query.Query);
         using var client = new CancellationTokenSource();
         _pdfDocumentRepositoryMock
-            .Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
-            .Returns(async (IEnumerable<Guid> _, CancellationToken ct) =>
+            .Setup(r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
+            .Returns(async (IEnumerable<Guid> _, PdfViewer _, CancellationToken ct) =>
             {
                 // Il client se ne va mentre si legge: è la lettura stessa ad annullarsi, come fa EF.
                 await client.CancelAsync();
                 ct.ThrowIfCancellationRequested();
-                return (IReadOnlyList<PdfDocument>)Array.Empty<PdfDocument>();
+                return (IReadOnlySet<Guid>)new HashSet<Guid>();
             });
         _answerRecorder.NextAnswerId = AnswerId;
         var events = new List<RagStreamingEvent>();
@@ -371,7 +426,7 @@ public partial class StreamQaQueryHandlerTests
     {
         var outage = new TimeoutException("Postgres did not answer in time");
         _pdfDocumentRepositoryMock
-            .Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(outage);
         return outage;
     }
@@ -385,7 +440,8 @@ public partial class StreamQaQueryHandlerTests
         StreamQaQuery query, List<RagStreamingEvent> events, Exception outage, string expectedAnswer)
     {
         _pdfDocumentRepositoryMock.Verify(
-            r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()), Times.Once,
+            r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
+            Times.Once,
             "the passage names a PDF, so the read that fails is tried");
         string.Concat(TokensOf(events)).Should().Be(expectedAnswer, "the test is about a fault after the answer has been read");
         events.Should().NotContain(
@@ -440,11 +496,19 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.GetAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PublishedAgentProfile(AnswerPipelineTestDoubles.SeedVersionId, 2, SeedProfileContent()));
 
-    /// <summary>Ogni id chiesto è un PDF che <paramref name="pdfOf"/> costruisce.</summary>
+    /// <summary>
+    /// Ogni id chiesto è un PDF che <paramref name="pdfOf"/> costruisce, e il doppio risponde come il repository: con
+    /// quelli che il lettore che gli si passa può leggere (<see cref="PdfVisibility.IsVisibleTo"/>, la regola che la
+    /// query applica; #5398, l'SQL è provato in <c>PdfDocumentRepositoryProjectionTests</c>).
+    /// </summary>
     private void ThePdfsAre(Func<Guid, PdfDocument> pdfOf) =>
         _pdfDocumentRepositoryMock
-            .Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IEnumerable<Guid> ids, CancellationToken _) => ids.Select(pdfOf).ToList());
+            .Setup(r => r.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IEnumerable<Guid> ids, PdfViewer viewer, CancellationToken _) => ids
+                .Select(pdfOf)
+                .Where(pdf => PdfVisibility.IsVisibleTo(pdf.IsPublic, pdf.UploadedByUserId, viewer))
+                .Select(pdf => pdf.Id)
+                .ToHashSet());
 
     /// <summary>Ogni id chiesto è un PDF pubblico, di qualcun altro.</summary>
     private void TheAskerCanReadEveryPdf() =>

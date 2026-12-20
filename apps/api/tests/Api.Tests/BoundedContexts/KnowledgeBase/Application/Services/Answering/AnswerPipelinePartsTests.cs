@@ -160,6 +160,83 @@ public sealed class AnswerPipelinePartsTests
         prompt.UserPrompt.Should().StartWith("[House Rule for this group]\nThe youngest player starts.\n\nCONTEXT FROM RULEBOOK:");
     }
 
+    // ─── Segni di pagina nella chat del gioco (#5408) ───────────────────────────
+
+    /// <summary>The marker the profile's style asks for, and the one the verified rules asked to cite.</summary>
+    private const string PageMarkerExample = "for example [Page 3]";
+    private const string CiteVerifiedRulesPage = "cite its [Page N]";
+
+    private static AgentProfileContent ContentWith(CitationStyle style) =>
+        AgentProfileContent.Create(
+            "MeepleAI", "d", "p", "deepseek-flash", null, 0.3m, 1500, style,
+            // The seed's prompt ends asking for the marker: the instruction must say it wins over that.
+            new Dictionary<string, string> { ["en"] = "EN prompt. Always cite the page number in brackets, e.g. [Page 3]." },
+            "en", 20, 5, 0.55m, 0.7m, 0.3m, true,
+            Enum.GetValues<DocumentCategory>(),
+            Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects.SessionAssistantSettings.Disabled,
+            AgentProfileContent.NoIntentInstructions);
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public void Build_WithReferencesAttached_ForbidsPageMarkers_WhateverTheStyleOfTheProfile(CitationStyle style)
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            ContentWith(style), "it", "[Page 3] text", "Chi inizia?", "concise", null, hasVerifiedRules: false,
+            referencesAttached: true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        AnswerPromptBuilder.AttachedReferencesInstruction.Should().Contain("even if asked elsewhere",
+            "the profile's own prompt asks for [Page 3], and the instruction must say it wins");
+        prompt.SystemPrompt.Should().NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.PageReferencesInText));
+        prompt.SystemPrompt.Should().NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.StructuredEvents),
+            "one instruction about citing, not two that say it differently");
+        // The context keeps its markers: #4819 and the passages counted in the prompt read them.
+        prompt.UserPrompt.Should().Contain("[Page 3] text");
+    }
+
+    [Fact]
+    public void Build_WithReferencesAttachedAndVerifiedRules_DoesNotAskToCiteTheirPage()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            ContentWith(CitationStyle.PageReferencesInText), "it", "[Page 3] text", "Chi inizia?", "concise", null,
+            hasVerifiedRules: true, referencesAttached: true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.VerifiedRulesInstructionWithoutPages);
+        prompt.SystemPrompt.Should().NotContain(CiteVerifiedRulesPage);
+        prompt.SystemPrompt.Should().NotContain(AnswerPromptBuilder.VerifiedRulesInstruction);
+    }
+
+    [Fact]
+    public void Build_WithReferencesAttachedAndAHouseRule_KeepsBothInstructions_AndNeitherAsksForAMarker()
+    {
+        // From the critique of #5408: the house rule already says «never attach a [Page N]»; the two must read as one.
+        var prompt = AnswerPromptBuilder.Build(
+            ContentWith(CitationStyle.PageReferencesInText), "it", "[Page 3] text", "Chi inizia?", "concise", null,
+            hasVerifiedRules: true, houseRule: "Inizia il più giovane.", referencesAttached: true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction)
+            .And.Contain(AnswerPromptBuilder.HouseRuleInstruction);
+        prompt.SystemPrompt.Should().NotContain(PageMarkerExample).And.NotContain(CiteVerifiedRulesPage);
+    }
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public void Build_WithoutReferencesAttached_KeepsTheStyleOfTheProfile(CitationStyle style)
+    {
+        // The single question (/knowledge-base/ask, /agents/qa) has no references beside the answer: the profile decides.
+        var content = ContentWith(style);
+
+        var prompt = AnswerPromptBuilder.Build(content, "it", "[Page 3] text", "Chi inizia?", "concise", null, true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.CitationInstruction(style))
+            .And.Contain(AnswerPromptBuilder.VerifiedRulesInstruction)
+            .And.NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        prompt.Should().Be(AnswerPromptBuilder.Build(
+            content, "it", "[Page 3] text", "Chi inizia?", "concise", null, true, referencesAttached: false));
+    }
+
     // ─── Intento della risposta (#4404, ADR-098 §5) ──────────────────────────────
 
     private static AnswerPrompt BuildFor(AgentProfileContent profile, string? intent) =>

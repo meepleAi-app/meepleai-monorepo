@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using Api.Infrastructure;
 using Api.Tests.Constants;
@@ -309,5 +310,83 @@ public sealed class ChatThreadIntentEndpointsIntegrationTests
         json.RootElement.GetProperty("agentType").GetString()
             .Should().Be("tutor", "a rename does not change the intent");
         (await StoredAgentTypeAsync(threadId)).Should().Be("tutor");
+    }
+
+    private async Task<HttpResponseMessage> SendJsonAsync(string method, string url, string? json)
+    {
+        using var request = TestSessionHelper.CreateAuthenticatedRequest(new HttpMethod(method), url, _token);
+        if (json is not null)
+        {
+            request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+        }
+
+        return await _client.SendAsync(request);
+    }
+
+    /// <summary>
+    /// #5401 (#2568): every route on a thread answers 404 for a thread that is not there. This was green before the
+    /// fix too. Most endpoints read the thread before sending the command, and the handlers' own
+    /// <c>InvalidOperationException</c> became a 404 only because the middleware matches «not found» in its text. The
+    /// <c>PUT</c> and the <c>DELETE</c> of a message have no read in the endpoint, so for them the 404 comes from the
+    /// handler alone: with any other text it was a 500. The handlers now throw <c>NotFoundException</c>, a 404 by its
+    /// type, and this pins the contract so that a return to the text match shows up here.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "5401")]
+    [InlineData("GET", "", null)]
+    [InlineData("PATCH", "", """{"title":"Seguaci"}""")]
+    [InlineData("PATCH", "/agent", """{"agentType":"tutor"}""")]
+    [InlineData("POST", "/close", null)]
+    [InlineData("POST", "/reopen", null)]
+    [InlineData("GET", "/export", null)]
+    [InlineData("POST", "/messages", """{"content":"Come si conta il punteggio?","role":"user"}""")]
+    [InlineData("PUT", "/messages/{messageId}", """{"content":"Come si conta il punteggio?"}""")]
+    [InlineData("PUT", "/messages/{messageId}/answer", """{"content":"Vince chi ha più punti."}""")]
+    [InlineData("DELETE", "/messages/{messageId}", null)]
+    public async Task AThreadThatIsNotThere_Is404_OnEveryThreadRoute(string method, string path, string? json)
+    {
+        var url = $"/api/v1/chat-threads/{Guid.NewGuid()}{path.Replace("{messageId}", Guid.NewGuid().ToString(), StringComparison.Ordinal)}";
+
+        var response = await SendJsonAsync(method, url, json);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>
+    /// #5401: the deletion of a thread is idempotent. A thread that is not there answers 204, as one that was just
+    /// deleted, so the second of two tabs that delete the same conversation gets no error.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5401")]
+    public async Task DeletingAThreadThatIsNotThere_Is204()
+    {
+        var response = await SendJsonAsync("DELETE", $"/api/v1/chat-threads/{Guid.NewGuid()}", json: null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>
+    /// #5401 (#2568): a message that is not there, in a thread of the caller, is a 404 on the <c>PUT</c> and the
+    /// <c>DELETE</c> of a message, and the refused request leaves the thread as it was. This was green before the fix
+    /// too: the handlers threw a <c>KeyNotFoundException</c>, which the middleware also maps to 404. The type they throw
+    /// now, <c>NotFoundException("ChatMessage", id)</c>, is pinned by the unit tests of the two handlers, not here.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "5401")]
+    [InlineData("PUT", """{"content":"Come si conta il punteggio?"}""")]
+    [InlineData("DELETE", null)]
+    public async Task AMessageThatIsNotThere_Is404(string method, string? json)
+    {
+        var threadId = await CreateThreadAsync(agentType: null);
+        var added = await SendAsync(HttpMethod.Post, $"/api/v1/chat-threads/{threadId}/messages", new { content = "Chi inizia?", role = "user" });
+        added.StatusCode.Should().Be(HttpStatusCode.OK, await added.Content.ReadAsStringAsync());
+
+        var response = await SendJsonAsync(method, $"/api/v1/chat-threads/{threadId}/messages/{Guid.NewGuid()}", json);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, await response.Content.ReadAsStringAsync());
+        var messages = await ReadMessagesAsync(threadId);
+        messages.Should().ContainSingle("a refused request leaves the thread as it was");
+        messages[0].GetProperty("content").GetString().Should().Be("Chi inizia?");
+        messages[0].GetProperty("isDeleted").GetBoolean().Should().BeFalse();
     }
 }

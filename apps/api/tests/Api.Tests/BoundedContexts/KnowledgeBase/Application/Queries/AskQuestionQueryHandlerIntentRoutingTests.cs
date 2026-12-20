@@ -1,4 +1,3 @@
-using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
@@ -177,8 +176,8 @@ public sealed class AskQuestionQueryHandlerIntentRoutingTests
         // that have no bearing on D7.
         var pdfRepoMock = new Mock<IPdfDocumentRepository>();
         pdfRepoMock
-            .Setup(r => r.FindByGameIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((IReadOnlyList<PdfDocument>)Array.Empty<PdfDocument>());
+            .Setup(r => r.GetReadinessRowsAsync(It.IsAny<Guid>(), It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Array.Empty<PdfReadinessRow>());
 
         var qaTrackerMock = new Mock<IRagQualityTracker>();
 

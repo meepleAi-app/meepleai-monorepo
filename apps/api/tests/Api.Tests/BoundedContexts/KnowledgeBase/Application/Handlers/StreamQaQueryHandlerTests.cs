@@ -144,10 +144,10 @@ public partial class StreamQaQueryHandlerTests
             .ReturnsAsync(new List<VectorDocument>());
 
         // #5367: the references of an answer ask which of the PDFs its passages name the asker can read. By default
-        // none of them is a PDF, as with the vector id the citations fall back to above.
+        // none of them is a PDF, as with the vector id the citations fall back to above. #5398: only their ids.
         _pdfDocumentRepositoryMock
-            .Setup(x => x.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Array.Empty<Api.BoundedContexts.DocumentProcessing.Domain.Entities.PdfDocument>());
+            .Setup(x => x.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid>());
 
         _handler = new StreamQaQueryHandler(new AnswerPipeline(
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.PassageSearch(Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.Retrieval(
@@ -1079,7 +1079,7 @@ public partial class StreamQaQueryHandlerTests
 
         var chatHistory = "Previous conversation context";
         _chatContextServiceMock
-            .Setup(x => x.BuildChatHistoryContext(chatThread))
+            .Setup(x => x.BuildChatHistoryContext(chatThread, null))
             .Returns(chatHistory);
 
         // #4168: il prompt utente lo costruisce la pipeline; la cronologia gli si aggiunge come prima.
@@ -1102,7 +1102,8 @@ public partial class StreamQaQueryHandlerTests
         // Assert
         _chatThreadRepositoryMock.Verify(x => x.GetByIdAsync(threadId, It.IsAny<CancellationToken>()), Times.Once);
         _chatContextServiceMock.Verify(x => x.ShouldIncludeChatHistory(chatThread), Times.Once);
-        _chatContextServiceMock.Verify(x => x.BuildChatHistoryContext(chatThread), Times.Once);
+        // #5399: a question is not a continuation, and its history is the whole thread.
+        _chatContextServiceMock.Verify(x => x.BuildChatHistoryContext(chatThread, null), Times.Once);
         _chatContextServiceMock.Verify(x => x.EnrichPromptWithHistory(It.Is<string>(p => p.Contains("What about the previous rule?")), chatHistory), Times.Once);
 
         // Verify LLM was called with enriched prompt
@@ -1132,7 +1133,7 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.ShouldIncludeChatHistory(someoneElsesThread))
             .Returns(true);
         _chatContextServiceMock
-            .Setup(x => x.BuildChatHistoryContext(someoneElsesThread))
+            .Setup(x => x.BuildChatHistoryContext(someoneElsesThread, It.IsAny<Guid?>()))
             .Returns("Someone else's conversation");
 
         SetupHappyPathMocks(gameId, query.Query);
@@ -1146,7 +1147,7 @@ public partial class StreamQaQueryHandlerTests
 
         // Assert
         _chatContextServiceMock.Verify(
-            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>()),
+            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>(), It.IsAny<Guid?>()),
             Times.Never);
         _llmServiceMock.Verify(
             x => x.GenerateAnswerStreamAsync(
@@ -1190,7 +1191,9 @@ public partial class StreamQaQueryHandlerTests
         if (withHistory)
         {
             _chatContextServiceMock.Setup(x => x.ShouldIncludeChatHistory(thread)).Returns(true);
-            _chatContextServiceMock.Setup(x => x.BuildChatHistoryContext(thread)).Returns("Earlier in this chat");
+            _chatContextServiceMock
+                .Setup(x => x.BuildChatHistoryContext(thread, It.IsAny<Guid?>()))
+                .Returns("Earlier in this chat");
             _chatContextServiceMock
                 .Setup(x => x.EnrichPromptWithHistory(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns<string, string>((prompt, history) => $"{history}\n{prompt}");
@@ -1211,8 +1214,9 @@ public partial class StreamQaQueryHandlerTests
 
     /// <summary>
     /// #4998: «Continua» asks for the second half of a truncated answer with the partial answer and an empty
-    /// question. When the request names the thread, the second half keeps the thread's intent and history, like
-    /// the first: before, the web did not send the thread, and a tutor answer went on as <c>auto</c>.
+    /// question, and the second half keeps the thread's intent and history, like the first: before, a tutor answer
+    /// went on as <c>auto</c>. #5399: the thread is the one of the token, not the chatId of the request, which here
+    /// names none.
     /// </summary>
     [Fact]
     public async Task Handle_AContinuationOnATutorThread_KeepsTheTutorShapeAndTheHistory()
@@ -1221,9 +1225,10 @@ public partial class StreamQaQueryHandlerTests
         var tutorThread = CreateChatThread(Guid.NewGuid(), gameId, messageCount: 1);
         tutorThread.SwitchAgent("tutor");
         var continuation = new StreamQaQuery(
-            gameId, "", TestUserId, "User", ThreadId: tutorThread.Id,
+            gameId, "", TestUserId, "User", ThreadId: null,
             ResponseStyle: "continuation",
-            Continuation: new AnswerContinuation("Quante carte si pescano?", "Ogni giocatore pesca"));
+            Continuation: new AnswerContinuation(
+                "Quante carte si pescano?", "Ogni giocatore pesca", tutorThread.Id, Guid.NewGuid()));
 
         var request = await ModelRequestOfAsync(continuation, tutorThread, withHistory: true);
 
@@ -1315,6 +1320,37 @@ public partial class StreamQaQueryHandlerTests
             .Should().Equal("intent:auto", "intent:tutor", "intent:secca");
     }
 
+    /// <summary>
+    /// #5408: only the game chat shows the references below the answer, and says so with the flag. With it the answer is
+    /// asked to write no page markers; without it the profile's citation style decides, as for the admin RAG panel. The
+    /// two answers differ, so the key keeps them apart: one served to the other would carry the wrong markers.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_TheReferencesAttachedFlag_ReachesThePromptAndTheCacheKey(bool attached)
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var thread = CreateChatThread(Guid.NewGuid(), gameId, messageCount: 1);
+        string? shape = null;
+        _cacheMock
+            .Setup(x => x.GenerateQaCacheKey(It.IsAny<string>(), It.IsAny<string>()))
+            .Callback<string, string>((_, s) => shape = s)
+            .Returns<string, string>((game, _) => $"{game}:refs");
+
+        var request = await ModelRequestOfAsync(
+            new StreamQaQuery(gameId, "Quante carte si pescano?", TestUserId, "User", ThreadId: thread.Id,
+                ReferencesAttached: attached),
+            thread,
+            withHistory: false);
+
+        if (attached)
+            request.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        else
+            request.SystemPrompt.Should().NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        shape.Should().NotBeNull().And.Contain(attached ? "|refs:attached|" : "|refs:inline|");
+    }
+
     [Fact]
     public async Task Handle_ThreadIdWithDifferentGame_IgnoresChatHistory()
     {
@@ -1344,7 +1380,7 @@ public partial class StreamQaQueryHandlerTests
             Times.Never
         );
         _chatContextServiceMock.Verify(
-            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>()),
+            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>(), It.IsAny<Guid?>()),
             Times.Never
         );
     }

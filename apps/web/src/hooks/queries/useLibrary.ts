@@ -46,6 +46,7 @@ import {
   STATE_OVERRIDE_ENABLED,
 } from '@/lib/library/visual-test-fixture';
 
+import { conversationsKeys } from './chatThreadKeys';
 import { sharedGamesKeys } from './useSharedGames';
 
 /**
@@ -300,6 +301,9 @@ export function useAddGameToLibrary(): UseMutationResult<
       // #5315: the detail held the catalog view (no library entry) for its two minutes of staleTime, and the game
       // page would have read the game as not owned right after adding it.
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameDetail(gameId) });
+      // #5400: «Le tue conversazioni» lists the threads of a catalog game only while it is in the library. The hub of
+      // `/library` stays mounted and reads the list from the same cache as `/chat`: the game's threads come back.
+      queryClient.invalidateQueries({ queryKey: conversationsKeys.all });
 
       // Cross-cache: invalidate useCollectionActions cache
       queryClient.invalidateQueries({ queryKey: ['library-status', gameId] });
@@ -457,6 +461,9 @@ export function useRemoveGameFromLibrary(): UseMutationResult<void, Error, strin
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.quota() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(gameId) });
+      // #5400: the threads of a catalog game out of the library leave «Le tue conversazioni» (the chat route would send
+      // them to `/games/{id}`). The hub of `/library` stays mounted and reads the list from the same cache as `/chat`.
+      queryClient.invalidateQueries({ queryKey: conversationsKeys.all });
 
       // Cross-cache: invalidate useCollectionActions cache
       queryClient.invalidateQueries({ queryKey: ['library-status', gameId] });

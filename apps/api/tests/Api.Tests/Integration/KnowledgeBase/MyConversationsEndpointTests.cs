@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
+using Api.BoundedContexts.UserLibrary.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
@@ -95,9 +96,13 @@ public sealed class MyConversationsHostFixture(SharedTestcontainersFixture share
 /// chiamante che ha qualcosa da mostrare, col suo gioco, dalla più recente.
 /// </summary>
 /// <remarks>
-/// Restano fuori i thread vuoti o coi soli messaggi cancellati, quelli dell'assistente in partita e quelli su un
-/// gioco cancellato, del catalogo o privato: nessuno di loro si può riaprire nella chat del gioco. I messaggi li
-/// scrive il repository, quindi il filtro sui cancellati legge il testo nel formato vero.
+/// Restano fuori i thread vuoti o coi soli messaggi cancellati, quelli dell'assistente in partita, quelli su un
+/// gioco cancellato, del catalogo o privato, e quelli su un gioco del catalogo per cui il chiamante non ha una voce di
+/// libreria (#5400): nessuno di loro si può riaprire nella chat del gioco, perché la rotta della chat manda un gioco
+/// del catalogo fuori dalla libreria a <c>/games/{id}</c>. Una voce in qualunque stato basta, la lista dei desideri
+/// compresa; un gioco privato non chiede una voce. Per questo i test che seminano un thread del catalogo seminano anche
+/// la voce del chiamante. I messaggi li scrive il repository, quindi il filtro sui cancellati legge il testo nel
+/// formato vero.
 /// </remarks>
 [Collection("Integration-GroupD")]
 [Trait("Category", TestCategories.Integration)]
@@ -142,6 +147,7 @@ public sealed class MyConversationsEndpointTests
     public async Task Conversations_AreTheCallersThreadsWithMessages_NewestFirst()
     {
         var catalogGame = await SeedCatalogGameAsync("Carcassonne");
+        await SeedLibraryEntryAsync(catalogGame);
         var privateGame = await SeedPrivateGameAsync("Il prototipo");
         var now = DateTime.UtcNow;
 
@@ -228,6 +234,9 @@ public sealed class MyConversationsEndpointTests
     {
         var liveGame = await SeedCatalogGameAsync("Carcassonne");
         var deletedCatalogGame = await SeedCatalogGameAsync("Ritirato", game => game.IsDeleted = true);
+        // La voce anche sul gioco cancellato: a tenerlo fuori dev'essere la cancellazione, non la voce che manca.
+        await SeedLibraryEntryAsync(liveGame);
+        await SeedLibraryEntryAsync(deletedCatalogGame);
         var deletedPrivateGame = await SeedPrivateGameAsync("Buttato", isDeleted: true);
         var now = DateTime.UtcNow;
         var kept = await SaveThreadAsync(_userId, liveGame, isPrivate: false, t => Exchange(t, "Resta?", now.AddHours(-2)));
@@ -249,6 +258,7 @@ public sealed class MyConversationsEndpointTests
     public async Task AConversationWithoutAGame_IsLeftOut()
     {
         var gameId = await SeedCatalogGameAsync("Carcassonne");
+        await SeedLibraryEntryAsync(gameId);
         var now = DateTime.UtcNow;
         var kept = await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "Resta?", now.AddHours(-2)));
         await SaveThreadAsync(
@@ -262,13 +272,18 @@ public sealed class MyConversationsEndpointTests
 
     /// <summary>
     /// The library entry that gives a catalog game its personal cover is the caller's. Another user's entry on the
-    /// same game, with a cover of their own, does not reach the caller's row: the caller, with no entry, gets the cover
-    /// every card of the game has.
+    /// same game, with a cover of their own, does not reach the caller's row: the caller's entry has no cover of its
+    /// own, so the caller gets the cover every card of the game has.
     /// </summary>
+    /// <remarks>
+    /// A regression guard, green before #5400 too. Since #5400 a catalog row needs the caller's entry, so the caller has
+    /// one here, without a cover: the other user's cover must not take its place.
+    /// </remarks>
     [Fact]
     public async Task ACatalogConversation_NeverCarriesTheLibraryCoverOfAnotherUser()
     {
         var gameId = await SeedCatalogGameAsync("Carcassonne", game => game.PdfCoverR2Key = $"pdf-covers/{game.Id:N}");
+        await SeedLibraryEntryAsync(gameId);
         var otherUser = await CreateOtherUserAsync();
         await SeedLibraryEntryAsync(
             gameId, customCoverR2Key: $"user-covers/{otherUser:N}/{gameId:N}", userId: otherUser);
@@ -280,14 +295,110 @@ public sealed class MyConversationsEndpointTests
         var coverUrl = row.GetProperty("game").GetProperty("coverUrl").GetString();
         coverUrl.Should().NotContain(otherUser.ToString("N"), "another user's personal cover is theirs");
         var expectedCover = await ExpectedCatalogCoverAsync(gameId);
-        expectedCover.Should().Contain("pdf-covers", "the caller has no entry, so the cover of the game wins");
+        expectedCover.Should().Contain(
+            "pdf-covers", "the caller's entry has no cover of its own, so the cover of the game wins");
         coverUrl.Should().Be(expectedCover);
+    }
+
+    /// <summary>
+    /// #5400: removing a catalog game from the library deletes the entry and leaves its threads. The chat route sends a
+    /// catalog game out of the library to <c>/games/{id}</c>, where the conversation is not, so the list leaves the
+    /// thread out, before the count. The thread stays in the database: with the game back in the library, the row is
+    /// back too.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5400")]
+    public async Task ACatalogConversation_OnAGameTakenOutOfTheLibrary_IsLeftOut_AndNotCounted_UntilTheGameIsBack()
+    {
+        var kept = await SeedCatalogGameAsync("Carcassonne");
+        var removed = await SeedCatalogGameAsync("Azul");
+        await SeedLibraryEntryAsync(kept);
+        await SeedLibraryEntryAsync(removed);
+        var now = DateTime.UtcNow;
+        var a = await SaveThreadAsync(_userId, kept, isPrivate: false, t => Exchange(t, "Resta?", now.AddHours(-2)));
+        // Più recente di A: se entrasse, verrebbe per primo.
+        var b = await SaveThreadAsync(_userId, removed, isPrivate: false, t => Exchange(t, "E questo?", now.AddHours(-1)));
+
+        await SendAsync(HttpMethod.Delete, $"/api/v1/library/games/{removed}", HttpStatusCode.NoContent);
+
+        var without = await GetConversationsAsync();
+
+        IdsOf(without).Should().Equal(a);
+        without.GetProperty("totalCount").GetInt32().Should().Be(1, "the thread of the removed game is not counted either");
+
+        await SendAsync(HttpMethod.Post, $"/api/v1/library/games/{removed}", HttpStatusCode.Created);
+
+        var with = await GetConversationsAsync();
+
+        IdsOf(with).Should().Equal(b, a);
+        with.GetProperty("totalCount").GetInt32().Should().Be(2);
+    }
+
+    /// <summary>Every state of a library entry, so that a state added later is covered too.</summary>
+    public static TheoryData<GameStateType> EveryEntryState => new(Enum.GetValues<GameStateType>());
+
+    /// <summary>
+    /// #5400: an entry in any state is in the library, for the chat route as for this list. The wishlist is a state of
+    /// the entry (<c>GameStateType.Wishlist</c>), and the chat opens on it; so is a game on loan.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "5400")]
+    [MemberData(nameof(EveryEntryState))]
+    public async Task ACatalogConversation_OnAnEntryInAnyState_IsListed(GameStateType state)
+    {
+        var gameId = await SeedCatalogGameAsync("Carcassonne");
+        await SeedLibraryEntryAsync(gameId, state: state);
+        var threadId = await SaveThreadAsync(
+            _userId, gameId, isPrivate: false, t => Exchange(t, "Lo compro?", DateTime.UtcNow));
+
+        var list = await GetConversationsAsync();
+
+        IdsOf(list).Should().Equal(threadId);
+        list.GetProperty("totalCount").GetInt32().Should().Be(1);
+    }
+
+    /// <summary>
+    /// #5400: the entry that keeps a catalog conversation in the list is the caller's. Another user's entry on the same
+    /// game does not put the game in the caller's library.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5400")]
+    public async Task AnotherUsersLibraryEntry_DoesNotListMyConversation()
+    {
+        var gameId = await SeedCatalogGameAsync("Carcassonne");
+        var otherUser = await CreateOtherUserAsync();
+        await SeedLibraryEntryAsync(gameId, userId: otherUser);
+        await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "È mio?", DateTime.UtcNow));
+
+        var list = await GetConversationsAsync();
+
+        IdsOf(list).Should().BeEmpty();
+        list.GetProperty("totalCount").GetInt32().Should().Be(0);
+    }
+
+    /// <summary>
+    /// #5400: the private game is not asked for an entry. Its chat answers while the private game is there, and the
+    /// list already leaves out a deleted one.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5400")]
+    public async Task APrivateConversation_NeedsNoLibraryEntry()
+    {
+        var gameId = await SeedPrivateGameAsync("Il prototipo");
+        var threadId = await SaveThreadAsync(_userId, gameId, isPrivate: true, t => Exchange(t, "Chi comincia?", DateTime.UtcNow));
+        (await LibraryEntryCountAsync(_userId)).Should().Be(0, "the caller has no library entry at all");
+
+        var list = await GetConversationsAsync();
+
+        IdsOf(list).Should().Equal(threadId);
+        list.GetProperty("totalCount").GetInt32().Should().Be(1);
     }
 
     [Fact]
     public async Task AConversationWithOnlyDeletedMessages_IsLeftOut()
     {
         var gameId = await SeedCatalogGameAsync("Carcassonne");
+        await SeedLibraryEntryAsync(gameId);
         var now = DateTime.UtcNow;
         var kept = await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "Resta?", now.AddHours(-2)));
         var emptied = await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "Sparisce?", now.AddHours(-1)));
@@ -303,6 +414,7 @@ public sealed class MyConversationsEndpointTests
     public async Task PagesFollowTheOrder()
     {
         var gameId = await SeedCatalogGameAsync("Carcassonne");
+        await SeedLibraryEntryAsync(gameId);
         var now = DateTime.UtcNow;
         var a = await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "Prima?", now.AddHours(-2)));
         var b = await SaveThreadAsync(_userId, gameId, isPrivate: false, t => Exchange(t, "Dopo?", now.AddHours(-1)));
@@ -408,7 +520,12 @@ public sealed class MyConversationsEndpointTests
         return game.Id;
     }
 
-    private async Task SeedLibraryEntryAsync(Guid sharedGameId, string customCoverR2Key, Guid? userId = null)
+    /// <summary>A library entry on a catalog game, the caller's unless another user is named.</summary>
+    private async Task SeedLibraryEntryAsync(
+        Guid sharedGameId,
+        string? customCoverR2Key = null,
+        Guid? userId = null,
+        GameStateType state = GameStateType.Owned)
     {
         using var scope = _hostFixture.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -420,8 +537,24 @@ public sealed class MyConversationsEndpointTests
             SharedGameId = sharedGameId,
             AddedAt = DateTime.UtcNow,
             CustomCoverR2Key = customCoverR2Key,
+            CurrentState = (int)state,
         });
         await db.SaveChangesAsync(Ct);
+    }
+
+    private async Task<int> LibraryEntryCountAsync(Guid userId)
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        return await db.UserLibraryEntries.CountAsync(e => e.UserId == userId, Ct);
+    }
+
+    /// <summary>A request of the caller to another route, with the status it must answer.</summary>
+    private async Task SendAsync(HttpMethod method, string url, HttpStatusCode expected)
+    {
+        using var response = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(method, url, _token), Ct);
+        response.StatusCode.Should().Be(expected, await response.Content.ReadAsStringAsync(Ct));
     }
 
     private async Task<Guid> CreateOtherUserAsync()

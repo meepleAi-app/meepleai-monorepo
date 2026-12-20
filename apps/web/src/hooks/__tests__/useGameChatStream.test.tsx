@@ -239,8 +239,14 @@ describe('useGameChatStream', () => {
     expect(api.chat.createThread).toHaveBeenCalledWith({ gameId: 'g1', agentType: 'tutor' });
     expect(h.onThreadCreated).toHaveBeenCalledWith(threadOf('t1'));
     expect(stream.calls).toHaveLength(1);
-    // toStrictEqual: nessuna chiave in più, nemmeno `responseStyle` (C-2).
-    expect(stream.calls[0].request).toStrictEqual({ gameId: 'g1', query: 'Q', chatId: 't1' });
+    // toStrictEqual: nessuna chiave in più, nemmeno `responseStyle` (C-2). I riferimenti stanno sotto la risposta,
+    // quindi il testo non scrive segni di pagina (#5408).
+    expect(stream.calls[0].request).toStrictEqual({
+      gameId: 'g1',
+      query: 'Q',
+      chatId: 't1',
+      referencesAttached: true,
+    });
     expect(h.result.current.turn).toMatchObject({
       kind: 'question',
       question: 'Q',
@@ -454,7 +460,12 @@ describe('useGameChatStream', () => {
 
     expect(h.result.current.followUps).toEqual([]);
     expect(h.result.current.continuable).toBeNull();
-    expect(stream.calls[1].request).toStrictEqual({ gameId: 'g1', query: 'Q2', chatId: 't1' });
+    expect(stream.calls[1].request).toStrictEqual({
+      gameId: 'g1',
+      query: 'Q2',
+      chatId: 't1',
+      referencesAttached: true,
+    });
   });
 
   // -------------------------------------------------------------------------------------------------------------------
@@ -563,6 +574,7 @@ describe('useGameChatStream', () => {
       query: '',
       chatId: 't1',
       continuationToken: 'tok',
+      referencesAttached: true,
     });
     // La continuazione parte dalla risposta salvata, com'è a schermo.
     expect(h.result.current.turn).toMatchObject({
@@ -769,7 +781,12 @@ describe('useGameChatStream', () => {
     });
 
     expect(stream.calls).toHaveLength(2);
-    expect(stream.calls[1].request).toStrictEqual({ gameId: 'g1', query: 'Q', chatId: 't1' });
+    expect(stream.calls[1].request).toStrictEqual({
+      gameId: 'g1',
+      query: 'Q',
+      chatId: 't1',
+      referencesAttached: true,
+    });
     expect(api.chat.createThread).toHaveBeenCalledTimes(1);
     expect(h.result.current.turn).toMatchObject({ question: 'Q', phase: 'searching' });
     // Un guasto qualsiasi non fa rileggere le regole.
@@ -790,7 +807,12 @@ describe('useGameChatStream', () => {
     });
 
     expect(stream.calls).toHaveLength(3);
-    expect(stream.calls[2].request).toStrictEqual({ gameId: 'g1', query: 'Q', chatId: 't1' });
+    expect(stream.calls[2].request).toStrictEqual({
+      gameId: 'g1',
+      query: 'Q',
+      chatId: 't1',
+      referencesAttached: true,
+    });
     expect(h.result.current.turn).toMatchObject({
       kind: 'question',
       question: 'Q',
@@ -856,7 +878,12 @@ describe('useGameChatStream', () => {
     await send(h, 'Q3');
 
     expect(api.chat.createThread).toHaveBeenCalledTimes(2);
-    expect(stream.calls[2].request).toStrictEqual({ gameId: 'g1', query: 'Q3', chatId: 't2' });
+    expect(stream.calls[2].request).toStrictEqual({
+      gameId: 'g1',
+      query: 'Q3',
+      chatId: 't2',
+      referencesAttached: true,
+    });
   });
 
   it('reset annulla lo stream e azzera turno, seguito e Continua', async () => {

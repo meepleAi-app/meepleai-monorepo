@@ -99,7 +99,7 @@ internal class GetPdfDocumentsByGameQueryHandler : IQueryHandler<GetPdfDocuments
     /// processing, failed, or <c>Ready</c> with an index being written. A failed PDF waits for a retry.
     /// </para>
     /// <para>
-    /// It is what <c>AnswerPipeline</c> checks before a question (<c>RagAccessGuard</c>, then <c>ReadinessOfAsync</c>) and
+    /// It is what <c>AnswerPipeline</c> checks before a question (<c>RagAccessGuard</c>, then <c>ReadinessOfGameAsync</c>) and
     /// what the band counts (<c>GetKnowledgeBaseStatusQueryHandler.IndexedDocumentCount</c>, the <c>Read</c> ones; for a
     /// requester who may not ask, the band is in its <c>locked</c> state, the 404 of the status). The game is the one of
     /// the list, which is the answers' own: a catalog game's PDFs by <c>SharedGameId</c>, a private game's by

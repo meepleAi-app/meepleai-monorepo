@@ -133,9 +133,12 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // dal gettone. Vale per la validazione, la lingua, la cache, il recupero e il prompt: il client
         // la manda vuota, e con la domanda vuota la lingua la decideva l'interfaccia e il recupero
         // cercava «».
+        // #5399: anche il thread, da cui vengono cronologia e intento e in cui si salva: quello della risposta tagliata,
+        // non il chatId della richiesta. Un gettone senza thread vuol dire nessuna cronologia e intento auto, come la
+        // prima metà.
         if (query.Continuation is { } continuation)
         {
-            query = query with { Query = continuation.OriginalQuery };
+            query = query with { Query = continuation.OriginalQuery, ThreadId = continuation.ThreadId };
         }
 
         // Bug B5: streaming QA must enforce per-game RAG access before any retrieval/LLM work
@@ -210,7 +213,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // goes into the key: the cache is shared by every user, and an answer shaped by one
         // conversation must not be served to a question asked in another, or in none.
         var thread = await LoadChatThreadContextAsync(
-            query.ThreadId, query.GameId, query.UserId, cancellationToken).ConfigureAwait(false);
+            query.ThreadId, query.GameId, query.UserId, query.Continuation?.AnswerMessageId, cancellationToken)
+            .ConfigureAwait(false);
         var chatHistoryContext = thread.History;
 
         var cacheKey = QaCacheKey(query, profile, language.Language, chatHistoryContext, thread.Intent);
@@ -388,7 +392,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
         var (systemPrompt, userPrompt) = BuildLlmPrompts(
             profile.Content, language, query.Query, ragSnippets, thread.History,
-            query.ResponseStyle, query.Continuation?.PartialAnswer, verifiedBlock, thread.Intent);
+            query.ResponseStyle, query.Continuation?.PartialAnswer, verifiedBlock, thread.Intent, query.ReferencesAttached);
 
         // Step 4: Stream tokens from LLM.
         // #3850: la rinuncia esce nella lingua della risposta. Il localizzatore trattiene solo ciò che
@@ -547,9 +551,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
     /// <summary>
     /// #5367 (D2, D3): i riferimenti al manuale di una risposta. Si chiede al repository quali dei PDF nominati dalle
-    /// corrispondenze in linea e dai passaggi esistono, e se ne tengono quelli che chi chiede può leggere
-    /// (<see cref="PdfVisibility.IsVisibleTo"/>): un id che non è un PDF, come quello del documento vettoriale su cui
-    /// ricade una citazione, cade qui. Poi la regola di <see cref="AnswerReferences.Select"/>.
+    /// corrispondenze in linea e dai passaggi esistono e chi chiede può leggere (<see cref="PdfVisibility.VisibleTo"/>):
+    /// un id che non è un PDF, come quello del documento vettoriale su cui ricade una citazione, cade qui. Poi la regola
+    /// di <see cref="AnswerReferences.Select"/>. #5398: del PDF si leggono solo gli id, non la riga intera.
     /// </summary>
     /// <returns>
     /// I riferimenti. Se la lettura dei PDF fallisce, un elenco vuoto: si legge dopo l'ultimo token, con la risposta già
@@ -572,21 +576,17 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             var viewer = PdfViewer.Of(query.UserId);
             try
             {
-                var pdfs = await _pdfDocumentRepository.GetByIdsAsync(candidates, cancellationToken).ConfigureAwait(false);
-                readable.UnionWith(pdfs
-                    .Where(pdf => PdfVisibility.IsVisibleTo(pdf.IsPublic, pdf.UploadedByUserId, viewer))
-                    .Select(pdf => pdf.Id));
+                readable.UnionWith(await _pdfDocumentRepository
+                    .FindIdsVisibleToAsync(candidates, viewer, cancellationToken).ConfigureAwait(false));
             }
 #pragma warning disable CA1031 // Do not catch general exception types
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // The thread where the answer is saved: for «Continua» the token's, not the chatId of the request
-                // (RecordInThreadAsync).
-                var savedIn = query.Continuation is { } continuation ? continuation.ThreadId : query.ThreadId;
+                // The thread where the answer is saved: for «Continua» the token's, which StreamAsync put in the query.
                 _logger.LogError(
                     ex,
                     "The manual references of the answer to user {UserId} in game {GameId}, thread {ThreadId}, could not be read ({PdfCount} PDFs named): the answer goes out without them",
-                    query.UserId, query.GameId, savedIn, candidates.Count);
+                    query.UserId, query.GameId, query.ThreadId, candidates.Count);
                 return [];
             }
 #pragma warning restore CA1031
@@ -764,9 +764,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         source.StartsWith("PDF:", StringComparison.Ordinal) ? source["PDF:".Length..] : source;
 
     /// <summary>
-    /// What the pipeline takes from the chat thread named by the request: the history for the prompt and, since
-    /// #4404, the intent of the answer. Both come from the same thread and both obey the same rule — it must be
-    /// the asker's own, on the same game (#4242) — so a thread that is not theirs shapes nothing.
+    /// What the pipeline takes from the chat thread of the question (for «Continua», the token's, #5399): the history
+    /// for the prompt and, since #4404, the intent of the answer. Both come from the same thread and both obey the same
+    /// rule — it must be the asker's own, on the same game (#4242) — so a thread that is not theirs shapes nothing.
     /// </summary>
     /// <param name="History">The history to put in the prompt, or empty.</param>
     /// <param name="Intent">One of <see cref="AnswerIntent.All"/>; <c>auto</c> when there is no usable thread.</param>
@@ -776,12 +776,16 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     /// <summary>
-    /// Loads chat thread context if ThreadId provided.
+    /// Loads chat thread context if ThreadId provided. #5399: for «Continua», <c>historyBefore</c> is the answer being
+    /// continued, and the history stops before its question, as the first half saw it
+    /// (<see cref="ChatContextDomainService.BuildChatHistoryContext(Domain.Entities.ChatThread, Guid?)"/>); null for a
+    /// question.
     /// </summary>
     private async Task<ChatThreadContext> LoadChatThreadContextAsync(
         Guid? threadId,
         string gameId,
         Guid userId,
+        Guid? historyBefore,
         CancellationToken cancellationToken)
     {
         if (!threadId.HasValue)
@@ -816,7 +820,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             _logger.LogInformation(
                 "Including chat history from thread {ThreadId}: {MessageCount} messages",
                 threadId.Value, thread.MessageCount);
-            return new ChatThreadContext(_chatContextService.BuildChatHistoryContext(thread), intent);
+            return new ChatThreadContext(_chatContextService.BuildChatHistoryContext(thread, historyBefore), intent);
         }
 
         return new ChatThreadContext(string.Empty, intent);
@@ -835,7 +839,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         string? responseStyle,
         string? continuationContext,
         VerifiedRulesBlock verifiedBlock,
-        string intent)
+        string intent,
+        bool referencesAttached)
     {
         var context = string.Join("\n\n", snippets.Select(s =>
             // #4819: said outright when the page is not known: a passage without any marker would read as part of
@@ -852,9 +857,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         }
 
         // La chat ha sempre uno stile: senza una scelta dell'utente, sintetico.
+        // #5408: la chat del gioco mostra i riferimenti al manuale a parte (#5367, D3) e lo dice con il flag: il testo
+        // non scrive segni di pagina, qualunque sia lo stile del profilo. Senza il flag decide il profilo.
         var prompt = AnswerPromptBuilder.Build(
             profile, language, context, queryText, responseStyle ?? "concise", continuationContext, hasVerifiedRules,
-            intent: intent);
+            intent: intent, referencesAttached: referencesAttached);
 
         // Enrich with chat history if available
         var userPrompt = !string.IsNullOrWhiteSpace(chatHistoryContext)
@@ -990,11 +997,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     {
         // #4244: the PDFs of the game, shared or private. Before, only the shared catalogue was
         // looked at, so for a private game this guard passed whatever the state of its PDFs.
-        var documents = pdfDocumentIds is null
-            ? await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false)
-            : await _pdfDocumentRepository.GetByIdsAsync(pdfDocumentIds, ct).ConfigureAwait(false);
-
-        return await _pdfDocumentRepository.ReadinessOfAsync(documents, viewer, ct).ConfigureAwait(false);
+        // #5398: only the columns the rule reads, in one query.
+        return await _pdfDocumentRepository.ReadinessOfGameAsync(gameId, pdfDocumentIds, viewer, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -1028,6 +1032,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     ///   <item>la risposta parziale da continuare (#4279): «Continua» manda una domanda vuota, e tutte
     ///   le continuazioni di un gioco avevano la stessa chiave;</item>
     ///   <item>lo stile (#4279): cambia le istruzioni al modello.</item>
+    ///   <item>i riferimenti a parte (#5408): tolgono dalle istruzioni lo stile di citazione del profilo.</item>
     /// </list>
     /// Chi aggiunge qualcosa al prompt lo aggiunge qui. Tutto entra nell'hash, così la chiave e i tag
     /// con cui la cache invalida per gioco restano quelli di sempre.
@@ -1052,6 +1057,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             $"history:{Fingerprint(chatHistoryContext)}",
             $"documents:{Fingerprint(DocumentFilterOf(query.DocumentIds))}",
             $"continues:{Fingerprint(query.Continuation?.PartialAnswer)}",
+            // #5408: con i riferimenti a parte il testo non porta segni di pagina; senza, li porta come vuole il profilo.
+            $"refs:{(query.ReferencesAttached ? "attached" : "inline")}",
             query.Query);
 
         return _cache.GenerateQaCacheKey(query.GameId, shape);

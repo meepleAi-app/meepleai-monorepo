@@ -34,26 +34,12 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     /// <summary>Every PDF of the game failed: there is nothing to answer from.</summary>
     public const string FailedErrorCode = "DOCUMENTS_FAILED";
 
-    /// <summary>The readiness of the PDFs of a game that <paramref name="viewer"/> may read.</summary>
-    /// <param name="documents">The PDFs of the game, or those the question names.</param>
-    /// <param name="viewer">Who asks: the same viewer the retrieval reads for, <see cref="PdfViewer.PublicOnly"/> when nobody does.</param>
-    /// <param name="searchablyIndexed">
-    /// #5288: the ids of those PDFs that have a searchable index. Such a PDF is answered from whatever its state: a queued
-    /// reindex puts it back to <c>Pending</c> while its completed index stays, and a failed reindex leaves it there.
-    /// </param>
-    public static DocumentReadiness Of(
-        IReadOnlyCollection<PdfDocument>? documents, PdfViewer viewer, IReadOnlySet<Guid>? searchablyIndexed = null) =>
-        OfFacts(
-            documents?
-                .Select(d => new PdfReadinessFacts(
-                    d.IsPublic, d.UploadedByUserId, d.ProcessingState, d.IsActiveForRag,
-                    HasSearchableIndex: searchablyIndexed?.Contains(d.Id) == true))
-                .ToList(),
-            viewer);
-
     /// <summary>
-    /// The same rule on the three facts it reads of each PDF: for a caller that polls it and must not load whole PDF
-    /// rows, extracted text included, every time (#5280, the KB status of the chat panel).
+    /// The readiness of the PDFs of a game that <paramref name="viewer"/> may read, on the facts the rule reads of each
+    /// PDF: for a caller that polls it and must not load whole PDF rows, extracted text included, every time (#5280, the
+    /// KB status of the chat panel), and since #5398 for the three paths that answer
+    /// (<see cref="GameDocuments.ReadinessOfGameAsync"/>). A PDF with a searchable index (#5288) is answered from it,
+    /// whatever its state: a queued reindex puts it back to <c>Pending</c> while its completed index stays.
     /// </summary>
     public static DocumentReadiness OfFacts(IReadOnlyCollection<PdfReadinessFacts>? documents, PdfViewer viewer)
     {

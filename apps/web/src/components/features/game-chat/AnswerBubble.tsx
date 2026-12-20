@@ -13,7 +13,8 @@
  * di riferimenti è l'unico segno che si legge uguale dal vivo e riaprendo il thread. Lo dice `data-grounded`, e il
  * bordo lo segue da lì. Mentre scrive o interrotta la risposta non è finita, e il bordo è pieno.
  *
- * Nessun testo del manuale: dei passaggi la bolla sa solo il PDF e la pagina.
+ * Nessun testo del manuale: dei passaggi la bolla sa solo il PDF e la pagina. E nessun segno di pagina nel testo
+ * (#5408): il prompt lo vieta, ma il modello ne scrive ancora, e la bolla li toglie (`withoutPageMarkers`).
  */
 
 import type { JSX, ReactNode } from 'react';
@@ -21,6 +22,7 @@ import type { JSX, ReactNode } from 'react';
 import { AssistantMarkdown } from '@/components/chat/shared/AssistantMarkdown';
 import { Button } from '@/components/ui/primitives/button';
 import type { ManualReference } from '@/lib/api/schemas/chat.schemas';
+import { withoutPageMarkers } from '@/lib/chat/page-markers';
 
 import { AnswerRating, type AnswerRatingProps } from './AnswerRating';
 import { ManualReferenceButton } from './ManualReferenceButton';
@@ -93,6 +95,9 @@ export function AnswerBubble({
   notice,
 }: AnswerBubbleProps): JSX.Element {
   const showReferences = !writing && references.length > 0;
+  // #5408: i segni di pagina che il modello scrive ancora nel testo; i riferimenti sono sotto. Mentre scrive, anche un
+  // segno ancora aperto in fondo, e la bolla aspetta il manuale finché resta solo quello.
+  const shown = withoutPageMarkers(content, writing);
   return (
     <article
       aria-label="Risposta"
@@ -101,10 +106,10 @@ export function AnswerBubble({
       className="group flex flex-col gap-3"
     >
       <div className={ANSWER_BOX}>
-        {writing && content === '' ? (
+        {writing && shown === '' ? (
           <Searching />
         ) : (
-          <AssistantMarkdown content={content} className="break-words" />
+          <AssistantMarkdown content={shown} className="break-words" />
         )}
 
         {continuation !== null && !writing ? (

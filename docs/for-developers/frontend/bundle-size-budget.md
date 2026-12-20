@@ -65,7 +65,7 @@ their dates.
 | `/shared-games/[id]` | public game detail (Wave A.4, #605) |
 | `/discover` | the 7-row Discover hub (#1160) |
 | `/library` | personal library |
-| `/library/[gameId]` | the game hub of #5297 (tappa 2), the heaviest route measured in #5414 |
+| `/library/[gameId]` | the game hub of #5297 (tappa 2), the entry to every game page |
 | `/library/[gameId]/agent` | the game chat, moved here from `/chat/[threadId]` by #5367 |
 | `/knowledge-base/global` | the global KB viewer (#1482) |
 
@@ -132,10 +132,11 @@ git archive HEAD apps/web .nvmrc \
         const z=require(\"zlib\"),f=require(\"fs\");
         for (const r of JSON.parse(f.readFileSync(\".next/diagnostics/route-bundle-stats.json\")))
           console.log(r.route, r.firstLoadChunkPaths.reduce((s,p)=>s+z.gzipSync(f.readFileSync(p.replace(/\\\\/g,\"/\")),{level:9}).length,0));
-      " | sort -k2 -n -r | head -20'
+      " | sort -k2 -n -r'
 ```
 
-The last lines list the gzipped First Load of every route, heaviest first.
+After the `bundle:check` table, the output lists the gzipped First Load of
+**every** route, in bytes, heaviest first: the budgeted ones are among them.
 `git archive HEAD` takes the committed tree, as the CI checkout does: commit
 first. The measure is then confirmed by the `bundle-budget-report-<run>` artifact
 of a `gh workflow run ci.yml --ref <branch>`.

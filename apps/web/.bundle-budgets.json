@@ -1,31 +1,34 @@
 {
-  "description": "Per-route First Load JS budgets (gzipped bytes). Fails CI if measured size exceeds budget × (1 + tolerance). See docs/frontend/bundle-size-budget.md.",
-  "updatedAt": "2026-05-17",
+  "description": "Per-route First Load JS budgets (gzipped bytes). The frontend-bundle-size job of ci.yml fails when a measure exceeds budget × (1 + tolerance). Budgets are Linux measures, taken as build-frontend builds, rounded up to the thousand. See docs/for-developers/frontend/bundle-size-budget.md.",
   "tolerance": 0.05,
   "routes": {
     "/shared-games": {
-      "gzippedBytes": 597500,
-      "note": "Baseline 2026-05-17 (was 570217 from 2026-04-29). +4.7% drift from cumulative main-dev → main-staging promotion (#979)."
+      "gzippedBytes": 616000,
+      "note": "2026-12-20: measured 615713 on Linux, main-dev 68b9edc162 plus the PR of #5414 (gate back on). Was 597500 from 2026-05-17: +3.1% drift while the gate was off (2026-07-21 to #5414)."
     },
     "/shared-games/[id]": {
-      "gzippedBytes": 634000,
-      "note": "Wave A.4 detail. Baseline 2026-05-17 (was 606268 from 2026-04-29). +4.5% drift from #979 promotion. Aspirational target 45KB documented in docs/frontend/bundle-size-budget.md (out of scope #629; deferred to optimization pass)."
+      "gzippedBytes": 644000,
+      "note": "2026-12-20: measured 643861 on Linux, main-dev 68b9edc162 plus the PR of #5414. Was 634000 from 2026-05-17. The 45 KB of #629 was an aspirational target, never a budget."
     },
     "/discover": {
-      "gzippedBytes": 652000,
-      "note": "Baseline 2026-05-17 (was 619000 from 2026-04-29). Stage 3 catalog landed via #1160 (7-row Discover, +1,563 LOC, no new heavy deps). Code-split follow-up tracked: HorizontalRow below-the-fold via next/dynamic could buy back ~20-40KB."
+      "gzippedBytes": 629000,
+      "note": "2026-12-20: measured 628343 on Linux, main-dev 68b9edc162 plus the PR of #5414. Was 652000 from 2026-05-17: the route got lighter while the gate was off."
     },
     "/library": {
-      "gzippedBytes": 684000,
-      "note": "Baseline 2026-05-17 (was 660649 from 2026-04-29). +3.5% drift from #979 promotion."
+      "gzippedBytes": 675000,
+      "note": "2026-12-20: measured 674047 on Linux, main-dev 68b9edc162 plus the PR of #5414. Was 684000 from 2026-05-17."
+    },
+    "/library/[gameId]": {
+      "gzippedBytes": 698000,
+      "note": "2026-12-20: measured 697778 on Linux, main-dev 68b9edc162 plus the PR of #5414. New: the game hub of #5297 (tappa 2), the entry to every game page."
     },
     "/library/[gameId]/agent": {
       "gzippedBytes": 697000,
-      "note": "Baseline 2026-12-15, measured 696124 in the local build of #5367 (was 659000, the /chat/[threadId] baseline of 2026-05-17). #5367 moved the game chat here from /chat/[threadId], now a redirect, and the key followed it. On main-dev 13ae9448da /chat/[threadId] measured 693033: the move adds +0.45%, the rest is drift since 2026-05-17, with the CI gate off since 2026-07-21."
+      "note": "2026-12-20: measured 696769 on Linux, main-dev 68b9edc162 plus the PR of #5414. The game chat, moved here from /chat/[threadId] by #5367 (696124 in that PR's Windows build)."
     },
     "/knowledge-base/global": {
-      "gzippedBytes": 1024000,
-      "note": "Epic #1482 multi-Phase WIP: budget intenzionalmente generoso (1 MB) fino a Phase 4 completion per evitare per-Phase bump friction. Phase 1 measured ~632 KB (PR #1688); Phase 2 (PR #1701) adds viewer+drawer+citations. Cattura disasters (>1 MB = accidental large import), non early-warning su drift. Ridurre a `measured * 1.05` quando #1482 chiude (pattern altre Tier L route: /library 668KB, /chat 659KB)."
+      "gzippedBytes": 635000,
+      "note": "2026-12-20: measured 634214 on Linux, main-dev 68b9edc162 plus the PR of #5414. Was a deliberate 1 MB cap (1024000) while epic #1482 was in progress; #1482 is closed, so the budget is the measure."
     }
   }
 }

@@ -97,6 +97,10 @@ test.describe('the game chat fits the phone (#5406)', () => {
       expect(chat.y + chat.height, 'the chat ends above the bottom bar').toBeLessThanOrEqual(
         bottomBar.y + 0.5
       );
+      // And it reaches it: the chat takes all the height left, with no empty band under the field.
+      expect(chat.y + chat.height, 'the chat reaches the bottom bar').toBeGreaterThanOrEqual(
+        bottomBar.y - 0.5
+      );
       expect(back.y, 'the chat header starts below the top bar').toBeGreaterThanOrEqual(
         topBar.y + topBar.height - 0.5
       );
@@ -147,5 +151,12 @@ test.describe('the game chat fits the desktop window (#5406)', () => {
     const topBar = await box(page, page.getByTestId('app-top-bar'));
     const back = await box(page, page.getByRole('link', { name: `Torna a ${GAME.title}` }));
     expect(back.y).toBeGreaterThanOrEqual(topBar.y + topBar.height - 0.5);
+    // No bottom bar on the desktop: the chat reaches the bottom of the window.
+    const chat = await box(page, page.getByTestId('game-chat'));
+    const innerHeight = await page.evaluate(() => window.innerHeight);
+    expect(
+      chat.y + chat.height,
+      'the chat reaches the bottom of the window'
+    ).toBeGreaterThanOrEqual(innerHeight - 0.5);
   });
 });

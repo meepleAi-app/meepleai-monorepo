@@ -1,10 +1,10 @@
 /**
- * E2E tests for the sp4 MobileBottomBar (mobile bottom tab bar).
+ * E2E tests for the MobileBottomBar (mobile bottom tab bar).
  * Replaces the stale MobileTabBar/BottomNav specs after the sp4 navbar redesign.
  *
  * Component: apps/web/src/components/layout/AppNav/MobileBottomBar.tsx
  *  - data-testid="mobile-bottom-bar", aria-label="Navigazione principale"
- *  - tabs: bottom-tab-{dashboard,library,hub,chat,profile}
+ *  - three tabs since #5464 (Giochi, Serate, Tu): bottom-tab-{games,nights,me}
  *  - md:hidden (visible < 768px), fixed at the bottom, hidden on immersive routes.
  *
  * Tabs require an authenticated session; guards skip gracefully when the bar is
@@ -16,9 +16,9 @@ test.use({ viewport: { width: 375, height: 667 } }); // iPhone SE
 
 const BAR = '[data-testid="mobile-bottom-bar"]';
 
-test.describe('MobileBottomBar — mobile navigation (sp4)', () => {
+test.describe('MobileBottomBar — mobile navigation (#5464)', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
   });
 
@@ -30,14 +30,19 @@ test.describe('MobileBottomBar — mobile navigation (sp4)', () => {
     await expect(bar).toBeVisible();
   });
 
-  test('renders the five primary tabs', async ({ page }) => {
+  test('renders the three sections: Giochi, Serate and Tu', async ({ page }) => {
     const bar = page.locator(BAR);
     if (!(await bar.isVisible())) test.skip(true, 'Auth required');
-    await expect(page.getByTestId('bottom-tab-dashboard')).toBeVisible();
-    await expect(page.getByTestId('bottom-tab-library')).toBeVisible();
-    await expect(page.getByTestId('bottom-tab-hub')).toBeVisible();
-    await expect(page.getByTestId('bottom-tab-chat')).toBeVisible();
-    await expect(page.getByTestId('bottom-tab-profile')).toBeVisible();
+    await expect(page.getByTestId('bottom-tab-games')).toHaveText('Giochi');
+    await expect(page.getByTestId('bottom-tab-nights')).toHaveText('Serate');
+    await expect(page.getByTestId('bottom-tab-me')).toHaveText('Tu');
+    await expect(bar.locator('a')).toHaveCount(3);
+  });
+
+  test('has no hamburger menu on the phone', async ({ page }) => {
+    const bar = page.locator(BAR);
+    if (!(await bar.isVisible())) test.skip(true, 'Auth required');
+    await expect(page.getByRole('button', { name: 'Menu navigazione' })).toHaveCount(0);
   });
 
   test('has the navigation aria-label', async ({ page }) => {
@@ -46,16 +51,16 @@ test.describe('MobileBottomBar — mobile navigation (sp4)', () => {
     await expect(bar).toHaveAttribute('aria-label', 'Navigazione principale');
   });
 
-  test('navigates to /library from the Libreria tab', async ({ page }) => {
-    const tab = page.getByTestId('bottom-tab-library');
+  test('navigates to /game-nights from the Serate tab', async ({ page }) => {
+    const tab = page.getByTestId('bottom-tab-nights');
     if (!(await tab.isVisible())) test.skip(true, 'Auth required');
     await tab.click();
-    await page.waitForURL(/\/library/);
-    expect(page.url()).toContain('/library');
+    await page.waitForURL(/\/game-nights/);
+    expect(page.url()).toContain('/game-nights');
   });
 
-  test('marks Dashboard active on /dashboard', async ({ page }) => {
-    const tab = page.getByTestId('bottom-tab-dashboard');
+  test('marks Giochi active on /library', async ({ page }) => {
+    const tab = page.getByTestId('bottom-tab-games');
     if (!(await tab.isVisible())) test.skip(true, 'Auth required');
     await expect(tab).toHaveAttribute('aria-current', 'page');
   });
@@ -93,7 +98,7 @@ test.describe('MobileBottomBar — mobile navigation (sp4)', () => {
 test.describe('MobileBottomBar — desktop visibility', () => {
   test('is hidden at 768px and above', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 768 });
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
     await expect(page.locator(BAR)).toBeHidden();
   });

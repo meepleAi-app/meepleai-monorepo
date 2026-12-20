@@ -5,24 +5,29 @@ vi.mock('@/components/layout/AppNav/AppTopBar', () => ({
   AppTopBar: () => <div data-testid="app-top-bar" />,
 }));
 
+// The stub shows what the shell hands to the bar: since #5464 a user's phone has no ☰ and no drawer to open.
 vi.mock('@/components/layout/AppNav/MobileTopBar', () => ({
-  MobileTopBar: () => <div data-testid="mobile-top-bar" />,
+  MobileTopBar: ({
+    adminMode,
+    onHamburgerClick,
+  }: {
+    adminMode?: boolean;
+    onHamburgerClick?: () => void;
+  }) => (
+    <div
+      data-testid="mobile-top-bar"
+      data-admin-mode={String(Boolean(adminMode))}
+      data-has-hamburger-handler={String(typeof onHamburgerClick === 'function')}
+    />
+  ),
 }));
 
 vi.mock('@/components/layout/AppNav/MobileBottomBar', () => ({
   MobileBottomBar: () => <div data-testid="mobile-bottom-bar" />,
 }));
 
-vi.mock('@/components/layout/SideDrawer/SideDrawer', () => ({
-  SideDrawer: () => null,
-}));
-
-// #1977 (audit follow-up of umbrella #1974, finding F18): MainSidebar mount
-// was removed from DesktopShell to dedupe primary navigation with the
-// AppTopBar. The component is no longer imported by the shell, so no stub
-// is needed here. #2158 (Fix #4): the orphan `MainSidebar/` and the unused
-// `main-nav/` module (MAIN_NAV_ITEMS + MainNavList) were deleted; the mobile
-// drawer uses `SideDrawerItems` (useNavigationItems → UNIFIED_NAV_ITEMS).
+// #5464: the phone's hamburger drawer (`SideDrawer`) is gone: the bottom bar holds the three sections
+// and the «Tu» page holds the rest. The shell mounts no drawer, so there is nothing to stub.
 
 vi.mock('@/components/layout/UserShell/SessionBanner', () => ({
   SessionBanner: () => null,
@@ -60,6 +65,20 @@ describe('DesktopShell', () => {
     expect(screen.getByTestId('app-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('mobile-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('content')).toBeInTheDocument();
+  });
+
+  it('mounts no drawer and hands the mobile top bar no hamburger (#5464)', () => {
+    render(
+      <DesktopShell>
+        <div>child</div>
+      </DesktopShell>
+    );
+    const topBar = screen.getByTestId('mobile-top-bar');
+    // No ☰ for a user: the handler would open a drawer the shell no longer has, and `adminMode` is the admin shell's.
+    expect(topBar).toHaveAttribute('data-has-hamburger-handler', 'false');
+    expect(topBar).toHaveAttribute('data-admin-mode', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('drawer-overlay')).toBeNull();
   });
 
   it('renders the mobile bottom bar', () => {

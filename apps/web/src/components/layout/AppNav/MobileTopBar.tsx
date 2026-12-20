@@ -5,31 +5,36 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 import { Button } from '@/components/ui/primitives/button';
-import { useNavigationItems } from '@/hooks/useNavigationItems';
+import { PRIMARY_SECTIONS, activeSection } from '@/config/navigation';
+import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { selectUnreadCount, useNotificationStore } from '@/stores/notification/store';
 
 interface MobileTopBarProps {
-  /** Open the navigation drawer (☰). */
-  onHamburgerClick: () => void;
-  /** Admin shell: forces the title to "Admin". */
+  /** Open the admin navigation drawer (☰). Used only with `adminMode`. */
+  onHamburgerClick?: () => void;
+  /** Admin shell: forces the title to "Admin" and shows the ☰ that opens the admin drawer. */
   adminMode?: boolean;
   className?: string;
 }
 
 /**
- * Mobile top bar (sp4-dashboard graphic): ☰ menu + contextual page title + 🔔.
- * Hidden at `md` and above — desktop uses {@link AppTopBar}.
+ * Mobile top bar: contextual page title + 🔔. Hidden at `md` and above — desktop uses
+ * {@link AppTopBar}.
+ *
+ * #5464: a user's phone has no ☰ menu — the three sections are in the bottom bar and the
+ * rest is under «Tu». The ☰ stays only in the admin shell (`adminMode`), where it opens
+ * `AdminSideDrawer`.
  */
 export function MobileTopBar({ onHamburgerClick, adminMode, className }: MobileTopBarProps) {
   const pathname = usePathname();
-  const { topBarItems, bottomTabItems, mobileDrawerItems, isItemActive } = useNavigationItems();
+  const { t } = useTranslation();
   const unreadCount = useNotificationStore(selectUnreadCount);
 
-  // Contextual title = label of the active nav item across all surfaces.
-  const allItems = [...topBarItems, ...bottomTabItems, ...mobileDrawerItems];
-  const activeItem = allItems.find(item => isItemActive(item, pathname));
-  const title = adminMode ? 'Admin' : (activeItem?.label ?? 'MeepleAI');
+  // Contextual title = label of the primary section the page belongs to.
+  const currentId = activeSection(pathname);
+  const currentSection = PRIMARY_SECTIONS.find(section => section.id === currentId);
+  const title = adminMode ? 'Admin' : currentSection ? t(currentSection.labelKey) : 'MeepleAI';
 
   return (
     <header
@@ -45,17 +50,24 @@ export function MobileTopBar({ onHamburgerClick, adminMode, className }: MobileT
         borderColor: 'var(--border)',
       }}
     >
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Menu navigazione"
-        onClick={onHamburgerClick}
-        className="shrink-0"
-      >
-        <Menu className="h-5 w-5" />
-      </Button>
+      {adminMode && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Menu navigazione"
+          onClick={onHamburgerClick}
+          className="shrink-0"
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
+      )}
 
-      <div className="flex-1 truncate text-center text-sm font-bold">{title}</div>
+      {/* Centred between the ☰ and the 🔔 in the admin shell; with no ☰ the title starts the bar. */}
+      <div
+        className={cn('flex-1 truncate text-sm font-bold', adminMode ? 'text-center' : 'text-left')}
+      >
+        {title}
+      </div>
 
       <Link
         href="/notifications"

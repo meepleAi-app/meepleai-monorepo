@@ -109,7 +109,8 @@ a local check, **not** for the values in the file.
 ## Measuring on Linux (to set a budget)
 
 Budgets are set from a Linux build made **the way `build-frontend` makes it**:
-same committed files, same Node major, only `NEXT_PUBLIC_API_BASE` defined.
+same committed files, the Node major of `.nvmrc` (the image tag is read from it,
+as `build-frontend` reads its Node from it), only `NEXT_PUBLIC_API_BASE` defined.
 
 ⚠️ Do not measure with the web image (`apps/web/Dockerfile`, target `builder`).
 It defines more `NEXT_PUBLIC_*` variables (for example
@@ -121,8 +122,8 @@ the gate checks.
 From the repository root, in Git Bash or any POSIX shell with Docker:
 
 ```bash
-git archive HEAD apps/web .nvmrc \
-  | docker run --rm -i -e CI=true node:24-bookworm bash -c '
+git archive HEAD apps/web \
+  | docker run --rm -i -e CI=true "node:$(git show HEAD:.nvmrc)-bookworm" bash -c '
       set -e; mkdir /src && tar -x -C /src && cd /src/apps/web
       corepack enable && corepack prepare pnpm@10 --activate >/dev/null
       pnpm install --frozen-lockfile >/dev/null

@@ -187,7 +187,7 @@ internal sealed class BggCoverPackageSeedLayer : ISeedLayer
 
             var file = await BggCoverPackageReader.ReadVerifiedAsync(directory, entry, ct).ConfigureAwait(false);
             if (file.Bytes is null)
-                {
+            {
                 Report(entry, file.Problem ?? "unreadable file", exception: null);
                 return false;
             }

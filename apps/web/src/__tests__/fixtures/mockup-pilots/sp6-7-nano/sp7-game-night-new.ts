@@ -18,9 +18,13 @@
 
 import { http, HttpResponse } from 'msw';
 
-import type { GameCandidateOption } from '@/components/features/game-night-create';
+import type {
+  GameCandidateOption,
+  GameNightCreateWizardLabels,
+} from '@/components/features/game-night-create';
 import type { UserSearchResult } from '@/lib/api/schemas/auth.schemas';
 import type { RegularDto } from '@/lib/api/schemas/game-nights.schemas';
+import { initialWizardState } from '@/lib/game-nights/wizard-reducer';
 import type { WizardState } from '@/lib/game-nights/wizard-types';
 
 export type Sp7CreateState = 'default' | 'conflict' | 'submitting' | 'error';
@@ -134,72 +138,137 @@ export const MOCK_SP7_CREATE_PLAYER_SEARCH_TYPING: readonly UserSearchResult[] =
 ];
 
 // ── Wizard state variants (drives the step indicator + payload reducer) ──
-// initialWizardState shape comes from wizard-reducer; here we stub minimal
-// step+date+location+invitees+games per variant.
+// Built from the reducer's `initialWizardState`, so the fixture has the real
+// `WizardState` shape (#5413). The old stub declared `date: '2026-05-17'` and
+// `location: { label }` behind `as unknown as WizardState`, and the RSVP
+// preview crashed on `details.trim()`; the typecheck does not see fixtures.
+// 21:00 in Padova (CEST, UTC+2): the picker stores `toISOString()`.
 export const MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT: WizardState = {
+  ...initialWizardState,
   step: 1,
-  date: '2026-05-17',
-  startTime: '21:00',
-  durationHours: 3,
-  location: { kind: 'host', label: 'Casa Marco · Padova' },
-  invitees: [],
-  emailInvites: [],
-  minPlayers: 3,
-  maxPlayers: 6,
-  autoConfirmRegulars: true,
-  games: [],
-  decideAtTable: false,
-  title: 'Sabato boardgame con i Padovani',
-} as unknown as WizardState;
+  date: { iso: '2026-05-17T19:00:00.000Z', conflictCheckedAt: null, conflictResult: null },
+  location: { kind: 'home', details: 'Casa Marco · Padova' },
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP2: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
   step: 2,
-} as unknown as WizardState;
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
   step: 3,
-} as unknown as WizardState;
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
   step: 3,
   invitees: [
-    { userId: 'usr-giulia', displayName: 'Giulia M.' },
-    { userId: 'usr-luca', displayName: 'Luca B.' },
-    { userId: 'usr-sara', displayName: 'Sara T.' },
-    { userId: 'usr-davide', displayName: 'Davide C.' },
+    { kind: 'user', id: 'usr-giulia', displayName: 'Giulia M.', email: 'giulia.m@example.com' },
+    { kind: 'user', id: 'usr-luca', displayName: 'Luca B.', email: 'luca.b@example.com' },
+    { kind: 'user', id: 'usr-sara', displayName: 'Sara T.', email: 'sara.t@example.com' },
+    { kind: 'user', id: 'usr-davide', displayName: 'Davide C.', email: 'davide.c@example.com' },
+    { kind: 'email', address: 'federica.n@gmail.com' },
   ],
-  emailInvites: ['federica.n@gmail.com'],
-} as unknown as WizardState;
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED,
   step: 4,
-  decideAtTable: true,
-} as unknown as WizardState;
+  games: { decideAtGroup: true, selected: [] },
+};
 
-// ── Labels (i18n stub — orchestrator would inject via buildWizardLabels) ──
-export const MOCK_SP7_CREATE_LABELS = {
+// ── Labels: the Italian strings of src/locales/it.json (gameNightCreate.*) ──
+// Typed against the wizard's contract. The typecheck excludes __tests__, so
+// it does not see this file: the guard is
+// app/(authenticated)/game-nights/new/__tests__/story-labels.test.ts, which
+// compares these labels, key by key, with the ones the page builds.
+// Until #5413 step1…preview were `{} as never`: every story from step 3 on
+// died on `labels.inviteeCount is not a function`.
+const plural = (count: number, one: string, other: string) => (count === 1 ? one : other);
+
+export const MOCK_SP7_CREATE_LABELS: GameNightCreateWizardLabels = {
   title: 'Nuova serata',
-  subtitle: 'Pianifica una serata con il tuo gruppo',
-  nav: { back: 'Indietro', next: 'Avanti', submit: 'Crea serata', cancel: 'Annulla' },
+  subtitle: 'Pianifica una serata di gioco in 4 step.',
+  nav: { back: 'Indietro', next: 'Avanti', submit: 'Crea evento', cancel: 'Annulla' },
   steps: {
     step1: 'Quando',
     step2: 'Dove',
     step3: 'Chi',
     step4: 'Cosa',
-    progress: (c: number, t: number) => `Step ${c}/${t}`,
+    progress: (current, total) => `Step ${current} di ${total}`,
   },
-  a11y: { wizardLabel: 'Wizard creazione serata', stepperLabel: 'Indicatore step' },
-  // sub-component labels stubbed minimally — real wiring see _content.tsx buildWizardLabels()
-  step1: {} as never,
-  step2: {} as never,
-  step3: {} as never,
-  step4: {} as never,
-  preview: {} as never,
-} as never;
+  a11y: {
+    wizardLabel: 'Wizard creazione serata',
+    stepperLabel: 'Avanzamento creazione serata',
+  },
+  step1: {
+    label: 'Data e ora',
+    helper: 'Almeno 1 ora nel futuro.',
+    conflictWarningTitle: 'Hai già un impegno',
+    conflictWarningBody: count =>
+      `${plural(count, 'Un evento si sovrappone', `${count} eventi si sovrappongono`)} a questo orario.`,
+    conflictRoleOrganizer: 'Organizzi',
+    conflictRoleInvitee: 'Invitato',
+    continueAnyway: 'Continua comunque',
+    checking: 'Verifica conflitti in corso…',
+  },
+  step2: {
+    label: 'Dove giocate',
+    kindHome: 'Casa mia',
+    kindFriend: 'Casa di un amico',
+    kindOnline: 'Online',
+    kindTbd: 'Da definire',
+    detailsLabel: 'Dettagli',
+    detailsPlaceholder: 'Indirizzo, link Zoom, indicazioni…',
+    detailsHelper: 'Visibili solo agli invitati.',
+  },
+  step3: {
+    label: 'Chi invitare',
+    searchPlaceholder: "Cerca un giocatore o digita un'email…",
+    searchAriaLabel: 'Cerca un giocatore',
+    regularsTitle: 'I tuoi abituali',
+    regularsHelper: 'Ordinati per frequenza nelle ultime serate.',
+    regularsEmpty: 'Nessun giocatore abituale ancora.',
+    addRegular: 'Aggiungi',
+    remove: 'Rimuovi',
+    addEmail: 'Invita per email',
+    emailInvalid: 'Email non valida',
+    emailDuplicate: 'Email già aggiunta',
+    inviteeCount: count => `${count} ${plural(count, 'invitato', 'invitati')}`,
+    limitWarning: max => `Massimo ${max} invitati totali.`,
+    searching: 'Ricerca in corso…',
+  },
+  step4: {
+    label: 'Cosa giocate',
+    decideAtGroupLabel: 'Lascia decidere al gruppo',
+    decideAtGroupHelper: 'Decideremo i giochi insieme la sera.',
+    selectedCount: count => `${count} ${plural(count, 'gioco selezionato', 'giochi selezionati')}`,
+    libraryHeader: 'Dalla tua libreria',
+    libraryEmpty: 'La tua libreria è vuota. Aggiungi giochi per consigliarli.',
+    selectGame: name => `Seleziona ${name}`,
+    deselectGame: name => `Deseleziona ${name}`,
+    searchLabel: 'Cerca nella tua libreria',
+    searchEmpty: query => `Nessun gioco della tua libreria corrisponde a «${query}».`,
+  },
+  preview: {
+    title: 'Anteprima invito',
+    subtitle: 'Quello che vedranno gli invitati.',
+    rsvpAccept: '✓ Partecipo',
+    rsvpDecline: '✗ Non posso',
+    noDate: 'Data da scegliere',
+    noLocation: 'Luogo da definire',
+    gamesTbd: 'Giochi: da decidere al gruppo',
+    gamesNone: 'Nessun gioco selezionato',
+    sectionWhen: 'Quando',
+    sectionWhere: 'Dove',
+    sectionWhat: 'Cosa',
+    sectionWho: 'Chi',
+    kindHome: 'Casa mia',
+    kindFriend: 'Casa di un amico',
+    kindOnline: 'Online',
+  },
+};
 
 // ── MSW handlers ─────────────────────────────────────────────────────────
 export function mswForSp7CreateState(state: Sp7CreateState) {

@@ -1032,7 +1032,7 @@ export function useLibraryGameDetail(
           gameYearPublished: sharedGame.yearPublished ?? null,
           gameIconUrl: sharedGame.thumbnailUrl ?? null,
           // #4085: `sharedGame.imageUrl` is the tombstone column (#2123), always empty since
-          // the BGG user-side asset ban — always null/empty in practice. `coverUrl` is what
+          // the user-side asset ban — always null/empty in practice. `coverUrl` is what
           // the backend actually resolves (CoverUrlResolver, L3→L4→L2 priority) and what
           // SharedGameDto already carries; this branch (game NOT in the user's library —
           // the "community" hero variant) was reading the wrong field.

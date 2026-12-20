@@ -6,9 +6,10 @@ export interface TrendingGame {
   title: string;
   thumbnailUrl: string | null;
   /**
+   * BGG-ALLOWED: names a source of the cover resolver, not user copy
    * Issue #4085 — resolved cover (admin override → PDF → BGG → Wikidata → null), via
    * CoverUrlResolver. `thumbnailUrl` above is the #2123 tombstone column (always empty
-   * in practice since the BGG user-side asset ban); consumers should prefer this field.
+   * in practice since the user-side asset ban); consumers should prefer this field.
    */
   coverUrl: string | null;
   score: number;

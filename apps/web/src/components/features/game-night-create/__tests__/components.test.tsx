@@ -14,12 +14,24 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   GameCandidatesPicker,
+  GameNightCreateWizard,
   GameNightDateTimePicker,
   GameNightLocationToggle,
   PlayerInviteAutocomplete,
   RSVPCardLivePreview,
 } from '../index';
 import { initialWizardState } from '@/lib/game-nights/wizard-reducer';
+import {
+  MOCK_SP7_CREATE_LABELS,
+  MOCK_SP7_CREATE_LIBRARY_GAMES,
+  MOCK_SP7_CREATE_PLAYER_SEARCH_TYPING,
+  MOCK_SP7_CREATE_REGULARS,
+  MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP2,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP,
+} from '@/__tests__/fixtures/mockup-pilots/sp6-7-nano/sp7-game-night-new';
 
 const dateLabels = {
   label: 'Quando',
@@ -446,5 +458,113 @@ describe('RSVPCardLivePreview', () => {
       />
     );
     expect(screen.getByText(previewLabels.gamesTbd)).toBeInTheDocument();
+  });
+
+  // #5413: the Storybook fixture of the wizard declared an old WizardState
+  // shape behind `as unknown as WizardState`, and the story crashed on
+  // `details.trim()`. Every variant must render the card the stories show.
+  it.each([
+    ['DEFAULT', MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT],
+    ['STEP2', MOCK_SP7_CREATE_WIZARD_STATE_STEP2],
+    ['STEP3_TYPING', MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING],
+    ['STEP3_FILLED', MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED],
+    ['STEP4_DECIDE_GROUP', MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP],
+  ])('renders the Storybook fixture %s', (_name, state) => {
+    render(
+      <RSVPCardLivePreview
+        state={state}
+        title="Sabato boardgame con i Padovani"
+        organizerName="Marco R."
+        labels={previewLabels}
+      />
+    );
+    expect(screen.getByText('Casa Marco · Padova')).toBeInTheDocument();
+    expect(screen.queryByText(previewLabels.noDate)).not.toBeInTheDocument();
+  });
+
+  it('shows the invitees and the group decision of the filled fixtures', () => {
+    render(
+      <RSVPCardLivePreview
+        state={MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP}
+        title="Sabato boardgame con i Padovani"
+        organizerName="Marco R."
+        labels={previewLabels}
+      />
+    );
+    expect(
+      screen.getByText('Giulia M., Luca B., Sara T., Davide C., federica.n@gmail.com')
+    ).toBeInTheDocument();
+    expect(screen.getByText(previewLabels.gamesTbd)).toBeInTheDocument();
+  });
+});
+
+// #5413: the wizard stories pass MOCK_SP7_CREATE_LABELS to the whole wizard.
+// Its step labels were `{} as never`, so every story from step 3 on died on
+// `labels.inviteeCount is not a function`, and the Storybook sweep, which
+// opens only the first story of each file, could not see it. Each case is a
+// state one of those stories renders, with a text only that step shows.
+// That the fixture has every label the page builds is checked, key by key, in
+// app/(authenticated)/game-nights/new/__tests__/story-labels.test.ts.
+describe('GameNightCreateWizard with the Storybook fixtures', () => {
+  const renderWizard = (
+    state: typeof MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
+    playerSearchResults: typeof MOCK_SP7_CREATE_PLAYER_SEARCH_TYPING = []
+  ) =>
+    render(
+      <GameNightCreateWizard
+        state={state}
+        dispatch={vi.fn()}
+        title="Sabato boardgame con i Padovani"
+        organizerName="Marco R."
+        labels={MOCK_SP7_CREATE_LABELS}
+        playerSearchQuery={playerSearchResults.length > 0 ? 'fede' : ''}
+        onPlayerSearchQueryChange={vi.fn()}
+        playerSearchResults={playerSearchResults}
+        regulars={MOCK_SP7_CREATE_REGULARS}
+        libraryGames={MOCK_SP7_CREATE_LIBRARY_GAMES}
+        onSubmit={vi.fn()}
+      />
+    );
+
+  it('renders step 1 with its date label', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT);
+    expect(screen.getByText(MOCK_SP7_CREATE_LABELS.step1.label)).toBeInTheDocument();
+  });
+
+  it('renders step 2 with its location label', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_STEP2);
+    expect(screen.getByText(MOCK_SP7_CREATE_LABELS.step2.label)).toBeInTheDocument();
+  });
+
+  it('renders step 3 empty with the invitee count', () => {
+    renderWizard({ ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT, step: 3 });
+    expect(screen.getByText('0 invitati')).toBeInTheDocument();
+  });
+
+  it('renders step 3 while typing', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING, MOCK_SP7_CREATE_PLAYER_SEARCH_TYPING);
+    expect(screen.getByText('0 invitati')).toBeInTheDocument();
+  });
+
+  it('renders step 3 filled with its five invitees', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED);
+    expect(screen.getByText('5 invitati')).toBeInTheDocument();
+  });
+
+  it('renders step 4 with three candidates selected', () => {
+    renderWizard({
+      ...MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED,
+      step: 4,
+      games: { decideAtGroup: false, selected: ['g-twilight', 'g-brass', 'g-spirit'] },
+    });
+    expect(screen.getByText('3 giochi selezionati')).toBeInTheDocument();
+    expect(screen.queryByText(MOCK_SP7_CREATE_LABELS.preview.gamesTbd)).not.toBeInTheDocument();
+  });
+
+  // The picker shows "Lascia decidere al gruppo" in both states; the preview
+  // line is what tells the group decision apart (see the case above).
+  it('renders step 4 left to the group', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP);
+    expect(screen.getByText(MOCK_SP7_CREATE_LABELS.preview.gamesTbd)).toBeInTheDocument();
   });
 });

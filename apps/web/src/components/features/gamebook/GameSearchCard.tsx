@@ -139,7 +139,7 @@ export function GameSearchCard({
 
   const ariaLabel = isSelected ? `${title} — ${labels.selectedAria}` : title;
 
-  // #5072: a BGG cover (#2123, ADR-059 §5) counts as no cover.
+  // #5072: a cover on a blocked host (#2123, ADR-059 §5) counts as no cover.
   const coverImage = cssImageUrl(coverImageUrl);
   const coverBackground = coverImage != null ? `${coverImage} center/cover` : tokens.coverGradient;
 

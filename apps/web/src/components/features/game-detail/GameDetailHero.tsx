@@ -84,6 +84,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
     className,
   } = props;
 
+  // BGG-ALLOWED: provenance of a private game, not user copy (ADR-059 §5)
   // #5066: a plain <img>, so the BGG check of the image loader does not run here. The cover can come from a
   // private game imported from BGG; a blocked host (#2123, ADR-059 §5) renders the placeholder instead.
   const coverUrl = shouldUsePlaceholder(imageUrl) ? null : imageUrl;

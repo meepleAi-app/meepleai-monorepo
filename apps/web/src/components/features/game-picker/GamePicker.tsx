@@ -399,7 +399,7 @@ interface PickerCoverProps {
 }
 
 /**
- * The cover of a row, or a neutral square. Like the MeepleCard cover: a BGG-hosted URL is
+ * The cover of a row, or a neutral square. Like the MeepleCard cover: a URL on a blocked host is
  * never requested (#2123), and a cover that fails to load — a CSP-blocked host, a 404 —
  * falls back to the square instead of leaving a broken image.
  */

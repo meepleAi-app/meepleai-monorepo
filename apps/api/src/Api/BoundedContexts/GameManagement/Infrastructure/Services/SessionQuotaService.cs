@@ -78,7 +78,7 @@ internal sealed class SessionQuotaService : ISessionQuotaService
                 userId, currentCount, maxSessions, userTier.Value);
 
             return SessionQuotaResult.Denied(
-                $"Session limit reached ({maxSessions} active sessions for {userTier.Value} tier). Complete or abandon existing sessions, or upgrade your subscription.",
+                $"Session limit reached ({maxSessions} active sessions for {userTier.Value} tier). Close an active session to start a new one.",
                 currentCount,
                 maxSessions);
         }

@@ -109,7 +109,7 @@ internal partial class UploadPdfCommandHandler : ICommandHandler<UploadPdfComman
             var maxMb = tierLimits.MaxPdfSizeBytes / (1024 * 1024);
             throw new TierLimitExceededException(
                 "PdfFileSize",
-                $"File size ({file.Length / (1024 * 1024)} MB) exceeds your tier limit ({maxMb} MB). Upgrade to upload larger files.");
+                $"File size ({file.Length / (1024 * 1024)} MB) exceeds your plan's limit ({maxMb} MB).");
         }
 
         // Validate file input

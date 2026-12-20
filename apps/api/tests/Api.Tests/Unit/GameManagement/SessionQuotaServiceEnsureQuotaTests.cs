@@ -364,4 +364,28 @@ public sealed class SessionQuotaServiceEnsureQuotaTests : IDisposable
 
         return session;
     }
+
+    /// <summary>
+    /// #5397 (#5286: no purchase offers, anywhere): the reason reaches the player in the 400 of a session start. It
+    /// says what to do, close a session, and offers no plan. The web recognizes the quota by the start of the text
+    /// (<c>useStartNextGame.ts</c>, <c>CreateLiveSessionAtomicStartTests</c>), which stays.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5397")]
+    public async Task CheckQuotaAsync_AFreeUserAtTheLimit_IsToldToCloseASession_WithoutAnOffer()
+    {
+        var userId = Guid.NewGuid();
+        _mockConfigService.Setup(x => x.GetValueAsync<int?>("SessionLimits:free:MaxSessions", null, default))
+            .ReturnsAsync(3);
+        _mockRepository.Setup(x => x.CountActiveByUserIdAsync(userId, default))
+            .ReturnsAsync(3);
+
+        var result = await _sut.CheckQuotaAsync(userId, UserTier.Free, Role.User);
+
+        result.IsAllowed.Should().BeFalse();
+        result.DenialReason.Should().StartWith("Session limit reached");
+        result.DenialReason.Should().Contain("Close an active session");
+        result.DenialReason.Should().NotContainEquivalentOf("upgrade")
+            .And.NotContainEquivalentOf("subscription");
+    }
 }

@@ -1,12 +1,14 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.DocumentProcessing.Application.DTOs;
 using Api.BoundedContexts.DocumentProcessing.Infrastructure.Configuration;
+using Api.SharedKernel.Exceptions;
 using Api.Tests.BoundedContexts.DocumentProcessing.TestHelpers;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.AspNetCore.Http;
 using Moq;
 using Xunit;
+using TierLimits = Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects.TierLimits;
 
 namespace Api.Tests.BoundedContexts.DocumentProcessing.Application.Commands;
 
@@ -43,6 +45,33 @@ public sealed class UploadPdfCommandHandlerSizeLimitTests
         result.Success.Should().BeFalse();
         result.Message.Should().StartWith("Invalid file type");
         result.Message.Should().NotContain("too large");
+    }
+
+    /// <summary>
+    /// #5397 (#5286: no purchase offers, anywhere): a file over the plan's cap is told the cap, and offered no plan.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5397")]
+    public async Task AFileOverThePlansCap_IsRefusedWithoutAnOffer()
+    {
+        using var fixture = new PdfTestFixtureBuilder()
+            .WithDefaultMocks()
+            .WithPdfOptions(new PdfProcessingOptions())
+            .Build();
+        fixture.TierEnforcementServiceMock
+            .Setup(t => t.GetLimitsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(TierLimits.FreeTier);
+        var file = new Mock<IFormFile>();
+        file.Setup(f => f.Length).Returns(TierLimits.FreeTier.MaxPdfSizeBytes + 1);
+        file.Setup(f => f.FileName).Returns("rules.pdf");
+        file.Setup(f => f.ContentType).Returns("application/pdf");
+
+        var refused = await Assert.ThrowsAsync<TierLimitExceededException>(() => fixture.CreateHandler().Handle(
+            new UploadPdfCommand(Guid.NewGuid().ToString(), null, null, Guid.NewGuid(), file.Object),
+            TestContext.Current.CancellationToken));
+
+        refused.Message.Should().Contain("exceeds your plan's limit (50 MB)")
+            .And.NotContainEquivalentOf("upgrade");
     }
 
     private static async Task<PdfUploadResult> UploadAsync(

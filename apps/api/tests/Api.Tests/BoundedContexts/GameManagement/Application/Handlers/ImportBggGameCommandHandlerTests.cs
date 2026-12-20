@@ -237,6 +237,8 @@ public sealed class ImportBggGameCommandHandlerTests
         var ex = (await act.Should().ThrowAsync<PrivateGameQuotaExceededException>()).Which;
         ex.StatusCode.Should().Be(402);
         ex.ErrorCode.Should().Be("PRIVATE_GAME_QUOTA_EXCEEDED");
+        // #5397 (#5286): the reason says what to do and offers no plan.
+        ex.Message.Should().Contain("Delete one").And.NotContainEquivalentOf("upgrade");
     }
 
     [Fact]

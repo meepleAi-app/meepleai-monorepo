@@ -42,7 +42,7 @@ internal sealed class GameSessionTerminatedEventHandler : DomainEventHandlerBase
                     severity: NotificationSeverity.Warning,
                     title: "Session Automatically Closed",
                     message: "One of your game sessions was automatically closed because you reached your session limit. " +
-                             "Complete or abandon existing sessions before starting new ones, or upgrade your subscription for higher limits.",
+                             "Complete or abandon existing sessions before starting new ones.",
                     link: NotificationRoutes.Sessions,
                     metadata: System.Text.Json.JsonSerializer.Serialize(new
                     {

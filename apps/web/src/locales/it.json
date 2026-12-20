@@ -540,8 +540,30 @@
     "login": "Accedi",
     "logout": "Esci",
     "logoutFrom": "Esci da MeepleAI",
+    "me": {
+      "admin": "Amministrazione",
+      "catalog": "Catalogo",
+      "chat": "Le tue conversazioni",
+      "editor": "Editor delle regole",
+      "gamebook": "Librogame",
+      "more": "Altro",
+      "notifications": "Notifiche",
+      "playRecords": "Storico partite",
+      "players": "Giocatori",
+      "sessions": "Partite",
+      "settings": "Impostazioni",
+      "theme": "Tema",
+      "title": "Tu",
+      "toolkit": "Toolkit",
+      "wishlist": "Wishlist"
+    },
     "profile": "Profilo",
     "register": "Registrati",
+    "sections": {
+      "games": "Giochi",
+      "me": "Tu",
+      "nights": "Serate"
+    },
     "settings": "Impostazioni",
     "upload": "Carica"
   },

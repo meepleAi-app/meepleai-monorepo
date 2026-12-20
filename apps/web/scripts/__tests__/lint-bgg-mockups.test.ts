@@ -10,9 +10,10 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { writeFileSync, mkdirSync, rmSync, existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 import {
   BGG_USER_COPY_REGEX,
@@ -25,6 +26,7 @@ import {
 } from '../lint-bgg-mockups.mjs';
 
 const TMP_DIR = resolve(tmpdir(), `lint-bgg-mockups-tests-${process.pid}`);
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 beforeAll(() => {
   if (!existsSync(TMP_DIR)) mkdirSync(TMP_DIR, { recursive: true });
@@ -170,6 +172,17 @@ describe('isWellKnownLegitimate', () => {
     expect(isWellKnownLegitimate('apps/web/src/lib/games/cover-utils.ts')).toBe(true);
   });
 
+  // #5394: the central guard of #5072 and the beacon extracted from
+  // safe-loader.ts in #5075 implement the ban, like safe-loader.ts does.
+  it.each([
+    'apps/web/src/components/ui/data-display/safe-img.tsx',
+    'apps/web/src/lib/images/bgg-attempt-beacon.ts',
+    'apps/web/src/lib/images/css-image-url.ts',
+  ])('covers the guard file %s', rel => {
+    expect(isWellKnownLegitimate(rel)).toBe(true);
+    expect(existsSync(resolve(REPO_ROOT, rel)), `${rel} must exist`).toBe(true);
+  });
+
   it('does NOT match unrelated files', () => {
     expect(isWellKnownLegitimate('apps/web/src/components/random.tsx')).toBe(false);
     expect(isWellKnownLegitimate('apps/web/src/types/other.ts')).toBe(false);
@@ -183,7 +196,7 @@ describe('readDesignIntent', () => {
     writeFileSync(resolve(dir, 'page.html'), '<div>BGG</div>', 'utf-8');
     writeFileSync(
       resolve(dir, 'page.fidelity.json'),
-      JSON.stringify({ design_intent: 'current' }),
+      JSON.stringify({ acceptance: { design_intent: 'current' } }),
       'utf-8'
     );
     const intent = readDesignIntent(resolve(dir, 'page.html'));
@@ -196,7 +209,7 @@ describe('readDesignIntent', () => {
     writeFileSync(resolve(dir, 'page.jsx'), 'const x = "BGG";', 'utf-8');
     writeFileSync(
       resolve(dir, 'page.fidelity.json'),
-      JSON.stringify({ design_intent: 'forward-refactor-obsolete' }),
+      JSON.stringify({ acceptance: { design_intent: 'forward-refactor-obsolete' } }),
       'utf-8'
     );
     const intent = readDesignIntent(resolve(dir, 'page.jsx'));
@@ -209,7 +222,7 @@ describe('readDesignIntent', () => {
     writeFileSync(resolve(dir, 'page-state-02-empty.html'), '<div>BGG</div>', 'utf-8');
     writeFileSync(
       resolve(dir, 'page.fidelity.json'),
-      JSON.stringify({ design_intent: 'forward-refactor-obsolete' }),
+      JSON.stringify({ acceptance: { design_intent: 'forward-refactor-obsolete' } }),
       'utf-8'
     );
     const intent = readDesignIntent(resolve(dir, 'page-state-02-empty.html'));
@@ -230,6 +243,38 @@ describe('readDesignIntent', () => {
     writeFileSync(resolve(dir, 'page.fidelity.json'), '{ this is not json }', 'utf-8');
     expect(readDesignIntent(resolve(dir, 'page.html'))).toBeNull();
   });
+
+  // #5394: the schema (validate-fidelity.mjs) validates only
+  // `acceptance.design_intent`; a top-level key is not part of it and
+  // could contradict the validated value unseen.
+  it('ignores a top-level design_intent', () => {
+    const dir = resolve(TMP_DIR, 'fidelity-top-level');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(resolve(dir, 'page.html'), '<div>BGG</div>', 'utf-8');
+    writeFileSync(
+      resolve(dir, 'page.fidelity.json'),
+      JSON.stringify({ design_intent: 'forward-refactor-obsolete' }),
+      'utf-8'
+    );
+    expect(readDesignIntent(resolve(dir, 'page.html'))).toBeNull();
+  });
+
+  // #5394: the fixtures above are written by hand; this reads every
+  // fidelity file the repository really has. The mockup name comes from
+  // the fidelity file, not from `mockup.source`: some sources are gone.
+  it('reads acceptance.design_intent from every real fidelity file', () => {
+    const designFiles = resolve(REPO_ROOT, 'admin-mockups/design_files');
+    const fidelities = readdirSync(designFiles).filter(f => f.endsWith('.fidelity.json'));
+    expect(fidelities.length).toBeGreaterThan(0);
+    const obsolete = fidelities.filter(f => {
+      const json = JSON.parse(readFileSync(resolve(designFiles, f), 'utf-8'));
+      const expected = json.acceptance?.design_intent ?? null;
+      const html = resolve(designFiles, f.replace(/\.fidelity\.json$/, '.html'));
+      expect(readDesignIntent(html), f).toBe(expected);
+      return expected === 'forward-refactor-obsolete';
+    });
+    expect(obsolete.length, 'at least one real mockup is declared obsolete').toBeGreaterThan(0);
+  });
 });
 
 describe('lintFiles (mockup mode — design_intent allowlist)', () => {
@@ -239,7 +284,7 @@ describe('lintFiles (mockup mode — design_intent allowlist)', () => {
     writeFileSync(resolve(dir, 'page.html'), '<div>Importa BGG</div>', 'utf-8');
     writeFileSync(
       resolve(dir, 'page.fidelity.json'),
-      JSON.stringify({ design_intent: 'current' }),
+      JSON.stringify({ acceptance: { design_intent: 'current' } }),
       'utf-8'
     );
     const result = lintFiles('mockup-current/**/*.{html,jsx}', TMP_DIR, { isMockup: true });
@@ -253,7 +298,7 @@ describe('lintFiles (mockup mode — design_intent allowlist)', () => {
     writeFileSync(resolve(dir, 'page.html'), '<div>Importa BGG cento volte</div>', 'utf-8');
     writeFileSync(
       resolve(dir, 'page.fidelity.json'),
-      JSON.stringify({ design_intent: 'forward-refactor-obsolete' }),
+      JSON.stringify({ acceptance: { design_intent: 'forward-refactor-obsolete' } }),
       'utf-8'
     );
     const result = lintFiles('mockup-obsolete/**/*.{html,jsx}', TMP_DIR, { isMockup: true });

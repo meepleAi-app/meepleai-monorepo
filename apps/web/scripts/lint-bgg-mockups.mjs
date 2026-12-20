@@ -16,7 +16,7 @@
  *   - apps/web/src/**\/*.{ts,tsx,js,jsx}
  *
  * Allowlist semantics (any one is enough to pass):
- *   1. Mockup sibling `<base>.fidelity.json` has `design_intent: "forward-refactor-obsolete"`
+ *   1. Mockup sibling `<base>.fidelity.json` has `acceptance.design_intent: "forward-refactor-obsolete"`
  *      (the mockup is documented as legacy by design — see ADR-059).
  *   2. File path matches an admin scope (admin server-to-server BGG is legit per ADR-059 §2).
  *   3. The line itself, the line immediately above it, or anywhere in the
@@ -27,7 +27,8 @@
  *      Block-comment form (using fence to avoid breaking this JSDoc):
  *         block-comment with BGG-ALLOWED: justification text inside
  *   4. File path is on the well-known legitimate list (types/bgg.ts, bggClient.ts,
- *      bgg-tsv.ts, cover-utils.ts) — these implement the BGG ban itself.
+ *      bgg-tsv.ts, cover-utils.ts, safe-loader.ts and the guard files of #5072/#5075)
+ *      — these implement the BGG ban itself.
  *   5. Test/story files are excluded (assertions about BGG don't surface to users).
  *
  * Whitelist-incremental rationale (mirrors DS-17-2 #2070 lint-tokens-mockups.mjs):
@@ -138,6 +139,11 @@ export const WELL_KNOWN_LEGITIMATE_RELS = [
   'apps/web/src/lib/parsers/bgg-tsv.ts',
   'apps/web/src/lib/games/cover-utils.ts',
   'apps/web/src/lib/images/safe-loader.ts',
+  // The central guard of #5072 (ADR-059 §5.6) and the beacon extracted from
+  // safe-loader.ts in #5075: they name the blocked hosts to refuse them.
+  'apps/web/src/components/ui/data-display/safe-img.tsx',
+  'apps/web/src/lib/images/bgg-attempt-beacon.ts',
+  'apps/web/src/lib/images/css-image-url.ts',
   // Public next.config.js host blocklist literals + ADR docstrings
   'apps/web/next.config.js',
 ];
@@ -148,11 +154,15 @@ export const WELL_KNOWN_LEGITIMATE_RELS = [
 
 /**
  * Read the sibling `<base>.fidelity.json` for a mockup file and return its
- * `design_intent` value (one of "current" | "forward-refactor" |
- * "forward-refactor-obsolete" | null). Returns null on any error.
+ * `acceptance.design_intent` value (one of "current" | "forward-refactor" |
+ * "forward-refactor-obsolete" | "deferred" | null). Returns null on any error.
  *
- * The lookup is best-effort: missing files, malformed JSON, or absent
- * `design_intent` keys all resolve to null (= treat as `current`).
+ * Only `acceptance.design_intent` is read: it is the one place the fidelity
+ * schema validates (`scripts/mockup-annotations/validate-fidelity.mjs`). A top-level key is
+ * ignored (#5394: reading it made the obsolete skip never fire).
+ *
+ * The lookup is best-effort: missing files, malformed JSON, or an absent
+ * `acceptance.design_intent` all resolve to null (= treat as `current`).
  */
 export function readDesignIntent(mockupAbsPath, fs = { readFileSync, statSync }) {
   // Strip extension: foo.html → foo, foo.jsx → foo, foo.state-02-empty.html → foo.state-02-empty
@@ -177,7 +187,8 @@ export function readDesignIntent(mockupAbsPath, fs = { readFileSync, statSync })
   }
   try {
     const obj = JSON.parse(raw);
-    return typeof obj.design_intent === 'string' ? obj.design_intent : null;
+    const intent = obj?.acceptance?.design_intent;
+    return typeof intent === 'string' ? intent : null;
   } catch {
     return null;
   }
@@ -386,7 +397,7 @@ function buildMdReport(report) {
     '',
     '## How to suppress a legitimate occurrence',
     '',
-    '1. **Mockup is intentionally obsolete** — set `design_intent: "forward-refactor-obsolete"` in the sibling `<base>.fidelity.json` (reference #1903 ADR).',
+    '1. **Mockup is intentionally obsolete** — set `acceptance.design_intent: "forward-refactor-obsolete"` in the sibling `<base>.fidelity.json` (reference #1903 ADR).',
     '2. **Admin server-to-server BGG** (per ADR-059 §2) — move the file under `apps/web/src/app/admin/`, `apps/web/src/components/admin/`, or `apps/web/src/app/api/`. Already-known admin paths pass automatically.',
     '3. **Line-level justification** — add `BGG-ALLOWED: <reason>` as a comment on the offending line, or within the 2 preceding lines:',
     '   ```',
@@ -463,7 +474,7 @@ function printHelp() {
       `  - ${MOCKUP_GLOB}`,
       `  - ${FE_SOURCE_GLOB} (admin paths + well-known legit files auto-skipped)`,
       'Pattern: /(BGG|BoardGameGeek|boardgamegeek)/gi (word-boundary anchored)',
-      'Allowlist: design_intent="forward-refactor-obsolete" OR admin path OR well-known legit file OR `BGG-ALLOWED:` marker (line or up to 2 preceding lines)',
+      'Allowlist: acceptance.design_intent="forward-refactor-obsolete" OR admin path OR well-known legit file OR `BGG-ALLOWED:` marker (line or up to 2 preceding lines)',
       '',
       'Exit codes: 0 ok | 1 baseline exceeded | 2 invocation error',
       '',
@@ -518,7 +529,7 @@ async function main() {
         '       A new BGG copy was introduced in user-facing surface. Either:\n' +
         '         1. Remove the BGG reference (preferred — replace with neutral copy)\n' +
         '         2. Move the file to an admin path (apps/web/src/app/admin, /components/admin, /app/api)\n' +
-        '         3. For mockups: set design_intent="forward-refactor-obsolete" in <base>.fidelity.json\n' +
+        '         3. For mockups: set acceptance.design_intent="forward-refactor-obsolete" in <base>.fidelity.json\n' +
         '         4. Add a line-level `BGG-ALLOWED: <reason>` justification comment\n' +
         '       See docs/for-claude/architecture/adr/adr-059-catalog-seed-legal-posture.md\n'
     );

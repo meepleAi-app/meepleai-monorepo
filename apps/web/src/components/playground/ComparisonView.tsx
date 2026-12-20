@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { usePlaygroundStore } from '@/stores/playground-store';
 import type { PlaygroundStrategy } from '@/stores/playground-store';
 
+import { buildChatBody, chosenSystemMessage, systemMessageProblem } from './chat-body';
 import { chatFailure } from './playground-errors';
 
 interface StrategyResult {
@@ -82,6 +83,13 @@ export function ComparisonView({ agentId }: { agentId: string }) {
       return;
     }
 
+    // #5423: Compare sends the panel's system message, with the chat's body and limit.
+    const problem = systemMessageProblem(chosenSystemMessage(systemMessage, undefined));
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
     setIsRunning(true);
     setResults(STRATEGIES.map(emptyResult));
 
@@ -93,14 +101,15 @@ export function ComparisonView({ agentId }: { agentId: string }) {
         const response = await fetch(`/api/v1/admin/agent-definitions/${agentId}/playground/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: question,
-            strategy,
-            ...(systemMessage ? { systemMessage } : {}),
-            ...(currentGameId ? { gameId: currentGameId } : {}),
-            ...(modelOverride ? { modelOverride } : {}),
-            ...(providerOverride ? { providerOverride } : {}),
-          }),
+          body: JSON.stringify(
+            buildChatBody(question, {
+              systemMessage,
+              gameId: currentGameId,
+              strategy,
+              modelOverride,
+              providerOverride,
+            })
+          ),
         });
 
         if (!response.ok) throw await chatFailure(response);

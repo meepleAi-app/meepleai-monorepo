@@ -14,6 +14,13 @@ import type {
 } from '@/lib/agent/playground-sse-parser';
 import { cn } from '@/lib/utils';
 
+/** #5423: where the system prompt's base came from. */
+const PROMPT_SOURCE_LABELS: Record<NonNullable<PromptTemplateInfo['source']>, string> = {
+  agent: "Agent's template",
+  fallback: 'Fallback (name and description)',
+  override: 'System message override',
+};
+
 interface DebugPanelAgentConfigProps {
   agentConfig: AgentConfigSnapshot | null;
   activeStrategy: string | null;
@@ -217,6 +224,12 @@ export function DebugPanelAgentConfig({
                       </span>
                     </span>
                   </div>
+                  {promptTemplateInfo.source && (
+                    <div className="flex justify-between text-xs">
+                      <span className="text-muted-foreground">Source</span>
+                      <span>{PROMPT_SOURCE_LABELS[promptTemplateInfo.source]}</span>
+                    </div>
+                  )}
                   {promptTemplateInfo.lastModified && (
                     <div className="flex justify-between text-xs">
                       <span className="text-muted-foreground">Modified</span>

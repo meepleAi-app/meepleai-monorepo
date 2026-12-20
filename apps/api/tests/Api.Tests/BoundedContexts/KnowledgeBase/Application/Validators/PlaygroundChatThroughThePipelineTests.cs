@@ -59,6 +59,33 @@ public sealed class PlaygroundChatThroughThePipelineTests
         events.Select(e => e.Type).Should().Equal(StreamingEventType.StateUpdate, StreamingEventType.Complete);
     }
 
+    // #5423: the system message replaces an agent's prompt, so it has an agent prompt's limit.
+
+    [Fact]
+    public async Task ASystemMessageLongerThanAnAgentPrompt_IsRefused_BeforeTheHandler()
+    {
+        var (probe, provider) = Pipeline();
+        var command = Chat("Hi") with { SystemMessage = new string('x', PlaygroundLimits.AgentPromptMaxLength + 1) };
+
+        var refused = await provider.Invoking(p => ReadAllAsync(p, command))
+            .Should().ThrowAsync<ValidationException>();
+
+        refused.Which.Errors.Should().ContainSingle()
+            .Which.PropertyName.Should().Be(nameof(PlaygroundChatCommand.SystemMessage));
+        probe.Received.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ASystemMessageAtTheLimit_ReachesTheHandler()
+    {
+        var (probe, provider) = Pipeline();
+        var systemMessage = new string('x', PlaygroundLimits.AgentPromptMaxLength);
+
+        await ReadAllAsync(provider, Chat("Hi") with { SystemMessage = systemMessage });
+
+        probe.Received.Should().ContainSingle().Which.SystemMessage.Should().Be(systemMessage);
+    }
+
     private static PlaygroundChatCommand Chat(string message) => new(AgentDefinitionId: Guid.NewGuid(), Message: message);
 
     private static async Task<List<RagStreamingEvent>> ReadAllAsync(ServiceProvider provider, PlaygroundChatCommand command)

@@ -63,26 +63,48 @@ internal sealed partial class PlaygroundChatCommandHandler
         return Strategies.SingleModel; // No override, or an unknown one: the default
     }
 
-    private static string BuildSystemPrompt(
-        Api.BoundedContexts.KnowledgeBase.Domain.Entities.AgentDefinition agentDefinition)
+    /// <summary>Where the system prompt's base came from, for the debug panel (#5423).</summary>
+    internal static class SystemPromptSources
+    {
+        /// <summary>The agent's first prompt with the system role.</summary>
+        public const string Agent = "agent";
+
+        /// <summary>The agent has no system prompt: one made from its name and description.</summary>
+        public const string Fallback = "fallback";
+
+        /// <summary>The request's system message, in place of the agent's.</summary>
+        public const string Override = "override";
+    }
+
+    /// <remarks>
+    /// #5423: a system message in the request replaces the base (the agent's template, or the fallback). The agent's
+    /// language instruction stays in front: it is a setting of the agent, not part of the prompt's text, and the
+    /// playground would otherwise try a prompt the agent never sends. A blank one is none, as for the model override.
+    /// </remarks>
+    private static (string Prompt, string Source) BuildSystemPrompt(
+        Api.BoundedContexts.KnowledgeBase.Domain.Entities.AgentDefinition agentDefinition,
+        string? systemMessage)
     {
         // Look for a "system" role prompt in the AgentDefinition's prompts
         var systemPromptTemplate = agentDefinition.Prompts
             .FirstOrDefault(p => string.Equals(p.Role, "system", StringComparison.OrdinalIgnoreCase));
 
-        var basePrompt = systemPromptTemplate != null && !string.IsNullOrWhiteSpace(systemPromptTemplate.Content)
-            ? systemPromptTemplate.Content
-            : $"You are {agentDefinition.Name}. {agentDefinition.Description} " +
-              "Answer questions about board games clearly and helpfully.";
+        var (basePrompt, source) = (systemMessage, systemPromptTemplate) switch
+        {
+            ({ } message, _) when !string.IsNullOrWhiteSpace(message) => (message, SystemPromptSources.Override),
+            (_, { } template) when !string.IsNullOrWhiteSpace(template.Content) => (template.Content, SystemPromptSources.Agent),
+            _ => ($"You are {agentDefinition.Name}. {agentDefinition.Description} " +
+                  "Answer questions about board games clearly and helpfully.", SystemPromptSources.Fallback),
+        };
 
         // E5-3: Inject ChatLanguage instruction when not "auto"
         var languageInstruction = GetChatLanguageInstruction(agentDefinition.ChatLanguage);
         if (languageInstruction != null)
         {
-            return languageInstruction + "\n\n" + basePrompt;
+            return (languageInstruction + "\n\n" + basePrompt, source);
         }
 
-        return basePrompt;
+        return (basePrompt, source);
     }
 
     /// <summary>

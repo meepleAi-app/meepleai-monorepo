@@ -184,15 +184,24 @@ internal sealed partial class PlaygroundChatCommandHandler : IStreamingQueryHand
             "Agent Loading", "retrieval", stepStopwatch.ElapsedMilliseconds, null));
         stepStopwatch.Restart();
 
-        // 2. Build system prompt from AgentDefinition prompts
-        var systemPrompt = BuildSystemPrompt(agentDefinition);
+        // 2. Build system prompt from AgentDefinition prompts, or from the request's system message (#5423)
+        var (systemPrompt, systemPromptSource) = BuildSystemPrompt(agentDefinition, command.SystemMessage);
+
+        if (string.Equals(systemPromptSource, SystemPromptSources.Override, StringComparison.Ordinal))
+            Log("warn", "Prompt", $"System message override active ({command.SystemMessage!.Length} chars), in place of the agent's prompt");
 
         // Data flow step 3: System Prompt
         dataFlowSteps.Add(new PlaygroundDataFlowStep(
             "System Prompt", "prompt",
-            $"Built from {agentDefinition.Prompts.Count} template(s) ({systemPrompt.Length} chars)",
+            systemPromptSource switch
+            {
+                SystemPromptSources.Override => $"From the request's system message, in place of the agent's ({systemPrompt.Length} chars)",
+                SystemPromptSources.Fallback => $"Fallback from the agent's name and description, no system template ({systemPrompt.Length} chars)",
+                _ => $"Built from {agentDefinition.Prompts.Count} template(s) ({systemPrompt.Length} chars)",
+            },
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
+                ["source"] = systemPromptSource,
                 ["promptLength"] = systemPrompt.Length.ToString(CultureInfo.InvariantCulture),
                 ["preview"] = systemPrompt.Length > 200 ? systemPrompt[..200] + "..." : systemPrompt,
             }));
@@ -780,7 +789,8 @@ internal sealed partial class PlaygroundChatCommandHandler : IStreamingQueryHand
                 promptTemplateInfo: new PlaygroundPromptTemplateInfo(
                     role: "system",
                     promptCount: agentDefinition.Prompts.Count,
-                    lastModified: agentDefinition.UpdatedAt ?? agentDefinition.CreatedAt),
+                    lastModified: agentDefinition.UpdatedAt ?? agentDefinition.CreatedAt,
+                    source: systemPromptSource),
                 tierInfo: new PlaygroundTierInfo(
                     requiredTier: GetRequiredTierForStrategy(effectiveStrategy),
                     userTier: "admin",
@@ -963,11 +973,14 @@ internal record PlaygroundTomacLayer(
 /// <summary>
 /// Prompt template metadata for debug panel.
 /// Issue #4469: Shows which prompt template is active.
+/// #5423: <paramref name="source"/> says where the system prompt's base came from: <c>agent</c>, <c>fallback</c> or
+/// <c>override</c> (the request's system message). The count and the date are the agent's, whatever the source.
 /// </summary>
 internal record PlaygroundPromptTemplateInfo(
     string role,
     int promptCount,
-    DateTime? lastModified);
+    DateTime? lastModified,
+    string source);
 
 /// <summary>
 /// Tier information for strategy access display.

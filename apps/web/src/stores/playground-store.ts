@@ -1,7 +1,23 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import type { AgentConfigSnapshot, ApiTrace, CacheInfo, CompletionMetadata, CostBreakdown, CostEstimate, DataFlowStep, LatencyBreakdown, LogEntry, PipelineStepTiming, PromptTemplateInfo, Snippet, StrategyInfo, TierInfo, TomacLayer } from '@/lib/agent/playground-sse-parser';
+import type {
+  AgentConfigSnapshot,
+  ApiTrace,
+  CacheInfo,
+  CompletionMetadata,
+  CostBreakdown,
+  CostEstimate,
+  DataFlowStep,
+  LatencyBreakdown,
+  LogEntry,
+  PipelineStepTiming,
+  PromptTemplateInfo,
+  Snippet,
+  StrategyInfo,
+  TierInfo,
+  TomacLayer,
+} from '@/lib/agent/playground-sse-parser';
 
 export type PlaygroundStrategy = 'RetrievalOnly' | 'SingleModel' | 'MultiModelConsensus';
 
@@ -124,7 +140,7 @@ interface PlaygroundState {
 
 export const usePlaygroundStore = create<PlaygroundState>()(
   persist(
-    (set) => ({
+    set => ({
       // Core state
       messages: [],
       sessionId: null,
@@ -191,8 +207,8 @@ export const usePlaygroundStore = create<PlaygroundState>()(
 
       // ─── Core Actions ────────────────────────────
 
-      addMessage: (message) =>
-        set((state) => ({
+      addMessage: message =>
+        set(state => ({
           messages: [
             ...state.messages,
             {
@@ -203,8 +219,8 @@ export const usePlaygroundStore = create<PlaygroundState>()(
           ],
         })),
 
-      appendToLastMessage: (content) =>
-        set((state) => {
+      appendToLastMessage: content =>
+        set(state => {
           const messages = [...state.messages];
           const lastMessage = messages[messages.length - 1];
           if (lastMessage && lastMessage.role === 'assistant') {
@@ -214,17 +230,15 @@ export const usePlaygroundStore = create<PlaygroundState>()(
         }),
 
       updateMessageMetadata: (messageId, metadata) =>
-        set((state) => ({
-          messages: state.messages.map((msg) =>
+        set(state => ({
+          messages: state.messages.map(msg =>
             msg.id === messageId ? { ...msg, metadata: { ...msg.metadata, ...metadata } } : msg
           ),
         })),
 
       setMessageFeedback: (messageId, feedback) =>
-        set((state) => ({
-          messages: state.messages.map((msg) =>
-            msg.id === messageId ? { ...msg, feedback } : msg
-          ),
+        set(state => ({
+          messages: state.messages.map(msg => (msg.id === messageId ? { ...msg, feedback } : msg)),
         })),
 
       clearMessages: () =>
@@ -258,9 +272,9 @@ export const usePlaygroundStore = create<PlaygroundState>()(
           dataFlowSteps: [],
         }),
 
-      setStreaming: (isStreaming) => set({ isStreaming }),
+      setStreaming: isStreaming => set({ isStreaming }),
 
-      setCurrentAgent: (agentId) => set({ currentAgentId: agentId }),
+      setCurrentAgent: agentId => set({ currentAgentId: agentId }),
 
       startSession: () =>
         set({
@@ -302,35 +316,31 @@ export const usePlaygroundStore = create<PlaygroundState>()(
 
       // ─── Strategy Actions ──────────────────────────
 
-      setStrategy: (strategy) => set({ strategy }),
+      setStrategy: strategy => set({ strategy }),
 
       // ─── Model Override Actions ────────────────────
 
-      setModelOverride: (model) => set({ modelOverride: model }),
-      setProviderOverride: (provider) => set({ providerOverride: provider }),
+      setModelOverride: model => set({ modelOverride: model }),
+      setProviderOverride: provider => set({ providerOverride: provider }),
       resetOverrides: () => set({ modelOverride: null, providerOverride: null }),
 
       // ─── SSE State Actions ───────────────────────
 
-      addCitations: (citations) =>
-        set((state) => ({
+      addCitations: citations =>
+        set(state => ({
           citations: [...state.citations, ...citations],
         })),
 
-      addStateUpdate: (message) =>
-        set((state) => ({
+      addStateUpdate: message =>
+        set(state => ({
           stateUpdates: [...state.stateUpdates, message],
-          pipelineSteps: [
-            ...state.pipelineSteps,
-            { message, timestamp: Date.now() },
-          ],
+          pipelineSteps: [...state.pipelineSteps, { message, timestamp: Date.now() }],
         })),
 
-      setFollowUpQuestions: (questions) =>
-        set({ followUpQuestions: questions }),
+      setFollowUpQuestions: questions => set({ followUpQuestions: questions }),
 
-      setCompletionMetadata: (metadata) =>
-        set((state) => {
+      setCompletionMetadata: metadata =>
+        set(state => {
           const ci = metadata.cacheInfo ?? null;
           const isRequest = ci && ci.status !== 'skip';
           const isHit = ci?.status === 'hit';
@@ -362,7 +372,7 @@ export const usePlaygroundStore = create<PlaygroundState>()(
           };
         }),
 
-      setLatencyMs: (latencyMs) => set({ latencyMs }),
+      setLatencyMs: latencyMs => set({ latencyMs }),
 
       clearResponseState: () =>
         set({
@@ -392,18 +402,33 @@ export const usePlaygroundStore = create<PlaygroundState>()(
 
       // ─── System Message ──────────────────────────
 
-      setSystemMessage: (message) => set({ systemMessage: message }),
+      setSystemMessage: message => set({ systemMessage: message }),
 
       // ─── Game Context ─────────────────────────────
 
-      setCurrentGameId: (gameId) => set({ currentGameId: gameId }),
+      setCurrentGameId: gameId => set({ currentGameId: gameId }),
     }),
     {
       name: 'playground-storage',
-      partialize: (state) => ({
+      // #5423: the system message is not saved. It was, and the API ignored it; once the API reads it, a value left
+      // in the browser by an old scenario run would reach the model, for any agent. Version 1 drops the one saved
+      // before: leaving it out of partialize alone is not enough, since rehydration merges what was saved.
+      version: 1,
+      migrate: (persisted, version) => {
+        if (
+          version < 1 &&
+          persisted &&
+          typeof persisted === 'object' &&
+          'systemMessage' in persisted
+        ) {
+          const { systemMessage: _dropped, ...rest } = persisted as Record<string, unknown>;
+          return rest;
+        }
+        return persisted;
+      },
+      partialize: state => ({
         messages: state.messages,
         currentAgentId: state.currentAgentId,
-        systemMessage: state.systemMessage,
         currentGameId: state.currentGameId,
         strategy: state.strategy,
       }),

@@ -1,8 +1,8 @@
 /**
  * #5387 — the scenario form and the API's contract.
  *
- * The form edits one user message and an optional system message, the two the playground takes when a scenario
- * runs (the chat endpoint does not read a system message yet: #5423). A scenario holds a list of messages: an edit
+ * The form edits one user message and an optional system message, the two the playground sends when a scenario
+ * runs (the system message in place of the agent's prompt, since #5423). A scenario holds a list of messages: an edit
  * replaces the first user and the first system message and keeps every other message where it was, and keeps the
  * category the scenario had. Pure functions, so the body that reaches the API is tested against the same file the
  * backend test sends (tests/fixtures/contracts/playground-scenario-*.json).
@@ -67,7 +67,7 @@ function toInput(message: ScenarioMessageDto): ScenarioMessageInput {
     : { role: message.role, content: message.content };
 }
 
-/** The message the playground sends, and the system message it sets, when the scenario runs. */
+/** The message and the system message the playground sends when the scenario runs: null for none, the agent's own. */
 export function runMessages(scenario: PlaygroundTestScenarioDto): {
   userMessage: string;
   systemMessage: string | null;

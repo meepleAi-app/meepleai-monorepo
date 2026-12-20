@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Commands.AgentDefinition;
+using Api.BoundedContexts.KnowledgeBase.Domain;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Services.LlmClients;
@@ -67,7 +68,8 @@ internal sealed class UpdateAgentDefinitionCommandValidator : AbstractValidator<
 
                 prompt.RuleFor(p => p.Content)
                     .NotEmpty().WithMessage("Prompt content is required")
-                    .MaximumLength(10000).WithMessage("Prompt content must not exceed 10000 characters");
+                    .MaximumLength(PlaygroundLimits.AgentPromptMaxLength)
+                    .WithMessage($"Prompt content must not exceed {PlaygroundLimits.AgentPromptMaxLength} characters");
             });
 
         RuleFor(x => x.Tools)

@@ -277,7 +277,7 @@ The 2 IT translations were curated by `@badsworm` (IT native, board game collect
 - BGG IT version pages
 - IT retail listings (verifying that the IT edition is currently sold under the localized title)
 
-The full audit trail is in [`infra/scripts/seed-sp4/translations-research.md`](../../../../infra/scripts/seed-sp4/translations-research.md), which documents the decision (`translate` vs `retain canonical EN`) for all 13 SP4 games.
+The full audit trail was in `infra/scripts/seed-sp4/translations-research.md` (`git show 710ed8439b^:infra/scripts/seed-sp4/translations-research.md`), which documents the decision (`translate` vs `retain canonical EN`) for all 13 SP4 games.
 
 ### 6.4 Source attribution
 

@@ -210,6 +210,11 @@ async function renderStory(browser: Browser, baseURL: string, id: string): Promi
 // rerun the whole sweep: a story that breaks one time in three would pass as
 // flaky, and a real red would cost three sweeps of the step's budget.
 test.describe.configure({ retries: 0 });
+// Playwright traces every context a test opens, the hand-made ones too: with the
+// config's `retain-on-failure`, one broken story would keep the trace of all the
+// ~190 navigations. The `[storybook-sweep] FAIL` lines already say which story
+// broke and why.
+test.use({ trace: 'off' });
 
 test('every story file renders its first story (#5413)', async ({ browser, baseURL, request }) => {
   // Inside the 25 minutes of the CI step, which also builds Storybook (up to 10).

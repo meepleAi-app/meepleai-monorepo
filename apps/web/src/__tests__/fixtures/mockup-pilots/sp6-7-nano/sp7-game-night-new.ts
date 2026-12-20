@@ -179,10 +179,12 @@ export const MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP: WizardState = {
 };
 
 // ── Labels: the Italian strings of src/locales/it.json (gameNightCreate.*) ──
-// Typed against the wizard's contract, so a missing label fails typecheck.
+// Typed against the wizard's contract. The typecheck excludes __tests__, so
+// it does not see this file: the guard is
+// app/(authenticated)/game-nights/new/__tests__/story-labels.test.ts, which
+// compares these labels, key by key, with the ones the page builds.
 // Until #5413 step1…preview were `{} as never`: every story from step 3 on
-// died on `labels.inviteeCount is not a function`, and the compiler could
-// not say so.
+// died on `labels.inviteeCount is not a function`.
 const plural = (count: number, one: string, other: string) => (count === 1 ? one : other);
 
 export const MOCK_SP7_CREATE_LABELS: GameNightCreateWizardLabels = {

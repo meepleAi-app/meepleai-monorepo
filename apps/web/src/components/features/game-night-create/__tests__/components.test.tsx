@@ -503,6 +503,8 @@ describe('RSVPCardLivePreview', () => {
 // `labels.inviteeCount is not a function`, and the Storybook sweep, which
 // opens only the first story of each file, could not see it. Each case is a
 // state one of those stories renders, with a text only that step shows.
+// That the fixture has every label the page builds is checked, key by key, in
+// app/(authenticated)/game-nights/new/__tests__/story-labels.test.ts.
 describe('GameNightCreateWizard with the Storybook fixtures', () => {
   const renderWizard = (
     state: typeof MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
@@ -523,6 +525,16 @@ describe('GameNightCreateWizard with the Storybook fixtures', () => {
         onSubmit={vi.fn()}
       />
     );
+
+  it('renders step 1 with its date label', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT);
+    expect(screen.getByText(MOCK_SP7_CREATE_LABELS.step1.label)).toBeInTheDocument();
+  });
+
+  it('renders step 2 with its location label', () => {
+    renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_STEP2);
+    expect(screen.getByText(MOCK_SP7_CREATE_LABELS.step2.label)).toBeInTheDocument();
+  });
 
   it('renders step 3 empty with the invitee count', () => {
     renderWizard({ ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT, step: 3 });
@@ -546,10 +558,13 @@ describe('GameNightCreateWizard with the Storybook fixtures', () => {
       games: { decideAtGroup: false, selected: ['g-twilight', 'g-brass', 'g-spirit'] },
     });
     expect(screen.getByText('3 giochi selezionati')).toBeInTheDocument();
+    expect(screen.queryByText(MOCK_SP7_CREATE_LABELS.preview.gamesTbd)).not.toBeInTheDocument();
   });
 
+  // The picker shows "Lascia decidere al gruppo" in both states; the preview
+  // line is what tells the group decision apart (see the case above).
   it('renders step 4 left to the group', () => {
     renderWizard(MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP);
-    expect(screen.getByText('Lascia decidere al gruppo')).toBeInTheDocument();
+    expect(screen.getByText(MOCK_SP7_CREATE_LABELS.preview.gamesTbd)).toBeInTheDocument();
   });
 });

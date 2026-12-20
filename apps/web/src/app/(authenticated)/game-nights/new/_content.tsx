@@ -52,8 +52,10 @@ function parseStep(value: string | null): WizardStep {
 /**
  * Build the deeply-nested labels object the wizard expects from the flat
  * i18n catalog. Pure derivation; useMemo'd to avoid re-render churn.
+ * Exported for __tests__/story-labels.test.ts (#5413), which holds the
+ * Storybook fixture to the same keys.
  */
-function buildWizardLabels(
+export function buildWizardLabels(
   t: (key: string, values?: Record<string, unknown>) => string
 ): GameNightCreateWizardLabels {
   return {

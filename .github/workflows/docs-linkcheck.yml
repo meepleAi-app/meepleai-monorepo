@@ -28,7 +28,11 @@ jobs:
   link-check:
     name: Lychee link check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # #5412: the job now runs on every PR, so its budget is set by the slowest
+    # checkout, not by lychee. A full scan took 43 s on 2026-12-20, 36 of them
+    # checkout; dev-fast.yml (infra-scripts) records a checkout of this repo
+    # at 9m39s. 5 minutes would turn a slow runner into a red PR.
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: write

@@ -63,7 +63,8 @@ full_list() { printf '%s\n' CLAUDE.md docs/a.md docs/sub/b.md; }
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "count=3" ]
     grep -qx 'docs/sub/c.md' .lychee-targets.txt
-    ! grep -qx 'docs/sub/b.md' .lychee-targets.txt
+    run grep -qx 'docs/sub/b.md' .lychee-targets.txt
+    [ "$status" -eq 1 ]
 }
 
 @test "una PR che non tocca documenti e non cancella nulla controlla zero file" {
@@ -88,7 +89,8 @@ full_list() { printf '%s\n' CLAUDE.md docs/a.md docs/sub/b.md; }
     run env EVENT_NAME=workflow_dispatch FULL_SCAN=false bash "$SCRIPT"
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "count=3" ]
-    ! grep -q 'archive' .lychee-targets.txt
+    run grep -q 'archive' .lychee-targets.txt
+    [ "$status" -eq 1 ]
 }
 
 @test "full_scan=true fa la scansione completa anche su una PR" {
@@ -105,10 +107,13 @@ full_list() { printf '%s\n' CLAUDE.md docs/a.md docs/sub/b.md; }
 
 @test "il workflow parte su ogni PR e sceglie i file con questo script" {
     # Il trigger pull_request non ha più il filtro paths: una PR che cancella un file fuori da
-    # docs/ deve far partire il job.
+    # docs/ deve far partire il job. Né paths né paths-ignore.
+    # Un `! comando` che non è l'ultima riga di un test bats non lo fa fallire (set -e ignora i
+    # comandi negati): qui si usa `run` e si legge lo stato, 1 = nessuna corrispondenza.
     trigger=$(awk '/^on:/ { p = 1; next } p && /^[a-z]/ { exit } p' "$WF")
     printf '%s\n' "$trigger" | grep -q '^  pull_request:'
-    ! printf '%s\n' "$trigger" | grep -q 'paths:'
+    run grep -E 'paths(-ignore)?:' <<< "$trigger"
+    [ "$status" -eq 1 ]
     grep -q 'bash infra/scripts/docs-linkcheck-targets.sh >> "\$GITHUB_OUTPUT"' "$WF"
     grep -q 'cat .lychee-targets.txt' "$WF"
 }

@@ -51,6 +51,12 @@ on:
       # #5387: i corpi che l'editor degli scenari manda, letti dal test del front-end (vedi il
       # filtro `frontend` più sotto) e da quello degli endpoint.
       - 'tests/fixtures/contracts/**'
+      # #5414: il documento che .bundle-budgets.json cita, che check-bundle-budgets.test.ts
+      # controlla (vedi il filtro `frontend` più sotto).
+      - 'docs/for-developers/frontend/bundle-size-budget.md'
+      # #5412: il workflow del link check, che docs-linkcheck-targets.bats legge da qui (vedi il
+      # filtro `infra` più sotto). Senza queste righe quei due filtri non scatterebbero mai da soli.
+      - '.github/workflows/docs-linkcheck.yml'
   workflow_dispatch:
 
 concurrency:

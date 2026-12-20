@@ -139,7 +139,9 @@ defined_jobs() { awk '/^jobs:/ { p = 1; next } p && /^  [A-Za-z0-9_-]+:[[:space:
     printf '%s\n' "$block" | grep -q 'name: bundle-budget-report-'
     printf '%s\n' "$block" | grep -q 'path: apps/web/.next/diagnostics/bundle-budget-report.json'
     # Node viene da .nvmrc (#4430): la versione del job prima di 72862f7104 era fissata a 20.
-    ! printf '%s\n' "$block" | grep -q 'node-version:'
+    # `run` e non `! comando`: una negazione che non è l'ultima riga non fa fallire il test.
+    run grep -q 'node-version:' <<< "$block"
+    [ "$status" -eq 1 ]
 }
 
 @test "storybook-smoke: esegue la diagnostica e la spazzata con la config di Storybook" {
@@ -150,5 +152,6 @@ defined_jobs() { awk '/^jobs:/ { p = 1; next } p && /^  [A-Za-z0-9_-]+:[[:space:
     [ -n "$line" ]
     printf '%s\n' "$line" | grep -q 'e2e/storybook/diagnostic.snapshot.spec.ts'
     printf '%s\n' "$line" | grep -q 'e2e/storybook/all-stories.render.spec.ts'
-    ! printf '%s\n' "$block" | grep -q 'node-version:'
+    run grep -q 'node-version:' <<< "$block"
+    [ "$status" -eq 1 ]
 }

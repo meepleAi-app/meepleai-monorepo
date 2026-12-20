@@ -367,7 +367,9 @@ public sealed class ChatThreadIntentEndpointsIntegrationTests
 
     /// <summary>
     /// #5401 (#2568): a message that is not there, in a thread of the caller, is a 404 on the <c>PUT</c> and the
-    /// <c>DELETE</c> of a message. The handlers threw a <c>KeyNotFoundException</c>; now a <c>NotFoundException</c>.
+    /// <c>DELETE</c> of a message, and the refused request leaves the thread as it was. This was green before the fix
+    /// too: the handlers threw a <c>KeyNotFoundException</c>, which the middleware also maps to 404. The type they throw
+    /// now, <c>NotFoundException("ChatMessage", id)</c>, is pinned by the unit tests of the two handlers, not here.
     /// </summary>
     [Theory]
     [Trait("Issue", "5401")]

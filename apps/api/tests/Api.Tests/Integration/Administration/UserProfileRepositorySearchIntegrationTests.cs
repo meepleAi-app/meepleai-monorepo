@@ -19,9 +19,10 @@ namespace Api.Tests.Integration.Administration;
 
 /// <summary>
 /// #4727: the user search that any signed-in user can call. Against a real PostgreSQL, because the thing under
-/// test is the ILIKE the in-memory provider cannot run: a partial email must match nobody, a whole email
-/// matches that one account whatever its case, and <c>%</c> / <c>_</c> typed by the caller are characters,
-/// not wildcards (a two-character <c>__</c> used to match every account).
+/// test is the ILIKE the in-memory provider cannot run: the email column matches nobody, and <c>%</c> / <c>_</c>
+/// typed by the caller are characters, not wildcards (a two-character <c>__</c> used to match every account).
+/// #5374: a partial match leaves out the generated names and the accounts that are not active. «Pl» matched every
+/// generated name, fifty a call: term after term, that listed the accounts of everyone who never chose a name.
 /// </summary>
 [Collection("Integration-GroupD")]
 [Trait("Category", TestCategories.Integration)]
@@ -161,25 +162,58 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task GetByEmail_FindsTheWholeAddressWhateverItsCase()
+    [Trait("Issue", "5374")]
+    public async Task SearchByDisplayName_LeavesOutTheGeneratedNames_ButFindsOneWrittenWhole()
     {
-        await SeedAsync(("carla@example.com", "Carla"), ("dario@example.com", "Dario"));
+        await SeedAsync(
+            ("g1@example.com", "Player-1a2b3c4"),
+            ("g2@example.com", "Player-0f0f0f0"),
+            ("chosen@example.com", "Player Uno"),
+            ("longer@example.com", "Player-1a2b3c4d"),
+            ("upper@example.com", "Player-1A2B3C4"));
 
-        var found = await _sut!.GetByEmailAsync("CARLA@Example.COM", Ct);
+        // A partial match finds the names somebody chose, whatever they look like, and none that was generated.
+        string[] chosen = ["Player Uno", "Player-1a2b3c4d", "Player-1A2B3C4"];
+        (await NamesFoundAsync("Pl")).Should().BeEquivalentTo(chosen);
+        (await NamesFoundAsync("player")).Should().BeEquivalentTo(chosen);
+        (await NamesFoundAsync("-0f0f")).Should().BeEmpty();
 
-        found.Should().NotBeNull();
-        found!.DisplayName.Should().Be("Carla");
+        // A generated name written whole is found, whatever its case.
+        (await NamesFoundAsync("Player-1a2b3c4")).Should().BeEquivalentTo("Player-1a2b3c4", "Player-1a2b3c4d", "Player-1A2B3C4");
+        (await NamesFoundAsync("PLAYER-0F0F0F0")).Should().BeEquivalentTo("Player-0f0f0f0");
     }
 
     [Fact]
-    public async Task GetByEmail_AFragmentOrAPatternMatchesNobody()
+    [Trait("Issue", "5374")]
+    public async Task SearchByDisplayName_LeavesOutTheAccountsThatAreNotActive()
     {
-        await SeedAsync(("carla@example.com", "Carla"), ("dario@example.com", "Dario"));
+        await SeedAsync(("attiva@example.com", "Carla Attiva"));
+        await SeedUserAsync("sospesa@example.com", "Carla Sospesa", u => u.Suspend("test"));
+        await SeedUserAsync("bandita@example.com", "Carla Bandita", u => u.Ban("test"));
+        await _users!.AddAsync(
+            User.CreatePending(
+                new Email("attesa@example.com"), "Carla In Attesa", Role.User, UserTier.Free,
+                invitedByUserId: Guid.NewGuid(), expiresAt: DateTime.UtcNow.AddDays(7), TimeProvider.System),
+            Ct);
+        await _unitOfWork!.SaveChangesAsync(Ct);
 
-        (await _sut!.GetByEmailAsync("carla@example", Ct)).Should().BeNull();
-        (await _sut.GetByEmailAsync("carla@example.co", Ct)).Should().BeNull();
-        (await _sut.GetByEmailAsync("carla%", Ct)).Should().BeNull();
-        (await _sut.GetByEmailAsync("c_rla@example.com", Ct)).Should().BeNull();
-        (await _sut.GetByEmailAsync("%@example.com", Ct)).Should().BeNull();
+        (await NamesFoundAsync("carla")).Should().Equal("Carla Attiva");
+    }
+
+    private async Task<List<string?>> NamesFoundAsync(string term) =>
+        (await _sut!.SearchByDisplayNameAsync(term, 10, Ct)).Select(u => u.DisplayName).ToList();
+
+    private async Task SeedUserAsync(string email, string displayName, Action<User> change)
+    {
+        var user = new User(
+            id: Guid.NewGuid(),
+            email: new Email(email),
+            displayName: displayName,
+            passwordHash: PasswordHash.Create("UniqueT3stPwd!"),
+            role: Role.User,
+            tier: UserTier.Free);
+        change(user);
+        await _users!.AddAsync(user, Ct);
+        await _unitOfWork!.SaveChangesAsync(Ct);
     }
 }

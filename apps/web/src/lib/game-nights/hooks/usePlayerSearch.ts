@@ -9,6 +9,10 @@
  * Disable the underlying query by passing `enabled: false` or an empty query.
  * The BE refuses queries shorter than 2 chars anyway (returns empty array),
  * so we mirror that gate client-side to avoid wasting HTTP calls.
+ *
+ * #5374: the BE answers a term with an «@» with an empty array too — the search
+ * no longer says whether an address has an account — and the hook does not send
+ * one. Inviting by email is the wizard's own button.
  */
 
 import { useEffect, useState } from 'react';
@@ -78,7 +82,10 @@ export function usePlayerSearch({
 
   const trimmed = query.trim();
   const debouncedQuery = useDebouncedValue(trimmed, debounceMs);
-  const shouldFetch = enabled && debouncedQuery.length >= PLAYER_SEARCH_MIN_QUERY_LENGTH;
+  const shouldFetch =
+    enabled &&
+    debouncedQuery.length >= PLAYER_SEARCH_MIN_QUERY_LENGTH &&
+    !debouncedQuery.includes('@');
 
   const result = useQuery({
     queryKey: playerSearchKeys.query(debouncedQuery, safeLimit),

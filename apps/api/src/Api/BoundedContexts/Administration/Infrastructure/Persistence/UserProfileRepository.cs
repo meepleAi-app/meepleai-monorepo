@@ -1,6 +1,9 @@
+using System.Text.RegularExpressions;
 using Api.BoundedContexts.Administration.Domain.Entities;
 using Api.BoundedContexts.Administration.Domain.Repositories;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.Infrastructure;
+using Api.SharedKernel.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.Administration.Infrastructure.Persistence;
@@ -33,29 +36,32 @@ internal sealed class UserProfileRepository : IUserProfileRepository
     /// <summary>The escape character given to ILIKE, so <see cref="EscapeLikePattern"/> and the query agree.</summary>
     private const string LikeEscape = "\\";
 
+    /// <summary>The value of <see cref="UserProfile.Status"/> for an account that can sign in and play.</summary>
+    private const string ActiveStatus = nameof(UserAccountStatus.Active);
+
     public async Task<IReadOnlyList<UserProfile>> SearchByDisplayNameAsync(string searchTerm, int? maxResults = null, CancellationToken cancellationToken = default)
     {
-        var pattern = $"%{EscapeLikePattern(searchTerm)}%";
+        var exact = EscapeLikePattern(searchTerm);
+        var pattern = $"%{exact}%";
+
+        // #5374: «Pl» matched every generated name, the whole population that never chose one, fifty a call. A
+        // generated name is found only written whole (ILIKE without % is a case-insensitive equality); `~` is
+        // PostgreSQL's case-sensitive match, as GeneratedDisplayName.IsGenerated is. The accounts that are not
+        // active (suspended, banned, an invitation not yet accepted) are not players to add.
+#pragma warning disable MA0009 // Translated to SQL by Npgsql: the pattern never runs in .NET, so it has no timeout to take
         var query = _dbContext.Set<UserProfile>()
             .AsNoTracking()
-            .Where(u => u.DisplayName != null && EF.Functions.ILike(u.DisplayName, pattern, LikeEscape))
+            .Where(u => u.DisplayName != null
+                && u.Status == ActiveStatus
+                && EF.Functions.ILike(u.DisplayName, pattern, LikeEscape)
+                && (!Regex.IsMatch(u.DisplayName, GeneratedDisplayName.SqlPattern)
+                    || EF.Functions.ILike(u.DisplayName, exact, LikeEscape)))
             .OrderBy(u => u.DisplayName);
+#pragma warning restore MA0009
 
         var limited = maxResults.HasValue ? query.Take(maxResults.Value) : query;
 
         return await limited.ToListAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    public async Task<UserProfile?> GetByEmailAsync(string email, CancellationToken cancellationToken = default)
-    {
-        // ILIKE without a leading or trailing % is a case-insensitive equality; the escape keeps any
-        // % or _ typed by the caller from turning it back into a pattern.
-        var pattern = EscapeLikePattern(email);
-        return await _dbContext.Set<UserProfile>()
-            .AsNoTracking()
-            .Where(u => EF.Functions.ILike(u.Email, pattern, LikeEscape))
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
     }
 
     /// <summary>

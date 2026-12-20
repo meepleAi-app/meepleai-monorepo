@@ -31,6 +31,13 @@ internal static class GeneratedDisplayName
     public const string SqlExpression = "'Player-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 7)";
 
     /// <summary>
+    /// #5374 — the shape of <see cref="Create"/> as a PostgreSQL regular expression, for <c>~</c> (case-sensitive, as
+    /// <see cref="IsGenerated"/>): the user search leaves the generated names out of a partial match with it. A test
+    /// holds it to <see cref="IsGenerated"/>.
+    /// </summary>
+    public const string SqlPattern = "^Player-[0-9a-f]{7}$";
+
+    /// <summary>
     /// Whether <paramref name="displayName"/> is exactly the shape <see cref="Create"/> produces. Not trimmed and
     /// case-sensitive: it judges the stored value.
     /// </summary>

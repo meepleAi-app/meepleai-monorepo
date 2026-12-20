@@ -322,7 +322,7 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
         var dto = result[0];
         dto.Id.Should().Be(alice.Id);
         dto.DisplayName.Should().Be("Alice");
-        dto.Email.Should().Be("a***i@example.com", "#5333: the address is masked as /users/search masks it");
+        dto.Email.Should().Be("a***@e***.com", "#5333, #5374: the address is masked as /users/search masks it, domain included");
         dto.EventCount.Should().Be(1);
         dto.LastInvitedAt.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(-7), TimeSpan.FromMinutes(1));
     }
@@ -344,8 +344,8 @@ public sealed class GetRegularsQueryHandlerTests : IDisposable
         var result = await _sut.Handle(new GetRegularsQuery(organizer.Id), CancellationToken.None);
 
         var dto = result.Should().ContainSingle().Which;
-        dto.Email.Should().Be("m***i@vecchio.it");
-        dto.DisplayName.Should().Be(shown ? name : "m***i@vecchio.it");
+        dto.Email.Should().Be("m***@v***.it");
+        dto.DisplayName.Should().Be(shown ? name : "m***@v***.it");
         AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
     }
 

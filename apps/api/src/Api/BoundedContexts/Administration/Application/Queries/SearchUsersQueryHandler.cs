@@ -13,10 +13,16 @@ namespace Api.BoundedContexts.Administration.Application.Queries;
 /// Uses IUserProfileRepository to search users for autocomplete scenarios.
 /// <para>
 /// #5333: any signed-in user calls it, so a name never is, or holds, the user's address, nor is the part of it before
-/// the «@» (<see cref="PlayerDisplayNames.ForPublic"/>). Next to the masked address, which keeps the domain, such a
-/// name rebuilt the address. A user whose name is hidden leaves the search by name: found by a part of the address,
-/// they would say what the hidden name is. The search by whole address returns them under the neutral name, since
-/// the caller knows the address already (#5374).
+/// the «@» (<see cref="PlayerDisplayNames.ForPublic"/>). Next to the masked address such a name rebuilt the address.
+/// A user whose name is hidden leaves the search by name: found by a part of the address, they would say what the
+/// hidden name is.
+/// </para>
+/// <para>
+/// #5374: a term with an «@» finds nobody. It used to look up that whole address, which told any signed-in user,
+/// silently and at 600 requests a minute, whether the address has an account, and gave its id. The night wizard
+/// invites by email instead, which tells nothing. The address shown is masked domain included
+/// (<see cref="DataMasking.MaskEmailForDisplay"/>), and the repository leaves the generated names and the accounts
+/// that are not active out of a partial match.
 /// </para>
 /// </summary>
 internal class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, IReadOnlyList<UserSearchResultDto>>
@@ -42,31 +48,25 @@ internal class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, IReadOn
             return Array.Empty<UserSearchResultDto>();
         }
 
+        // #5374: a term with an «@» may be an address, and the search does not say whether an address has an
+        // account: it is answered empty, without reading anything. The cost: a chosen name such as «Carla @ casa» is
+        // found by its other words only.
+        if (term.Contains('@', StringComparison.Ordinal))
+        {
+            return Array.Empty<UserSearchResultDto>();
+        }
+
         try
         {
-            // #4727: any signed-in user can call this, so it must not be a way to list the addresses of
-            // every account. A name is matched partially (what an autocomplete needs); an email is matched
-            // only whole, so the caller already has to know the address to find the person. A term with an
-            // "@" is an email lookup and never a name search.
+            // #4727: any signed-in user can call this, so it must not be a way to list the addresses of every
+            // account. Only the name is matched, partially (what an autocomplete needs).
             //
-            // The address is masked (j***n@example.com): enough to tell two people of the same name apart,
-            // not enough to write to them. The name is one fit to show, or the neutral one (#5333): not the
-            // masked address, which AddPlayerDialog would copy into a seat.
-            List<UserSearchResultDto> results;
-            if (term.Contains('@', StringComparison.Ordinal))
-            {
-                // The caller knows the address already (#5374): a hidden name comes back as the neutral one.
-                var match = await _userProfileRepository.GetByEmailAsync(term, cancellationToken).ConfigureAwait(false);
-                results = match is null
-                    ? []
-                    : [ToResult(match, NameToShow(match) is { Length: > 0 } name ? name : PlayerDisplayNames.Player)];
-            }
-            else
-            {
-                results = await SearchByNameAsync(term, query.MaxResults, cancellationToken).ConfigureAwait(false);
-            }
+            // The address is masked (j***@e***.com): enough to tell two people of the same name apart, not enough
+            // to write to them. The name is one fit to show (#5333): not the masked address, which AddPlayerDialog
+            // would copy into a seat.
+            var results = await SearchByNameAsync(term, query.MaxResults, cancellationToken).ConfigureAwait(false);
 
-            // The term is not logged: for an email lookup it is somebody's address.
+            // The term is not logged: it may be somebody's name.
             _logger.LogInformation("Found {Count} users matching a user search", results.Count);
             return results;
         }
@@ -119,5 +119,5 @@ internal class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, IReadOn
         PlayerDisplayNames.ForPublic(user.DisplayName, user.Email, string.Empty);
 
     private static UserSearchResultDto ToResult(UserProfile user, string name) =>
-        new(Id: user.Id.ToString(), DisplayName: name, Email: DataMasking.MaskEmail(user.Email));
+        new(Id: user.Id.ToString(), DisplayName: name, Email: DataMasking.MaskEmailForDisplay(user.Email));
 }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MeepleCard Visual Test - Full Features — table-view</title>
-<!-- SPLIT-GEN: source=mockup/meeple-card-visual-test.html mode=per-component variant=table-view regenerated=2026-12-20T06:21:22Z -->
+<!-- SPLIT-GEN: source=mockup/meeple-card-visual-test.html mode=per-component variant=table-view regenerated=2026-12-20T07:31:50Z -->
 <!-- DO NOT EDIT — regenerate via `python -m scripts.mockup_demo.split_presentation` -->
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -36,7 +36,10 @@ h1,h2,h3,h4,h5{font-family:'Quicksand',sans-serif}
 /* ============================================================================
    CSS VARIABLES & THEME
    ============================================================================ */
-:root {
+/* tokens.css (linked above) declares these names under :root[data-theme=…],
+   specificity (0,2,0): the same selectors here keep the poster's own page
+   colours, since this block comes later (#5395). */
+:root, :root[data-theme="light"] {
   --bg-primary: #f8f6f3;
   --bg-secondary: #ffffff;
   --bg-card: rgba(255,255,255,0.70);
@@ -53,7 +56,7 @@ h1,h2,h3,h4,h5{font-family:'Quicksand',sans-serif}
   --shadow-warm-2xl: 0 16px 64px rgba(120,80,40,0.20);
   --backdrop-blur: blur(12px);
 }
-[data-theme="dark"] {
+:root[data-theme="dark"], [data-theme="dark"] {
   --bg-primary: #0f0f1a; --bg-secondary: #1a1a2e;
   --bg-card: rgba(30,30,50,0.70); --bg-card-hover: rgba(40,40,65,0.85);
   --bg-muted: #1e293b;

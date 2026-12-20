@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 
 import { AddGameWizardProvider, useAddGameWizard } from '../AddGameWizardProvider';
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
 // Mock framer-motion
 vi.mock('framer-motion', () => ({
@@ -41,9 +42,12 @@ const queryClient = new QueryClient({
 
 function Wrapper({ children }: { children: ReactNode }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AddGameWizardProvider>{children}</AddGameWizardProvider>
-    </QueryClientProvider>
+    // #5407: the PDF list of the wizard reads its page counts from the catalogue.
+    <ItalianIntl>
+      <QueryClientProvider client={queryClient}>
+        <AddGameWizardProvider>{children}</AddGameWizardProvider>
+      </QueryClientProvider>
+    </ItalianIntl>
   );
 }
 
@@ -54,10 +58,7 @@ function TestConsumer() {
   return (
     <div>
       <span data-testid="is-open">{String(isOpen)}</span>
-      <button
-        data-testid="open-from-library"
-        onClick={() => openWizard({ type: 'fromLibrary' })}
-      >
+      <button data-testid="open-from-library" onClick={() => openWizard({ type: 'fromLibrary' })}>
         Open from Library
       </button>
       <button
@@ -69,7 +70,7 @@ function TestConsumer() {
               gameId: 'game-123',
               title: 'Catan',
               source: 'catalog',
-            },
+            }
           )
         }
       >
@@ -126,8 +127,8 @@ describe('AddGameWizardProvider', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <BadConsumer />
-        </QueryClientProvider>,
-      ),
+        </QueryClientProvider>
+      )
     ).toThrow('useAddGameWizard must be used within AddGameWizardProvider');
 
     consoleSpy.mockRestore();

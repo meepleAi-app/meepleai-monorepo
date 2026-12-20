@@ -345,6 +345,7 @@
     "title": "AI Chat"
   },
   "common": {
+    "pageCount": "{count, plural, one {# page} other {# pages}}",
     "all": "All",
     "back": "Back",
     "cancel": "Cancel",
@@ -720,7 +721,7 @@
     },
     "processing": "Processing...",
     "requirements": {
-      "pages": "Maximum {max} pages",
+      "pages": "Maximum {max, plural, one {# page} other {# pages}}",
       "quality": "High quality PDF (not scans)",
       "text": "Selectable text",
       "title": "Requirements"
@@ -4311,7 +4312,7 @@
       "statusCompleted": "Processing complete",
       "statusFailed": "Processing failed",
       "statusCancelled": "Processing cancelled",
-      "progress": "{processed} / {total} pages",
+      "progress": "{processed} / {total, plural, one {# page} other {# pages}}",
       "confidence": "Average confidence",
       "errorMessage": "Error: {message}",
       "noFilesSelected": "No files selected yet",
@@ -4391,9 +4392,9 @@
           "progressSubtitle": "You can keep your phone in your pocket.",
           "progressLabel": "{processedPages, plural, =0 {0 of {totalPages}} one {1 of {totalPages}} other {{processedPages} of {totalPages}}}",
           "partialTitle": "Almost ready",
-          "partialSubtitle": "{ok} pages ok, {retake} to retake for better quality.",
+          "partialSubtitle": "{ok, plural, one {# page ok} other {# pages ok}}, {retake} to retake for better quality.",
           "completeTitle": "Manual ready!",
-          "completeSubtitle": "{total} pages indexed, {high} at high confidence.",
+          "completeSubtitle": "{total, plural, one {# page indexed} other {# pages indexed}}, {high} at high confidence.",
           "lowConfidenceLabel": "Low confidence — retake suggested",
           "retakeAria": "Retake page {pageNumber}",
           "retakeButton": "📷 Retake",

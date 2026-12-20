@@ -17,6 +17,7 @@ import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
 import { PdfDocumentDtoSchema, type PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 import { makeQueryClient } from '@/lib/queryClient';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
 import { RulesDocumentsSection, type RulesDocumentsSectionProps } from '../RulesDocumentsSection';
 
@@ -69,7 +70,9 @@ function renderSection(
         documents={{ status: 'ready', data: [pdf()] }}
         {...props}
       />
-    </QueryClientProvider>
+    </QueryClientProvider>,
+    // #5407: the page count is a plural of the catalogue.
+    { wrapper: ItalianIntl }
   );
   return { queryClient };
 }
@@ -100,6 +103,13 @@ beforeEach(() => {
 });
 
 describe('RulesDocumentsSection — gioco del catalogo', () => {
+  it('una pagina sola è «1 pagina», non «1 pagine» (#5407)', () => {
+    renderSection({ documents: { status: 'ready', data: [pdf({ pageCount: 1 })] } });
+
+    expect(screen.getByText(/1 pagina · pronto/)).toBeInTheDocument();
+    expect(screen.queryByText(/1 pagine/)).toBeNull();
+  });
+
   it('elenca i PDF con pagine e stato', () => {
     renderSection({
       documents: {

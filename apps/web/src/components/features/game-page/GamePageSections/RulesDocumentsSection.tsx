@@ -48,6 +48,7 @@ import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
 import { documentsByGameKeys } from '@/hooks/queries/useDocumentsByGame';
 import { gameRulesStatusKeys } from '@/hooks/queries/useGameRulesStatus';
+import { useTranslation } from '@/hooks/useTranslation';
 import { api } from '@/lib/api';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 import type { PageRulesStatus } from '@/lib/games/game-rules-status';
@@ -123,6 +124,7 @@ function statusLabel(doc: PdfDocumentDto): string {
 }
 
 function DocumentList({ documents }: { readonly documents: readonly PdfDocumentDto[] }) {
+  const { t } = useTranslation();
   return (
     <ul className="flex flex-col divide-y divide-border">
       {documents.map(doc => {
@@ -133,7 +135,8 @@ function DocumentList({ documents }: { readonly documents: readonly PdfDocumentD
             <span className="min-w-0 flex-1">
               <span className="block truncate font-bold">{doc.fileName}</span>
               <span className="block text-muted-foreground">
-                {doc.pageCount ? `${doc.pageCount} pagine · ` : null}
+                {/* #5407: a plural of the catalogue, «1 pagina» and not «1 pagine». */}
+                {doc.pageCount ? `${t('common.pageCount', { count: doc.pageCount })} · ` : null}
                 {/* The `.flag` of the mockup (state-12): not one state among the others, so it has the weight of
                     the text. */}
                 {doc.viewerAnswers === 'NoText' ? (

@@ -51,6 +51,11 @@ interface Outcome {
   readonly id: string;
   readonly ok: boolean;
   readonly detail: string;
+  /**
+   * No verdict on the story: no error display and an empty root when time ran out,
+   * or a navigation that failed in the network stack (`page.goto: net::…`).
+   */
+  readonly stalled?: boolean;
 }
 
 async function renderStory(browser: Browser, baseURL: string, id: string): Promise<Outcome> {
@@ -81,6 +86,9 @@ async function renderStory(browser: Browser, baseURL: string, id: string): Promi
   })().catch((error: unknown) => ({
     id,
     ok: false,
+    stalled:
+      error instanceof Error &&
+      (error.name === 'TimeoutError' || error.message.startsWith('page.goto: net::')),
     detail: `${error instanceof Error ? error.message.split('\n')[0] : String(error)}${
       pageErrors.length > 0 ? ` | page error: ${pageErrors[0]}` : ''
     }`,
@@ -89,7 +97,8 @@ async function renderStory(browser: Browser, baseURL: string, id: string): Promi
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<Outcome>(resolve => {
     timer = setTimeout(
-      () => resolve({ id, ok: false, detail: `no outcome in ${STORY_TIMEOUT_MS} ms` }),
+      () =>
+        resolve({ id, ok: false, stalled: true, detail: `no outcome in ${STORY_TIMEOUT_MS} ms` }),
       STORY_TIMEOUT_MS + 5_000
     );
   });
@@ -128,7 +137,17 @@ test('every story file renders its first story (#5413)', async ({ browser, baseU
   await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-        outcomes.push(await renderStory(browser, baseURL, id));
+        let outcome = await renderStory(browser, baseURL, id);
+        // A stall is not a diagnosis: once in eight local sweeps a story that renders in
+        // 0.3 s gave no outcome in 30 s, and never again alone; once a navigation failed
+        // with net::ERR_NO_BUFFER_SPACE (Windows out of local sockets after many sweeps).
+        // One more attempt in a new context tells a stall from a broken story; an error
+        // display is not retried. The retry is printed, so a recurring stall stays visible.
+        if (outcome.stalled) {
+          console.log(`[storybook-sweep] RETRY ${id}: ${outcome.detail}`);
+          outcome = await renderStory(browser, baseURL, id);
+        }
+        outcomes.push(outcome);
       }
     })
   );

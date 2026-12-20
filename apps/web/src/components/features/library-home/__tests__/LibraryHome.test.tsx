@@ -229,6 +229,19 @@ describe('LibraryHome — le schede', () => {
     );
   });
 
+  it('il «⋯» decorativo della MeepleCard, che starebbe sotto il pallino, è nascosto', async () => {
+    answerWith(rawLibrary());
+    renderHome();
+    await waitForGrid();
+
+    // Senza `href` la `MeepleCard` mette in alto a destra un «⋯» che compare al passaggio e non fa niente:
+    // è dove sta il pallino «regole pronte». Si nasconde dalla card, per `data-slot`. Se la `MeepleCard`
+    // smette di disegnarlo, il primo controllo fallisce e la regola si può togliere.
+    const wingspan = card('Wingspan');
+    expect(wingspan.querySelector('[data-slot="menu-placeholder"]')).not.toBeNull();
+    expect(wingspan.className).toContain('[&_[data-slot=menu-placeholder]]:hidden');
+  });
+
   it('«privato» si vede solo sul gioco privato', async () => {
     answerWith(rawLibrary());
     renderHome();

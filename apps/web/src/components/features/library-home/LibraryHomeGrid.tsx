@@ -73,7 +73,10 @@ export function LibraryHomeGrid({ games, filter, now }: LibraryHomeGridProps): J
             data-slot="library-grid-card"
             // Lo scope della tinta: le utility della tinta (`bg-tint`, `text-tint-fg`…) dei discendenti leggono da qui.
             data-tint={entry.tint}
-            className="relative block rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            // `MeepleCard` senza `href` disegna in alto a destra un «⋯» che compare al passaggio e non fa niente
+            // (`MenuPlaceholder`, decorativo e `aria-hidden`): qui lì sta il pallino «regole pronte», e il
+            // mockup non ha alcun menu sulla card. Si nasconde per `data-slot`, senza toccare la `MeepleCard`.
+            className="relative block rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_[data-slot=menu-placeholder]]:hidden"
           >
             <MeepleCard
               entity="game"

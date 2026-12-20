@@ -37,7 +37,6 @@ type Site =
   | { readonly dead: string; readonly unusedWhen: RegExp };
 
 const D4 = 'GameSessionDto.liveSessionId — la live correlata (D4)';
-const LIVE_STORE = 'useLiveSessionStore, valorizzato dalla pagina live';
 const DRAWER =
   'liveSessionId della GameSession che il cassetto carica da GET /api/v1/sessions/{id} (D4)';
 
@@ -67,7 +66,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/dashboard/SessionPanel.tsx': [
     { live: 'store di sessione, che legge api.liveSessions' },
   ],
-  'components/layout/AppNav/LiveSessionPill.tsx': [{ live: LIVE_STORE }],
   // #5315: il foglio «Chi gioca?», che crea e avvia la live in una richiesta sola.
   'components/features/play/WhoPlaysSheet.tsx': [{ live: 'api.liveSessions.createSession' }],
   // #5315: «Riprendi» della pagina del gioco.

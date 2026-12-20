@@ -9,7 +9,9 @@
  * - components/layout/Navbar/HamburgerMenu.tsx (old mobile menu)
  * - components/layout/BottomNav.tsx (removed)
  *
- * Consumers should use the `useNavigationItems` hook, NOT import directly.
+ * The primary navigation of the signed-in app is `PRIMARY_SECTIONS` (further down): the
+ * top bar and the phone tab bar both read it (#5464). `UNIFIED_NAV_ITEMS` is the older,
+ * flat list of destinations.
  */
 
 import {
@@ -43,7 +45,7 @@ export type { UnifiedNavItem, UnifiedNavSubItem, NavItemVisibility };
 
 /**
  * Legacy NavItem type for backward compatibility with ActionBar.
- * New code should use UnifiedNavItem via useNavigationItems hook.
+ * New code should use `PRIMARY_SECTIONS` or `UnifiedNavItem`.
  */
 export interface NavItem {
   id: string;
@@ -82,18 +84,6 @@ export const UNIFIED_NAV_ITEMS: UnifiedNavItem[] = [
     testId: 'nav-welcome',
     activePattern: /^\/$/,
     visibility: { anonOnly: true },
-  },
-  {
-    id: 'dashboard',
-    href: '/dashboard',
-    icon: LayoutDashboard,
-    iconName: 'layout-dashboard',
-    label: 'Dashboard',
-    ariaLabel: 'Navigate to dashboard',
-    priority: 1,
-    testId: 'nav-dashboard',
-    activePattern: /^\/dashboard$/,
-    visibility: { authOnly: true },
   },
   {
     id: 'library',
@@ -226,8 +216,7 @@ export const UNIFIED_NAV_ITEMS: UnifiedNavItem[] = [
     id: 'hub',
     // Issue #2190: /hub/games was retired by Stage 3 #1026 + superseded by
     // /games multi-tab hub (Asse D P2 #1899, default tab=discover). Voice
-    // renamed "Hub" → "Games" 2026-06-13 for semantic clarity; nav id stays
-    // "hub" to preserve TOP_BAR_NAV_IDS / BOTTOM_TAB_NAV_IDS wiring.
+    // renamed "Hub" → "Games" 2026-06-13 for semantic clarity.
     href: '/games',
     icon: Globe,
     iconName: 'globe',
@@ -379,12 +368,12 @@ export const NAV_ITEMS: NavItem[] = UNIFIED_NAV_ITEMS.filter(
   item => item.visibility?.authOnly || !item.visibility
 ) // ActionBar only for auth users
   .filter(item => !item.visibility?.anonOnly)
-  .filter(item => ['dashboard', 'library', 'catalog'].includes(item.id)) // ActionBar subset (3 items + central FAB)
+  .filter(item => ['library', 'catalog'].includes(item.id)) // ActionBar subset (central FAB aside)
   .map(item => ({
-    id: item.id === 'dashboard' ? 'home' : item.id,
+    id: item.id,
     href: item.href,
     icon: item.iconName,
-    label: item.id === 'dashboard' ? 'Home' : item.label,
+    label: item.label,
     ariaLabel: item.ariaLabel,
     priority: item.priority,
     testId: item.testId,
@@ -410,49 +399,13 @@ export const TOTAL_SLOTS = {
 } as const;
 
 // ---------------------------------------------------------------------------
-// sp4 navbar surface placement — single source of truth for which items
-// appear on which navbar surface, and in which order.
-//
-// Grafica: admin-mockups/design_files/sp4-dashboard.jsx (DesktopAuthNav /
-// MobileBottomBar). Le superfici sono asimmetriche per design:
-//   - desktop top-bar  → TOP_BAR_NAV_IDS
-//   - mobile bottom-bar → BOTTOM_TAB_NAV_IDS
-// Tutto ciò che non è in queste liste (né nel pill utente) confluisce
-// nell'overflow: dropdown "Altro" su desktop, drawer ☰ su mobile.
-// ---------------------------------------------------------------------------
-
-/** Ordered ids shown in the desktop top-bar primary link row. */
-export const TOP_BAR_NAV_IDS = ['dashboard', 'library', 'hub', 'sessions', 'toolkit'] as const;
-
-/** Ordered ids shown as the fixed mobile bottom-bar tabs. */
-export const BOTTOM_TAB_NAV_IDS = ['dashboard', 'library', 'hub', 'chat', 'profile'] as const;
-
-/** Ids surfaced via the user-menu pill / bell — never in the top row or drawer body. */
-export const USER_PILL_NAV_IDS = ['profile', 'notifications'] as const;
-
-/** Per-surface label overrides (e.g. Dashboard → "Home" in the bottom bar). */
-export const BOTTOM_TAB_LABEL_OVERRIDES: Record<string, string> = { dashboard: 'Home' };
-
-/**
- * Return the items whose id is in `ids`, ordered to match `ids`.
- * Items not present in `items` (e.g. filtered out by role) are skipped.
- */
-export function pickNavItemsByIds(
-  items: UnifiedNavItem[],
-  ids: readonly string[]
-): UnifiedNavItem[] {
-  return ids
-    .map(id => items.find(item => item.id === id))
-    .filter((item): item is UnifiedNavItem => item !== undefined);
-}
-
-// ---------------------------------------------------------------------------
 // Tre sezioni primarie (#5464, tappa 4): Giochi, Serate, Tu.
 //
-// Sostituiscono la barra a cinque voci, le tab in basso e l'overflow «Altro».
+// Sono la navigazione primaria: la barra in alto (`AppTopBar`) e le schede in
+// basso (`MobileBottomBar`) le mostrano entrambe. Ciò che non è una sezione sta
+// sotto «Tu» (telefono) o sotto «Altro» e nel menu dell'avatar (desktop).
 // Le etichette sono chiavi i18n, non testo: chi le mostra le risolve con
-// `useTranslation`. Le esportazioni vecchie qui sopra restano finché i
-// consumatori non sono migrati.
+// `useTranslation`.
 // ---------------------------------------------------------------------------
 
 export type PrimarySectionId = 'games' | 'nights' | 'me';

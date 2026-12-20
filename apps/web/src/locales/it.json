@@ -537,6 +537,7 @@
     "chat": "Chat",
     "games": "Giochi",
     "home": "Home",
+    "loggingOut": "Disconnessione…",
     "login": "Accedi",
     "logout": "Esci",
     "logoutFrom": "Esci da MeepleAI",

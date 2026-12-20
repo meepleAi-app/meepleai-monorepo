@@ -546,6 +546,7 @@
     "chat": "Chat",
     "games": "Games",
     "home": "Home",
+    "loggingOut": "Signing out…",
     "login": "Login",
     "logout": "Logout",
     "logoutFrom": "Logout from MeepleAI",

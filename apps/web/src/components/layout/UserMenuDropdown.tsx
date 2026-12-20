@@ -1,24 +1,22 @@
 'use client';
 
-import { useTransition } from 'react';
-
-import { Bell, Settings, Shield, LogOut, UserIcon, User, FileEdit } from 'lucide-react';
+import { LogOut, UserIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 
-import { logoutAction } from '@/actions/auth';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/navigation/dropdown-menu';
 import { ThemeToggle } from '@/components/ui/navigation/ThemeToggle';
 import { Button } from '@/components/ui/primitives/button';
+import { ME_DAILY_LINKS } from '@/config/navigation';
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
+import { useLogout } from '@/hooks/useLogout';
 import { useNavigationItems } from '@/hooks/useNavigationItems';
+import { useTranslation } from '@/hooks/useTranslation';
 import { useNotificationStore, selectUnreadCount } from '@/stores/notification/store';
 
 interface UserMenuDropdownProps {
@@ -26,25 +24,19 @@ interface UserMenuDropdownProps {
   variant?: 'icon' | 'pill';
 }
 
+/**
+ * The avatar menu (#5464, stage 4), in this order:
+ * a header with name and email (→ /profile), `ME_DAILY_LINKS` (the unread count on the
+ * notifications as before), the theme, «Esci».
+ *
+ * Editor and Admin are not here: the desktop top bar lists them under «Altro».
+ */
 export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {}) {
-  const router = useRouter();
+  const { t } = useTranslation();
   const { isAuthLoading, isAuthenticated } = useNavigationItems();
   const { data: user } = useCurrentUser();
-  const [isLoggingOut, startTransition] = useTransition();
+  const { logout, isPending: isLoggingOut } = useLogout();
   const unreadCount = useNotificationStore(selectUnreadCount);
-
-  const isAdmin =
-    user?.role?.toLowerCase() === 'admin' || user?.role?.toLowerCase() === 'superadmin';
-  const isEditor = user?.role?.toLowerCase() === 'editor' || isAdmin;
-
-  const handleLogout = () => {
-    startTransition(async () => {
-      const result = await logoutAction();
-      if (result.success) {
-        router.push('/login');
-      }
-    });
-  };
 
   const userInitial =
     user?.displayName?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'U';
@@ -61,7 +53,7 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
     return (
       <Link href="/login">
         <Button variant="default" size="sm">
-          Accedi
+          {t('navigation.login')}
         </Button>
       </Link>
     );
@@ -100,87 +92,58 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>
-          <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{user.displayName || 'Utente'}</p>
-            <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
-          </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem asChild data-testid="notifications-menu-item">
-          <Link
-            href="/notifications"
-            className="flex items-center justify-between w-full cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Bell className="h-4 w-4" />
-              <span>Notifiche</span>
-            </span>
-            {unreadCount > 0 && (
-              <span className="text-xs bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
-                {unreadCount > 9 ? '9+' : unreadCount}
-              </span>
-            )}
-          </Link>
-        </DropdownMenuItem>
-
         <DropdownMenuItem asChild data-testid="profile-menu-item">
-          <Link href="/profile" className="flex items-center gap-2 cursor-pointer">
-            <User className="h-4 w-4" />
-            <span>Profilo</span>
+          <Link href="/profile" className="flex cursor-pointer flex-col items-start gap-1">
+            <span className="text-sm font-medium leading-none">{user.displayName || 'Utente'}</span>
+            <span className="text-xs leading-none text-muted-foreground">{user.email}</span>
           </Link>
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />
 
-        {isEditor && (
-          <>
-            <DropdownMenuItem asChild data-testid="editor-panel-menu-item">
-              <Link href="/editor" className="flex items-center gap-2 cursor-pointer">
-                <FileEdit className="h-4 w-4" />
-                <span>Editor Panel</span>
+        {ME_DAILY_LINKS.map(link => {
+          const Icon = link.icon;
+          const showUnread = link.id === 'notifications' && unreadCount > 0;
+          return (
+            <DropdownMenuItem key={link.id} asChild data-testid={`${link.id}-menu-item`}>
+              <Link
+                href={link.href}
+                className="flex w-full cursor-pointer items-center justify-between"
+              >
+                <span className="flex items-center gap-2">
+                  <Icon className="h-4 w-4" />
+                  <span>{t(link.labelKey)}</span>
+                </span>
+                {showUnread && (
+                  <span className="text-xs bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded-full min-w-[1.25rem] text-center">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
-
-        {isAdmin && (
-          <>
-            <DropdownMenuItem asChild data-testid="admin-panel-menu-item">
-              <Link href="/admin/overview" className="flex items-center gap-2 cursor-pointer">
-                <Shield className="h-4 w-4" />
-                <span>Admin Panel</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-          </>
-        )}
-
-        <DropdownMenuItem asChild data-testid="settings-menu-item">
-          <Link href="/settings" className="flex items-center gap-2 cursor-pointer">
-            <Settings className="h-4 w-4" />
-            <span>Impostazioni</span>
-          </Link>
-        </DropdownMenuItem>
+          );
+        })}
 
         <DropdownMenuSeparator />
 
-        <div className="px-2 py-1.5">
-          <ThemeToggle showLabel size="sm" className="w-full justify-start" />
+        <div
+          data-testid="theme-menu-item"
+          className="flex items-center justify-between px-2 py-1.5"
+        >
+          <span className="text-sm">{t('navigation.me.theme')}</span>
+          <ThemeToggle size="md" />
         </div>
 
         <DropdownMenuSeparator />
 
         <DropdownMenuItem
-          onClick={handleLogout}
+          onClick={logout}
           disabled={isLoggingOut}
           className="flex items-center gap-2 cursor-pointer text-destructive-text focus:text-destructive-text"
           data-testid="logout-menu-item"
         >
           <LogOut className="h-4 w-4" />
-          <span>{isLoggingOut ? 'Disconnessione...' : 'Esci'}</span>
+          <span>{isLoggingOut ? t('navigation.loggingOut') : t('navigation.logout')}</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

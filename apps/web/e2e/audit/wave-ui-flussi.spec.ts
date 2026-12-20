@@ -50,17 +50,18 @@ test.describe('Flussi — utente', () => {
 
   test('la navigazione principale raggiunge ogni sezione', async ({ page }) => {
     const fallite = osservaRete(page);
-    await page.goto('/dashboard');
+    await page.goto('/library');
 
-    // Le cinque voci di `TOP_BAR_NAV_IDS`: AppTopBar è la sorgente unica della navigazione
-    // desktop (#1977 + #2158), quindi è qui che si misura se le sezioni sono raggiungibili.
-    const voci = ['Dashboard', 'Libreria', 'Games', 'Sessioni', 'Toolkit'];
+    // Le tre sezioni di `PRIMARY_SECTIONS` (#5464): AppTopBar è la sorgente unica della
+    // navigazione desktop (#1977 + #2158), quindi è qui che si misura se le sezioni sono
+    // raggiungibili. Le altre destinazioni stanno sotto «Altro» e nel menu dell'avatar.
+    const voci = ['Giochi', 'Serate', 'Tu'];
     const esiti: string[] = [];
 
     for (const voce of voci) {
-      // Si riparte dalla dashboard a ogni voce: cliccare in sequenza misurerebbe anche l'ordine,
+      // Si riparte da /library a ogni voce: cliccare in sequenza misurerebbe anche l'ordine,
       // che non è ciò che interessa qui.
-      await page.goto('/dashboard');
+      await page.goto('/library');
       const link = page.getByRole('link', { name: voce, exact: true }).first();
       await prerequisito(link, `voce di navigazione "${voce}"`);
 
@@ -72,7 +73,8 @@ test.describe('Flussi — utente', () => {
       // ritorna subito — si legge la URL **prima** che il router abbia navigato. La prima stesura
       // di questo test faceva così e riportava che tutte e cinque le voci restavano su
       // /dashboard: un difetto inventato, con la navigazione perfettamente sana (verificato a
-      // mano: Libreria→/library, Games→/games, Sessioni→/sessions, Toolkit→/toolkit).
+      // mano, allora sulle cinque voci di prima: Libreria→/library, Games→/games,
+      // Sessioni→/sessions, Toolkit→/toolkit).
       // Si attende la URL, che è l'effetto osservabile del gesto.
       const arrivato = await page
         .waitForURL(u => new URL(u).pathname === href, { timeout: 10_000 })
@@ -93,8 +95,8 @@ test.describe('Flussi — utente', () => {
 
     const senzaTitolo = esiti.filter(e => /ATTESA-SCADUTA|nessun h1/.test(e)).length;
     registra({
-      caso: 'navigazione principale: cinque sezioni',
-      rotta: '/dashboard',
+      caso: 'navigazione principale: tre sezioni',
+      rotta: '/library',
       ruolo: 'user',
       esito: senzaTitolo === 0 && fallite.length === 0 ? 'atteso' : 'difforme',
       osservato: `${esiti.join(' · ')} · richieste fallite: ${fallite.length}${

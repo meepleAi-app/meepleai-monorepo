@@ -7,23 +7,20 @@ import { describe, it, expect } from 'vitest';
 
 import { LOCALES, flattenMessages, getMessages } from '@/locales';
 
+import * as navigationModule from '../navigation';
+
 import {
   ME_DAILY_LINKS,
   ME_MORE_LINKS,
   PRIMARY_SECTIONS,
   UNIFIED_NAV_ITEMS,
   NAV_ITEMS,
-  TOP_BAR_NAV_IDS,
-  BOTTOM_TAB_NAV_IDS,
-  USER_PILL_NAV_IDS,
-  BOTTOM_TAB_LABEL_OVERRIDES,
   filterNavItemsByRole,
   isUnifiedNavItemActive,
   isNavItemActive,
   getNavItemsForBreakpoint,
   getOverflowNavItems,
   getContextActionSlots,
-  pickNavItemsByIds,
   activeSection,
   linksForRole,
 } from '../navigation';
@@ -50,6 +47,8 @@ describe('UNIFIED_NAV_ITEMS', () => {
     // user-facing agent concept. Asserted as an absence so the entry cannot
     // come back without this test going red.
     expect(ids).not.toContain('agents');
+    // #5464: the Dashboard entry left with the five-link bar; "Tu" and the sections replace it.
+    expect(ids).not.toContain('dashboard');
   });
 
   it('library item has no children (Hub is the single landing)', () => {
@@ -75,6 +74,17 @@ describe('UNIFIED_NAV_ITEMS', () => {
   it('sessions has group strumenti', () => {
     const sessions = UNIFIED_NAV_ITEMS.find(item => item.id === 'sessions');
     expect(sessions?.group).toBe('strumenti');
+  });
+});
+
+describe('le esportazioni della barra a cinque voci (#5464)', () => {
+  it('non ci sono più liste di id per superficie: la navigazione è PRIMARY_SECTIONS', () => {
+    // The old placement lists (top bar, bottom tabs, user pill), their label overrides and the
+    // picker that read them. Matched by shape, so a renamed copy would not slip through.
+    const leftovers = Object.keys(navigationModule).filter(name =>
+      /NAV_IDS$|LABEL_OVERRIDES$|^pick/.test(name)
+    );
+    expect(leftovers).toEqual([]);
   });
 });
 
@@ -318,22 +328,6 @@ describe('sp4 navbar placement', () => {
     expect(isUnifiedNavItemActive(toolkit, '/toolkit')).toBe(true);
     expect(isUnifiedNavItemActive(toolkit, '/toolkit/history')).toBe(true);
     expect(isUnifiedNavItemActive(toolkit, '/toolkits')).toBe(false);
-  });
-
-  it('placement id lists reference existing nav items', () => {
-    const ids = new Set(UNIFIED_NAV_ITEMS.map(item => item.id));
-    [...TOP_BAR_NAV_IDS, ...BOTTOM_TAB_NAV_IDS, ...USER_PILL_NAV_IDS].forEach(id => {
-      expect(ids.has(id)).toBe(true);
-    });
-  });
-
-  it('pickNavItemsByIds returns items ordered by ids, skipping missing', () => {
-    const picked = pickNavItemsByIds(UNIFIED_NAV_ITEMS, ['library', 'dashboard', 'does-not-exist']);
-    expect(picked.map(item => item.id)).toEqual(['library', 'dashboard']);
-  });
-
-  it('maps the dashboard bottom tab label to Home', () => {
-    expect(BOTTOM_TAB_LABEL_OVERRIDES.dashboard).toBe('Home');
   });
 });
 

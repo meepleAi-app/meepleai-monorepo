@@ -8,7 +8,9 @@ import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { useSessionStore } from '../session-store';
+import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
+import { getQueryClient } from '@/lib/queryClient';
 
 // Mock the api module
 const mockGetSession = vi.fn();
@@ -137,6 +139,45 @@ describe('session-store', () => {
       });
 
       expect(result.current.activeSession?.status).toBe('InProgress');
+    });
+
+    // #5464: the dashboard's session panel pauses, resumes and completes through this store, which has no hook to ask
+    // the QueryClient with. The bar of the game in progress, on every page, reads the server: it follows the answer.
+    describe.each([
+      ['pause', 'pauseSession', mockPauseSession, 'InProgress'],
+      ['resume', 'resumeSession', mockResumeSession, 'Paused'],
+      ['complete', 'completeSession', mockCompleteSession, 'InProgress'],
+    ] as const)('%s and the bar of the game in progress', (_name, action, mock, from) => {
+      it('invalidates the bar once the server has answered', async () => {
+        mock.mockResolvedValueOnce(undefined);
+        const invalidate = vi.spyOn(getQueryClient(), 'invalidateQueries');
+        act(() => {
+          useSessionStore.setState({ activeSession: makeMockSession({ status: from }) });
+        });
+
+        await act(async () => {
+          await useSessionStore.getState()[action]();
+        });
+
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+      });
+
+      it('leaves it alone when the server refuses', async () => {
+        mock.mockRejectedValueOnce(new Error('409'));
+        const invalidate = vi.spyOn(getQueryClient(), 'invalidateQueries');
+        act(() => {
+          useSessionStore.setState({ activeSession: makeMockSession({ status: from }) });
+        });
+
+        await act(async () => {
+          await useSessionStore
+            .getState()
+            [action]()
+            .catch(() => undefined);
+        });
+
+        expect(invalidate).not.toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+      });
     });
   });
 

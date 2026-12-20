@@ -50,7 +50,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/dashboard/session-hero.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
-  'components/session/BackToSessionFAB.tsx': [{ live: D4 }],
   'lib/library/hybrid-hub.mappers.ts': [{ live: D4 }],
   'lib/game-nights/liveGameHref.ts': [
     {
@@ -72,6 +71,12 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/features/game-page/GamePageSections/ActiveGameSection.tsx': [
     {
       live: 'GamePlaySummaryDto.active.id, letto da live_game_sessions (GET /api/v1/live-sessions/game-summary)',
+    },
+  ],
+  // #5464: la barra della partita in corso, in cima a ogni pagina della shell.
+  'components/layout/LiveSessionBar/LiveSessionBar.tsx': [
+    {
+      live: 'InProgressLiveSessionDto.id, la partita in corso creata dal chiamante (GET /api/v1/live-sessions/in-progress, #5464)',
     },
   ],
   'components/session/ScoreboardPage.tsx': [

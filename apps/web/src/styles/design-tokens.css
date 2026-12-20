@@ -94,7 +94,7 @@
      * with a ResizeObserver and writes the result as an inline custom property
      * on <html>. Consumers: `body { padding-bottom }` (globals.css) and the
      * bottom-fixed chrome that has to stack above the banner instead of under
-     * it (`BackToSessionFAB`).
+     * it (`MobileBottomBar`).
      * Why measured and not a constant: the same banner is 169px tall at 1366px
      * of viewport width and 281px at 390px (the action row wraps), so a desktop
      * constant would leave mobile covered and a mobile one would waste 112px of

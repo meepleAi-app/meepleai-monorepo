@@ -18,6 +18,10 @@ import {
   type CreatePauseSnapshotResponse,
 } from '../schemas/improvvisata.schemas';
 import {
+  InProgressLiveSessionSchema,
+  type InProgressLiveSession,
+} from '../schemas/in-progress-live-session.schemas';
+import {
   LiveSessionDtoSchema,
   PublicLiveSessionDtoSchema,
   LiveSessionSummaryDtoSchema,
@@ -90,6 +94,12 @@ export interface LiveSessionsClient {
 
   /** Get all active sessions for the current user */
   getActive(): Promise<LiveSessionSummaryDto[]>;
+
+  /**
+   * #5464: the game the caller started and has not finished (`InProgress` or `Paused`, the most recent of the ones they
+   * created), for the bar on top of every page. `null` when there is none (204) and when the caller has no access (401).
+   */
+  getInProgress(): Promise<InProgressLiveSession | null>;
 
   /** Get a session by ID */
   getSession(sessionId: string): Promise<LiveSessionDto>;
@@ -278,6 +288,11 @@ export function createLiveSessionsClient({
     async getActive() {
       const response = await httpClient.get<LiveSessionSummaryDto[]>(`${BASE}/active`);
       return z.array(LiveSessionSummaryDtoSchema).parse(response ?? []);
+    },
+
+    async getInProgress() {
+      // 204: no game in progress. `get` answers null for it, as it does for a 401.
+      return httpClient.get(`${BASE}/in-progress`, InProgressLiveSessionSchema);
     },
 
     async getSession(sessionId) {

@@ -26,6 +26,11 @@ vi.mock('@/components/layout/AppNav/MobileBottomBar', () => ({
   MobileBottomBar: () => <div data-testid="mobile-bottom-bar" />,
 }));
 
+// #5464: the bar of the game in progress decides by itself where it shows (its own tests); the shell only places it.
+vi.mock('@/components/layout/LiveSessionBar', () => ({
+  LiveSessionBar: () => <div data-testid="live-session-bar" />,
+}));
+
 // #5464: the phone's hamburger drawer (`SideDrawer`) is gone: the bottom bar holds the three sections
 // and the «Tu» page holds the rest. The shell mounts no drawer, so there is nothing to stub.
 
@@ -65,6 +70,24 @@ describe('DesktopShell', () => {
     expect(screen.getByTestId('app-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('mobile-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('content')).toBeInTheDocument();
+  });
+
+  it('mounts the bar of the game in progress right after the top bars, in the flow and before the page (#5464)', () => {
+    render(
+      <DesktopShell>
+        <div data-testid="content">hello</div>
+      </DesktopShell>
+    );
+    const bar = screen.getByTestId('live-session-bar');
+    const mobileTopBar = screen.getByTestId('mobile-top-bar');
+    const main = screen.getByRole('main');
+
+    // Right under the phone's top bar, above the mini-nav and the banners, and outside `main`: not over the content.
+    expect(mobileTopBar.nextElementSibling).toBe(bar);
+    expect(main).not.toContainElement(bar);
+    expect(bar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The bar is a flex item of the shell column: no fixed or sticky wrapper around it.
+    expect(bar.parentElement).toBe(mobileTopBar.parentElement);
   });
 
   it('mounts no drawer and hands the mobile top bar no hamburger (#5464)', () => {

@@ -16,6 +16,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 
+import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
 import { api } from '@/lib/api';
 import { RateLimitError } from '@/lib/api/core/errors';
 import type {
@@ -25,6 +26,16 @@ import type {
   LiveSessionStatus,
   RecordScoreRequest,
 } from '@/lib/api/schemas/live-sessions.schemas';
+import { getQueryClient } from '@/lib/queryClient';
+
+/**
+ * #5464: the bar of the game in progress, on every page, reads `GET /live-sessions/in-progress`. A store is not a
+ * component and has no hook to ask the QueryClient with, so it asks the browser's one (the one `QueryProvider` gives
+ * the app): a pause, a resume and a completion that went through must tell the bar.
+ */
+function invalidateInProgressBar(): void {
+  void getQueryClient().invalidateQueries({ queryKey: inProgressLiveSessionKey });
+}
 
 /**
  * Active tool identifier. Base tools have fixed IDs; custom toolkit tools use their name.
@@ -148,6 +159,7 @@ export const useSessionStore = create<SessionStore>()(
         set({ isLoading: true, error: null }, false, 'pauseSession/start');
         try {
           await api.liveSessions.pauseSession(activeSession.id);
+          invalidateInProgressBar();
           set(
             state => ({
               activeSession: state.activeSession
@@ -173,6 +185,7 @@ export const useSessionStore = create<SessionStore>()(
         set({ isLoading: true, error: null }, false, 'resumeSession/start');
         try {
           await api.liveSessions.resumeSession(activeSession.id);
+          invalidateInProgressBar();
           set(
             state => ({
               activeSession: state.activeSession
@@ -198,6 +211,7 @@ export const useSessionStore = create<SessionStore>()(
         set({ isLoading: true, error: null }, false, 'completeSession/start');
         try {
           await api.liveSessions.completeSession(activeSession.id);
+          invalidateInProgressBar();
           set(
             state => ({
               activeSession: state.activeSession

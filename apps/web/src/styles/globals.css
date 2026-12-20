@@ -235,7 +235,7 @@
      * band is still covered — and that, with no scrolling, is the condition the
      * defect was measured under. It also does nothing for `position: fixed` or
      * `sticky` siblings, which are outside the flow; those have to consume
-     * `--cookie-banner-height` themselves, as `BackToSessionFAB` does.
+     * `--cookie-banner-height` themselves, as `MobileBottomBar` does.
      * What it DOES do: all five routes above sit under `(authenticated)` →
      * `DesktopShell`, whose `min-h-dvh flex flex-col` is a MINIMUM height, so
      * the `flex-1 overflow-y-auto` on `<main>` does not become a nested

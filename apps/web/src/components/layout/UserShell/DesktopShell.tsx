@@ -8,6 +8,7 @@ import { AppTopBar } from '@/components/layout/AppNav/AppTopBar';
 import { fillsViewport, isImmersiveRoute } from '@/components/layout/AppNav/immersive-routes';
 import { MobileBottomBar } from '@/components/layout/AppNav/MobileBottomBar';
 import { MobileTopBar } from '@/components/layout/AppNav/MobileTopBar';
+import { LiveSessionBar } from '@/components/layout/LiveSessionBar';
 import { cn } from '@/lib/utils';
 
 import { EmailVerificationBanner } from './EmailVerificationBanner';
@@ -26,6 +27,8 @@ interface DesktopShellProps {
  * #5464: the phone has no ☰ menu and the shell mounts no drawer. The bottom bar holds
  * the three sections and the «Tu» page holds the rest of the destinations. The only
  * hamburger left is the admin shell's (`MobileTopBar adminMode` → `AdminSideDrawer`).
+ *
+ * #5464: {@link LiveSessionBar}, the game in progress, sits right under the top bars on every page of the shell.
  *
  * #1977 (audit follow-up of umbrella #1974, finding F18): the topbar is the single
  * source-of-truth for primary navigation on desktop; a persistent left sidebar
@@ -54,6 +57,15 @@ export function DesktopShell({ children }: DesktopShellProps) {
     <div className={cn('flex flex-col bg-[var(--bg)]', fills ? 'h-dvh' : 'min-h-dvh')}>
       <AppTopBar />
       <MobileTopBar />
+
+      {/*
+        #5464: the game in progress, read from the server: «Wingspan · In corso da 45 min · 3 giocatori · Riprendi».
+        In the flow, under the top bar and above the banners, not over the content. It renders nothing on the immersive
+        routes (the live page has its own bar) and on the page of the game it is about (which has its own «Partita in
+        corso»). It replaces the top-bar pill, the «Live» slot of the bottom bar, the «back to the game» button and
+        the contextual hand.
+      */}
+      <LiveSessionBar />
 
       {/*
         F23a #1974 (audit 2026-06-07): mount MiniNavSlot so pages that call

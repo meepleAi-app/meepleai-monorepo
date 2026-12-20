@@ -63,8 +63,8 @@ export function useCookieConsent() {
 /**
  * CSS custom property through which the banner tells the rest of the layout how
  * much vertical space it is occupying. Read by `body { padding-bottom }`
- * (globals.css) and by `BackToSessionFAB`; its 0px default lives in
- * design-tokens.css.
+ * (globals.css) and by the bottom-fixed chrome (`MobileBottomBar`); its 0px
+ * default lives in design-tokens.css.
  */
 const BANNER_HEIGHT_VAR = '--cookie-banner-height';
 

@@ -58,8 +58,9 @@ export interface FakeGameChatOptions {
   /** `forbidden`: il download del manuale (`GET /pdfs/{id}/download`) risponde 403. */
   readonly manualPage?: 'ok' | 'forbidden';
   /**
-   * #5406: `paused`, una partita in pausa di questo gioco (`GET /sessions/current` risponde 200), che monta la barra della
-   * mano contestuale in fondo al telefono. In pausa lo store non apre il diario SSE. Il default è `none`, 204.
+   * #5406, #5464: `paused`, una partita in pausa di questo gioco (`GET /live-sessions/in-progress` risponde 200), che
+   * monta la barra della partita in corso sotto le barre in alto. La barra non c'è sulla pagina del gioco della partita,
+   * ma c'è sulla chat (`/library/{id}/agent`). Il default è `none`, 204.
    */
   readonly currentSession?: 'none' | 'paused';
   /** #5406: `false` mostra il banner della verifica dell'email sopra la pagina. Il default è `true`. */
@@ -314,15 +315,23 @@ export class FakeGameChatBackend {
         remainingMinutes: 60,
       });
     }
-    if (at('GET', '/api/v1/sessions/current') && this.currentSession === 'paused') {
+    // #5464: la barra della partita in corso, in cima a ogni pagina della shell. Una partita in pausa di questo gioco, o
+    // nessuna (204).
+    if (at('GET', '/api/v1/live-sessions/in-progress')) {
+      if (this.currentSession !== 'paused') return NO_CONTENT;
       return json(200, {
-        sessionId: 'd15a0000-0000-4111-8111-0000000000f1',
-        gameId: this.game.id,
+        id: 'd15a0000-0000-4111-8111-0000000000f1',
         status: 'Paused',
-        sessionCode: 'PV42',
-        sessionDate: '2026-12-19T20:00:00Z',
-        updatedAt: null,
-        gameNightEventId: null,
+        startedAt: '2026-12-19T20:00:00Z',
+        pausedAt: '2026-12-19T20:30:00Z',
+        playerCount: 3,
+        game: {
+          id: this.game.id,
+          isPrivate: this.privateGame,
+          title: this.game.title,
+          tint: 'Terracotta',
+          coverUrl: null,
+        },
       });
     }
     if (at('GET', '/api/v1/status-banner') || at('GET', '/api/v1/sessions/current')) {

@@ -272,6 +272,11 @@ class FakeBackend {
     if (at('GET', '/api/v1/status-banner') || at('GET', '/api/v1/sessions/current')) {
       return route.fulfill({ status: 204 });
     }
+    // #5464: the bar of the game in progress, on top of every page of the shell. The pages under test are the game page and
+    // the live page (immersive), where it renders nothing whatever the answer: «nothing in progress», 204.
+    if (at('GET', '/api/v1/live-sessions/in-progress')) {
+      return route.fulfill({ status: 204 });
+    }
     if (at('GET', '/api/v1/sessions/active')) {
       return json(200, {
         sessions: [],

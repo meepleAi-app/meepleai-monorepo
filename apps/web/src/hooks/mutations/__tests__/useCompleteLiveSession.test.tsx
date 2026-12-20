@@ -12,7 +12,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { useCompleteLiveSession } from '../useCompleteLiveSession';
+import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
 import { liveSessionKeys } from '@/hooks/queries/useLiveSession';
+import { makeQueryClient } from '@/lib/queryClient';
 import { gameNightLiveKeys } from '@/lib/game-nights/hooks/useGameNightLive';
 import { nightLiveDiaryKeys } from '@/lib/game-nights/hooks/useNightLiveDiary';
 
@@ -86,6 +88,37 @@ describe('useCompleteLiveSession (#2503)', () => {
         queryKey: liveSessionKeys.detail(SESSION_ID),
       })
     );
+  });
+
+  // #5464: the bar of the game in progress, on every page of the shell, reads `GET /live-sessions/in-progress`. With the
+  // app's defaults (`makeQueryClient`: 5 minutes of freshness, no refetch on mount) a completed game would stay on the
+  // bar until the next poll, so the success must invalidate that key.
+  it('invalidates the bar of the game in progress on success, and only on success', async () => {
+    completeSessionMock.mockResolvedValueOnce(undefined);
+    const qc = makeQueryClient();
+    const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
+    const { result } = renderHook(() => useCompleteLiveSession(SESSION_ID), {
+      wrapper: makeWrapper(qc),
+    });
+
+    await act(async () => {
+      await result.current.mutateAsync();
+    });
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+
+    // A refused «Termina partita» changed nothing on the bar.
+    invalidateSpy.mockClear();
+    completeSessionMock.mockRejectedValueOnce(new Error('409'));
+    await act(async () => {
+      try {
+        await result.current.mutateAsync();
+      } catch {
+        // expected
+      }
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
   });
 
   // #4752 (the night → live game bridge): a game played from a night closes that night's sitting too, so the

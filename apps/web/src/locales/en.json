@@ -558,6 +558,7 @@
       "gamebook": "Gamebook",
       "more": "More",
       "notifications": "Notifications",
+      "notificationsUnread": "Notifications, {count} new",
       "playRecords": "Play history",
       "players": "Players",
       "sessions": "Sessions",

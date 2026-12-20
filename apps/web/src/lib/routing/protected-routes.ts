@@ -34,6 +34,7 @@ export const PROTECTED_ROUTES = [
   '/hub',
   '/knowledge-base',
   '/library',
+  '/me',
   '/notifications',
   '/onboarding',
   '/pipeline-builder',

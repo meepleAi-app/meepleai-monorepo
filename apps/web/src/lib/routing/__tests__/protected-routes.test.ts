@@ -41,6 +41,7 @@ describe('isProtectedPath (Issue #2846)', () => {
       '/admin',
       '/editor',
       '/dashboard',
+      '/me', // «Tu» (#5464)
     ])('%s IS protected', pathname => {
       expect(isProtectedPath(pathname)).toBe(true);
     });

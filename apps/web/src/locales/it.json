@@ -549,6 +549,7 @@
       "gamebook": "Librogame",
       "more": "Altro",
       "notifications": "Notifiche",
+      "notificationsUnread": "{count, plural, one {Notifiche, # nuova} other {Notifiche, # nuove}}",
       "playRecords": "Storico partite",
       "players": "Giocatori",
       "sessions": "Partite",

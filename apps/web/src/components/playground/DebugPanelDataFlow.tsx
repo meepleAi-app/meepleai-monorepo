@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
 import type { DataFlowStep, TomacLayer } from '@/lib/agent/playground-sse-parser';
 import { cn } from '@/lib/utils';
 
+import { PreRedactionNote } from './PreRedactionNote';
+
 interface DebugPanelDataFlowProps {
   dataFlowSteps: DataFlowStep[];
   tomacLayers: TomacLayer[];
@@ -31,6 +33,7 @@ export function DebugPanelDataFlow({ dataFlowSteps, tomacLayers }: DebugPanelDat
             </CardTitle>
           </CardHeader>
           <CardContent>
+            <PreRedactionNote />
             <div className="space-y-1">
               {dataFlowSteps.map((step, index) => {
                 const isExpanded = expandedFlowStep === index;

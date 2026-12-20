@@ -49,6 +49,20 @@ describe('AnswerBubble', () => {
     expect(answer()).toHaveAttribute('data-grounded', 'true');
   });
 
+  it('il testo non mostra i segni di pagina: i riferimenti sono sotto (#5408)', () => {
+    render(
+      bubble({
+        finished: true,
+        content: '- Si scartano le carte in più [Page 9].\n- Poi si pesca [Pagina 11][Page 12].',
+        references: [{ pdfId: PDF_A, page: 9 }],
+      })
+    );
+
+    expect(answer()).not.toHaveTextContent(/\[pag/i);
+    expect(screen.getByText('Si scartano le carte in più.')).toBeInTheDocument();
+    expect(screen.getByText('Poi si pesca.')).toBeInTheDocument();
+  });
+
   it('mentre scrive la risposta non è tratteggiata', () => {
     render(bubble({ writing: true, content: 'Al massimo' }));
 

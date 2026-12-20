@@ -5,9 +5,9 @@
  * descrizione. Lo stile vale per la conversazione, non per la domanda: lo dice l'intestazione del menu. Il menu è quello
  * di Radix (`DropdownMenuRadioGroup`), quindi tasti freccia, Invio, Esc e il fuoco di ritorno sono già suoi.
  *
- * «Stile:» è attenuato a riposo. In hover e da aperto il fondo diventa `bg-muted`, e il testo prende il colore pieno:
- * attenuato lì, nel tema scuro, fa 4,43:1, sotto il 4,5:1 di WCAG 1.4.3 (come il riferimento premuto di
- * `ManualReferenceButton`).
+ * «Stile:» è attenuato a riposo. In hover e da aperto il fondo diventa `bg-muted`, e il testo prende il colore pieno,
+ * che segnala lo stato. Attenuato lì, nel tema scuro, faceva 4,43:1, sotto il 4,5:1 di WCAG 1.4.3: era il token di
+ * prima, schiarito da #5396 (ora 5,01:1). Come il riferimento premuto di `ManualReferenceButton`.
  *
  * Mockup approvato: admin-mockups/design_files/page-game-chat.html (state-03-thread-controls).
  */

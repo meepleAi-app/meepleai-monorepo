@@ -611,7 +611,8 @@ function PlayerRow({
   const label = isHost ? 'Tu' : labelText({ name, day });
   return (
     <li className="flex items-center gap-2 rounded-xl border border-border bg-background p-2 text-sm">
-      {/* text-foreground: muted-foreground on bg-muted is 4.43:1 in the dark theme, under AA. */}
+      {/* text-foreground: muted-foreground on bg-muted was 4.43:1 in the dark theme, under AA, until #5396
+          (5.01:1 now). */}
       <span
         aria-hidden="true"
         className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-muted text-xs font-extrabold text-foreground"

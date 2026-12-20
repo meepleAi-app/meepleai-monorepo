@@ -55,8 +55,8 @@ describe('InfoSection', () => {
     expect(values).toEqual(['1–5', '10+']);
   });
 
-  // The label is `muted-foreground`: on `bg-muted` it is 4.43:1 in the dark theme (#999 on #333), under AA for 12px.
-  // On `bg-background` it is 6.1:1 dark and 6.4:1 light (globals.css).
+  // The label is `muted-foreground`: on the dark `bg-muted` it was 4.43:1 (#999 on #333), under AA, until #5396; it
+  // is 5.01:1 now. On `bg-background` it is 6.90:1 dark and 6.4:1 light (globals.css).
   it('le etichette dei dati stanno su una superficie dove il testo attenuato supera AA', () => {
     renderSection();
     for (const term of within(section()).getAllByRole('term')) {

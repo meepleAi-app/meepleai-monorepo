@@ -278,7 +278,7 @@ describe('DrawerShell — FSM state rendering', () => {
   /**
    * #4510: la risposta si è interrotta prima della fine. La parte arrivata resta, segnata come
    * incompleta, e il riquadro dice perché, con la frase della chat. Testo piccolo su `bg-muted`:
-   * `text-foreground`, non `text-muted-foreground` (4,43:1 in tema scuro, sotto AA).
+   * `text-foreground`, non `text-muted-foreground` (4,43:1 in tema scuro, sotto AA, fino a #5396; ora 5,01:1).
    */
   it('renders error[interrupted]: keeps the words that arrived, marked as incomplete, and says why', () => {
     const state: KbAskStreamState = {

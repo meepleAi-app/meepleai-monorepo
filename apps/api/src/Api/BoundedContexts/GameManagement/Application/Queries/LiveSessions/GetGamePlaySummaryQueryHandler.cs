@@ -22,18 +22,6 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 /// </summary>
 internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlaySummaryQuery, GamePlaySummaryDto>
 {
-    /// <summary>
-    /// Una partita «in corso» per «Riprendi»: ogni stato prima di <c>Completed</c>. <c>Setup</c> sta fra
-    /// <c>Created</c> e <c>InProgress</c>, ed è anche lui una partita non finita.
-    /// </summary>
-    private static readonly int[] UnfinishedStatuses =
-    [
-        (int)LiveSessionStatus.Created,
-        (int)LiveSessionStatus.Setup,
-        (int)LiveSessionStatus.InProgress,
-        (int)LiveSessionStatus.Paused,
-    ];
-
     private readonly MeepleAiDbContext _db;
     private readonly IMediator _mediator;
 
@@ -57,7 +45,7 @@ internal sealed class GetGamePlaySummaryQueryHandler : IQueryHandler<GetGamePlay
 
         // La partita non finita toccata per ultima, come le partite attive del cruscotto (UpdatedAt).
         var active = await sessions
-            .Where(s => UnfinishedStatuses.Contains(s.Status))
+            .Where(s => LiveSessionStatusSets.Unfinished.Contains(s.Status))
             .OrderByDescending(s => s.UpdatedAt)
             .ThenByDescending(s => s.CreatedAt)
             .ThenBy(s => s.Id)

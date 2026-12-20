@@ -164,10 +164,12 @@ public sealed class InProgressLiveSessionQueryTests : IClassFixture<InProgressLi
         });
 
         // Più recenti di tutte, ma da ignorare: una partita in preparazione, una finita, e una «in corso» che non ha
-        // un'ora d'inizio (la barra non saprebbe da quando dura).
+        // un'ora d'inizio (la barra non saprebbe da quando dura). La partita in preparazione ha anche un'ora d'inizio,
+        // e resta fuori lo stesso: a escluderla dev'essere lo stato, non solo l'ora che le manca di solito.
         await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Setup, UpdatedAt: HoursAgo(1))
         {
             GameId = gameId,
+            StartedAt = HoursAgo(4),
         });
         await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, UpdatedAt: HoursAgo(1))
         {

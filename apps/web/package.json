@@ -60,6 +60,7 @@
     "lint:bgg": "node scripts/lint-bgg.mjs",
     "lint:ssr-pdf": "node scripts/lint-ssr-pdf-boundary.mjs",
     "lint:bgg-mockups": "node scripts/lint-bgg-mockups.mjs",
+    "lint:bgg-mockups:gate": "node scripts/lint-bgg-mockups.mjs --strict --max-baseline 295",
     "lint:mockup-state-naming": "node scripts/validate-state-naming.mjs",
     "lint:storybook-states": "node scripts/lint-storybook-states.mjs",
     "lint:fidelity": "node scripts/mockup-annotations/validate-fidelity.mjs --all --max-baseline 3",

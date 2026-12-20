@@ -220,7 +220,7 @@ function Cover({ cover, emoji, pagesLabel, status }: CoverProps): ReactElement {
   // TODO #807-followup: two-hue warm gradient (hue 28/38) — near game entity but distinct shade; keep inline
   // eslint-disable-next-line meepleai/no-inline-hsl-v2 -- TODO #807-followup: two-hue warm gradient (game+agent); template literal, CSS vars cannot carry multi-stop gradients
   const fallbackGradient = `linear-gradient(155deg, hsl(28, 80%, 38%) 0%, hsl(38, 92%, 60%) 100%)`;
-  // #5069: a BGG cover (#2123, ADR-059 §5) counts as no cover, so it can never reach the CSS as an image.
+  // #5069: a cover on a blocked host (#2123, ADR-059 §5) counts as no cover, so it can never reach the CSS as an image.
   // #5072: an allowed cover is drawn over the gradient. A bare URL in `background` is not valid CSS, so the
   // cover never showed.
   const coverImage = cssImageUrl(cover);

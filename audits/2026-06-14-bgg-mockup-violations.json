@@ -1,46 +1,42 @@
 {
-  "generatedAt": "2026-10-03T16:12:55.034Z",
+  "generatedAt": "2026-12-20T09:58:28.003Z",
   "scopes": {
     "mockups": "admin-mockups/design_files/**/*.{html,jsx}",
     "feSource": "apps/web/src/**/*.{ts,tsx,js,jsx}"
   },
   "pattern": "\\bBGG\\b|\\bBoardGameGeek\\b|\\bboardgamegeek\\b",
-  "totalViolations": 313,
+  "totalViolations": 295,
   "mockup": {
-    "fileCount": 122,
-    "violations": 31,
-    "filesAffected": 9,
+    "fileCount": 125,
+    "violations": 24,
+    "filesAffected": 7,
     "skipped": {
       "admin_scope": 0,
       "well_known_legitimate": 0,
-      "design_intent_obsolete": 0
+      "design_intent_obsolete": 15
     }
   },
   "feSource": {
-    "fileCount": 3574,
-    "violations": 282,
-    "filesAffected": 74,
+    "fileCount": 3372,
+    "violations": 271,
+    "filesAffected": 66,
     "skipped": {
-      "admin_scope": 616,
-      "well_known_legitimate": 6,
+      "admin_scope": 622,
+      "well_known_legitimate": 9,
       "design_intent_obsolete": 0
     }
   },
-  "baselineMaxViolations": 313,
+  "baselineMaxViolations": 295,
   "byFile": {
     "admin-mockups/design_files/00-hub.html": 7,
     "admin-mockups/design_files/02-desktop-patterns.html": 1,
     "admin-mockups/design_files/librogame-game-night-storyboard.html": 1,
     "admin-mockups/design_files/sp4-add-game-drawer.html": 2,
     "admin-mockups/design_files/sp4-add-game-drawer.jsx": 4,
-    "admin-mockups/design_files/sp4-citation-pdf-viewer.html": 1,
-    "admin-mockups/design_files/sp4-game-chat-tab.html": 6,
     "admin-mockups/design_files/sp4-library-wishlist-ui.jsx": 5,
     "admin-mockups/design_files/sp4-library-wishlist.jsx": 4,
     "apps/web/src/app/(authenticated)/admin/wizard/steps/GameCreationStep.tsx": 2,
-    "apps/web/src/app/(authenticated)/dashboard/_components/sections/GamesCarousel.tsx": 1,
-    "apps/web/src/app/(authenticated)/dashboard/_components/sections/RecentiSection.tsx": 1,
-    "apps/web/src/app/(authenticated)/dashboard/_components/sections/SuggestedSection.tsx": 3,
+    "apps/web/src/app/(authenticated)/dashboard/_components/sections/SuggestedSection.tsx": 2,
     "apps/web/src/app/(authenticated)/gamebook/upload/_components/GamebookUploadView.tsx": 21,
     "apps/web/src/app/(authenticated)/library/AddGameDrawer.tsx": 1,
     "apps/web/src/app/(authenticated)/library/_components/LibraryHub.tsx": 2,
@@ -59,14 +55,10 @@
     "apps/web/src/components/features/library/EmptyLibrary.tsx": 4,
     "apps/web/src/components/features/library/LibraryHeroDesktop.tsx": 1,
     "apps/web/src/components/features/toolkit-detail/Stars.tsx": 1,
-    "apps/web/src/components/game-detail/GameDetailDesktop.tsx": 1,
-    "apps/web/src/components/game-detail/GameHero.tsx": 2,
-    "apps/web/src/components/game-night/GameNightWizard.tsx": 1,
     "apps/web/src/components/library/AddPrivateGameForm.tsx": 1,
     "apps/web/src/components/library/add-game-sheet/AddGameWizardProvider.tsx": 1,
     "apps/web/src/components/library/add-game-sheet/steps/GameInfoStep.tsx": 2,
     "apps/web/src/components/library/add-game-sheet/steps/GameSearchResults.tsx": 1,
-    "apps/web/src/components/play-records/GameCombobox.tsx": 1,
     "apps/web/src/components/shared-games/SharedGameSearch.tsx": 1,
     "apps/web/src/components/showcase/stories/metadata.ts": 1,
     "apps/web/src/components/ui/data-display/entity-link/entity-link-card.tsx": 4,
@@ -83,7 +75,6 @@
     "apps/web/src/hooks/admin/useImportBggTags.ts": 4,
     "apps/web/src/hooks/queries/useAdminGameWizard.ts": 1,
     "apps/web/src/hooks/queries/useBggSearch.ts": 10,
-    "apps/web/src/hooks/queries/useGames.ts": 1,
     "apps/web/src/hooks/queries/useLibrary.ts": 2,
     "apps/web/src/hooks/queries/useSearchBggGames.ts": 6,
     "apps/web/src/hooks/wizard/useCheckDuplicate.ts": 4,
@@ -91,7 +82,6 @@
     "apps/web/src/lib/api/clients/admin/adminContentClient.ts": 1,
     "apps/web/src/lib/api/clients/admin/adminMechanicExtractorValidationClient.ts": 3,
     "apps/web/src/lib/api/clients/gameNightBggClient.ts": 11,
-    "apps/web/src/lib/api/clients/gamesClient.ts": 2,
     "apps/web/src/lib/api/clients/libraryClient.ts": 1,
     "apps/web/src/lib/api/clients/sharedGamesClient.ts": 42,
     "apps/web/src/lib/api/core/httpClient.ts": 1,
@@ -204,48 +194,6 @@
       "match": "BGG"
     },
     {
-      "file": "admin-mockups/design_files/sp4-citation-pdf-viewer.html",
-      "line": 17,
-      "column": 5,
-      "match": "BGG"
-    },
-    {
-      "file": "admin-mockups/design_files/sp4-game-chat-tab.html",
-      "line": 27,
-      "column": 56,
-      "match": "BGG"
-    },
-    {
-      "file": "admin-mockups/design_files/sp4-game-chat-tab.html",
-      "line": 541,
-      "column": 220,
-      "match": "BGG"
-    },
-    {
-      "file": "admin-mockups/design_files/sp4-game-chat-tab.html",
-      "line": 564,
-      "column": 21,
-      "match": "BGG"
-    },
-    {
-      "file": "admin-mockups/design_files/sp4-game-chat-tab.html",
-      "line": 569,
-      "column": 46,
-      "match": "BGG"
-    },
-    {
-      "file": "admin-mockups/design_files/sp4-game-chat-tab.html",
-      "line": 622,
-      "column": 25,
-      "match": "BGG"
-    },
-    {
-      "file": "admin-mockups/design_files/sp4-game-chat-tab.html",
-      "line": 629,
-      "column": 50,
-      "match": "BGG"
-    },
-    {
       "file": "admin-mockups/design_files/sp4-library-wishlist-ui.jsx",
       "line": 39,
       "column": 122,
@@ -301,26 +249,14 @@
     },
     {
       "file": "apps/web/src/app/(authenticated)/admin/wizard/steps/GameCreationStep.tsx",
-      "line": 130,
+      "line": 132,
       "column": 13,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/app/(authenticated)/admin/wizard/steps/GameCreationStep.tsx",
-      "line": 324,
+      "line": 329,
       "column": 50,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/app/(authenticated)/dashboard/_components/sections/GamesCarousel.tsx",
-      "line": 85,
-      "column": 132,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/app/(authenticated)/dashboard/_components/sections/RecentiSection.tsx",
-      "line": 178,
-      "column": 137,
       "match": "BGG"
     },
     {
@@ -333,12 +269,6 @@
       "file": "apps/web/src/app/(authenticated)/dashboard/_components/sections/SuggestedSection.tsx",
       "line": 27,
       "column": 63,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/app/(authenticated)/dashboard/_components/sections/SuggestedSection.tsx",
-      "line": 138,
-      "column": 130,
       "match": "BGG"
     },
     {
@@ -475,13 +405,13 @@
     },
     {
       "file": "apps/web/src/app/(authenticated)/library/_components/LibraryHub.tsx",
-      "line": 217,
+      "line": 219,
       "column": 10,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/app/(authenticated)/library/_components/LibraryHub.tsx",
-      "line": 217,
+      "line": 219,
       "column": 48,
       "match": "BGG"
     },
@@ -517,7 +447,7 @@
     },
     {
       "file": "apps/web/src/components/collection/CollectionGameGrid.tsx",
-      "line": 196,
+      "line": 195,
       "column": 37,
       "match": "BGG"
     },
@@ -529,13 +459,13 @@
     },
     {
       "file": "apps/web/src/components/features/cover-editor/AdminCoverSourceDialog.tsx",
-      "line": 50,
+      "line": 51,
       "column": 3,
       "match": "Bgg"
     },
     {
       "file": "apps/web/src/components/features/cover-editor/AdminCoverSourceDialog.tsx",
-      "line": 50,
+      "line": 51,
       "column": 9,
       "match": "BGG"
     },
@@ -607,61 +537,61 @@
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 52,
+      "line": 53,
       "column": 68,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 59,
+      "line": 60,
       "column": 23,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 62,
+      "line": 63,
       "column": 33,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 68,
+      "line": 69,
       "column": 10,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 68,
+      "line": 69,
       "column": 16,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 88,
+      "line": 89,
       "column": 41,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 89,
+      "line": 90,
       "column": 19,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 111,
+      "line": 112,
       "column": 24,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 116,
+      "line": 117,
       "column": 84,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/features/gamebook/GameSearchCard.tsx",
-      "line": 118,
+      "line": 119,
       "column": 11,
       "match": "bgg"
     },
@@ -673,7 +603,7 @@
     },
     {
       "file": "apps/web/src/components/features/gamebook/LibroGameDetailView.tsx",
-      "line": 128,
+      "line": 126,
       "column": 45,
       "match": "BGG"
     },
@@ -715,7 +645,7 @@
     },
     {
       "file": "apps/web/src/components/features/hub/HubGameCard.tsx",
-      "line": 31,
+      "line": 32,
       "column": 54,
       "match": "BGG"
     },
@@ -739,7 +669,7 @@
     },
     {
       "file": "apps/web/src/components/features/library/EmptyLibrary.tsx",
-      "line": 200,
+      "line": 198,
       "column": 57,
       "match": "bgg"
     },
@@ -756,30 +686,6 @@
       "match": "BGG"
     },
     {
-      "file": "apps/web/src/components/game-detail/GameDetailDesktop.tsx",
-      "line": 128,
-      "column": 8,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/components/game-detail/GameHero.tsx",
-      "line": 18,
-      "column": 28,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/components/game-detail/GameHero.tsx",
-      "line": 39,
-      "column": 29,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/components/game-night/GameNightWizard.tsx",
-      "line": 7,
-      "column": 30,
-      "match": "BGG"
-    },
-    {
       "file": "apps/web/src/components/library/AddPrivateGameForm.tsx",
       "line": 52,
       "column": 68,
@@ -793,27 +699,21 @@
     },
     {
       "file": "apps/web/src/components/library/add-game-sheet/steps/GameInfoStep.tsx",
-      "line": 44,
+      "line": 45,
       "column": 3,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/library/add-game-sheet/steps/GameInfoStep.tsx",
-      "line": 73,
+      "line": 74,
       "column": 86,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/components/library/add-game-sheet/steps/GameSearchResults.tsx",
-      "line": 22,
+      "line": 23,
       "column": 24,
       "match": "bgg"
-    },
-    {
-      "file": "apps/web/src/components/play-records/GameCombobox.tsx",
-      "line": 8,
-      "column": 34,
-      "match": "BGG"
     },
     {
       "file": "apps/web/src/components/shared-games/SharedGameSearch.tsx",
@@ -841,19 +741,19 @@
     },
     {
       "file": "apps/web/src/components/ui/data-display/entity-link/entity-link-card.tsx",
-      "line": 136,
+      "line": 134,
       "column": 13,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/ui/data-display/entity-link/entity-link-card.tsx",
-      "line": 168,
+      "line": 166,
       "column": 61,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/ui/data-display/meeple-card/parts/Cover.tsx",
-      "line": 47,
+      "line": 48,
       "column": 30,
       "match": "BGG"
     },
@@ -865,13 +765,13 @@
     },
     {
       "file": "apps/web/src/components/ui/data-display/meeple-card/types.ts",
-      "line": 196,
+      "line": 204,
       "column": 63,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/ui/data-display/meeple-card/variants/HeroCard.tsx",
-      "line": 34,
+      "line": 35,
       "column": 20,
       "match": "BGG"
     },
@@ -925,13 +825,13 @@
     },
     {
       "file": "apps/web/src/components/wishlist/AddToWishlistDialog.tsx",
-      "line": 17,
+      "line": 19,
       "column": 21,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/components/wishlist/AddToWishlistDialog.tsx",
-      "line": 17,
+      "line": 19,
       "column": 59,
       "match": "BGG"
     },
@@ -943,13 +843,13 @@
     },
     {
       "file": "apps/web/src/config/component-registry.ts",
-      "line": 2321,
+      "line": 2311,
       "column": 10,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/config/component-registry.ts",
-      "line": 2328,
+      "line": 2318,
       "column": 13,
       "match": "bgg"
     },
@@ -1050,20 +950,14 @@
       "match": "bgg"
     },
     {
-      "file": "apps/web/src/hooks/queries/useGames.ts",
-      "line": 34,
-      "column": 75,
-      "match": "BGG"
-    },
-    {
       "file": "apps/web/src/hooks/queries/useLibrary.ts",
-      "line": 1082,
+      "line": 1202,
       "column": 36,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/hooks/queries/useLibrary.ts",
-      "line": 1087,
+      "line": 1207,
       "column": 60,
       "match": "BGG"
     },
@@ -1135,7 +1029,7 @@
     },
     {
       "file": "apps/web/src/lib/api/clients/admin/adminContentClient.ts",
-      "line": 346,
+      "line": 350,
       "column": 44,
       "match": "bgg"
     },
@@ -1224,272 +1118,260 @@
       "match": "BoardGameGeek"
     },
     {
-      "file": "apps/web/src/lib/api/clients/gamesClient.ts",
-      "line": 131,
-      "column": 74,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/gamesClient.ts",
-      "line": 211,
-      "column": 14,
-      "match": "BGG"
-    },
-    {
       "file": "apps/web/src/lib/api/clients/libraryClient.ts",
-      "line": 754,
+      "line": 681,
       "column": 47,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 733,
+      "line": 763,
       "column": 19,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 733,
+      "line": 763,
       "column": 51,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 736,
+      "line": 766,
       "column": 15,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 738,
+      "line": 768,
       "column": 46,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 742,
+      "line": 772,
       "column": 25,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 750,
-      "column": 37,
-      "match": "bgg"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 757,
-      "column": 35,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 759,
-      "column": 50,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 762,
-      "column": 23,
-      "match": "BoardGameGeek"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 763,
-      "column": 58,
-      "match": "BGG"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 767,
-      "column": 37,
-      "match": "bgg"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 776,
-      "column": 31,
-      "match": "BoardGameGeek"
-    },
-    {
-      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 778,
-      "column": 64,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
       "line": 780,
+      "column": 37,
+      "match": "bgg"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 787,
+      "column": 35,
+      "match": "BGG"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 789,
+      "column": 50,
+      "match": "BGG"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 792,
       "column": 23,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 785,
+      "line": 793,
+      "column": 58,
+      "match": "BGG"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 797,
+      "column": 37,
+      "match": "bgg"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 806,
+      "column": 31,
+      "match": "BoardGameGeek"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 808,
+      "column": 64,
+      "match": "BGG"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 810,
+      "column": 23,
+      "match": "BoardGameGeek"
+    },
+    {
+      "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
+      "line": 815,
       "column": 44,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 793,
+      "line": 823,
       "column": 34,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 795,
+      "line": 825,
       "column": 54,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 799,
+      "line": 829,
       "column": 25,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 804,
+      "line": 834,
       "column": 59,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 890,
+      "line": 920,
       "column": 40,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 893,
+      "line": 923,
       "column": 52,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 896,
+      "line": 926,
       "column": 66,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 935,
+      "line": 965,
       "column": 15,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 936,
+      "line": 966,
       "column": 46,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 938,
+      "line": 968,
       "column": 26,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 953,
+      "line": 983,
       "column": 44,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 959,
+      "line": 989,
       "column": 12,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 960,
+      "line": 990,
       "column": 46,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 962,
+      "line": 992,
       "column": 56,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 988,
+      "line": 1018,
       "column": 64,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 997,
+      "line": 1027,
       "column": 75,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1294,
+      "line": 1286,
       "column": 41,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1313,
+      "line": 1305,
       "column": 12,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1314,
+      "line": 1306,
       "column": 26,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1317,
+      "line": 1309,
       "column": 58,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1322,
+      "line": 1314,
       "column": 27,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1323,
+      "line": 1315,
       "column": 27,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1325,
+      "line": 1317,
       "column": 33,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1328,
+      "line": 1320,
       "column": 44,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1332,
+      "line": 1324,
       "column": 26,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1333,
+      "line": 1325,
       "column": 27,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/clients/sharedGamesClient.ts",
-      "line": 1337,
+      "line": 1329,
       "column": 44,
       "match": "bgg"
     },
@@ -1501,49 +1383,49 @@
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 224,
+      "line": 218,
       "column": 20,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 239,
+      "line": 233,
       "column": 7,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 240,
+      "line": 234,
       "column": 3,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 326,
+      "line": 317,
       "column": 18,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 422,
+      "line": 413,
       "column": 7,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 423,
+      "line": 414,
       "column": 30,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 424,
+      "line": 415,
       "column": 30,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/index.ts",
-      "line": 442,
+      "line": 433,
       "column": 5,
       "match": "bgg"
     },
@@ -1591,73 +1473,73 @@
     },
     {
       "file": "apps/web/src/lib/api/schemas/games.schemas.ts",
-      "line": 23,
+      "line": 26,
       "column": 41,
       "match": "bgg"
     },
     {
       "file": "apps/web/src/lib/api/schemas/games.schemas.ts",
-      "line": 166,
+      "line": 175,
       "column": 15,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/schemas/private-games.schemas.ts",
-      "line": 13,
+      "line": 15,
       "column": 59,
       "match": "BoardGameGeek"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 11,
+      "line": 13,
       "column": 25,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 200,
+      "line": 212,
       "column": 57,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 312,
+      "line": 324,
       "column": 57,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 682,
+      "line": 707,
       "column": 15,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 682,
+      "line": 707,
       "column": 54,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 688,
+      "line": 713,
       "column": 4,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 689,
+      "line": 714,
       "column": 46,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 701,
+      "line": 726,
       "column": 16,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/api/schemas/shared-games.schemas.ts",
-      "line": 709,
+      "line": 734,
       "column": 31,
       "match": "BGG"
     },
@@ -1711,7 +1593,7 @@
     },
     {
       "file": "apps/web/src/lib/game-nights/mapNightLive.ts",
-      "line": 121,
+      "line": 132,
       "column": 65,
       "match": "BGG"
     },
@@ -1957,13 +1839,13 @@
     },
     {
       "file": "apps/web/src/lib/library/hybrid-hub.mappers.ts",
-      "line": 66,
+      "line": 68,
       "column": 48,
       "match": "BGG"
     },
     {
       "file": "apps/web/src/lib/library/hybrid-hub.mappers.ts",
-      "line": 69,
+      "line": 71,
       "column": 12,
       "match": "BGG"
     },
@@ -1987,7 +1869,7 @@
     },
     {
       "file": "apps/web/src/stores/useGameImportWizardStore.ts",
-      "line": 292,
+      "line": 332,
       "column": 21,
       "match": "BGG"
     }

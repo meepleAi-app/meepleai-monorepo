@@ -253,6 +253,15 @@ jobs:
       - name: SSR/PDF boundary gate (#4058)
         run: pnpm lint:ssr-pdf
 
+      # Issue #5394 — il gate delle citazioni BGG rivolte all'utente (#2151, ADR-059 §2).
+      # Come #4058: in `ci.yml` gira solo alla promozione, e intanto la misura era salita
+      # da 313 a 327 senza che una PR verso `main-dev` lo vedesse. Il tetto vive in un solo
+      # posto, lo script `lint:bgg-mockups:gate` di `apps/web/package.json`, che chiama
+      # anche `ci.yml`. Limite: i `paths` di questo workflow non includono `admin-mockups/**`,
+      # quindi una PR che tocca solo i mockup resta vista alla promozione.
+      - name: BGG user-side copy gate (#5394)
+        run: pnpm lint:bgg-mockups:gate
+
       # Ventuno spec Playwright vivevano fuori da ogni `testDir` dichiarato: non skippate, non
       # rosse, ASSENTI — e nessun conteggio lo rivelava, perche' «N file raccolti» non dice quanti
       # file esistono. Dieci erano sotto `tests/e2e/` dal 2025-11-30; le altre undici le ha trovate

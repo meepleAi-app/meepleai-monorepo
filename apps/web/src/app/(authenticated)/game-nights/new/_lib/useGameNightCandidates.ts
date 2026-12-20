@@ -111,7 +111,7 @@ export function useGameNightCandidates({
       pinned.push({
         id: game.id,
         title: game.title,
-        // `coverUrl` is the only cover the frontend may render (BGG asset ban, #2123).
+        // `coverUrl` is the only cover the frontend may render (user-side asset ban, #2123).
         imageUrl: game.coverUrl ?? null,
         // The catalog uses 0 for "unknown".
         minPlayers: game.minPlayers || null,

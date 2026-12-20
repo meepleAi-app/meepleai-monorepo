@@ -449,7 +449,7 @@ function PendingSurface({
       />
       <div className="flex flex-col gap-3.5 px-4 pb-5">
         {/* Game thumbnail INLINE per YAGNI (32px square) — appears only when image present. */}
-        {/* #5069: no BGG URL leaves the thumbnail out; SafeImg guards the <img> itself (#5072). */}
+        {/* #5069: a URL on a blocked host (#2123) leaves the thumbnail out; SafeImg guards the <img> itself (#5072). */}
         {invitation.primaryGameImageUrl &&
         !shouldUsePlaceholder(invitation.primaryGameImageUrl) &&
         invitation.primaryGameName ? (

@@ -450,10 +450,20 @@ jobs:
       # dichiarato (#2123, Prometheus SLO=0, «any nonzero = P1»), quindi il gioco qui
       # costa più che altrove. Il tetto morde: `--max-baseline 312` esce 1.
       #
-      # Questa riga va riabbassata a OGNI pulizia. Il comando che dà il valore corrente:
+      # 🔴 313 → 295 il 2026-12-20 (#5394). Il gate era già sopra il tetto (327) senza
+      # che nessuno lo vedesse, perché girava solo qui, alla promozione. Tre correzioni:
+      # il ramo «obsoleto» non leggeva `acceptance.design_intent` (7 mockup), i file
+      # della guardia di #5072/#5075 non erano nella whitelist (12), e tredici commenti
+      # che citano il divieto sono riformulati o marcati (13). Il tetto morde: con 294
+      # esce 1.
+      #
+      # 🔴 Il tetto NON vive più qui: è nello script `lint:bgg-mockups:gate` di
+      # `apps/web/package.json`, chiamato anche da `dev-fast.yml` sulle PR verso
+      # `main-dev`, dove la crescita arrivava senza essere vista. Va riabbassato lì a
+      # OGNI pulizia. Il comando che dà il valore corrente:
       #   cd apps/web && pnpm lint:bgg-mockups
       - name: BGG mockup + FE copy gate (#2151)
-        run: pnpm lint:bgg-mockups --strict --max-baseline 313
+        run: pnpm lint:bgg-mockups:gate
 
       - name: Upload BGG mockup violations report
         if: always()

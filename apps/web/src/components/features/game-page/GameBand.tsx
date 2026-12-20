@@ -5,7 +5,7 @@
  * Su telefono è centrata (copertina, titolo, dati, stato delle regole, poi i pulsanti uno sotto
  * l'altro); da `lg` in su è in orizzontale, con i pulsanti a destra. La tinta viene dal server: il
  * componente la mette in `data-tint` e usa solo le utility della tinta. La copertina passa da `SafeImg`
- * (nessuna immagine BGG nel browser, ADR-059 §5); senza copertina, un segnaposto.
+ * (nessuna immagine da un host bloccato nel browser, ADR-059 §5); senza copertina, un segnaposto.
  *
  * La pagina del gioco che la monta è della tappa 2 (#5315), che le dà anche gli stati delle regole
  * (`PageRulesStatus`): pronte, in preparazione, da caricare, da dichiarare, e solo di chi ha il gioco (un gioco nella

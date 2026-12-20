@@ -28,7 +28,8 @@
  * Anche il thread di un gioco uscito dalla libreria finisce sul catalogo, senza la conversazione (#5400). «Le tue
  * conversazioni» non lo elenca più, quindi ci arriva solo da un link che porta il thread (`/chat/[threadId]`, un
  * segnalibro). Il thread resta: rimesso il gioco nella libreria, da `/games/[id]`, la conversazione torna nell'elenco e
- * qui.
+ * qui. Finché il dettaglio del gioco in cache dice ancora «nella libreria», fino a cinque minuti dopo la rimozione,
+ * la chat invece si apre (#5428).
  */
 
 'use client';

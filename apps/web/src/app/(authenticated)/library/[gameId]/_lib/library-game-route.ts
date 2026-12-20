@@ -8,7 +8,8 @@
  * - un gioco del catalogo che non è nella libreria: la libreria 404 (`GetGameDetailQueryHandler`, voce assente), il
  *   catalogo 200 → `/games/[id]`. Anche dalla chat, senza la conversazione dell'indirizzo: il thread di un gioco uscito
  *   dalla libreria finisce qui, e per questo «Le tue conversazioni» non lo elenca (#5400). Il thread resta, e torna
- *   rimettendo il gioco nella libreria;
+ *   rimettendo il gioco nella libreria. Subito dopo la rimozione il dettaglio della libreria può rispondere ancora 200
+ *   dalla cache, fino a cinque minuti, e la chat si apre (#5428);
  * - un gioco privato dell'utente: la libreria 404 (la voce c'è, ma senza gioco del catalogo:
  *   `UserLibraryRepository.GetUserGameWithStatsAsync`), il privato 200 → `/library/private/[id]`, con `?play=1`; la chat
  *   (`/library/[gameId]/agent`, che passa `chat`) lo manda invece alla sua chat, `/library/private/[id]/agent`, con la

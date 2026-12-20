@@ -334,16 +334,20 @@ public sealed class MyConversationsEndpointTests
         with.GetProperty("totalCount").GetInt32().Should().Be(2);
     }
 
+    /// <summary>Every state of a library entry, so that a state added later is covered too.</summary>
+    public static TheoryData<GameStateType> EveryEntryState => new(Enum.GetValues<GameStateType>());
+
     /// <summary>
     /// #5400: an entry in any state is in the library, for the chat route as for this list. The wishlist is a state of
-    /// the entry (<c>GameStateType.Wishlist</c>), and the chat opens on it.
+    /// the entry (<c>GameStateType.Wishlist</c>), and the chat opens on it; so is a game on loan.
     /// </summary>
-    [Fact]
+    [Theory]
     [Trait("Issue", "5400")]
-    public async Task ACatalogConversation_OnAWishlistEntry_IsListed()
+    [MemberData(nameof(EveryEntryState))]
+    public async Task ACatalogConversation_OnAnEntryInAnyState_IsListed(GameStateType state)
     {
         var gameId = await SeedCatalogGameAsync("Carcassonne");
-        await SeedLibraryEntryAsync(gameId, state: GameStateType.Wishlist);
+        await SeedLibraryEntryAsync(gameId, state: state);
         var threadId = await SaveThreadAsync(
             _userId, gameId, isPrivate: false, t => Exchange(t, "Lo compro?", DateTime.UtcNow));
 

@@ -1,0 +1,70 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { toast } from '@/components/layout';
+import { ApiError } from '@/lib/api/core/errors';
+
+import { GameCreationStep } from '../GameCreationStep';
+
+// #5397 (#5286): the private games at the plan's limit. The server answers 402 `PRIVATE_GAME_QUOTA_EXCEEDED` with an
+// English text, which used to reach the user as «Creazione fallita: … or upgrade your plan …». The code is recognized
+// and the sentence is the app's; any other failure keeps «Creazione fallita:» and the server's message.
+
+const addPrivateGame = vi.fn();
+
+vi.mock('@/components/layout', () => ({
+  toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
+}));
+vi.mock('@/components/loading', () => ({ Spinner: () => <span data-testid="spinner" /> }));
+vi.mock('@/lib/api', () => ({
+  api: { library: { addPrivateGame: (...args: unknown[]) => addPrivateGame(...args) } },
+}));
+
+function renderUserStep(onComplete = vi.fn()) {
+  render(<GameCreationStep mode="user" onComplete={onComplete} onBack={vi.fn()} />);
+  fireEvent.change(screen.getByLabelText(/Nome del Gioco/), { target: { value: 'Catan' } });
+  fireEvent.click(screen.getByRole('button', { name: /Crea Gioco/ }));
+  return onComplete;
+}
+
+describe('GameCreationStep — private games at the limit (#5397)', () => {
+  beforeEach(() => {
+    addPrivateGame.mockReset();
+    vi.mocked(toast.error).mockClear();
+  });
+
+  it("says the limit in the app's words, without the server's text and without a plan to buy", async () => {
+    addPrivateGame.mockRejectedValue(
+      new ApiError({
+        message:
+          'You already have 3 private games, the maximum on your current plan. Delete one or upgrade your plan.',
+        statusCode: 402,
+        code: 'PRIVATE_GAME_QUOTA_EXCEEDED',
+      })
+    );
+
+    const onComplete = renderUserStep();
+
+    await waitFor(() => expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      'Hai raggiunto il limite di giochi privati del tuo piano. Cancellane uno per aggiungerne un altro.'
+    );
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it("another failure still says «Creazione fallita:» with the server's message", async () => {
+    addPrivateGame.mockRejectedValue(
+      new ApiError({ message: 'Title is required', statusCode: 422, code: 'validation_error' })
+    );
+
+    renderUserStep();
+
+    await waitFor(() =>
+      expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Creazione fallita: Title is required')
+    );
+  });
+});

@@ -387,7 +387,7 @@ describe('CampaignSetupDrawer — Footer + Submit', () => {
           JSON.stringify({
             error: 'quota_exceeded',
             message:
-              'Concurrent session limit reached (3 sessions for Free tier). Close an active session or upgrade your subscription.',
+              'Concurrent session limit reached (3 sessions for Free tier). Close an active session to start a new one.',
             correlationId: 'trace-1',
           }),
           { status: 400, headers: { 'Content-Type': 'application/json' } }

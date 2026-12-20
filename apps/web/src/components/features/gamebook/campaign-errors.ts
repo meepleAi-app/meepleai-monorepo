@@ -7,10 +7,12 @@
  * piani né offerte d'acquisto (#5286).
  */
 
-import { isSessionQuotaError } from '@/components/features/play/who-plays';
+import {
+  CLOSE_ONE_TO_START_ANOTHER,
+  isSessionQuotaError,
+} from '@/components/features/play/who-plays';
 
-export const CAMPAIGN_QUOTA_MESSAGE =
-  "Hai raggiunto il limite di partite in corso. Chiudine una per iniziarne un'altra.";
+export const CAMPAIGN_QUOTA_MESSAGE = `Hai raggiunto il limite di partite in corso. ${CLOSE_ONE_TO_START_ANOTHER}`;
 
 const CAMPAIGN_CREATE_FAILED = 'Errore creazione campagna';
 

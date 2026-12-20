@@ -271,7 +271,18 @@ export function buildCreateSessionRequest(
   };
 }
 
-/** La quota delle partite esaurita, riconosciuta dal codice della risposta e non dal suo testo. */
+/**
+ * Cosa fare con la quota delle partite esaurita, senza piani né offerte d'acquisto (#5286, #5397). La dicono il foglio
+ * «Chi gioca?» e la creazione di una campagna (`campaign-errors.ts`).
+ */
+export const CLOSE_ONE_TO_START_ANOTHER = "Chiudine una per iniziarne un'altra.";
+
+/**
+ * La quota delle partite esaurita, riconosciuta dal codice della risposta e non dal suo testo.
+ *
+ * `quota_exceeded` è anche il codice della libreria piena (#5397): questa funzione la riconosce solo sulle chiamate che
+ * avviano una partita, dove è l'unica quota che il server controlla.
+ */
 export function isSessionQuotaError(error: unknown): boolean {
   return error instanceof ApiError && error.code === QUOTA_EXCEEDED_CODE;
 }

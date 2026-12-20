@@ -74,6 +74,7 @@ import {
   IS_VISUAL_TEST_BUILD,
   tryLoadVisualTestFixture,
 } from '@/lib/games/game-detail-visual-test-fixture';
+import { addToLibraryErrorMessage } from '@/lib/library/add-game-errors';
 
 import { GameDetailOwnershipCta } from './GameDetailOwnershipCta';
 import { gameDetailRoute } from '../_lib/game-detail-route';
@@ -682,10 +683,9 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
           // the user on, so it does not stay in the history.
           router.replace(`/library/${gameId}`);
         },
+        // #5397: the library full is said in the app's words, recognized by the code of the answer.
         onError: error => {
-          toast.error(
-            error instanceof Error ? error.message : 'Impossibile aggiungere il gioco. Riprova.'
-          );
+          toast.error(addToLibraryErrorMessage(error));
         },
       }
     );

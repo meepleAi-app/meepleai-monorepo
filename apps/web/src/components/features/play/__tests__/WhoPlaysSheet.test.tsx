@@ -888,11 +888,13 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Hai già 3 partite in corso');
     expect(alert).toHaveTextContent('È il limite del piano gratuito.');
-    expect(alert).toHaveTextContent("Chiudine una per iniziarne un'altra, oppure passa a Premium.");
-    expect(within(alert).getByRole('link', { name: /Le tue partite/ })).toHaveAttribute(
-      'href',
-      '/sessions'
-    );
+    // #5397 (#5286): what to do now, and no plan to buy. The only way out is the user's own sessions.
+    expect(alert).toHaveTextContent(/Chiudine una per iniziarne un'altra\.\s*Le tue partite/);
+    expect(alert.textContent).not.toMatch(/premium|piani|acquist|abbonament/i);
+    const links = within(alert).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(/Le tue partite/);
+    expect(links[0]).toHaveAttribute('href', '/sessions');
     expect(m.getQuota).toHaveBeenCalledWith(ME.id);
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: /Inizia la partita/ })).toBeEnabled();
@@ -933,7 +935,8 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Hai raggiunto il limite di partite in corso');
-    expect(alert).toHaveTextContent("Chiudine una per iniziarne un'altra, oppure passa a Premium.");
+    expect(alert).toHaveTextContent(/Chiudine una per iniziarne un'altra\.\s*Le tue partite/);
+    expect(alert.textContent).not.toMatch(/premium|piani|acquist|abbonament/i);
   });
 
   it('the quota refused and a quota answer without sessions (the 401 placeholder): no «0 partite»', async () => {

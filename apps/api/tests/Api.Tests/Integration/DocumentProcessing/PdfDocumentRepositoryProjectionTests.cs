@@ -119,6 +119,20 @@ public sealed class PdfDocumentRepositoryProjectionTests : IAsyncLifetime
         visible.Should().BeEquivalentTo([_publicIndexed]);
     }
 
+    /// <summary>
+    /// #5398: the references of an answer keep a PDF taken out of the RAG. The rule is only who may read it; an answer
+    /// served from the cache can cite a PDF that was searchable when it was written. Asking also for
+    /// <c>IsActiveForRag</c>, the filter of the searchable PDFs, would drop it here in silence.
+    /// </summary>
+    [Fact]
+    public async Task FindIdsVisibleTo_KeepsAPublicPdfTakenOutOfTheRag()
+    {
+        var visible = await Repository().FindIdsVisibleToAsync(
+            [_publicIndexed, _takenOutWithAnIndex], PdfViewer.PublicOnly, TestContext.Current.CancellationToken);
+
+        visible.Should().BeEquivalentTo([_publicIndexed, _takenOutWithAnIndex]);
+    }
+
     [Fact]
     public async Task FindIdsVisibleTo_NoId_AsksTheDatabaseNothing()
     {

@@ -105,6 +105,10 @@ public class InlineCitationMatcherEquivalenceTests
         AnswerLongerThanThePassage,
         NonAsciiCapitals,
         SurrogatePairCutAtTheStart,
+        // A guard more than a proof: the window ends on the high half, and lowering changes only the low half. In .NET 10,
+        // over every code point outside the BMP, ToLowerInvariant changes the low half of 260 and the high half of none,
+        // so the end of a window cannot count wrong; the margin covers it should a later table differ. The start is the
+        // case that differs, and is tested apart.
         SurrogatePairCutAtTheEnd,
         WordsInAnotherOrder,
         JustOverTheTolerance,

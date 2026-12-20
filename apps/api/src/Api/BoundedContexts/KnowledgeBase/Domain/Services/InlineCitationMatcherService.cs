@@ -318,7 +318,9 @@ internal sealed class InlineCitationMatcherService
         for (int row = 0; row <= pattern.Length; row++)
             column[row] = row;
 
-        var lastActive = Math.Min(maxEdits, pattern.Length);
+        // The first row above the bound in column 0 is maxEdits + 1: it starts active, so that its cell is computed
+        // from the first character on, and every cell within the bound is exact.
+        var lastActive = Math.Min(maxEdits + 1, pattern.Length);
         for (int end = 0; end < text.Length; end++)
         {
             var c = text[end];

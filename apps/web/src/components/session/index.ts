@@ -39,7 +39,6 @@ export { CountdownTimer } from './CountdownTimer';
 export { CoinFlip } from './CoinFlip';
 export { WheelSpinner } from './WheelSpinner';
 export { RandomTools } from './RandomTools';
-export { ExportSession } from './ExportSession';
 export { InviteSession } from './InviteSession';
 export { CounterTool } from './CounterTool';
 export type { CounterToolProps } from './CounterTool';

@@ -26,7 +26,6 @@ import {
   CoinFlipResultDtoSchema,
   WheelSpinResultDtoSchema,
   MediaDtoSchema,
-  ShareableSessionDtoSchema,
   type SessionDto,
   type SessionDetailsDto,
   type ScoreEntryDto,
@@ -43,7 +42,6 @@ import {
   type CoinFlipResultDto,
   type WheelSpinResultDto,
   type MediaDto,
-  type ShareableSessionDto,
   type CreateSessionCommand,
   type AddParticipantCommand,
   type UpdateScoreCommand,
@@ -231,14 +229,6 @@ export interface SessionTrackingClient {
 
   /** Update media caption */
   updateMediaCaption(sessionId: string, mediaId: string, caption: string): Promise<void>;
-
-  // ========== Sharing ==========
-
-  /** Get shareable session info */
-  getShareInfo(sessionId: string): Promise<ShareableSessionDto>;
-
-  /** Export session as PDF */
-  exportPdf(sessionId: string): Promise<Blob>;
 
   // ========== Session Checkpoints (Issue #278) ==========
 
@@ -575,24 +565,6 @@ export function createSessionTrackingClient({
         `${BASE}/${encodeURIComponent(sessionId)}/media/${encodeURIComponent(mediaId)}/caption`,
         { caption }
       );
-    },
-
-    // ========== Sharing ==========
-
-    async getShareInfo(sessionId) {
-      const response = await httpClient.get<ShareableSessionDto>(
-        `${BASE}/${encodeURIComponent(sessionId)}/share`
-      );
-      if (!response) throw new Error('Share info not found');
-      return ShareableSessionDtoSchema.parse(response);
-    },
-
-    async exportPdf(sessionId) {
-      const response = await fetch(`${BASE}/${encodeURIComponent(sessionId)}/pdf`, {
-        credentials: 'include',
-      });
-      if (!response.ok) throw new Error(`PDF export failed: ${response.status}`);
-      return response.blob();
     },
 
     // ========== Session Checkpoints (Issue #278) ==========

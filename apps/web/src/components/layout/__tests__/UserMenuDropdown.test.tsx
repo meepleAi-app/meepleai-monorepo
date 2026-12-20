@@ -5,8 +5,11 @@
  * are not here any more: they live under «Altro» in the top bar.
  */
 
+import type { ReactNode } from 'react';
+
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { ThemeProvider } from 'next-themes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockPush = vi.fn();
@@ -37,9 +40,18 @@ import { ME_DAILY_LINKS } from '@/config/navigation';
 import { useNotificationStore } from '@/stores/notification/store';
 import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
+// The real next-themes provider, so a toggle can be observed on <html> instead of on a spy.
+function Providers({ children }: { children: ReactNode }) {
+  return (
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+      <ItalianIntl>{children}</ItalianIntl>
+    </ThemeProvider>
+  );
+}
+
 async function openMenu(variant: 'icon' | 'pill' = 'pill') {
   const user = userEvent.setup();
-  render(<UserMenuDropdown variant={variant} />, { wrapper: ItalianIntl });
+  render(<UserMenuDropdown variant={variant} />, { wrapper: Providers });
   await user.click(screen.getByTestId('user-menu-trigger'));
   return { user, menu: await screen.findByRole('menu') };
 }
@@ -51,6 +63,8 @@ describe('UserMenuDropdown — il menu dell’avatar (#5464)', () => {
     mockLogoutAction.mockResolvedValue({ success: true });
     mockUser = { displayName: 'Aaron', email: 'aaron@test.com', role: 'user' };
     useNotificationStore.setState({ unreadCount: 0 });
+    window.localStorage.removeItem('theme');
+    document.documentElement.className = '';
   });
 
   it("apre con l'intestazione (nome ed email) che porta a /profile", async () => {
@@ -67,32 +81,44 @@ describe('UserMenuDropdown — il menu dell’avatar (#5464)', () => {
   it('mostra le voci di ogni giorno, il tema ed «Esci», in quest’ordine', async () => {
     const { menu } = await openMenu();
 
+    // header, the five daily links, the theme, «Esci»: all of them menu items, so the keyboard
+    // reaches each one.
     const items = within(menu).getAllByRole('menuitem');
-    // header, the five daily links, «Esci» — the theme is a toggle, not a menu item.
-    expect(items.slice(1, -1).map(item => item.textContent)).toEqual([
+    expect(items).toHaveLength(8);
+    expect(items.slice(1, -2).map(item => item.textContent)).toEqual([
       'Le tue conversazioni',
       'Partite',
       'Giocatori',
       'Notifiche',
       'Impostazioni',
     ]);
+    expect(items.at(-2)).toBe(within(menu).getByTestId('theme-menu-item'));
+    expect(within(items.at(-2) as HTMLElement).getByText('Tema')).toBeDefined();
     expect(items.at(-1)?.textContent).toBe('Esci');
-
-    const settings = items[items.length - 2];
-    const theme = within(menu).getByTestId('theme-menu-item');
-    const logout = items[items.length - 1];
-    expect(settings.compareDocumentPosition(theme) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(theme.compareDocumentPosition(logout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(theme).getByText('Tema')).toBeDefined();
   });
 
   it('le voci di ogni giorno vengono da ME_DAILY_LINKS, con i loro href', async () => {
     const { menu } = await openMenu();
 
     const items = within(menu).getAllByRole('menuitem');
-    expect(items.slice(1, -1).map(item => item.getAttribute('href'))).toEqual(
+    expect(items.slice(1, -2).map(item => item.getAttribute('href'))).toEqual(
       ME_DAILY_LINKS.map(link => link.href)
     );
+  });
+
+  it("l'intestazione tronca nome ed email lunghi invece di uscire dal menu", async () => {
+    mockUser = {
+      displayName: 'Aaron con un nome davvero molto lungo',
+      email: 'un.indirizzo.email.davvero.molto.lungo@un-dominio-lunghissimo.example.com',
+      role: 'user',
+    };
+    const { menu } = await openMenu();
+
+    const header = within(menu).getByTestId('profile-menu-item');
+    expect(header).toHaveClass('min-w-0');
+    for (const text of [mockUser.displayName as string, mockUser.email]) {
+      expect(within(header).getByText(text)).toHaveClass('truncate');
+    }
   });
 
   it.each(['admin', 'superadmin', 'editor'])(
@@ -121,6 +147,67 @@ describe('UserMenuDropdown — il menu dell’avatar (#5464)', () => {
     expect((await screen.findByTestId('notifications-menu-item')).textContent).toBe('Notifiche9+');
   });
 
+  describe('il tema, da tastiera', () => {
+    async function openByKeyboard() {
+      const user = userEvent.setup();
+      render(<UserMenuDropdown variant="pill" />, { wrapper: Providers });
+      screen.getByTestId('user-menu-trigger').focus();
+      await user.keyboard('{ArrowDown}');
+      const menu = await screen.findByRole('menu');
+      return { user, menu, theme: within(menu).getByTestId('theme-menu-item') };
+    }
+
+    async function arrowDownTo(user: ReturnType<typeof userEvent.setup>, target: HTMLElement) {
+      // One key per menu item at most: the menu has eight, so ten presses cover a full lap.
+      for (let presses = 0; presses < 10 && document.activeElement !== target; presses++) {
+        await user.keyboard('{ArrowDown}');
+      }
+    }
+
+    it('è una voce del menu, e non contiene altri controlli', async () => {
+      const { theme } = await openByKeyboard();
+
+      expect(theme).toHaveAttribute('role', 'menuitem');
+      expect(within(theme).queryByRole('button')).toBeNull();
+    });
+
+    it('le frecce lo raggiungono; Invio cambia il tema e il menu resta aperto', async () => {
+      const { user, menu, theme } = await openByKeyboard();
+      expect(document.documentElement).not.toHaveClass('dark');
+
+      await arrowDownTo(user, theme);
+      expect(theme).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+
+      await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
+      expect(menu).toBeInTheDocument();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(theme).toHaveFocus();
+    });
+
+    it('Spazio lo cambia di nuovo, sempre a menu aperto', async () => {
+      const { user, theme } = await openByKeyboard();
+      await arrowDownTo(user, theme);
+
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
+
+      await user.keyboard(' ');
+      await waitFor(() => expect(document.documentElement).not.toHaveClass('dark'));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('un clic lo cambia allo stesso modo, e il menu resta aperto', async () => {
+      const { user, theme } = await openByKeyboard();
+
+      await user.click(theme);
+
+      await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+  });
+
   it('«Esci» chiama logoutAction, e se riesce porta a /login', async () => {
     const { menu, user } = await openMenu();
 
@@ -142,7 +229,7 @@ describe('UserMenuDropdown — il menu dell’avatar (#5464)', () => {
 
   it('senza utente mostra il pulsante «Accedi»', () => {
     mockUser = null;
-    render(<UserMenuDropdown />, { wrapper: ItalianIntl });
+    render(<UserMenuDropdown />, { wrapper: Providers });
     expect(screen.getByRole('link', { name: 'Accedi' }).getAttribute('href')).toBe('/login');
   });
 });

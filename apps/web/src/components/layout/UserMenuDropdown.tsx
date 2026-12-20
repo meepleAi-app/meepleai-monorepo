@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, UserIcon } from 'lucide-react';
+import { LogOut, Moon, Sun, UserIcon } from 'lucide-react';
 import Link from 'next/link';
 
 import {
@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/navigation/dropdown-menu';
-import { ThemeToggle } from '@/components/ui/navigation/ThemeToggle';
+import { useThemeToggle } from '@/components/ui/navigation/ThemeToggle';
 import { Button } from '@/components/ui/primitives/button';
 import { ME_DAILY_LINKS } from '@/config/navigation';
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
@@ -36,6 +36,7 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
   const { isAuthLoading, isAuthenticated } = useNavigationItems();
   const { data: user } = useCurrentUser();
   const { logout, isPending: isLoggingOut } = useLogout();
+  const theme = useThemeToggle();
   const unreadCount = useNotificationStore(selectUnreadCount);
 
   const userInitial =
@@ -93,9 +94,16 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem asChild data-testid="profile-menu-item">
-          <Link href="/profile" className="flex cursor-pointer flex-col items-start gap-1">
-            <span className="text-sm font-medium leading-none">{user.displayName || 'Utente'}</span>
-            <span className="text-xs leading-none text-muted-foreground">{user.email}</span>
+          <Link
+            href="/profile"
+            className="flex w-full min-w-0 cursor-pointer flex-col items-start gap-1"
+          >
+            <span className="block max-w-full truncate text-sm font-medium leading-none">
+              {user.displayName || 'Utente'}
+            </span>
+            <span className="block max-w-full truncate text-xs leading-none text-muted-foreground">
+              {user.email}
+            </span>
           </Link>
         </DropdownMenuItem>
 
@@ -126,13 +134,24 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
 
         <DropdownMenuSeparator />
 
-        <div
+        {/* A menu item, not a button inside the menu: Radix moves focus between items with the
+            arrow keys and swallows Tab, so only an item is reachable from the keyboard. Enter and
+            Space run `onSelect`; preventDefault keeps the menu open, so the change can be seen. */}
+        <DropdownMenuItem
           data-testid="theme-menu-item"
-          className="flex items-center justify-between px-2 py-1.5"
+          aria-label={theme.actionLabel}
+          onSelect={event => {
+            event.preventDefault();
+            theme.toggle();
+          }}
+          className="flex cursor-pointer items-center justify-between gap-2"
         >
-          <span className="text-sm">{t('navigation.me.theme')}</span>
-          <ThemeToggle size="md" />
-        </div>
+          <span className="flex items-center gap-2">
+            {theme.isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            <span>{t('navigation.me.theme')}</span>
+          </span>
+          <span className="text-xs text-muted-foreground">{theme.nextLabel}</span>
+        </DropdownMenuItem>
 
         <DropdownMenuSeparator />
 

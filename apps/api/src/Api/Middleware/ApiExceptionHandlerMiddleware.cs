@@ -497,6 +497,12 @@ internal class ApiExceptionHandlerMiddleware
                 Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException.Code,
                 houseRulesEx.Message
             ),
+            // #5421: so is the cap on the notes and the glossary of a game's memory, which share the row of the rules.
+            Api.BoundedContexts.AgentMemory.Domain.Exceptions.GameMemoryLimitExceededException gameMemoryEx => (
+                StatusCodes.Status400BadRequest,
+                Api.BoundedContexts.AgentMemory.Domain.Exceptions.GameMemoryLimitExceededException.Code,
+                gameMemoryEx.Message
+            ),
             DomainException domainEx => (
                 StatusCodes.Status400BadRequest,
                 "domain_error",

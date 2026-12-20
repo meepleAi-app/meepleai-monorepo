@@ -1,4 +1,5 @@
 using Api.BoundedContexts.AgentMemory.Application.Commands;
+using Api.BoundedContexts.AgentMemory.Domain.Models;
 using FluentValidation;
 
 namespace Api.BoundedContexts.AgentMemory.Application.Validators;
@@ -21,7 +22,7 @@ internal sealed class AddMemoryNoteCommandValidator : AbstractValidator<AddMemor
         RuleFor(x => x.Content)
             .NotEmpty()
             .WithMessage("Content is required")
-            .MaximumLength(5000)
-            .WithMessage("Content cannot exceed 5000 characters");
+            .MaximumLength(GameMemoryLimits.MaxNoteLength)
+            .WithMessage($"Content cannot exceed {GameMemoryLimits.MaxNoteLength} characters");
     }
 }

@@ -111,24 +111,47 @@ internal sealed class GameMemory : AggregateRoot<Guid>
         CustomSetup = setup ?? throw new ArgumentNullException(nameof(setup));
     }
 
+    /// <summary>
+    /// Adds a note. #5421: within <see cref="GameMemoryLimits"/>, since the live assistant reads the whole row on every turn
+    /// and every tool call. A memory stored above the cap still loads; it takes no new note.
+    /// </summary>
     public void AddNote(string content, Guid? addedByUserId)
     {
-        _notes.Add(MemoryNote.Create(content, addedByUserId));
+        var note = MemoryNote.Create(content, addedByUserId);
+        if (_notes.Count >= GameMemoryLimits.MaxNotes)
+        {
+            throw new GameMemoryLimitExceededException(
+                $"A game's memory cannot hold more than {GameMemoryLimits.MaxNotes} notes.");
+        }
+
+        _notes.Add(note);
     }
 
     /// <summary>
     /// Adds a glossary entry for the game. Throws if a term with the same name already exists for the same language.
     /// </summary>
+    /// <remarks>
+    /// #5421: within <see cref="GameMemoryLimits"/>, every language together. A duplicate is still a duplicate when the
+    /// glossary is full: the handler answers it with a 409, which says the term is there already. The entry is compared as
+    /// it is stored, trimmed: untrimmed, « Meeple » was a second «Meeple».
+    /// </remarks>
     public void AddGlossaryEntry(string term, string definition, string language, GlossaryEntrySource source)
     {
+        var entry = GlossaryEntry.Create(term, definition, language, source);
         if (_glossaryEntries.Any(e =>
-            string.Equals(e.Term, term, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(e.Language, language, StringComparison.OrdinalIgnoreCase)))
+            string.Equals(e.Term, entry.Term, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(e.Language, entry.Language, StringComparison.OrdinalIgnoreCase)))
         {
             throw new InvalidOperationException(
-                $"Glossary term '{term}' already exists for language '{language}'.");
+                $"Glossary term '{entry.Term}' already exists for language '{entry.Language}'.");
         }
 
-        _glossaryEntries.Add(GlossaryEntry.Create(term, definition, language, source));
+        if (_glossaryEntries.Count >= GameMemoryLimits.MaxGlossaryEntries)
+        {
+            throw new GameMemoryLimitExceededException(
+                $"A game's memory cannot hold more than {GameMemoryLimits.MaxGlossaryEntries} glossary entries.");
+        }
+
+        _glossaryEntries.Add(entry);
     }
 }

@@ -31,6 +31,13 @@ internal sealed class PlaygroundChatCommandValidator : AbstractValidator<Playgro
             .When(x => x.ModelOverride != null)
             .WithMessage("ModelOverride cannot exceed 200 characters");
 
+        // #5423: it replaces the agent's prompt, so it has an agent prompt's limit. Blank means none, as in the
+        // handler, so a blank one is not held to it.
+        RuleFor(x => x.SystemMessage)
+            .MaximumLength(PlaygroundLimits.AgentPromptMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.SystemMessage))
+            .WithMessage($"SystemMessage cannot exceed {PlaygroundLimits.AgentPromptMaxLength} characters");
+
         RuleFor(x => x.ProviderOverride)
             .MaximumLength(200)
             .When(x => x.ProviderOverride != null)

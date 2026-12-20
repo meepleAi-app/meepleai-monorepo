@@ -1,11 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Download, RotateCcw, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
+import {
+  buildChatBody,
+  chatSettingsOf,
+  chosenSystemMessage,
+  SYSTEM_MESSAGE_MAX,
+  systemMessageProblem,
+} from '@/components/playground/chat-body';
+import type { SystemMessageChoice } from '@/components/playground/chat-body';
 import { ChatInterface } from '@/components/playground/ChatInterface';
 import { ComparisonView } from '@/components/playground/ComparisonView';
 import { DebugPanel } from '@/components/playground/DebugPanel';
@@ -135,6 +143,13 @@ export default function AgentPlaygroundPage() {
     resetOverrides,
   } = usePlaygroundStore();
 
+  // #5423: the override replaces the prompt of the agent it was written for, and the page forgets which agent that was
+  // when it unmounts, while the store lives on across client-side navigation. So the override goes with the page.
+  useEffect(() => () => usePlaygroundStore.getState().setSystemMessage(''), []);
+
+  // The chat checks this before it clears its field and shows the message, so a refused send loses nothing.
+  const sendBlockedReason = systemMessageProblem(chosenSystemMessage(systemMessage, undefined));
+
   const apiClient = useApiClient();
 
   // Dynamic config from API, falling back to hardcoded defaults
@@ -169,9 +184,23 @@ export default function AgentPlaygroundPage() {
   // TODO: Add backend filter or document count field to show only RAG-ready games
   // For now, show all games with visual indicator
 
-  const handleSendMessage = async (message: string) => {
+  /**
+   * #5423: `systemMessageChoice` is the system message to send — `undefined` takes the panel's, `null` sends none. The
+   * settings are read from the store when the message leaves, not from this render: a run used to set the panel and
+   * send from the same closure, so it sent the previous render's value.
+   */
+  const handleSendMessage = async (message: string, systemMessageChoice?: SystemMessageChoice) => {
     if (!selectedAgentId) {
       toast.error('Please select an agent first');
+      return;
+    }
+
+    const settings = chatSettingsOf(usePlaygroundStore.getState());
+    const problem = systemMessageProblem(
+      chosenSystemMessage(settings.systemMessage, systemMessageChoice)
+    );
+    if (problem) {
+      toast.error(problem);
       return;
     }
 
@@ -187,14 +216,7 @@ export default function AgentPlaygroundPage() {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message,
-            ...(systemMessage ? { systemMessage } : {}),
-            ...(currentGameId ? { gameId: currentGameId } : {}),
-            strategy,
-            ...(modelOverride ? { modelOverride } : {}),
-            ...(providerOverride ? { providerOverride } : {}),
-          }),
+          body: JSON.stringify(buildChatBody(message, settings, systemMessageChoice)),
         }
       );
 
@@ -253,14 +275,10 @@ export default function AgentPlaygroundPage() {
     // #5387: a scenario holds a list of messages; the run takes its first user and system message.
     const { userMessage, systemMessage: scenarioSystemMessage } = runMessages(scenario);
 
-    // Apply scenario system message override if provided
-    if (scenarioSystemMessage) {
-      setSystemMessage(scenarioSystemMessage);
-    }
-
-    // Add user message and send
+    // #5423: the run sends the scenario's own system message, or none (the agent's prompt): never the panel's, which
+    // it leaves as it was. So a scenario answers the same whatever the panel holds.
     addMessage({ role: 'user', content: userMessage });
-    await handleSendMessage(userMessage);
+    await handleSendMessage(userMessage, scenarioSystemMessage);
   };
 
   const handleClearChat = () => {
@@ -332,6 +350,8 @@ export default function AgentPlaygroundPage() {
           <Select
             value={selectedAgentId}
             onValueChange={value => {
+              // #5423: the system message replaces this agent's prompt; it does not carry to another agent.
+              if (selectedAgentId && value !== selectedAgentId) setSystemMessage('');
               setSelectedAgentId(value);
               setCurrentAgent(value);
             }}
@@ -518,20 +538,49 @@ export default function AgentPlaygroundPage() {
 
       {/* System Message */}
       <div>
-        <label className="text-sm font-medium mb-2 block">System Message (optional)</label>
+        <label htmlFor="system-message" className="text-sm font-medium mb-2 block">
+          System Message (optional)
+          {systemMessage.trim() && (
+            <span className="ml-1.5 text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+              System override active
+            </span>
+          )}
+        </label>
         <Textarea
-          placeholder="Override the agent's system prompt for this session..."
+          id="system-message"
+          placeholder="Replace the agent's system prompt..."
           value={systemMessage}
           onChange={e => setSystemMessage(e.target.value)}
           rows={2}
+          aria-describedby="system-message-help system-message-count"
+          aria-invalid={systemMessage.length > SYSTEM_MESSAGE_MAX}
           className="resize-none text-sm"
         />
+        <div className="mt-1 flex justify-between gap-4 text-xs text-muted-foreground">
+          <p id="system-message-help">
+            Replaces the agent&apos;s system prompt in the chat and in Compare; the agent&apos;s
+            language instruction stays in front. Not saved, and cleared when you choose another
+            agent. A scenario sends its own system message, or none.
+          </p>
+          <span
+            id="system-message-count"
+            className={`shrink-0 tabular-nums ${
+              systemMessage.length > SYSTEM_MESSAGE_MAX ? 'text-destructive-text' : ''
+            }`}
+          >
+            {systemMessage.length} / {SYSTEM_MESSAGE_MAX}
+          </span>
+        </div>
       </div>
 
       {/* Main Layout */}
       <div className="grid grid-cols-3 gap-6">
         <div className="col-span-2">
-          <ChatInterface agentId={selectedAgentId} onSendMessage={handleSendMessage} />
+          <ChatInterface
+            agentId={selectedAgentId}
+            onSendMessage={handleSendMessage}
+            sendBlockedReason={sendBlockedReason}
+          />
         </div>
         <div>
           <Tabs defaultValue="debug" className="w-full">

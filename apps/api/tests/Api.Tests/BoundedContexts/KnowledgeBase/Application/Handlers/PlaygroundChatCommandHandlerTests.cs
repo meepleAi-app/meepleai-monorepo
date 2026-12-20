@@ -610,6 +610,127 @@ public sealed class PlaygroundChatCommandHandlerTests
             Times.Never);
     }
 
+    #region #5423 — the system message of the request
+
+    // The playground sent a system message and the route had no field for it: it was dropped without an error, and
+    // the agent's own prompt reached the model. These read the prompt the gateway receives.
+
+    private const string RefereePrompt = "You are a strict rules referee. Answer in one sentence.";
+
+    [Fact]
+    public async Task ASystemMessage_ReplacesTheAgentsTemplate()
+    {
+        var prompts = ArrangeAgent(systemPrompt: "You are a chess expert. Only discuss chess.", out var agentDefId);
+
+        await RunAsync(new PlaygroundChatCommand(agentDefId, "Tell me about chess", SystemMessage: RefereePrompt));
+
+        prompts.Should().Equal(RefereePrompt);
+    }
+
+    [Fact]
+    public async Task ASystemMessage_ReplacesTheFallback_OfAnAgentWithoutTemplate()
+    {
+        var prompts = ArrangeAgent(systemPrompt: null, out var agentDefId);
+
+        await RunAsync(new PlaygroundChatCommand(agentDefId, "Hello", SystemMessage: RefereePrompt));
+
+        prompts.Should().Equal(RefereePrompt);
+    }
+
+    [Fact]
+    public async Task ASystemMessage_KeepsTheAgentsLanguageInstructionInFront()
+    {
+        var prompts = ArrangeAgent(systemPrompt: "You are a chess expert.", out var agentDefId, chatLanguage: "it");
+        var instruction = PlaygroundChatCommandHandler.GetChatLanguageInstruction("it");
+        instruction.Should().Contain("Italian", "the instruction is the agent's language, which the override keeps");
+
+        await RunAsync(new PlaygroundChatCommand(agentDefId, "Tell me about chess", SystemMessage: RefereePrompt));
+
+        prompts.Should().Equal(instruction + "\n\n" + RefereePrompt);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task ABlankSystemMessage_LeavesTheAgentsTemplate(string? systemMessage)
+    {
+        var prompts = ArrangeAgent(systemPrompt: "You are a chess expert.", out var agentDefId);
+
+        await RunAsync(new PlaygroundChatCommand(agentDefId, "Tell me about chess", SystemMessage: systemMessage));
+
+        prompts.Should().Equal("You are a chess expert.");
+    }
+
+    [Fact]
+    public async Task InConsensus_EveryModelReceivesTheSystemMessage()
+    {
+        var prompts = ArrangeAgent(systemPrompt: "You are a chess expert.", out var agentDefId);
+
+        await RunAsync(new PlaygroundChatCommand(
+            agentDefId, "Tell me about chess", Strategy: "MultiModelConsensus", SystemMessage: RefereePrompt));
+
+        prompts.Should().HaveCountGreaterThan(1, "consensus asks each of its models")
+            .And.OnlyContain(p => p == RefereePrompt);
+    }
+
+    [Theory]
+    [InlineData("You are a chess expert.", null, "agent")]
+    [InlineData(null, null, "fallback")]
+    [InlineData("You are a chess expert.", RefereePrompt, "override")]
+    [InlineData(null, RefereePrompt, "override")]
+    public async Task TheCompleteEvent_SaysWhereTheSystemPromptCameFrom(
+        string? template, string? systemMessage, string source)
+    {
+        ArrangeAgent(systemPrompt: template, out var agentDefId);
+
+        var events = await RunAsync(new PlaygroundChatCommand(agentDefId, "Hello", SystemMessage: systemMessage));
+
+        var complete = events.Single(e => e.Type == StreamingEventType.Complete)
+            .Data.Should().BeOfType<PlaygroundStreamingComplete>().Which;
+        complete.promptTemplateInfo!.source.Should().Be(source);
+        complete.dataFlowSteps!.Single(s => s.stepName == "System Prompt").details["source"].Should().Be(source);
+    }
+
+    /// <summary>An active agent the repository returns, and the system prompts the gateway receives, one per call.</summary>
+    private List<string> ArrangeAgent(string? systemPrompt, out Guid agentDefId, string? chatLanguage = null)
+    {
+        var id = Guid.NewGuid();
+        agentDefId = id;
+        var agentDef = CreateActiveAgentDefinition(id, "Referee", systemPrompt);
+        if (chatLanguage is not null)
+        {
+            agentDef.SetChatLanguage(chatLanguage);
+        }
+
+        _mockAgentDefinitionRepository
+            .Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(agentDef);
+
+        var prompts = new List<string>();
+        _mockLlmService
+            .Setup(c => c.GenerateCompletionStreamWithModelAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(),
+                It.IsAny<double?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback((string _, string system, string _, RequestSource _, double? _, int? _, CancellationToken _) =>
+                prompts.Add(system))
+            .Returns(() => ToAsyncEnumerable(new[] { new StreamChunk("One sentence.") }));
+        return prompts;
+    }
+
+    private async Task<List<RagStreamingEvent>> RunAsync(PlaygroundChatCommand command)
+    {
+        var events = new List<RagStreamingEvent>();
+        await foreach (var @event in _handler.Handle(command, CancellationToken.None))
+        {
+            events.Add(@event);
+        }
+
+        return events;
+    }
+
+    #endregion
+
     #region Helpers
 
     private void SetupLlmClientStream(StreamChunk[] chunks)

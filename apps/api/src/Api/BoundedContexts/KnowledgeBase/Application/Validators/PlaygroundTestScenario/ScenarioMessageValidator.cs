@@ -10,7 +10,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Validators.PlaygroundTes
 /// <remarks>
 /// A user message is what the playground sends to the chat when the scenario runs, so it has the chat's limit
 /// (<see cref="PlaygroundLimits.ChatMessageMaxLength"/>): a scenario that saves can always run. System and assistant
-/// messages never reach the chat and keep <see cref="PlaygroundLimits.ScenarioMessageMaxLength"/>.
+/// messages keep <see cref="PlaygroundLimits.ScenarioMessageMaxLength"/>; a system message, which the run sends in place
+/// of the agent's prompt since #5423, fits within <see cref="PlaygroundLimits.AgentPromptMaxLength"/>.
 /// </remarks>
 internal sealed class ScenarioMessageValidator : AbstractValidator<ScenarioMessage>
 {

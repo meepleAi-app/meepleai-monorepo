@@ -1,0 +1,5 @@
+{
+  "message": "How many cards does each player start with?",
+  "systemMessage": "You are a strict rules referee. Answer in one sentence.",
+  "strategy": "SingleModel"
+}

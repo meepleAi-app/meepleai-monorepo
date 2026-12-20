@@ -1,9 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 
-// Mock the LibraryHub orchestrator so we don't pull in its downstream deps
-vi.mock('../_components/LibraryHub', () => ({
-  LibraryHub: () => <div data-testid="library-hub">Library Hub</div>,
+// Mock the LibraryHome page so we don't pull in its downstream deps
+vi.mock('@/components/features/library-home', () => ({
+  LibraryHome: () => <div data-testid="library-home">Library Home</div>,
 }));
 
 vi.mock('../AddGameDrawer', () => ({
@@ -16,11 +16,11 @@ describe('LibraryContent', () => {
     vi.resetModules();
   });
 
-  it('renders the LibraryHub as the sole canonical content', async () => {
+  it('renders LibraryHome as the sole canonical content', async () => {
     vi.resetModules();
     const mod = await import('../_content');
     render(<mod.LibraryContent />);
-    expect(screen.getByTestId('library-hub')).toBeInTheDocument();
+    expect(screen.getByTestId('library-home')).toBeInTheDocument();
   });
 
   it('exposes a LibraryLoadingSkeleton for the Suspense fallback', async () => {

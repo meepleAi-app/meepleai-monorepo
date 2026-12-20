@@ -1,26 +1,76 @@
 /**
- * @mockup admin-mockups/design_files/sp4-library-desktop.html
- * @mockup admin-mockups/design_files/sp4-library-mobile.html
+ * @mockup admin-mockups/design_files/page-library-home-and-nav.html
  *
- * sp4-library-desktop + sp4-library-mobile — DS-17-12 #2214.
+ * La libreria come home — #5464, tappa 4 di #5297. Il punto d'ingresso della pagina (`/library`), a due larghezze: la
+ * griglia a due colonne del telefono (mockup, state-01-default) e quella larga del desktop. Gli altri stati (vuota,
+ * caricamento, errore, filtri, ricerca senza risultati) sono in `_content.stories.tsx`.
  *
- * Multi-variant story covering both sp4-library-desktop (Default) and
- * sp4-library-mobile (MobileVariant forward-refactor) mockups.
- * Mockup parity: admin-mockups/design_files/sp4-library-{desktop,mobile}.{html,jsx}.
- * Post Stage 0 BGG cleanup (commit 79bcbda0e).
- *
- * sp4-library-mobile design_intent: forward-refactor → designer review tracking issue #2216.
- *
- * Note: Detailed desktop frame matrix (frames 09-17) lives in _content.stories.tsx.
- * This file covers the page-level entry point at both viewport breakpoints.
- *
- * Refs: spec docs/superpowers/specs/2026-06-11-ds-17-phase-c-2-sp4-split-and-ds-17-12-design.md,
- *       umbrella #2214, tracking #2216.
+ * Il server risponde `GET /api/v1/library/home`; qui con i giochi (Default, MobileVariant) o con l'elenco vuoto (Empty).
  */
+
+import { http, HttpResponse } from 'msw';
 
 import LibraryPage from './page';
 
 import type { Meta, StoryObj } from '@storybook/react';
+
+const HOME_URL = '*/api/v1/library/home';
+
+const HOME_WITH_GAMES = {
+  games: [
+    {
+      gameId: '00000000-0000-4000-8000-000000000001',
+      isPrivate: false,
+      title: 'Wingspan',
+      tint: 'Bosco',
+      coverUrl: null,
+      minPlayers: 1,
+      maxPlayers: 5,
+      rulesReady: true,
+      lastCompletedAt: '2026-12-02T20:15:00Z',
+      inProgress: false,
+    },
+    {
+      gameId: '00000000-0000-4000-8000-000000000002',
+      isPrivate: false,
+      title: 'Brass: Birmingham',
+      tint: 'Notte',
+      coverUrl: null,
+      minPlayers: 2,
+      maxPlayers: 4,
+      rulesReady: true,
+      lastCompletedAt: null,
+      inProgress: true,
+    },
+    {
+      gameId: '00000000-0000-4000-8000-000000000003',
+      isPrivate: false,
+      title: 'Azul',
+      tint: 'Petrolio',
+      coverUrl: null,
+      minPlayers: 2,
+      maxPlayers: 4,
+      rulesReady: false,
+      lastCompletedAt: null,
+      inProgress: false,
+    },
+    {
+      gameId: '00000000-0000-4000-8000-000000000004',
+      isPrivate: true,
+      title: 'Draghi di casa',
+      tint: 'Terracotta',
+      coverUrl: null,
+      minPlayers: 2,
+      maxPlayers: 6,
+      rulesReady: false,
+      lastCompletedAt: null,
+      inProgress: false,
+    },
+  ],
+};
+
+const withGames = [http.get(HOME_URL, () => HttpResponse.json(HOME_WITH_GAMES))];
+const withoutGames = [http.get(HOME_URL, () => HttpResponse.json({ games: [] }))];
 
 const meta: Meta<typeof LibraryPage> = {
   title: 'Pages/SP4/Library / Page Variants',
@@ -31,14 +81,12 @@ const meta: Meta<typeof LibraryPage> = {
     docs: {
       description: {
         component:
-          '#2214 DS-17-12. Authenticated library catalog page entry point. Default = desktop primary (sp4-library-desktop). MobileVariant = forward-refactor mobile <768px (sp4-library-mobile, designer review tracking #2216).',
+          '#5464, tappa 4 di #5297. `/library` è la home: «I miei giochi», ricerca, tre filtri e la griglia dei giochi del catalogo e privati. Default = desktop, MobileVariant = telefono (<768px), Empty = la libreria vuota.',
       },
     },
-    // `Default` (desktop) and `MobileVariant` exports both cover the canonical
-    // `default` state for their respective mockups (sp4-library-desktop /
-    // sp4-library-mobile) — no `mswForState('default')` string literal for
-    // lint:storybook-states to detect (#2342 Task 4 bonifica).
-    canonicalStates: ['default'],
+    // `Default`/`MobileVariant` coprono `default` e `Empty` copre `empty`; gli altri stati sono in `_content.stories.tsx`.
+    // L'euristica del gate non legge gli stati dai gestori, quindi si dichiarano (#2342 Task 4).
+    canonicalStates: ['default', 'empty'],
   },
 };
 
@@ -46,27 +94,29 @@ export default meta;
 
 type Story = StoryObj<typeof LibraryPage>;
 
-/**
- * Desktop primary — sp4-library-desktop frames 09-17.
- * Full desktop layout with MiniNav, LibraryHybridGrid, and RecentActivityRail.
- * Detailed frame matrix available in _content.stories.tsx.
- */
+/** Desktop: la griglia larga, la ricerca e i filtri sulla stessa riga. */
 export const Default: Story = {
-  name: 'Desktop (sp4-library-desktop)',
+  name: 'Desktop',
   parameters: {
     viewport: { defaultViewport: 'desktop' },
+    msw: { handlers: withGames },
   },
 };
 
-/**
- * Mobile forward-refactor — sp4-library-mobile <768px.
- * Compact hero + simplified tabs (Games/Sessions/Chat + overflow) + 1-col MeepleCard list.
- * design_intent: forward-refactor → designer review in progress (tracking #2216).
- * Components render responsively; mobile breakpoint forces narrow layout.
- */
+/** Telefono (<768px): la griglia a due colonne del mockup. */
 export const MobileVariant: Story = {
-  name: 'Mobile forward-refactor (sp4-library-mobile, tracking #2216)',
+  name: 'Telefono',
   parameters: {
     viewport: { defaultViewport: 'mobile1' },
+    msw: { handlers: withGames },
+  },
+};
+
+/** La libreria vuota: l'invito ad aggiungere il primo gioco. */
+export const Empty: Story = {
+  name: 'Libreria vuota',
+  parameters: {
+    viewport: { defaultViewport: 'desktop' },
+    msw: { handlers: withoutGames },
   },
 };

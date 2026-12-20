@@ -21,7 +21,7 @@ const STORIES = [
   { name: 'Button (primitive control)', slug: 'ui-button--default' },
   {
     name: 'Library Frame09 (pilot)',
-    slug: 'pages-sp4-library-mockup-matrix--frame-09-all-grid-rail',
+    slug: 'pages-sp4-library-mockup-matrix--frame-09-default',
   },
   {
     name: 'Library Frame13 (pilot empty)',

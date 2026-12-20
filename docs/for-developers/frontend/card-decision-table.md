@@ -24,6 +24,7 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/shared-games` | shared tile | game | `MeepleCardGame` | grid |
 | `/games?tab=discover`, `/games?tab=catalog`, `/games?tab=trending` | `SharedGame` | game | `MeepleGameCatalogCard` | grid · featured · hero |
 | `/games` catalog (legacy Game API), dashboard recent | `Game` | game | `MeepleGameCard` | grid · compact |
+| `/library` (home, `LibraryHome`) | `LibraryHomeGame` (`GET /api/v1/library/home`) | game | `LibraryHomeGrid` | grid |
 | `/library?tab=games` (owned) | `UserLibraryEntry` | game | `MeepleUserLibraryCard` | grid |
 | `/library?tab=games`, dashboard, home feed | `UserLibraryEntry` | game | `MeepleLibraryGameCard` | grid · compact · list |
 | `/agents`, `/library?tab=agents`, `/hub/agents` | `AgentDto` / `AgentSummary` | agent | `MeepleAgentCard` | grid |

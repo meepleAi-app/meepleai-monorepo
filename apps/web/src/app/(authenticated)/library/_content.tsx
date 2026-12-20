@@ -3,19 +3,17 @@
 /**
  * Library Page Client Content
  *
- * Renders the canonical Library Hub with its carousel landing layout and the
- * AddGameDrawer (driven by `?action=add`). Legacy tab routes (`?tab=personal`,
- * `?tab=catalogo`, `?tab=wishlist`) were removed in favour of the Hub as the
- * single entry point. Wishlist remains reachable as a standalone route at
- * `/library/wishlist`.
+ * La libreria è la home (#5464, tappa 4 di #5297): «I miei giochi», la ricerca, i filtri e la griglia dei giochi
+ * dell'utente, del catalogo e privati (`LibraryHome`), più l'AddGameDrawer, che si apre con `?action=add`. Le schede
+ * del vecchio hub (`?tab=…`) non ci sono più. La wishlist resta una rotta a sé, `/library/wishlist`.
  */
 
 import { useEffect } from 'react';
 
+import { LibraryHome } from '@/components/features/library-home';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { useRecentsStore } from '@/stores/use-recents';
 
-import { LibraryHub } from './_components/LibraryHub';
 import { AddGameDrawerController } from './AddGameDrawer';
 
 // ── Loading skeleton ──────────────────────────────────────────────────────────
@@ -46,7 +44,7 @@ export function LibraryContent() {
 
   return (
     <>
-      <LibraryHub />
+      <LibraryHome />
       {/* AddGameDrawer — driven by ?action=add URL param (Issue #5168) */}
       <AddGameDrawerController />
     </>

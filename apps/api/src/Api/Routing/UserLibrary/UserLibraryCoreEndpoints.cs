@@ -10,6 +10,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.UserLibrary.Application.Commands;
 using Api.BoundedContexts.UserLibrary.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
+using Api.BoundedContexts.UserLibrary.Application.Queries.GetLibraryHome;
 using Api.Extensions;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.DTOs;
@@ -29,6 +30,7 @@ internal static class UserLibraryCoreEndpoints
     {
         MapGetUserLibraryEndpoint(group);
         MapGetLibraryStatsEndpoint(group);
+        MapGetLibraryHomeEndpoint(group);
         MapGetLibraryQuotaEndpoint(group);
 
         // Library activity feed (Issue #642 — Wave B.3 followup)
@@ -143,6 +145,37 @@ internal static class UserLibraryCoreEndpoints
         .WithTags("Library")
         .WithSummary("Get library statistics")
         .WithDescription("Returns statistics about user's library including total games, favorites count, and date range.");
+    }
+
+    /// <summary>
+    /// #5464: la home è la libreria. Una chiamata sola dà ogni gioco del chiamante, del catalogo e privato, con
+    /// quello che la griglia mostra. Il ruolo si legge dalla sessione come fa la rotta dello stato della KB.
+    /// </summary>
+    private static void MapGetLibraryHomeEndpoint(RouteGroupBuilder group)
+    {
+        group.MapGet("/library/home", async (
+            IMediator mediator,
+            HttpContext context,
+            CancellationToken ct) =>
+        {
+            var (authenticated, session, error) = context.TryGetAuthenticatedUser();
+            if (!authenticated) return error!;
+
+            if (!TryGetUserId(context, session, out var userId))
+            {
+                return Results.Unauthorized();
+            }
+
+            var query = new GetLibraryHomeQuery(userId, session?.Principal?.EffectiveActor.Role ?? "User");
+            var result = await mediator.Send(query, ct).ConfigureAwait(false);
+
+            return Results.Ok(result);
+        })
+        .RequireAuthenticatedUser()
+        .Produces<LibraryHomeDto>(200)
+        .WithTags("Library")
+        .WithSummary("Get the library home")
+        .WithDescription("Returns every game of the caller's library, catalog and private, with what the home grid shows: title, tint, cover, players, whether the rules are ready, when the game was last played and whether a game is in progress. Not paginated: the library is capped by the quota; the client orders it.");
     }
 
     private static void MapGetLibraryQuotaEndpoint(RouteGroupBuilder group)

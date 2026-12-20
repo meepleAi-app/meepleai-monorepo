@@ -24,10 +24,19 @@ vi.mock('@/lib/api', () => ({
   api: { library: { addPrivateGame: (...args: unknown[]) => addPrivateGame(...args) } },
 }));
 
+// Mounted as the two real pages mount it (`UserWizardClient`): the user wizard, with «Salta PDF».
 function renderUserStep(onComplete = vi.fn()) {
-  render(<GameCreationStep mode="user" onComplete={onComplete} onBack={vi.fn()} />);
+  render(
+    <GameCreationStep
+      mode="user"
+      allowSkipPdf
+      onSkipPdf={vi.fn()}
+      onComplete={onComplete}
+      onBack={vi.fn()}
+    />
+  );
   fireEvent.change(screen.getByLabelText(/Nome del Gioco/), { target: { value: 'Catan' } });
-  fireEvent.click(screen.getByRole('button', { name: /Crea Gioco/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Crea e Continua/ }));
   return onComplete;
 }
 
@@ -54,6 +63,10 @@ describe('GameCreationStep — private games at the limit (#5397)', () => {
       'Hai raggiunto il limite di giochi privati del tuo piano. Cancellane uno per aggiungerne un altro.'
     );
     expect(onComplete).not.toHaveBeenCalled();
+    // The early return leaves through `finally`: the user can delete a game elsewhere and try again.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Crea e Continua/ })).toBeEnabled()
+    );
   });
 
   it("another failure still says «Creazione fallita:» with the server's message", async () => {

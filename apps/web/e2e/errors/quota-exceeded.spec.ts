@@ -107,10 +107,10 @@ async function setupQuotaExceededMocks(
     } else if (method === 'POST') {
       if (libraryFull && tier !== 'Premium') {
         await route.fulfill({
-          status: 403,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({
-            error: 'Quota exceeded',
+            error: 'quota_exceeded',
             message: `Game library limit reached (${quotaStatus.library.max} games for ${tier} tier). Remove a game from your library to add another.`,
             quotaType: 'library',
             current: quotaStatus.library.current,
@@ -149,10 +149,10 @@ async function setupQuotaExceededMocks(
     } else if (method === 'POST') {
       if (sessionsFull && tier !== 'Premium') {
         await route.fulfill({
-          status: 403,
+          status: 400,
           contentType: 'application/json',
           body: JSON.stringify({
-            error: 'Quota exceeded',
+            error: 'quota_exceeded',
             message: `Session limit reached (${quotaStatus.sessions.max} active sessions for ${tier} tier). Close an active session to start a new one.`,
             quotaType: 'sessions',
             current: quotaStatus.sessions.current,

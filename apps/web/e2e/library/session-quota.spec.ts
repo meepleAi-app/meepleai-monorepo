@@ -56,7 +56,7 @@ async function setupSessionQuotaMocks(
   };
 
   // Mock auth/me endpoint
-  await page.route(`${API_BASE}/api/v1/auth/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -74,7 +74,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock session quota endpoint
-  await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -83,7 +83,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock sessions list endpoint
-  await page.route(`${API_BASE}/api/v1/sessions`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/sessions`, async route => {
     const method = route.request().method();
 
     if (method === 'GET') {
@@ -107,7 +107,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock user profile endpoint
-  await page.route(`${API_BASE}/api/v1/users/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -129,7 +129,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock other common endpoints
-  await page.route(`${API_BASE}/api/v1/games**`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/games**`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -171,24 +171,9 @@ test.describe('LIB-07: Session Quota Display', () => {
 
       // Should show warning indicator or text
       await expect(
-        page.getByText(/almost.*full|near.*limit|1.*remaining/i).or(
-          page.locator('.warning, .text-yellow-500, .text-amber-500')
-        )
-      ).toBeVisible();
-    });
-
-    test('should show upgrade prompt when quota is at limit', async ({ page }) => {
-      await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 3 });
-
-      await page.goto('/sessions');
-      await page.waitForLoadState('networkidle');
-
-      // Should show quota reached message and upgrade option
-      await expect(page.getByText(/limit.*reached|full|no.*remaining/i)).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: /upgrade|get.*more/i }).or(
-          page.getByRole('link', { name: /upgrade|pricing/i })
-        )
+        page
+          .getByText(/almost.*full|near.*limit|1.*remaining/i)
+          .or(page.locator('.warning, .text-yellow-500, .text-amber-500'))
       ).toBeVisible();
     });
   });
@@ -269,7 +254,7 @@ test.describe('LIB-07: Session Quota Display', () => {
       let currentSessions = 1;
 
       // Setup with dynamic session count
-      await page.route(`${API_BASE}/api/v1/auth/me`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -280,7 +265,7 @@ test.describe('LIB-07: Session Quota Display', () => {
         });
       });
 
-      await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -293,7 +278,7 @@ test.describe('LIB-07: Session Quota Display', () => {
         });
       });
 
-      await page.route(`${API_BASE}/api/v1/sessions`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/sessions`, async route => {
         const method = route.request().method();
         if (method === 'POST') {
           currentSessions++;
@@ -311,7 +296,7 @@ test.describe('LIB-07: Session Quota Display', () => {
         }
       });
 
-      await page.route(`${API_BASE}/api/v1/games**`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/games**`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',

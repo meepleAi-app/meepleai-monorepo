@@ -22,9 +22,14 @@ export const PRIVATE_GAMES_FULL_MESSAGE =
 
 const ADD_TO_LIBRARY_FAILED = 'Impossibile aggiungere il gioco. Riprova.';
 
+/** The library full, recognized by the code of the answer of `POST /api/v1/library/games/{id}`. */
+export function isLibraryQuotaError(error: unknown): boolean {
+  return error instanceof ApiError && error.code === LIBRARY_QUOTA_EXCEEDED_CODE;
+}
+
 /** The toast of a refused «Aggiungi alla libreria». */
 export function addToLibraryErrorMessage(error: unknown): string {
-  if (error instanceof ApiError && error.code === LIBRARY_QUOTA_EXCEEDED_CODE) {
+  if (isLibraryQuotaError(error)) {
     return LIBRARY_FULL_MESSAGE;
   }
   return error instanceof Error ? error.message : ADD_TO_LIBRARY_FAILED;

@@ -7,16 +7,22 @@
  *
  * Legge il server (`GET /api/v1/live-sessions/in-progress`), non uno store del client: c'è anche dopo un ricaricamento
  * e su un altro dispositivo. Prende il posto della pillola della barra in alto, dello slot «Live» della barra in basso,
- * del bottone «Torna alla partita» e della mano della partita (`ContextualHandBottomBar`).
+ * del bottone «Torna alla partita» e della mano della partita, la barra fissa in fondo al telefono.
  *
  * Non c'è:
- * - mentre carica, dopo un errore, e quando non c'è una partita: una partita che non si sa se esista non si annuncia;
+ * - mentre carica, se la prima lettura fallisce, e quando non c'è una partita: una partita che non si sa se esista non
+ *   si annuncia. Una rilettura che fallisce dopo una lettura riuscita non la spegne: resta l'ultimo dato buono, e la
+ *   rilettura successiva lo corregge;
  * - sulle rotte immersive ({@link isImmersiveRoute}): la pagina live ha la sua barra, e le altre il loro fondo;
  * - sulla pagina del gioco di quella partita (`/library/{id}`, per un privato `/library/private/{id}`), che ha già la
  *   sua «Partita in corso». Le sottopagine (la chat del gioco, `/library/{id}/agent`) la mostrano.
  *
  * Il colore del gioco sta solo nella miniatura e in «Riprendi»; il resto della barra usa i token del tema. Il testo si
  * ridisegna ogni 30 secondi: «da 45 min» diventa «da 46 min» senza chiedere niente al server.
+ *
+ * «Riprendi» è un bersaglio da 44 px (WCAG 2.5.5) con la pillola da 36 del mockup: il link è alto 44 e largo almeno 44,
+ * e i margini verticali negativi (4 + 4) gli fanno prendere il posto del padding della barra, che resta alta quanto
+ * con la pillola sola. La pillola sta dentro, e l'anello del fuoco la segue.
  */
 
 import { useEffect, useState, type JSX } from 'react';
@@ -93,9 +99,15 @@ export function LiveSessionBar(): JSX.Element | null {
         </span>
         <Link
           href={`/sessions/${session.id}/live`}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-tint-cta px-3 py-2 text-xs font-extrabold text-tint-cta-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          data-slot="live-session-bar-resume"
+          className="group -my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-none"
         >
-          <span aria-hidden="true">▶</span> Riprendi
+          <span
+            data-slot="live-session-bar-resume-pill"
+            className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full bg-tint-cta px-3 text-xs font-extrabold text-tint-cta-fg group-focus-visible:ring-2 group-focus-visible:ring-ring group-focus-visible:ring-offset-2"
+          >
+            <span aria-hidden="true">▶</span> Riprendi
+          </span>
         </Link>
       </aside>
     </GameTintScope>

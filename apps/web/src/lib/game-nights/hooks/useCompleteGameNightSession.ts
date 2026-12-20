@@ -13,6 +13,7 @@
 
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 
+import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
 import { gameNightSessionClient } from '@/lib/api/clients/gameNightSessionClient';
 
 import { gameNightLiveKeys } from './useGameNightLive';
@@ -34,6 +35,8 @@ export function useCompleteGameNightSession(
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: gameNightLiveKeys.detail(gameNightId) });
       void queryClient.invalidateQueries({ queryKey: nightLiveDiaryKeys.detail(gameNightId) });
+      // #5464: the game that just ended is no longer «in progress»: the bar at the top of every page drops it.
+      void queryClient.invalidateQueries({ queryKey: inProgressLiveSessionKey });
     },
     retry: false,
   });

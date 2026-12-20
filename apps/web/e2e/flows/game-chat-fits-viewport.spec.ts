@@ -187,6 +187,43 @@ test.describe('the game chat fits the phone (#5406)', () => {
     });
   }
 
+  // #5464: «Riprendi» è un bersaglio da 44 px (WCAG 2.5.5) con la pillola da 36 px del mockup, e la barra non cresce per
+  // questo: i margini negativi del link riprendono i 4 px sopra e sotto. jsdom non fa layout, e il test di classi di
+  // `LiveSessionBar.test.tsx` fissa il contratto; qui si misura nel browser.
+  test('«Riprendi» is a 44 px target inside a pill of 36 px, within the bar', async ({
+    page,
+    chatBackend,
+  }) => {
+    await chatBackend({ currentSession: 'paused' });
+    await openChatFromTheGamePage(page);
+    await expect(liveBar(page)).toBeVisible();
+
+    const link = liveBar(page).getByRole('link', { name: /Riprendi/ });
+    const pill = link.locator('[data-slot="live-session-bar-resume-pill"]');
+    const bar = await box(page, liveBar(page));
+    const target = await box(page, link);
+    const pillBox = await box(page, pill);
+
+    expect(target.height, 'the link is at least 44 px tall').toBeGreaterThanOrEqual(44);
+    expect(target.width, 'the link is at least 44 px wide').toBeGreaterThanOrEqual(44);
+    expect(pillBox.height, 'the pill keeps the 36 px of the mockup').toBeLessThan(40);
+    expect(target.y, 'the target stays inside the bar, top').toBeGreaterThanOrEqual(bar.y - 0.5);
+    expect(target.y + target.height, 'the target stays inside the bar, bottom').toBeLessThanOrEqual(
+      bar.y + bar.height + 0.5
+    );
+    // The edges of the 44 px box, outside the pill, are still the link: a tap there goes through.
+    for (const y of [target.y + 1, target.y + target.height - 1]) {
+      const hit = await link.evaluate(
+        (el, [px, py]) => {
+          const at = document.elementFromPoint(px, py);
+          return at !== null && el.contains(at);
+        },
+        [target.x + target.width / 2, y] as const
+      );
+      expect(hit, `a tap at y ${Math.round(y)} lands on «Riprendi»`).toBe(true);
+    }
+  });
+
   test('with a conversation taller than the window, it scrolls inside the chat', async ({
     page,
     chatBackend,

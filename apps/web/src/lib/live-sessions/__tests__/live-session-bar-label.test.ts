@@ -29,6 +29,13 @@ describe('formatElapsed', () => {
     expect(formatElapsed(-5 * MIN)).toBe('meno di un minuto');
   });
 
+  it.each([NaN, Infinity, -Infinity])(
+    '%s non è un tempo: «meno di un minuto», mai «NaN h NaN min»',
+    ms => {
+      expect(formatElapsed(ms)).toBe('meno di un minuto');
+    }
+  );
+
   it('conta i minuti interi, per difetto', () => {
     expect(formatElapsed(59_999)).toBe('meno di un minuto');
     expect(formatElapsed(MIN)).toBe('1 min');
@@ -86,5 +93,21 @@ describe('liveSessionBarLabel', () => {
   it("un'ora d'inizio nel futuro, per orologi sfasati, non dà un tempo negativo", () => {
     const skewed = session({ startedAt: new Date(NOW.getTime() + 5 * MIN).toISOString() });
     expect(liveSessionBarLabel(skewed, NOW)).toBe('In corso da meno di un minuto');
+  });
+
+  // Lo schema accetta `startedAt`/`pausedAt` come stringhe qualunque: una data illeggibile fa `Date.parse` → NaN, e la
+  // barra dice «meno di un minuto» invece di «NaN h NaN min» (il guasto è del server: non c'è un tempo da inventare).
+  it("una data d'inizio illeggibile dà «meno di un minuto», non «NaN»", () => {
+    const label = liveSessionBarLabel(session({ startedAt: 'non-una-data' }), NOW);
+
+    expect(label).toBe('In corso da meno di un minuto');
+    expect(label).not.toMatch(/NaN/);
+  });
+
+  it('una data di pausa illeggibile dà «meno di un minuto», non «NaN»', () => {
+    const label = liveSessionBarLabel(session({ status: 'Paused', pausedAt: 'non-una-data' }), NOW);
+
+    expect(label).toBe('In pausa da meno di un minuto');
+    expect(label).not.toMatch(/NaN/);
   });
 });

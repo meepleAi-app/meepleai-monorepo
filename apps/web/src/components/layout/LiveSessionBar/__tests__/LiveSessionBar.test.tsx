@@ -70,6 +70,17 @@ async function settled(): Promise<void> {
   });
 }
 
+/**
+ * Una rilettura da fuori (`refetchQueries`): React Query avvisa chi osserva con un `setTimeout(0)`, quindi basta il
+ * microtask di `act` per aggiornare la cache ma non per ridisegnare. Si lascia girare anche quel giro.
+ */
+async function refetchAndRedraw(queryClient: QueryClient): Promise<void> {
+  await act(async () => {
+    await queryClient.refetchQueries({ queryKey: inProgressLiveSessionKey });
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+  });
+}
+
 const bar = (): HTMLElement | null =>
   screen.queryByRole('complementary', { name: 'Partita in corso' });
 
@@ -202,16 +213,18 @@ describe("LiveSessionBar — quando non c'è", () => {
     expect(bar()).toBeNull();
   });
 
-  it('se la lettura fallisce non rende niente', async () => {
+  it("se la PRIMA lettura fallisce non rende niente: non c'è un dato da tenere", async () => {
     getInProgress.mockRejectedValue(new Error('boom'));
 
-    renderBar();
+    const { queryClient } = renderBar();
     // retry: 1 — the second answer is the failure the bar acts on.
     await waitFor(() => expect(getInProgress).toHaveBeenCalledTimes(2));
     await act(async () => {
       await Promise.resolve();
     });
 
+    expect(queryClient.getQueryState(inProgressLiveSessionKey)).toMatchObject({ status: 'error' });
+    expect(queryClient.getQueryData(inProgressLiveSessionKey)).toBeUndefined();
     expect(bar()).toBeNull();
   });
 
@@ -327,5 +340,77 @@ describe('LiveSessionBar — il testo si ridisegna', () => {
     unmount();
 
     expect(clearIntervalSpy).toHaveBeenCalledWith(barIntervalId);
+  });
+});
+
+describe('LiveSessionBar — dopo un errore di rilettura', () => {
+  it("una rilettura che fallisce dopo una lettura riuscita tiene l'ultimo dato buono", async () => {
+    // Un errore di rete non spegne una partita che c'era: la barra aspetta la rilettura successiva.
+    getInProgress.mockResolvedValueOnce(session());
+    const { queryClient } = renderBar();
+    expect(
+      await screen.findByRole('complementary', { name: 'Partita in corso' })
+    ).toHaveTextContent('Wingspan');
+
+    getInProgress.mockRejectedValue(new Error('rete'));
+    await refetchAndRedraw(queryClient);
+
+    // La rilettura è fallita (e ritentata una volta, retry: 1), e il dato di prima è ancora lì.
+    expect(getInProgress).toHaveBeenCalledTimes(3);
+    expect(queryClient.getQueryState(inProgressLiveSessionKey)).toMatchObject({ status: 'error' });
+    expect(bar()).toHaveTextContent('Wingspan');
+    expect(screen.getByRole('link', { name: /Riprendi/ })).toHaveAttribute(
+      'href',
+      '/sessions/s1/live'
+    );
+  });
+
+  it('e la rilettura successiva, riuscita, lo corregge: senza partita la barra se ne va', async () => {
+    getInProgress.mockResolvedValueOnce(session());
+    const { queryClient } = renderBar();
+    await screen.findByRole('complementary', { name: 'Partita in corso' });
+    getInProgress.mockRejectedValueOnce(new Error('rete')).mockRejectedValueOnce(new Error('rete'));
+    await refetchAndRedraw(queryClient);
+    expect(queryClient.getQueryState(inProgressLiveSessionKey)).toMatchObject({ status: 'error' });
+    expect(bar()).not.toBeNull();
+
+    getInProgress.mockResolvedValue(null);
+    await refetchAndRedraw(queryClient);
+
+    expect(queryClient.getQueryState(inProgressLiveSessionKey)).toMatchObject({
+      status: 'success',
+    });
+    expect(bar()).toBeNull();
+  });
+});
+
+describe('LiveSessionBar — «Riprendi» è un bersaglio da 44 px', () => {
+  // jsdom non fa layout: qui si fissa il contratto delle classi, come per le azioni delle sezioni della pagina del
+  // gioco (#5409); la misura vera, nel browser, è in `e2e/flows/game-chat-fits-viewport.spec.ts`.
+  it('il link è alto e largo almeno 44, e la pillola da 36 del mockup sta dentro', async () => {
+    getInProgress.mockResolvedValue(session());
+    renderBar();
+
+    const link = await screen.findByRole('link', { name: /Riprendi/ });
+
+    expect(link).toHaveClass('inline-flex', 'items-center', 'justify-center');
+    expect(link).toHaveClass('min-h-11', 'min-w-11');
+    // I 4 + 4 px in più della pillola da 36 li riprendono i margini negativi: la barra non cresce.
+    expect(link).toHaveClass('-my-1');
+    const pill = link.querySelector('[data-slot="live-session-bar-resume-pill"]');
+    expect(pill).toHaveClass('min-h-9', 'rounded-full', 'bg-tint-cta', 'text-tint-cta-fg');
+  });
+
+  it('il fuoco da tastiera cerchia la pillola, non il rettangolo da 44', async () => {
+    getInProgress.mockResolvedValue(session());
+    renderBar();
+
+    const link = await screen.findByRole('link', { name: /Riprendi/ });
+
+    expect(link).toHaveClass('group', 'focus-visible:outline-none');
+    expect(link.querySelector('[data-slot="live-session-bar-resume-pill"]')).toHaveClass(
+      'group-focus-visible:ring-2',
+      'group-focus-visible:ring-ring'
+    );
   });
 });

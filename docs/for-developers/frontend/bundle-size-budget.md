@@ -51,7 +51,8 @@ compressed bytes, and compares the sum to the budget in
   moved on, and nobody could tell which one was true.
 
 `apps/web/scripts/__tests__/check-bundle-budgets.test.ts` checks the file (the
-documents it cites exist, every note has a date, the routes below are budgeted)
+documents it cites exist, every note has a date, the JSON budgets exactly the
+routes of the table below)
 and the script (exit codes, path separators, report).
 
 ## Budgeted routes
@@ -84,9 +85,11 @@ their dates.
   that wire a required job (its own `needs`, `ci-success.needs`, the loop and its
   `case`, `ci-cost-tracker.needs`, `notify-end.needs`) are checked by
   `infra/scripts/tests/ci-success-required-jobs.bats`.
-- It always uploads `.next/diagnostics/bundle-budget-report.json` as the
+- It uploads `.next/diagnostics/bundle-budget-report.json` as the
   `bundle-budget-report-<run number>` artifact (30 days): the `measured` field of
-  each route is what to compare.
+  each route is what to compare. The script writes the report whenever it can
+  read the build and the budgets, even when a route or a chunk is missing; with
+  no build, or no budgets file, it stops before, and the job log says why.
 
 To try the gate on a branch: `gh workflow run ci.yml --ref <branch>`.
 
@@ -171,13 +174,15 @@ says date, measure, commit and reason.
 2. Measure on Linux as above.
 3. In `.bundle-budgets.json`, set `gzippedBytes` to the measure rounded up to
    the thousand, and rewrite the route's `note`: date, measure, commit, reason.
-   A new route also goes into the table above and into the list that
-   `check-bundle-budgets.test.ts` requires, if it must stay budgeted.
+   A new route also goes into the table above: `check-bundle-budgets.test.ts`
+   wants the table and the JSON to list the same routes. A route that must
+   never lose its budget goes into the test's list of required routes too.
 4. Confirm with `gh workflow run ci.yml --ref <branch>`: the job is green and the
    artifact shows the same `measured` values.
 
 A route that disappears from the build gives exit 2 (configuration error), so a
-rename cannot silently drop its budget.
+rename cannot silently drop its budget. Deleting a route's entry from the JSON is
+seen by the test, because the table still lists it.
 
 ## History
 

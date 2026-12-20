@@ -76,6 +76,19 @@ describe('.bundle-budgets.json', () => {
     }
   );
 
+  // The document's table is what a reader takes for the budgeted routes: an entry
+  // deleted from the JSON alone would leave the gate green on that route.
+  it('budgets exactly the routes of the table in the document', () => {
+    const doc = readFileSync(
+      join(REPO_ROOT, 'docs/for-developers/frontend/bundle-size-budget.md'),
+      'utf8'
+    );
+    const section = doc.split('## Budgeted routes')[1]?.split('\n## ')[0] ?? '';
+    const tableRoutes = [...section.matchAll(/^\| `([^`]+)` \|/gm)].map(m => m[1]).sort();
+    expect(tableRoutes.length).toBeGreaterThan(0);
+    expect(Object.keys(budgets.routes).sort()).toEqual(tableRoutes);
+  });
+
   it('keeps the 5% tolerance decided in #5414', () => {
     expect(budgets.tolerance).toBe(0.05);
   });

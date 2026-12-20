@@ -558,7 +558,7 @@ export default function AgentPlaygroundPage() {
           <span
             id="system-message-count"
             className={`shrink-0 tabular-nums ${
-              systemMessage.length > SYSTEM_MESSAGE_MAX ? 'text-destructive' : ''
+              systemMessage.length > SYSTEM_MESSAGE_MAX ? 'text-destructive-text' : ''
             }`}
           >
             {systemMessage.length} / {SYSTEM_MESSAGE_MAX}

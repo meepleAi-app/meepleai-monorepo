@@ -9,7 +9,7 @@ namespace Api.Routing;
 
 /// <summary>
 /// Player action endpoints (Issue #4765), session join + role management (Issue #4766),
-/// export/share write operations (Issue #3347), invite write operations (Issue #3354),
+/// invite write operations (Issue #3354),
 /// media write operations (Issue #4760), chat write operations (Issue #4760),
 /// toolkit state write (Issue #5148), diary write (Issue #276),
 /// AI turn summary (Issue #277), and checkpoint write operations (Issue #278).

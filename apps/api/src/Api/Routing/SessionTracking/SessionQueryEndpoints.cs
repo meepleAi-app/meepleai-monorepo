@@ -354,7 +354,7 @@ internal static class SessionQueryEndpoints
         .Produces(404);
     }
 
-    // ========== Export and Sharing Endpoints (Issue #3347) ==========
+    // ========== Export Endpoint (Issue #3347) ==========
 
     private static void MapExportSessionPdfEndpoint(RouteGroupBuilder group)
     {

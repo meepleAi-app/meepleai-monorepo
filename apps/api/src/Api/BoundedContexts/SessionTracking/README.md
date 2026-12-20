@@ -649,7 +649,7 @@ A: Generic sessions don't require a game_id (for custom scorekeeping). GameSpeci
 A: Database UNIQUE constraint + retry logic in factory method. Collision probability: ~1 in 2 billion for 6-char code.
 
 **Q: Is the session code a secret?**
-A: It is a credential (#4883): whoever holds it can join (`POST /game-sessions/code/{code}/join`). It is shown only to the owner and the participants — never by an anonymous read (`/share`, the invite preview) and never in the Open Graph title of a share link. Removing a participant (kick) rotates the code and revokes the invite token (`Session.RemoveParticipant`), so the removed participant cannot walk back in; `SessionRepository.UpdateAsync` persists the new code.
+A: It is a credential (#4883): whoever holds it can join (`POST /game-sessions/code/{code}/join`). It is shown only to the owner and the participants — never by the anonymous invite preview. (#5373 removed the anonymous `/share` read and the share link, the other two places that answered or wrote one.) Removing a participant (kick) rotates the code and revokes the invite token (`Session.RemoveParticipant`), so the removed participant cannot walk back in; `SessionRepository.UpdateAsync` persists the new code.
 
 **Q: When to use Commands vs Queries?**
 A: Command = side effects (write). Query = no side effects (read). Commands implemented in GST-002.

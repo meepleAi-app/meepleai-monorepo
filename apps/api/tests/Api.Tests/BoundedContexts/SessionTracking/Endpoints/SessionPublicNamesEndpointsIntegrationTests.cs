@@ -38,9 +38,6 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
     private const string MartaAddress = "marta.rossi@example.test";      // her seat is the address
     private const string LucaAddress = "luca.bianchi@example.test";      // his seat holds the address
     private const string PaoloAddress = "paolo.neri@example.test";       // his seat is the part before the @
-    private const string OtherPaoloAddress = "paolo.neri@altro.test";    // seated as «paolo.neri (2)»
-    private const string GuestAddress = "ospite.gialli@example.test";    // a guest (no account) typed it as the name
-    private const string OtherGuestAddress = "lia.rosa@example.test";    // a guest whose typed name holds it
     private const string AnnaAddress = "anna.verdi@example.test";        // her seat is «Anna», fit to show
 
     private readonly SessionPublicNamesHostFixture _hostFixture;
@@ -58,7 +55,7 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
     {
         await _hostFixture.BeginTestAsync();
         _factory = _hostFixture.Factory;
-        // No session cookie: both routes are read by anyone.
+        // No session cookie: the invite preview is read by anyone, and the share route is gone for everyone.
         _client = _hostFixture.Client;
     }
 

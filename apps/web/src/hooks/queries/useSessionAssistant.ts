@@ -57,9 +57,24 @@ export interface AssistantActionError {
   readonly code: string | null;
 }
 
+/** #5420: the plan quota that is over, as the panel read says it. */
+export interface AssistantQuota {
+  readonly used: number;
+  readonly max: number;
+  /** When the count restarts, ISO 8601 with the zone. */
+  readonly resetsAt: string;
+}
+
+export interface AssistantAvailability {
+  readonly enabled: boolean;
+  readonly code: string | null;
+  /** Only with code `tier_limit_exceeded`. */
+  readonly quota: AssistantQuota | null;
+}
+
 export interface UseSessionAssistantResult {
   /** Null until the first read arrives. */
-  readonly availability: { readonly enabled: boolean; readonly code: string | null } | null;
+  readonly availability: AssistantAvailability | null;
   /** #4729: `false` = the game has no rulebook ready; `null` = unknown or not applicable. */
   readonly rulesLoaded: boolean | null;
   readonly isLoading: boolean;
@@ -80,6 +95,19 @@ const IDLE_TURN: AssistantTurnState = { running: false, tool: null, errorCode: n
 
 /** The fallback when a turn fails without a code (a network error, a broken stream). */
 export const ASSISTANT_UNAVAILABLE_CODE = 'assistant_unavailable';
+
+/**
+ * #5420: the turn route refused the question with 429 because another turn of the same host is still
+ * open (another tab, or the other panel of the page). The limiter writes no code of its own.
+ */
+export const ASSISTANT_TURN_IN_PROGRESS_CODE = 'turn_in_progress';
+
+/** #5420: how long after the announced restart the panel is read again, for a clock a little behind. */
+const AFTER_QUOTA_RESET_MS = 500;
+/** When the announced restart is already past for this clock: read again, but not in a loop. */
+const QUOTA_RESET_PAST_RETRY_MS = 60_000;
+/** Past this, `setTimeout` fires at once: a restart further away is read again at this distance. */
+const MAX_TIMER_MS = 2_147_483_647;
 
 function upsert(
   proposals: readonly AssistantProposalDto[],
@@ -103,6 +131,12 @@ function messagesOf(panel: SessionAssistantPanelDto): AssistantConversationMessa
 
 function codeOf(error: unknown): string | null {
   return error instanceof ApiError ? (error.code ?? null) : null;
+}
+
+/** The code of a turn refused before it started. */
+function turnCodeOf(error: unknown): string | null {
+  if (error instanceof ApiError && error.statusCode === 429) return ASSISTANT_TURN_IN_PROGRESS_CODE;
+  return codeOf(error);
 }
 
 export function useSessionAssistant(
@@ -134,6 +168,23 @@ export function useSessionAssistant(
     setMessages(messagesOf(panel.data));
     setProposals(panel.data.proposals);
   }, [panel.data]);
+
+  // #5420: with the plan quota over, the input is off and nothing else reads the panel again. The
+  // notice says when the count restarts: at that moment the read comes back by itself. Re-armed by
+  // every read, so a clock ahead of the server's retries every minute, not in a loop.
+  const quotaResetsAt =
+    panel.data?.availability.code === 'tier_limit_exceeded'
+      ? (panel.data.availability.quota?.resetsAt ?? null)
+      : null;
+  const { refetch, dataUpdatedAt } = panel;
+  useEffect(() => {
+    if (quotaResetsAt === null) return;
+    const until = Date.parse(quotaResetsAt) - Date.now();
+    if (Number.isNaN(until)) return;
+    const wait = until > 0 ? until + AFTER_QUOTA_RESET_MS : QUOTA_RESET_PAST_RETRY_MS;
+    const timer = setTimeout(() => void refetch(), Math.min(wait, MAX_TIMER_MS));
+    return () => clearTimeout(timer);
+  }, [quotaResetsAt, dataUpdatedAt, refetch]);
 
   /**
    * Reads the panel again and shows exactly that. Not an invalidation: when the server did not
@@ -222,7 +273,7 @@ export function useSessionAssistant(
       } catch (error) {
         setTurn(previous => ({
           ...previous,
-          errorCode: codeOf(error) ?? ASSISTANT_UNAVAILABLE_CODE,
+          errorCode: turnCodeOf(error) ?? ASSISTANT_UNAVAILABLE_CODE,
         }));
       } finally {
         turnRunning.current = false;
@@ -283,6 +334,7 @@ export function useSessionAssistant(
       ? {
           enabled: panel.data.availability.enabled,
           code: panel.data.availability.code ?? null,
+          quota: panel.data.availability.quota ?? null,
         }
       : null,
     rulesLoaded: panel.data?.rulesLoaded ?? null,

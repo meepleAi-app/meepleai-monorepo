@@ -546,9 +546,6 @@ internal static class KnowledgeBaseServiceExtensions
         // RAG Copyright KB Cards: per-chunk copyright tier resolution
         services.AddScoped<ICopyrightTierResolver, CopyrightTierResolver>();
 
-        // E4-3: Session query budget — Redis-backed per-session AI query tracking
-        services.AddScoped<ISessionQueryBudgetService, SessionQueryBudgetService>();
-
         // RAG Pipeline Hardening P1-2: per-query metrics logging to rag_quality_logs table
         services.AddScoped<IRagQualityTracker, RagQualityTracker>();
 

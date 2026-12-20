@@ -69,6 +69,7 @@ internal sealed class AssistantTurnRunner
     private readonly IAssistantRuleSourceFactory _ruleSources;
     private readonly IGroundedAnswerService _groundedAnswers;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly AssistantTurnQuota _quota;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AssistantTurnRunner> _logger;
 
@@ -82,6 +83,7 @@ internal sealed class AssistantTurnRunner
         IAssistantRuleSourceFactory ruleSources,
         IGroundedAnswerService groundedAnswers,
         IUnitOfWork unitOfWork,
+        AssistantTurnQuota quota,
         TimeProvider timeProvider,
         ILogger<AssistantTurnRunner> logger)
     {
@@ -94,13 +96,14 @@ internal sealed class AssistantTurnRunner
         _ruleSources = ruleSources ?? throw new ArgumentNullException(nameof(ruleSources));
         _groundedAnswers = groundedAnswers ?? throw new ArgumentNullException(nameof(groundedAnswers));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _quota = quota ?? throw new ArgumentNullException(nameof(quota));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <summary>
-    /// I controlli di §6.2, passo 1. Lancia le eccezioni che il middleware traduce in stato HTTP: nessun
-    /// evento è ancora partito.
+    /// I controlli di §6.2, passo 1, più la quota del piano (#5420). Lancia le eccezioni che il middleware traduce in
+    /// stato HTTP: nessun evento è ancora partito.
     /// </summary>
     public async Task<PreparedAssistantTurn> PrepareAsync(AskSessionAssistantCommand command, CancellationToken cancellationToken)
     {
@@ -137,6 +140,17 @@ internal sealed class AssistantTurnRunner
         {
             throw new ConflictException(code, availability.Problem!);
         }
+
+        // #5420: la quota del piano, dopo i controlli della sessione e del profilo, nell'ordine del pannello. Il turno
+        // si conta quando viene ammesso: le chiamate al modello partono da qui, e un client che si disconnette a metà
+        // le ha già fatte pagare.
+        var quota = await _quota.CheckAsync(command.UserId, cancellationToken).ConfigureAwait(false);
+        if (quota.Exceeded)
+        {
+            throw quota.ToException();
+        }
+
+        await _quota.CountAdmittedTurnAsync(quota, cancellationToken).ConfigureAwait(false);
 
         return new PreparedAssistantTurn(command, availability.Profile, availability.Language, availability.SystemPrompt!);
     }

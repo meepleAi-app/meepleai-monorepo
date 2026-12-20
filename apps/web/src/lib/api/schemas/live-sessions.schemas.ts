@@ -503,6 +503,15 @@ export const SessionAssistantPanelDtoSchema = z.object({
   availability: z.object({
     enabled: z.boolean(),
     code: z.string().nullish(),
+    // #5420: with code `tier_limit_exceeded`, the session queries of the plan used today, the limit
+    // and when the count restarts (ISO 8601, UTC).
+    quota: z
+      .object({
+        used: z.number(),
+        max: z.number(),
+        resetsAt: z.string(),
+      })
+      .nullish(),
   }),
   messages: z.array(SessionAssistantMessageDtoSchema).default([]),
   proposals: z.array(AssistantProposalDtoSchema).default([]),

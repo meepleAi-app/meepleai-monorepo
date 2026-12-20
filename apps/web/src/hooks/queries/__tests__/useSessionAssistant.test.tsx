@@ -93,3 +93,51 @@ describe('useSessionAssistant (#4373)', () => {
     expect(confirmAssistantProposal).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('useSessionAssistant — the plan quota (#5420)', () => {
+  it('with the quota over, reads the panel again when the count restarts, and the assistant answers again', async () => {
+    const resetsAt = new Date(Date.now() + 100).toISOString();
+    getAssistant.mockResolvedValueOnce({
+      availability: {
+        enabled: false,
+        code: 'tier_limit_exceeded',
+        quota: { used: 30, max: 30, resetsAt },
+      },
+      messages: [],
+      proposals: [],
+    });
+    getAssistant.mockResolvedValue({
+      availability: { enabled: true, code: null },
+      messages: [],
+      proposals: [],
+    });
+
+    const { result } = renderHook(() => useSessionAssistant('live-1', 'it'), { wrapper });
+    await waitFor(() => expect(result.current.availability?.code).toBe('tier_limit_exceeded'));
+    expect(result.current.availability?.quota).toEqual({ used: 30, max: 30, resetsAt });
+
+    // Nessuno tocca il pannello: è l'ora detta dall'avviso a rileggerlo.
+    await waitFor(() => expect(result.current.availability?.enabled).toBe(true), {
+      timeout: 3000,
+    });
+    expect(getAssistant).toHaveBeenCalledTimes(2);
+  });
+
+  it('with the quota over and the restart far away, does not read the panel again before it', async () => {
+    getAssistant.mockResolvedValue({
+      availability: {
+        enabled: false,
+        code: 'tier_limit_exceeded',
+        quota: { used: 30, max: 30, resetsAt: new Date(Date.now() + 3_600_000).toISOString() },
+      },
+      messages: [],
+      proposals: [],
+    });
+
+    const { result } = renderHook(() => useSessionAssistant('live-1', 'it'), { wrapper });
+    await waitFor(() => expect(result.current.availability?.code).toBe('tier_limit_exceeded'));
+    await new Promise(resolve => setTimeout(resolve, 700));
+
+    expect(getAssistant).toHaveBeenCalledTimes(1);
+  });
+});

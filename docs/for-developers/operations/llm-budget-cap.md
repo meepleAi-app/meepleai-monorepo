@@ -113,6 +113,23 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 
 **Che cosa non conta nella quota**: il playground dell'admin, la valutazione dei dataset e l'auto-test del wizard, che non passano dai tre percorsi; e i gestori che generano con l'LLM sulla KB per conto loro (arbitro, tutor, suggerimento di mossa, guida alla preparazione), che hanno un cancello d'accesso ma non il passo condiviso. Se debbano contare è una decisione aperta in #4168.
 
+## I turni dell'assistente in partita (#5420)
+
+L'assistente in partita (`POST /live-sessions/{id}/assistant`) non passa dal passo condiviso dei tre percorsi: ha due limiti suoi, e nessuno dei due lascia partire una chiamata al modello.
+
+| caso | cosa succede |
+|---|---|
+| un secondo turno dello stesso host mentre il primo è aperto | `429` dalla politica `SessionAssistantTurn` (un turno aperto per utente, nessuna esenzione), prima che il turno cominci. Non conta nella quota. Il limitatore non manda `Retry-After`: il pannello dice di aspettare la risposta in corso |
+| il turno arriva oltre la quota del piano | `403` con `error: "tier_limit_exceeded"`, `limitType: "SessionAgentQuery"`, `current`, `max`, prima del primo evento |
+| il turno è ammesso | il contatore cresce di uno subito, qualunque sia l'esito: risposta, errore del provider, tetto del gateway a metà ciclo, client che si disconnette |
+| il turno è rifiutato prima (non è l'host, partita chiusa, assistente spento) | il contatore non cresce |
+| admin ed editor | nessun limite, e il contatore non cresce |
+| Redis non risponde | il turno passa, con un warning («The session query quota of user … could not be read») e la metrica `meepleai.session_assistant.quota.unreadable`, su Prometheus `meepleai_session_assistant_quota_unreadable_checks_total`. Uno per turno ammesso: le letture del pannello non avvisano e non contano |
+
+**La quota** è quella delle query di sessione del piano (`TierDefinition.Limits.MaxSessionQueries`, «Query sessione» nella pagina dei piani dell'admin), la stessa che consuma l'arbitro delle dispute. Il contatore è `tier:usage:{userId}:SessionAgentQuery:{yyyy-MM-dd}`, giorno UTC. Il pannello (`GET /live-sessions/{id}/assistant`) legge la stessa quota con lo stesso codice del turno e, quando è finita, risponde `availability.code: "tier_limit_exceeded"` con `quota.used`, `quota.max` e `quota.resetsAt`. A quel momento il frontend rilegge il pannello da sé, perché il campo è disabilitato e nient'altro lo rileggerebbe.
+
+**Verificare e contare sono due momenti** anche qui. Due turni dello stesso host non arrivano insieme, perché li ferma prima la politica di concorrenza (per replica). Una disputa all'arbitro, che verifica all'inizio e conta alla fine, può invece intrecciarsi con un turno e far superare la quota di uno: è accettato, come per la chat.
+
 ## KbQuality
 
 Il tetto di KbQuality è la **quota delle valutazioni** (D6: «il tetto di KbQuality diventa una quota dentro il tetto unico»). Prima della fetta 3b era un contatore per tenant di 50 $ al mese (`EvalQuality:MonthlyCostCap`), fuori da ogni altro budget.

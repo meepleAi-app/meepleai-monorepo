@@ -29,6 +29,7 @@ namespace Api.Extensions;
 /// - ProposePrivateGame:    2 req/min  — prevents catalog proposal spam
 /// - BulkImportAdmin:       1 req/5min — heavy admin batch operation
 /// - AnswerOpenRequests:    2 open     — answers in progress per user, on the four answer routes (Issue #4388)
+/// - SessionAssistantTurn:  1 open     — live session assistant turns in progress per host, no exemption (Issue #5420)
 /// - AgentCreation:        10 req/min  — AI agent creation (per user)
 /// - ContactForm:           5 req/hour — anonymous contact form spam prevention (IP-based)
 /// - AccessRequest:         5 req/hour — access request spam prevention (IP-based)
@@ -52,6 +53,15 @@ internal static class RateLimitingServiceExtensions
 
     /// <summary>The name of the policy mounted on the answer routes (Issue #4388).</summary>
     internal const string AnswerOpenRequestsPolicy = "AnswerOpenRequests";
+
+    /// <summary>
+    /// Turns of the live session assistant a host can have open at once (Issue #5420). One: two turns of the same
+    /// session in parallel write the same thread (#5426), and each runs its own loop of model calls.
+    /// </summary>
+    internal const int MaxOpenAssistantTurnsPerUser = 1;
+
+    /// <summary>The name of the policy mounted on the turn route of the live session assistant (Issue #5420).</summary>
+    internal const string SessionAssistantTurnPolicy = "SessionAssistantTurn";
 
     /// <summary>
     /// #4912: the policies on the routes that take a session's join code. Since #4883 the code IS the
@@ -330,6 +340,29 @@ internal static class RateLimitingServiceExtensions
                     factory: _ => new ConcurrencyLimiterOptions
                     {
                         PermitLimit = MaxOpenAnswersPerUser,
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0,
+                    });
+            });
+
+            // Policy 12b: SessionAssistantTurn - at most 1 assistant turn open at once per host (Issue #5420).
+            // Same mechanism as AnswerOpenRequests, its own bucket: a turn runs up to four model calls in its own
+            // loop, and two turns in parallel on one session write the same thread (#5426). The second is refused
+            // with 429 BEFORE the pipeline runs: no model call, and the plan quota (counted when a turn is admitted)
+            // does not grow. A concurrency limiter has no Retry-After: the panel says a turn is in progress.
+            //
+            // No exemption: the quota exempts admins and editors, but one person cannot take part in two turns at
+            // once, and the evaluations call SessionAssistantEvaluator directly, not this route. Per replica, like
+            // every limiter here.
+            options.AddPolicy(SessionAssistantTurnPolicy, httpContext =>
+            {
+                var userId = GetUserId(httpContext);
+
+                return RateLimitPartition.GetConcurrencyLimiter(
+                    partitionKey: $"assistant-turn-{userId}",
+                    factory: _ => new ConcurrencyLimiterOptions
+                    {
+                        PermitLimit = MaxOpenAssistantTurnsPerUser,
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                         QueueLimit = 0,
                     });

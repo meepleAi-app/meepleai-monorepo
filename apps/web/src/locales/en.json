@@ -4067,6 +4067,7 @@
           "assistant_disabled": "The assistant is not enabled.",
           "assistant_model_without_tools": "The assistant is unavailable: the configured model cannot use tools.",
           "session_state_invalid": "The game is over: the assistant no longer answers.",
+          "tier_limit_exceeded": "Your plan's questions for today are used up: you have used {used} of {max}. The count restarts at {time}.",
           "other": "The assistant is unavailable."
         },
         "rulesMissing": "This game has no rulebook ready yet: I can record scores and tell you whose turn it is, but I cannot answer rules questions. Upload the PDF from the game page; if you already did and this notice stays, check that indexing finished without errors.",
@@ -4089,6 +4090,8 @@
           "assistant_disabled": "The assistant is not enabled.",
           "assistant_model_without_tools": "The assistant is unavailable: the configured model cannot use tools.",
           "session_state_invalid": "The game is over: the assistant no longer answers.",
+          "tier_limit_exceeded": "Your plan's questions for today are used up.",
+          "turn_in_progress": "Another question is still running: wait for its answer and try again.",
           "other": "The assistant is not available right now. Try again, or record it by hand."
         },
         "card": {

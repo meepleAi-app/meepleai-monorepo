@@ -4144,6 +4144,7 @@
           "assistant_disabled": "L'assistente non è attivo.",
           "assistant_model_without_tools": "L'assistente non è disponibile: il modello configurato non sa usare gli strumenti.",
           "session_state_invalid": "La partita è conclusa: l'assistente non risponde più.",
+          "tier_limit_exceeded": "Per oggi le domande del tuo piano sono finite: ne hai usate {used} su {max}. Il conteggio riparte alle {time}.",
           "other": "L'assistente non è disponibile."
         },
         "rulesMissing": "Per questo gioco non c'è ancora un regolamento pronto: posso segnare i punti e dirti a chi tocca, ma non posso rispondere sulle regole. Carica il PDF dalla scheda del gioco; se l'hai già caricato e l'avviso resta, controlla che l'indicizzazione sia finita senza errori.",
@@ -4166,6 +4167,8 @@
           "assistant_disabled": "L'assistente non è attivo.",
           "assistant_model_without_tools": "L'assistente non è disponibile: il modello configurato non sa usare gli strumenti.",
           "session_state_invalid": "La partita è conclusa: l'assistente non risponde più.",
+          "tier_limit_exceeded": "Per oggi le domande del tuo piano sono finite.",
+          "turn_in_progress": "C'è già una domanda in corso: aspetta la risposta e riprova.",
           "other": "L'assistente non è disponibile in questo momento. Riprova, o segna a mano."
         },
         "card": {

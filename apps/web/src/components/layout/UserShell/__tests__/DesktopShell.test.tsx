@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/components/layout/AppNav/AppTopBar', () => ({
   AppTopBar: () => <div data-testid="app-top-bar" />,
@@ -36,13 +36,21 @@ vi.mock('@/components/layout/UserShell/EmailVerificationBanner', () => ({
   EmailVerificationBanner: () => <div data-testid="email-verification-banner-stub" />,
 }));
 
+let mockPathname = '/dashboard';
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/dashboard',
+  usePathname: () => mockPathname,
 }));
 
 import { DesktopShell } from '../DesktopShell';
 
+/** #5406: `main` keeps at the bottom the height of `MobileBottomBar`, the same token. */
+const MOBILE_NAV_PADDING = 'pb-[var(--size-mobile-nav-height)]';
+
 describe('DesktopShell', () => {
+  beforeEach(() => {
+    mockPathname = '/dashboard';
+  });
+
   it('renders the desktop and mobile top bars plus children', () => {
     render(
       <DesktopShell>
@@ -78,7 +86,8 @@ describe('DesktopShell', () => {
         <div>child</div>
       </DesktopShell>
     );
-    expect(screen.getByRole('main').className).toContain('pb-16');
+    expect(screen.getByRole('main').className).toContain(MOBILE_NAV_PADDING);
+    expect(screen.getByRole('main').className).not.toMatch(/\bpb-16\b/);
   });
 
   it('mounts the MiniNavSlot so per-page useMiniNavConfig renders (F23a #1974)', () => {
@@ -105,5 +114,43 @@ describe('DesktopShell', () => {
       </DesktopShell>
     );
     expect(screen.getByTestId('email-verification-banner-stub')).toBeInTheDocument();
+  });
+
+  // #5406: the chat of the game fills the window under the bars and the banners. The root is as tall as the window,
+  // `main` is a flex column that does not grow past it, and the chat takes what is left (`flex-1`).
+  describe('on the chat of a game (fillsViewport, #5406)', () => {
+    it('the root is as tall as the window, and `main` a flex column that can shrink', () => {
+      mockPathname = '/library/g1/agent';
+      const { container } = render(
+        <DesktopShell>
+          <div>child</div>
+        </DesktopShell>
+      );
+      const root = container.firstElementChild as HTMLElement;
+      expect(root.className.split(/\s+/)).toContain('h-dvh');
+      expect(root.className.split(/\s+/)).not.toContain('min-h-dvh');
+
+      const main = screen.getByRole('main').className.split(/\s+/);
+      expect(main).toEqual(
+        expect.arrayContaining(['flex', 'flex-col', 'min-h-0', MOBILE_NAV_PADDING, 'md:pb-0'])
+      );
+    });
+
+    it('elsewhere the root grows with the page, and `main` is not a flex column', () => {
+      mockPathname = '/library/g1';
+      const { container } = render(
+        <DesktopShell>
+          <div>child</div>
+        </DesktopShell>
+      );
+      const root = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+      expect(root).toContain('min-h-dvh');
+      expect(root).not.toContain('h-dvh');
+
+      const main = screen.getByRole('main').className.split(/\s+/);
+      expect(main).not.toContain('flex-col');
+      expect(main).not.toContain('min-h-0');
+      expect(main).toContain(MOBILE_NAV_PADDING);
+    });
   });
 });

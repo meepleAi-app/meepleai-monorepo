@@ -60,7 +60,12 @@ export function MobileBottomBar({ className }: MobileBottomBarProps) {
         // salva: va spostata, non sovrapposta. La variabile vale `0px` quando il banner
         // non e' montato (default in design-tokens.css), quindi a consenso dato la barra
         // torna esattamente dov'era.
-        'fixed inset-x-0 bottom-[var(--cookie-banner-height,0px)] z-40 flex border-t px-2 pb-3 pt-2 md:hidden',
+        //
+        // #5406: l'altezza e' il token che `main` tiene libero in fondo (`DesktopShell`). Data
+        // dal contenuto la barra era di 68 px (1 + 8 + 47 + 12, misurata), contro i 64 di
+        // `pb-16`: gli ultimi 4 px di ogni pagina le finivano sotto, e sulla chat del gioco, che
+        // riempie la finestra, era il fondo del campo della domanda.
+        'fixed inset-x-0 bottom-[var(--cookie-banner-height,0px)] z-40 flex h-[var(--size-mobile-nav-height)] border-t px-2 pb-3 pt-2 md:hidden',
         className
       )}
       style={{

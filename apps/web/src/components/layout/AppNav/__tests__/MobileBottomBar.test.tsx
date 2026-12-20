@@ -123,7 +123,16 @@ describe('MobileBottomBar — il banner cookie non deve coprirla (#4060)', () =>
     // E il controllo che impedisce alla precedente di passare per sbaglio: `bottom-0` non deve
     // tornare. Senza questo, una regressione che AGGIUNGE `bottom-0` accanto alla variabile
     // lascerebbe il test verde mentre l'ultima classe vince.
-    expect(nav.className).not.toMatch(/bottom-0/);
+    expect(nav.className).not.toMatch(/\bbottom-0\b/);
+  });
+
+  it('e alta quanto il margine che `main` tiene libero in fondo: lo stesso token (#5406)', () => {
+    render(<MobileBottomBar />);
+    // Data dal contenuto era di 68 px, contro i 64 di `pb-16` in `DesktopShell`: gli ultimi 4 px
+    // di ogni pagina le finivano sotto. Lo spec `game-chat-fits-viewport` lo misura nel browser.
+    expect(screen.getByTestId('mobile-bottom-bar').className).toContain(
+      'h-[var(--size-mobile-nav-height)]'
+    );
   });
 });
 

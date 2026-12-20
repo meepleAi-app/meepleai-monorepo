@@ -10,12 +10,14 @@ import type { JSX } from 'react';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 
 /**
- * La pagina occupa l'altezza della finestra sotto le barre dell'app, così la conversazione scorre dentro e il campo
- * della domanda resta in vista. Sotto `md` ci sono la barra in alto e quella in basso (`MobileTopBar`,
- * `MobileBottomBar`); da `md` solo quella in alto (`AppTopBar`, alta 3,5rem come quella del telefono). È larga quanto la
- * finestra: la colonna della conversazione si stringe da sé, e accanto c'è posto per la pagina del manuale.
+ * La pagina occupa l'altezza che resta sotto le barre dell'app e i banner, così la conversazione scorre dentro e il
+ * campo della domanda resta in vista. La geometria la dà la shell (#5406): sulle rotte della chat (`fillsViewport`)
+ * `main` è una colonna flex alta quanto il resto della finestra, e la pagina ne prende il posto (`flex-1`, `min-h-0`
+ * perché la conversazione possa scorrere dentro invece di allungarla). Prima la pagina sottraeva da sé le barre
+ * (`calc(100dvh - 8rem)`), e ogni banner sopra `main` la spingeva fuori dalla finestra. È larga quanto la finestra: la
+ * colonna della conversazione si stringe da sé, e accanto c'è posto per la pagina del manuale.
  */
-export const GAME_CHAT_PAGE = 'flex w-full flex-col h-[calc(100dvh-8rem)] md:h-[calc(100dvh-4rem)]';
+export const GAME_CHAT_PAGE = 'flex min-h-0 w-full flex-1 flex-col';
 
 export function GameChatSkeleton(): JSX.Element {
   return (

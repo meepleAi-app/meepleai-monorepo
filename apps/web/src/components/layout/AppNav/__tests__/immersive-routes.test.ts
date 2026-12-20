@@ -10,7 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { isImmersiveRoute } from '../immersive-routes';
+import { fillsViewport, isImmersiveRoute } from '../immersive-routes';
 
 describe('isImmersiveRoute', () => {
   it('treats the session live view as immersive', () => {
@@ -36,5 +36,32 @@ describe('isImmersiveRoute', () => {
     expect(isImmersiveRoute('/library')).toBe(false);
     expect(isImmersiveRoute('/sessions/abc-123')).toBe(false);
     expect(isImmersiveRoute('/')).toBe(false);
+  });
+});
+
+describe('fillsViewport (#5406)', () => {
+  it('is true for the chat of a game, of the catalog and private', () => {
+    expect(fillsViewport('/library/g1/agent')).toBe(true);
+    expect(fillsViewport('/library/g1/agent/')).toBe(true);
+    expect(fillsViewport('/library/private/p1/agent')).toBe(true);
+  });
+
+  it('is true for the old address of a thread, which shows the shape of the chat while it reads it', () => {
+    expect(fillsViewport('/chat/t1')).toBe(true);
+    expect(fillsViewport('/chat/new')).toBe(false);
+    expect(fillsViewport('/chat/t1/extra')).toBe(false);
+  });
+
+  it('is false for the other pages of the game and for the conversations', () => {
+    expect(fillsViewport('/library/g1')).toBe(false);
+    expect(fillsViewport('/library/g1/kb')).toBe(false);
+    expect(fillsViewport('/library/private/p1')).toBe(false);
+    expect(fillsViewport('/library/g1/agent/extra')).toBe(false);
+    expect(fillsViewport('/chat')).toBe(false);
+    expect(fillsViewport('/library')).toBe(false);
+  });
+
+  it('is not an immersive route: the bars of the app stay', () => {
+    expect(isImmersiveRoute('/library/g1/agent')).toBe(false);
   });
 });

@@ -238,6 +238,14 @@ Il blocco `webServer` di `playwright.config.ts` imposta `PLAYWRIGHT_AUTH_BYPASS`
 come `next dev`, e le pagine non cambiano: il flag visivo, che sostituisce anche i dati con le fixture,
 non serve più a questo scopo.
 
+⚠️ **Gli spec con un finto backend vogliono un build senza il flag visivo** (#5405). Con
+`NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED=1` (il build del gate a11y e delle baseline dei mockup) le pagine
+mostrano le loro fixture al posto delle risposte di `page.route`: `flows/library-to-live-game.spec.ts`, per
+esempio, vede la partita finta del fixture, con gli stessi giocatori. Le asserzioni che il flag fa cadere
+lo dicono nel messaggio, e l'avvio della partita controlla il nome provvisorio `Sessione <id>`, che il
+fixture non ha. Per quegli spec, `next dev` o un `next build` senza il flag (e senza che `.env.local` lo
+definisca).
+
 ⚠️ **Quando una `NEXT_PUBLIC_*` viene inlineata.** Misurato il 2026-11-11 su questa versione di Next:
 una variabile **definita** durante `next build` diventa una costante. Vale anche quando la definisce
 `.env.local`: per esempio `NEXT_PUBLIC_MECHANIC_VALIDATION_ENABLED=true` sparisce dal build. Una

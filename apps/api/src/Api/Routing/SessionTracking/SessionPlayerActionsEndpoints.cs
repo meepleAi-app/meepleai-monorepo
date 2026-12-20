@@ -31,9 +31,6 @@ internal static class SessionPlayerActionsEndpoints
         MapJoinSessionByCodeEndpoint(group);
         MapAssignParticipantRoleEndpoint(group);
 
-        // Session export and sharing write endpoints (Issue #3347)
-        MapGenerateShareLinkEndpoint(group);
-
         // Session invite link write endpoints (Issue #3354)
         MapGenerateInviteTokenEndpoint(group);
         MapJoinSessionByInviteEndpoint(group);
@@ -361,37 +358,6 @@ internal static class SessionPlayerActionsEndpoints
         .Produces(403)
         .Produces(404)
         .Produces(409);
-    }
-
-    // ========== Export and Sharing Write Endpoints (Issue #3347) ==========
-
-    private static void MapGenerateShareLinkEndpoint(RouteGroupBuilder group)
-    {
-        group.MapPost("/game-sessions/{sessionId:guid}/share-link", async (
-            Guid sessionId,
-            HttpContext httpContext,
-            IMediator mediator,
-            CancellationToken ct) =>
-        {
-            var userId = httpContext.User.GetUserId();
-            if (userId == Guid.Empty)
-            {
-                return Results.Unauthorized();
-            }
-
-            var query = new GenerateSessionShareLinkQuery(sessionId, userId);
-            var result = await mediator.Send(query, ct).ConfigureAwait(false);
-            return Results.Ok(result);
-        })
-        .RequireAuthenticatedUser()
-        .WithName("GenerateShareLink")
-        .WithTags("SessionTracking", "Share")
-        .WithSummary("Generate shareable link with OG metadata")
-        .WithDescription("Creates a shareable URL with Open Graph metadata for social media sharing.")
-        .Produces(200)
-        .Produces(401)
-        .Produces(403)
-        .Produces(404);
     }
 
     // ========== Invite Link Write Endpoints (Issue #3354) ==========

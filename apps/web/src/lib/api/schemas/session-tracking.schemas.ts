@@ -203,18 +203,6 @@ export const MediaDtoSchema = z.object({
 
 export type MediaDto = z.infer<typeof MediaDtoSchema>;
 
-// ========== Shareable Session ==========
-
-export const ShareableSessionDtoSchema = z.object({
-  sessionId: z.string().uuid(),
-  shareUrl: z.string(),
-  gameName: z.string().nullable(),
-  playerCount: z.number().int(),
-  status: z.string(),
-});
-
-export type ShareableSessionDto = z.infer<typeof ShareableSessionDtoSchema>;
-
 // ========== Request DTOs ==========
 
 export const CreateSessionCommandSchema = z.object({

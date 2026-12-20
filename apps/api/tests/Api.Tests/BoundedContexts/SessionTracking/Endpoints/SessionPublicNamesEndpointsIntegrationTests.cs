@@ -18,12 +18,15 @@ public sealed class SessionPublicNamesHostFixture(SharedTestcontainersFixture sh
     : SharedHostPerTestDatabaseFixture(shared, "session_public_names");
 
 /// <summary>
-/// #5323: two anonymous SessionTracking routes name players. <c>GET /api/v1/game-sessions/{id}/share</c> lists the
-/// seats of a session, <c>GET /api/v1/game-sessions/invite/{token}</c> names the owner's seat. A seat name is a
-/// snapshot written through <c>ForOthers</c> when the server seated the player: it keeps the part of the address before
-/// the «@» that an accepted invitation stores as the name, and a typed seat name can be the address itself. On these
-/// routes it goes through <c>ForPublic</c>, judged against the address of the linked user.
+/// #5323: an anonymous SessionTracking route names a player. <c>GET /api/v1/game-sessions/invite/{token}</c> names the
+/// owner's seat. A seat name is a snapshot written through <c>ForOthers</c> when the server seated the player: it keeps
+/// the part of the address before the «@» that an accepted invitation stores as the name, and a typed seat name can be
+/// the address itself. On this route it goes through <c>ForPublic</c>, judged against the address of the linked user.
 /// </summary>
+/// <remarks>
+/// #5373: <c>GET /api/v1/game-sessions/{id}/share</c>, the other anonymous route that listed the seats of a session, is
+/// gone; a test here keeps it so.
+/// </remarks>
 [Collection("Integration-GroupC")]
 [Trait("Category", TestCategories.Integration)]
 [Trait("BoundedContext", "SessionTracking")]
@@ -62,108 +65,32 @@ public sealed class SessionPublicNamesEndpointsIntegrationTests
     // Host, client e database appartengono alla fixture.
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
+    /// <summary>
+    /// #5373: <c>GET /api/v1/game-sessions/{id}/share</c> gave anyone who knew the id of a session its players, ranks,
+    /// scores and place, without the owner's consent, and nothing in the frontend called it. It is gone: a session with
+    /// seats and scores answers 404, and no player's name is in the body. A random id answered 404 already, so the
+    /// session is a real one.
+    /// </summary>
     [Fact]
-    public async Task ShareableSession_shows_no_address_nor_its_part_before_the_at_and_keeps_ranks_and_scores()
+    [Trait("Issue", "5373")]
+    public async Task ASessionWithSeatsAndScores_IsNotReadAnonymously_ItsShareRouteIsGone()
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-        var marta = AddUser(db, MartaAddress, MartaAddress);
-        var luca = AddUser(db, LucaAddress, $"Luca ({LucaAddress})");
-        var paolo = AddUser(db, PaoloAddress, "paolo.neri");
-        var otherPaolo = AddUser(db, OtherPaoloAddress, "paolo.neri");
+        var marta = AddUser(db, MartaAddress, "Marta");
         var anna = AddUser(db, AnnaAddress, "Anna");
         var gameId = await TestSessionHelper.SeedSharedGameAsync(db, "Brass");
-
-        // Scores decide the order of the list; the seat named with the local part wins.
         var sessionId = AddSession(db, gameId, anna, inviteToken: null, inviteExpiresAt: null,
-            (paolo, "paolo.neri", 1, 60m),
-            (marta, MartaAddress, 2, 50m),
-            (anna, "Anna", 3, 45m),
-            (luca, $"Luca ({LucaAddress})", 4, 40m),
-            (otherPaolo, "paolo.neri (2)", 5, 30m),
-            (null, GuestAddress, 6, 20m),
-            (null, $"Lia ({OtherGuestAddress})", 7, 10m));
+            (anna, "Anna", 1, 45m),
+            (marta, "Marta", 2, 30m),
+            (null, "Ospite Gialli", 3, 20m));
         await db.SaveChangesAsync(Ct);
 
         var response = await _client.GetAsync($"/api/v1/game-sessions/{sessionId}/share", Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
-        foreach (var address in new[]
-                 { MartaAddress, LucaAddress, PaoloAddress, OtherPaoloAddress, GuestAddress, OtherGuestAddress, AnnaAddress })
-        {
-            ShouldNotExposeTheAddress(body, address);
-        }
-
-        using var json = JsonDocument.Parse(body);
-        var participants = json.RootElement.GetProperty("participants").EnumerateArray()
-            .Select(p => (
-                Name: p.GetProperty("displayName").GetString()!,
-                Rank: p.GetProperty("finalRank").GetInt32(),
-                Score: p.GetProperty("totalScore").GetDecimal(),
-                IsWinner: p.GetProperty("isWinner").GetBoolean()))
-            .ToList();
-        participants.Should().Equal(
-            new[]
-            {
-                ("Giocatore", 1, 60m, true),
-                ("Giocatore", 2, 50m, false),
-                ("Anna", 3, 45m, false),
-                ("Giocatore", 4, 40m, false),
-                ("Giocatore", 5, 30m, false),
-                ("Giocatore", 6, 20m, false),
-                ("Giocatore", 7, 10m, false),
-            },
-            "nobody leaves the list and ranks, scores and the winner stay true: only an unfit name becomes neutral");
-        json.RootElement.GetProperty("stats").GetProperty("totalParticipants").GetInt32().Should().Be(7);
-    }
-
-    /// <summary>
-    /// #5338: a participant linked to an account carries the name whoever seated them wrote — a host adding a player
-    /// at the live table, whom the tracking session follows. Judged against the account's address, that name made the
-    /// page an oracle on the part before the «@». A linked participant shows the account's profile name instead.
-    /// </summary>
-    [Fact]
-    [Trait("Issue", "5338")]
-    public async Task ShareableSession_names_a_linked_participant_by_the_profile_whatever_the_seat_says()
-    {
-        (string Marta, string Paolo)[] seatNames =
-        [
-            ("marta.rossi", "paolo.neri"),                                               // the part before the @
-            ("Il Capitano", "La Vedetta"),                                               // any name
-            ("m (" + new string('7', 46) + ")", "p (" + new string('7', 46) + ")"),      // a probe for its start
-        ];
-        var sessions = new List<Guid>();
-        using (var scope = _factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-            var anna = AddUser(db, AnnaAddress, "Anna");
-            var marta = AddUser(db, MartaAddress, "Marta");          // a name fit to show
-            var paolo = AddUser(db, PaoloAddress, "paolo.neri");     // the part before the @
-            var gameId = await TestSessionHelper.SeedSharedGameAsync(db, "Brass");
-            foreach (var (martaSeat, paoloSeat) in seatNames)
-            {
-                sessions.Add(AddSession(db, gameId, anna, inviteToken: null, inviteExpiresAt: null,
-                    (marta, martaSeat, 1, 30m),
-                    (paolo, paoloSeat, 2, 20m)));
-            }
-            await db.SaveChangesAsync(Ct);
-        }
-
-        for (var i = 0; i < sessions.Count; i++)
-        {
-            var response = await _client.GetAsync($"/api/v1/game-sessions/{sessions[i]}/share", Ct);
-            var body = await response.Content.ReadAsStringAsync(Ct);
-
-            response.StatusCode.Should().Be(HttpStatusCode.OK, body);
-            using var json = JsonDocument.Parse(body);
-            json.RootElement.GetProperty("participants").EnumerateArray()
-                .Select(p => p.GetProperty("displayName").GetString())
-                .Should().Equal(
-                    new[] { "Marta", "Giocatore" },
-                    $"the seats say «{seatNames[i].Marta}» and «{seatNames[i].Paolo}», and a stranger reads the profiles");
-            body.Should().NotContain(seatNames[i].Marta).And.NotContain(seatNames[i].Paolo);
-        }
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound, body);
+        body.Should().NotContain("Anna").And.NotContain("Marta").And.NotContain("Ospite Gialli");
     }
 
     [Theory]

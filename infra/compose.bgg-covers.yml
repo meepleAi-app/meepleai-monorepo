@@ -1,0 +1,18 @@
+# #5452 — copertine BGG dal pacchetto locale durante il seed (ADR-059 §7, spec
+# docs/for-developers/specs/2026-12-20-bgg-cover-package-seed.md).
+#
+# Il pacchetto sta FUORI dal repository e non deve mai entrare in git, in un contesto di build o in
+# un'immagine pubblicata (ADR-059 §7.3). Qui entra nel container dell'API solo a runtime, in sola
+# lettura: un bind mount non fa parte dell'immagine.
+#
+# Non includere questo file a mano: lo aggiunge il Makefile (dev, dev-core, dev-from-snapshot) solo se
+# $(BGG_COVERS_DIR)/manifest.csv esiste. Con un percorso host che non esiste, compose creerebbe una
+# cartella vuota al suo posto.
+#
+# Il percorso relativo si risolve rispetto a infra/: il default è una cartella accanto al checkout.
+services:
+  api:
+    environment:
+      SEED_BGG_COVERS_DIR: /app/bgg-covers-package
+    volumes:
+      - ${BGG_COVERS_DIR:-../../meepleai-bgg-covers-package}:/app/bgg-covers-package:ro

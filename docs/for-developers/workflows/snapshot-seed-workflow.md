@@ -90,6 +90,8 @@ Cosa fa:
 4. `snapshot-restore.sh` — le migrations fino a quella dello snapshot (schema del bake), poi `pg_restore --data-only --disable-triggers` (dati), poi le migrations successive sui dati caricati (#4489), smoke test finale
 5. `SKIP_CATALOG_SEED=true docker compose ... up -d` — avvia resto dello stack saltando il seed runtime
 
+Le copertine BGG non sono nello snapshot. Se il pacchetto locale delle copertine c'è (`BGG_COVERS_DIR`, di default `../../meepleai-bgg-covers-package` da `infra/`), il passo 5 lo monta e il livello di seed `BggCoverPackage` le rimette. Quel livello non dipende da `SKIP_CATALOG_SEED`. Vedi la [spec](../specs/2026-12-20-bgg-cover-package-seed.md) e ADR-059 §7.6.
+
 Se qualcosa fallisce, il messaggio di errore ti dice esattamente cosa fare. **Fallback sempre disponibile**: `make dev`.
 
 #### Credenziali consumer (`storage.secret`)

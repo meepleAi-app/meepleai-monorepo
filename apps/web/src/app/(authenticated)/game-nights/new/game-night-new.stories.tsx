@@ -166,6 +166,8 @@ export const Frame07_Step4Games: Story = {
     state: {
       ...MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED,
       step: 4 as const,
+      // #5413: the three candidates the frame name promises, from the library fixture.
+      games: { decideAtGroup: false, selected: ['g-twilight', 'g-brass', 'g-spirit'] },
     },
   },
   parameters: { msw: { handlers: mswForSp7CreateState('default') } },

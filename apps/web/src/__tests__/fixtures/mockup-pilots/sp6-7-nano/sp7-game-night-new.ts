@@ -21,6 +21,7 @@ import { http, HttpResponse } from 'msw';
 import type { GameCandidateOption } from '@/components/features/game-night-create';
 import type { UserSearchResult } from '@/lib/api/schemas/auth.schemas';
 import type { RegularDto } from '@/lib/api/schemas/game-nights.schemas';
+import { initialWizardState } from '@/lib/game-nights/wizard-reducer';
 import type { WizardState } from '@/lib/game-nights/wizard-types';
 
 export type Sp7CreateState = 'default' | 'conflict' | 'submitting' | 'error';
@@ -134,51 +135,45 @@ export const MOCK_SP7_CREATE_PLAYER_SEARCH_TYPING: readonly UserSearchResult[] =
 ];
 
 // ── Wizard state variants (drives the step indicator + payload reducer) ──
-// initialWizardState shape comes from wizard-reducer; here we stub minimal
-// step+date+location+invitees+games per variant.
+// Built from the reducer's `initialWizardState`, so the fixture has the real
+// `WizardState` shape (#5413). The old stub declared `date: '2026-05-17'` and
+// `location: { label }` behind `as unknown as WizardState`, and the RSVP
+// preview crashed on `details.trim()`; the typecheck does not see fixtures.
+// 21:00 in Padova (CEST, UTC+2): the picker stores `toISOString()`.
 export const MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT: WizardState = {
+  ...initialWizardState,
   step: 1,
-  date: '2026-05-17',
-  startTime: '21:00',
-  durationHours: 3,
-  location: { kind: 'host', label: 'Casa Marco · Padova' },
-  invitees: [],
-  emailInvites: [],
-  minPlayers: 3,
-  maxPlayers: 6,
-  autoConfirmRegulars: true,
-  games: [],
-  decideAtTable: false,
-  title: 'Sabato boardgame con i Padovani',
-} as unknown as WizardState;
+  date: { iso: '2026-05-17T19:00:00.000Z', conflictCheckedAt: null, conflictResult: null },
+  location: { kind: 'home', details: 'Casa Marco · Padova' },
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP2: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
   step: 2,
-} as unknown as WizardState;
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
   step: 3,
-} as unknown as WizardState;
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
   step: 3,
   invitees: [
-    { userId: 'usr-giulia', displayName: 'Giulia M.' },
-    { userId: 'usr-luca', displayName: 'Luca B.' },
-    { userId: 'usr-sara', displayName: 'Sara T.' },
-    { userId: 'usr-davide', displayName: 'Davide C.' },
+    { kind: 'user', id: 'usr-giulia', displayName: 'Giulia M.', email: 'giulia.m@example.com' },
+    { kind: 'user', id: 'usr-luca', displayName: 'Luca B.', email: 'luca.b@example.com' },
+    { kind: 'user', id: 'usr-sara', displayName: 'Sara T.', email: 'sara.t@example.com' },
+    { kind: 'user', id: 'usr-davide', displayName: 'Davide C.', email: 'davide.c@example.com' },
+    { kind: 'email', address: 'federica.n@gmail.com' },
   ],
-  emailInvites: ['federica.n@gmail.com'],
-} as unknown as WizardState;
+};
 
 export const MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP: WizardState = {
   ...MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED,
   step: 4,
-  decideAtTable: true,
-} as unknown as WizardState;
+  games: { decideAtGroup: true, selected: [] },
+};
 
 // ── Labels (i18n stub — orchestrator would inject via buildWizardLabels) ──
 export const MOCK_SP7_CREATE_LABELS = {

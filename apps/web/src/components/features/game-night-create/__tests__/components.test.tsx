@@ -20,6 +20,13 @@ import {
   RSVPCardLivePreview,
 } from '../index';
 import { initialWizardState } from '@/lib/game-nights/wizard-reducer';
+import {
+  MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP2,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING,
+  MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP,
+} from '@/__tests__/fixtures/mockup-pilots/sp6-7-nano/sp7-game-night-new';
 
 const dateLabels = {
   label: 'Quando',
@@ -445,6 +452,43 @@ describe('RSVPCardLivePreview', () => {
         labels={previewLabels}
       />
     );
+    expect(screen.getByText(previewLabels.gamesTbd)).toBeInTheDocument();
+  });
+
+  // #5413: the Storybook fixture of the wizard declared an old WizardState
+  // shape behind `as unknown as WizardState`, and the story crashed on
+  // `details.trim()`. Every variant must render the card the stories show.
+  it.each([
+    ['DEFAULT', MOCK_SP7_CREATE_WIZARD_STATE_DEFAULT],
+    ['STEP2', MOCK_SP7_CREATE_WIZARD_STATE_STEP2],
+    ['STEP3_TYPING', MOCK_SP7_CREATE_WIZARD_STATE_STEP3_TYPING],
+    ['STEP3_FILLED', MOCK_SP7_CREATE_WIZARD_STATE_STEP3_FILLED],
+    ['STEP4_DECIDE_GROUP', MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP],
+  ])('renders the Storybook fixture %s', (_name, state) => {
+    render(
+      <RSVPCardLivePreview
+        state={state}
+        title="Sabato boardgame con i Padovani"
+        organizerName="Marco R."
+        labels={previewLabels}
+      />
+    );
+    expect(screen.getByText('Casa Marco · Padova')).toBeInTheDocument();
+    expect(screen.queryByText(previewLabels.noDate)).not.toBeInTheDocument();
+  });
+
+  it('shows the invitees and the group decision of the filled fixtures', () => {
+    render(
+      <RSVPCardLivePreview
+        state={MOCK_SP7_CREATE_WIZARD_STATE_STEP4_DECIDE_GROUP}
+        title="Sabato boardgame con i Padovani"
+        organizerName="Marco R."
+        labels={previewLabels}
+      />
+    );
+    expect(
+      screen.getByText('Giulia M., Luca B., Sara T., Davide C., federica.n@gmail.com')
+    ).toBeInTheDocument();
     expect(screen.getByText(previewLabels.gamesTbd)).toBeInTheDocument();
   });
 });

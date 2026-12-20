@@ -83,6 +83,9 @@ public sealed class AnswerPathsSharePreconditionsArchitectureTests
         // #5315: l'elenco dei PDF del gioco dice per ciascuno se le risposte di chi chiede lo leggono, e un gioco su cui
         // non può fare domande non ne legge nessuno.
         ["Api.BoundedContexts.DocumentProcessing.Application.Queries.GetPdfDocumentsByGameQueryHandler"] = NotAnAnswer,
+        // #5464: dice quali giochi hanno le regole pronte per chi chiede, con la regola dello stato della KB: non
+        // risponde a nessuna domanda.
+        ["Api.BoundedContexts.KnowledgeBase.Application.Queries.GetRulesReadyGameIds.GetRulesReadyGameIdsQueryHandler"] = NotAnAnswer,
     };
 
     private const BindingFlags Instance = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;

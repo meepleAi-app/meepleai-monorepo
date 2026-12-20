@@ -64,8 +64,8 @@ public sealed class HybridLlmServicePiiRedactionTests
 
     public HybridLlmServicePiiRedactionTests()
     {
-        Wire(_openRouter, "OpenRouter", OpenRouterModel);
-        Wire(_local, "Ollama", LocalModel);
+        Wire(_openRouter, "OpenRouter", OpenRouterModel, vision: true);
+        Wire(_local, "Ollama", LocalModel, vision: false); // come Ollama, che non ha la visione
         RouteTo(_openRouter, "OpenRouter", OpenRouterModel);
         _selector
             .Setup(s => s.GetNextFallbackAsync(It.IsAny<string>(), It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
@@ -104,9 +104,9 @@ public sealed class HybridLlmServicePiiRedactionTests
                 (sut, model, systemText, userText) => Drain(sut.GenerateAnswerStreamAsync(Answer(model, systemText, userText))),
             ["ChatAsync(LlmChatRequest, CancellationToken)"] =
                 (sut, model, systemText, userText) => sut.ChatAsync(Chat(model, systemText, userText)),
-            ["GenerateJsonAsync(String, String, RequestSource, CancellationToken)"] =
+            ["GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)"] =
                 (sut, _, systemText, userText) => sut.GenerateJsonAsync<JsonProbe>(systemText, userText, RequestSource.Manual),
-            ["GenerateJsonAsync(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
+            ["GenerateJsonAsync<T>(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
                 (sut, _, systemText, userText) => sut.GenerateJsonAsync<JsonProbe>(
                     systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual),
             [WithModel] =
@@ -151,6 +151,9 @@ public sealed class HybridLlmServicePiiRedactionTests
     public async Task AnEmailInTheUserText_ReachesALocalProviderAsWritten(string path)
     {
         RouteTo(_local, "Ollama", LocalModel);
+        // Nessun client locale ha la visione oggi: qui ce l'ha, perché le righe multimodali provino che il
+        // criterio guarda il client chiamato. Il caso di produzione è nel test sul ramo visione qui sotto.
+        _local.Setup(c => c.SupportsVision).Returns(true);
 
         await Paths[path](CreateSut(), LocalModel, CleanSystem, UserWithEmail);
 
@@ -194,6 +197,25 @@ public sealed class HybridLlmServicePiiRedactionTests
         var call = _calls.Should().ContainSingle().Subject;
         call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
         call.Parts!.OfType<ImageContentPart>().Should().ContainSingle().Which.Should().Be(Image);
+        call.User.Should().Be(UserRedacted);
+    }
+
+    /// <summary>
+    /// Il ramo visione chiama il client instradato se ha la visione, altrimenti il primo che ce l'ha. In produzione
+    /// Ollama non l'ha: una foto instradata su Ollama va a OpenRouter, e il testo si ripulisce per il client chiamato,
+    /// non per quello instradato.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(VisionPaths))]
+    public async Task TheVisionBranch_RoutedToAClientWithoutVision_RedactsForTheClientItCalls(string path)
+    {
+        RouteTo(_local, "Ollama", LocalModel);
+
+        await Paths[path](CreateSut(), LocalModel, CleanSystem, UserWithEmail);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Provider.Should().Be("OpenRouter");
+        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
         call.User.Should().Be(UserRedacted);
     }
 
@@ -248,6 +270,7 @@ public sealed class HybridLlmServicePiiRedactionTests
             .Select(Signature)
             .ToList();
 
+        declared.Should().OnlyHaveUniqueItems("two methods with the same key would share one row, and one of them would never run");
         declared.Except(Paths.Keys).Should().BeEmpty("every public method of the gateway sends text to a provider, and needs a row in Paths");
         Paths.Keys.Except(declared).Should().BeEmpty("a row of Paths names a method the gateway no longer has");
     }
@@ -255,14 +278,18 @@ public sealed class HybridLlmServicePiiRedactionTests
     /// <summary>
     /// Un metodo dell'interfaccia con un corpo di default che il gateway non sostituisce chiamerebbe il
     /// provider senza passare da qui: il default di <c>GenerateAnswerAsync</c> chiama il modello senza fallback.
+    /// Un metodo che il gateway implementa in modo esplicito è privato, quindi l'inventario dei metodi pubblici
+    /// non lo vede: qui si confronta con le righe anche la mappa dell'interfaccia.
     /// </summary>
     [Fact]
-    public void EveryMethodOfTheInterface_IsImplementedByTheGateway()
+    public void EveryMethodOfTheInterface_IsImplementedByTheGateway_AndHasARowHere()
     {
         var map = typeof(HybridLlmService).GetInterfaceMap(typeof(ILlmService));
 
         map.TargetMethods.Where(m => m.DeclaringType != typeof(HybridLlmService)).Select(m => m.Name)
             .Should().BeEmpty("a default body of ILlmService would reach the provider outside the gateway");
+        map.TargetMethods.Select(Signature).Except(Paths.Keys)
+            .Should().BeEmpty("every method of ILlmService, also one the gateway implements explicitly, needs a row in Paths");
     }
 
     /// <summary>
@@ -314,11 +341,11 @@ public sealed class HybridLlmServicePiiRedactionTests
             .ReturnsAsync(new ProviderSelectionResult(client.Object, new LlmRoutingDecision(provider, model, "test")));
 
     /// <summary>Un client che registra ogni testo ricevuto, su tutte le sue chiamate, e risponde con un JSON valido.</summary>
-    private void Wire(Mock<ILlmClient> client, string provider, string model)
+    private void Wire(Mock<ILlmClient> client, string provider, string model, bool vision)
     {
         client.Setup(c => c.ProviderName).Returns(provider);
         client.Setup(c => c.SupportsModel(model)).Returns(true);
-        client.Setup(c => c.SupportsVision).Returns(true);
+        client.Setup(c => c.SupportsVision).Returns(vision);
         client
             .Setup(c => c.GenerateCompletionAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
@@ -411,8 +438,11 @@ public sealed class HybridLlmServicePiiRedactionTests
         }
     }
 
+    /// <summary>Nome, parametri generici e tipi dei parametri: un overload non generico non prende la riga di quello generico.</summary>
     private static string Signature(MethodInfo method) =>
-        $"{method.Name}({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType)))})";
+        method.Name
+        + (method.IsGenericMethodDefinition ? $"<{string.Join(", ", method.GetGenericArguments().Select(a => a.Name))}>" : "")
+        + $"({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType)))})";
 
     private static string TypeName(Type type) =>
         type.IsGenericType

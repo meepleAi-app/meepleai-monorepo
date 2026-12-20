@@ -92,6 +92,10 @@ async function measureActions(page: Page, where: string): Promise<void> {
     const region = page.getByRole('region', { name });
     const control = action(region);
     await expect(control).toBeVisible();
+    // Al centro della finestra: le barre fisse dell'app (quella in basso sul telefono) coprirebbero i tocchi ai bordi di
+    // un'azione che sta in fondo alla finestra, e non è ciò che si misura qui.
+    // Istantaneo: `html` ha `scroll-behavior: smooth`, e i box si leggerebbero a scorrimento in corso.
+    await control.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
 
     const heading = region.getByRole('heading', { level: 2, name });
     // La riga del titolo, e la prima scheda: i primi due figli della sezione.
@@ -111,20 +115,36 @@ async function measureActions(page: Page, where: string): Promise<void> {
     expect(c.y + c.height, `${section}: bottom vs first card`).toBeLessThanOrEqual(card.y + 0.5);
 
     // Fra l'ultima lettera dell'etichetta e «›» resta uno spazio. In un `inline-flex` lo spazio del testo cade.
-    const gap = await control.evaluate(el => {
+    // E l'etichetta sta al centro della riga del titolo, come nel mockup (`.sec h3`, `align-items: center`): i margini
+    // del bersaglio sono asimmetrici (-12 sopra, -8 sotto), e senza `pt-1` l'etichetta saliva di 2 px.
+    const label = await control.evaluate(el => {
       const label = Array.from(el.childNodes).find(
         node => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''
       );
       const arrow = el.querySelector('[aria-hidden="true"]');
-      if (!label || !arrow) return -1;
+      if (!label || !arrow) return { gap: -1, middle: NaN };
       const text = label.textContent ?? '';
       const start = text.search(/\S/);
       const range = document.createRange();
       range.setStart(label, start);
       range.setEnd(label, start + text.trim().length);
-      return arrow.getBoundingClientRect().left - range.getBoundingClientRect().right;
+      const rect = range.getBoundingClientRect();
+      return {
+        gap: arrow.getBoundingClientRect().left - rect.right,
+        middle: rect.top + rect.height / 2,
+      };
     });
-    expect(gap, `${section}: space before the arrow`).toBeGreaterThanOrEqual(2);
+    expect(label.gap, `${section}: space before the arrow`).toBeGreaterThanOrEqual(2);
+    const titleMiddle = await heading.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rect = range.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    expect(
+      Math.abs(label.middle - titleMiddle),
+      `${section}: label centred on the title (${label.middle} vs ${titleMiddle})`
+    ).toBeLessThanOrEqual(1);
 
     const cx = c.x + c.width / 2;
     expect(await hitsControl(page, control, cx, c.y + 2), `${section}: top edge`).toBe(true);

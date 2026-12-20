@@ -108,8 +108,10 @@ export function SectionError({ children }: { readonly children: ReactNode }): JS
  * da 44 × 44 px (WCAG 2.5.5). I margini negativi riprendono i 20 px in più rispetto ai 24 della riga del titolo, così
  * la riga non cresce: 12 sopra e 8 sotto, perché sotto la riga c'è il `gap-2` della sezione e poi la prima scheda. Con
  * margini uguali (10 + 10) il bersaglio coprirebbe la scheda per 2 px. In un `inline-flex` lo spazio prima di «›»
- * cade, perché il testo diventa un elemento flex: lo rimette `gap-1`. Lo spec
- * `e2e/flows/game-page-section-actions.spec.ts` misura le tre cose nel browser.
+ * cade, perché il testo diventa un elemento flex: lo rimette `gap-1`. I margini asimmetrici spostano il centro del
+ * bersaglio 2 px sopra il centro della riga, e l'etichetta lo seguirebbe: `pt-1` la riporta al centro del titolo, come
+ * nel mockup (`.sec h3`, `align-items: center`), e il bersaglio resta da 44 perché `min-h-11` conta il padding. Lo spec
+ * `e2e/flows/game-page-section-actions.spec.ts` misura tutto questo nel browser.
  */
 export const SECTION_ACTION_CLASS =
-  '-mt-3 -mb-2 inline-flex min-h-11 min-w-11 items-center justify-end gap-1 rounded-sm text-xs font-bold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  '-mt-3 -mb-2 inline-flex min-h-11 min-w-11 items-center justify-end gap-1 rounded-sm pt-1 text-xs font-bold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';

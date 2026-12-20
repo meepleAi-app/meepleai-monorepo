@@ -30,6 +30,8 @@ describe('GamePageSection action (#5409)', () => {
     expect(link).toHaveClass('-mt-3', '-mb-2');
     // In un `inline-flex` lo spazio fra l'etichetta e «›» cade: lo rimette il gap.
     expect(link).toHaveClass('gap-1');
+    // Con i margini asimmetrici l'etichetta salirebbe di 2 px sul titolo: `pt-1` la rimette al centro della riga.
+    expect(link).toHaveClass('pt-1');
     // L'azione si allinea a destra e regge un figlio flex.
     expect(link.parentElement).toHaveClass('ml-auto', 'flex');
   });

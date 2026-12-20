@@ -288,7 +288,8 @@ public class SearchUsersQueryHandlerTests
     [Fact]
     public async Task Handle_TermWithAnAt_IsNotWrittenToTheLogs()
     {
-        // A term with an «@» is somebody's address.
+        // A term with an «@» is somebody's address. This holds the logs only: the rule that such a term finds nobody
+        // is Handle_TermWithAnAt_FindsNobody_AndSearchesNothing.
         await _handler.Handle(
             new SearchUsersQuery(SearchQuery: "carla@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
 

@@ -492,6 +492,48 @@ public partial class StreamQaQueryHandlerTests
             "the thread of the chatId is not read");
     }
 
+    /// <summary>
+    /// #5399: the thread of the token is the <c>chatId</c> the client sent for the first half, which nobody checked when
+    /// the token was issued. Now history and intent are read from it, so it goes through the same rule as the thread of
+    /// a question: a thread of another user, or of another game, gives neither.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task Handle_AContinuationWhoseTokenNamesAThreadNotOfTheAskerOnTheGame_HasNoHistoryNorItsIntent(
+        bool ofAnotherUser, bool onAnotherGame)
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var foreign = CreateChatThread(
+            Guid.NewGuid(),
+            onAnotherGame ? Guid.NewGuid().ToString() : gameId,
+            messageCount: 1,
+            ownerId: ofAnotherUser ? Guid.NewGuid() : null,
+            agentType: "tutor");
+        _chatThreadRepositoryMock
+            .Setup(r => r.GetByIdAsync(foreign.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(foreign);
+        _chatContextServiceMock.Setup(x => x.ShouldIncludeChatHistory(foreign)).Returns(true);
+        _chatContextServiceMock
+            .Setup(x => x.BuildChatHistoryContext(foreign, It.IsAny<Guid?>()))
+            .Returns("Someone else's conversation");
+        var query = new StreamQaQuery(gameId, string.Empty, TestUserId, "User",
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(TruncatedQuestion, "First you", foreign.Id, AnswerId));
+        SetupHappyPathMocks(gameId, TruncatedQuestion);
+
+        await CollectEventsAsync(query);
+
+        var request = TheOneModelRequest();
+        request.UserPrompt.Should().NotContain("Someone else's conversation");
+        request.SystemPrompt.Should().NotContain(AnswerIntent.DefaultInstructionFor("tutor")!);
+        _chatContextServiceMock.Verify(
+            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>(), It.IsAny<Guid?>()), Times.Never);
+        // The thread was looked up: without it the «never» above would hold also if the token's thread were not read.
+        _chatThreadRepositoryMock.Verify(
+            r => r.GetByIdAsync(foreign.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task Handle_AContinuationWithoutAThreadInTheToken_HasNoHistory_EvenWithAChatId()
     {

@@ -330,8 +330,17 @@ jobs:
       # --primary, …). Bridge unwind tracked in DS-16.
       # Spec: docs/superpowers/specs/2026-06-09-mockup-to-app-drift-spec-panel-review.md
       # Sub-issue: #2070 · Umbrella: #2063
+      #
+      # 🔴 1500 → 0 il 2026-12-20 (#5395). Il blocco `--e-*` del poster
+      # `mockup-meeplecard/meeple-card-visual-test.html` è passato ai `--c-*` canonici di
+      # `design_files/tokens.css`, e i sei derivati `standalone/meeple-card-visual--*.html`
+      # sono rigenerati dal poster (1488 colpi). I sei `standalone/play-records--*.html`,
+      # derivati di un poster già tolto da #1678, sono ritirati (12). Il tetto è 0: il gate
+      # vuol dire «nessun token legacy nei mockup», e un solo `var(--e-…)` nuovo lo fa
+      # uscire 1. Il comando che dà il valore corrente:
+      #   cd apps/web && pnpm lint:tokens:mockups
       - name: Mockup legacy token guard (DS-17-2)
-        run: pnpm lint:tokens:mockups --strict --max-baseline 1500
+        run: pnpm lint:tokens:mockups --strict --max-baseline 0
         # Note: script resolves REPO_ROOT from __dirname; runs from apps/web (job default) but scans admin-mockups/**.
 
       - name: Upload mockup token violations report

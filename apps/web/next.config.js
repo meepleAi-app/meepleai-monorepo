@@ -72,10 +72,6 @@ if (typeof window === 'undefined' && typeof global !== 'undefined') {
   console.log('[Polyfill] DOMMatrix polyfill loaded in next.config.js');
 }
 
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true',
-});
-
 /**
  * Next.js Configuration
  *
@@ -97,7 +93,9 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
  * Issue #994: Frontend Build Optimization (BGAI-054)
  * --------------------------------------------------
  * Build optimizations applied:
- * - Bundle analyzer integration (ANALYZE=true pnpm build)
+ * - Bundle inspection: `pnpm bundle:analyze` (`next analyze`, Turbopack). The
+ *   webpack @next/bundle-analyzer wrapper is gone (#5414): under Turbopack it
+ *   produced no report.
  * - optimizePackageImports for tree-shaking heavy libraries
  * - Lazy loading for Monaco Editor (PromptEditor)
  *
@@ -654,4 +652,4 @@ const nextConfig = {
   },
 };
 
-module.exports = withBundleAnalyzer(nextConfig);
+module.exports = nextConfig;

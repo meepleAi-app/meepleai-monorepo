@@ -111,6 +111,11 @@ jobs:
               # backend che li cambia salta `frontend-tests`, e la deriva la trova la prima PR front-end
               # successiva, che non c'entra.
               - 'tests/fixtures/contracts/**'
+              # #5414: scripts/__tests__/check-bundle-budgets.test.ts checks that the document
+              # .bundle-budgets.json cites exists. Without the line, a PR that only moves or
+              # deletes it skips `frontend-tests`, and the broken link is found by the next
+              # front-end PR, which has nothing to do with it.
+              - 'docs/for-developers/frontend/bundle-size-budget.md'
             backend:
               - 'apps/api/**'
               # #4138: FrontendModelRoutingMirrorTests (backend unit) confronta questo file con

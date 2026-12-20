@@ -1,6 +1,0 @@
-{
-  "description": "Baseline JS bundle size cap for the prod build. 2026-07-12: deliberately raised to a flat 50 MB cap (per-file .js sum in .next/static/chunks) so bundle-size stops gating during the Mechanic Extractor FE cluster rollout — size optimisation is deferred to a dedicated future pass. Previous measured baseline was 17,149,683 + 51,200 tolerance (#2718); current prod build ~17.73 MB.",
-  "updatedAt": "2026-07-12",
-  "totalBytes": 52428800,
-  "toleranceBytes": 0
-}

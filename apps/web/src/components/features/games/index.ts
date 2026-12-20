@@ -6,9 +6,9 @@
  *
  * NOTE (Issue #1521): these components were originally wired into the
  * `/games?tab=library` orchestrator (`GamesLibraryView`), which was removed when
- * `/games` was consolidated into a redirect to `/library`. They are currently
- * shelf-ready (tested, mockup-faithful) awaiting a follow-up that wires them into
- * `/library` (LibraryHub) in place of its older implementation.
+ * `/games` was consolidated into a redirect to `/library`, and then into the
+ * games tab of the `/library` hub (#1566). Since #5464 `/library` is the
+ * `LibraryHome` («I miei giochi»), which does not use them.
  */
 
 export { GamesHero } from '@/components/features/games/GamesHero';

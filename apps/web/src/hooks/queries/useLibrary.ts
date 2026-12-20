@@ -156,8 +156,8 @@ export function useLibraryQuota(
 /**
  * Hook to fetch the user's library activity feed (Issue #642 — Wave B.3 followup).
  *
- * Powers the `RecentActivityRail` sidebar on `/library`. Server-side limit is
- * clamped to 1–50; default 20.
+ * Server-side limit is clamped to 1–50; default 20. No screen reads it since
+ * `/library` became the home (#5464): the rail it used to power was removed.
  *
  * @param limit - Number of recent events to fetch (default: 20)
  * @param enabled - Whether to run the query (default: true)

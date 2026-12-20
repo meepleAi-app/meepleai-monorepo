@@ -1,61 +1,69 @@
 /**
- * Accessibility tests — /library desktop (Wave B.3, Issue #574).
+ * Accessibility tests — /library, la home «I miei giochi» (#5464, tappa 4 di #5297).
  *
  * Combines:
- *   - axe-core WCAG 2.1 AA scan su default state (LibraryHybridGrid populato)
- *   - axe-core WCAG 2.1 AA scan su filtered-empty state (per coprire
- *     CTA + empty-state markup, sezioni che non sono presenti su default)
+ *   - axe-core WCAG 2.1 AA scan sullo stato di default (la griglia popolata)
+ *   - axe-core WCAG 2.1 AA scan sulla ricerca senza risultati (il messaggio e il
+ *     link «Cercalo nel catalogo», che non ci sono nel default)
  *   - prefers-reduced-motion contract: AC §reduced-motion — verifica che la
  *     route `/library` rispetti l'override globale CSS (`globals.css:388-396`
  *     riduce `transition-duration` a 0.01ms !important sotto `@media
  *     (prefers-reduced-motion: reduce)`). Le card hover transitions su
  *     MeepleCard GridCard (default 350ms) devono collassare a sub-millisecondo.
  *
- * Comprehensive unit-level coverage del 5-state FSM + ?state= override matrix
- * lives in `_components/__tests__/LibraryHubV2.test.tsx` (18 tests).
- * This e2e suite verifies the contract holds against the real prod build.
+ * Il comportamento (filtri, ricerca, stati vuoto/errore/caricamento) è coperto a
+ * livello unitario da `components/features/library-home/__tests__/LibraryHome.test.tsx`.
+ * Questa suite verifica che il contratto regga contro la build di produzione.
  *
  * Auth bypass: `(authenticated)` route renders senza session perché
  * `(authenticated)/layout.tsx` non gate-keepa server-side e
  * `PLAYWRIGHT_AUTH_BYPASS=true` è settato dal webServer di playwright.config.ts.
  *
- * Visual-test fixture: i test passano contro Next.js prod build con
- * `NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED=1` in modo che `useLibrary` venga
- * short-circuitato dal fixture deterministico (12 entries: hero stats coverage
- * + 3-tab grid baseline).
+ * Dati: la home fa una sola richiesta, `GET /api/v1/library/home`, e la build di
+ * produzione non ha il backend: la risposta è finta con `mockLibraryHome`. Non
+ * c'è più `?fixture=` come nella hub che questa pagina ha sostituito.
  */
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, type Page } from '@playwright/test';
 
-import {
-  mockAuthEndpoints,
-  mockLibraryHubSiblingSources,
-  seedAuthSession,
-} from '../_helpers/seedAuthSession';
+import { mockAuthEndpoints, mockLibraryHome, seedAuthSession } from '../_helpers/seedAuthSession';
 import { seedCookieConsent } from '../_helpers/seedCookieConsent';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
-async function gotoLibraryReady(page: Page, search = ''): Promise<void> {
+async function gotoLibraryReady(page: Page): Promise<void> {
   await seedAuthSession(page);
   await seedCookieConsent(page);
   await mockAuthEndpoints(page);
-  // #3289: mock the 4 sibling hub sources so `useHybridHubItems.isLoading`
-  // settles and LibraryHybridGrid mounts (fixture only short-circuits games).
-  await mockLibraryHubSiblingSources(page);
-  await page.goto(`/library${search}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('[data-slot="library-hub-v2"]', { timeout: 30_000 });
+  await mockLibraryHome(page, [
+    { gameId: 'g-catan', isPrivate: false, title: 'Catan', minPlayers: 3, maxPlayers: 4 },
+    {
+      gameId: 'g-wingspan',
+      isPrivate: false,
+      title: 'Wingspan',
+      tint: 'Verde',
+      minPlayers: 1,
+      maxPlayers: 5,
+      rulesReady: true,
+      lastCompletedAt: '2026-12-02T20:00:00Z',
+    },
+    {
+      gameId: 'g-private',
+      isPrivate: true,
+      title: 'Il mio prototipo',
+      minPlayers: 2,
+      maxPlayers: 2,
+      inProgress: true,
+    },
+  ]);
+  await page.goto('/library', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('[data-slot="library-home"]', { timeout: 30_000 });
+  await expect(page.locator('[data-slot="library-grid-card"]').first()).toBeVisible();
 }
 
-test.describe('Library desktop — accessibility @a11y', () => {
-  // Re-activated 2026-05-30 via #1714: useLibrary now has a VISUAL_TEST_FIXTURE
-  // short-circuit (parseLibraryStateOverride). Append `?fixture=default` to
-  // force the populated state (mirrors PR #1709 cluster-1 pattern for
-  // session-summary.spec.ts).
+test.describe('Library home — accessibility @a11y', () => {
   test('axe-core: no WCAG 2.1 AA violations on default state', async ({ page }) => {
-    await gotoLibraryReady(page, '?fixture=default');
-    // Default state expects LibraryHybridGrid populato — wait for first card.
-    await expect(page.locator('[data-slot="library-grid-card"]').first()).toBeVisible();
+    await gotoLibraryReady(page);
 
     const results = await new AxeBuilder({ page })
       .withTags(WCAG_TAGS)
@@ -71,12 +79,10 @@ test.describe('Library desktop — accessibility @a11y', () => {
     expect(results.violations).toEqual([]);
   });
 
-  test('axe-core: no WCAG 2.1 AA violations on filtered-empty state', async ({ page }) => {
-    await gotoLibraryReady(page, '?state=filtered-empty');
-    // Filtered-empty state expects EmptyLibrary con clearFilters CTA visible.
-    await expect(
-      page.locator('[data-slot="library-empty-state"][data-kind="filtered-empty"]')
-    ).toBeVisible();
+  test('axe-core: no WCAG 2.1 AA violations on search with no results', async ({ page }) => {
+    await gotoLibraryReady(page);
+    await page.getByRole('searchbox', { name: 'Cerca un gioco' }).fill('zzzqwerty');
+    await expect(page.getByText('Nessun gioco trovato')).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(WCAG_TAGS)
@@ -87,19 +93,17 @@ test.describe('Library desktop — accessibility @a11y', () => {
       const summary = results.violations
         .map(v => `[${v.impact}] ${v.id}: ${v.help} (${v.nodes.length} nodes)`)
         .join('\n');
-      console.log('axe violations (filtered-empty):\n' + summary);
+      console.log('axe violations (no results):\n' + summary);
     }
     expect(results.violations).toEqual([]);
   });
 
-  // Re-activated 2026-05-30 via #1714: same fix as the test above.
   test('prefers-reduced-motion: card hover transitions collapse to sub-ms', async ({ page }) => {
     // Emulate reduced-motion BEFORE goto so the global CSS rule
     // (globals.css:388-396) applies on first paint. Without this the
     // GridCard `transition-all duration-[350ms]` runs full hover animation.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await gotoLibraryReady(page, '?fixture=default');
-    await expect(page.locator('[data-slot="library-grid-card"]').first()).toBeVisible();
+    await gotoLibraryReady(page);
 
     // Inspect computed transition-duration on the GridCard element. Under
     // reduced motion the global override forces every element's

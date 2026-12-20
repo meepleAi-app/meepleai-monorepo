@@ -110,8 +110,8 @@ test.describe('Flussi — utente', () => {
     await page.goto('/library');
 
     // A differenza di /games — dove la ricerca è dichiaratamente non implementata (#3848) — qui
-    // il campo è attivo: `library-search-input`, placeholder "Cerca in libreria... (premi /)".
-    const campo = page.locator('[data-slot="library-search-input"]').first();
+    // il campo è attivo: `type="search"` con nome «Cerca un gioco» (home «I miei giochi», #5464).
+    const campo = page.getByRole('searchbox', { name: 'Cerca un gioco' }).first();
     await prerequisito(campo, 'campo di ricerca della libreria');
 
     const stato = await campo.evaluate((e: HTMLInputElement) => ({
@@ -149,40 +149,35 @@ test.describe('Flussi — utente', () => {
     });
   });
 
-  test('le schede della libreria cambiano il contenuto', async ({ page }) => {
+  test('i filtri della libreria cambiano il contenuto', async ({ page }) => {
     await page.goto('/library');
-    const schede = page.locator('[data-slot="library-tab"]');
-    await prerequisito(schede.first(), 'schede della libreria');
+    // I tre filtri della home («Tutti», «Regole pronte», «Giocati di recente», #5464) sono pulsanti
+    // con `aria-pressed`: la libreria non ha più le schede della vecchia hub (`library-tab`).
+    const filtri = page.locator('[data-slot="library-home"] button[aria-pressed]');
+    await prerequisito(filtri.first(), 'filtri della libreria');
 
-    // La lingua va registrata accanto all'osservazione. Le etichette sono comparse una volta in
-    // italiano («Tutti · I miei giochi · Agenti») e una in inglese («All · My games · Agents») su
-    // due passate con la stessa configurazione: la UI rende secondo il `locale` del contesto, e
-    // Playwright usa `en-US` per default. Senza questo campo l'oscillazione si ripresenta come
-    // mistero invece che come dato.
-    const lingua = await page.evaluate(() => document.documentElement.lang || '(non dichiarata)');
-
-    const quante = await schede.count();
+    const quanti = await filtri.count();
     const osservati: string[] = [];
     let invariati = 0;
 
-    for (let i = 0; i < Math.min(quante, 4); i++) {
-      const scheda = schede.nth(i);
-      const nome = (await scheda.innerText()).replace(/\s+/g, ' ').trim().slice(0, 18);
+    for (let i = 0; i < Math.min(quanti, 4); i++) {
+      const filtro = filtri.nth(i);
+      const nome = (await filtro.innerText()).replace(/\s+/g, ' ').trim().slice(0, 18);
       const prima = await page.locator('main').first().innerText();
-      await scheda.click();
+      await filtro.click();
       await page.waitForTimeout(1200);
       const dopo = await page.locator('main').first().innerText();
       if (prima === dopo) invariati += 1;
       osservati.push(`${nome}${prima === dopo ? ' =' : ' ≠'}`);
     }
 
-    // La prima scheda è già attiva all'apertura, quindi un solo "invariato" è previsto.
+    // Il primo filtro («Tutti») è già attivo all'apertura, quindi un solo "invariato" è previsto.
     registra({
-      caso: 'schede libreria: il contenuto segue la selezione',
+      caso: 'filtri libreria: il contenuto segue la selezione',
       rotta: '/library',
       ruolo: 'user',
       esito: invariati <= 1 ? 'atteso' : 'difforme',
-      osservato: `lingua: ${lingua} · ${quante} schede · provate ${Math.min(quante, 4)}: ${osservati.join(' · ')} · invariate: ${invariati}`,
+      osservato: `${quanti} filtri · provati ${Math.min(quanti, 4)}: ${osservati.join(' · ')} · invariati: ${invariati}`,
     });
   });
 

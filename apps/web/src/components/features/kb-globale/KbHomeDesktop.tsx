@@ -22,7 +22,7 @@
 import { type JSX } from 'react';
 
 import { Skeleton } from '@/components/ui/feedback/skeleton';
-import type { KbDoc } from '@/lib/library/hybrid-hub.mappers';
+import type { KbDoc } from '@/lib/library/kb-doc';
 import { cn } from '@/lib/utils';
 
 import { KbEmptyState } from './KbEmptyState';

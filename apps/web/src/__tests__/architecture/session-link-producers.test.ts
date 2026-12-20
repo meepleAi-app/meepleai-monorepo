@@ -50,7 +50,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/dashboard/session-hero.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
-  'lib/library/hybrid-hub.mappers.ts': [{ live: D4 }],
   'lib/game-nights/liveGameHref.ts': [
     {
       live: 'GameNightSessionDto.liveSessionId e StartGameNightSessionResult.liveSessionId, la live creata con la partita della serata (#4752)',

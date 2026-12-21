@@ -71,20 +71,8 @@ public sealed partial class PiiDetectorOptionsAreNotConfigurableArchitectureTest
 
     private static string LocateRepoRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-
-        // In a git worktree `.git` is a file, not a directory: accepting both stops the climb at the right root.
-        while (dir is not null)
-        {
-            var git = Path.Combine(dir.FullName, ".git");
-            if (Directory.Exists(git) || File.Exists(git))
-            {
-                break;
-            }
-
-            dir = dir.Parent;
-        }
-
+        // The only climb to the repo root in test sources (#5311, #5505); it also works in a git worktree.
+        var dir = SourceScanner.FindRepoRoot();
         dir.Should().NotBeNull("the test binary must live inside the meepleai-monorepo repo");
         return dir!.FullName;
     }

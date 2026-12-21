@@ -11,13 +11,23 @@
  * - No layout shifts
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 import {
   hasRealAdminCredentials,
   loginAsRealAdmin,
   MISSING_CREDENTIALS_REASON,
 } from './_helpers/realAdminAuth';
+import { getTextMatcher } from './fixtures/i18n';
+
+// The «Tema» row of the avatar menu is a menu item, not a button (#5464): a button nested in a menu item is invalid, and
+// Radix keeps Tab and the arrow keys on the items. Its name is the action («Attiva tema scuro»); its visible value
+// (`theme-menu-value`) is the theme as it is NOW, from `navigation.me.themeLight` / `themeDark` like the row of /me.
+// The labels are matched in any language: the project's browser locale is `en-US`.
+const themeMenuItem = (page: Page) => page.getByRole('menuitem', { name: /tema|theme/i });
+const themeValue = (page: Page) => page.getByTestId('theme-menu-value');
+const LIGHT_LABEL = getTextMatcher('navigation.me.themeLight');
+const DARK_LABEL = getTextMatcher('navigation.me.themeDark');
 
 test.describe('Theme Toggle - Dual-Theme System', () => {
   test.beforeEach(async ({ page }) => {
@@ -45,9 +55,8 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     const dropdown = page.getByRole('menu').or(page.locator('[role="menu"]'));
     await expect(dropdown).toBeVisible();
 
-    // Verify ThemeToggle button exists
-    const themeToggle = page.getByRole('button', { name: /tema|theme/i });
-    await expect(themeToggle).toBeVisible();
+    // Verify the theme row exists: a menu item since #5464, not a button
+    await expect(themeMenuItem(page)).toBeVisible();
   });
 
   test('should toggle theme from light to dark', async ({ page }) => {
@@ -60,8 +69,7 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     await userAvatar.click();
 
     // Click theme toggle
-    const themeToggle = page.getByRole('button', { name: /tema|theme/i });
-    await themeToggle.click();
+    await themeMenuItem(page).click();
 
     // Wait for theme change
     await page.waitForTimeout(300); // Transition duration
@@ -83,8 +91,7 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     const userAvatar = page.getByRole('button', { name: /avatar|profilo|user/i }).first();
     await userAvatar.click();
 
-    const themeToggle = page.getByRole('button', { name: /tema|theme/i });
-    await themeToggle.click();
+    await themeMenuItem(page).click();
 
     // Get current theme from localStorage
     const theme = await page.evaluate(() => localStorage.getItem('theme'));
@@ -165,8 +172,7 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     // Toggle theme
     const userAvatar = page.getByRole('button', { name: /avatar|profilo|user/i }).first();
     await userAvatar.click();
-    const themeToggle = page.getByRole('button', { name: /tema|theme/i });
-    await themeToggle.click();
+    await themeMenuItem(page).click();
 
     // Wait for transition
     await page.waitForTimeout(500);
@@ -202,7 +208,9 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     expect(htmlClass).toContain('dark');
   });
 
-  test('should show Sun icon in light mode, Moon icon in dark mode', async ({ page }) => {
+  test('the «Tema» row of the avatar menu shows the current theme, and a click switches it', async ({
+    page,
+  }) => {
     // Set light mode
     await page.evaluate(() => {
       localStorage.setItem('theme', 'light');
@@ -214,11 +222,16 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     const userAvatar = page.getByRole('button', { name: /avatar|profilo|user/i }).first();
     await userAvatar.click();
 
-    // In light mode, ThemeToggle should show Moon icon (to switch to dark)
-    const themeButton = page.getByRole('button', { name: /tema|theme/i });
-    const buttonText = await themeButton.textContent();
+    // In light mode the row says the theme IS light (not the one it switches to), as /me does (#5464, ruling 20):
+    // «Scuro» next to «Tema» in a light theme read as «the theme is dark».
+    await expect(themeValue(page)).toHaveText(LIGHT_LABEL);
+    await expect(themeValue(page)).not.toHaveText(DARK_LABEL);
 
-    // Should show "Scuro" (dark mode option) in light mode
-    expect(buttonText).toMatch(/scuro/i);
+    // A click switches the theme, the menu stays open, and the row follows: now it says the dark one.
+    await themeMenuItem(page).click();
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(themeValue(page)).toHaveText(DARK_LABEL);
+    await expect(themeValue(page)).not.toHaveText(LIGHT_LABEL);
   });
 });

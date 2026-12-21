@@ -2,7 +2,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 
 /// <summary>
 /// Result of a PII scan on text content.
-/// Issue #5510: GDPR compliance — PII detection before OpenRouter calls.
+/// Issue #5510 (an earlier numbering of the issues): GDPR compliance — PII detection before OpenRouter calls.
 /// </summary>
 public sealed class PiiScanResult
 {
@@ -48,7 +48,10 @@ public enum PiiType
     ItalianFiscalCode,
     CreditCard,
 
-    /// <summary>#5471: an IBAN that passes the mod 97, compact or spaced.</summary>
+    /// <summary>
+    /// #5471: an IBAN of a country of the SWIFT registry, of that country's length, that passes the mod 97, compact
+    /// or spaced.
+    /// </summary>
     Iban,
 
     /// <summary>#5471: an Italian VAT number (partita IVA) with a valid check digit, «IT» in front optional.</summary>

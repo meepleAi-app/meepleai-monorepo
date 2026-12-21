@@ -104,10 +104,12 @@ describe('the note says what is replaced and what is not (#5471)', () => {
     }
   });
 
-  it('says that names and addresses pass unchanged', () => {
+  it('says that names, addresses and other formats pass unchanged', () => {
     render(<PreRedactionNote />);
 
-    expect(screen.getByText(NOTE).textContent).toMatch(/names and addresses .*pass unchanged/i);
+    expect(screen.getByText(NOTE).textContent).toMatch(
+      /names, addresses and numbers written in other formats pass unchanged/i
+    );
   });
 
   it('no longer limits the phones to those starting with + or 0, now that mobiles need no prefix', () => {

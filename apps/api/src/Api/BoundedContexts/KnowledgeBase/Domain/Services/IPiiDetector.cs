@@ -4,7 +4,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Domain.Services;
 
 /// <summary>
 /// Detects and redacts PII from text before sending to external LLM providers.
-/// Issue #5510: GDPR compliance — PII detection and stripping before OpenRouter calls.
+/// Issue #5510 (an earlier numbering of the issues): GDPR compliance — PII detection and stripping before OpenRouter
+/// calls.
 /// </summary>
 public interface IPiiDetector
 {

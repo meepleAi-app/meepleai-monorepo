@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
@@ -8,19 +9,27 @@ using Microsoft.Extensions.Options;
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 
 /// <summary>
-/// Regex-based PII detector for GDPR compliance: what it matches is replaced with a placeholder before the text
-/// leaves for an external model.
+/// Regex-based PII detector for GDPR compliance: what it matches is replaced with a placeholder. The gateway runs it
+/// only on the text bound for OpenRouter (<c>HybridLlmService.RedactsFor</c>); DeepSeek is decided in #5466.
 /// Issue #5510 (an earlier numbering of the issues): emails, phones, Italian fiscal codes and card numbers.
 /// Performance target: &lt;5ms per scan.
 /// <para>
-/// #5471: what has a check digit is checked. A card number counts only if it passes the Luhn check and starts with a
-/// digit card networks use (2-6); an IBAN needs its mod 97, an Italian VAT number (partita IVA) its check digit.
+/// #5471: card numbers, IBANs and Italian VAT numbers (partita IVA) are checked. A card number counts only if it
+/// passes the Luhn check and starts with a digit card networks use (2-6). An IBAN needs a country of the SWIFT
+/// registry, that country's length and the mod 97. A VAT number needs its check digit. The fiscal code is matched by
+/// its shape only: its check letter is not verified.
 /// Phones: international with + or 00, Italian landlines starting with 0 (spaces, dashes or dots), Italian mobiles
-/// starting with 3 with no prefix. A number labelled ISBN is not a phone.
+/// starting with 3 with no prefix. A number right after «ISBN», «ISBN-10» or «ISBN 13» (a colon and up to two
+/// spaces or tabs allowed) is not a phone; a bare 0306406152 is, because it is also a landline.
 /// </para>
 /// <para>
-/// What it does not recognise passes unchanged: names, addresses, dates, a number in a shape not listed above.
-/// Redacted does not mean anonymous.
+/// What it does not recognise passes unchanged: names, addresses, dates, a number in a shape not listed on its
+/// pattern (a phone written 347 123 45 67 or 02/12345678, a card written with dots). Redacted does not mean anonymous.
+/// </para>
+/// <para>
+/// Each pattern is scanned in priority order, and a candidate that overlaps a match already taken is rejected like
+/// an invalid one, so the scan goes on looking right after its start (#5471: a «0000…» group inside an IBAN must not
+/// start a phone that hides the real phone on the next line).
 /// </para>
 /// <para>
 /// Every pattern has a 1000 ms timeout and the <see cref="RegexMatchTimeoutException"/> is not caught, so no text
@@ -44,9 +53,102 @@ internal sealed partial class PiiDetector : IPiiDetector
         [PiiType.VatNumber] = "[REDACTED_VAT_NUMBER]"
     };
 
-    // IBAN length bounds, country code and check digits included (ISO 13616).
-    private const int MinIbanLength = 15;
-    private const int MaxIbanLength = 34;
+    // #5471: the length of an IBAN in each country of the SWIFT IBAN registry, release 101 (read from
+    // python-stdnum 2.2, which generates it from the registry, and identical to the table of the Wikipedia page of
+    // 2026-12-18), country code and check digits included. A candidate whose country is not here is not an IBAN.
+    private static readonly FrozenDictionary<string, int> s_ibanLengthByCountry =
+        new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["AD"] = 24,
+            ["AE"] = 23,
+            ["AL"] = 28,
+            ["AT"] = 20,
+            ["AZ"] = 28,
+            ["BA"] = 20,
+            ["BE"] = 16,
+            ["BG"] = 22,
+            ["BH"] = 22,
+            ["BI"] = 27,
+            ["BR"] = 29,
+            ["BY"] = 28,
+            ["CH"] = 21,
+            ["CR"] = 22,
+            ["CY"] = 28,
+            ["CZ"] = 24,
+            ["DE"] = 22,
+            ["DJ"] = 27,
+            ["DK"] = 18,
+            ["DO"] = 28,
+            ["EE"] = 20,
+            ["EG"] = 29,
+            ["ES"] = 24,
+            ["FI"] = 18,
+            ["FK"] = 18,
+            ["FO"] = 18,
+            ["FR"] = 27,
+            ["GB"] = 22,
+            ["GE"] = 22,
+            ["GI"] = 23,
+            ["GL"] = 18,
+            ["GR"] = 27,
+            ["GT"] = 28,
+            ["HN"] = 28,
+            ["HR"] = 21,
+            ["HU"] = 28,
+            ["IE"] = 22,
+            ["IL"] = 23,
+            ["IQ"] = 23,
+            ["IS"] = 26,
+            ["IT"] = 27,
+            ["JO"] = 30,
+            ["KW"] = 30,
+            ["KZ"] = 20,
+            ["LB"] = 28,
+            ["LC"] = 32,
+            ["LI"] = 21,
+            ["LT"] = 20,
+            ["LU"] = 20,
+            ["LV"] = 21,
+            ["LY"] = 25,
+            ["MC"] = 27,
+            ["MD"] = 24,
+            ["ME"] = 22,
+            ["MK"] = 19,
+            ["MN"] = 20,
+            ["MR"] = 27,
+            ["MT"] = 31,
+            ["MU"] = 30,
+            ["NI"] = 28,
+            ["NL"] = 18,
+            ["NO"] = 15,
+            ["OM"] = 23,
+            ["PK"] = 24,
+            ["PL"] = 28,
+            ["PS"] = 29,
+            ["PT"] = 25,
+            ["QA"] = 29,
+            ["RO"] = 24,
+            ["RS"] = 22,
+            ["RU"] = 33,
+            ["SA"] = 24,
+            ["SC"] = 31,
+            ["SD"] = 18,
+            ["SE"] = 24,
+            ["SI"] = 19,
+            ["SK"] = 24,
+            ["SM"] = 27,
+            ["SO"] = 23,
+            ["ST"] = 25,
+            ["SV"] = 28,
+            ["TL"] = 23,
+            ["TN"] = 24,
+            ["TR"] = 26,
+            ["UA"] = 29,
+            ["VA"] = 22,
+            ["VG"] = 24,
+            ["XK"] = 20,
+            ["YE"] = 30
+        }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
     public PiiDetector(IOptions<PiiDetectorOptions> options, ILogger<PiiDetector> logger)
     {
@@ -80,9 +182,6 @@ internal sealed partial class PiiDetector : IPiiDetector
 
         if (_options.DetectPhones)
             ScanWithRegex(text, PhonePattern(), PiiType.Phone, matches);
-
-        // Remove overlapping matches (later matches that overlap with earlier higher-priority ones)
-        RemoveOverlappingMatches(matches);
 
         sw.Stop();
 
@@ -129,36 +228,13 @@ internal sealed partial class PiiDetector : IPiiDetector
     }
 
     /// <summary>
-    /// Removes matches that overlap with earlier (higher-priority) matches.
-    /// Priority order: Email > FiscalCode > Iban > CreditCard > VatNumber > Phone.
-    /// </summary>
-    private static void RemoveOverlappingMatches(List<PiiMatch> matches)
-    {
-        for (var i = matches.Count - 1; i >= 0; i--)
-        {
-            var current = matches[i];
-            var currentEnd = current.StartIndex + current.Length;
-
-            for (var j = 0; j < i; j++)
-            {
-                var earlier = matches[j];
-                var earlierEnd = earlier.StartIndex + earlier.Length;
-
-                // Check if current overlaps with an earlier (higher-priority) match
-                if (current.StartIndex < earlierEnd && currentEnd > earlier.StartIndex)
-                {
-                    matches.RemoveAt(i);
-                    break;
-                }
-            }
-        }
-    }
-
-    /// <summary>
     /// Adds the matches of <paramref name="pattern"/>. With <paramref name="accept"/>, a candidate counts for the
-    /// length it returns, and 0 rejects it. After a rejected candidate the search starts again one character after
-    /// its start, not after its end, because a valid value can begin inside it (#5471: in «1234 4111 1111 1111 1111»
-    /// the first candidate fails and the card starts at its second group).
+    /// length it returns, and 0 rejects it. A candidate that overlaps a match already in <paramref name="matches"/>
+    /// is rejected too: the scans run in priority order (Email, FiscalCode, Iban, CreditCard, VatNumber, Phone), and
+    /// what an earlier one took wins. After a rejected candidate the search starts again one character after its
+    /// start, not after its end, because a valid value can begin inside it (#5471: in «1234 4111 1111 1111 1111» the
+    /// first candidate fails and the card starts at its second group; a phone candidate that starts inside an IBAN
+    /// and runs into the next line must not hide the phone written there).
     /// </summary>
     private static void ScanWithRegex(
         string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<string, int>? accept = null)
@@ -167,7 +243,7 @@ internal sealed partial class PiiDetector : IPiiDetector
         while (match.Success)
         {
             var length = accept is null ? match.Length : accept(match.Value);
-            if (length == 0)
+            if (length == 0 || OverlapsATakenMatch(matches, match.Index, length))
             {
                 match = pattern.Match(text, match.Index + 1);
                 continue;
@@ -178,13 +254,16 @@ internal sealed partial class PiiDetector : IPiiDetector
         }
     }
 
+    private static bool OverlapsATakenMatch(List<PiiMatch> matches, int start, int length) =>
+        matches.Exists(taken => start < taken.StartIndex + taken.Length && start + length > taken.StartIndex);
+
     // #5471: card networks use first digits 2 to 6 (2 and 5 Mastercard, 3 Amex, Diners and JCB, 4 Visa, 6 Discover,
     // Maestro and UnionPay). A random number passes the Luhn check once in ten: together the two rule out most
     // timestamps, ids and ISBN-13s (which start with 9).
     private static int AcceptCardNumber(string candidate)
     {
         var digits = DigitsOf(candidate);
-        return digits[0] is >= '2' and <= '6' && IsLuhnValid(digits) ? candidate.Length : 0;
+        return digits[0] is >= 2 and <= 6 && IsLuhnValid(digits) ? candidate.Length : 0;
     }
 
     // #5471: the check digit of an Italian VAT number is the Luhn rule over its 11 digits.
@@ -192,29 +271,45 @@ internal sealed partial class PiiDetector : IPiiDetector
         IsLuhnValid(DigitsOf(candidate)) ? candidate.Length : 0;
 
     // #5471: the pattern takes the longest run that could be an IBAN, so it can take the words after it too
-    // («IT60 X054 … 456 GRAZIE»). The candidate is tried from its whole length down to each space inside it, and
-    // the first end whose characters pass the mod 97 is the IBAN.
+    // («IT60 X054 … 456 GRAZIE»). The country fixes the length: the IBAN ends at that many characters, spaces not
+    // counted, and only if a word ends there. Trying every end instead would let the mod 97 pass by chance, about
+    // once in 97, on an IBAN plus the word after it, and on two letters and two digits followed by ordinary words
+    // («AC15 saving throw against»).
     private static int AcceptIban(string candidate)
     {
-        for (var end = candidate.Length; end > 0; end = candidate.LastIndexOf(' ', end - 1))
+        if (!s_ibanLengthByCountry.TryGetValue(candidate[..2], out var ibanLength))
+            return 0;
+
+        var characters = 0;
+        for (var i = 0; i < candidate.Length; i++)
         {
+            if (candidate[i] == ' ' || ++characters < ibanLength)
+                continue;
+
+            var end = i + 1;
+            if (end < candidate.Length && candidate[end] != ' ')
+                return 0;
+
             var compact = candidate[..end].Replace(" ", string.Empty, StringComparison.Ordinal);
-            if (compact.Length is >= MinIbanLength and <= MaxIbanLength && IsIbanChecksumValid(compact))
-                return end;
+            return IsIbanChecksumValid(compact) ? end : 0;
         }
 
         return 0;
     }
 
-    private static string DigitsOf(string candidate) => string.Concat(candidate.Where(char.IsAsciiDigit));
+    // `\d` in .NET matches every Unicode decimal digit (fullwidth, Devanagari, Arabic-Indic), so the checks read the
+    // value of each of them, not only of the ASCII ones: a card in fullwidth digits is still checked as a card, and no
+    // candidate is ever left with no digits (#5471: «４１１１ …» made Scan throw).
+    private static int[] DigitsOf(string candidate) =>
+        candidate.Where(char.IsDigit).Select(c => (int)char.GetNumericValue(c)).ToArray();
 
-    private static bool IsLuhnValid(string digits)
+    private static bool IsLuhnValid(int[] digits)
     {
         var sum = 0;
         var doubled = false;
         for (var i = digits.Length - 1; i >= 0; i--)
         {
-            var digit = digits[i] - '0';
+            var digit = digits[i];
             if (doubled)
             {
                 digit *= 2;
@@ -249,9 +344,12 @@ internal sealed partial class PiiDetector : IPiiDetector
     }
 
     // Email: standard email pattern with timeout.
-    // #5471: bounded quantifiers (the RFC 5321 limits: 64 for the local part, 255 for the domain, 63 for a label).
-    // Unbounded, every start in a run like «a.a.a.…» scanned to its end: quadratic, and the timeout at 300k
-    // characters (#5511, step 0).
+    // #5471: bounded quantifiers: 64 for the local part and 255 before the last dot of the domain (the limits of
+    // RFC 5321), 63 for the last label (RFC 1035). Unbounded, every start in a run like «a.a.a.…» scanned to its end:
+    // quadratic. #5511 (step 0) measured 574 ms at 200k characters and the timeout at 400k; for #5471 «a@a-a-…» timed
+    // out at 200k too. The cost of the bound: a local part over 64 characters, which RFC 5321 does not allow, is
+    // redacted only from a word boundary (a dot, a dash) inside its last 64 characters, or not at all when it is a
+    // single word of letters and digits.
     [GeneratedRegex(
         @"\b[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]{1,255}\.[A-Za-z]{2,63}\b",
         RegexOptions.Compiled | RegexOptions.ExplicitCapture,
@@ -267,7 +365,7 @@ internal sealed partial class PiiDetector : IPiiDetector
     private static partial Regex ItalianFiscalCodePattern();
 
     // #5471 IBAN: country code, check digits, then 11 to 30 letters or digits, compact or with single spaces.
-    // The mod 97 is checked by AcceptIban.
+    // The country, its length and the mod 97 are checked by AcceptIban.
     [GeneratedRegex(
         @"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture,
@@ -294,9 +392,10 @@ internal sealed partial class PiiDetector : IPiiDetector
     // - international: + or 00 (#5471), then country code and number;
     // - Italian landline: 0 and area code, spaces, dashes or dots (#5471) as separators;
     // - Italian mobile (#5471): 3 and two digits, then 7 digits, or 3-4 or 4-3 with a separator, no prefix needed.
-    // A number labelled ISBN is not a phone (#5471: «ISBN 0306406152» has the shape of a Brescia landline).
+    // A number right after an ISBN label is not a phone (#5471: «ISBN 0306406152» has the shape of a Brescia
+    // landline). The label: ISBN, then optionally 10 or 13 after a dash or a space, a colon, up to two spaces or tabs.
     [GeneratedRegex(
-        @"(?<!(?i:ISBN)(?:-?1[03])?:?[ ]{0,2})" +
+        @"(?<!(?i:ISBN)(?:[ \-]?1[03])?:?[ \t]{0,2})" +
         @"(?:(?:\+|\b00)\d{1,3}[\s\-]?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}\b" +
         @"|\b0\d{1,3}[\s.\-]?\d{3,4}[\s.\-]?\d{3,4}\b" +
         @"|\b3\d{2}(?:[ .\-]?\d{7}|[ .\-]\d{3}[ .\-]\d{4}|[ .\-]\d{4}[ .\-]\d{3})\b)",

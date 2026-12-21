@@ -16,9 +16,10 @@ namespace Api.Tests.Unit.KnowledgeBase.Services;
 /// with Italian-specific test cases.
 /// <para>
 /// #5471: a card-shaped number counts only if it passes the Luhn check and starts with a digit card networks use
-/// (2-6); IBANs (mod 97) and Italian VAT numbers (check digit) are recognised; Italian mobiles need no prefix, a
-/// prefix may be 00, landlines may use dots; an ISBN is not a phone; the email pattern has bounded quantifiers, so a
-/// long run without spaces no longer hits the regex timeout. The numbers below were recomputed, not copied.
+/// (2-6); IBANs (country, length and mod 97) and Italian VAT numbers (check digit) are recognised; Italian mobiles
+/// need no prefix, a prefix may be 00, landlines may use dots; a number right after an ISBN label is not a phone; the
+/// email pattern has bounded quantifiers, so a long run without spaces no longer hits the regex timeout. A candidate
+/// that overlaps a match already taken does not stop the scan. The numbers below were recomputed, not copied.
 /// </para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
@@ -289,7 +290,7 @@ public class PiiDetectorTests
     #region Performance
 
     // #4274: these two asserted on ONE scan, the first of the test. That sample also pays
-    // the cold start of the four regexes and competes with the rest of the suite for the
+    // the cold start of the regexes and competes with the rest of the suite for the
     // runner, so the threshold raced the suite: widened from 5 ms to 50 in cdb49d4f5, red
     // again on #4269. The fastest of several scans is a property of the code instead.
     private const double ScanBudgetMs = 50;
@@ -381,6 +382,20 @@ public class PiiDetectorTests
     }
 
     [Theory]
+    [InlineData("４１１１ １１１１ １１１１ １１１１")]
+    [InlineData("४१११ ११११ ११११ ११११")]
+    [InlineData("4111 1111 1111 １１１１")]
+    public void Scan_ACardInDigitsOfAnotherScript_IsCheckedAsACard(string number)
+    {
+        // .NET \d matches every Unicode decimal digit: fullwidth, Devanagari, and a mix with ASCII. Reading only the
+        // ASCII ones left no digit at all and made Scan throw, or checked the wrong number.
+        var result = _detector.Scan($"Carta {number} ok");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == number);
+    }
+
+    [Theory]
     [InlineData("9000000000001")]
     [InlineData("8000000000000003")]
     [InlineData("1000000000000008")]
@@ -414,7 +429,8 @@ public class PiiDetectorTests
         var result = _detector.Scan("Amex 3782 822463 10005 please");
 
         result.Matches.Should().ContainSingle()
-            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == "3782 822463 10005");
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard &&
+                m.OriginalValue == "3782 822463 10005");
     }
 
     [Fact]
@@ -447,7 +463,7 @@ public class PiiDetectorTests
 
     [Theory]
     [InlineData("300 400 500")]
-    [InlineData("320\n450\n600")]
+    [InlineData("300\n450\n1000")]
     [InlineData("350.000.000")]
     public void Scan_TheNumbersOfARulesTable_AreNotPhones(string row)
     {
@@ -481,6 +497,8 @@ public class PiiDetectorTests
     [Theory]
     [InlineData("ISBN 0306406152")]
     [InlineData("ISBN-10: 0306406152")]
+    [InlineData("ISBN 10: 0306406152")]
+    [InlineData("ISBN\t0306406152")]
     [InlineData("isbn 0306406152")]
     public void Scan_AnIsbn10_IsNotAPhone(string text)
     {
@@ -499,6 +517,32 @@ public class PiiDetectorTests
             .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == "0306406152");
     }
 
+    [Theory]
+    [InlineData("Ordine 34712345678 ok")]
+    [InlineData("Codice 13471234567 ok")]
+    [InlineData("Barcode 712345678903 ok")]
+    public void Scan_DigitsGluedToAMobileOrAVatNumber_MakeNeither(string text)
+    {
+        // Each run fails the VAT check digit too: what keeps a mobile or a VAT number out of it is the word boundary.
+        var result = _detector.Scan(text);
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("IBAN IT60 X054 2811 1010 0000 0123 456\n0612 345678", PiiType.Iban, "0612 345678")]
+    [InlineData("IBAN IT60 X054 2811 1010 0000 0123 456 333 1234567", PiiType.Iban, "333 1234567")]
+    [InlineData("carta 4000 0012 3456 7899\n0612 345678", PiiType.CreditCard, "0612 345678")]
+    public void Scan_APhoneRightAfterAnIbanOrACard_IsFound(string text, PiiType first, string phone)
+    {
+        // A «00…» group inside the IBAN or the card starts a phone candidate that runs into the next number; it
+        // overlaps the IBAN or the card, and the scan must go on to find the phone written after it.
+        var result = _detector.Scan(text);
+
+        result.Matches.Select(m => m.Type).Should().Equal(first, PiiType.Phone);
+        result.Matches[1].OriginalValue.Should().Be(phone);
+    }
+
     #endregion
 
     #region #5471 — Italian VAT numbers
@@ -506,6 +550,7 @@ public class PiiDetectorTests
     [Theory]
     [InlineData("P.IVA 12345678903 srl", "12345678903")]
     [InlineData("Fattura a IT12345678903 entro", "IT12345678903")]
+    [InlineData("p.iva it12345678903 ok", "it12345678903")]
     [InlineData("partita iva 01234567897 ok", "01234567897")]
     public void Scan_AnItalianVatNumber_IsRedacted(string text, string vat)
     {
@@ -525,6 +570,17 @@ public class PiiDetectorTests
         result.ContainsPii.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("١٢٣٤٥٦٧٨٩٠٣", true)]
+    [InlineData("١٢٣٤٥٦٧٨٩٠٤", false)]
+    public void Scan_AVatNumberInArabicIndicDigits_IsCheckedLikeAnyOther(string vat, bool valid)
+    {
+        // 12345678903 is valid, 12345678904 is not, whatever the script of their digits.
+        var result = _detector.Scan($"P.IVA {vat} srl");
+
+        result.ContainsPii.Should().Be(valid);
+    }
+
     #endregion
 
     #region #5471 — IBAN
@@ -535,7 +591,8 @@ public class PiiDetectorTests
         var result = _detector.Scan("IBAN IT60X0542811101000000123456 intestato");
 
         result.Matches.Should().ContainSingle()
-            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == "IT60X0542811101000000123456");
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban &&
+                m.OriginalValue == "IT60X0542811101000000123456");
     }
 
     [Fact]
@@ -567,6 +624,59 @@ public class PiiDetectorTests
         var redacted = _detector.ScanAndRedact("iban it60x0542811101000000123456 grazie mille");
 
         redacted.Should().Be("iban [REDACTED_IBAN] grazie mille");
+    }
+
+    [Theory]
+    [InlineData("IBAN IT60 X054 2811 1010 0000 0123 456 4000 5678 9012 3458",
+        PiiType.CreditCard, "4000 5678 9012 3458")]
+    [InlineData("IBAN IT60 X054 2811 1010 0000 0123 456 giorgia@gmail.com", PiiType.Email, "giorgia@gmail.com")]
+    public void Scan_TheValueAfterAnIban_IsNotSwallowedByIt(string text, PiiType next, string value)
+    {
+        // «IT60 … 456 4000» passes the mod 97 by chance (recomputed): only the length of an Italian IBAN, 27, tells
+        // where it ends. Swallowing the next group would leave the rest of the card, or the whole IBAN, in clear.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Iban)
+            .Which.OriginalValue.Should().Be("IT60 X054 2811 1010 0000 0123 456");
+        result.Matches.Should().ContainSingle(m => m.Type == next)
+            .Which.OriginalValue.Should().Be(value);
+    }
+
+    [Fact]
+    public void Scan_TwoIbansInARow_AreBothFound()
+    {
+        // The first candidate holds both; after the first IBAN the scan goes on from where it ends.
+        var result = _detector.Scan("Conti BE68 5390 0754 7034 BE68 5390 0754 7034 fine");
+
+        result.Matches.Should().HaveCount(2).And.OnlyContain(m =>
+            m.Type == PiiType.Iban && m.OriginalValue == "BE68 5390 0754 7034");
+    }
+
+    [Theory]
+    [InlineData("AC86X0542811101000000123456")]
+    [InlineData("IT90X054281110100000012345")]
+    [InlineData("IT60X05428111010000001234567")]
+    public void Scan_AnIbanShapeOfTheWrongCountryOrLength_IsNotRedacted(string candidate)
+    {
+        // The first two pass the mod 97 (recomputed): AC is no country of the registry, and an Italian IBAN has 27
+        // characters, not 26. The third is a valid Italian IBAN with one more digit glued to it.
+        var result = _detector.Scan($"Codice {candidate} fine");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("Make a AC15 saving throw against poison until the end of the round.")]
+    [InlineData("Make a DC21 tournament rules apply here, then draw.")]
+    [InlineData("Vedi IT43 REGOLAMENTO a pagina due")]
+    public void Scan_TwoLettersAndTwoDigitsBeforeOrdinaryWords_AreNotAnIban(string text)
+    {
+        // AC and DC are no IBAN country; IT43 passes the mod 97 on its own (recomputed), but an Italian IBAN has 27
+        // characters.
+        var result = _detector.Scan(text);
+
+        result.ContainsPii.Should().BeFalse();
     }
 
     [Fact]
@@ -613,9 +723,9 @@ public class PiiDetectorTests
         placeholders.Values.Should().OnlyHaveUniqueItems();
     }
 
-    // #5471 R10: step 0 (#5511) measured the email pattern quadratic on runs without spaces; today a.a.a… and
-    // a@a-a-… of 300k characters exceed the 1000 ms regex timeout. Bounded quantifiers keep it linear: about
-    // 25 ms at that length in Release, so the margin is wide.
+    // #5471 R10: step 0 (#5511) measured the email pattern quadratic on runs without spaces. Before #5471 these
+    // three inputs of 300k characters exceeded the 1000 ms regex timeout (measured in Release: each threw). With
+    // bounded quantifiers the scan is linear: about 25 ms at that length, warm, in Release.
     [Theory]
     [InlineData("a.", "")]
     [InlineData("a-", "a@")]

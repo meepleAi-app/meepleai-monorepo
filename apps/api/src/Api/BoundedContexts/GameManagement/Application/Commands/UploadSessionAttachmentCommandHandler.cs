@@ -1,6 +1,7 @@
 using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.DTOs;
 using Api.BoundedContexts.GameManagement.Application.Services;
+using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Entities.SessionAttachment;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Exceptions;
@@ -61,6 +62,15 @@ internal sealed class UploadSessionAttachmentCommandHandler
         if (player == null)
         {
             throw new NotFoundException("LiveSessionPlayer", command.PlayerId.ToString());
+        }
+
+        // #5485 (E2): the seat must be the caller's, or a guest seat of a session the caller created. Before this the
+        // seat came from the form and nothing compared it with the caller, so a participant uploaded as anyone, and
+        // spent their quota. It runs before the quota and the blob, so a refusal stores nothing.
+        if (!MayUploadFor(player, session.CreatedByUserId, command.RequestedBy))
+        {
+            throw new AccessDeniedException(
+                $"User {command.RequestedBy} may not upload attachments for seat {command.PlayerId} of session {command.SessionId}.");
         }
 
         // 4. Check attachment count limit
@@ -129,4 +139,9 @@ internal sealed class UploadSessionAttachmentCommandHandler
             attachment.SnapshotIndex,
             attachment.CreatedAt);
     }
+
+    /// <summary>#5485 (E2): a player uploads for their own seat; the creator also for a seat with no account.</summary>
+    private static bool MayUploadFor(LiveSessionPlayer seat, Guid sessionCreator, Guid caller) =>
+        caller != Guid.Empty
+        && (seat.UserId == caller || (seat.UserId is null && sessionCreator == caller));
 }

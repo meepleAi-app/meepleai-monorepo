@@ -101,6 +101,31 @@ const LIBRARY_HOME_GAMES = {
   ],
 };
 
+/**
+ * «Adesso» della storia 11. `LibraryHome` legge l'orologio una volta, al montaggio, per decidere se scrivere l'anno
+ * della data dell'ultima partita (`formatPlayedOn`: «mercoledì 2 dicembre» nello stesso anno, «mercoledì 15 ottobre
+ * 2025» in un altro). Con l'orologio vero, dal 1° gennaio 2027 la data di Wingspan (2 dicembre 2026) prenderebbe l'anno
+ * e il riferimento pixel `library-11-recent` diventerebbe rosso senza che nessuno abbia toccato la grafica.
+ */
+const FRAME_NOW = Date.parse('2026-12-20T12:00:00Z');
+
+/**
+ * Ferma `new Date()` e `Date.now()` per la durata della storia (`beforeEach` di Storybook gira prima del render, e il
+ * suo ritorno quando la storia si smonta): il resto, `new Date(valore)` compreso, è il `Date` vero.
+ */
+function pinClock(): () => void {
+  const RealDate = globalThis.Date;
+  globalThis.Date = new Proxy(RealDate, {
+    construct: (target, args, newTarget) =>
+      Reflect.construct(target, args.length === 0 ? [FRAME_NOW] : args, newTarget),
+    get: (target, property, receiver) =>
+      property === 'now' ? () => FRAME_NOW : Reflect.get(target, property, receiver),
+  });
+  return () => {
+    globalThis.Date = RealDate;
+  };
+}
+
 function mswForState(state: LibraryState) {
   if (state === 'loading') {
     return [http.get(HOME_URL, () => new Promise<Response>(() => {}))];
@@ -157,6 +182,7 @@ export const Frame10_RulesReady: Story = {
 export const Frame11_Recent: Story = {
   name: '11 · Filtro «Giocati di recente»',
   parameters: { msw: { handlers: mswForState('default') } },
+  beforeEach: pinClock,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Giocati di recente' }));

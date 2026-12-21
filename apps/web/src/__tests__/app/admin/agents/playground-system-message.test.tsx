@@ -5,6 +5,9 @@
  * system message into the panel and sent the request from the same closure, so it sent the previous render's value
  * (none on the first run, the last scenario's on the next). The user chose that a run sends the scenario's own system
  * message, or none, and leaves the panel alone. These read the body the page hands to fetch.
+ *
+ * #5460 — the request had a provider the API accepted and never read, and the badge said «Override active» for it. The
+ * provider is now a filter of the list of models, the badge is the model's, and the body carries no provider.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -153,6 +156,8 @@ beforeEach(() => {
       systemMessage: '',
       currentGameId: null,
       strategy: 'SingleModel',
+      modelOverride: null,
+      providerFilter: null,
     });
   });
   fetchMock.mockReset();
@@ -266,5 +271,52 @@ describe('the panel’s system message', () => {
     await user.click(screen.getByRole('button', { name: 'send from the chat' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(sentBodies()[0]).not.toHaveProperty('systemMessage');
+  });
+});
+
+describe('the model override (#5460)', () => {
+  it('a provider without a model shows no «Override active»', () => {
+    act(() => usePlaygroundStore.setState({ providerFilter: 'OpenRouter', modelOverride: null }));
+    renderPage();
+
+    expect(screen.queryByText('Override active')).not.toBeInTheDocument();
+  });
+
+  it('a model override shows «Override active»', () => {
+    act(() => usePlaygroundStore.setState({ modelOverride: 'openai/gpt-4o-mini' }));
+    renderPage();
+
+    expect(screen.getByText('Override active')).toBeInTheDocument();
+  });
+
+  it('the chat sends the model override, and no provider', async () => {
+    const user = await renderWithAgent();
+    act(() =>
+      usePlaygroundStore.setState({
+        providerFilter: 'OpenRouter',
+        modelOverride: 'openai/gpt-4o-mini',
+      })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'send from the chat' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(sentBodies()[0]).toMatchObject({ modelOverride: 'openai/gpt-4o-mini' });
+    expect(sentBodies()[0]).not.toHaveProperty('providerOverride');
+  });
+
+  it('offers only the providers its models route to', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+
+    const options = await screen.findAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual([
+      'Agent default',
+      'OpenRouter',
+      'Ollama',
+    ]);
   });
 });

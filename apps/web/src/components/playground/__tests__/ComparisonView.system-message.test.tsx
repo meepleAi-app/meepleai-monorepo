@@ -1,5 +1,6 @@
 /**
  * #5423 — Compare sends the panel's system message, with the chat's body and limit.
+ * #5460 — and the model override, never the provider filter, which the API would refuse.
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
@@ -27,7 +28,7 @@ beforeEach(() => {
       systemMessage: '',
       currentGameId: null,
       modelOverride: null,
-      providerOverride: null,
+      providerFilter: null,
     });
   });
   fetchMock.mockReset();
@@ -61,6 +62,29 @@ describe('ComparisonView and the system message', () => {
       'Answer in one sentence.',
       'Answer in one sentence.',
     ]);
+  });
+
+  it('sends the model override, not the provider, with every strategy', async () => {
+    act(() =>
+      usePlaygroundStore.setState({
+        modelOverride: 'openai/gpt-4o-mini',
+        providerFilter: 'OpenRouter',
+      })
+    );
+    render(<ComparisonView agentId="agent-referee" />);
+
+    compare('Who goes first?');
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const bodies = fetchMock.mock.calls.map(([, init]) =>
+      JSON.parse((init as RequestInit).body as string)
+    );
+    expect(bodies.map(body => body.modelOverride)).toEqual([
+      'openai/gpt-4o-mini',
+      'openai/gpt-4o-mini',
+      'openai/gpt-4o-mini',
+    ]);
+    for (const body of bodies) expect(body).not.toHaveProperty('providerOverride');
   });
 
   it('over an agent prompt’s limit, sends nothing and says why', async () => {

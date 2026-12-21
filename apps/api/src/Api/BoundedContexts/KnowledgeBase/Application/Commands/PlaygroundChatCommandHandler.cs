@@ -152,7 +152,7 @@ internal sealed partial class PlaygroundChatCommandHandler : IStreamingQueryHand
         Log("debug", "Agent", $"Config: model={agentDefinition.Config.Model}, temp={agentDefinition.Config.Temperature}, maxTokens={agentDefinition.Config.MaxTokens}");
         Log("debug", "Agent", $"Prompts: {agentDefinition.Prompts.Count} prompt(s) defined");
 
-        // Resolve model/provider overrides
+        // Resolve the model override. #5460: the request names no provider; the model id picks it.
         var effectiveModel = !string.IsNullOrWhiteSpace(command.ModelOverride)
             ? command.ModelOverride
             : agentDefinition.Config.Model;
@@ -174,7 +174,7 @@ internal sealed partial class PlaygroundChatCommandHandler : IStreamingQueryHand
             {
                 ["agent"] = agentDefinition.Name,
                 ["model"] = effectiveModel,
-                ["provider"] = isOverridden ? "override" : "default",
+                ["modelSource"] = isOverridden ? "override" : "agent",
                 ["temperature"] = agentDefinition.Config.Temperature.ToString("F1", CultureInfo.InvariantCulture),
                 ["maxTokens"] = agentDefinition.Config.MaxTokens.ToString(CultureInfo.InvariantCulture),
                 ["promptCount"] = agentDefinition.Prompts.Count.ToString(CultureInfo.InvariantCulture),

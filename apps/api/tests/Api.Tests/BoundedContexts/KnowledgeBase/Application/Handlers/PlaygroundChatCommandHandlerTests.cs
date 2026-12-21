@@ -692,6 +692,50 @@ public sealed class PlaygroundChatCommandHandlerTests
         complete.dataFlowSteps!.Single(s => s.stepName == "System Prompt").details["source"].Should().Be(source);
     }
 
+    #region #5460 — the model of the request, and no provider
+
+    // The request carried a provider the handler never read: the panel showed «Override active» and the agent's usual
+    // provider answered. The field is gone; the model id alone picks the provider, so these read the model.
+
+    [Fact]
+    public async Task AModelOverride_IsTheModelTheGatewayReceives()
+    {
+        ArrangeAgent(systemPrompt: "You are a chess expert.", out var agentDefId);
+        var models = new List<string>();
+        _mockLlmService
+            .Setup(c => c.GenerateCompletionStreamWithModelAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<RequestSource>(),
+                It.IsAny<double?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .Callback((string model, string _, string _, RequestSource _, double? _, int? _, CancellationToken _) =>
+                models.Add(model))
+            .Returns(() => ToAsyncEnumerable(new[] { new StreamChunk("One sentence.") }));
+
+        await RunAsync(new PlaygroundChatCommand(agentDefId, "Tell me about chess", ModelOverride: "openai/gpt-4o-mini"));
+
+        models.Should().Equal("openai/gpt-4o-mini");
+    }
+
+    [Theory]
+    [InlineData(null, "gpt-4", "agent")]
+    [InlineData("gpt-4", "gpt-4", "agent")] // the agent's own model, named again, is not an override
+    [InlineData("openai/gpt-4o-mini", "openai/gpt-4o-mini", "override")]
+    public async Task TheAgentConfigStep_SaysWhereTheModelCameFrom_AndNamesNoProvider(
+        string? modelOverride, string model, string source)
+    {
+        ArrangeAgent(systemPrompt: "You are a chess expert.", out var agentDefId);
+
+        var events = await RunAsync(new PlaygroundChatCommand(agentDefId, "Hello", ModelOverride: modelOverride));
+
+        var details = events.Single(e => e.Type == StreamingEventType.Complete)
+            .Data.Should().BeOfType<PlaygroundStreamingComplete>().Which
+            .dataFlowSteps!.Single(s => s.stepName == "Agent Config").details;
+        details.Should().Contain("modelSource", source);
+        details.Should().NotContainKey("provider", "the request names no provider: the model id picks it");
+        details["model"].Should().Be(model);
+    }
+
+    #endregion
+
     /// <summary>An active agent the repository returns, and the system prompts the gateway receives, one per call.</summary>
     private List<string> ArrangeAgent(string? systemPrompt, out Guid agentDefId, string? chatLanguage = null)
     {

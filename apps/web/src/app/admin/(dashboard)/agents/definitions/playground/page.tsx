@@ -17,6 +17,11 @@ import type { SystemMessageChoice } from '@/components/playground/chat-body';
 import { ChatInterface } from '@/components/playground/ChatInterface';
 import { ComparisonView } from '@/components/playground/ComparisonView';
 import { DebugPanel } from '@/components/playground/DebugPanel';
+import {
+  FALLBACK_PROVIDER_MODELS,
+  routableModelGroups,
+} from '@/components/playground/model-override';
+import type { ModelGroups } from '@/components/playground/model-override';
 import { chatFailure } from '@/components/playground/playground-errors';
 import { RagContextViewer } from '@/components/playground/RagContextViewer';
 import { runMessages } from '@/components/playground/scenario-form';
@@ -69,51 +74,6 @@ const FALLBACK_STRATEGY_OPTIONS: {
   },
 ];
 
-const FALLBACK_PROVIDER_MODELS: Record<
-  string,
-  { value: string; label: string; description?: string }[]
-> = {
-  OpenRouter: [
-    {
-      value: 'anthropic/claude-3.5-sonnet',
-      label: 'Claude 3.5 Sonnet',
-      description: 'Best quality',
-    },
-    { value: 'anthropic/claude-3-opus', label: 'Claude 3 Opus', description: 'Most capable' },
-    { value: 'anthropic/claude-3-haiku', label: 'Claude 3 Haiku', description: 'Fastest' },
-    { value: 'openai/gpt-4o', label: 'GPT-4o', description: 'Latest OpenAI' },
-    { value: 'openai/gpt-4o-mini', label: 'GPT-4o Mini', description: 'Fast & cheap' },
-    {
-      value: 'meta-llama/llama-3.3-70b-instruct',
-      label: 'Llama 3.3 70B',
-      description: 'Paid tier',
-    },
-    {
-      value: 'meta-llama/llama-3.3-70b-instruct:free',
-      label: 'Llama 3.3 70B Free',
-      description: 'Rate limited',
-    },
-    { value: 'google/gemini-2.0-flash-exp:free', label: 'Gemini 2.0 Flash Free' },
-    { value: 'deepseek/deepseek-chat', label: 'DeepSeek Chat', description: 'Good value' },
-  ],
-  Ollama: [
-    { value: 'llama3.1:8b', label: 'Llama 3.1 8B', description: '4.9GB' },
-    { value: 'llama3.1:70b', label: 'Llama 3.1 70B', description: '40GB' },
-    { value: 'llama3:8b', label: 'Llama 3 8B', description: '4.7GB' },
-    { value: 'llama3:70b', label: 'Llama 3 70B', description: '39GB' },
-    { value: 'mistral:7b', label: 'Mistral 7B', description: '4.1GB' },
-    { value: 'mixtral:8x7b', label: 'Mixtral 8x7B', description: '26GB' },
-    { value: 'qwen2.5:7b', label: 'Qwen 2.5 7B', description: '4.7GB' },
-    { value: 'phi3:mini', label: 'Phi-3 Mini', description: '2.3GB' },
-    { value: 'gemma2:9b', label: 'Gemma 2 9B', description: '5.4GB' },
-  ],
-  Anthropic: [
-    { value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' },
-    { value: 'claude-3-5-sonnet-20241022', label: 'Claude 3.5 Sonnet' },
-    { value: 'claude-3-haiku-20240307', label: 'Claude 3 Haiku' },
-  ],
-};
-
 export default function AgentPlaygroundPage() {
   const [selectedAgentId, setSelectedAgentId] = useState<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -138,8 +98,8 @@ export default function AgentPlaygroundPage() {
     setStrategy,
     modelOverride,
     setModelOverride,
-    providerOverride,
-    setProviderOverride,
+    providerFilter,
+    chooseProviderFilter,
     resetOverrides,
   } = usePlaygroundStore();
 
@@ -156,11 +116,10 @@ export default function AgentPlaygroundPage() {
   const { data: modelsConfig } = useAdminConfig('models');
   const { data: strategiesConfig } = useAdminConfig('strategies');
 
-  const PROVIDER_MODELS =
-    parseConfigValue<Record<string, { value: string; label: string; description?: string }[]>>(
-      modelsConfig,
-      'provider_models'
-    ) ?? FALLBACK_PROVIDER_MODELS;
+  // #5460: only the models a client serves, from the configuration's list or the fallback; the provider filters them.
+  const PROVIDER_MODELS = routableModelGroups(
+    parseConfigValue<ModelGroups>(modelsConfig, 'provider_models') ?? FALLBACK_PROVIDER_MODELS
+  );
 
   const STRATEGY_OPTIONS =
     parseConfigValue<{ value: PlaygroundStrategy; label: string; description: string }[]>(
@@ -441,7 +400,7 @@ export default function AgentPlaygroundPage() {
         </RadioGroup>
       </div>
 
-      {/* Advanced Options - Model/Provider Override */}
+      {/* Advanced Options - Model override, with the provider as a filter of the list */}
       <div>
         <button
           type="button"
@@ -452,7 +411,7 @@ export default function AgentPlaygroundPage() {
             className={`h-4 w-4 transition-transform ${showAdvanced ? 'rotate-0' : '-rotate-90'}`}
           />
           Advanced Options
-          {(modelOverride || providerOverride) && (
+          {modelOverride && (
             <span className="ml-1.5 text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
               Override active
             </span>
@@ -462,32 +421,29 @@ export default function AgentPlaygroundPage() {
           <div className="mt-3 space-y-3 pl-6 border-l-2 border-muted">
             <div className="flex gap-4 items-end">
               <div className="w-48">
-                <Label htmlFor="provider-override" className="text-sm">
+                <Label htmlFor="provider-filter" className="text-sm">
                   Provider
                 </Label>
                 <Select
-                  value={providerOverride ?? '__none__'}
+                  value={providerFilter ?? '__none__'}
                   onValueChange={value => {
-                    const newProvider = value === '__none__' ? null : value;
-                    setProviderOverride(newProvider);
-                    // Clear model override when provider changes
-                    if (newProvider && modelOverride) {
-                      const providerModels = PROVIDER_MODELS[newProvider] || [];
-                      const isValidModel = providerModels.some(m => m.value === modelOverride);
-                      if (!isValidModel) {
-                        setModelOverride(null);
-                      }
-                    }
+                    const provider = value === '__none__' ? null : value;
+                    chooseProviderFilter(
+                      provider,
+                      provider ? (PROVIDER_MODELS[provider] ?? []).map(model => model.value) : []
+                    );
                   }}
                 >
-                  <SelectTrigger id="provider-override" className="mt-1">
+                  <SelectTrigger id="provider-filter" className="mt-1">
                     <SelectValue placeholder="Agent default" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">Agent default</SelectItem>
-                    <SelectItem value="OpenRouter">OpenRouter</SelectItem>
-                    <SelectItem value="Ollama">Ollama</SelectItem>
-                    <SelectItem value="Anthropic">Anthropic</SelectItem>
+                    {Object.keys(PROVIDER_MODELS).map(provider => (
+                      <SelectItem key={provider} value={provider}>
+                        {provider}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -498,17 +454,17 @@ export default function AgentPlaygroundPage() {
                 <Select
                   value={modelOverride ?? '__none__'}
                   onValueChange={value => setModelOverride(value === '__none__' ? null : value)}
-                  disabled={!providerOverride}
+                  disabled={!providerFilter}
                 >
                   <SelectTrigger id="model-override" className="mt-1">
                     <SelectValue
-                      placeholder={providerOverride ? 'Select model...' : 'Select provider first'}
+                      placeholder={providerFilter ? 'Select model...' : 'Select provider first'}
                     />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">Agent default model</SelectItem>
-                    {providerOverride &&
-                      PROVIDER_MODELS[providerOverride]?.map(model => (
+                    {providerFilter &&
+                      PROVIDER_MODELS[providerFilter]?.map(model => (
                         <SelectItem key={model.value} value={model.value}>
                           {model.label}
                           {model.description && ` - ${model.description}`}
@@ -521,7 +477,7 @@ export default function AgentPlaygroundPage() {
                 variant="ghost"
                 size="sm"
                 onClick={resetOverrides}
-                disabled={!modelOverride && !providerOverride}
+                disabled={!modelOverride && !providerFilter}
                 className="shrink-0"
               >
                 <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
@@ -529,8 +485,8 @@ export default function AgentPlaygroundPage() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Override the agent&apos;s configured model/provider for this request. Leave empty to
-              use agent defaults.
+              Override the agent&apos;s model for this request. The provider only filters the list:
+              the model decides which one answers. Leave empty to use the agent&apos;s model.
             </p>
           </div>
         )}

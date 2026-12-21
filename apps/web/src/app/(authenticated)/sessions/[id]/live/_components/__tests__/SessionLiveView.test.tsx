@@ -31,7 +31,7 @@
 
 import { fireEvent, render, screen, act, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
@@ -2253,6 +2253,12 @@ describe('SessionLiveView — #2588 A4: Arbitro tab + dispute SignalR hydration'
 });
 
 describe('SessionLiveView — Catan flavor tab (#2787)', () => {
+  // #5527: the flavor panel is lazy (FlavorRenderer), and the first transform of the Catan module costs about a
+  // second, the default timeout of findBy. Loading it here keeps the wait below on the tab, not on the transform.
+  beforeAll(async () => {
+    await import('@/components/features/session-live/flavors/catan/CatanLiveFlavor');
+  }, 60_000);
+
   beforeEach(() => {
     vi.clearAllMocks();
     Object.keys(searchParamsMap).forEach(k => delete searchParamsMap[k]);

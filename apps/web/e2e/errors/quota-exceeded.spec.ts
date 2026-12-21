@@ -9,6 +9,7 @@
  * - Removal options (no plan is offered: #5286, #5397)
  */
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from '../_helpers/seedAuthSession';
 import { test, expect } from '../fixtures';
 
 import type { Page } from '@playwright/test';
@@ -92,6 +93,19 @@ async function setupQuotaExceededMocks(
   // Mock library endpoint with quota enforcement
   await page.route(`${API_BASE}/api/v1/library**`, async route => {
     const method = route.request().method();
+
+    // #5464: `/library` reads `GET /api/v1/library/home`, which this glob also catches: it gets its own shape.
+    if (isLibraryHomeRequest(route.request().url())) {
+      await fulfillLibraryHome(
+        route,
+        Array.from({ length: quotaStatus.library.current }, (_, i) => ({
+          gameId: `game-${i + 1}`,
+          isPrivate: false,
+          title: `Library Game ${i + 1}`,
+        }))
+      );
+      return;
+    }
 
     if (method === 'GET') {
       const games = Array.from({ length: quotaStatus.library.current }, (_, i) => ({
@@ -389,6 +403,18 @@ test.describe('ERR-14: Quota Exceeded Actions', () => {
 
       await page.route(`${API_BASE}/api/v1/library**`, async route => {
         const method = route.request().method();
+        // #5464: the home (`GET /api/v1/library/home`) has its own shape.
+        if (isLibraryHomeRequest(route.request().url())) {
+          await fulfillLibraryHome(
+            route,
+            Array.from({ length: libraryCount }, (_, i) => ({
+              gameId: `game-${i}`,
+              isPrivate: false,
+              title: `Game ${i}`,
+            }))
+          );
+          return;
+        }
         if (method === 'DELETE') {
           libraryCount--;
           await route.fulfill({

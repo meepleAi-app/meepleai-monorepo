@@ -15,6 +15,7 @@
  */
 import { test, expect } from '@playwright/test';
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from './_helpers/seedAuthSession';
 import { checkNoHorizontalOverflow } from './helpers/responsive-utils';
 
 // Runs in the `mobile-chrome` project (Pixel 5, 390×844).
@@ -35,6 +36,11 @@ test.describe('Mobile shell — no horizontal page scrollbar', () => {
 
     // Minimal data mocks — pages render empty states without errors
     await page.context().route('**/api/v1/library/*', async route => {
+      // #5464: `/library` reads `GET /api/v1/library/home`, which this glob also catches: an empty library.
+      if (isLibraryHomeRequest(route.request().url())) {
+        await fulfillLibraryHome(route, []);
+        return;
+      }
       await route.fulfill({ json: { items: [], total: 0 } });
     });
     await page.context().route('**/api/v1/games*', async route => {

@@ -215,6 +215,50 @@ export interface LibraryHomeFixtureGame {
   readonly inProgress?: boolean;
 }
 
+/** The URL of `GET /api/v1/library/home` on any host, with or without a query string. */
+export const LIBRARY_HOME_URL = /\/api\/v1\/library\/home(\?.*)?$/;
+
+/** The body of `GET /api/v1/library/home`, every field filled in with what a game with nothing special has. */
+export function libraryHomeBody(games: readonly LibraryHomeFixtureGame[]): {
+  games: LibraryHomeFixtureGame[];
+} {
+  return {
+    games: games.map(game => ({
+      tint: 'Terracotta',
+      coverUrl: null,
+      minPlayers: null,
+      maxPlayers: null,
+      rulesReady: false,
+      lastCompletedAt: null,
+      inProgress: false,
+      ...game,
+    })),
+  };
+}
+
+/**
+ * True for `GET`/any request to `/api/v1/library/home`, with or without a query string and on any host.
+ *
+ * A spec that mocks the old library list with a catch-all glob (`/api/v1/library**`, `/api/v1/library/*`)
+ * also catches this URL, and answers it with the list's shape: the home fails its Zod schema and shows the
+ * error state. The handler asks this first and answers the home with `libraryHomeBody` (or `route.fallback()`).
+ */
+export function isLibraryHomeRequest(url: string): boolean {
+  return LIBRARY_HOME_URL.test(url);
+}
+
+/** Answers a request to the home with `games` (see `isLibraryHomeRequest`). */
+export async function fulfillLibraryHome(
+  route: Route,
+  games: readonly LibraryHomeFixtureGame[]
+): Promise<void> {
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(libraryHomeBody(games)),
+  });
+}
+
 /**
  * Mocks `GET /api/v1/library/home`, the one request the `/library` home («I miei giochi») makes.
  *
@@ -229,30 +273,17 @@ export interface LibraryHomeFixtureGame {
  * The host-agnostic regex matches the relative URL the browser `httpClient` issues (proxied via
  * localhost:3000) and any absolute `:8080` form, with or without a query string. Non-GET methods fall
  * through via `route.continue()`. Call AFTER `mockAuthEndpoints` and BEFORE the first `page.goto`.
+ *
+ * It is a context route, and a page route wins over a context route: a spec that also has a catch-all page
+ * route for `/api/v1/library**` must hand the home over with `route.fallback()` (or answer it itself).
  */
 export async function mockLibraryHome(
   page: Page,
   games: readonly LibraryHomeFixtureGame[]
 ): Promise<void> {
-  const body = {
-    games: games.map(game => ({
-      tint: 'Terracotta',
-      coverUrl: null,
-      minPlayers: null,
-      maxPlayers: null,
-      rulesReady: false,
-      lastCompletedAt: null,
-      inProgress: false,
-      ...game,
-    })),
-  };
-  await page.context().route(/\/api\/v1\/library\/home(\?.*)?$/, async (route: Route) => {
+  await page.context().route(LIBRARY_HOME_URL, async (route: Route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(body),
-      });
+      await fulfillLibraryHome(route, games);
       return;
     }
     await route.continue();

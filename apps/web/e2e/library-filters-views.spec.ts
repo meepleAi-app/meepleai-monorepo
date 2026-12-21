@@ -10,6 +10,7 @@
 
 import { Page } from '@playwright/test';
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from './_helpers/seedAuthSession';
 import { test, expect } from './test';
 
 // Issue #841: Make API_BASE configurable via environment variables
@@ -95,6 +96,15 @@ async function setupLibraryFilterMocks(page: Page) {
   await page.route(`${API_BASE}/api/v1/library**`, async route => {
     const method = route.request().method();
     const url = new URL(route.request().url());
+
+    // #5464: `/library` reads `GET /api/v1/library/home`, which this glob also catches: it gets its own shape.
+    if (isLibraryHomeRequest(route.request().url())) {
+      await fulfillLibraryHome(
+        route,
+        mockGames.map(game => ({ gameId: game.gameId, isPrivate: false, title: game.gameTitle }))
+      );
+      return;
+    }
 
     if (method === 'GET') {
       let filteredGames = [...mockGames];

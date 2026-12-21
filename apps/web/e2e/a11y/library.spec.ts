@@ -41,7 +41,7 @@ async function gotoLibraryReady(page: Page): Promise<void> {
       gameId: 'g-wingspan',
       isPrivate: false,
       title: 'Wingspan',
-      tint: 'Verde',
+      tint: 'Bosco',
       minPlayers: 1,
       maxPlayers: 5,
       rulesReady: true,

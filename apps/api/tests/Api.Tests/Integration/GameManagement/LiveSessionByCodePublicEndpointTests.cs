@@ -205,6 +205,8 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
     /// the linked account's address, the seat name made the lobby an oracle on the part before the «@»: «Giocatore»
     /// meant a right guess. A linked seat shows the account's profile name instead, so the outcome is the same whatever
     /// the seat says.
+    /// <para>#5368: on those two routes another account is a proposal, and the seat is the account's once it accepts:
+    /// Marta and Paolo accept each, and then the seat carries the profile name the server wrote on it.</para>
     /// </summary>
     [Fact(DisplayName = "#5338: a linked seat shows the profile name, whatever name the host wrote on it")]
     public async Task Anonymous_LinkedSeat_ShowsTheProfileName_WhateverTheSeatSays()
@@ -212,7 +214,7 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
         var domain = $"{Guid.NewGuid():N}"[..8] + ".example.test";
         var probe = "m (" + new string('7', 46) + ")";
         Guid martaId, paoloId;
-        string hostToken;
+        string hostToken, martaToken, paoloToken;
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -220,6 +222,19 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
             martaId = await SeedUserAsync(db, $"marta.rossi@{domain}", "Marta");        // a name fit to show
             paoloId = await SeedUserAsync(db, $"paolo.neri@{domain}", "paolo.neri");    // the part before the @
             (_, hostToken) = await TestSessionHelper.CreateUserSessionAsync(db, hostId);
+            (_, martaToken) = await TestSessionHelper.CreateUserSessionAsync(db, martaId);
+            (_, paoloToken) = await TestSessionHelper.CreateUserSessionAsync(db, paoloId);
+        }
+
+        // #5368: the account a seat is proposed to accepts it, and only then is the seat linked.
+        async Task AcceptAsync(Guid sessionId)
+        {
+            foreach (var token in new[] { martaToken, paoloToken })
+            {
+                var accepted = await _factory.CreateClient().SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+                    HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/seat-proposal/accept", token));
+                accepted.StatusCode.Should().Be(HttpStatusCode.NoContent, await accepted.Content.ReadAsStringAsync());
+            }
         }
 
         // The same two accounts, seated three times with the names a host can choose.
@@ -245,7 +260,9 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
                 },
             }));
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
-        lobbies.Add(await LobbyOfAsync(await created.Content.ReadFromJsonAsync<Guid>()));
+        var createdId = await created.Content.ReadFromJsonAsync<Guid>();
+        await AcceptAsync(createdId);
+        lobbies.Add(await LobbyOfAsync(createdId));
 
         // The others seat them one at a time, the «Aggiungi giocatore» dialog's way.
         foreach (var (marta, paolo) in seatNames.Skip(1))
@@ -263,6 +280,7 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
                 added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
             }
 
+            await AcceptAsync(sessionId);
             lobbies.Add(await LobbyOfAsync(sessionId));
         }
 

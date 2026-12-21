@@ -70,4 +70,33 @@ public sealed class RosterDisplayNamesTests
         Api.SharedKernel.Domain.Validation.PlayerNameLimit.Clamp(new string('a', 49) + "🎲" + "tail")
             .Should().Be(new string('a', 49));
     }
+
+    /// <summary>
+    /// #5368 — the name a host types on <c>/players</c>: made unique at the table like <see cref="RosterDisplayNames.Unique"/>,
+    /// case ignored and trimmed, but not judged: a typed name that looks like an address is the host's to keep (the
+    /// public pages judge it on their own).
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5368")]
+    public void Suffixed_ANameTaken_GetsTheNextFreeNumber_AndANameShapedLikeAnAddressIsNotReplaced()
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal) { "anna", "luca", "luca (2)" };
+
+        RosterDisplayNames.Suffixed("  LUCA ", used).Should().Be("LUCA (3)");
+        RosterDisplayNames.Suffixed("Paolo", used).Should().Be("Paolo");
+        RosterDisplayNames.Suffixed("marta@example.com", used).Should().Be("marta@example.com");
+        used.Should().Contain(new[] { "luca (3)", "paolo", "marta@example.com" }, "the chosen names are taken");
+    }
+
+    [Fact]
+    [Trait("Issue", "5368")]
+    public void Suffixed_ALongNameTaken_IsCutSoTheSuffixFitsTheLimit()
+    {
+        var name = new string('m', 50);
+        var used = new HashSet<string>(StringComparer.Ordinal) { name };
+
+        var suffixed = RosterDisplayNames.Suffixed(name, used);
+
+        suffixed.Should().HaveLength(50).And.EndWith(" (2)");
+    }
 }

@@ -7,6 +7,7 @@ using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 
@@ -37,7 +38,31 @@ internal class AddPlayerToLiveSessionCommandHandler : ICommandHandler<AddPlayerT
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        try
+        {
+            return await AddAsync(command, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException ex) when (SeatProposals.IsSeatOfAnAccountThatIsGone(ex))
+        {
+            // #5368: a seat whose account does not exist answered 500 here, while the creation answered 422: the 500 told
+            // which ids exist. Now the route checks before proposing, so this is an account deleted in the meantime, or an
+            // internal caller with an id of nobody. Nothing was written: the save is one transaction.
+            throw SeatProposals.PlayerNotFound();
+        }
+    }
+
+    private async Task<Guid> AddAsync(AddPlayerToLiveSessionCommand command, CancellationToken cancellationToken)
+    {
         var session = await LoadAsync(command, cancellationToken).ConfigureAwait(false);
+
+        // #5368: after LoadAsync, which refuses a caller who is not the creator, so the answer cannot tell such a caller
+        // which ids exist. Before anything is staged.
+        if (ProposedAccountOf(command) is { } proposed)
+        {
+            await SeatProposals.EnsureProposableAsync(
+                    _mediator, command.RequestedByUserId!.Value, [proposed], cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         // A live game of its own, with no tracking session: the seat is all there is.
         if (session.TrackingSessionId is not { } trackingSessionId || command.Role == PlayerRole.Spectator)
@@ -94,17 +119,41 @@ internal class AddPlayerToLiveSessionCommandHandler : ICommandHandler<AddPlayerT
     }
 
     /// <summary>
-    /// The seat keeps the name trimmed (<c>LiveSessionPlayer</c>), as the tracking session does
-    /// (<c>ParticipantInfo.Create</c>): the close matches a guest by the exact name, so the two must agree.
+    /// #5368: the account the route asks to seat, when it is not the caller's: that seat is a proposal. Only the HTTP route
+    /// carries <see cref="AddPlayerToLiveSessionCommand.RequestedByUserId"/>; an internal caller, already authorized, seats
+    /// the account it names (#4398).
     /// </summary>
-    private LiveSessionPlayer Seat(LiveGameSession session, AddPlayerToLiveSessionCommand command) =>
-        session.AddPlayer(
-            command.UserId,
-            command.DisplayName,
-            command.Color,
-            _timeProvider,
-            command.Role,
-            command.AvatarUrl);
+    private static Guid? ProposedAccountOf(AddPlayerToLiveSessionCommand command) =>
+        command is { RequestedByUserId: { } requester, UserId: { } target } && target != requester ? target : null;
+
+    /// <summary>
+    /// The seat keeps the name trimmed (<c>LiveSessionPlayer</c>), as the tracking session does
+    /// (<c>ParticipantInfo.Create</c>): the close matches a guest by the exact name, so the two must agree, and the
+    /// tracking participant takes <see cref="LiveSessionPlayer.DisplayName"/>, the name the seat ended up with.
+    /// #5368: a name already taken at the table becomes «Luca (2)», as on <c>initialPlayers</c>
+    /// (<see cref="RosterDisplayNames.Suffixed"/>), instead of the domain's 400. A proposed seat is a guest until its
+    /// account accepts, so it joins the tracking session as a guest too.
+    /// </summary>
+    private LiveSessionPlayer Seat(LiveGameSession session, AddPlayerToLiveSessionCommand command)
+    {
+        var name = RosterDisplayNames.Suffixed(command.DisplayName, RosterDisplayNames.TakenAt(session));
+
+        return ProposedAccountOf(command) is { } proposed
+            ? session.AddProposedPlayer(
+                proposed,
+                name,
+                command.Color,
+                _timeProvider,
+                command.Role,
+                command.AvatarUrl)
+            : session.AddPlayer(
+                command.UserId,
+                name,
+                command.Color,
+                _timeProvider,
+                command.Role,
+                command.AvatarUrl);
+    }
 }
 
 /// <summary>

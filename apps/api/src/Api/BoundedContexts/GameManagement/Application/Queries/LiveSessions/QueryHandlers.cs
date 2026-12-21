@@ -88,7 +88,8 @@ internal class GetLiveSessionQueryHandler : IQueryHandler<GetLiveSessionQuery, L
                 p.TotalScore,
                 p.CurrentRank,
                 p.JoinedAt,
-                p.IsActive
+                p.IsActive,
+                p.AwaitsConfirmation // #5368
             )).ToList(),
             session.Teams.Select(t => new LiveSessionTeamDto(
                 t.Id,
@@ -245,7 +246,8 @@ internal class GetSessionPlayersQueryHandler : IQueryHandler<GetSessionPlayersQu
             p.TotalScore,
             p.CurrentRank,
             p.JoinedAt,
-            p.IsActive
+            p.IsActive,
+            p.AwaitsConfirmation // #5368
         )).ToList();
     }
 }

@@ -290,12 +290,16 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
         var sessionId = await created.Content.ReadFromJsonAsync<Guid>();
 
         Guid removedSeat = Guid.Empty;
-        foreach (var (name, userId, color) in new[] { ("Seduta", seatedId, "Red"), ("Tolto", removedId, "Blue") })
+        foreach (var (name, userId, token, color) in new[] { ("Seduta", seatedId, seated, "Red"), ("Tolto", removedId, removed, "Blue") })
         {
             var added = await SendAsync(host, HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/players",
                 new { displayName = name, color, userId });
             added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
             removedSeat = await added.Content.ReadFromJsonAsync<Guid>();
+
+            // #5368: another account is a proposal until it accepts; only then is the seat theirs.
+            var accepted = await SendAsync(token, HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/seat-proposal/accept");
+            accepted.StatusCode.Should().Be(HttpStatusCode.NoContent, await accepted.Content.ReadAsStringAsync());
         }
 
         var gone = await SendAsync(host, HttpMethod.Delete, $"/api/v1/live-sessions/{sessionId}/players/{removedSeat}");

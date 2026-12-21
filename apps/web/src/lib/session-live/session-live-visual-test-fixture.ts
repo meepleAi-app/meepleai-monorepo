@@ -77,6 +77,8 @@ export interface LiveSessionFixturePlayer {
   readonly role: ParticipantRole;
   readonly score: number;
   readonly isOnline: boolean;
+  /** #5368: the composed live state sets it on a seat whose proposed account has not answered. */
+  readonly awaitingConfirmation?: boolean;
 }
 
 export interface LiveSessionFixtureLogEntry {

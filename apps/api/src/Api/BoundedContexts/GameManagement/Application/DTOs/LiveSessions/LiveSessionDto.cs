@@ -60,6 +60,11 @@ internal record LiveSessionSummaryDto(
 /// <summary>
 /// DTO for a player in a live session.
 /// </summary>
+/// <remarks>
+/// #5368: <c>AwaitingConfirmation</c> — the seat was proposed to an account that has not answered: until then it is a
+/// guest, <c>UserId</c> is null. Which account it was proposed to is not here: the creator chose it, nobody else at the
+/// table needs it.
+/// </remarks>
 internal record LiveSessionPlayerDto(
     Guid Id,
     Guid? UserId,
@@ -71,7 +76,8 @@ internal record LiveSessionPlayerDto(
     int TotalScore,
     int CurrentRank,
     DateTime JoinedAt,
-    bool IsActive
+    bool IsActive,
+    bool AwaitingConfirmation = false
 );
 
 /// <summary>

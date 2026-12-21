@@ -643,6 +643,15 @@ function PlayerRow({
       {player?.role === 'guest' ? (
         <span className="text-xs font-bold text-muted-foreground">ospite</span>
       ) : null}
+      {/* #5368: an account is asked, not seated. Until it accepts the seat is a guest with this name. */}
+      {player?.role === 'companion' && player.userId ? (
+        <span
+          data-testid="who-plays-awaiting-confirmation"
+          className="text-xs font-bold text-muted-foreground"
+        >
+          in attesa di conferma
+        </span>
+      ) : null}
       {!isHost ? (
         <button
           type="button"

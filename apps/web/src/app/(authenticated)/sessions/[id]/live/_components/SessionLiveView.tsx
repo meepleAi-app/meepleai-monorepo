@@ -888,6 +888,7 @@ export function SessionLiveView(): ReactElement {
       roleSpectator: t('pages.sessionLive.roster.roleSpectator'),
       rolePlayer: t('pages.sessionLive.roster.rolePlayer'),
       roleHost: t('pages.sessionLive.roster.roleHost'),
+      awaitingConfirmationLabel: t('pages.sessionLive.roster.awaitingConfirmationBadge'),
       addPlayerLabel: t('pages.sessionLive.roster.addPlayerCta'),
     };
   }, [t, intl.messages, activeSession?.players.length]);
@@ -1674,6 +1675,8 @@ export function SessionLiveView(): ReactElement {
               searchUserPlaceholder: t('pages.sessionLive.roster.searchUserPlaceholder'),
               confirmCta: t('pages.sessionLive.roster.confirmCta'),
               cancelCta: t('pages.sessionLive.roster.cancelCta'),
+              awaitingConfirmationHint: t('pages.sessionLive.roster.awaitingConfirmationHint'),
+              errorProposalDeclined: t('pages.sessionLive.roster.errorProposalDeclined'),
               errorNoColorAvailable: t('pages.sessionLive.roster.errorNoColorAvailable'),
               errorDuplicateName: t('pages.sessionLive.roster.errorDuplicateName'),
               errorColorTaken: t('pages.sessionLive.roster.errorColorTaken'),

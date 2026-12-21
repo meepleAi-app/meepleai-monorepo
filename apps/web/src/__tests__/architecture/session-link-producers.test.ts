@@ -78,6 +78,12 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
       live: 'InProgressLiveSessionDto.id, la partita in corso creata dal chiamante (GET /api/v1/live-sessions/in-progress, #5464)',
     },
   ],
+  // #5368: «Accetta» della notifica di un posto proposto porta alla partita.
+  'components/notifications/SeatProposalActions.tsx': [
+    {
+      live: 'metadata.liveSessionId della notifica live_session_seat_proposed, la live in cui il posto è proposto (#5368)',
+    },
+  ],
   'components/session/ScoreboardPage.tsx': [
     { live: 'id della rotta /sessions/[id]/scoreboard' },
     { live: 'id della rotta /sessions/[id]/scoreboard' },

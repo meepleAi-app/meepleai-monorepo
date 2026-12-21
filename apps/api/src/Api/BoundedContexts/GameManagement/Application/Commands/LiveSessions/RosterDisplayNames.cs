@@ -1,3 +1,4 @@
+using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.SharedKernel.Domain.Validation;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
@@ -54,7 +55,23 @@ internal static class RosterDisplayNames
     {
         ArgumentNullException.ThrowIfNull(usedNames);
 
-        var baseName = Resolve(requested, Player).Trim();
+        return Suffixed(Resolve(requested, Player), usedNames);
+    }
+
+    /// <summary>
+    /// #5368: <paramref name="name"/> as it is, trimmed, cut to <see cref="PlayerNameLimit.MaxLength"/> and made unique
+    /// among <paramref name="usedNames"/> like <see cref="Unique"/>, without judging it first. The name a host types for a
+    /// seat (<c>POST /live-sessions/{id}/players</c>): a name already taken at the table becomes «Luca (2)», where the
+    /// domain used to refuse it with a 400.
+    /// </summary>
+    /// <param name="name">The name asked for.</param>
+    /// <param name="usedNames">The names already taken, lowercased; the chosen one is added.</param>
+    public static string Suffixed(string name, ISet<string> usedNames)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(usedNames);
+
+        var baseName = name.Trim();
         var candidate = PlayerNameLimit.Clamp(baseName, PlayerNameLimit.MaxLength);
         var suffix = 2;
 
@@ -65,6 +82,20 @@ internal static class RosterDisplayNames
         }
 
         return candidate;
+    }
+
+    /// <summary>
+    /// #5368: the names taken at the live table, lowercased after <c>Trim()</c> as <c>LiveGameSession.AddPlayer</c> compares
+    /// them; the seat <paramref name="exceptSeatId"/> left out. Only active seats: a seat taken away frees its name.
+    /// </summary>
+    public static HashSet<string> TakenAt(LiveGameSession session, Guid? exceptSeatId = null)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+
+        return session.Players
+            .Where(p => p.IsActive && p.Id != exceptSeatId)
+            .Select(p => p.DisplayName.Trim().ToLowerInvariant())
+            .ToHashSet(StringComparer.Ordinal);
     }
 
     /// <summary>One «@» with something before it, a dot in the domain, no spaces: the shape of an address.</summary>

@@ -14,7 +14,6 @@ using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Npgsql;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 
@@ -106,6 +105,15 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             trackingSessionId = existingTrackingSessionId;
         }
 
+        // #5368: gli account altrui del roster diventano proposte, e il controllo viene prima di ogni scrittura.
+        var seatsNeedConsent = SeatsNeedConsent(command);
+        if (seatsNeedConsent)
+        {
+            await SeatProposals.EnsureProposableAsync(
+                    _mediator, command.UserId, OtherAccounts(command), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         // #5315: il titolo di un gioco privato si legge sul server, non dalla richiesta.
         var gameName = command.PrivateGameId is { } privateGameId
             ? await ReadPrivateGameTitleAsync(privateGameId, command.UserId, cancellationToken).ConfigureAwait(false)
@@ -124,7 +132,7 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             trackingSessionId: trackingSessionId,
             privateGameId: command.PrivateGameId);
 
-        SeedInitialPlayers(session, command.InitialPlayers, trackingSessionId);
+        SeedInitialPlayers(session, command, trackingSessionId, seatsNeedConsent);
 
         if (trackingSessionId is null && command.GameId is { } gameId)
         {
@@ -160,9 +168,10 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (DbUpdateException ex) when (IsSeatOfAnAccountThatIsGone(ex))
+        catch (DbUpdateException ex) when (SeatProposals.IsSeatOfAnAccountThatIsGone(ex))
         {
             // #5315: a seat for an account deleted in the meantime (the sheet's list of companions is a cache).
+            // #5368: the same for a proposed seat whose account went between the check above and this save.
             // Nothing was written: one SaveChanges is one transaction, and the sheet's start runs in another.
             throw new UnprocessableEntityException(
                 PlayerNotFoundErrorCode, "A player of the roster no longer has an account.");
@@ -182,21 +191,27 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
 
     /// <summary>
     /// #5315: the error code of a roster seat whose account no longer exists. The sheet recognizes it and reads its
-    /// list of recent companions again.
+    /// list of recent companions again. #5368: also the code of an account that cannot be proposed.
     /// </summary>
-    internal const string PlayerNotFoundErrorCode = "player_not_found";
-
-    /// <summary>The foreign key of <c>session_players.user_id</c> to <c>users</c> (InitialCreate).</summary>
-    private const string SeatUserForeignKey = "FK_session_players_users_user_id";
+    internal const string PlayerNotFoundErrorCode = SeatProposals.PlayerNotFoundErrorCode;
 
     /// <summary>
-    /// A seat's account was deleted after the client read it, and the seat's foreign key refuses the insert. Users
-    /// are deleted for real (<c>DeleteOwnAccountCommandHandler</c>): there is no soft delete to read first.
+    /// #5368: whether the accounts of the roster other than the caller's become proposals. They do on
+    /// <c>POST /live-sessions</c>, the «Chi gioca?» sheet's route, and on any caller that does not say otherwise. They do
+    /// not for a game night, the only caller that adopts a tracking session (<see cref="CreateLiveSessionCommand.ExistingTrackingSessionId"/>,
+    /// never on the HTTP request): its roster is the night's, and who may sit at a night is the night's rule (#5497), not
+    /// this one.
     /// </summary>
-    private static bool IsSeatOfAnAccountThatIsGone(DbUpdateException ex) =>
-        ex.InnerException is PostgresException pg
-        && string.Equals(pg.SqlState, PostgresErrorCodes.ForeignKeyViolation, StringComparison.Ordinal)
-        && string.Equals(pg.ConstraintName, SeatUserForeignKey, StringComparison.Ordinal);
+    private static bool SeatsNeedConsent(CreateLiveSessionCommand command) => command.ExistingTrackingSessionId is null;
+
+    /// <summary>The accounts of the roster that are not the caller's.</summary>
+    private static List<Guid> OtherAccounts(CreateLiveSessionCommand command) =>
+        (command.InitialPlayers ?? [])
+            .Select(p => p.UserId)
+            .OfType<Guid>()
+            .Where(id => id != command.UserId)
+            .Distinct()
+            .ToList();
 
     /// <summary>
     /// #5315: il gioco privato deve essere del chiamante. <c>GetPrivateGameQuery</c> risponde 403 per il gioco di
@@ -253,10 +268,13 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
     /// rather than failing the whole creation — and says so in the log, with the counts and no names; a
     /// user already seated is skipped; a display name that collides (case-insensitively) gets a numeric
     /// suffix, because the domain rejects duplicates.
+    /// <para>#5368: with <paramref name="seatsNeedConsent"/>, an account that is not the caller's gets a proposal, not
+    /// the seat: a guest with the name of the roster until it accepts. The caller's own account is linked at once.</para>
     /// </summary>
     private void SeedInitialPlayers(
-        LiveGameSession session, IReadOnlyList<LiveSessionInitialPlayer>? players, Guid? trackingSessionId)
+        LiveGameSession session, CreateLiveSessionCommand command, Guid? trackingSessionId, bool seatsNeedConsent)
     {
+        var players = command.InitialPlayers;
         if (players is null || players.Count == 0)
             return;
 
@@ -278,7 +296,10 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
                 continue;
 
             var name = RosterDisplayNames.Unique(player.DisplayName, usedNames);
-            session.AddPlayer(player.UserId, name, colors[colorIndex++], _timeProvider);
+            if (seatsNeedConsent && player.UserId is { } other && other != command.UserId)
+                session.AddProposedPlayer(other, name, colors[colorIndex++], _timeProvider);
+            else
+                session.AddPlayer(player.UserId, name, colors[colorIndex++], _timeProvider);
         }
 
         if (excluded > 0)

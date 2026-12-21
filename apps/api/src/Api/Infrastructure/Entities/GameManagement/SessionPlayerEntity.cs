@@ -13,6 +13,14 @@ public class SessionPlayerEntity
 
     // Player Identity
     public Guid? UserId { get; set; }
+
+    // #5368: the account the seat is proposed to, until it answers. Never a right: UserId is.
+    public Guid? ProposedUserId { get; set; }
+    public DateTime? ProposedAt { get; set; }
+
+    // #5368: the account that declined this seat, so the host does not propose it again in the same game.
+    public Guid? DeclinedByUserId { get; set; }
+
     public string DisplayName { get; set; } = default!;
     public string? AvatarUrl { get; set; }
 

@@ -374,6 +374,33 @@ public class Session : IDomainEventSource
     }
 
     /// <summary>
+    /// #5368: the account a seat of the live game was proposed to has accepted it. The seat joined this session as a guest
+    /// (a proposed seat is a guest until then), named <paramref name="guestDisplayName"/>: that participant is linked to
+    /// <paramref name="userId"/> and takes <paramref name="displayName"/>, the seat's new name, so that the close still
+    /// matches the two (<c>CompleteNightLinkForLiveSessionCommand.LiveRanks</c>: a linked participant by account, a guest
+    /// by the exact name). Returns false, and changes nothing, when there is no such guest (the seat was seated at the
+    /// creation and never joined) or the account is already a participant.
+    /// </summary>
+    public bool LinkGuestParticipant(string guestDisplayName, Guid userId, string displayName)
+    {
+        if (Status == SessionStatus.Finalized)
+            throw new ConflictException("Cannot link participants in a finalized session.");
+
+        if (userId == Guid.Empty || _participants.Any(p => p.UserId == userId))
+            return false;
+
+        var guest = _participants.FirstOrDefault(p => p.UserId is null && !p.IsOwner
+            && string.Equals(p.DisplayName, guestDisplayName, StringComparison.Ordinal));
+        if (guest is null)
+            return false;
+
+        guest.DisplayName = ParticipantInfo.Create(displayName, isOwner: false, guest.JoinOrder).DisplayName;
+        guest.UserId = userId;
+        UpdatedAt = DateTime.UtcNow;
+        return true;
+    }
+
+    /// <summary>
     /// Changes a participant's role. Only a Host can change roles.
     /// Cannot demote the last Host.
     /// </summary>

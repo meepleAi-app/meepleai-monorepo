@@ -171,4 +171,62 @@ public class LiveGameSessionMapperTests
         back.PrivateGameId.Should().Be(privateGameId);
         back.GameId.Should().BeNull();
     }
+
+    // ── Seat proposals round-trip (#5368) ────────────────────────────────────
+
+    [Fact]
+    [Trait("Issue", "5368")]
+    public void Mapper_RoundTrips_ASeatProposal_AndNeverMakesItALink()
+    {
+        // #5368: the update writes every mapped column of a seat (SyncPlayersAsync), so a proposal the mapper dropped
+        // would vanish at the next save, and one it put in user_id would hand the seat to an account that never accepted.
+        var creator = Guid.NewGuid();
+        var proposed = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 21, 18, 0, 0, TimeSpan.Zero);
+        var domain = LiveGameSession.Create(Guid.NewGuid(), creator, "Catan", new Microsoft.Extensions.Time.Testing.FakeTimeProvider(at));
+        domain.AddPlayer(creator, "Anna", PlayerColor.Red);
+        var seat = domain.AddProposedPlayer(proposed, "Luca", PlayerColor.Blue);
+        var removed = domain.AddProposedPlayer(Guid.NewGuid(), "Tolto", PlayerColor.Green);
+        domain.RemovePlayer(removed.Id);
+
+        var entity = LiveGameSessionMapper.ToEntity(domain);
+        var back = LiveGameSessionMapper.ToDomain(entity);
+
+        var row = entity.Players.Single(p => p.Id == seat.Id);
+        row.UserId.Should().BeNull();
+        row.ProposedUserId.Should().Be(proposed);
+        row.ProposedAt.Should().Be(seat.ProposedAt);
+        var again = back.Players.Single(p => p.Id == seat.Id);
+        again.UserId.Should().BeNull();
+        again.ProposedUserId.Should().Be(proposed);
+        again.ProposedAt.Should().Be(seat.ProposedAt);
+        back.SeatProposedTo(proposed).Should().NotBeNull("the account can still answer after a reload");
+        back.Players.Single(p => p.Id == removed.Id).ProposedUserId.Should().BeNull("a removed seat keeps no proposal");
+    }
+
+    [Fact]
+    public void Mapper_RoundTrips_ADecline_AlsoOnARemovedSeat()
+    {
+        // #5368: the decline is what refuses a new proposal to the same account (409 seat_proposal_declined). Dropped by
+        // the mapper, it would be forgotten at the next save, and the declined account asked again.
+        var creator = Guid.NewGuid();
+        var declinedBy = Guid.NewGuid();
+        var domain = LiveGameSession.Create(Guid.NewGuid(), creator, "Catan");
+        domain.AddPlayer(creator, "Anna", PlayerColor.Red);
+        var seat = domain.AddProposedPlayer(declinedBy, "Luca", PlayerColor.Blue);
+        domain.DeclineSeatProposal(declinedBy);
+        domain.RemovePlayer(seat.Id);
+
+        var entity = LiveGameSessionMapper.ToEntity(domain);
+        var back = LiveGameSessionMapper.ToDomain(entity);
+
+        entity.Players.Single(p => p.Id == seat.Id).DeclinedByUserId.Should().Be(declinedBy);
+        var again = back.Players.Single(p => p.Id == seat.Id);
+        again.DeclinedByUserId.Should().Be(declinedBy);
+        again.ProposedUserId.Should().BeNull();
+        again.UserId.Should().BeNull();
+        FluentActions.Invoking(() => back.AddProposedPlayer(declinedBy, "Luca", PlayerColor.Green))
+            .Should().Throw<Api.Middleware.Exceptions.ConflictException>()
+            .Which.ErrorCode.Should().Be(LiveGameSession.SeatProposalDeclinedErrorCode);
+    }
 }

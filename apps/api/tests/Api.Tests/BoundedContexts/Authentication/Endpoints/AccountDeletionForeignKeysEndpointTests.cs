@@ -284,6 +284,9 @@ public sealed class AccountDeletionForeignKeysEndpointTests
         var seated = await SendAsync(departingToken, HttpMethod.Post, $"/api/v1/live-sessions/{liveSessionId}/players",
             new { displayName = "Vera", color = "Red", userId = otherId });
         seated.StatusCode.Should().Be(HttpStatusCode.Created, await seated.Content.ReadAsStringAsync());
+        // #5368: V's seat is a proposal until V accepts it.
+        var accepted = await SendAsync(otherToken, HttpMethod.Post, $"/api/v1/live-sessions/{liveSessionId}/seat-proposal/accept");
+        accepted.StatusCode.Should().Be(HttpStatusCode.NoContent, await accepted.Content.ReadAsStringAsync());
 
         // A play record created by U. V's seat is the one the completion of a live game writes.
         var recordResponse = await SendAsync(departingToken, HttpMethod.Post, "/api/v1/play-records",

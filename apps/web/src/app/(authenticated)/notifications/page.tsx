@@ -32,6 +32,10 @@ import Link from 'next/link';
 
 import { CatalogPagination } from '@/components/catalog/CatalogPagination';
 import { SettingsPageContainer } from '@/components/layout/PageContainer';
+import {
+  SeatProposalActions,
+  seatProposalSessionId,
+} from '@/components/notifications/SeatProposalActions';
 import { Btn } from '@/components/ui/btn';
 import {
   Drawer,
@@ -66,7 +70,7 @@ const FILTERS: readonly FilterDef[] = [
     key: 'sessions',
     label: 'Sessioni',
     entity: 'session',
-    types: ['session_terminated'],
+    types: ['session_terminated', 'live_session_seat_proposed'],
   },
   {
     key: 'agents',
@@ -110,7 +114,7 @@ const FILTERS: readonly FilterDef[] = [
 function mapTypeToEntity(type: NotificationType): EntityType {
   if (type.startsWith('game_night_')) return 'event';
   if (type === 'agent_ready' || type === 'rule_spec_generated') return 'agent';
-  if (type === 'session_terminated') return 'session';
+  if (type === 'session_terminated' || type === 'live_session_seat_proposed') return 'session';
   if (type === 'badge_earned') return 'player';
   if (type.startsWith('share_request_') || type === 'shared_link_accessed') return 'kb';
   if (type === 'document_ready' || type === 'document_processing_failed') return 'kb';
@@ -423,6 +427,12 @@ export default function NotificationsPage() {
               <div className="px-4 pb-6 text-sm leading-relaxed text-foreground/90">
                 {detail.message}
               </div>
+              {/* #5368: a seat proposed at a live game is answered here (the detail was marked read on opening). */}
+              {seatProposalSessionId(detail) != null && (
+                <div className="px-4 pb-6">
+                  <SeatProposalActions notification={detail} />
+                </div>
+              )}
               {detail.link && (
                 <div className="px-4 pb-6">
                   <Btn

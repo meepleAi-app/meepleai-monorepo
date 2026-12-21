@@ -36,6 +36,7 @@ export const KNOWN_NOTIFICATION_TYPES = [
   'game_night_rsvp_received',
   'game_night_cancelled',
   'game_night_reminder',
+  'live_session_seat_proposed', // #5368: answered from the notification (accept / decline)
 ] as const;
 
 // Defensive schema — accepts any string to prevent API breaking on new backend types

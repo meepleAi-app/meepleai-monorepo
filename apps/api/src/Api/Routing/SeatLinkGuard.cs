@@ -18,8 +18,11 @@ namespace Api.Routing;
 /// </para>
 /// <para>
 /// Le due rotte live (<c>POST /live-sessions</c> con <c>initialPlayers</c> e
-/// <c>POST /live-sessions/{sessionId}/players</c>) restano senza vincolo: le usano il foglio «Chi gioca?» e la
-/// ricerca dei registrati, e il consenso a essere seduti è in #5368.
+/// <c>POST /live-sessions/{sessionId}/players</c>) non passano di qui: le usano il foglio «Chi gioca?» e la ricerca dei
+/// registrati, che fanno sedere altri account. Da #5368 un account diverso dal chiamante, lì, è una <b>proposta</b>: il
+/// posto resta un ospite col solo nome finché l'account non accetta dalla notifica
+/// (<c>Application.Commands.LiveSessions.SeatProposals</c>). Chi si può proporre lo restringerà #5447, nello stesso
+/// punto (<c>CanProposeSeatsQuery</c>).
 /// </para>
 /// </summary>
 internal static class SeatLinkGuard

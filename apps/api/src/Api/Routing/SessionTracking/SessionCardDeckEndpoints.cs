@@ -175,10 +175,17 @@ internal static class SessionCardDeckEndpoints
     {
         group.MapGet("/game-sessions/{sessionId:guid}/decks", async (
             Guid sessionId,
+            HttpContext httpContext,
             IMediator mediator,
             CancellationToken ct) =>
         {
-            var query = new GetSessionDecksQuery { SessionId = sessionId };
+            var userId = httpContext.User.GetUserId();
+            if (userId == Guid.Empty)
+            {
+                return Results.Unauthorized();
+            }
+
+            var query = new GetSessionDecksQuery { SessionId = sessionId, RequestedBy = userId };
             var result = await mediator.Send(query, ct).ConfigureAwait(false);
             return Results.Ok(result);
         })
@@ -186,8 +193,11 @@ internal static class SessionCardDeckEndpoints
         .WithName("GetSessionDecks")
         .WithTags("SessionTracking", "CardDeck")
         .WithSummary("Get all decks in the session")
+        .WithDescription("Only the session owner or a registered participant (#5485).")
         .Produces(200)
-        .Produces(401);
+        .Produces(401)
+        .Produces(403)
+        .Produces(404);
     }
 
     private static void MapGetPlayerHandEndpoint(RouteGroupBuilder group)
@@ -196,14 +206,22 @@ internal static class SessionCardDeckEndpoints
             Guid sessionId,
             Guid deckId,
             Guid participantId,
+            HttpContext httpContext,
             IMediator mediator,
             CancellationToken ct) =>
         {
+            var userId = httpContext.User.GetUserId();
+            if (userId == Guid.Empty)
+            {
+                return Results.Unauthorized();
+            }
+
             var query = new GetPlayerHandQuery
             {
                 SessionId = sessionId,
                 DeckId = deckId,
-                ParticipantId = participantId
+                ParticipantId = participantId,
+                RequestedBy = userId
             };
             var result = await mediator.Send(query, ct).ConfigureAwait(false);
             return Results.Ok(result);
@@ -211,9 +229,13 @@ internal static class SessionCardDeckEndpoints
         .RequireAuthenticatedUser()
         .WithName("GetPlayerHand")
         .WithTags("SessionTracking", "CardDeck")
-        .WithSummary("Get a player's hand (only visible to the player)")
+        .WithSummary("Get a participant's hand")
+        .WithDescription(
+            "Only the session owner or a registered participant (#5485). Any of them can read any participant's hand: " +
+            "restricting it to the seat's owner is #5491.")
         .Produces(200)
         .Produces(401)
+        .Produces(403)
         .Produces(404);
     }
 
@@ -222,15 +244,23 @@ internal static class SessionCardDeckEndpoints
         group.MapGet("/game-sessions/{sessionId:guid}/decks/{deckId:guid}/discard", async (
             Guid sessionId,
             Guid deckId,
+            HttpContext httpContext,
             IMediator mediator,
             int limit = 10,
             CancellationToken ct = default) =>
         {
+            var userId = httpContext.User.GetUserId();
+            if (userId == Guid.Empty)
+            {
+                return Results.Unauthorized();
+            }
+
             var query = new GetDiscardPileQuery
             {
                 SessionId = sessionId,
                 DeckId = deckId,
-                Limit = limit
+                Limit = limit,
+                RequestedBy = userId
             };
             var result = await mediator.Send(query, ct).ConfigureAwait(false);
             return Results.Ok(result);
@@ -238,9 +268,11 @@ internal static class SessionCardDeckEndpoints
         .RequireAuthenticatedUser()
         .WithName("GetDiscardPile")
         .WithTags("SessionTracking", "CardDeck")
-        .WithSummary("Get the discard pile (visible to all)")
+        .WithSummary("Get the discard pile (visible to everyone at the table)")
+        .WithDescription("Only the session owner or a registered participant (#5485).")
         .Produces(200)
         .Produces(401)
+        .Produces(403)
         .Produces(404);
     }
 }

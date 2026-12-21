@@ -1,7 +1,8 @@
 namespace Api.BoundedContexts.SessionTracking.Domain.Services;
 
 /// <summary>
-/// Guard di autorizzazione per gli endpoint di scrittura di SessionTracking. Issue #3756.
+/// Guard di autorizzazione per gli endpoint di SessionTracking. Issue #3756: nato per le scritture, dal #5485 protegge
+/// anche le letture delle istantanee di visione e dei mazzi.
 ///
 /// <para>
 /// <b>La regola.</b> Su una sessione puo' scrivere <b>solo</b> chi ne e' l'owner oppure un
@@ -29,7 +30,7 @@ public interface ISessionAccessGuard
 {
     /// <summary>
     /// Verifica che <paramref name="requestedBy"/> sia owner o partecipante registrato della
-    /// sessione indicata.
+    /// sessione indicata. Va chiamato prima di ogni lettura o scrittura che dipenda dalla sessione.
     /// </summary>
     /// <exception cref="Api.Middleware.Exceptions.NotFoundException">La sessione non esiste.</exception>
     /// <exception cref="Api.Middleware.Exceptions.ForbiddenException">

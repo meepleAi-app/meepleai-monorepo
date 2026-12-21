@@ -16,7 +16,10 @@
  *   1. useLiveSession(sessionId)              — parent, LiveSessionDto; adapted at the
  *      boundary into the SessionDetailsDto shape the components speak, with the real
  *      totals and per-round scores from RoundScores (ADR-089 §1)
- *   2. useSessionVisionSnapshots(sessionId)   — sub-hook on /live-sessions, after parent success
+ *   2. Vision snapshots: empty, not fetched (#5485). Those routes look up a SessionTracking
+ *      session, which the live id is not, and only its owner or participants may read them: the
+ *      call could only answer 404, which would put the whole summary in the error shell. Whether
+ *      the gallery stays at all is #5489
  *   3. Diary: empty. The SessionTracking diary does not exist for a live session id, and the
  *      live diary (text notes) is not something the timeline can show yet
  *   4. Achievements: no backend → empty on real data (fixtures only under ?fixture=)
@@ -82,8 +85,8 @@ import {
   type ShareChannel,
 } from '@/components/features/session-summary';
 import { useLiveSession } from '@/hooks/queries/useLiveSession';
-import { useSessionVisionSnapshots } from '@/hooks/queries/useSessionSnapshots';
 import { useTranslation } from '@/hooks/useTranslation';
+import type { SessionSnapshotDto } from '@/lib/api/clients/sessionSnapshotsClient';
 import type { GameSessionDto } from '@/lib/api/schemas/games.schemas';
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { ParticipantDto, SessionDetailsDto } from '@/lib/api/schemas/session-tracking.schemas';
@@ -127,6 +130,8 @@ function parseShareTheme(raw: string | null): ShareCardTheme {
 const NO_ACHIEVEMENTS: readonly AchievementDto[] = [];
 const NO_DIARY: readonly DiaryEntryDto[] = [];
 const NO_DIARY_QUERY = { isPending: false, isError: false, error: null, data: NO_DIARY };
+const NO_SNAPSHOTS: readonly SessionSnapshotDto[] = [];
+const NO_SNAPSHOTS_QUERY = { isPending: false, isError: false, error: null, data: NO_SNAPSHOTS };
 
 // ─── LiveSessionDto → SessionDetailsDto-like adapter (#4156) ───────────────
 
@@ -425,10 +430,6 @@ export function SessionSummaryView({
 
   // ── Real data hooks (disabled when fixture active) ────────────────────
   const sessionQuery = useLiveSession(sessionId ?? '', fixture === null && sessionId !== null);
-  const snapshotsQuery = useSessionVisionSnapshots(
-    sessionId ?? '',
-    fixture === null && sessionId !== null && sessionQuery.isSuccess && sessionQuery.data != null
-  );
 
   // ── Achievements ──────────────────────────────────────────────────────
   // Non c'è un backend per gli achievement: sui dati reali il carosello è vuoto. Fino a #4156
@@ -495,12 +496,11 @@ export function SessionSummaryView({
       // mostrare: finché non lo sa, il diario resta vuoto invece di interrogare l'aggregato
       // sbagliato.
       diaryQuery: NO_DIARY_QUERY,
-      snapshotsQuery: {
-        isPending: sessionQuery.isSuccess && snapshotsQuery.isLoading,
-        isError: snapshotsQuery.isError,
-        error: snapshotsQuery.error,
-        data: snapshotsQuery.data ?? [],
-      },
+      // #5485: le istantanee di visione stanno su una sessione di SessionTracking, non sulla live
+      // di questa rotta, e dal 2/2 le legge solo chi siede a quel tavolo: con l'id della live la
+      // lettura risponde 404 e manderebbe in errore l'intero riepilogo. Sui dati reali non ha mai
+      // restituito niente, quindi la galleria resta vuota come prima. Che resti o no è #5489.
+      snapshotsQuery: NO_SNAPSHOTS_QUERY,
       achievementsQuery: {
         // Stub — never pending/errored; data always available.
         isPending: false,
@@ -516,12 +516,7 @@ export function SessionSummaryView({
     sessionQuery.isLoading,
     sessionQuery.isError,
     sessionQuery.error,
-    sessionQuery.isSuccess,
     adaptedSession,
-    snapshotsQuery.isLoading,
-    snapshotsQuery.isError,
-    snapshotsQuery.error,
-    snapshotsQuery.data,
     achievements,
   ]);
 

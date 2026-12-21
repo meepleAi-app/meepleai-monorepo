@@ -12,6 +12,12 @@ public record GetSessionDecksQuery : IRequest<List<SessionDeckDto>>
     /// Session ID.
     /// </summary>
     public Guid SessionId { get; init; }
+
+    /// <summary>
+    /// The authenticated caller (#5485). The endpoint takes it from the principal; the handler lets only the owner or a
+    /// registered participant read, through <c>ISessionAccessGuard</c>.
+    /// </summary>
+    public Guid RequestedBy { get; init; }
 }
 
 /// <summary>
@@ -48,6 +54,12 @@ public record GetPlayerHandQuery : IRequest<PlayerHandDto>
     /// Participant ID.
     /// </summary>
     public Guid ParticipantId { get; init; }
+
+    /// <summary>
+    /// The authenticated caller (#5485). The endpoint takes it from the principal; the handler lets only the owner or a
+    /// registered participant read, through <c>ISessionAccessGuard</c>.
+    /// </summary>
+    public Guid RequestedBy { get; init; }
 }
 
 /// <summary>
@@ -79,6 +91,12 @@ public record GetDiscardPileQuery : IRequest<DiscardPileDto>
     /// Maximum number of cards to return (from top).
     /// </summary>
     public int Limit { get; init; } = 10;
+
+    /// <summary>
+    /// The authenticated caller (#5485). The endpoint takes it from the principal; the handler lets only the owner or a
+    /// registered participant read, through <c>ISessionAccessGuard</c>.
+    /// </summary>
+    public Guid RequestedBy { get; init; }
 }
 
 /// <summary>

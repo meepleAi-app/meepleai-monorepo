@@ -14,8 +14,8 @@
  *   - Loading shell renders during pending state
  *   - Confetti shows on first load via shouldShowConfetti
  *
- * Mocks: useLiveSession, useSessionVisionSnapshots,
- *        next/navigation, react-intl (via react-intl IntlProvider).
+ * Mocks: useLiveSession, next/navigation, react-intl (via react-intl IntlProvider).
+ *        useSessionVisionSnapshots is mocked only to prove the view never calls it (#5485).
  *
  * Pattern blueprint: Wave D.2 SessionLiveView.test.tsx (4-state FSM, fixture
  * mode toggling, IntlProvider with selective ICU plural messages).
@@ -50,7 +50,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => `/sessions/${mockParamsId}`,
 }));
 
-// ─── useLiveSession / useSessionSnapshots mocks ───────────────────────────
+// ─── useLiveSession mock + useSessionVisionSnapshots detector ─────────────
 
 type SessionDetailReturn = {
   data?: LiveSessionDto | null;
@@ -62,6 +62,7 @@ type SessionDetailReturn = {
 };
 
 const useLiveSessionMock = vi.fn<[], SessionDetailReturn>();
+// Il riepilogo non chiama più l'hook (#5485): il doppio c'è solo perché un test possa asserirlo.
 const useSessionVisionSnapshotsMock = vi.fn();
 
 vi.mock('@/hooks/queries/useLiveSession', () => ({
@@ -257,13 +258,6 @@ function setHookSuccess(session: LiveSessionDto = makeLiveSession()): void {
     error: null,
     refetch: vi.fn(),
   });
-  useSessionVisionSnapshotsMock.mockReturnValue({
-    data: [],
-    isLoading: false,
-    isError: false,
-    isSuccess: true,
-    error: null,
-  });
 }
 
 // ─── Setup ────────────────────────────────────────────────────────────────
@@ -285,13 +279,6 @@ beforeEach(() => {
     isSuccess: false,
     error: null,
     refetch: vi.fn(),
-  });
-  useSessionVisionSnapshotsMock.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-    isSuccess: false,
-    error: null,
   });
   mockParamsId = '00000000-0000-4000-8000-000000000aaa';
   // Confetti flag reset to allow first-load check
@@ -342,7 +329,6 @@ describe('SessionSummaryView — 6-cell FSM', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView();
     // Issue #2088: title renamed "Sessione non trovata" → "Nessuna sessione attiva"
     expect(screen.getByText('Nessuna sessione attiva')).toBeInTheDocument();
@@ -362,7 +348,6 @@ describe('SessionSummaryView — 6-cell FSM', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView();
 
     const newSessionCta = screen.getByRole('button', { name: /inizia nuova sessione/i });
@@ -401,6 +386,35 @@ describe('SessionSummaryView — 6-cell FSM', () => {
     // Sui dati reali non ci sono né diario né achievement, quindi la cella è «partial»: la
     // cella «default» si raggiunge solo con le fixture (vedi i test sotto).
     setHookSuccess(makeLiveSession({ status: 'Completed' }));
+    renderView();
+    const root = document.querySelector('[data-slot="session-summary-view"]');
+    expect(root).toHaveAttribute('data-ui-state', 'partial');
+    // Hero podium should render
+    expect(document.querySelector('[data-slot="session-summary-hero"]')).toBeInTheDocument();
+    // ScoringBreakdownTable should render
+    expect(document.querySelector('[data-slot="scoring-breakdown-table"]')).toBeInTheDocument();
+  });
+
+  it('renders partial shell when sub-arrays empty (default fallback for diary/photos/chat)', () => {
+    setHookSuccess(makeLiveSession({ status: 'Completed' }));
+    // Diary and vision snapshots are always empty on real data → partial cell
+    renderView();
+    const root = document.querySelector('[data-slot="session-summary-view"]');
+    expect(root).toHaveAttribute('data-ui-state', 'partial');
+    // Hero still renders
+    expect(document.querySelector('[data-slot="session-summary-hero"]')).toBeInTheDocument();
+  });
+});
+
+// ─── No vision snapshots on the summary (#5485) ──────────────────────────
+
+describe('SessionSummaryView — no vision snapshots (#5485)', () => {
+  it('a completed session neither asks for nor shows vision snapshots', () => {
+    // L'id della rotta è quello di una LiveGameSession, mentre le istantanee di visione appartengono a una
+    // sessione di SessionTracking: con la guardia dell'accesso quella lettura risponde 404, e la pagina finirebbe
+    // nel guscio d'errore. Il riepilogo non le chiede più. Il doppio risponde con un'istantanea: se il componente
+    // lo interrogasse ancora, la galleria non sarebbe vuota. Se la galleria resti o no è #5489.
+    setHookSuccess(makeLiveSession({ status: 'Completed' }));
     useSessionVisionSnapshotsMock.mockReturnValue({
       data: [
         {
@@ -418,23 +432,16 @@ describe('SessionSummaryView — 6-cell FSM', () => {
       isSuccess: true,
       error: null,
     });
-    renderView();
-    const root = document.querySelector('[data-slot="session-summary-view"]');
-    expect(root).toHaveAttribute('data-ui-state', 'partial');
-    // Hero podium should render
-    expect(document.querySelector('[data-slot="session-summary-hero"]')).toBeInTheDocument();
-    // ScoringBreakdownTable should render
-    expect(document.querySelector('[data-slot="scoring-breakdown-table"]')).toBeInTheDocument();
-  });
 
-  it('renders partial shell when sub-arrays empty (default fallback for diary/photos/chat)', () => {
-    setHookSuccess(makeLiveSession({ status: 'Completed' }));
-    // Default mock has empty diary/snapshots → partial cell
     renderView();
+
     const root = document.querySelector('[data-slot="session-summary-view"]');
     expect(root).toHaveAttribute('data-ui-state', 'partial');
-    // Hero still renders
-    expect(document.querySelector('[data-slot="session-summary-hero"]')).toBeInTheDocument();
+    expect(useSessionVisionSnapshotsMock).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-slot="photos-gallery"]')).toHaveAttribute(
+      'data-empty',
+      'true'
+    );
   });
 });
 
@@ -596,7 +603,6 @@ describe('SessionSummaryView — sessionId guard', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView('');
     const root = document.querySelector('[data-slot="session-summary-view"]');
     expect(root).toHaveAttribute('data-ui-state', 'not-found');
@@ -654,7 +660,6 @@ describe('SessionSummaryView — handlers', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView();
     fireEvent.click(screen.getByText('Torna alle sessioni'));
     expect(routerPush).toHaveBeenCalledWith('/sessions');

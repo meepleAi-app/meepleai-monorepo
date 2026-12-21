@@ -11,10 +11,12 @@ using Api.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Chunking;
 using Api.BoundedContexts.KnowledgeBase.Domain.Chunking;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.DocumentProcessing;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.Services;
 using Api.Services.Pdf;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -303,6 +305,47 @@ public abstract class CompleteChunkedUploadIntegrationTestsBase : IAsyncLifetime
         failed.ProcessingError.Should().NotContain(documentId.ToString("N"));
     }
 
+    // #5472: il PDF privato che il caricamento a blocchi porta in coda. Le rotte a blocchi sono solo di editor e admin
+    // (`RequireAdminOrEditorSession`), e un loro caricamento su un gioco del catalogo nasce pubblico (ADR-101 §4): quello
+    // privato è il loro caricamento su un gioco privato. La pipeline della coda non ne manda il testo al traduttore. Il
+    // rilevatore dice italiano: con «en», come nel test sopra, la traduzione non parte mai e il caso sarebbe verde anche
+    // sul codice vecchio.
+    [Fact]
+    public async Task QueuePipeline_APrivateChunkedUpload_IsNotSentToTheTranslator()
+    {
+        RequireStorage();
+        await PromoteTheUploaderToEditorAsync();
+        var documentId = await CompleteAChunkedUploadAsync(privateGameId: await SeedAPrivateGameOfTheUploaderAsync());
+        var translator = TranslatorThatAnswers();
+
+        var (outcome, isPublic) = await RunTheQueuePipelineOnAnItalianPdfAsync(documentId, translator.Object);
+
+        isPublic.Should().BeFalse("il PDF di un gioco privato nasce privato, chiunque lo carichi");
+        outcome.Should().Be(PdfPipelineOutcome.Processed, "la pipeline deve passare dal punto della traduzione");
+        translator.Verify(
+            t => t.TranslateChunksAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    // #5472: il gemello pubblico. Lo stesso editor carica su un gioco del catalogo: il PDF nasce pubblico, e il suo testo
+    // va al traduttore.
+    [Fact]
+    public async Task QueuePipeline_APublicChunkedUpload_IsTranslated()
+    {
+        RequireStorage();
+        await PromoteTheUploaderToEditorAsync();
+        var documentId = await CompleteAChunkedUploadAsync();
+        var translator = TranslatorThatAnswers();
+
+        var (outcome, isPublic) = await RunTheQueuePipelineOnAnItalianPdfAsync(documentId, translator.Object);
+
+        isPublic.Should().BeTrue("il caricamento di un editor su un gioco del catalogo è contenuto del catalogo");
+        outcome.Should().Be(PdfPipelineOutcome.Processed);
+        translator.Verify(
+            t => t.TranslateChunksAsync(It.IsAny<IReadOnlyList<string>>(), "it", "en", It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
     protected static async Task<byte[]> ReadAllAsync(Stream stream)
     {
         using var buffer = new MemoryStream();
@@ -310,20 +353,116 @@ public abstract class CompleteChunkedUploadIntegrationTestsBase : IAsyncLifetime
         return buffer.ToArray();
     }
 
-    private async Task<Guid> CompleteAChunkedUploadAsync()
+    private static Mock<IChunkTranslationService> TranslatorThatAnswers()
     {
-        var result = await SendCompleteAsync();
+        var translator = new Mock<IChunkTranslationService>();
+        translator
+            .Setup(t => t.TranslateChunksAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyList<string> texts, string source, string target, CancellationToken _) =>
+                texts.Select((text, index) => new TranslatedChunk(index, text, $"EN: {text}", source, target)).ToList());
+        return translator;
+    }
+
+    /// <summary>
+    /// La pipeline della coda sul PDF caricato, con un testo italiano di due chunk, un vettore per testo e il traduttore
+    /// dato. Restituisce l'esito e la visibilità con cui il PDF è nato.
+    /// </summary>
+    private async Task<(PdfPipelineOutcome Outcome, bool IsPublic)> RunTheQueuePipelineOnAnItalianPdfAsync(
+        Guid documentId, IChunkTranslationService translator)
+    {
+        using var scope = _provider!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var pdf = await db.PdfDocuments.AsNoTracking().SingleAsync(p => p.Id == documentId, Ct);
+
+        var extractor = new Mock<IPdfTextExtractor>();
+        extractor.Setup(e => e.ExtractPagedTextAsync(It.IsAny<Stream>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PagedTextExtractionResult.CreateSuccess(
+                pageChunks: [new PageTextChunk(1, "Preparazione. Metti le tessere.", 0, 31)],
+                totalPages: 1,
+                totalCharacters: 31,
+                ocrTriggered: false,
+                structuredElements: [new ExtractedElement("Preparazione", 1, "Title"), new ExtractedElement("Metti le tessere.", 1, "NarrativeText")]));
+        var parent = HierarchicalChunk.CreateParent("Preparazione",
+            new ChunkMetadata { Page = 1, Heading = "Preparazione", ElementType = "Title", DocumentId = documentId });
+        var child = HierarchicalChunk.CreateChild("Metti le tessere.", level: 2,
+            new ChunkMetadata { Page = 1, Heading = "Preparazione", ElementType = "NarrativeText", DocumentId = documentId }, parent.Id);
+        var chunking = new Mock<IAdvancedChunkingService>();
+        chunking.Setup(s => s.ChunkDocumentAsync(It.IsAny<ExtractedDocument>(), It.IsAny<ChunkingConfiguration?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<HierarchicalChunk> { parent, child });
+        var embeddings = new Mock<IEmbeddingService>();
+        embeddings.Setup(e => e.GenerateEmbeddingsAsync(It.IsAny<List<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((List<string> texts, CancellationToken _) => new EmbeddingResult
+            {
+                Success = true,
+                Embeddings = texts.Select(_ => Enumerable.Repeat(0.01f, 768).ToArray()).ToList(),
+            });
+        embeddings.Setup(e => e.GetModelName()).Returns("test-embedding-model");
+        var language = new Mock<ILanguageDetector>();
+        language.Setup(l => l.Detect(It.IsAny<string>())).Returns(new LanguageDetectionResult("it", true, 0.95));
+
+        var pipeline = new PdfProcessingPipelineService(
+            db,
+            new RelationalPdfClaimService(db),
+            extractor.Object,
+            Mock.Of<ITextChunkingService>(),
+            embeddings.Object,
+            Storage!,
+            TimeProvider.System,
+            NullLogger<PdfProcessingPipelineService>.Instance,
+            language.Object,
+            translator,
+            Mock.Of<IPdfIndexingPipeline>(),
+            scope.ServiceProvider.GetRequiredService<IUnitOfWork>(),
+            advancedChunking: chunking.Object);
+
+        var outcome = await pipeline.ProcessAsync(documentId, pdf.FilePath, TestUserId, Ct);
+        return (outcome, pdf.IsPublic);
+    }
+
+    // ExecuteUpdate, non una modifica tracciata: MeepleAiDbContext non traccia ciò che legge (#3866), e SaveChanges non
+    // salverebbe niente.
+    private async Task PromoteTheUploaderToEditorAsync()
+    {
+        using var scope = _provider!.CreateScope();
+        var promoted = await scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>().Users
+            .Where(u => u.Id == TestUserId)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Role, "editor"), Ct);
+        promoted.Should().Be(1);
+    }
+
+    private async Task<Guid> SeedAPrivateGameOfTheUploaderAsync()
+    {
+        using var scope = _provider!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var gameId = Guid.NewGuid();
+        db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = gameId,
+            OwnerId = TestUserId,
+            Title = "Chunked upload #5472 private game",
+            MinPlayers = 1,
+            MaxPlayers = 4,
+            Source = PrivateGameSource.Manual,
+        });
+        await db.SaveChangesAsync(Ct);
+        return gameId;
+    }
+
+    private async Task<Guid> CompleteAChunkedUploadAsync(Guid? privateGameId = null)
+    {
+        var result = await SendCompleteAsync(privateGameId);
         result.Success.Should().BeTrue(result.ErrorMessage);
         return result.DocumentId!.Value;
     }
 
-    private async Task<CompleteChunkedUploadResult> SendCompleteAsync()
+    /// <param name="privateGameId">Il gioco privato su cui caricare; senza, il caricamento va sul gioco del catalogo.</param>
+    private async Task<CompleteChunkedUploadResult> SendCompleteAsync(Guid? privateGameId = null)
     {
         var sessionId = Guid.NewGuid();
         var tempDir = Path.Combine(Path.GetTempPath(), "meepleai_uploads", sessionId.ToString());
         Directory.CreateDirectory(tempDir);
-        var session = new ChunkedUploadSession(sessionId, TestSharedGameId, TestUserId, "rules.pdf",
-            totalFileSize: PdfBytes.Length, tempDirectory: tempDir);
+        var session = new ChunkedUploadSession(sessionId, privateGameId is null ? TestSharedGameId : null, TestUserId, "rules.pdf",
+            totalFileSize: PdfBytes.Length, tempDirectory: tempDir, privateGameId: privateGameId);
         await File.WriteAllBytesAsync(session.GetChunkFilePath(0), PdfBytes, Ct);
         session.MarkChunkReceived(0);
 

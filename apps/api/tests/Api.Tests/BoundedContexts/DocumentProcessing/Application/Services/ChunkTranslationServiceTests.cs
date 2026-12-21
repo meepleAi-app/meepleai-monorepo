@@ -114,4 +114,47 @@ public sealed class ChunkTranslationServiceTests
         result.Should().BeEmpty();
         _llm.VerifyNoOtherCalls();
     }
+
+    // #5472: `RagTranslation:Enabled` switches the translation off. The gateway is set up to answer, so an empty result
+    // can only come from not calling it: with no setup the strict mock would throw inside the per-batch catch, and the
+    // result would be empty for the wrong reason.
+    [Fact]
+    public async Task Translate_WhenDisabledInConfiguration_DoesNotCallTheGateway()
+    {
+        GatewayAnswers("Place the board in the middle.");
+        var service = CreateService(new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["RagTranslation:Enabled"] = "false",
+        });
+
+        var result = await service.TranslateChunksAsync(["Metti il tabellone al centro."], "it", "en", TestContext.Current.CancellationToken);
+
+        _llm.Verify(l => l.GenerateCompletionWithModelAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<RequestSource>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+        result.Should().BeEmpty();
+    }
+
+    // #5472 (D5): a missing key keeps the translation on, as before the key was read.
+    [Theory]
+    [InlineData("true")]
+    [InlineData(null)]
+    public async Task Translate_WhenEnabledIsTrueOrAbsent_CallsTheGateway(string? enabled)
+    {
+        GatewayAnswers("Place the board in the middle.");
+        var settings = new Dictionary<string, string?>(StringComparer.Ordinal);
+        if (enabled is not null)
+        {
+            settings["RagTranslation:Enabled"] = enabled;
+        }
+
+        var service = CreateService(settings);
+
+        var result = await service.TranslateChunksAsync(["Metti il tabellone al centro."], "it", "en", TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle().Which.TranslatedText.Should().Be("Place the board in the middle.");
+        _llm.Verify(l => l.GenerateCompletionWithModelAsync(
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<RequestSource>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

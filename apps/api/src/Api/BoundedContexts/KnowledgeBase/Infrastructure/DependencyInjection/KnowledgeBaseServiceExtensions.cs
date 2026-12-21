@@ -518,7 +518,8 @@ internal static class KnowledgeBaseServiceExtensions
         // Issue #5513: AI consent check service (cross-cutting from Administration BC)
         services.AddScoped<IUserAiConsentCheckService, UserAiConsentCheckService>();
 
-        // Issue #5510: PII detection and redaction for OpenRouter-bound prompts
+        // PII detection and redaction for the prompts that leave for an external provider (bdf3a30f42, «#5510»).
+        // #5471: the options are NOT bound to a section on purpose, so no setting can switch the redaction off.
         services.AddOptions<PiiDetectorOptions>();
         services.AddSingleton<IPiiDetector, PiiDetector>();
 

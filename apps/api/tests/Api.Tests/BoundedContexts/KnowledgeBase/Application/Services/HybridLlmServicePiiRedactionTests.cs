@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Models;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
@@ -26,6 +27,10 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services;
 /// com'è verso un provider locale. Prima, le varianti con modello esplicito e il ramo visione dei due
 /// metodi multimodali mandavano il testo così com'era. Il detector è quello vero: un doppio che
 /// sostituisce tutto passerebbe anche se il gateway gli desse il testo sbagliato.
+/// <para>
+/// Fa eccezione C1 di #5471, che usa un doppio: un timeout vero della regex non si produce su un
+/// testo di prova, e quel test misura cosa fa il gateway quando il detector lancia.
+/// </para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -328,10 +333,83 @@ public sealed class HybridLlmServicePiiRedactionTests
         _calls.Should().ContainSingle().Which.User.Should().Be(UserRedacted);
     }
 
+    /// <summary>
+    /// #5471 C1: se il detector lancia, per esempio con una <see cref="RegexMatchTimeoutException"/> su un testo
+    /// lungo, la chiamata si ferma lì. Nessuno trasforma il guasto nel testo originale, e il tetto di spesa non
+    /// viene prenotato, perché la rimozione precede <c>AdmitAsync</c>. È il comportamento di oggi: qui si fissa.
+    /// Il doppio lancia solo sul testo con l'email e lascia passare gli altri, come nel caso reale: il timeout
+    /// scatta sul testo lungo dell'utente, dopo che il prompt di sistema è già stato ripulito.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    [Trait("Issue", "5471")]
+    public async Task ADetectorThatThrows_NeverLetsTheTextReachOpenRouter(string path)
+    {
+        var timeout = new RegexMatchTimeoutException(UserWithEmail, "email", TimeSpan.FromSeconds(1));
+        var detector = new Mock<IPiiDetector>(MockBehavior.Strict);
+        detector.Setup(d => d.ScanAndRedact(It.Is<string>(s => !s.Contains(Email, StringComparison.Ordinal)))).Returns<string>(s => s);
+        detector.Setup(d => d.ScanAndRedact(It.Is<string>(s => s.Contains(Email, StringComparison.Ordinal)))).Throws(timeout);
+
+        var thrown = await Record.ExceptionAsync(() => Paths[path](CreateSut(detector.Object), OpenRouterModel, CleanSystem, UserWithEmail));
+
+        thrown.Should().BeSameAs(timeout, "the call fails closed with the detector's own error, not with a text that went out");
+        detector.Verify(
+            d => d.ScanAndRedact(It.Is<string>(s => s.Contains(Email, StringComparison.Ordinal))),
+            Times.AtLeastOnce(),
+            "the user's text has to reach the detector, or this proves nothing");
+        _calls.Should().BeEmpty("no text may reach a provider when the redaction failed");
+        _gate.Verify(g => g.AdmitAsync(It.IsAny<LlmBudgetRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// #5471 C2: la rimozione non si spegne dalla configurazione. Nessuno legge <c>Gdpr:PiiDetection</c>, e così deve
+    /// restare: un <c>Bind</c> renderebbe la tutela spegnibile con una variabile d'ambiente. Le due forme sono quella
+    /// di <c>Program.cs</c>, senza configurazione, e quella dei test, che la passano. Un legame fuori dal modulo,
+    /// per esempio in <c>Program.cs</c>, lo ferma <c>PiiDetectorOptionsAreNotConfigurableArchitectureTests</c>.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Issue", "5471")]
+    public void TheGdprSection_DoesNotSwitchOffTheRedaction(bool registrationReceivesTheConfiguration)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Gdpr:PiiDetection:Enabled"] = "false",
+                ["Gdpr:PiiDetection:DetectEmails"] = "false",
+                ["Gdpr:PiiDetection:DetectPhones"] = "false",
+                ["Gdpr:PiiDetection:DetectFiscalCodes"] = "false",
+                ["Gdpr:PiiDetection:DetectCreditCards"] = "false",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        if (registrationReceivesTheConfiguration)
+        {
+            services.AddKnowledgeBaseServices(configuration);
+        }
+        else
+        {
+            services.AddKnowledgeBaseServices();
+        }
+
+        using var provider = services.BuildServiceProvider();
+        var detector = provider.GetRequiredService<IPiiDetector>();
+
+        detector.ScanAndRedact(UserWithEmail).Should().Be(UserRedacted);
+        provider.GetServices<IConfigureOptions<PiiDetectorOptions>>().Should().BeEmpty("no section, of any name, may configure the detector");
+        provider.GetServices<IPostConfigureOptions<PiiDetectorOptions>>().Should().BeEmpty("no section, of any name, may configure the detector");
+    }
+
     private HybridLlmService CreateSut() =>
+        CreateSut(new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance));
+
+    private HybridLlmService CreateSut(IPiiDetector piiDetector) =>
         new([_openRouter.Object, _local.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
             NullLogger<HybridLlmService>.Instance,
-            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
+            piiDetector: piiDetector,
             budgetGate: _gate.Object);
 
     private void RouteTo(Mock<ILlmClient> client, string provider, string model) =>

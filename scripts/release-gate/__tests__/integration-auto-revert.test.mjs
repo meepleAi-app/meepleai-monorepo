@@ -21,8 +21,12 @@ const mockOctokit = {
   issues: { listComments: vi.fn(), addLabels: vi.fn(), createComment: vi.fn() },
 };
 
+// vitest 4 (#5501): a mock called with `new` needs a `function` implementation. An arrow
+// function is not a constructor, so `new Octokit()` threw before the test reached the code under test.
 vi.mock("@octokit/rest", () => ({
-  Octokit: vi.fn(() => mockOctokit),
+  Octokit: vi.fn(function () {
+    return mockOctokit;
+  }),
 }));
 
 const mockExec = vi.fn();

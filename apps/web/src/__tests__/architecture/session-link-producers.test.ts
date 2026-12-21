@@ -89,9 +89,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   ],
 
   // ── codice che nessuno monta ──
-  'app/(authenticated)/dashboard/_components/sections/SessionsTimeline.tsx': [
-    { dead: 'nessuno lo monta', unusedWhen: mountOf('SessionsTimeline') },
-  ],
   'components/dashboard/incomplete-session-hero.tsx': [
     { dead: 'nessuno lo monta', unusedWhen: mountOf('IncompleteSessionHero') },
   ],

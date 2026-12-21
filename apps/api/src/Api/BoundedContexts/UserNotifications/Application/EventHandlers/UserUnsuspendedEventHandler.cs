@@ -56,7 +56,7 @@ internal sealed class UserUnsuspendedEventHandler : INotificationHandler<UserUns
                 Payload = new GenericPayload(
                     "Account Reactivated",
                     "Your account has been reactivated. Welcome back!"),
-                DeepLinkPath = NotificationRoutes.Dashboard,
+                DeepLinkPath = NotificationRoutes.Library,
                 // Issue #1937 / CF-1: propagate event id for dispatcher dedup
                 SourceEventId = notification.EventId
             }, cancellationToken).ConfigureAwait(false);

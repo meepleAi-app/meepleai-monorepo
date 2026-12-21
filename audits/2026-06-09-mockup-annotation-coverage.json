@@ -1,14 +1,10 @@
 {
-  "generatedAt": "2026-10-03T15:39:38.884Z",
+  "generatedAt": "2026-12-21T11:57:08.792Z",
   "marker": "MOCKUP-ANNOTATION",
   "threshold": 80,
   "denominator": "mappable",
-  "total": 3,
-  "covered": 0,
-  "uncovered": [
-    "src/app/(authenticated)/library/wishlist/page.tsx",
-    "src/app/(authenticated)/sessions/[id]/live/page.tsx",
-    "src/app/(authenticated)/sessions/[id]/page.tsx"
-  ],
-  "coveragePct": 0
+  "total": 7,
+  "covered": 7,
+  "uncovered": [],
+  "coveragePct": 100
 }

@@ -66,6 +66,7 @@
     "lint:fidelity": "node scripts/mockup-annotations/validate-fidelity.mjs --all --max-baseline 3",
     "mockup-annotations:inject": "node scripts/mockup-annotations/inject-annotations.mjs",
     "mockup-annotations:audit": "node scripts/mockup-annotations/audit-coverage.mjs",
+    "mockup-annotations:gate": "node scripts/mockup-annotations/audit-coverage.mjs --denominator mappable --threshold 80",
     "typecheck": "tsc --noEmit",
     "test:e2e:groups": "dotenv -e .env.test -- playwright test",
     "storybook": "storybook dev -p 6006",

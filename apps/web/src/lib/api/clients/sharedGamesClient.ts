@@ -35,7 +35,6 @@ import {
   GameMechanicSchema,
   PagedDeleteRequestsSchema,
   CreatedResponseSchema,
-  DeleteRequestAcceptedSchema,
   SharedGameDocumentSchema,
   BulkImportResultSchema,
   BggSearchResultSchema,
@@ -48,7 +47,6 @@ import {
   type PagedDeleteRequests,
   type CreateSharedGameRequest,
   type UpdateSharedGameRequest,
-  type DeleteSharedGameRequestBody,
   type ApproveDeleteRequestBody,
   type RejectDeleteRequestBody,
   type AddFaqRequest,
@@ -57,7 +55,6 @@ import {
   type UpdateErrataRequest,
   type SearchSharedGamesParams,
   type CreatedResponse,
-  type DeleteRequestAccepted,
   type SharedGameDocument,
   type SharedGameDocumentTypeNumeric,
   type AddDocumentRequest,
@@ -541,25 +538,8 @@ export function createSharedGamesClient({ httpClient }: CreateSharedGamesClientP
 
     // ========== Delete Request Workflow (Issue #2372) ==========
 
-    /**
-     * Request deletion of a game (EDITOR)
-     *
-     * Editors must provide a reason; creates a delete request for admin approval.
-     *
-     * @param id - Game UUID
-     * @param body - Reason for deletion (required)
-     * @returns Delete request details with ID
-     */
-    async requestDelete(
-      id: string,
-      body: DeleteSharedGameRequestBody
-    ): Promise<DeleteRequestAccepted> {
-      return httpClient.post<DeleteRequestAccepted>(
-        `/api/v1/admin/shared-games/${id}/request-delete`,
-        body,
-        DeleteRequestAcceptedSchema
-      );
-    },
+    // #3954: no `requestDelete` (`POST /admin/shared-games/{id}/request-delete`): the backend has
+    // no such route, and nothing called it. The admin side below is real.
 
     // ========== Delete Workflow Endpoints (ADMIN ONLY) ==========
 
@@ -1172,61 +1152,9 @@ export function createSharedGamesClient({ httpClient }: CreateSharedGamesClientP
 
     // ========== Admin PDF Upload (Issue #4922 + #4926) ==========
 
-    /**
-     * Upload a PDF for a shared game as admin (ADMIN/EDITOR)
-     * POST /api/v1/admin/shared-games/{gameId}/documents/upload (multipart/form-data)
-     *
-     * @param gameId - Game UUID
-     * @param formData - FormData with fields: file, documentType, version, setAsActive, tags
-     * @param onProgress - Optional XHR progress callback (0-100)
-     * @returns Upload result with pdfDocumentId and processingStatus
-     */
-    async uploadDocument(
-      gameId: string,
-      formData: FormData,
-      onProgress?: (percent: number) => void
-    ): Promise<{ pdfDocumentId: string; sharedGameDocumentId: string; processingStatus: string }> {
-      const UploadResultSchema = z.object({
-        pdfDocumentId: z.string().uuid(),
-        sharedGameDocumentId: z.string().uuid(),
-        processingStatus: z.string(),
-      });
-
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-
-        if (onProgress) {
-          xhr.upload.addEventListener('progress', e => {
-            if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100));
-          });
-        }
-
-        xhr.addEventListener('load', () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              const parsed = UploadResultSchema.parse(JSON.parse(xhr.responseText));
-              resolve(parsed);
-            } catch {
-              reject(new Error('Invalid response format'));
-            }
-          } else {
-            try {
-              const err = JSON.parse(xhr.responseText) as { error?: string };
-              reject(new Error(err.error ?? `Upload failed: ${xhr.status}`));
-            } catch {
-              reject(new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`));
-            }
-          }
-        });
-
-        xhr.addEventListener('error', () => reject(new Error('Network error during upload')));
-        xhr.addEventListener('abort', () => reject(new Error('Upload cancelled')));
-
-        // Use relative URL so requests route through the Next.js API proxy
-        xhr.open('POST', `/api/v1/admin/shared-games/${gameId}/documents/upload`);
-        xhr.send(formData);
-      });
-    },
+    // #3954: no `uploadDocument` (`POST /admin/shared-games/{gameId}/documents/upload`, by XHR):
+    // the backend has no such route, and nothing called it. The nearest backend route is
+    // `/documents/bulk-upload`.
 
     // ========== Distinct Metadata (for autocomplete) ==========
 

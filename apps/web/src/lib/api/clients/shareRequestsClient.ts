@@ -4,8 +4,6 @@ import {
   CreateShareRequestResponseSchema,
   PaginatedShareRequestsResponse,
   PaginatedShareRequestsResponseSchema,
-  RateLimitStatusDto,
-  RateLimitStatusDtoSchema,
   UserShareRequestDto,
   UserShareRequestDtoSchema,
 } from '../schemas/share-requests.schemas';
@@ -46,11 +44,6 @@ export interface ShareRequestsClient {
    * (422 without), and one proposal per game can be pending (409).
    */
   proposePrivateGame(privateGameId: string, notes?: string): Promise<CreateShareRequestResponse>;
-
-  /**
-   * Get current rate limit status for the user
-   */
-  getRateLimitStatus(): Promise<RateLimitStatusDto>;
 }
 
 export interface CreateShareRequestsClientParams {
@@ -142,17 +135,7 @@ export function createShareRequestsClient({
       return data;
     },
 
-    async getRateLimitStatus(): Promise<RateLimitStatusDto> {
-      const data = await httpClient.get<RateLimitStatusDto>(
-        '/api/v1/share-requests/rate-limit',
-        RateLimitStatusDtoSchema
-      );
-
-      if (!data) {
-        throw new Error('Failed to get rate limit status');
-      }
-
-      return data;
-    },
+    // #3954: `getRateLimitStatus` read /share-requests/rate-limit, which the backend does not
+    // expose, and no page showed it. The backend still enforces the limits on create.
   };
 }

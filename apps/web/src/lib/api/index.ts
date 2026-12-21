@@ -39,7 +39,6 @@ import {
   createAdminShareRequestsClient,
   createGameContributorsClient,
   createBadgesClient,
-  createRateLimitsClient,
   createEmailVerificationClient,
   createTestResultsClient,
   createTierStrategyClient,
@@ -96,7 +95,6 @@ import {
   type AdminShareRequestsClient,
   type GameContributorsClient,
   type BadgesClient,
-  type RateLimitsClient,
   type EmailVerificationClient,
   type TestResultsClient,
   type TierStrategyClient,
@@ -269,9 +267,6 @@ export interface ApiClient {
   /** Badge & Gamification System (Issue #2747) */
   badges: BadgesClient;
 
-  /** Rate Limit Configuration (Issue #2750) */
-  rateLimits: RateLimitsClient;
-
   /** Email Verification (Issue #3076) */
   emailVerification: EmailVerificationClient;
 
@@ -443,7 +438,6 @@ export function createApiClient(config?: ApiClientConfig): ApiClient {
     adminShareRequests: createAdminShareRequestsClient(httpClient), // ISSUE-2745
     gameContributors: createGameContributorsClient({ httpClient }), // ISSUE-2746
     badges: createBadgesClient({ httpClient }), // ISSUE-2747
-    rateLimits: createRateLimitsClient({ httpClient }), // ISSUE-2750
     emailVerification: createEmailVerificationClient({ httpClient }), // ISSUE-3076
     testResults: createTestResultsClient({ httpClient }), // ISSUE-3379
     tierStrategy: createTierStrategyClient({ httpClient }), // ISSUE-3440

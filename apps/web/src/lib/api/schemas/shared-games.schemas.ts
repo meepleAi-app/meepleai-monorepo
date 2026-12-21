@@ -513,15 +513,6 @@ export const UpdateSharedGameRequestSchema = z.object({
 export type UpdateSharedGameRequest = z.infer<typeof UpdateSharedGameRequestSchema>;
 
 /**
- * Delete request body (reason required for editors)
- */
-export const DeleteSharedGameRequestSchema = z.object({
-  reason: z.string().min(1).optional(),
-});
-
-export type DeleteSharedGameRequestBody = z.infer<typeof DeleteSharedGameRequestSchema>;
-
-/**
  * Approve delete request body
  */
 export const ApproveDeleteRequestBodySchema = z.object({
@@ -644,16 +635,6 @@ export const CreatedResponseSchema = z.object({
 });
 
 export type CreatedResponse = z.infer<typeof CreatedResponseSchema>;
-
-/**
- * Delete request accepted response
- */
-export const DeleteRequestAcceptedSchema = z.object({
-  requestId: z.string().uuid(),
-  message: z.string(),
-});
-
-export type DeleteRequestAccepted = z.infer<typeof DeleteRequestAcceptedSchema>;
 
 // ========== Bulk Import (JSON Import) ==========
 

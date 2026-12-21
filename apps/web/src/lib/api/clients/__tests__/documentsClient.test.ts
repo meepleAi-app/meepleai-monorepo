@@ -12,8 +12,6 @@ import type {
   CollectionDocument,
   CreateDocumentCollectionRequest,
   AddDocumentToCollectionRequest,
-  ReorderDocumentRequest,
-  UpdateDocumentCollectionRequest,
 } from '../../schemas/documents.schemas';
 import type { PdfDocumentDto } from '../../schemas/pdf.schemas';
 
@@ -262,87 +260,6 @@ describe('createDocumentsClient', () => {
     });
   });
 
-  describe('updateCollection', () => {
-    it('should update collection successfully', async () => {
-      const request: UpdateDocumentCollectionRequest = {
-        name: 'Updated Name',
-        description: 'Updated description',
-      };
-
-      const mockUpdated: DocumentCollection = {
-        id: mockCollectionId,
-        gameId: mockGameId,
-        name: 'Updated Name',
-        description: 'Updated description',
-        createdAt: '2024-01-01T00:00:00Z',
-        updatedAt: '2024-01-01T01:00:00Z',
-        documentCount: 2,
-      };
-
-      mockHttpClient.put.mockResolvedValueOnce(mockUpdated);
-
-      const result = await documentsClient.updateCollection(mockGameId, mockCollectionId, request);
-
-      expect(mockHttpClient.put).toHaveBeenCalledWith(
-        `/api/v1/games/${mockGameId}/document-collections/${mockCollectionId}`,
-        request
-      );
-      expect(result).toEqual(mockUpdated);
-    });
-  });
-
-  describe('deleteCollection', () => {
-    it('should delete collection successfully', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await documentsClient.deleteCollection(mockGameId, mockCollectionId);
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith(
-        `/api/v1/games/${mockGameId}/document-collections/${mockCollectionId}`
-      );
-    });
-
-    it('should handle delete errors', async () => {
-      mockHttpClient.delete.mockRejectedValueOnce(new Error('Delete failed'));
-
-      await expect(documentsClient.deleteCollection(mockGameId, mockCollectionId)).rejects.toThrow(
-        'Delete failed'
-      );
-    });
-  });
-
-  describe('listDocuments', () => {
-    it('should list documents in collection', async () => {
-      const mockDocuments: CollectionDocument[] = [
-        {
-          id: mockDocumentId,
-          pdfDocumentId: mockDocumentId,
-          documentType: 'base',
-          sortOrder: 0,
-          fileName: 'rules.pdf',
-          uploadedAt: '2024-01-01T00:00:00Z',
-        },
-      ];
-
-      mockHttpClient.get.mockResolvedValueOnce(mockDocuments);
-
-      const result = await documentsClient.listDocuments(mockGameId, mockCollectionId);
-
-      expect(mockHttpClient.get).toHaveBeenCalledWith(
-        `/api/v1/games/${mockGameId}/document-collections/${mockCollectionId}/documents`
-      );
-      expect(result).toEqual(mockDocuments);
-    });
-
-    it('should return empty array when no documents', async () => {
-      mockHttpClient.get.mockResolvedValueOnce([]);
-
-      const result = await documentsClient.listDocuments(mockGameId, mockCollectionId);
-
-      expect(result).toEqual([]);
-    });
-  });
-
   describe('addDocument', () => {
     it('should add document to collection', async () => {
       const request: AddDocumentToCollectionRequest = {
@@ -369,23 +286,6 @@ describe('createDocumentsClient', () => {
         request
       );
       expect(result).toEqual(mockAdded);
-    });
-  });
-
-  describe('reorderDocument', () => {
-    it('should reorder document successfully', async () => {
-      const request: ReorderDocumentRequest = {
-        newSortOrder: 2,
-      };
-
-      mockHttpClient.put.mockResolvedValueOnce(undefined);
-
-      await documentsClient.reorderDocument(mockGameId, mockCollectionId, mockDocumentId, request);
-
-      expect(mockHttpClient.put).toHaveBeenCalledWith(
-        `/api/v1/games/${mockGameId}/document-collections/${mockCollectionId}/documents/${mockDocumentId}/reorder`,
-        request
-      );
     });
   });
 

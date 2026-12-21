@@ -24,7 +24,6 @@ import {
   type E2EMetrics,
   type GenerateReportRequest,
   type ScheduleReportRequest,
-  type UpdateReportScheduleRequest,
   type ScheduledReportDto,
   type ReportExecutionDto,
   type ScheduleReportResponse,
@@ -152,16 +151,8 @@ export function createAdminMonitorClient(http: HttpClient) {
       return http.post('/api/v1/admin/reports/schedule', request, ScheduleReportResponseSchema);
     },
 
-    async updateReportSchedule(
-      reportId: string,
-      request: UpdateReportScheduleRequest
-    ): Promise<void> {
-      await http.patch(`/api/v1/admin/reports/${reportId}/schedule`, request);
-    },
-
-    async deleteScheduledReport(reportId: string): Promise<void> {
-      await http.delete(`/api/v1/admin/reports/${reportId}`);
-    },
+    // #3954: `updateReportSchedule` sent PATCH where the backend has PUT, and
+    // `deleteScheduledReport` a DELETE the backend does not have. Neither had a caller.
 
     async getScheduledReports(): Promise<ScheduledReportDto[]> {
       const result = await http.get(

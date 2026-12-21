@@ -1,7 +1,7 @@
 /**
  * Admin Users Sub-Client
  *
- * User CRUD, sessions, impersonation, API keys, and data export.
+ * User CRUD, sessions, impersonation, and data export.
  */
 
 import { z } from 'zod';
@@ -14,8 +14,6 @@ import {
   AuditLogListResultSchema,
   GetUserActivityResultSchema,
   AdminSessionInfoSchema,
-  GetAllApiKeysWithStatsResponseSchema,
-  BulkImportApiKeysResultSchema,
   type CreateUserRequest,
   type UpdateUserRequest,
   type AdminUser,
@@ -25,8 +23,6 @@ import {
   type UserActivityFilters,
   type AdminSessionInfo,
   type GetAdminSessionsParams,
-  type GetAllApiKeysWithStatsResponse,
-  type BulkImportApiKeysResult,
 } from '../../schemas';
 
 import type { HttpClient } from '../../core/httpClient';
@@ -377,86 +373,6 @@ export function createAdminUsersClient(http: HttpClient) {
         throw new Error('Failed to end impersonation');
       }
       return result;
-    },
-
-    // ========== API Key Management (Issue #908) ==========
-
-    async getApiKeysWithStats(params?: {
-      userId?: string;
-      includeRevoked?: boolean;
-    }): Promise<GetAllApiKeysWithStatsResponse> {
-      const queryParams = new URLSearchParams();
-      if (params?.userId) queryParams.set('userId', params.userId);
-      if (params?.includeRevoked !== undefined)
-        queryParams.set('includeRevoked', params.includeRevoked.toString());
-
-      const query = queryParams.toString();
-      const result = await http.get(
-        `/api/v1/admin/api-keys/stats${query ? `?${query}` : ''}`,
-        GetAllApiKeysWithStatsResponseSchema
-      );
-
-      if (!result) {
-        throw new Error('Failed to fetch API keys');
-      }
-
-      return result;
-    },
-
-    async deleteApiKey(keyId: string): Promise<void> {
-      await http.delete(`/api/v1/admin/api-keys/${keyId}`);
-    },
-
-    async bulkImportApiKeysFromCSV(csvContent: string): Promise<BulkImportApiKeysResult> {
-      return http.post(
-        '/api/v1/admin/api-keys/bulk/import',
-        csvContent,
-        BulkImportApiKeysResultSchema,
-        {
-          headers: {
-            'Content-Type': 'text/csv',
-          },
-        }
-      );
-    },
-
-    async importApiKeysFromCSV(csvContent: string): Promise<BulkImportApiKeysResult> {
-      return http.post(
-        '/api/v1/admin/api-keys/bulk/import',
-        csvContent,
-        BulkImportApiKeysResultSchema,
-        {
-          headers: {
-            'Content-Type': 'text/csv',
-          },
-        }
-      );
-    },
-
-    async exportApiKeysToCSV(params?: {
-      userId?: string;
-      isActive?: boolean;
-      searchTerm?: string;
-    }): Promise<Blob> {
-      const queryParams = new URLSearchParams();
-      if (params?.userId) queryParams.set('userId', params.userId);
-      if (params?.isActive !== undefined) queryParams.set('isActive', params.isActive.toString());
-      if (params?.searchTerm) queryParams.set('searchTerm', params.searchTerm);
-
-      const query = queryParams.toString();
-      const response = await fetch(
-        `${getApiBase()}/api/v1/admin/api-keys/bulk/export${query ? `?${query}` : ''}`,
-        {
-          method: 'GET',
-          credentials: 'include',
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`Export failed: ${response.statusText}`);
-      }
-
-      return response.blob();
     },
 
     // ========== Data Export ==========

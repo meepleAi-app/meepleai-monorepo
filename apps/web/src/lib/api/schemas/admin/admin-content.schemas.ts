@@ -16,27 +16,6 @@ import { z } from 'zod';
 export const ApprovalStatusSchema = z.enum(['Draft', 'PendingReview', 'Approved', 'Rejected']);
 export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
 
-/**
- * Request to publish game to SharedGameCatalog
- * Issue #3480: Frontend wizard integration
- */
-export const PublishGameRequestSchema = z.object({
-  status: ApprovalStatusSchema,
-});
-export type PublishGameRequest = z.infer<typeof PublishGameRequestSchema>;
-
-/**
- * Response from publish game endpoint
- */
-export const PublishGameResponseSchema = z.object({
-  id: z.string().uuid(),
-  title: z.string(),
-  isPublished: z.boolean(),
-  approvalStatus: ApprovalStatusSchema,
-  publishedAt: z.string().datetime({ offset: true }).nullable(),
-});
-export type PublishGameResponse = z.infer<typeof PublishGameResponseSchema>;
-
 // ========== Prompt Template Management ==========
 
 export const PromptTemplateSchema = z.object({
@@ -60,15 +39,6 @@ export const CreatePromptRequestSchema = z.object({
 });
 
 export type CreatePromptRequest = z.infer<typeof CreatePromptRequestSchema>;
-
-export const UpdatePromptRequestSchema = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
-  content: z.string().min(1).optional(),
-  isActive: z.boolean().optional(),
-});
-
-export type UpdatePromptRequest = z.infer<typeof UpdatePromptRequestSchema>;
 
 export const PromptResponseSchema = z.object({
   template: PromptTemplateSchema,

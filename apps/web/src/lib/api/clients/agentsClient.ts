@@ -2,35 +2,21 @@
  * Agents Client (Issue #868)
  *
  * Modular client for KnowledgeBase Agent operations.
- * Covers: Agent listing, invocation, configuration.
+ * Covers: agent listing, typologies, player-mode suggestions.
  */
 
 import { z } from 'zod';
 
 import {
   AgentDtoSchema,
-  AgentResponseDtoSchema,
   GetAllAgentsResponseSchema,
-  ConfigureAgentResponseSchema,
-  ChessAgentResponseSchema,
-  AgentDocumentsDtoSchema,
-  UpdateAgentDocumentsResponseSchema,
   PlayerModeSuggestionResponseSchema,
   typologySchema, // Issue #4126
   type AgentDto,
-  type AgentResponseDto,
-  type InvokeAgentRequest,
-  type CreateAgentRequest,
-  type ConfigureAgentRequest,
-  type ConfigureAgentResponse,
-  type ChessAgentResponse,
-  type AgentDocumentsDto,
-  type UpdateAgentDocumentsResponse,
   type PlayerModeSuggestionRequest,
   type PlayerModeSuggestionResponse,
   type Typology, // Added for AGT-012
 } from '../schemas';
-import { AgentCostEstimateSchema, type AgentCostEstimate } from '../schemas/rag-setup.schemas';
 
 import type { HttpClient } from '../core/httpClient';
 
@@ -135,89 +121,9 @@ export function createAgentsClient({ httpClient }: CreateAgentsClientParams) {
 
     // ========== Agent Commands ==========
 
-    /**
-     * Invoke an agent with a query
-     * Implements InvokeAgentCommand from backend
-     * @param id Agent ID (GUID format)
-     * @param request Invocation request with query and optional context
-     * @todo BACKEND MISSING: No route registered for POST /api/v1/agents/{id}/invoke. Throws on null response. See: endpoint audit 2026-04-15
-     */
-    async invoke(id: string, request: InvokeAgentRequest): Promise<AgentResponseDto> {
-      const response = await httpClient.post<AgentResponseDto>(
-        `/api/v1/agents/${encodeURIComponent(id)}/invoke`,
-        request,
-        AgentResponseDtoSchema
-      );
-
-      if (!response) {
-        throw new Error('Failed to invoke agent: no response from server');
-      }
-
-      return response;
-    },
-
-    /**
-     * Create a new agent (Admin only)
-     * Implements CreateAgentCommand from backend
-     * @param request Agent creation request
-     * @todo BACKEND MISSING: No route registered for POST /api/v1/agents. Throws on null response. See: endpoint audit 2026-04-15
-     */
-    async create(request: CreateAgentRequest): Promise<AgentDto> {
-      const response = await httpClient.post<AgentDto>('/api/v1/agents', request, AgentDtoSchema);
-
-      if (!response) {
-        throw new Error('Failed to create agent: no response from server');
-      }
-
-      return response;
-    },
-
-    /**
-     * Configure an agent's strategy (Admin only)
-     * Implements ConfigureAgentCommand from backend
-     * @param id Agent ID (GUID format)
-     * @param request Configuration request
-     * @todo BACKEND MISSING: No route registered for PUT /api/v1/agents/{id}/configure. Throws on null response. See: endpoint audit 2026-04-15
-     */
-    async configure(id: string, request: ConfigureAgentRequest): Promise<ConfigureAgentResponse> {
-      const response = await httpClient.put<ConfigureAgentResponse>(
-        `/api/v1/agents/${encodeURIComponent(id)}/configure`,
-        request,
-        ConfigureAgentResponseSchema
-      );
-
-      if (!response) {
-        throw new Error('Failed to configure agent: no response from server');
-      }
-
-      return response;
-    },
-
-    /**
-     * Invoke chess agent (convenience wrapper)
-     * POST /api/v1/agents/chess
-     *
-     * Issue #1977: Added ChessAgentResponseSchema validation
-     *
-     * @todo BACKEND MISSING: no route is mounted for POST /api/v1/agents/chess.
-     *   Verified mechanically against the backend (Issue #4139):
-     *     grep -rhoE 'Map(Post|Get|Put|Delete)\("/agents[^"]*"' apps/api/src/Api --include=*.cs
-     *   No consumer in the frontend either.
-     */
-    async invokeChess(request: {
-      question: string;
-      fenPosition?: string;
-    }): Promise<ChessAgentResponse> {
-      const response = await httpClient.post(
-        '/api/v1/agents/chess',
-        request,
-        ChessAgentResponseSchema
-      );
-      if (!response) {
-        throw new Error('Failed to invoke chess agent: no response from server');
-      }
-      return response;
-    },
+    // #3954: `invoke`, `create`, `configure` and `invokeChess` stood here. They posted to
+    // /agents/{id}/invoke, /agents, /agents/{id}/configure and /agents/chess, routes the backend
+    // does not mount, and nothing called them.
 
     /**
      * Suggest player move (convenience wrapper)
@@ -239,137 +145,16 @@ export function createAgentsClient({ httpClient }: CreateAgentsClientParams) {
       return response;
     },
 
-    // ========== Agent Documents (Issue #2399) ==========
-
-    /**
-     * Get selected documents for an agent's knowledge base
-     * Implements GetAgentDocumentsQuery from backend
-     * Issue #2399: Knowledge Base Document Selection
-     * @param id Agent ID (GUID format)
-     *
-     * @todo BACKEND MISSING: no route is mounted for GET or PUT
-     *   /api/v1/agents/{id}/documents. Unlike the other unrouted entries here it
-     *   HAS consumers - `KnowledgeBaseTab` and `useAgentDocuments` - so those
-     *   surfaces list nothing and cannot say why. Found mechanically while fixing
-     *   Issue #4139; the fix belongs with the per-agent -> per-game KB listing
-     *   tracked in #4138, because with one system agent the right key is the game.
-     */
-    async getDocuments(id: string): Promise<AgentDocumentsDto | null> {
-      return httpClient.get(
-        `/api/v1/agents/${encodeURIComponent(id)}/documents`,
-        AgentDocumentsDtoSchema
-      );
-    },
-
-    /**
-     * Update selected documents for an agent's knowledge base (Admin only)
-     * Implements UpdateAgentDocumentsCommand from backend
-     * Issue #2399: Knowledge Base Document Selection
-     * @param id Agent ID (GUID format)
-     * @param documentIds Array of document IDs to select (max 50)
-     */
-    async updateDocuments(
-      id: string,
-      documentIds: string[]
-    ): Promise<UpdateAgentDocumentsResponse> {
-      const response = await httpClient.put<UpdateAgentDocumentsResponse>(
-        `/api/v1/agents/${encodeURIComponent(id)}/documents`,
-        { documentIds },
-        UpdateAgentDocumentsResponseSchema
-      );
-
-      if (!response) {
-        throw new Error('Failed to update agent documents: no response from server');
-      }
-
-      return response;
-    },
-
-    // ========== Agent Feedback (Issue #3352) ==========
-
-    /**
-     * Submit feedback for an AI response (thumbs up/down)
-     * Implements ProvideAgentFeedbackCommand from backend
-     * Issue #3352: AI Response Feedback System
-     * @param request Feedback request with messageId, endpoint, outcome, and optional comment
-     */
-    async submitFeedback(request: {
-      messageId: string;
-      endpoint: string;
-      userId: string;
-      outcome: 'helpful' | 'not-helpful' | 'incorrect' | null;
-      gameId?: string;
-      comment?: string;
-    }): Promise<{ ok: boolean }> {
-      const response = await httpClient.post<{ ok: boolean }>(
-        '/api/v1/ai/agents/feedback',
-        {
-          messageId: request.messageId,
-          endpoint: request.endpoint,
-          userId: request.userId,
-          outcome: request.outcome,
-          gameId: request.gameId,
-          comment: request.comment,
-        },
-        z.object({ ok: z.boolean() })
-      );
-
-      if (!response) {
-        throw new Error('Failed to submit feedback: no response from server');
-      }
-
-      return response;
-    },
-
-    // ========== Admin Agent Testing (Issue #4962) ==========
-
-    /**
-     * Test an agent typology with a query (Admin/Editor only)
-     * POST /api/v1/agent-typologies/{id}/test
-     * Issue #4962: Wire agent test console to real backend API
-     */
-    async testTypology(
-      agentDefinitionId: string,
-      testQuery: string
-    ): Promise<{
-      success: boolean;
-      response: string;
-      confidenceScore: number;
-    }> {
-      const response = await httpClient.post<{
-        success: boolean;
-        response: string;
-        confidenceScore: number;
-      }>(`/api/v1/agent-typologies/${encodeURIComponent(agentDefinitionId)}/test`, { testQuery });
-
-      if (!response) {
-        throw new Error('Failed to test agent typology: no response from server');
-      }
-
-      return response;
-    },
-
     // ========== Agent Chat SSE (Issue #4126) ==========
 
     // Issue #4139: the `chat()` generator that stood here posted to
     // POST /api/v1/agents/{agentId}/chat, a route the backend never mounted, and
     // had no consumer left once `useAgentChatStream` moved to /agents/qa/stream.
     // Removed rather than marked: there is nothing to keep it for.
-
-    // ========== RAG Setup (Admin) ==========
-
-    /** Estimate cost for agent with selected documents */
-    async estimateAgentCost(request: {
-      gameId: string;
-      documentIds: string[];
-      strategyName?: string;
-    }): Promise<AgentCostEstimate | null> {
-      return httpClient.post(
-        '/api/v1/admin/agents/estimate-cost',
-        request,
-        AgentCostEstimateSchema
-      );
-    },
+    //
+    // #3954: so were `getDocuments`/`updateDocuments` (/agents/{id}/documents), `submitFeedback`
+    // (/ai/agents/feedback), `testTypology` (/agent-typologies/{id}/test) and `estimateAgentCost`
+    // (/admin/agents/estimate-cost): no route on the backend, no caller here.
   };
 }
 

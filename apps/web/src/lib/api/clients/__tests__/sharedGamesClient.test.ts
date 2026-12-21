@@ -5,7 +5,7 @@
  * - Public: search, getById, getCategories, getMechanics
  * - Admin CRUD: getAll, create, update, publish, archive, delete, bulkImport
  * - Approval workflow: submitForApproval, approvePublication, rejectPublication, getPendingApprovals
- * - Delete workflow: requestDelete, getPendingDeletes, approveDelete, rejectDelete
+ * - Delete workflow: getPendingDeletes, approveDelete, rejectDelete
  * - FAQ: addFaq, updateFaq, deleteFaq
  * - Errata: addErrata, updateErrata, deleteErrata
  * - Documents: getDocuments, getActiveDocuments, addDocument, setActiveDocument, removeDocument
@@ -364,20 +364,6 @@ describe('SharedGamesClient - Issue #3026', () => {
   });
 
   describe('Delete Request Workflow', () => {
-    describe('requestDelete', () => {
-      it('should request game deletion', async () => {
-        vi.mocked(mockHttpClient.post).mockResolvedValue({
-          requestId: 'req-123',
-          message: 'Request submitted',
-        });
-
-        const client = createSharedGamesClient({ httpClient: mockHttpClient });
-        const result = await client.requestDelete('game-123', { reason: 'Duplicate entry' });
-
-        expect(result.requestId).toBe('req-123');
-      });
-    });
-
     describe('getPendingDeletes', () => {
       it('should get pending delete requests', async () => {
         const mockResponse = {

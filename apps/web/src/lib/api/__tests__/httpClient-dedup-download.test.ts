@@ -5,7 +5,6 @@
  */
 
 import { downloadFile } from '../core/httpClient';
-import { setStoredApiKey, clearStoredApiKey } from '../core/apiKeyStore';
 import { globalRequestCache } from '../core/requestCache';
 import {
   setupTestEnvironment,
@@ -163,25 +162,6 @@ describe('HttpClient - Request Deduplication (Issue #1454)', () => {
     await Promise.all(promises);
 
     // Different bodies should not be deduplicated (even though dedup is disabled by default for POST)
-    expect(callCount).toBe(2);
-  });
-
-  it('should generate different cache keys for different auth contexts', async () => {
-    let callCount = 0;
-    setup.mockFetch.mockImplementation(async () => {
-      callCount++;
-      return createSuccessResponse({ data: `result-${callCount}` });
-    });
-
-    // First request without API key
-    await setup.client.get('/api/v1/profile');
-
-    // Second request with API key
-    await setStoredApiKey('mpl_test_demo');
-    await setup.client.get('/api/v1/profile');
-    clearStoredApiKey();
-
-    // Different auth contexts should not be deduplicated
     expect(callCount).toBe(2);
   });
 

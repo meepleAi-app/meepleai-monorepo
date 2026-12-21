@@ -71,51 +71,6 @@ import {
 
 import type { HttpClient } from '../core/httpClient';
 
-export interface LoanStatusResponse {
-  isOnLoan: boolean;
-  borrowerInfo: string | null;
-  loanedSince: string | null;
-}
-
-const LoanStatusResponseSchema = z.object({
-  isOnLoan: z.boolean(),
-  borrowerInfo: z.string().nullable(),
-  loanedSince: z.string().nullable(),
-});
-
-// Library Downgrade Preview (Library Improvements)
-export interface LibraryDowngradeGameDto {
-  entryId: string;
-  gameId: string;
-  gameTitle: string;
-  gameImageUrl: string | null;
-  isFavorite: boolean;
-  timesPlayed: number;
-  addedAt: string;
-  lastPlayedAt: string | null;
-}
-
-export interface LibraryForDowngradeResponse {
-  gamesToKeep: LibraryDowngradeGameDto[];
-  gamesToRemove: LibraryDowngradeGameDto[];
-}
-
-const LibraryDowngradeGameDtoSchema = z.object({
-  entryId: z.string(),
-  gameId: z.string(),
-  gameTitle: z.string(),
-  gameImageUrl: z.string().nullable(),
-  isFavorite: z.boolean(),
-  timesPlayed: z.number(),
-  addedAt: z.string(),
-  lastPlayedAt: z.string().nullable(),
-});
-
-const LibraryForDowngradeResponseSchema = z.object({
-  gamesToKeep: z.array(LibraryDowngradeGameDtoSchema),
-  gamesToRemove: z.array(LibraryDowngradeGameDtoSchema),
-});
-
 export interface CreateLibraryClientParams {
   httpClient: HttpClient;
 }
@@ -138,11 +93,6 @@ export interface LibraryClient {
   getGameDetail(gameId: string): Promise<GameDetailDto>;
   // Game State Management (Issue #2868)
   updateGameState(gameId: string, request: UpdateGameStateRequest): Promise<void>;
-  // Game Agent (Fase 3 consolidation — was direct fetch in 2 consumers)
-  createGameAgent(
-    gameId: string,
-    request: { agentDefinitionId: string; strategyName: string; strategyParameters?: string | null }
-  ): Promise<unknown>;
   // Game Sessions recording (Fase 3 consolidation — was direct fetch in useGameDetail)
   recordGameSession(
     gameId: string,
@@ -193,13 +143,9 @@ export interface LibraryClient {
   createEntityLink(request: CreateEntityLinkRequest): Promise<EntityLinkDto>;
   deleteEntityLink(linkId: string): Promise<void>;
   // Loan Status (Library Improvements)
-  getLoanStatus(gameId: string): Promise<LoanStatusResponse | null>;
   sendLoanReminder(gameId: string, customMessage?: string): Promise<void>;
   // Ownership Declaration (RAG Access)
   declareOwnership(gameId: string): Promise<OwnershipResult>;
-  // Library Downgrade Preview (Library Improvements)
-  getLibraryForDowngrade(newQuota: number): Promise<LibraryForDowngradeResponse>;
-  bulkRemoveFromLibrary(gameIds: string[]): Promise<void>;
 }
 
 /**
@@ -445,21 +391,6 @@ export function createLibraryClient({ httpClient }: CreateLibraryClientParams): 
      */
     async updateGameState(gameId: string, request: UpdateGameStateRequest): Promise<void> {
       await httpClient.patch(`/api/v1/library/games/${gameId}`, request);
-    },
-
-    /**
-     * Create a per-game AI agent (Fase 3 consolidation).
-     * POST /api/v1/library/games/{gameId}/agent
-     */
-    async createGameAgent(
-      gameId: string,
-      request: {
-        agentDefinitionId: string;
-        strategyName: string;
-        strategyParameters?: string | null;
-      }
-    ): Promise<unknown> {
-      return httpClient.post<unknown>(`/api/v1/library/games/${gameId}/agent`, request);
     },
 
     /**
@@ -848,17 +779,8 @@ export function createLibraryClient({ httpClient }: CreateLibraryClientParams): 
 
     // ========== Loan Status (Library Improvements) ==========
 
-    /**
-     * Get loan status for a game in user's library
-     * @param gameId - Game UUID
-     * @returns Loan status or null if not on loan / not found
-     */
-    async getLoanStatus(gameId: string): Promise<LoanStatusResponse | null> {
-      return httpClient.get<LoanStatusResponse>(
-        `/api/v1/library/games/${gameId}/loan-status`,
-        LoanStatusResponseSchema
-      );
-    },
+    // #3954: `getLoanStatus` read /library/games/{id}/loan-status, which the backend does not
+    // expose, and no page showed it. The loan state lives in the library entry.
 
     /**
      * Send a loan reminder to the borrower
@@ -895,28 +817,8 @@ export function createLibraryClient({ httpClient }: CreateLibraryClientParams): 
 
     // ========== Toolkit Dashboard (Issue #5147 — Epic B4) ==========
 
-    // ========== Library Downgrade Preview (Library Improvements) ==========
-
-    /**
-     * Preview which library entries would be kept vs removed on tier downgrade.
-     * GET /api/v1/library/downgrade-preview?newQuota=N
-     */
-    async getLibraryForDowngrade(newQuota: number): Promise<LibraryForDowngradeResponse> {
-      const data = await httpClient.get<LibraryForDowngradeResponse>(
-        `/api/v1/library/downgrade-preview?newQuota=${newQuota}`,
-        LibraryForDowngradeResponseSchema
-      );
-      return data ?? { gamesToKeep: [], gamesToRemove: [] };
-    },
-
-    /**
-     * Remove multiple games from the library by their gameIds.
-     * Fires parallel DELETE /api/v1/library/games/{gameId} for each entry.
-     */
-    async bulkRemoveFromLibrary(gameIds: string[]): Promise<void> {
-      await Promise.all(
-        gameIds.map(gameId => httpClient.delete(`/api/v1/library/games/${gameId}`))
-      );
-    },
+    // #3954: the tier-downgrade preview (`getLibraryForDowngrade`, /library/downgrade-preview)
+    // went with its unmounted modal: the backend has no such route. `bulkRemoveFromLibrary`,
+    // which only that modal used, went with it.
   };
 }

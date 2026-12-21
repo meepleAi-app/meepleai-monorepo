@@ -5,7 +5,6 @@
  * Covers: Sessions, 2FA, User Profile, Preferences
  */
 
-import { setStoredApiKey, clearStoredApiKey } from '../core/apiKeyStore';
 import { globalRequestCache } from '../core/requestCache';
 import {
   LoginResponseSchema,
@@ -25,9 +24,7 @@ import {
   UpdateProfileResponseSchema,
   ChangePasswordResponseSchema,
   UserPreferencesSchema,
-  ApiKeyLoginResponseSchema,
   UserSearchResultSchema,
-  UploadAvatarResponseSchema,
   type AuthUser,
   type LoginResponse,
   type RequestPasswordResetResponse,
@@ -43,16 +40,7 @@ import {
   type UpdateProfileResponse,
   type ChangePasswordResponse,
   type UserPreferences,
-  type ApiKeyLoginResponse,
   type UserSearchResult,
-  type ApiKeyDto,
-  type CreateApiKeyRequest,
-  type CreateApiKeyResponse,
-  type ListApiKeysResponse,
-  type UploadAvatarResponse,
-  CreateApiKeyResponseSchema,
-  ListApiKeysResponseSchema,
-  ApiKeyDtoSchema,
   GetUserActivityResultSchema,
   type GetUserActivityResult,
   type UserActivityFilters,
@@ -240,33 +228,6 @@ export function createAuthClient({ httpClient }: CreateAuthClientParams) {
       return result ?? [];
     },
 
-    // ========== API Key Authentication ==========
-
-    /**
-     * Validate API key and store it for header-based auth
-     */
-    async loginWithApiKey(apiKey: string): Promise<ApiKeyLoginResponse> {
-      const response = await httpClient.post(
-        '/api/v1/auth/apikey/login',
-        { apiKey },
-        ApiKeyLoginResponseSchema
-      );
-      await setStoredApiKey(apiKey.trim());
-      return response;
-    },
-
-    /**
-     * Logout API key authentication (clears stored key)
-     */
-    async logoutApiKey(): Promise<{ ok: boolean; message: string }> {
-      const response = await httpClient.post<{ ok: boolean; message: string }>(
-        '/api/v1/auth/apikey/logout',
-        {}
-      );
-      clearStoredApiKey();
-      return response;
-    },
-
     // ========== Session Management ==========
 
     /**
@@ -399,30 +360,6 @@ export function createAuthClient({ httpClient }: CreateAuthClientParams) {
       );
     },
 
-    /**
-     * Upload user avatar (Issue #2882)
-     * Uses FormData for multipart/form-data upload
-     */
-    async uploadAvatar(file: File): Promise<UploadAvatarResponse> {
-      const formData = new FormData();
-      formData.append('avatar', file);
-
-      // Use fetch directly for multipart/form-data
-      const response = await fetch('/api/v1/users/profile/avatar', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-
-      if (!response.ok) {
-        const errorBody = await response.text().catch(() => 'Upload failed');
-        throw new Error(errorBody || `Upload failed with status ${response.status}`);
-      }
-
-      const data = await response.json();
-      return UploadAvatarResponseSchema.parse(data);
-    },
-
     // ========== User Preferences ==========
 
     /**
@@ -456,59 +393,6 @@ export function createAuthClient({ httpClient }: CreateAuthClientParams) {
      */
     async saveInterests(interests: string[]): Promise<{ ok: boolean; message: string }> {
       return httpClient.post('/api/v1/users/interests', { interests });
-    },
-
-    // ========== API Key Management (Issue #909) ==========
-
-    /**
-     * Create a new API key
-     * POST /api/v1/api-keys
-     */
-    async createApiKey(request: CreateApiKeyRequest): Promise<CreateApiKeyResponse> {
-      return httpClient.post('/api/v1/api-keys', request, CreateApiKeyResponseSchema);
-    },
-
-    /**
-     * List all API keys for current user
-     * GET /api/v1/api-keys
-     */
-    async listApiKeys(params?: {
-      includeRevoked?: boolean;
-      page?: number;
-      pageSize?: number;
-    }): Promise<ListApiKeysResponse> {
-      const queryParams = new URLSearchParams();
-      if (params?.includeRevoked) queryParams.append('includeRevoked', 'true');
-      if (params?.page) queryParams.append('page', params.page.toString());
-      if (params?.pageSize) queryParams.append('pageSize', params.pageSize.toString());
-
-      const query = queryParams.toString();
-      const result = await httpClient.get(
-        `/api/v1/api-keys${query ? `?${query}` : ''}`,
-        ListApiKeysResponseSchema
-      );
-
-      if (!result) {
-        return { items: [], total: 0, page: params?.page ?? 1, pageSize: params?.pageSize ?? 20 };
-      }
-
-      return result;
-    },
-
-    /**
-     * Get a specific API key by ID
-     * GET /api/v1/api-keys/{keyId}
-     */
-    async getApiKey(keyId: string): Promise<ApiKeyDto | null> {
-      return httpClient.get(`/api/v1/api-keys/${encodeURIComponent(keyId)}`, ApiKeyDtoSchema);
-    },
-
-    /**
-     * Revoke an API key
-     * DELETE /api/v1/api-keys/{keyId}
-     */
-    async revokeApiKey(keyId: string): Promise<void> {
-      await httpClient.delete(`/api/v1/api-keys/${encodeURIComponent(keyId)}`);
     },
 
     // ========== User Activity Timeline (Issue #911) ==========

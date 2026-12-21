@@ -5,6 +5,10 @@
  *
  * Maps to SessionTrackingEndpoints.cs (legacy tools system).
  * Handles dice, cards, notes, chat, timer, media, and session tools.
+ *
+ * #3954: the methods whose route the backend does not have, and that nothing called, went:
+ * `markPlayerReady`, `kickParticipant`, `assignRole`, `updatePlayerScore`, `rollDiceForPlayer`,
+ * `getHand`, `getNotes`, `getNote`, `revealNote`, `hideNote`, `askAgent`, `flipCoin`, `spinWheel`.
  */
 
 import { z } from 'zod';
@@ -23,8 +27,6 @@ import {
   DrawnCardsDtoSchema,
   CardDtoSchema,
   GameSessionChatMessageDtoSchema,
-  CoinFlipResultDtoSchema,
-  WheelSpinResultDtoSchema,
   MediaDtoSchema,
   type SessionDto,
   type SessionDetailsDto,
@@ -39,8 +41,6 @@ import {
   type DrawnCardsDto,
   type CardDto,
   type GameSessionChatMessageDto,
-  type CoinFlipResultDto,
-  type WheelSpinResultDto,
   type MediaDto,
   type CreateSessionCommand,
   type AddParticipantCommand,
@@ -50,7 +50,6 @@ import {
   type DrawCardsCommand,
   type SaveNoteCommand,
   type SendChatMessageCommand,
-  type AskAgentCommand,
   type FinalizeSessionCommand,
   TurnSummaryResultSchema,
   type TurnSummaryResult,
@@ -102,22 +101,10 @@ export interface SessionTrackingClient {
   /** Add a participant */
   addParticipant(sessionId: string, request: AddParticipantCommand): Promise<ParticipantDto>;
 
-  /** Mark player as ready */
-  markPlayerReady(sessionId: string): Promise<void>;
-
-  /** Kick a participant */
-  kickParticipant(sessionId: string, participantId: string): Promise<void>;
-
-  /** Assign role to participant */
-  assignRole(sessionId: string, playerId: string, role: string): Promise<void>;
-
   // ========== Scores ==========
 
   /** Update a score */
   updateScore(sessionId: string, request: UpdateScoreCommand): Promise<ScoreEntryDto>;
-
-  /** Update player score directly */
-  updatePlayerScore(sessionId: string, playerId: string, score: number): Promise<void>;
 
   /** Get scoreboard */
   getScoreboard(sessionId: string): Promise<ScoreboardDto>;
@@ -126,13 +113,6 @@ export interface SessionTrackingClient {
 
   /** Roll dice for the session */
   rollDice(sessionId: string, request: RollDiceCommand): Promise<DiceRollResultDto>;
-
-  /** Roll dice for a specific player */
-  rollDiceForPlayer(
-    sessionId: string,
-    playerId: string,
-    request: RollDiceCommand
-  ): Promise<DiceRollResultDto>;
 
   /** Get dice roll history */
   getDiceHistory(sessionId: string): Promise<DiceRollHistoryDto[]>;
@@ -151,9 +131,6 @@ export interface SessionTrackingClient {
   /** Draw cards from a deck */
   drawCards(sessionId: string, deckId: string, request: DrawCardsCommand): Promise<DrawnCardsDto>;
 
-  /** Get hand (drawn cards) */
-  getHand(sessionId: string, deckId: string): Promise<CardDto[]>;
-
   /** Get discard pile */
   getDiscardPile(sessionId: string, deckId: string): Promise<CardDto[]>;
 
@@ -162,20 +139,8 @@ export interface SessionTrackingClient {
 
   // ========== Notes ==========
 
-  /** Get all notes */
-  getNotes(sessionId: string): Promise<PlayerNoteDto[]>;
-
-  /** Get a single note */
-  getNote(sessionId: string, noteId: string): Promise<PlayerNoteDto>;
-
   /** Save a private note */
   saveNote(sessionId: string, request: SaveNoteCommand): Promise<PlayerNoteDto>;
-
-  /** Reveal a private note */
-  revealNote(sessionId: string, noteId: string): Promise<void>;
-
-  /** Hide a note */
-  hideNote(sessionId: string, noteId: string): Promise<void>;
 
   /** Delete a note */
   deleteNote(sessionId: string, noteId: string): Promise<void>;
@@ -191,19 +156,8 @@ export interface SessionTrackingClient {
     request: SendChatMessageCommand
   ): Promise<GameSessionChatMessageDto>;
 
-  /** Ask the AI agent */
-  askAgent(sessionId: string, request: AskAgentCommand): Promise<GameSessionChatMessageDto>;
-
   /** Delete a chat message */
   deleteMessage(sessionId: string, messageId: string): Promise<void>;
-
-  // ========== Random Tools ==========
-
-  /** Flip a coin */
-  flipCoin(sessionId: string): Promise<CoinFlipResultDto>;
-
-  /** Spin the wheel */
-  spinWheel(sessionId: string): Promise<WheelSpinResultDto>;
 
   // ========== Timer ==========
 
@@ -316,23 +270,6 @@ export function createSessionTrackingClient({
       return ParticipantDtoSchema.parse(response);
     },
 
-    async markPlayerReady(sessionId) {
-      await httpClient.post(`${BASE}/${encodeURIComponent(sessionId)}/players/ready`);
-    },
-
-    async kickParticipant(sessionId, participantId) {
-      await httpClient.post(`${BASE}/${encodeURIComponent(sessionId)}/players/kick`, {
-        participantId,
-      });
-    },
-
-    async assignRole(sessionId, playerId, role) {
-      await httpClient.put(
-        `${BASE}/${encodeURIComponent(sessionId)}/players/${encodeURIComponent(playerId)}/role`,
-        { role }
-      );
-    },
-
     // ========== Scores ==========
 
     async updateScore(sessionId, request) {
@@ -341,13 +278,6 @@ export function createSessionTrackingClient({
         request
       );
       return ScoreEntryDtoSchema.parse(response);
-    },
-
-    async updatePlayerScore(sessionId, playerId, score) {
-      await httpClient.put(
-        `${BASE}/${encodeURIComponent(sessionId)}/players/${encodeURIComponent(playerId)}/score`,
-        { score }
-      );
     },
 
     async getScoreboard(sessionId) {
@@ -363,14 +293,6 @@ export function createSessionTrackingClient({
     async rollDice(sessionId, request) {
       const response = await httpClient.post<DiceRollResultDto>(
         `${BASE}/${encodeURIComponent(sessionId)}/dice`,
-        request
-      );
-      return DiceRollResultDtoSchema.parse(response);
-    },
-
-    async rollDiceForPlayer(sessionId, playerId, request) {
-      const response = await httpClient.post<DiceRollResultDto>(
-        `${BASE}/${encodeURIComponent(sessionId)}/players/${encodeURIComponent(playerId)}/dice`,
         request
       );
       return DiceRollResultDtoSchema.parse(response);
@@ -414,13 +336,6 @@ export function createSessionTrackingClient({
       return DrawnCardsDtoSchema.parse(response);
     },
 
-    async getHand(sessionId, deckId) {
-      const response = await httpClient.get<CardDto[]>(
-        `${BASE}/${encodeURIComponent(sessionId)}/decks/${encodeURIComponent(deckId)}/hand`
-      );
-      return z.array(CardDtoSchema).parse(response ?? []);
-    },
-
     async getDiscardPile(sessionId, deckId) {
       const response = await httpClient.get<CardDto[]>(
         `${BASE}/${encodeURIComponent(sessionId)}/decks/${encodeURIComponent(deckId)}/discard`
@@ -437,41 +352,12 @@ export function createSessionTrackingClient({
 
     // ========== Notes ==========
 
-    async getNotes(sessionId) {
-      const response = await httpClient.get<PlayerNoteDto[]>(
-        `${BASE}/${encodeURIComponent(sessionId)}/notes`
-      );
-      return z.array(PlayerNoteDtoSchema).parse(response ?? []);
-    },
-
-    async getNote(sessionId, noteId) {
-      const response = await httpClient.get<PlayerNoteDto>(
-        `${BASE}/${encodeURIComponent(sessionId)}/notes/${encodeURIComponent(noteId)}`
-      );
-      if (!response) throw new Error('Note not found');
-      return PlayerNoteDtoSchema.parse(response);
-    },
-
     async saveNote(sessionId, request) {
       const response = await httpClient.post<PlayerNoteDto>(
         `${BASE}/${encodeURIComponent(sessionId)}/private-notes`,
         request
       );
       return PlayerNoteDtoSchema.parse(response);
-    },
-
-    async revealNote(sessionId, noteId) {
-      await httpClient.put(
-        `${BASE}/${encodeURIComponent(sessionId)}/private-notes/${encodeURIComponent(noteId)}/reveal`,
-        {}
-      );
-    },
-
-    async hideNote(sessionId, noteId) {
-      await httpClient.put(
-        `${BASE}/${encodeURIComponent(sessionId)}/private-notes/${encodeURIComponent(noteId)}/hide`,
-        {}
-      );
     },
 
     async deleteNote(sessionId, noteId) {
@@ -497,34 +383,10 @@ export function createSessionTrackingClient({
       return GameSessionChatMessageDtoSchema.parse(response);
     },
 
-    async askAgent(sessionId, request) {
-      const response = await httpClient.post<GameSessionChatMessageDto>(
-        `${BASE}/${encodeURIComponent(sessionId)}/chat/agent`,
-        request
-      );
-      return GameSessionChatMessageDtoSchema.parse(response);
-    },
-
     async deleteMessage(sessionId, messageId) {
       await httpClient.delete(
         `${BASE}/${encodeURIComponent(sessionId)}/chat/${encodeURIComponent(messageId)}`
       );
-    },
-
-    // ========== Random Tools ==========
-
-    async flipCoin(sessionId) {
-      const response = await httpClient.post<CoinFlipResultDto>(
-        `${BASE}/${encodeURIComponent(sessionId)}/random/flip-coin`
-      );
-      return CoinFlipResultDtoSchema.parse(response);
-    },
-
-    async spinWheel(sessionId) {
-      const response = await httpClient.post<WheelSpinResultDto>(
-        `${BASE}/${encodeURIComponent(sessionId)}/random/spin-wheel`
-      );
-      return WheelSpinResultDtoSchema.parse(response);
     },
 
     // ========== Timer ==========

@@ -10,10 +10,8 @@
 import {
   BggSearchResponseSchema,
   BggGameDetailsSchema,
-  BatchThumbnailsResponseSchema,
   type BggSearchResponse,
   type BggGameDetails,
-  type BatchThumbnailsResponse,
 } from '../schemas';
 
 import type { HttpClient } from '../core/httpClient';
@@ -24,7 +22,6 @@ const BGG_TIMEOUT_MS = 30000;
 export const BGG_ROUTES = {
   search: '/api/v1/bgg/search',
   gameDetails: (bggId: number) => `/api/v1/bgg/games/${bggId}` as const,
-  thumbnails: '/api/v1/bgg/thumbnails',
 } as const;
 
 export interface CreateBggClientParams {
@@ -119,33 +116,9 @@ export function createBggClient({ httpClient }: CreateBggClientParams) {
       }
     },
 
-    // ========== BGG Batch Thumbnails ==========
-
-    /**
-     * Load thumbnails for multiple games in batch
-     * @param bggIds Array of BoardGameGeek game IDs (max 20)
-     */
-    async batchThumbnails(bggIds: number[]): Promise<BatchThumbnailsResponse> {
-      if (bggIds.length === 0) {
-        return {};
-      }
-
-      if (bggIds.length > 20) {
-        throw new Error('Maximum 20 IDs per batch request');
-      }
-
-      const response = await httpClient.post(
-        `/api/v1/bgg/thumbnails`,
-        bggIds,
-        BatchThumbnailsResponseSchema
-      );
-
-      if (!response) {
-        throw new Error('Failed to load thumbnails');
-      }
-
-      return response;
-    },
+    // #3954: no `batchThumbnails` (`POST /bgg/thumbnails`). The backend has no such route, and it
+    // would hand the browser geekdo-images URLs, which the BGG asset ban (#2123, ADR-059 §5)
+    // forbids.
   };
 }
 

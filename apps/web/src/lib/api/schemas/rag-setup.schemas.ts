@@ -49,19 +49,6 @@ export const GameRagReadinessSchema = z.object({
 
 export type GameRagReadiness = z.infer<typeof GameRagReadinessSchema>;
 
-// ========== Agent Cost Estimate ==========
-
-export const AgentCostEstimateSchema = z.object({
-  totalChunks: z.number(),
-  estimatedEmbeddingTokens: z.number(),
-  estimatedCostPerQuery: z.number(),
-  currency: z.string(),
-  model: z.string(),
-  note: z.string(),
-});
-
-export type AgentCostEstimate = z.infer<typeof AgentCostEstimateSchema>;
-
 // ========== Overall Readiness States ==========
 
 export const READINESS_STATES = {

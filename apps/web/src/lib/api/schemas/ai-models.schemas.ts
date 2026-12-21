@@ -111,16 +111,6 @@ export const PagedAiModelsSchema = z.object({
 export type PagedAiModels = z.infer<typeof PagedAiModelsSchema>;
 
 /**
- * Configure Model Request
- */
-export const ConfigureModelRequestSchema = z.object({
-  temperature: z.number().min(0).max(2).optional(),
-  maxTokens: z.number().int().min(512).max(8192).optional(),
-});
-
-export type ConfigureModelRequest = z.infer<typeof ConfigureModelRequestSchema>;
-
-/**
  * Set Primary Model Request
  */
 export const SetPrimaryModelRequestSchema = z.object({
@@ -161,29 +151,6 @@ export const CostTrackingDtoSchema = z.object({
 export type CostTrackingDto = z.infer<typeof CostTrackingDtoSchema>;
 
 /**
- * Test Model Request
- */
-export const TestModelRequestSchema = z.object({
-  modelId: z.string().uuid(),
-  testPrompt: z.string().min(1).max(500).default('Explain quantum computing in one sentence.'),
-});
-
-export type TestModelRequest = z.infer<typeof TestModelRequestSchema>;
-
-/**
- * Test Model Response
- */
-export const TestModelResponseSchema = z.object({
-  response: z.string(),
-  responseTimeMs: z.number().int().min(0),
-  inputTokens: z.number().int().min(0),
-  outputTokens: z.number().int().min(0),
-  estimatedCost: z.number().min(0),
-});
-
-export type TestModelResponse = z.infer<typeof TestModelResponseSchema>;
-
-/**
  * Usage Report Export Params
  */
 export interface ExportUsageReportParams {
@@ -200,12 +167,4 @@ export const BUDGET_ALERT_THRESHOLDS = {
   warning: 80,
   critical: 95,
   exceeded: 100,
-} as const;
-
-/**
- * Default Model Configuration
- */
-export const DEFAULT_MODEL_CONFIG = {
-  temperature: 0.7,
-  maxTokens: 4096,
 } as const;

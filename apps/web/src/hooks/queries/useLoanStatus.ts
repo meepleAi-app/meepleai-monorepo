@@ -3,10 +3,11 @@
  *
  * Library Improvements: Loan flow UI
  *
- * Provides hooks for querying loan status and mutating game loan state.
+ * Provides hooks that mutate a game's loan state. The read of the loan status went in #3954:
+ * the backend has no `loan-status` route, and nothing showed it.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 
@@ -17,21 +18,6 @@ export const loanStatusKeys = {
   all: ['library', 'loan-status'] as const,
   byGame: (gameId: string) => [...loanStatusKeys.all, gameId] as const,
 };
-
-/**
- * Hook to fetch the current loan status for a game
- *
- * @param gameId - Game UUID
- * @returns UseQueryResult with loan status or null
- */
-export function useLoanStatus(gameId: string) {
-  return useQuery({
-    queryKey: loanStatusKeys.byGame(gameId),
-    queryFn: () => api.library.getLoanStatus(gameId),
-    staleTime: 30_000,
-    enabled: !!gameId,
-  });
-}
 
 /**
  * Hook to mark a game as on loan (state → InPrestito)

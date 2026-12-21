@@ -60,16 +60,6 @@ export interface AdminReferenceQuestionsParams {
 
 import type { HttpClient } from '../core/httpClient';
 
-// ── Quick Links (S4) ────────────────────────────────────────────────────────
-
-export const QuickLinkSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  snippet: z.string(),
-});
-export const QuickLinksSchema = z.array(QuickLinkSchema);
-export type QuickLink = z.infer<typeof QuickLinkSchema>;
-
 export interface CreateKnowledgeBaseClientParams {
   httpClient: HttpClient;
 }
@@ -240,19 +230,8 @@ export function createKnowledgeBaseClient({ httpClient }: CreateKnowledgeBaseCli
       return result ?? [];
     },
 
-    /**
-     * S4: Get RAG quick links for a game (max 4 from the game's KB)
-     * @param gameId Game ID (GUID format)
-     * @returns Array of quick link items (id, title, snippet)
-     */
-    async getQuickLinks(gameId: string): Promise<QuickLink[]> {
-      // Route: GET /api/v1/knowledge-base/{gameId}/quick-links (path param, consistent with other KB endpoints)
-      const result = await httpClient.get(
-        `/api/v1/knowledge-base/${encodeURIComponent(gameId)}/quick-links`,
-        QuickLinksSchema
-      );
-      return result ?? [];
-    },
+    // #3954: no `getQuickLinks` (`/knowledge-base/{gameId}/quick-links`): the backend has no such
+    // route, and nothing called it.
 
     /**
      * KB Hub (#1481): Trigger full KB re-index for a game

@@ -193,25 +193,6 @@ describe('AdminClient - Issue #2340', () => {
     });
   });
 
-  describe('updatePrompt', () => {
-    it('should update existing prompt template', async () => {
-      const mockTemplate = { id: 'prompt_123', name: 'Updated Game Rules' };
-      vi.mocked(mockHttpClient.put).mockResolvedValue({ template: mockTemplate });
-
-      const client = createAdminClient({ httpClient: mockHttpClient });
-      const result = await client.updatePrompt('prompt_123', {
-        name: 'Updated Game Rules',
-      });
-
-      expect(result.name).toBe('Updated Game Rules');
-      expect(mockHttpClient.put).toHaveBeenCalledWith(
-        '/api/v1/admin/prompts/prompt_123',
-        expect.objectContaining({ name: 'Updated Game Rules' }),
-        expect.any(Object)
-      );
-    });
-  });
-
   describe('activatePromptVersion', () => {
     it('should activate specific prompt version', async () => {
       const mockResult = {
@@ -493,58 +474,6 @@ describe('AdminClient - Issue #2340', () => {
     });
   });
 
-  // ========== API Key Management Tests ==========
-
-  describe('getApiKeysWithStats', () => {
-    it('should fetch API keys with usage statistics', async () => {
-      const mockResult = {
-        keys: [{ id: 'key_1', name: 'Dev Key', requestCount: 150 }],
-        totalCount: 1,
-      };
-      vi.mocked(mockHttpClient.get).mockResolvedValue(mockResult);
-
-      const client = createAdminClient({ httpClient: mockHttpClient });
-      const result = await client.getApiKeysWithStats();
-
-      expect(result.keys).toHaveLength(1);
-      expect(mockHttpClient.get).toHaveBeenCalledWith(
-        expect.stringContaining('/api/v1/admin/api-keys/stats'),
-        expect.any(Object)
-      );
-    });
-
-    it('should throw error when API keys fetch fails', async () => {
-      vi.mocked(mockHttpClient.get).mockResolvedValue(null);
-
-      const client = createAdminClient({ httpClient: mockHttpClient });
-
-      await expect(client.getApiKeysWithStats()).rejects.toThrow('Failed to fetch API keys');
-    });
-  });
-
-  describe('deleteApiKey', () => {
-    it('should delete API key', async () => {
-      vi.mocked(mockHttpClient.delete).mockResolvedValue(undefined);
-
-      const client = createAdminClient({ httpClient: mockHttpClient });
-      await client.deleteApiKey('key_123');
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith('/api/v1/admin/api-keys/key_123');
-    });
-  });
-
-  describe('importApiKeysFromCSV', () => {
-    it('should import API keys from CSV', async () => {
-      const mockResult = { successCount: 3, failureCount: 1, errors: [] };
-      vi.mocked(mockHttpClient.post).mockResolvedValue(mockResult);
-
-      const client = createAdminClient({ httpClient: mockHttpClient });
-      const result = await client.importApiKeysFromCSV('key,name\nmpl_test,TestKey');
-
-      expect(result.successCount).toBe(3);
-    });
-  });
-
   // ========== Report Generation Tests ==========
 
   describe('scheduleReport', () => {
@@ -572,17 +501,6 @@ describe('AdminClient - Issue #2340', () => {
       const result = await client.getScheduledReports();
 
       expect(result).toHaveLength(1);
-    });
-  });
-
-  describe('deleteScheduledReport', () => {
-    it('should delete scheduled report', async () => {
-      vi.mocked(mockHttpClient.delete).mockResolvedValue(undefined);
-
-      const client = createAdminClient({ httpClient: mockHttpClient });
-      await client.deleteScheduledReport('rpt_123');
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith('/api/v1/admin/reports/rpt_123');
     });
   });
 

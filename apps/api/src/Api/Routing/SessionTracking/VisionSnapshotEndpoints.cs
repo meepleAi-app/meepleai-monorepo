@@ -69,6 +69,7 @@ internal static class VisionSnapshotEndpoints
         Guid sessionId,
         HttpContext context,
         IMediator mediator,
+        CancellationToken ct,
         [FromForm] string? caption = null,
         [FromForm] int turnNumber = 0)
     {
@@ -79,7 +80,7 @@ internal static class VisionSnapshotEndpoints
         }
 
         // Read uploaded files from multipart form
-        var form = await context.Request.ReadFormAsync().ConfigureAwait(false);
+        var form = await context.Request.ReadFormAsync(ct).ConfigureAwait(false);
         var images = new List<VisionSnapshotImageUpload>();
 
         foreach (var file in form.Files)
@@ -87,7 +88,7 @@ internal static class VisionSnapshotEndpoints
             if (file.Length == 0) continue;
 
             using var ms = new MemoryStream();
-            await file.CopyToAsync(ms).ConfigureAwait(false);
+            await file.CopyToAsync(ms, ct).ConfigureAwait(false);
 
             images.Add(new VisionSnapshotImageUpload(
                 ms.ToArray(),
@@ -102,7 +103,7 @@ internal static class VisionSnapshotEndpoints
             caption,
             images);
 
-        var result = await mediator.Send(command).ConfigureAwait(false);
+        var result = await mediator.Send(command, ct).ConfigureAwait(false);
         return Results.Created(
             $"/api/v1/live-sessions/{sessionId}/vision-snapshots",
             result);
@@ -111,7 +112,8 @@ internal static class VisionSnapshotEndpoints
     private static async Task<IResult> HandleGetSnapshots(
         Guid sessionId,
         HttpContext context,
-        IMediator mediator)
+        IMediator mediator,
+        CancellationToken ct)
     {
         var userId = context.User.GetUserId();
         if (userId == Guid.Empty)
@@ -119,14 +121,15 @@ internal static class VisionSnapshotEndpoints
             return Results.Unauthorized();
         }
 
-        var result = await mediator.Send(new GetVisionSnapshotsQuery(sessionId, userId)).ConfigureAwait(false);
+        var result = await mediator.Send(new GetVisionSnapshotsQuery(sessionId, userId), ct).ConfigureAwait(false);
         return Results.Ok(result);
     }
 
     private static async Task<IResult> HandleGetLatestGameState(
         Guid sessionId,
         HttpContext context,
-        IMediator mediator)
+        IMediator mediator,
+        CancellationToken ct)
     {
         var userId = context.User.GetUserId();
         if (userId == Guid.Empty)
@@ -134,7 +137,7 @@ internal static class VisionSnapshotEndpoints
             return Results.Unauthorized();
         }
 
-        var result = await mediator.Send(new GetLatestGameStateQuery(sessionId, userId)).ConfigureAwait(false);
+        var result = await mediator.Send(new GetLatestGameStateQuery(sessionId, userId), ct).ConfigureAwait(false);
         return result is null ? Results.NoContent() : Results.Ok(result);
     }
 }

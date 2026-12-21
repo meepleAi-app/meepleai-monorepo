@@ -86,10 +86,12 @@ public sealed class SessionVisionAndDeckReadAuthzIntegrationTests
         return data;
     }
 
-    [Theory(DisplayName = "An authenticated user who is not at the table gets 403 on every vision and deck route, and nothing is written")]
+    [Theory(DisplayName = "An authenticated user who is not at the table gets 403 on every vision and deck route, and no vision snapshot is saved")]
     [MemberData(nameof(AllRoutes))]
-    public async Task Outsider_Gets403_AndNothingIsWritten(string route)
+    public async Task Outsider_Gets403_AndNoSnapshotIsSaved(string route)
     {
+        // Qui si vede solo la riga: lo storage è un doppio senza stato. Che il rifiuto arrivi anche prima della quota,
+        // dell'elaborazione delle immagini e del blob lo prova VisionAndDeckReadAccessGuardTests.
         var table = await SeedTableAsync();
         var before = await CountSnapshotsAsync(table.SessionId);
 

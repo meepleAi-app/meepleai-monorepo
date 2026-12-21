@@ -20,6 +20,7 @@ internal sealed partial class ChunkTranslationService : IChunkTranslationService
 {
     private readonly ILlmService _llmService;
     private readonly ILogger<ChunkTranslationService> _logger;
+    private readonly bool _enabled;
     private readonly string _model;
     private readonly int _batchSize;
 
@@ -37,12 +38,14 @@ internal sealed partial class ChunkTranslationService : IChunkTranslationService
         _llmService = llmService;
         _logger = logger;
 
+        // #5472 (D5): a missing key keeps the translation on, as it was before the key was read.
+        _enabled = configuration.GetValue<bool?>("RagTranslation:Enabled") ?? true;
         _model = configuration.GetValue<string>("RagTranslation:Model") ?? DefaultModel;
         _batchSize = configuration.GetValue<int?>("RagTranslation:BatchSize") ?? DefaultBatchSize;
 
         _logger.LogInformation(
-            "ChunkTranslationService initialized (model={Model}, batchSize={BatchSize})",
-            _model, _batchSize);
+            "ChunkTranslationService initialized (enabled={Enabled}, model={Model}, batchSize={BatchSize})",
+            _enabled, _model, _batchSize);
     }
 
     public async Task<List<TranslatedChunk>> TranslateChunksAsync(
@@ -53,6 +56,15 @@ internal sealed partial class ChunkTranslationService : IChunkTranslationService
     {
         if (chunks.Count == 0)
         {
+            return [];
+        }
+
+        // #5472: switched off, nothing leaves for the gateway.
+        if (!_enabled)
+        {
+            _logger.LogInformation(
+                "Chunk translation is disabled (RagTranslation:Enabled), {Count} chunks not translated",
+                chunks.Count);
             return [];
         }
 

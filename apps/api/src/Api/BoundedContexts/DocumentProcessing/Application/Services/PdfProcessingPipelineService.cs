@@ -250,7 +250,17 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
             foreach (var chunk in chunks)
                 translatedChunks.Add((chunk, detectedLang, false));
 
-            if (!string.Equals(detectedLang, "en", StringComparison.OrdinalIgnoreCase))
+            // #5472 (ADR-101 §11): the translator is an external provider, so only a public PDF goes to it. A private
+            // PDF keeps its original chunks only. The visibility is the one read with the claim above.
+            var isEnglish = string.Equals(detectedLang, "en", StringComparison.OrdinalIgnoreCase);
+            if (!isEnglish && !pdfDoc.IsPublic)
+            {
+                _logger.LogInformation(
+                    "[PdfPipeline] Not translating PDF {PdfId} ({Lang}): it is not public",
+                    pdfDoc.Id, detectedLang);
+            }
+
+            if (!isEnglish && pdfDoc.IsPublic)
             {
                 _logger.LogInformation(
                     "[PdfPipeline] Translating {ChunkCount} chunks from {Lang} to EN for PDF {PdfId}",

@@ -1,8 +1,8 @@
 # ADR-101 — Un PDF risponde a chi lo può leggere: i pubblici e i propri
 
 **Date**: 2026-12-09
-**Status**: Accepted. Sono le decisioni di #5281, prese il 2026-12-09 dopo un panel di specifica, più le tre dello stesso giorno (chi rende pubblico un PDF, chi guarda nella chat della partita, chi scarica il file).
-**Related**: #5281 · ADR-096 (cancello per gioco: chi può interrogare un gioco) · ADR-059 (postura legale del catalogo) · #5267, #5280 (il criterio «ha una KB») · #5289 (`IsActiveForRag`) · #5290 (PDF «privato» di una voce di libreria)
+**Status**: Accepted. Sono le decisioni di #5281, prese il 2026-12-09 dopo un panel di specifica, più le tre dello stesso giorno (chi rende pubblico un PDF, chi guarda nella chat della partita, chi scarica il file). Il §11 (la traduzione dei chunk) viene da #5472, deciso il 2026-12-21.
+**Related**: #5281 · ADR-096 (cancello per gioco: chi può interrogare un gioco) · ADR-059 (postura legale del catalogo) · #5267, #5280 (il criterio «ha una KB») · #5289 (`IsActiveForRag`) · #5290 (PDF «privato» di una voce di libreria) · #5472 (traduzione dei chunk) · #5476, #5477 (seguiti del §11)
 
 > Numerato fuori fascia: 080–099 è piena.
 
@@ -18,6 +18,7 @@
 8. **La deroga per l'admin vale solo nelle viste della KB** (moderazione), non nelle risposte: un admin che chiede riceve ciò che riceve un utente, più i suoi PDF.
 9. **Nella chat della partita**, dove la risposta va a tutto il tavolo, chi guarda è l'**host**: i PDF pubblici più quelli dell'host, chiunque chieda. È coerente con l'assistente in partita, dove parla solo l'host. Host qui vuol dire chi ha creato la sessione (`Session.UserId`): un'altra persona promossa al ruolo di host non cambia i PDF che il tavolo legge.
 10. **Scaricare il file.** Scaricare un PDF o leggerne il contenuto (il testo intero, quello di una pagina, le regioni delle immagini, l'immagine di una pagina) è un permesso a sé, più largo delle risposte. Un PDF pubblico lo scarica ogni utente, di qualunque gioco: le viste della KB ne mostrano già i chunk a tutti. Uno non pubblico lo scaricano chi l'ha caricato, un admin e, su un gioco del catalogo, chi ha dichiarato di possedere quel gioco (`OwnershipDeclaredAt`, ADR-096). Il PDF non pubblico di un gioco privato resta di chi l'ha caricato e degli admin. La regola è `PdfVisibility.MayReadTheFile`; la usano gli endpoint del file, del testo e delle immagini, la proposta di una copertina da una pagina (`/games/{id}/cover/propose-from-pdf`, che disegna la pagina e la mostra a chi propone) e gli elenchi da cui si apre o si scarica un PDF (`/games/{id}/pdfs`, `/library/games/{id}/pdfs`), che mostrano esattamente ciò che chi chiede può scaricare. Le risposte e le viste della KB non cambiano: dichiarare di possedere un gioco non porta il PDF privato di un altro nelle risposte né nelle viste della KB, e gli elenchi che alimentano la chat (i giochi con una KB, i conteggi dei gamebook) seguono la regola delle risposte.
+11. **Al traduttore dei chunk va solo un PDF pubblico.** La pipeline dei PDF traduce in inglese i chunk di un documento non inglese e indicizza le copie accanto agli originali; il traduttore è un provider esterno (OpenRouter, il modello di `RagTranslation:Model`). Dal 2026-12-21 `PdfProcessingPipelineService` traduce solo se il PDF è pubblico (`IsPublic`, letto quando la pipeline prende in carico il documento). Un PDF non pubblico tiene i soli chunk originali, chiunque l'abbia caricato e su qualunque gioco. `RagTranslation:Enabled` a `false` spegne la traduzione per tutti; se la chiave manca, la traduzione resta accesa.
 
 ## Contesto
 
@@ -51,4 +52,11 @@ Nello stesso tempo tutti gli upload nascevano privati, anche quelli degli admin 
   - le relazioni del grafo (`game_entity_relations`) sono per gioco, senza il PDF da cui vengono, quindi non si possono filtrare: le leggono solo il debug dello streaming e le valutazioni;
   - una risposta già in corso quando un PDF cambia visibilità può riscrivere la cache appena svuotata: la finestra è una chiamata al modello;
   - l'indice dei gamebook di un utente sta in cache per utente cinque minuti: dopo un cambio di visibilità i suoi conteggi possono restare vecchi per quel tempo.
+- Limiti noti del §11, la traduzione dei chunk:
+  - un PDF reso pubblico dopo l'elaborazione resta senza copie inglesi finché non lo si reindicizza; uno reso privato tiene quelle che ha;
+  - la visibilità si legge quando la pipeline prende in carico il documento, e la traduzione parte dopo l'estrazione e la divisione in chunk: un PDF reso privato in quella finestra è tradotto lo stesso;
+  - le traduzioni dei PDF privati salvate prima del 2026-12-21 restano, perché cancellarle non annulla l'uscita già avvenuta; se informare qualcuno si decide in #5476;
+  - RAPTOR, Graph RAG e il classificatore dei ruoli mandano ancora a un provider esterno testo dei PDF privati: #5477;
+  - un PDF privato non inglese non ha più le copie inglesi, e l'effetto sulle domande in un'altra lingua non è misurato;
+  - `Enabled` si legge quando il servizio nasce, a ogni scope: un `appsettings.json` ricaricato vale senza riavvio, una variabile d'ambiente chiede il riavvio.
 - Restano fuori, tracciati a parte: `IsActiveForRag` mai letto dalla ricerca (#5289), il PDF «privato» di una voce di libreria che sta sul gioco del catalogo (#5290).

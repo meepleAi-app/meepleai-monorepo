@@ -291,10 +291,13 @@ public sealed class PdfProcessingPipelineHeadingAwareTests : IDisposable
     {
         // Use PrivateGameId so PdfGameIdResolver returns _gameId directly without a
         // games-table lookup (mirrors RaptorPipelineIntegrationTests.SeedPdfDocument).
+        // Public (#5472): only a public PDF goes to the translator, and the non-English test here is about the fresh
+        // ids of the translated chunks, so its document must reach that branch.
         var pdfDoc = new PdfDocumentEntity
         {
             Id = _pdfDocumentId,
             PrivateGameId = _gameId,
+            IsPublic = true,
             FileName = "test.pdf",
             FilePath = "/fake/path/test.pdf",
             ContentType = "application/pdf",

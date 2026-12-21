@@ -1,6 +1,6 @@
 {
   "description": "Gate #4127 — test E2E le cui UNICHE asserzioni stanno dentro un blocco condizionato sulla presenza di un elemento, per file. Un file nuovo deve essere assente da questa mappa; uno presente non deve crescere. Rigenera con `pnpm lint:blind-tests --update` SOLO per registrare un miglioramento.",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "files": {
     "e2e/admin-analytics-quality.spec.ts": 1,
     "e2e/admin-configuration.spec.ts": 2,
@@ -36,7 +36,7 @@
     "e2e/auth/remember-me.spec.ts": 2,
     "e2e/config-import-export.spec.ts": 5,
     "e2e/error-handling.spec.ts": 9,
-    "e2e/errors/quota-exceeded.spec.ts": 6,
+    "e2e/errors/quota-exceeded.spec.ts": 2,
     "e2e/games/difficulty-rating.spec.ts": 7,
     "e2e/games/game-variants.spec.ts": 1,
     "e2e/games/player-count-filter.spec.ts": 1,
@@ -46,8 +46,6 @@
     "e2e/journeys/performance-budgets.spec.ts": 3,
     "e2e/library/collection-filters.spec.ts": 9,
     "e2e/library/play-history.spec.ts": 1,
-    "e2e/library/quick-add.spec.ts": 9,
-    "e2e/library/session-quota.spec.ts": 1,
     "e2e/library/wishlist.spec.ts": 2,
     "e2e/meeple-card-features.spec.ts": 7,
     "e2e/notifications/email-notifications.spec.ts": 1,

@@ -11,7 +11,10 @@
  * #5464: the two tests that asserted the collection combobox and the play-status filter on `/library` are gone.
  * The home «I miei giochi» has three filters (Tutti, Regole pronte, Giocati di recente) and a search box, no
  * collections and no play-status select. The tests that remain open `/library` and act only `if` that control
- * is visible, so they pass without exercising anything: kept as they were, not counted as coverage.
+ * is visible, so they pass without exercising anything: kept as they were, not counted as coverage. They are not
+ * this stage's: the controls they look for were not in `apps/web/src` at the merge-base (`ab79487535`) either —
+ * no `collection-filter` / `status-filter` testid, no combobox named «collection» or «status» (the status filter
+ * was a tablist, the sort a native select) — so they passed without exercising anything there too.
  */
 
 import { test, expect } from '../fixtures';

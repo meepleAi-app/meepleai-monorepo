@@ -67,14 +67,14 @@ public sealed class GetKbDocumentByIdHandlerTests
             IndexedAt = DateTime.UtcNow,
             IndexingStatus = "Completed"
         });
-        SeedUploader(pdf.UploadedByUserId, "Marco");
+        SeedUploader(pdf.UploadedByUserId!.Value, "Marco");
         await _dbContext.SaveChangesAsync();
 
         _sharedGameRepository
             .GetNamesByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(_ => new Dictionary<Guid, string> { [sharedGameId] = "Catan" });
 
-        var query = new GetKbDocumentByIdQuery(docId, RequestingUserId: pdf.UploadedByUserId, UserIsAdmin: false);
+        var query = new GetKbDocumentByIdQuery(docId, RequestingUserId: pdf.UploadedByUserId!.Value, UserIsAdmin: false);
 
         var dto = await _handler.Handle(query, CancellationToken.None);
 
@@ -103,10 +103,10 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: state);
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
-        var query = new GetKbDocumentByIdQuery(docId, RequestingUserId: pdf.UploadedByUserId, UserIsAdmin: false);
+        var query = new GetKbDocumentByIdQuery(docId, RequestingUserId: pdf.UploadedByUserId!.Value, UserIsAdmin: false);
 
         var act = () => _handler.Handle(query, CancellationToken.None);
 
@@ -120,10 +120,10 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: "Failed");
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
-        var query = new GetKbDocumentByIdQuery(docId, RequestingUserId: pdf.UploadedByUserId, UserIsAdmin: false);
+        var query = new GetKbDocumentByIdQuery(docId, RequestingUserId: pdf.UploadedByUserId!.Value, UserIsAdmin: false);
 
         var act = () => _handler.Handle(query, CancellationToken.None);
 
@@ -144,11 +144,11 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: "Ready", documentCategory: raw);
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false),
             CancellationToken.None);
 
         dto.DocType.Should().Be(expected);
@@ -160,11 +160,11 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: "Ready", sharedGameId: null);
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false),
             CancellationToken.None);
 
         dto.GameId.Should().BeNull();
@@ -237,12 +237,12 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: "Ready");
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
         var cache = new KeyRecordingHybridCache();
         var handler = new GetKbDocumentByIdHandler(_dbContext, _sharedGameRepository, cache, _logger);
 
-        await handler.Handle(new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false), CancellationToken.None);
+        await handler.Handle(new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false), CancellationToken.None);
 
         cache.Keys.Should().ContainSingle().Which.Should().NotBe($"kb:doc:{docId:N}:{pdf.UploadedByUserId:N}:u");
     }
@@ -280,11 +280,11 @@ public sealed class GetKbDocumentByIdHandlerTests
         const long expectedSize = 8_808_038L; // 8.4 MB — mockup sp5-admin-kb.html L147
         var pdf = SeedPdf(id: docId, processingState: "Ready", fileSizeBytes: expectedSize);
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false),
             CancellationToken.None);
 
         dto.FileSize.Should().Be(expectedSize);
@@ -297,11 +297,11 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: "Ready"); // fileSizeBytes defaults to 0
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false),
             CancellationToken.None);
 
         dto.FileSize.Should().Be(0L);
@@ -342,11 +342,11 @@ public sealed class GetKbDocumentByIdHandlerTests
         pdf.UploadedAt = uploadedAt;
         pdf.ProcessedAt = null;
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false),
             CancellationToken.None);
 
         dto.LastIngestedAt.Should().BeCloseTo(uploadedAt, TimeSpan.FromSeconds(1));
@@ -358,11 +358,11 @@ public sealed class GetKbDocumentByIdHandlerTests
         var docId = Guid.NewGuid();
         var pdf = SeedPdf(id: docId, processingState: "Ready", language: string.Empty);
         _dbContext.PdfDocuments.Add(pdf);
-        SeedUploader(pdf.UploadedByUserId);
+        SeedUploader(pdf.UploadedByUserId!.Value);
         await _dbContext.SaveChangesAsync();
 
         var dto = await _handler.Handle(
-            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId, UserIsAdmin: false),
+            new GetKbDocumentByIdQuery(docId, pdf.UploadedByUserId!.Value, UserIsAdmin: false),
             CancellationToken.None);
 
         dto.Language.Should().Be("it");

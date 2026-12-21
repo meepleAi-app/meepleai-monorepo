@@ -448,6 +448,26 @@ describe('CommentItem', () => {
       // Admin can delete but not edit other users' comments based on canEdit logic
       expect(screen.queryByRole('button', { name: 'Edit comment' })).not.toBeInTheDocument();
     });
+
+    // #5369: the author deleted the account, so the comment has no author left to match.
+    it('does not show edit or delete to a regular user on a comment whose author deleted the account', () => {
+      render(
+        <CommentItem
+          comment={{ ...mockComment, userId: null, userDisplayName: 'Unknown' }}
+          currentUserId="user-2"
+          currentUserRole="User"
+          onEdit={mockOnEdit}
+          onDelete={mockOnDelete}
+          onReply={mockOnReply}
+          onResolve={mockOnResolve}
+          onUnresolve={mockOnUnresolve}
+        />
+      );
+
+      expect(screen.getByText('Unknown')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Edit comment' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Delete comment' })).not.toBeInTheDocument();
+    });
   });
 
   describe('Permissions - Delete Button', () => {

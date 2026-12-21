@@ -71,6 +71,12 @@ internal sealed class ReindexDocumentCommandHandler : ICommandHandler<ReindexDoc
                 $"Document {command.PdfId} is currently being processed (state={pdf.ProcessingState}); cannot reindex until it reaches Ready or Failed.");
         }
 
+        // #5369: il job è di chi ha caricato il PDF. Se il suo account è stato cancellato e il PDF è rimasto agli altri,
+        // è di chi chiede il reindex; senza nessuno dei due non c'è a chi intestarlo, e il reindex non parte.
+        var jobOwner = pdf.UploadedByUserId ?? command.RequestedByUserId
+            ?? throw new ConflictException(
+                $"Document {command.PdfId} has no uploader any more; the reindex must be requested by a user.");
+
         // Risoluzione versione: explicit → stored → current.
         var resolvedVersion = command.IndexerVersion
             ?? pdf.IndexerVersion
@@ -117,7 +123,7 @@ internal sealed class ReindexDocumentCommandHandler : ICommandHandler<ReindexDoc
                 // on the shared DbContext under this ambient transaction, so the job is staged
                 // alongside the reset and both commit together below.
                 await _mediator.Send(
-                    new EnqueuePdfCommand(command.PdfId, pdf.UploadedByUserId, Priority: 0),
+                    new EnqueuePdfCommand(command.PdfId, jobOwner, Priority: 0),
                     cancellationToken).ConfigureAwait(false);
 
                 await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

@@ -31,10 +31,11 @@ internal class DocumentCollectionEntityConfiguration : IEntityTypeConfiguration<
             .HasForeignKey(e => e.SharedGameId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // #5369: CASCADE — la raccolta è dell'utente: se ne va con l'account.
         builder.HasOne(e => e.CreatedBy)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Indexes
         builder.HasIndex(e => e.SharedGameId);

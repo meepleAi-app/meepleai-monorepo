@@ -53,8 +53,8 @@ internal class GetPromptAuditLogQueryHandler : IQueryHandler<GetPromptAuditLogQu
                 VersionId = a.VersionId.HasValue ? a.VersionId.Value.ToString() : null,
                 VersionNumber = null, // Not available in this query
                 Action = a.Action,
-                ChangedByUserId = a.ChangedByUserId.ToString(),
-                ChangedByEmail = a.ChangedBy.Email,
+                ChangedByUserId = a.ChangedByUserId.HasValue ? a.ChangedByUserId.Value.ToString() : null,
+                ChangedByEmail = a.ChangedBy != null ? a.ChangedBy.Email : null,
                 ChangedAt = a.ChangedAt,
                 Details = a.Details
             })
@@ -68,8 +68,8 @@ internal class GetPromptAuditLogQueryHandler : IQueryHandler<GetPromptAuditLogQu
                 Name = template.Name,
                 Description = template.Description,
                 Category = template.Category,
-                CreatedByUserId = template.CreatedByUserId.ToString(),
-                CreatedByEmail = template.CreatedBy.Email,
+                CreatedByUserId = template.CreatedByUserId.HasValue ? template.CreatedByUserId.Value.ToString() : null,
+                CreatedByEmail = template.CreatedBy != null ? template.CreatedBy.Email : null,
                 CreatedAt = template.CreatedAt,
                 VersionCount = 0, // Not calculated in this query
                 ActiveVersionNumber = null

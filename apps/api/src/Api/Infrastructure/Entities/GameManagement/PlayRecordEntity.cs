@@ -17,7 +17,7 @@ public class PlayRecordEntity
     public SharedGameEntity? Game { get; set; }
 
     // Ownership & Permissions
-    public Guid CreatedByUserId { get; set; }
+    public Guid? CreatedByUserId { get; set; } // #5369: NULL quando l'account di chi l'ha creata è stato cancellato
     public UserEntity? CreatedByUser { get; set; }
     public int Visibility { get; set; }  // 0=Private, 1=Group
     public Guid? GroupId { get; set; }

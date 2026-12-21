@@ -11,7 +11,7 @@ namespace Api.Infrastructure.Configurations.SharedGameCatalog;
 /// </summary>
 /// <remarks>
 /// Column names mirror the SQL DDL from migration <c>M2_1_MechanicRecalcJobs</c>. The
-/// <c>triggered_by_user_id</c> FK references <c>users("Id")</c> ON DELETE RESTRICT. A partial
+/// <c>triggered_by_user_id</c> FK references <c>users("Id")</c> ON DELETE SET NULL (#5369). A partial
 /// index on <c>(status, created_at) WHERE status IN (0,1)</c> was created by the migration and is
 /// declared here so EF does not emit a phantom migration on <c>dotnet ef migrations add</c>.
 ///
@@ -41,9 +41,10 @@ internal sealed class MechanicRecalcJobEntityConfiguration : IEntityTypeConfigur
             .HasDefaultValue(RecalcJobStatus.Pending)
             .IsRequired();
 
+        // #5369: nullable — l'account dell'admin si può cancellare, e il job resta come traccia.
         builder.Property(j => j.TriggeredByUserId)
             .HasColumnName("triggered_by_user_id")
-            .IsRequired();
+            .IsRequired(false);
 
         builder.Property(j => j.Total)
             .HasColumnName("total")
@@ -99,14 +100,14 @@ internal sealed class MechanicRecalcJobEntityConfiguration : IEntityTypeConfigur
             .HasDatabaseName("ix_mechanic_recalc_jobs_status_created")
             .HasFilter("status IN (0, 1)");
 
-        // === FK to users (ON DELETE RESTRICT — job row is an audit record) ===
+        // === FK to users (ON DELETE SET NULL, #5369 — la riga del job è una traccia: resta, senza l'admin) ===
         // EF auto-generates IX_mechanic_recalc_jobs_triggered_by_user_id in the model snapshot.
         // The matching CREATE INDEX DDL is present in M2_1_MechanicRecalcJobs so the snapshot
         // accurately reflects the actual DB schema. No explicit HasIndex call needed here.
         builder.HasOne(j => j.TriggeredByUser)
             .WithMany()
             .HasForeignKey(j => j.TriggeredByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
     }
 }

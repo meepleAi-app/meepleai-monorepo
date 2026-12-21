@@ -564,7 +564,7 @@ internal static class PdfRetrievalEndpoints
         return isAdmin || isOwner;
     }
 
-    private static Task LogPdfAccessDeniedAsync(AuditService auditService, string userId, string action, string pdfId, string role, Guid ownerId, CancellationToken ct)
+    private static Task LogPdfAccessDeniedAsync(AuditService auditService, string userId, string action, string pdfId, string role, Guid? ownerId, CancellationToken ct)
     {
         return auditService.LogAsync(
                 userId,
@@ -572,7 +572,7 @@ internal static class PdfRetrievalEndpoints
                 "PdfDocument",
                 pdfId,
                 "Denied",
-                $"User attempted to {action} PDF owned by another user. User role: {role}, Owner: {ownerId}. RLS scope: own resources only.",
+                $"User attempted to {action} PDF owned by another user. User role: {role}, Owner: {(ownerId is { } owner ? owner.ToString() : "none")}. RLS scope: own resources only.",
                 null,
                 null,
                 ct);

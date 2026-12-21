@@ -70,7 +70,7 @@ public sealed class DeleteSessionAttachmentCommandHandlerTests
         SetupMocks(sessionId, session, attachment);
 
         await _sut.Handle(
-            new DeleteSessionAttachmentCommand(sessionId, attachment.Id, session.CreatedByUserId), CancellationToken.None);
+            new DeleteSessionAttachmentCommand(sessionId, attachment.Id, session.CreatedByUserId!.Value), CancellationToken.None);
 
         _attachmentRepoMock.Verify(
             x => x.SoftDeleteAsync(attachment.Id, It.IsAny<CancellationToken>()), Times.Once);
@@ -86,7 +86,7 @@ public sealed class DeleteSessionAttachmentCommandHandlerTests
         SetupMocks(sessionId, session, attachment);
 
         await _sut.Handle(
-            new DeleteSessionAttachmentCommand(sessionId, attachment.Id, session.CreatedByUserId), CancellationToken.None);
+            new DeleteSessionAttachmentCommand(sessionId, attachment.Id, session.CreatedByUserId!.Value), CancellationToken.None);
 
         _attachmentRepoMock.Verify(
             x => x.SoftDeleteAsync(attachment.Id, It.IsAny<CancellationToken>()), Times.Once);

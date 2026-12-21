@@ -71,7 +71,7 @@ export const ConfigurationHistoryDtoSchema = z.object({
   newValue: z.string(),
   version: z.number().int().positive(),
   changedAt: z.string().datetime({ offset: true }),
-  changedByUserId: z.string().uuid(),
+  changedByUserId: z.string().uuid().nullable(), // #5369: null when the author's account was deleted
   changeReason: z.string().min(1),
 });
 

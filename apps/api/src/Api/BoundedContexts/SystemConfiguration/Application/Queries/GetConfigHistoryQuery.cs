@@ -22,6 +22,6 @@ internal record ConfigurationHistoryDto(
     string NewValue,
     int Version,
     DateTime ChangedAt,
-    string ChangedByUserId,
+    string? ChangedByUserId, // #5369: null quando l'account dell'autore è stato cancellato
     string ChangeReason
 );

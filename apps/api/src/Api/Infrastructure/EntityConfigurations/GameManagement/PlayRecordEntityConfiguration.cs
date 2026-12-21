@@ -24,11 +24,12 @@ internal class PlayRecordEntityConfiguration : IEntityTypeConfiguration<PlayReco
             .OnDelete(DeleteBehavior.SetNull);
 
         // Ownership
-        builder.Property(e => e.CreatedByUserId).IsRequired();
+        // #5369: nullable e SET NULL — la partita registrata resta ai giocatori quando si cancella l'account di chi l'ha creata.
+        builder.Property(e => e.CreatedByUserId).IsRequired(false);
         builder.HasOne(e => e.CreatedByUser)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);  // Prevent user deletion with play history
+            .OnDelete(DeleteBehavior.SetNull);
         builder.Property(e => e.Visibility).IsRequired();
         builder.Property(e => e.GroupId).IsRequired(false);
 

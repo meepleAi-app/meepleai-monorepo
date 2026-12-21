@@ -143,7 +143,7 @@ internal sealed class PdfProcessingPipelineService : IPdfProcessingPipelineServi
     public async Task<PdfPipelineOutcome> ProcessAsync(
         Guid pdfDocumentId,
         string filePath,
-        Guid uploadedByUserId,
+        Guid? uploadedByUserId,
         CancellationToken cancellationToken)
     {
         var pdfId = pdfDocumentId.ToString();

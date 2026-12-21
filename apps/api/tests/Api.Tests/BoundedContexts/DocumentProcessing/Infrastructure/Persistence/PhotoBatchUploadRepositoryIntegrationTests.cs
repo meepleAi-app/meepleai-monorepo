@@ -53,7 +53,7 @@ public sealed class PhotoBatchUploadRepositoryIntegrationTests : IAsyncLifetime
 
         _userId = Guid.NewGuid();
 
-        // Seed the user row required by FK_photo_batch_uploads_users_user_id (Restrict delete).
+        // Seed the user row required by FK_photo_batch_uploads_users_user_id (Cascade delete since #5369).
         _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {
             Id = _userId,

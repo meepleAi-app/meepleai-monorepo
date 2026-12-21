@@ -11,7 +11,8 @@ namespace Api.Tests.Integration.SystemConfiguration;
 
 /// <summary>
 /// Integration tests for SystemConfiguration foreign key constraints.
-/// Tests DeleteBehavior.Restrict for CreatedBy and UpdatedBy user references.
+/// Tests DeleteBehavior.SetNull for CreatedBy and UpdatedBy user references: since #5369 an admin trace stays,
+/// without its author, when the account is deleted.
 /// </summary>
 [Trait("Category", TestCategories.Integration)]
 [Collection("Integration-GroupD")]
@@ -44,12 +45,8 @@ public class SystemConfigurationForeignKeyConstraintsTests : IAsyncLifetime
         await _fixture.DropIsolatedDatabaseAsync(_databaseName);
     }
 
-    /// <summary>
-    /// Issue #2708: EF Core may throw InvalidOperationException instead of DbUpdateException
-    /// when tracked entities have FK constraint violations detected in the change tracker.
-    /// </summary>
     [Fact]
-    public async Task DeleteUser_WithSystemConfigurationCreatedByReference_ThrowsFKConstraintException()
+    public async Task DeleteUser_WithSystemConfigurationCreatedByReference_KeepsItWithoutACreator()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -82,30 +79,21 @@ public class SystemConfigurationForeignKeyConstraintsTests : IAsyncLifetime
         _dbContext.SystemConfigurations.Add(config);
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Act & Assert - FK Restrict prevents user deletion
-        // Issue #2708: EF Core may throw either DbUpdateException (from database) or
-        // InvalidOperationException (from change tracker at Remove() or SaveChangesAsync())
-        Exception? exception = null;
-        try
-        {
-            _dbContext.Users.Remove(user);
-            await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
-        catch (Exception ex)
-        {
-            exception = ex;
-        }
+        // #5369: la regola si misura nel database, non nel tracker di EF: si stacca tutto e si cancella la riga.
+        _dbContext.ChangeTracker.Clear();
+        await _dbContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == userId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
-        exception.Should().NotBeNull();
-        (exception is DbUpdateException or InvalidOperationException).Should().BeTrue($"Expected DbUpdateException or InvalidOperationException but got {exception.GetType().Name}: {exception.Message}");
+        // Assert - the configuration stays, without a creator
+        var kept = await _dbContext.SystemConfigurations.AsNoTracking()
+            .SingleAsync(c => c.Id == configId, TestContext.Current.CancellationToken);
+        kept.CreatedByUserId.Should().BeNull();
+        kept.Value.Should().Be("test_value");
     }
 
-    /// <summary>
-    /// Issue #2708: EF Core may throw InvalidOperationException instead of DbUpdateException
-    /// when tracked entities have FK constraint violations detected in the change tracker.
-    /// </summary>
     [Fact]
-    public async Task DeleteUser_WithSystemConfigurationUpdatedByReference_ThrowsFKConstraintException()
+    public async Task DeleteUser_WithSystemConfigurationUpdatedByReference_KeepsItWithoutTheirName()
     {
         // Arrange
         var creatorId = Guid.NewGuid();
@@ -149,22 +137,26 @@ public class SystemConfigurationForeignKeyConstraintsTests : IAsyncLifetime
         _dbContext.SystemConfigurations.Add(config);
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Act & Assert - FK Restrict prevents creator deletion
-        // Issue #2708: EF Core may throw either DbUpdateException (from database) or
-        // InvalidOperationException (from change tracker) depending on entity tracking state
-        Exception? exception = null;
-        try
-        {
-            _dbContext.Users.Remove(creator);
-            await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
-        catch (Exception ex)
-        {
-            exception = ex;
-        }
+        // #5369: la regola si misura nel database, non nel tracker di EF: si stacca tutto e si cancella la riga.
+        _dbContext.ChangeTracker.Clear();
+        await _dbContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == creatorId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
-        exception.Should().NotBeNull();
-        (exception is DbUpdateException or InvalidOperationException).Should().BeTrue($"Expected DbUpdateException or InvalidOperationException but got {exception.GetType().Name}: {exception.Message}");
+        // Assert - only the deleted account's reference goes; the updater's stays
+        var afterCreator = await _dbContext.SystemConfigurations.AsNoTracking()
+            .SingleAsync(c => c.Id == configId, TestContext.Current.CancellationToken);
+        afterCreator.CreatedByUserId.Should().BeNull();
+        afterCreator.UpdatedByUserId.Should().Be(updaterId);
+
+        await _dbContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == updaterId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+
+        var afterBoth = await _dbContext.SystemConfigurations.AsNoTracking()
+            .SingleAsync(c => c.Id == configId, TestContext.Current.CancellationToken);
+        afterBoth.UpdatedByUserId.Should().BeNull();
+        afterBoth.Value.Should().Be("updated_value");
     }
 
     [Fact]

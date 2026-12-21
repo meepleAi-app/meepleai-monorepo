@@ -19,7 +19,7 @@ public record PlayRecordDto(
     PlayRecordStatus Status,
     List<SessionPlayerDto> Players,
     SessionScoringConfigDto ScoringConfig,
-    Guid CreatedByUserId,
+    Guid? CreatedByUserId, // #5369: null quando l'account del creatore è stato cancellato
     PlayRecordVisibility Visibility,
     DateTime? StartTime,
     DateTime? EndTime,

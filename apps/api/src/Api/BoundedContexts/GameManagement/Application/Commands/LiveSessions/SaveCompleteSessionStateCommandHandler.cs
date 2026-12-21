@@ -47,9 +47,12 @@ internal sealed class SaveCompleteSessionStateCommandHandler
             ?? throw new NotFoundException("LiveGameSession", command.SessionId.ToString());
 
         // E2-3: Tier enforcement — check if session save is enabled for this user's tier
-        var canSave = await _tierEnforcementService
-            .CanPerformAsync(session.CreatedByUserId, TierAction.SaveSession, cancellationToken)
-            .ConfigureAwait(false);
+        // #5369: senza creatore (account cancellato) vale il piano gratuito, come per un utente che non si trova.
+        var canSave = session.CreatedByUserId is { } creatorId
+            ? await _tierEnforcementService
+                .CanPerformAsync(creatorId, TierAction.SaveSession, cancellationToken)
+                .ConfigureAwait(false)
+            : Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects.TierLimits.FreeTier.SessionSaveEnabled;
 
         if (!canSave)
         {

@@ -116,7 +116,7 @@ export const RuleSpecCommentSchema: z.ZodType<RuleSpecComment> = z.lazy(() =>
     lineContext: z.string().nullable(),
     parentCommentId: z.string().uuid().nullable(),
     replies: z.array(RuleSpecCommentSchema),
-    userId: z.string().uuid(),
+    userId: z.string().uuid().nullable(), // #5369: null when the author's account was deleted
     userDisplayName: z.string().min(1),
     commentText: z.string().min(1),
     isResolved: z.boolean(),
@@ -138,7 +138,7 @@ export type RuleSpecComment = {
   lineContext: string | null;
   parentCommentId: string | null;
   replies: RuleSpecComment[];
-  userId: string;
+  userId: string | null; // #5369: null when the author's account was deleted
   userDisplayName: string;
   commentText: string;
   isResolved: boolean;

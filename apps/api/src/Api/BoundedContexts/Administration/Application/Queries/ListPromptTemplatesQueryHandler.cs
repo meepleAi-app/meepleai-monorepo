@@ -37,8 +37,8 @@ internal class ListPromptTemplatesQueryHandler : IQueryHandler<ListPromptTemplat
                 Description = t.Description,
                 Category = t.Category,
                 CreatedAt = t.CreatedAt,
-                CreatedByUserId = t.CreatedByUserId.ToString(),
-                CreatedByEmail = t.CreatedBy.Email
+                CreatedByUserId = t.CreatedByUserId.HasValue ? t.CreatedByUserId.Value.ToString() : null,
+                CreatedByEmail = t.CreatedBy != null ? t.CreatedBy.Email : null
             })
             .ToListAsync(cancellationToken).ConfigureAwait(false);
 

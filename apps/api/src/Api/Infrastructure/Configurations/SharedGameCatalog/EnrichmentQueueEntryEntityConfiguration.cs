@@ -75,9 +75,10 @@ internal sealed class EnrichmentQueueEntryEntityConfiguration : IEntityTypeConfi
             .HasForeignKey(e => e.SharedGameId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // #5369: SET NULL — la voce resta in coda, senza l'admin che l'ha accodata.
         builder.HasOne(e => e.QueuedByUser)
             .WithMany()
             .HasForeignKey(e => e.QueuedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

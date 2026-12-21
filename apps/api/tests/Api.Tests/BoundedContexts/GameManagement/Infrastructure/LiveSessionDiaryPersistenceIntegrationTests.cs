@@ -52,7 +52,7 @@ public sealed class LiveSessionDiaryPersistenceIntegrationTests : IAsyncLifetime
         _dbContext = _fixture.CreateDbContext(connectionString);
         await _dbContext.Database.MigrateAsync();
 
-        // Seed the session owner — created_by_user_id is an FK to users (NOT NULL, Restrict).
+        // Seed the session owner — created_by_user_id is an FK to users (nullable, SetNull since #5369).
         _ownerUserId = Guid.NewGuid();
         _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
         {

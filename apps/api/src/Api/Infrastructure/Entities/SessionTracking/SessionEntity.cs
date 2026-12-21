@@ -9,7 +9,7 @@ namespace Api.Infrastructure.Entities.SessionTracking;
 public class SessionEntity
 {
     public Guid Id { get; set; }
-    public Guid UserId { get; set; }
+    public Guid? UserId { get; set; } // #5369: NULL quando l'account del proprietario è stato cancellato
     public Guid? GameId { get; set; }
 
     /// <summary>#2632 SI-1: optional link to the libro-game campaign (GameNight-attached play).</summary>

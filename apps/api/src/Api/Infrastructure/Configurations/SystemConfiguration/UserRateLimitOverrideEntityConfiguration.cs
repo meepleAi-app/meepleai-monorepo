@@ -43,9 +43,10 @@ internal sealed class UserRateLimitOverrideEntityConfiguration
             .HasMaxLength(500)
             .IsRequired();
 
+        // #5369: nullable — l'account dell'admin si può cancellare, e l'override resta all'utente a cui si applica.
         builder.Property(e => e.CreatedByAdminId)
             .HasColumnName("created_by_admin_id")
-            .IsRequired();
+            .IsRequired(false);
 
         builder.Property(e => e.CreatedAt)
             .HasColumnName("created_at")
@@ -79,6 +80,6 @@ internal sealed class UserRateLimitOverrideEntityConfiguration
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(e => e.CreatedByAdminId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

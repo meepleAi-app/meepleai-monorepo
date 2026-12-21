@@ -1,5 +1,6 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.DocumentProcessing.Application.Queries;
+using Api.Extensions;
 using Api.Filters;
 using MediatR;
 
@@ -90,10 +91,13 @@ internal static class AdminPdfManagementEndpoints
         Guid pdfId,
         ReindexDocumentRequest? request,
         IMediator mediator,
+        HttpContext httpContext,
         CancellationToken cancellationToken)
     {
+        // #5369: l'admin che lo chiede, per il job di un PDF rimasto senza uploader.
+        var requesterId = httpContext.User.GetUserId();
         await mediator.Send(
-            new ReindexDocumentCommand(pdfId, request?.IndexerVersion),
+            new ReindexDocumentCommand(pdfId, request?.IndexerVersion, requesterId == Guid.Empty ? null : requesterId),
             cancellationToken).ConfigureAwait(false);
         return Results.Ok(new { success = true, message = "Document queued for reindexing" });
     }

@@ -84,6 +84,15 @@ internal sealed class RetryFailedPdfsJob : IJob
 
             foreach (var pdf in failedPdfs)
             {
+                // #5369: il retry automatico gira col contesto di chi l'ha caricato. Un PDF rimasto senza uploader, perché il
+                // suo account è stato cancellato, non ha quel contesto: lo riprova un admin a mano.
+                if (pdf.UploadedByUserId is not { } uploaderId)
+                {
+                    _logger.LogInformation(
+                        "Skipping automatic retry of PDF {PdfId}: its uploader's account was deleted", pdf.Id);
+                    continue;
+                }
+
                 // Calculate exponential backoff delay based on retry count
                 var backoffSeconds = CalculateBackoffDelay(pdf.RetryCount);
 
@@ -107,7 +116,7 @@ internal sealed class RetryFailedPdfsJob : IJob
                 {
                     var command = new RetryPdfProcessingCommand(
                         pdf.Id,
-                        pdf.UploadedByUserId // Job runs with uploader context
+                        uploaderId // Job runs with uploader context
                     );
 
                     var result = await _mediator.Send(command, cancellationToken).ConfigureAwait(false);

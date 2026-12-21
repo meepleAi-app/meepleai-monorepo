@@ -49,8 +49,8 @@ internal class GetPromptVersionHistoryQueryHandler : IQueryHandler<GetPromptVers
                 ChangeNotes = v.ChangeNotes,
                 IsActive = v.IsActive,
                 CreatedAt = v.CreatedAt,
-                CreatedByUserId = v.CreatedByUserId.ToString(),
-                CreatedByEmail = v.CreatedBy.Email,
+                CreatedByUserId = v.CreatedByUserId.HasValue ? v.CreatedByUserId.Value.ToString() : null,
+                CreatedByEmail = v.CreatedBy != null ? v.CreatedBy.Email : null,
                 ActivatedAt = v.ActivatedAt,
                 ActivatedByUserId = v.ActivatedByUserId.HasValue ? v.ActivatedByUserId.Value.ToString() : null,
                 ActivationReason = v.ActivationReason
@@ -65,8 +65,8 @@ internal class GetPromptVersionHistoryQueryHandler : IQueryHandler<GetPromptVers
                 Name = template.Name,
                 Description = template.Description,
                 Category = template.Category,
-                CreatedByUserId = template.CreatedByUserId.ToString(),
-                CreatedByEmail = template.CreatedBy.Email,
+                CreatedByUserId = template.CreatedByUserId.HasValue ? template.CreatedByUserId.Value.ToString() : null,
+                CreatedByEmail = template.CreatedBy != null ? template.CreatedBy.Email : null,
                 CreatedAt = template.CreatedAt,
                 VersionCount = versions.Count,
                 ActiveVersionNumber = versions.FirstOrDefault(v => v.IsActive)?.VersionNumber

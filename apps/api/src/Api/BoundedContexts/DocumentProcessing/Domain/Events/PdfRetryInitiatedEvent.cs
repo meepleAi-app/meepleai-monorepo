@@ -19,9 +19,10 @@ internal sealed class PdfRetryInitiatedEvent : DomainEventBase
     public int RetryCount { get; }
 
     /// <summary>
-    /// Gets the user who uploaded the document (for notification routing).
+    /// Gets the user who uploaded the document (for notification routing). #5369: <c>null</c> quando il suo account è
+    /// stato cancellato, e allora non c'è nessuno da avvisare.
     /// </summary>
-    public Guid UploadedByUserId { get; }
+    public Guid? UploadedByUserId { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfRetryInitiatedEvent"/> class.
@@ -32,7 +33,7 @@ internal sealed class PdfRetryInitiatedEvent : DomainEventBase
     public PdfRetryInitiatedEvent(
         Guid pdfDocumentId,
         int retryCount,
-        Guid uploadedByUserId)
+        Guid? uploadedByUserId)
     {
         PdfDocumentId = pdfDocumentId;
         RetryCount = retryCount;

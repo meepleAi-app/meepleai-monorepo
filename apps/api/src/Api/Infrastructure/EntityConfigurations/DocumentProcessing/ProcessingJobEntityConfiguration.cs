@@ -72,10 +72,11 @@ internal class ProcessingJobEntityConfiguration : IEntityTypeConfiguration<Proce
             .HasForeignKey(e => e.PdfDocumentId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // #5369: CASCADE — il job è dell'utente: se ne va con l'account.
         builder.HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // One-to-many: Job → Steps
         builder.HasMany(e => e.Steps)

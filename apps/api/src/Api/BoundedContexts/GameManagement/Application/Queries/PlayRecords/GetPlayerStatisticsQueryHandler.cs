@@ -156,6 +156,8 @@ internal class GetPlayerStatisticsQueryHandler : IQueryHandler<GetPlayerStatisti
                 .Where(r => r.Status == (int)PlayRecordStatus.Completed)
                 .Where(r => r.Players.Any(p => p.Scores.Any(s =>
                     s.Dimension == "wins" && s.Value > 0)))
+                // #5369: i record di un account cancellato non sono di nessun giocatore in classifica.
+                .Where(r => r.CreatedByUserId != null)
                 .GroupBy(r => r.CreatedByUserId)
                 .Select(g => new { UserId = g.Key, Wins = g.Count() })
                 .Where(x => x.UserId != query.UserId && x.Wins > totalWins)

@@ -86,7 +86,7 @@ public class SystemConfigurationEntity
     /// User ID of the administrator who created this configuration.
     /// </summary>
     // DDD-PHASE2: Converted to Guid for domain alignment
-    public Guid CreatedByUserId { get; set; }
+    public Guid? CreatedByUserId { get; set; } // #5369: NULL quando l'account dell'admin è stato cancellato
 
     /// <summary>
     /// User ID of the administrator who last updated this configuration.
@@ -113,6 +113,6 @@ public class SystemConfigurationEntity
     public DateTime? BootstrapAdminCreatedAt { get; set; }
 
     // Navigation properties
-    public UserEntity CreatedBy { get; set; } = default!;
+    public UserEntity? CreatedBy { get; set; }
     public UserEntity? UpdatedBy { get; set; }
 }

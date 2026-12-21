@@ -10,7 +10,7 @@ public sealed record PdfCopyrightInfo(
     string DocumentId,
     LicenseType LicenseType,
     DocumentCategory DocumentCategory,
-    Guid UploadedByUserId,
+    Guid? UploadedByUserId, // #5369: null quando l'account di chi l'ha caricato è stato cancellato
     Guid? GameId,
     Guid? PrivateGameId,
     bool IsPublic);

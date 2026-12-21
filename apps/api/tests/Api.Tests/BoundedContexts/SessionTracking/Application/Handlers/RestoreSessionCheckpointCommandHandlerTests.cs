@@ -185,7 +185,7 @@ public sealed class RestoreSessionCheckpointCommandHandlerTests : IDisposable
         var checkpoint = SessionCheckpoint.Create(
             session.Id,
             "Checkpoint Alpha",
-            session.UserId,
+            session.UserId!.Value,
             snapshotData,
             0);
 
@@ -197,7 +197,7 @@ public sealed class RestoreSessionCheckpointCommandHandlerTests : IDisposable
             .Setup(r => r.GetByIdAsync(checkpoint.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(checkpoint);
 
-        var command = new RestoreSessionCheckpointCommand(session.Id, session.UserId, checkpoint.Id);
+        var command = new RestoreSessionCheckpointCommand(session.Id, session.UserId!.Value, checkpoint.Id);
 
         // Act
         var result = await _handler.Handle(command, CancellationToken.None);

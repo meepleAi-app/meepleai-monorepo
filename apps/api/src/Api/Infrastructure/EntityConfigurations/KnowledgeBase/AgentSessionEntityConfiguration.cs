@@ -31,10 +31,11 @@ internal class AgentSessionEntityConfiguration : IEntityTypeConfiguration<AgentS
 
         // Foreign key to User
         builder.Property(e => e.UserId).IsRequired();
+        // #5369: CASCADE — la chat con l'agente è privata: se ne va con l'account.
         builder.HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Foreign key to Game
         builder.Property(e => e.GameId).IsRequired();

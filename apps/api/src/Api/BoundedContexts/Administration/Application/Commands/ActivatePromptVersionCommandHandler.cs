@@ -242,8 +242,8 @@ internal class ActivatePromptVersionCommandHandler : ICommandHandler<ActivatePro
             ChangeNotes = entity.ChangeNotes,
             IsActive = entity.IsActive,
             CreatedAt = entity.CreatedAt,
-            CreatedByUserId = entity.CreatedByUserId.ToString(),
-            CreatedByEmail = entity.CreatedBy.Email,
+            CreatedByUserId = entity.CreatedByUserId.HasValue ? entity.CreatedByUserId.Value.ToString() : null,
+            CreatedByEmail = entity.CreatedBy != null ? entity.CreatedBy.Email : null,
             ActivatedAt = entity.ActivatedAt,
             ActivatedByUserId = entity.ActivatedByUserId?.ToString(),
             ActivationReason = entity.ActivationReason

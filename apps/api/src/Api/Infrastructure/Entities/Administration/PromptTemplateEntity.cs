@@ -32,7 +32,7 @@ public class PromptTemplateEntity
     /// ID of the user who created this template.
     /// </summary>
     // DDD-PHASE2: Converted to Guid for domain alignment
-    required public Guid CreatedByUserId { get; set; }
+    required public Guid? CreatedByUserId { get; set; } // #5369: NULL quando l'account dell'autore è stato cancellato
 
     /// <summary>
     /// Timestamp when the template was created.
@@ -43,7 +43,7 @@ public class PromptTemplateEntity
     /// <summary>
     /// The user who created this template.
     /// </summary>
-    required public UserEntity CreatedBy { get; set; }
+    required public UserEntity? CreatedBy { get; set; }
 
     /// <summary>
     /// All versions of this template (ordered by version number).

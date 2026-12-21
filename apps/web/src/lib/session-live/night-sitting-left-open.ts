@@ -12,7 +12,7 @@ export function nightSittingLeftOpen(
   session:
     | {
         readonly status: string;
-        readonly createdByUserId: string;
+        readonly createdByUserId: string | null;
         readonly gameNightId?: string | null;
         readonly nightSittingStillOpen?: boolean;
       }

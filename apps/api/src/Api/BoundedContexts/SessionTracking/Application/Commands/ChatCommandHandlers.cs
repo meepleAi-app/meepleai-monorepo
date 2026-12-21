@@ -303,7 +303,8 @@ internal class AskSessionAgentCommandHandler : IRequestHandler<AskSessionAgentCo
                 // context (gameState); the turn text is the retrieval query.
                 var grounded = await _mediator.Send(
                     // #5281: the answer goes to the whole table, so it reads the host's PDFs (session.UserId), whoever asks.
-                    new AskGroundedSessionQuery(session.GameId, retrievalQuery, gameState, callerId, PdfViewer.User(session.UserId)),
+                    // #5369: senza host, perché il suo account è stato cancellato, legge solo i PDF pubblici.
+                    new AskGroundedSessionQuery(session.GameId, retrievalQuery, gameState, callerId, PdfViewer.Of(session.UserId)),
                     retrievalCts.Token).ConfigureAwait(false);
 
                 if (hasImages && grounded.Citations.Count == 0)

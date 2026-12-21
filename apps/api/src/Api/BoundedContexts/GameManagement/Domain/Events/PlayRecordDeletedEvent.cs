@@ -8,9 +8,13 @@ namespace Api.BoundedContexts.GameManagement.Domain.Events;
 internal sealed class PlayRecordDeletedEvent : DomainEventBase
 {
     public Guid RecordId { get; }
-    public Guid DeletedByUserId { get; }
+    /// <summary>
+    /// Chi ha creato il record, cioè l'utente le cui statistiche cambiano. #5369: <c>null</c> quando il suo account è
+    /// stato cancellato.
+    /// </summary>
+    public Guid? DeletedByUserId { get; }
 
-    public PlayRecordDeletedEvent(Guid recordId, Guid deletedByUserId)
+    public PlayRecordDeletedEvent(Guid recordId, Guid? deletedByUserId)
     {
         RecordId = recordId;
         DeletedByUserId = deletedByUserId;

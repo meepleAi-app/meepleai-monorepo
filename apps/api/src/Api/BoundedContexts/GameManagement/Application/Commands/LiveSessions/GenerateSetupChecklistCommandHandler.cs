@@ -83,7 +83,9 @@ internal class GenerateSetupChecklistCommandHandler
         // L'host e' l'account che possiede la sessione (CreatedByUserId), lo stesso riferimento
         // di IsAuthorizedParticipant. Il ruolo di giocatore «Host» non basta: puo' essere un ospite
         // senza account. Il suo ruolo arriva al cancello, cosi' un host admin passa come tale.
-        var hostId = session.CreatedByUserId;
+        // #5369: se l'account dell'host è stato cancellato, la guida si genera per chi la chiede, che è un partecipante
+        // autorizzato: legge i PDF pubblici e i suoi, come la guida chiesta fuori dalla partita.
+        var hostId = session.CreatedByUserId ?? command.UserId;
         var host = await _mediator.Send(new GetUserByIdQuery(hostId), cancellationToken).ConfigureAwait(false);
 
         // 5. Stream setup guide from KnowledgeBase

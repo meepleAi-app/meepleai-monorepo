@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
+using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
 using Api.Middleware.Exceptions;
@@ -60,10 +61,15 @@ internal sealed class DeleteOwnAccountCommandHandler
             new DeleteUserLlmDataCommand(command.UserId, command.UserId, IsAdminRequest: false),
             cancellationToken).ConfigureAwait(false);
 
-        // 3. Delete user entity (cascades to ApiKeys, OAuthAccounts, BackupCodes via EF Core)
-        // Note: UserLibrary, Notifications, ChatThreads use soft-delete or have no FK cascade
-        // to User. Orphaned records are acceptable as they contain no PII beyond UserId (a GUID).
-        // For full Art. 17 compliance, a follow-up batch job should anonymize these records.
+        // 3. #5369: i suoi PDF, dalla cancellazione canonica (embedding, passaggi, file, cache). Restano, senza uploader,
+        //    quelli del catalogo che un altro utente usa (DeleteDepartingUserPdfsCommandHandler). Questo comando non apre
+        //    una transazione: ogni PDF fa commit da solo, prima della riga dell'utente.
+        await _mediator.Send(new DeleteDepartingUserPdfsCommand(command.UserId), cancellationToken).ConfigureAwait(false);
+
+        // 4. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
+        //    UserForeignKeyDeleteBehaviorArchitectureTests). What is the user's own goes with them; what the other users
+        //    keep (the games they played, the comments on the rules) stays with the author set to null, and so does the
+        //    trail of the admin tools (prompts, configuration, catalog jobs).
         await _userRepository.DeleteAsync(user, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 

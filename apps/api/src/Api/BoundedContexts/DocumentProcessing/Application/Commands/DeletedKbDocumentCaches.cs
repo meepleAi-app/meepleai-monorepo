@@ -39,14 +39,17 @@ internal static class DeletedKbDocumentCaches
     public static async Task InvalidateSafelyAsync(
         IHybridCacheService cache,
         ILogger logger,
-        Guid uploadedByUserId,
+        Guid? uploadedByUserId,
         Guid pdfId,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(cache);
         ArgumentNullException.ThrowIfNull(logger);
 
-        string[] tags = [$"user:{uploadedByUserId}", $"kbDoc:{pdfId:N}", $"kbChunks:{pdfId:N}", "recentDocs"];
+        // #5369: un PDF rimasto senza uploader non sta nell'elenco di nessuno.
+        string[] tags = uploadedByUserId is { } uploader
+            ? [$"user:{uploader}", $"kbDoc:{pdfId:N}", $"kbChunks:{pdfId:N}", "recentDocs"]
+            : [$"kbDoc:{pdfId:N}", $"kbChunks:{pdfId:N}", "recentDocs"];
 
         foreach (var tag in tags)
         {

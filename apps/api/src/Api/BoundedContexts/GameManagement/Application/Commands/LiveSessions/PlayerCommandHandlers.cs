@@ -65,8 +65,13 @@ internal class AddPlayerToLiveSessionCommandHandler : ICommandHandler<AddPlayerT
             await _sessionRepository.UpdateAsync(live, ct).ConfigureAwait(false);
             await _unitOfWork.SaveChangesAsync(ct).ConfigureAwait(false);
 
+            // #5369: senza creatore (account cancellato) non c'è un proprietario a nome del quale aggiungere il giocatore
+            // alla sessione di tracciamento. LoadAsync lascia arrivare qui solo una chiamata interna senza richiedente.
+            var requestedBy = live.CreatedByUserId
+                ?? throw new ConflictException(
+                    $"Live session {live.Id} has no creator any more; players cannot be added to its tracking session.");
             await _mediator.Send(
-                new AddParticipantCommand(trackingSessionId, player.DisplayName, player.UserId, live.CreatedByUserId),
+                new AddParticipantCommand(trackingSessionId, player.DisplayName, player.UserId, requestedBy),
                 ct).ConfigureAwait(false);
 
             return player.Id;

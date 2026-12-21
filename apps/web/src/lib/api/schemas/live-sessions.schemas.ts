@@ -118,7 +118,7 @@ export const LiveSessionDtoSchema = z.object({
   gameId: GameIdString.nullable(),
   gameName: z.string(),
   gameSlug: z.string(),
-  createdByUserId: z.string().uuid(),
+  createdByUserId: z.string().uuid().nullable(), // #5369: null when the creator's account was deleted
   status: LiveSessionStatusSchema,
   visibility: PlayRecordVisibilitySchema,
   groupId: z.string().uuid().nullable(),

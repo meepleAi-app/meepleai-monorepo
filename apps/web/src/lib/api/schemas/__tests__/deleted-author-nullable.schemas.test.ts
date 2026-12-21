@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+
+import { RecalcJobStatusDtoSchema } from '../admin-mechanic-extractor-validation.schemas';
+import { RuleSpecCommentSchema } from '../chat.schemas';
+import { ConfigurationHistoryDtoSchema } from '../config.schemas';
+import { LiveSessionDtoSchema } from '../live-sessions.schemas';
+import { PlayRecordDtoSchema } from '../play-records.schemas';
+import { SessionDtoSchema } from '../session-tracking.schemas';
+
+/**
+ * #5369 — deleting an account no longer stops on the foreign keys to `users`: the games, comments
+ * and admin traces it leaves behind stay, with the author set to `null`. These fields now arrive as
+ * `null`, and a schema that refused it would fail the whole response for everyone else who reads it.
+ * The field must still refuse anything that is neither a UUID nor `null`.
+ */
+const AUTHOR_ID = '0f9c1b8e-3a52-4d7e-9a61-2c4b5d6e7f80';
+
+describe.each([
+  ['LiveSessionDto.createdByUserId', LiveSessionDtoSchema.shape.createdByUserId],
+  ['PlayRecordDto.createdByUserId', PlayRecordDtoSchema.shape.createdByUserId],
+  ['SessionDto.userId', SessionDtoSchema.shape.userId],
+  ['ConfigurationHistoryDto.changedByUserId', ConfigurationHistoryDtoSchema.shape.changedByUserId],
+  ['RecalcJobStatusDto.triggeredByUserId', RecalcJobStatusDtoSchema.shape.triggeredByUserId],
+])('%s (#5369)', (_name, field) => {
+  it('accepts null: the author deleted the account', () => {
+    expect(field.safeParse(null).success).toBe(true);
+  });
+
+  it('accepts the id of an author who still has an account', () => {
+    expect(field.safeParse(AUTHOR_ID).success).toBe(true);
+  });
+
+  it.each(['', 'not-a-uuid', undefined])('refuses %s', value => {
+    expect(field.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('RuleSpecComment.userId (#5369)', () => {
+  const comment = {
+    id: '6b1d2c3e-4f50-4a6b-8c7d-9e0f1a2b3c4d',
+    gameId: '7c2e3d4f-5a61-4b7c-9d8e-0f1a2b3c4d5e',
+    version: '1.0',
+    atomId: null,
+    lineNumber: 12,
+    lineContext: null,
+    parentCommentId: null,
+    replies: [],
+    userId: AUTHOR_ID,
+    userDisplayName: 'Unknown',
+    commentText: 'Il setup va prima del turno.',
+    isResolved: false,
+    resolvedByUserId: null,
+    resolvedByDisplayName: null,
+    resolvedAt: null,
+    mentionedUserIds: [],
+    createdAt: '2026-12-21T10:00:00+00:00',
+    updatedAt: null,
+  };
+
+  it('keeps a comment, and its replies, whose author deleted the account', () => {
+    const orphan = { ...comment, userId: null };
+    const result = RuleSpecCommentSchema.safeParse({ ...comment, replies: [orphan] });
+
+    expect(result.success).toBe(true);
+    expect(RuleSpecCommentSchema.safeParse(orphan).success).toBe(true);
+  });
+
+  it('still refuses an author id that is not a UUID', () => {
+    expect(RuleSpecCommentSchema.safeParse({ ...comment, userId: 'not-a-uuid' }).success).toBe(
+      false
+    );
+  });
+});

@@ -44,7 +44,7 @@ public sealed class UserRateLimitOverrideEntity
     /// <summary>
     /// Admin who created this override.
     /// </summary>
-    public Guid CreatedByAdminId { get; set; }
+    public Guid? CreatedByAdminId { get; set; } // #5369: NULL quando l'account dell'admin è stato cancellato
 
     /// <summary>
     /// When this override was created.

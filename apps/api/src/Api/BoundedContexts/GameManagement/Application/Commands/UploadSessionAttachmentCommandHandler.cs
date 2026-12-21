@@ -141,7 +141,7 @@ internal sealed class UploadSessionAttachmentCommandHandler
     }
 
     /// <summary>#5485 (E2): a player uploads for their own seat; the creator also for a seat with no account.</summary>
-    private static bool MayUploadFor(LiveSessionPlayer seat, Guid sessionCreator, Guid caller) =>
+    private static bool MayUploadFor(LiveSessionPlayer seat, Guid? sessionCreator, Guid caller) =>
         caller != Guid.Empty
         && (seat.UserId == caller || (seat.UserId is null && sessionCreator == caller));
 }

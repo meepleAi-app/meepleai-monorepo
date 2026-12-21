@@ -48,6 +48,17 @@ internal sealed class LiveSessionCompletedEventHandler : DomainEventHandlerBase<
         // The context (and the event collector next to it) is SHARED with whoever delivers the event: the outbox
         // processor saves it once more at the end of its batch. What this handler stages and fails to save must
         // not stay staged, so remember what the caller had there, to forget only the rest.
+        // #5369: il PlayRecord è di chi ha creato la partita. Se il suo account è stato cancellato non c'è un
+        // proprietario a cui intestarlo, e non se ne inventa uno: la partita completata resta leggibile dagli altri
+        // giocatori dalla sessione live stessa.
+        if (domainEvent.CreatedByUserId is not { } ownerId)
+        {
+            Logger.LogInformation(
+                "Skipping PlayRecord for LiveSession {SessionId}: its creator's account was deleted",
+                domainEvent.SessionId);
+            return;
+        }
+
         var stagedBefore = StagedInserts();
         var queuedBefore = _eventCollector.PeekEvents() ?? Array.Empty<IDomainEvent>();
 
@@ -69,7 +80,7 @@ internal sealed class LiveSessionCompletedEventHandler : DomainEventHandlerBase<
                 return;
             }
 
-            var playRecord = CreatePlayRecordFromEvent(domainEvent);
+            var playRecord = CreatePlayRecordFromEvent(domainEvent, ownerId);
 
             // Add players from session snapshot
             foreach (var playerSnapshot in domainEvent.Players)
@@ -211,7 +222,7 @@ internal sealed class LiveSessionCompletedEventHandler : DomainEventHandlerBase<
         }
     }
 
-    private PlayRecord CreatePlayRecordFromEvent(LiveSessionCompletedEvent domainEvent)
+    private PlayRecord CreatePlayRecordFromEvent(LiveSessionCompletedEvent domainEvent, Guid ownerId)
     {
         var scoringConfig = ScoringConfigOf(domainEvent);
 
@@ -228,7 +239,7 @@ internal sealed class LiveSessionCompletedEventHandler : DomainEventHandlerBase<
                 id: Guid.NewGuid(),
                 gameId: domainEvent.GameId.Value,
                 gameName: domainEvent.GameName,
-                userId: domainEvent.CreatedByUserId,
+                userId: ownerId,
                 sessionDate: domainEvent.SessionDate,
                 visibility: domainEvent.Visibility,
                 timeProvider: _timeProvider,
@@ -240,7 +251,7 @@ internal sealed class LiveSessionCompletedEventHandler : DomainEventHandlerBase<
         return PlayRecord.CreateFreeForm(
             id: Guid.NewGuid(),
             gameName: domainEvent.GameName,
-            userId: domainEvent.CreatedByUserId,
+            userId: ownerId,
             sessionDate: domainEvent.SessionDate,
             visibility: domainEvent.Visibility,
             scoringConfig: scoringConfig,

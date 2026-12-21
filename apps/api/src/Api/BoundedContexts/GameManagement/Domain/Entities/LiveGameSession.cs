@@ -53,7 +53,11 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
 
     public string GameName { get; private set; }
     public Guid? ToolkitId { get; private set; }
-    public Guid CreatedByUserId { get; private set; }
+    /// <summary>
+    /// Chi ha creato la partita. <c>null</c> quando il suo account è stato cancellato (#5369): la partita resta ai
+    /// giocatori, e un <c>null</c> non è il creatore di nessuno.
+    /// </summary>
+    public Guid? CreatedByUserId { get; private set; }
     public PlayRecordVisibility Visibility { get; private set; }
     public Guid? GroupId { get; private set; }
     public LiveSessionStatus Status { get; private set; }
@@ -215,7 +219,7 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         Guid? gameId,
         string gameName,
         Guid? toolkitId,
-        Guid createdByUserId,
+        Guid? createdByUserId,
         PlayRecordVisibility visibility,
         Guid? groupId,
         LiveSessionStatus status,

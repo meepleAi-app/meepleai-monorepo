@@ -39,7 +39,7 @@ internal class GetConfigHistoryQueryHandler : IQueryHandler<GetConfigHistoryQuer
                 NewValue: config.Value,
                 Version: config.Version,
                 ChangedAt: config.UpdatedAt,
-                ChangedByUserId: (config.UpdatedByUserId ?? config.CreatedByUserId).ToString(),
+                ChangedByUserId: (config.UpdatedByUserId ?? config.CreatedByUserId)?.ToString(),
                 ChangeReason: "Configuration updated"
             ));
         }
@@ -55,7 +55,7 @@ internal class GetConfigHistoryQueryHandler : IQueryHandler<GetConfigHistoryQuer
                 NewValue: config.Value,
                 Version: 1,
                 ChangedAt: config.CreatedAt,
-                ChangedByUserId: config.CreatedByUserId.ToString(),
+                ChangedByUserId: config.CreatedByUserId?.ToString(),
                 ChangeReason: "Configuration created"
             ));
         }

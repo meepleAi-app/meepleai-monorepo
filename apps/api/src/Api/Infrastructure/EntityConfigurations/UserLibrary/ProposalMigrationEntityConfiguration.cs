@@ -74,9 +74,11 @@ public class ProposalMigrationEntityConfiguration : IEntityTypeConfiguration<Pro
             .HasFilter("source_event_id IS NOT NULL");
 
         // Navigation
+        // #5369: CASCADE — la scelta è del proprietario, sul suo gioco privato. Il gioco privato se ne va nella cascata
+        // dalla cancellazione del proprietario, e un RESTRICT qui fermava quella cancellazione.
         builder.HasOne(e => e.PrivateGame)
             .WithMany()
             .HasForeignKey(e => e.PrivateGameId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

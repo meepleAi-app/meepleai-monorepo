@@ -192,7 +192,7 @@ internal sealed class GetRulesReadyGameIdsQueryHandler : IQueryHandler<GetRulesR
         Guid? SharedGameId,
         Guid? PrivateGameId,
         bool IsPublic,
-        Guid UploadedByUserId,
+        Guid? UploadedByUserId,
         string? ProcessingState,
         bool IsActiveForRag,
         bool HasSearchableIndex);

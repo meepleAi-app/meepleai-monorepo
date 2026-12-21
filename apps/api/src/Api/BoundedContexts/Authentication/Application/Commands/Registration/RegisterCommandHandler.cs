@@ -236,7 +236,7 @@ internal class RegisterCommandHandler : ICommandHandler<RegisterCommand, Registe
     /// keeps the user at Role.User.
     ///
     /// The claim runs after the bootstrapping user is already committed so
-    /// SystemConfiguration.CreatedByUserId (FK Restrict on users.Id) is
+    /// SystemConfiguration.CreatedByUserId (FK on users.Id) is
     /// satisfied. If the claim succeeds the caller MUST promote the user via
     /// <see cref="User.UpdateRole"/> + a follow-up SaveChanges.
     /// </summary>

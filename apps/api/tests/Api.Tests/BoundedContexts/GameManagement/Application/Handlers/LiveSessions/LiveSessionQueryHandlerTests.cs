@@ -268,7 +268,7 @@ public class LiveSessionQueryHandlerTests
             .ReturnsAsync(session);
 
         var handler = new GetLiveSessionByCodeQueryHandler(_sessionRepositoryMock.Object);
-        var query = new GetLiveSessionByCodeQuery(sessionCode, session.CreatedByUserId);
+        var query = new GetLiveSessionByCodeQuery(sessionCode, session.CreatedByUserId!.Value);
 
         // Act
         var result = await handler.Handle(query, TestContext.Current.CancellationToken);
@@ -386,7 +386,7 @@ public class LiveSessionQueryHandlerTests
             .ReturnsAsync(session);
 
         var handler = new GetLiveSessionByCodeQueryHandler(_sessionRepositoryMock.Object);
-        var query = new GetLiveSessionByCodeQuery(sessionCode, session.CreatedByUserId);
+        var query = new GetLiveSessionByCodeQuery(sessionCode, session.CreatedByUserId!.Value);
 
         // Act
         var result = await handler.Handle(query, TestContext.Current.CancellationToken);

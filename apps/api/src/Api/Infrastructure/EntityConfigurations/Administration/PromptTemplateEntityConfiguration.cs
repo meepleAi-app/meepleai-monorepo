@@ -14,12 +14,12 @@ internal class PromptTemplateEntityConfiguration : IEntityTypeConfiguration<Prom
         builder.Property(e => e.Name).IsRequired().HasMaxLength(128);
         builder.Property(e => e.Description).HasMaxLength(512);
         builder.Property(e => e.Category).HasMaxLength(64);
-        builder.Property(e => e.CreatedByUserId).IsRequired().HasMaxLength(64);
+        builder.Property(e => e.CreatedByUserId).IsRequired(false).HasMaxLength(64); // #5369: l'account dell'autore si può cancellare
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.HasOne(e => e.CreatedBy)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(e => e.Name).IsUnique();
         builder.HasIndex(e => e.Category);
         builder.HasIndex(e => e.CreatedAt);

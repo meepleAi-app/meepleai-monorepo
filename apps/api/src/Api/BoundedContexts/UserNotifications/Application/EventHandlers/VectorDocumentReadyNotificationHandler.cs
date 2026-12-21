@@ -29,7 +29,12 @@ internal sealed class VectorDocumentReadyNotificationHandler
         VectorDocumentReadyIntegrationEvent evt,
         CancellationToken cancellationToken)
     {
-        var userId = evt.UploadedByUserId;
+        // #5369: l'account di chi l'ha caricato è stato cancellato e il PDF è rimasto agli altri: nessuno da avvisare.
+        if (evt.UploadedByUserId is not { } userId)
+        {
+            return;
+        }
+
         var fileName = evt.FileName;
         // #4244: a private game has its own page; `/library/{id}` resolves catalogue games only.
         var agentLink = evt.PrivateGameId is { } privateGameId

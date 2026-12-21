@@ -56,7 +56,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -82,7 +82,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -110,7 +110,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -135,7 +135,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -160,7 +160,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -184,7 +184,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -256,7 +256,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var result = await _handler.Handle(new GetPlayRecordQuery(recordId, entity.CreatedByUserId), TestContext.Current.CancellationToken);
+        var result = await _handler.Handle(new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value), TestContext.Current.CancellationToken);
 
         result.Xmin.Should().Be(4242u);
     }
@@ -275,7 +275,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
-        var result = await _handler.Handle(new GetPlayRecordQuery(recordId, entity.CreatedByUserId), TestContext.Current.CancellationToken);
+        var result = await _handler.Handle(new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value), TestContext.Current.CancellationToken);
 
         // Assert
         result.ShareToken.Should().Be("tok-abc123");
@@ -295,7 +295,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         // Act
-        var result = await _handler.Handle(new GetPlayRecordQuery(recordId, entity.CreatedByUserId), TestContext.Current.CancellationToken);
+        var result = await _handler.Handle(new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value), TestContext.Current.CancellationToken);
 
         // Assert — mapper must not expose the stale token when IsShared=false
         result.ShareToken.Should().BeNull();
@@ -329,7 +329,7 @@ public class GetPlayRecordQueryHandlerTests : IDisposable
         _context.PlayRecords.Add(entity);
         await _context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId);
+        var query = new GetPlayRecordQuery(recordId, entity.CreatedByUserId!.Value);
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
 
         result.Photos.Should().HaveCount(2);

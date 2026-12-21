@@ -119,7 +119,8 @@ internal sealed class BulkReindexReadyCommandHandler
             {
                 // Always pass targetVersion explicitly — never rely on ReindexDocumentCommand's
                 // stored-wins (null → stored) fallback, which would leave old versions in place.
-                await _mediator.Send(new ReindexDocumentCommand(id, targetVersion), cancellationToken)
+                // #5369: chi chiede il reindex, per il job di un PDF rimasto senza uploader.
+                await _mediator.Send(new ReindexDocumentCommand(id, targetVersion, command.RequestedBy), cancellationToken)
                     .ConfigureAwait(false);
                 enqueued++;
             }

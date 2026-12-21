@@ -14,7 +14,7 @@ internal class RuleSpecCommentEntityConfiguration : IEntityTypeConfiguration<Rul
         builder.Property(e => e.GameId).IsRequired().HasMaxLength(64);
         builder.Property(e => e.Version).IsRequired().HasMaxLength(32);
         builder.Property(e => e.AtomId).HasMaxLength(64);
-        builder.Property(e => e.UserId).IsRequired().HasMaxLength(64);
+        builder.Property(e => e.UserId).IsRequired(false).HasMaxLength(64); // #5369: l'account dell'autore si può cancellare
         builder.Property(e => e.CommentText).IsRequired().HasMaxLength(2000);
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.UpdatedAt);
@@ -45,10 +45,11 @@ internal class RuleSpecCommentEntityConfiguration : IEntityTypeConfiguration<Rul
             .WithMany()
             .HasForeignKey(e => e.GameId)
             .OnDelete(DeleteBehavior.Cascade);
+        // #5369: SET NULL — il commento resta, senza autore.
         builder.HasOne(e => e.User)
             .WithMany()
             .HasForeignKey(e => e.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         // EDIT-05: Threading Relationship (self-referencing)
         builder.HasOne(e => e.ParentComment)

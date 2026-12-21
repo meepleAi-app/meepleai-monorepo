@@ -47,8 +47,8 @@ internal class GetPromptTemplateByIdQueryHandler : IQueryHandler<GetPromptTempla
             Name = template.Name,
             Description = template.Description,
             Category = template.Category,
-            CreatedByUserId = template.CreatedByUserId.ToString(),
-            CreatedByEmail = template.CreatedBy.Email,
+            CreatedByUserId = template.CreatedByUserId.HasValue ? template.CreatedByUserId.Value.ToString() : null,
+            CreatedByEmail = template.CreatedBy != null ? template.CreatedBy.Email : null,
             CreatedAt = template.CreatedAt,
             VersionCount = template.Versions.Count,
             ActiveVersionNumber = template.Versions

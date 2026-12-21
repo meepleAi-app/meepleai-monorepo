@@ -463,11 +463,11 @@ public sealed class CorrelatedGameSessionOnStartTests
     /// <summary>
     /// Seeds a SystemConfiguration row so that IConfigurationService.GetValueAsync reads the
     /// test-overridden value from the DB (not from the raw IConfiguration which is not consulted
-    /// by ConfigurationService). Requires a real user row due to the Restrict FK on created_by_user_id.
+    /// by ConfigurationService). Requires a real user row due to the FK on created_by_user_id.
     /// </summary>
     private static async Task SeedSystemConfigAsync(MeepleAiDbContext db, string key, string value, string valueType)
     {
-        // Ensure the seeder system user exists (FK constraint on created_by_user_id — Restrict delete).
+        // Ensure the seeder system user exists (FK constraint on created_by_user_id).
         var systemUserExists = await db.Users.AnyAsync(u => u.Id == SystemSeederUserId);
         if (!systemUserExists)
         {

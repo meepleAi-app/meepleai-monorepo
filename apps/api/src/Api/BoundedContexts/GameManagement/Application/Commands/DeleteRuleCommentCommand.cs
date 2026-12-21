@@ -37,7 +37,8 @@ internal record DeleteRuleCommentCommand(
 /// <summary>
 /// What a deletion removed: the author of the root comment, and the replies deleted under it.
 /// </summary>
-internal sealed record RuleCommentDeletion(Guid CommentAuthorId, int RepliesDeleted) : IAuditDetails
+// #5369: CommentAuthorId è null quando l'account dell'autore è stato cancellato.
+internal sealed record RuleCommentDeletion(Guid? CommentAuthorId, int RepliesDeleted) : IAuditDetails
 {
     IReadOnlyDictionary<string, object?> IAuditDetails.AuditDetails => new Dictionary<string, object?>(StringComparer.Ordinal)
     {

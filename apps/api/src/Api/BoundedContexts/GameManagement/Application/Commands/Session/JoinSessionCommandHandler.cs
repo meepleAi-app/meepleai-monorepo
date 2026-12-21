@@ -55,8 +55,10 @@ internal sealed class JoinSessionCommandHandler : IRequestHandler<JoinSessionCom
             ?? throw new NotFoundException("Session not found");
 
         // Check max players via tier of the host
-        var hostTierLimits = await _tierService.GetLimitsAsync(session.CreatedByUserId, cancellationToken)
-            .ConfigureAwait(false);
+        // #5369: senza host (account cancellato) vale il piano gratuito, come per un utente che non si trova.
+        var hostTierLimits = session.CreatedByUserId is { } hostId
+            ? await _tierService.GetLimitsAsync(hostId, cancellationToken).ConfigureAwait(false)
+            : Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects.TierLimits.FreeTier;
 
         var currentParticipants = await _dbContext.SessionParticipants
             .CountAsync(p => p.SessionId == invite.SessionId && p.LeftAt == null, cancellationToken)

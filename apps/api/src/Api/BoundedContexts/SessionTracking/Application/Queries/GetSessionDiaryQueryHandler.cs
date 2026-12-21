@@ -31,17 +31,18 @@ internal sealed class GetSessionDiaryQueryHandler
         ArgumentNullException.ThrowIfNull(request);
 
         // C2 fix: verify caller owns the session
-        var sessionOwnerId = await _db.SessionTrackingSessions
+        // #5369: il proprietario può mancare (account cancellato): la sessione c'è, e il suo diario non è di nessuno.
+        var session = await _db.SessionTrackingSessions
             .AsNoTracking()
             .Where(s => s.Id == request.SessionId)
-            .Select(s => (Guid?)s.UserId)
+            .Select(s => new { s.UserId })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (sessionOwnerId is null)
+        if (session is null)
             throw new Api.Middleware.Exceptions.NotFoundException($"Session {request.SessionId} not found.");
 
-        if (sessionOwnerId.Value != request.RequesterId)
+        if (session.UserId != request.RequesterId)
             throw new Api.Middleware.Exceptions.ForbiddenException("Only the session owner can read its diary.");
 
         var query = _db.SessionEvents

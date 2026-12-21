@@ -30,9 +30,10 @@ public record SessionStartedDomainEvent : IDomainEvent
     public Guid SessionId { get; init; }
 
     /// <summary>
-    /// User who owns the session (mapper reads this for the UserId column).
+    /// User who owns the session (mapper reads this for the UserId column). #5369: <c>null</c> quando l'account del
+    /// proprietario è stato cancellato.
     /// </summary>
-    public Guid UserId { get; init; }
+    public Guid? UserId { get; init; }
 
     /// <summary>
     /// Game reference.

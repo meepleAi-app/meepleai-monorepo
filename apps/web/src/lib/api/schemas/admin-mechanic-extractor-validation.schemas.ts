@@ -222,7 +222,7 @@ export type EnqueueRecalcAllResponse = z.infer<typeof EnqueueRecalcAllResponseSc
 export const RecalcJobStatusDtoSchema = z.object({
   id: z.string().uuid(),
   status: RecalcJobStatusSchema,
-  triggeredByUserId: z.string().uuid(),
+  triggeredByUserId: z.string().uuid().nullable(), // #5369: null when the admin's account was deleted
   total: z.number().int(),
   processed: z.number().int(),
   failed: z.number().int(),

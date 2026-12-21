@@ -45,7 +45,7 @@ public class PromptVersionEntity
     /// ID of the user who created this version.
     /// </summary>
     // DDD-PHASE2: Converted to Guid for domain alignment
-    required public Guid CreatedByUserId { get; set; }
+    required public Guid? CreatedByUserId { get; set; } // #5369: NULL quando l'account dell'autore è stato cancellato
 
     /// <summary>
     /// Timestamp when this version was created.
@@ -81,7 +81,7 @@ public class PromptVersionEntity
     /// <summary>
     /// The user who created this version.
     /// </summary>
-    required public UserEntity CreatedBy { get; set; }
+    required public UserEntity? CreatedBy { get; set; }
 
     /// <summary>
     /// Audit log entries for this version.

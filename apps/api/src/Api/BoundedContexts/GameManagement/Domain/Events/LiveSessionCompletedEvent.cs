@@ -16,7 +16,9 @@ internal sealed class LiveSessionCompletedEvent : DomainEventBase
     // Session snapshot for PlayRecord generation
     public Guid? GameId { get; }
     public string GameName { get; }
-    public Guid CreatedByUserId { get; }
+
+    /// <summary>Chi ha creato la partita. #5369: <c>null</c> quando il suo account è stato cancellato.</summary>
+    public Guid? CreatedByUserId { get; }
     public PlayRecordVisibility Visibility { get; }
     public Guid? GroupId { get; }
     public DateTime SessionDate { get; }
@@ -31,7 +33,7 @@ internal sealed class LiveSessionCompletedEvent : DomainEventBase
         int totalTurns,
         Guid? gameId,
         string gameName,
-        Guid createdByUserId,
+        Guid? createdByUserId,
         PlayRecordVisibility visibility,
         Guid? groupId,
         DateTime sessionDate,

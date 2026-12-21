@@ -48,7 +48,9 @@ internal sealed class GetActiveAiUsersQueryHandler
         // PDF Upload users: users who uploaded PDFs in the period
         var pdfUploadUserIds = await _dbContext.PdfDocuments
             .Where(p => p.UploadedAt >= periodStart && p.UploadedAt <= periodEnd)
-            .Select(p => p.UploadedByUserId)
+            // #5369: un PDF rimasto senza uploader non è l'attività di nessuno.
+            .Where(p => p.UploadedByUserId != null)
+            .Select(p => p.UploadedByUserId!.Value)
             .Distinct()
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
@@ -83,6 +85,7 @@ internal sealed class GetActiveAiUsersQueryHandler
 
             var dayPdfUsers = await _dbContext.PdfDocuments
                 .Where(p => p.UploadedAt >= day && p.UploadedAt < dayEnd)
+                .Where(p => p.UploadedByUserId != null) // #5369: un PDF senza uploader non è di nessuno
                 .Select(p => p.UploadedByUserId)
                 .Distinct()
                 .CountAsync(cancellationToken)

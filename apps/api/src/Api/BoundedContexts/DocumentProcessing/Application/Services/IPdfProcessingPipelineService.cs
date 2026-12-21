@@ -20,5 +20,5 @@ internal interface IPdfProcessingPipelineService
     /// What actually happened. Callers MUST NOT infer success from a normal return: several exits
     /// (refused claim, concurrency abort, missing document) do no work at all. Issue #3592.
     /// </returns>
-    Task<PdfPipelineOutcome> ProcessAsync(Guid pdfDocumentId, string filePath, Guid uploadedByUserId, CancellationToken cancellationToken);
+    Task<PdfPipelineOutcome> ProcessAsync(Guid pdfDocumentId, string filePath, Guid? uploadedByUserId, CancellationToken cancellationToken);
 }

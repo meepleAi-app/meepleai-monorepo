@@ -12,7 +12,8 @@ namespace Api.Tests.Integration.GameManagement;
 
 /// <summary>
 /// Integration tests for RuleSpecComment FK constraints.
-/// Tests DeleteBehavior.Restrict for User, DeleteBehavior.Cascade for Game.
+/// Tests DeleteBehavior.SetNull for User (#5369: the comment stays for the others, without an author) and
+/// DeleteBehavior.Cascade for Game.
 /// </summary>
 [Trait("Category", TestCategories.Integration)]
 [Collection("Integration-GroupC")]
@@ -42,7 +43,7 @@ public class RuleSpecCommentForeignKeyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeleteUser_WithRuleSpecComments_ThrowsDbUpdateException()
+    public async Task DeleteUser_WithRuleSpecComments_KeepsThemWithoutAnAuthor()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -71,15 +72,16 @@ public class RuleSpecCommentForeignKeyTests : IAsyncLifetime
         // Use fresh DbContext to test database-level FK constraint, not EF tracking
         await using var freshContext = await Api.Tests.Infrastructure.TestHelpers.CreateDbContextAndMigrateAsync(_connectionString!);
 
-        // Act & Assert - FK Restrict prevents user deletion at DB level
-        var userToDelete = await freshContext.Users.FindAsync(userId);
-        freshContext.Users.Remove(userToDelete!);
+        // Act - the database rule, not EF tracking
+        await freshContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == userId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
-        var act = () => freshContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        var exception = (await act.Should().ThrowAsync<DbUpdateException>()).Which;
-
-        exception.Should().NotBeNull();
-        exception.InnerException?.Message.Should().Contain("foreign key constraint");
+        // Assert - the comment stays, with the author set to null
+        var kept = await freshContext.RuleSpecComments.AsNoTracking()
+            .SingleAsync(c => c.Id == comment.Id, TestContext.Current.CancellationToken);
+        kept.UserId.Should().BeNull();
+        kept.CommentText.Should().Be("Great rules explanation!");
     }
 
     [Fact]

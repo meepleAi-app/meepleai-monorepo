@@ -30,9 +30,10 @@ internal sealed class PdfFailedEvent : DomainEventBase
     public string ErrorMessage { get; }
 
     /// <summary>
-    /// Gets the user who uploaded the document (for notification routing).
+    /// Gets the user who uploaded the document (for notification routing). #5369: <c>null</c> quando il suo account è
+    /// stato cancellato, e allora non c'è nessuno da avvisare.
     /// </summary>
-    public Guid UploadedByUserId { get; }
+    public Guid? UploadedByUserId { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfFailedEvent"/> class.
@@ -47,7 +48,7 @@ internal sealed class PdfFailedEvent : DomainEventBase
         ErrorCategory errorCategory,
         PdfProcessingState failedAtState,
         string errorMessage,
-        Guid uploadedByUserId)
+        Guid? uploadedByUserId)
     {
         PdfDocumentId = pdfDocumentId;
         ErrorCategory = errorCategory;

@@ -36,7 +36,7 @@ public sealed class CreateLiveSessionCompanionIntegrationTestsHostFixture(Shared
 /// (with a non-null TrackingSessionId) AND a companion SessionTracking.Session whose
 /// Id equals that TrackingSessionId — committed atomically in one EF transaction.
 ///
-/// The companion Session FKs both <c>users</c> and <c>shared_games</c> (Restrict), so the
+/// The companion Session FKs both <c>users</c> and <c>shared_games</c>, so the
 /// test seeds a user and a shared game before sending the command.
 /// </summary>
 [Collection("Integration-GroupC")]

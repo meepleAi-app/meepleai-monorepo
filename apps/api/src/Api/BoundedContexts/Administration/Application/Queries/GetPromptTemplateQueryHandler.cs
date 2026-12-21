@@ -39,8 +39,8 @@ internal class GetPromptTemplateQueryHandler : IQueryHandler<GetPromptTemplateQu
             Description = template.Description,
             Category = template.Category,
             CreatedAt = template.CreatedAt,
-            CreatedByUserId = template.CreatedByUserId.ToString(),
-            CreatedByEmail = template.CreatedBy.Email
+            CreatedByUserId = template.CreatedByUserId.HasValue ? template.CreatedByUserId.Value.ToString() : null,
+            CreatedByEmail = template.CreatedBy != null ? template.CreatedBy.Email : null
         };
     }
 }

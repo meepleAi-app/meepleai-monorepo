@@ -61,7 +61,8 @@ internal sealed class PlayRecordStatsCacheInvalidationHandler
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (userId == Guid.Empty)
+        // #5369: null anche quando il creatore ha cancellato l'account; non c'è nessuno da invalidare.
+        if (userId is null || userId == Guid.Empty)
         {
             _logger.LogWarning(
                 "PlayRecordCompletedEvent for record {RecordId} resolved no owner — skipping stats cache eviction",
@@ -95,7 +96,11 @@ internal sealed class PlayRecordStatsCacheInvalidationHandler
 
         // PlayRecordDeletedEvent carries DeletedByUserId directly — no DB lookup needed
         // (the soft-deleted row may even be filtered out by the global query filter).
-        var userId = notification.DeletedByUserId;
+        // #5369: un record il cui creatore ha cancellato l'account non ha statistiche di nessuno da invalidare.
+        if (notification.DeletedByUserId is not { } userId)
+        {
+            return;
+        }
 
         // Defense in depth: refuse Guid.Empty so a misconfigured caller (seed script,
         // anonymous delete) cannot evict a bogus "player-stats:00000000-..." tag. Mirrors

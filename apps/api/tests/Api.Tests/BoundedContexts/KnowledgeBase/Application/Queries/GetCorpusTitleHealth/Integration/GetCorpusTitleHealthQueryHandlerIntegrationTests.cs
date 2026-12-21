@@ -67,7 +67,7 @@ public sealed class GetCorpusTitleHealthQueryHandlerIntegrationTests : IAsyncLif
     public async Task Handle_RealPostgres_GroupsPerGame_ComputesBandLanguageAndCoverage()
     {
         // Arrange ----------------------------------------------------------------
-        // pdf_documents.UploadedByUserId is a Restrict FK to users → seed the uploader once.
+        // pdf_documents.UploadedByUserId is an FK to users (SetNull since #5369) → seed the uploader once.
         _dbContext.Users.Add(new UserEntity
         {
             Id = _uploaderId,

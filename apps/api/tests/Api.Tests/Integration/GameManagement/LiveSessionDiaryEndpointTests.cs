@@ -321,7 +321,7 @@ public sealed class LiveSessionDiaryEndpointTests : IClassFixture<LiveSessionDia
         // per test.
         var session = await scope.ServiceProvider.GetRequiredService<ILiveSessionRepository>()
             .GetByIdAsync(sessionId);
-        await mediator.Send(new StartLiveSessionCommand(sessionId, session!.CreatedByUserId, UserTier.Free, Role.User));
+        await mediator.Send(new StartLiveSessionCommand(sessionId, session!.CreatedByUserId!.Value, UserTier.Free, Role.User));
         await mediator.Send(new CompleteLiveSessionCommand(sessionId));
     }
 

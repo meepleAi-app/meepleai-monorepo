@@ -67,7 +67,8 @@ internal sealed class KbSearchProviderAdapter(IMediator mediator, MeepleAiDbCont
             Query: question,
             // Evaluation runs start from /admin/kb/docs/{docId}/evaluations (RequireAdminOrAbove).
             // #5281: the evaluation is about ONE document: read it as its uploader does, so it is never filtered out.
-            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.User(pdfMeta.UploadedByUserId)),
+            // #5369: un PDF rimasto senza uploader si legge come lo legge chiunque: un PDF non pubblico, qui, non si vede più.
+            Access: SearchAccess.AlreadyCheckedFor(PdfViewer.Of(pdfMeta.UploadedByUserId)),
             TopK: topK,
             Language: pdfMeta.Language ?? "en",
             PdfDocumentIds: new[] { docId });

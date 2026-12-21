@@ -10,7 +10,7 @@ public class RuleSpecCommentEntity
     // DDD-PHASE2: Converted to Guid for domain alignment
     public Guid? AtomId { get; set; }
     // DDD-PHASE2: Converted to Guid for domain alignment
-    public Guid UserId { get; set; }
+    public Guid? UserId { get; set; } // #5369: NULL quando l'account dell'autore è stato cancellato
     public string CommentText { get; set; } = default!;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
@@ -34,7 +34,7 @@ public class RuleSpecCommentEntity
 
     // Navigation Properties
     public SharedGameEntity Game { get; set; } = default!;
-    public UserEntity User { get; set; } = default!;
+    public UserEntity? User { get; set; }
 
     // EDIT-05: Threading Navigation Properties
     public RuleSpecCommentEntity? ParentComment { get; set; }

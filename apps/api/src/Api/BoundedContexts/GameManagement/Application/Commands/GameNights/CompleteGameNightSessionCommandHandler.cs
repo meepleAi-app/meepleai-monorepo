@@ -118,7 +118,8 @@ internal sealed class CompleteGameNightSessionCommandHandler : ICommandHandler<C
             // IDOR guard targets direct HTTP callers, so we finalize on behalf of the tracking session's
             // owner to avoid spuriously blocking a legitimate game-night completion.
                 await _mediator.Send(
-                    new FinalizeSessionCommand(trackingSessionId, finalRanks, session.UserId, NoWinner: !command.WinnerId.HasValue),
+                    // #5369: l'organizzatore, se l'account del proprietario della sessione è stato cancellato.
+                    new FinalizeSessionCommand(trackingSessionId, finalRanks, session.UserId ?? command.UserId, NoWinner: !command.WinnerId.HasValue),
                     ct).ConfigureAwait(false);
 
                 return trackingSessionId;

@@ -12,7 +12,8 @@ namespace Api.Tests.Integration.Authentication;
 
 /// <summary>
 /// Integration tests for ShareLink FK constraints.
-/// Tests DeleteBehavior.Cascade for ChatThread, DeleteBehavior.Restrict for Creator.
+/// Tests DeleteBehavior.Cascade for ChatThread and for Creator: a share link is the creator's own data,
+/// and since #5369 it goes with the account.
 /// </summary>
 [Trait("Category", TestCategories.Integration)]
 [Collection("Integration-GroupB")]
@@ -93,7 +94,7 @@ public class ShareLinkForeignKeyTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DeleteUser_WithActiveShareLinks_ThrowsDbUpdateException()
+    public async Task DeleteUser_WithActiveShareLinks_DeletesThemWithTheAccount()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -124,14 +125,19 @@ public class ShareLinkForeignKeyTests : IAsyncLifetime
         _dbContext.ShareLinks.Add(shareLink);
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Act & Assert - FK Restrict prevents user deletion with active share links
-        // EF Core throws InvalidOperationException immediately on Remove() when FK is severed
-        var act = () =>
-            _dbContext.Users.Remove(user);
-        var exception = act.Should().Throw<InvalidOperationException>().Which;
+        // #5369: la regola si misura nel database, non nel tracker di EF: si stacca tutto e si cancella la riga.
+        _dbContext.ChangeTracker.Clear();
+        await _dbContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == userId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
-        exception.Should().NotBeNull();
-        exception.Message.Should().Contain("has been severed");
+        // Assert - the link goes with its creator
+        (await _dbContext.ShareLinks.AsNoTracking()
+            .AnyAsync(l => l.Id == shareLink.Id, TestContext.Current.CancellationToken))
+            .Should().BeFalse();
+        (await _dbContext.Users.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(u => u.Id == userId, TestContext.Current.CancellationToken))
+            .Should().BeFalse();
     }
 
     [Fact]

@@ -17,7 +17,12 @@ internal sealed class PdfDocument : AggregateRoot<Guid>
     public string FilePath { get; private set; }
     public FileSize FileSize { get; private set; }
     public string ContentType { get; private set; }
-    public Guid UploadedByUserId { get; private set; }
+
+    /// <summary>
+    /// Chi ha caricato il PDF. <c>null</c> quando il suo account è stato cancellato e il PDF è rimasto perché un altro
+    /// utente lo usa (#5369, #4638 decisione (a)): un <c>null</c> non è l'uploader di nessuno.
+    /// </summary>
+    public Guid? UploadedByUserId { get; private set; }
     public DateTime UploadedAt { get; private set; }
 
     // Issue #4215: New granular state tracking (7 states)
@@ -212,7 +217,7 @@ internal sealed class PdfDocument : AggregateRoot<Guid>
         FileName fileName,
         string filePath,
         FileSize fileSize,
-        Guid uploadedByUserId,
+        Guid? uploadedByUserId,
         DateTime uploadedAt,
         DateTime? processedAt,
         int? pageCount,

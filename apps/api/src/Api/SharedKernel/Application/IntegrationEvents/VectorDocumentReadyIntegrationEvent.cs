@@ -43,9 +43,10 @@ internal sealed record VectorDocumentReadyIntegrationEvent : IIntegrationEvent
     public required Guid PdfDocumentId { get; init; }
 
     /// <summary>
-    /// The user who uploaded the PDF.
+    /// The user who uploaded the PDF. #5369: <c>null</c> quando il suo account è stato cancellato e il PDF è rimasto
+    /// agli altri.
     /// </summary>
-    public required Guid UploadedByUserId { get; init; }
+    public required Guid? UploadedByUserId { get; init; }
 
     /// <summary>
     /// The original file name of the uploaded PDF.

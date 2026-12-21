@@ -7,7 +7,7 @@
  * is not the creator, so no surface may decide these controls from the role.
  */
 export function isSessionCreator(
-  session: { readonly createdByUserId: string } | null | undefined,
+  session: { readonly createdByUserId: string | null } | null | undefined,
   userId: string | null | undefined
 ): boolean {
   return session != null && userId != null && userId !== '' && session.createdByUserId === userId;

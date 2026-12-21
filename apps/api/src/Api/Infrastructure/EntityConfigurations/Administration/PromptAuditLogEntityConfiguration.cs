@@ -14,7 +14,7 @@ internal class PromptAuditLogEntityConfiguration : IEntityTypeConfiguration<Prom
         builder.Property(e => e.TemplateId).IsRequired().HasMaxLength(64);
         builder.Property(e => e.VersionId).HasMaxLength(64);
         builder.Property(e => e.Action).IsRequired().HasMaxLength(64);
-        builder.Property(e => e.ChangedByUserId).IsRequired().HasMaxLength(64);
+        builder.Property(e => e.ChangedByUserId).IsRequired(false).HasMaxLength(64); // #5369: l'account dell'autore si può cancellare
         builder.Property(e => e.ChangedAt).IsRequired();
         builder.Property(e => e.Details).HasMaxLength(2048);
         builder.HasOne(e => e.Template)
@@ -28,7 +28,7 @@ internal class PromptAuditLogEntityConfiguration : IEntityTypeConfiguration<Prom
         builder.HasOne(e => e.ChangedBy)
             .WithMany()
             .HasForeignKey(e => e.ChangedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(e => e.TemplateId);
         builder.HasIndex(e => e.VersionId);
         builder.HasIndex(e => e.ChangedAt);

@@ -111,12 +111,21 @@ internal static class UserProfileEndpoints
                 Email = payload.Email,
                 AvatarUrl = payload.AvatarUrl,
                 Bio = payload.Bio,
+                CurrentPassword = payload.CurrentPassword,
             };
 
-            await mediator.Send(command, ct).ConfigureAwait(false);
+            var result = await mediator.Send(command, ct).ConfigureAwait(false);
             logger.LogInformation("Profile updated for user {UserId}", session.Principal!.Subject.Id);
 
-            return Results.Json(new { ok = true, message = "Profile updated successfully" });
+            // #5449: the same answer for a free address and for one that belongs to another account.
+            return Results.Json(new
+            {
+                ok = true,
+                message = result.EmailChangePending
+                    ? "We have written to the new address. The email changes when the link we sent there is followed."
+                    : "Profile updated successfully",
+                emailChangePending = result.EmailChangePending,
+            });
         })
         .RequireSession() // Issue #1446: Automatic session validation
         .RequireAuthorization()
@@ -132,12 +141,14 @@ internal static class UserProfileEndpoints
 **Validation**:
 - Display name cannot be empty
 - Email must be valid format
-- Email must not be in use by another user
+
+**Email change** (#5449): a new address does not change the account. It needs `currentPassword` (unless the account has no password, i.e. OAuth only), and starts a change confirmed from a link sent to the new address; the current address gets a notice with a link to cancel. The answer carries `emailChangePending: true` and is the same whether the new address is free or belongs to another account. At most 5 changes an hour per account (429 `email_change_rate_limited`).
 
 **Security**: Users can only update their own profile.")
         .Produces(200)
         .Produces(400)
-        .Produces(401);
+        .Produces(401)
+        .Produces(429);
     }
 
     private static void MapChangePassword(RouteGroupBuilder group)
@@ -636,7 +647,12 @@ internal record SaveUserInterestsPayload(List<string> Interests);
 /// <summary>
 /// Payload for updating user profile.
 /// </summary>
-internal record UpdateProfilePayload(string? DisplayName, string? Email, string? AvatarUrl, string? Bio);
+internal record UpdateProfilePayload(
+    string? DisplayName,
+    string? Email,
+    string? AvatarUrl,
+    string? Bio,
+    string? CurrentPassword = null);
 
 /// <summary>
 /// Payload for changing password.

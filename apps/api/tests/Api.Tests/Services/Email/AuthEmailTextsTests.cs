@@ -1,4 +1,5 @@
 using System.Reflection;
+using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.Services.Email;
 using Api.Tests.Constants;
 using FluentAssertions;
@@ -24,6 +25,22 @@ public sealed class AuthEmailTextsTests
             names.Add(property.Name);
 
         return names;
+    }
+
+    /// <summary>
+    /// #5449: the notice to the old address says that its link works also after the confirmation, for the window the
+    /// code gives it (<see cref="EmailChangeRequest.RevertWindow"/>): a text that promised more, or less, would mislead
+    /// the owner at the one moment it matters.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "5449")]
+    [InlineData("en", "after the new address is confirmed, for 7 days")]
+    [InlineData("it", "anche dopo la conferma del nuovo indirizzo, per 7 giorni")]
+    public void The_change_notice_says_its_link_works_after_the_confirmation_for_the_revert_window(string language, string words)
+    {
+        words.Should().Contain($" {(int)EmailChangeRequest.RevertWindow.TotalDays} ", "the words must follow the window of the code");
+
+        AuthEmailTexts.For(language).ChangeNoticeExpiry.Should().Contain(words);
     }
 
     [Theory]

@@ -467,6 +467,57 @@ public sealed class User : AggregateRoot<Guid>
     }
 
     /// <summary>
+    /// #5449: moves the account to an address whose owner has just followed the confirmation link sent there. Following
+    /// it proves the address, so the account is verified on it, whatever it was on the old one; the grace period of an
+    /// unverified account ends here.
+    /// </summary>
+    /// <remarks>
+    /// Raises <see cref="EmailChangedEvent"/>, not <see cref="EmailVerifiedEvent"/>: the account changed address, it did
+    /// not finish its registration. <see cref="UpdateEmail"/> stays as it is for the admin panel, which is out of #5449.
+    /// </remarks>
+    public void ConfirmEmailChange(Email newEmail, DateTime now)
+    {
+        ArgumentNullException.ThrowIfNull(newEmail);
+
+        if (Email != newEmail)
+        {
+            var oldEmail = Email;
+            Email = newEmail;
+            AddDomainEvent(new EmailChangedEvent(Id, oldEmail, newEmail));
+        }
+
+        EmailVerified = true;
+        EmailVerifiedAt = now;
+        VerificationGracePeriodEndsAt = null;
+    }
+
+    /// <summary>
+    /// #5449: brings the account back to the address it had before a confirmed change, because the owner of that address
+    /// followed the link of the notice. The verification is the one the account had there, as the change request kept
+    /// it at the confirmation, grace period included: what the account had given up comes back as it was.
+    /// </summary>
+    /// <remarks>Raises <see cref="EmailChangedEvent"/>, as every move of the address does.</remarks>
+    public void RevertEmailChange(
+        Email previousEmail,
+        bool emailVerified,
+        DateTime? emailVerifiedAt,
+        DateTime? verificationGracePeriodEndsAt)
+    {
+        ArgumentNullException.ThrowIfNull(previousEmail);
+
+        if (Email != previousEmail)
+        {
+            var abandonedEmail = Email;
+            Email = previousEmail;
+            AddDomainEvent(new EmailChangedEvent(Id, abandonedEmail, previousEmail));
+        }
+
+        EmailVerified = emailVerified;
+        EmailVerifiedAt = emailVerifiedAt;
+        VerificationGracePeriodEndsAt = verificationGracePeriodEndsAt;
+    }
+
+    /// <summary>
     /// Updates the user's display name.
     /// </summary>
     public void UpdateDisplayName(string newDisplayName)

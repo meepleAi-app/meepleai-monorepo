@@ -73,20 +73,8 @@ internal class PasswordResetService : IPasswordResetService
             return true;
         }
 
-        // Invalidate any existing unused tokens for this user.
-        // #3882: .AsTracking() richiesto — il default del DbContext e' NoTracking (PERF-06), quindi
-        // senza di esso il token.IsUsed = true sotto non raggiungeva alcun change tracker: ogni
-        // "reinvia" lasciava validi anche i link precedenti, e un utente poteva accumulare token
-        // attivi senza limite.
-        var existingTokens = await _db.PasswordResetTokens
-            .AsTracking()
-            .Where(t => t.UserId == user.Id && !t.IsUsed && t.ExpiresAt > now)
-            .ToListAsync(ct).ConfigureAwait(false);
-
-        foreach (var token in existingTokens)
-        {
-            token.IsUsed = true;
-        }
+        // Invalidate any existing unused tokens for this user; saved below, with the new one.
+        await InvalidateOpenTokensAsync(user.Id, ct).ConfigureAwait(false);
 
         // Generate new token
         var tokenBytes = RandomNumberGenerator.GetBytes(TokenSize);
@@ -141,6 +129,27 @@ internal class PasswordResetService : IPasswordResetService
             user.Id);
 
         return true;
+    }
+
+    public async Task<int> InvalidateOpenTokensAsync(Guid userId, CancellationToken ct = default)
+    {
+        var now = _timeProvider.GetUtcNow().UtcDateTime;
+
+        // #3882: .AsTracking() richiesto — il default del DbContext e' NoTracking (PERF-06), quindi
+        // senza di esso il token.IsUsed = true sotto non raggiungeva alcun change tracker: ogni
+        // "reinvia" lasciava validi anche i link precedenti, e un utente poteva accumulare token
+        // attivi senza limite.
+        var openTokens = await _db.PasswordResetTokens
+            .AsTracking()
+            .Where(t => t.UserId == userId && !t.IsUsed && t.ExpiresAt > now)
+            .ToListAsync(ct).ConfigureAwait(false);
+
+        foreach (var token in openTokens)
+        {
+            token.IsUsed = true;
+        }
+
+        return openTokens.Count;
     }
 
     public async Task<bool> ValidateResetTokenAsync(string token, CancellationToken ct = default)

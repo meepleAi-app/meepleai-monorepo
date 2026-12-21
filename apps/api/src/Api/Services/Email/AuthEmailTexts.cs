@@ -3,8 +3,8 @@ using Api.BoundedContexts.Authentication.Domain.Constants;
 namespace Api.Services.Email;
 
 /// <summary>
-/// The words of the account emails (password reset, email verification, two-factor disabled, suspended,
-/// reactivated, locked), in the language of the user they are sent to (#4812). Italian when the recipient's
+/// The words of the account emails (password reset, email verification, email change, two-factor disabled,
+/// suspended, reactivated, locked), in the language of the user they are sent to (#4812). Italian when the recipient's
 /// <c>User.Language</c> is Italian, English otherwise — English being what every one of these said before.
 /// </summary>
 /// <remarks>
@@ -55,6 +55,25 @@ internal sealed class AuthEmailTexts
     public required string VerifyButton { get; init; }
     public required string VerifyExpiry { get; init; }
     public required string VerifyIgnore { get; init; }
+
+    // Email change (#5449): the confirmation, to the new address
+    public required string ChangeConfirmSubject { get; init; }
+    public required string ChangeConfirmTitle { get; init; }
+    public required string ChangeConfirmHeading { get; init; }
+    public required string ChangeConfirmBody { get; init; }
+    public required string ChangeConfirmButton { get; init; }
+    public required string ChangeConfirmExpiry { get; init; }
+    public required string ChangeConfirmIgnore { get; init; }
+
+    // Email change (#5449): the notice, to the address the account is on
+    public required string ChangeNoticeSubject { get; init; }
+    public required string ChangeNoticeTitle { get; init; }
+    public required string ChangeNoticeHeading { get; init; }
+    public required Func<string, string> ChangeNoticeBody { get; init; }
+    public required string ChangeNoticeCancelPrompt { get; init; }
+    public required string ChangeNoticeButton { get; init; }
+    public required string ChangeNoticeExpiry { get; init; }
+    public required string ChangeNoticeIgnore { get; init; }
 
     // Two-factor authentication disabled
     public required string TwoFactorSubject { get; init; }
@@ -150,6 +169,23 @@ internal sealed class AuthEmailTexts
         VerifyExpiry = "This verification link will expire in 24 hours for security reasons.",
         VerifyIgnore = "If you didn't create a MeepleAI account, you can safely ignore this email.",
 
+        ChangeConfirmSubject = "Confirm your new MeepleAI email",
+        ChangeConfirmTitle = "Confirm your new email",
+        ChangeConfirmHeading = "Is this your new address?",
+        ChangeConfirmBody = "Someone asked to move a MeepleAI account to this address. If it was you, confirm it with the button below: until then, the account stays on the address it has now.",
+        ChangeConfirmButton = "Confirm new email",
+        ChangeConfirmExpiry = "This link expires in 24 hours, and it stops working if a newer change is asked.",
+        ChangeConfirmIgnore = "If you did not ask for this, ignore this email: nothing changes.",
+
+        ChangeNoticeSubject = "Your MeepleAI email is about to change",
+        ChangeNoticeTitle = "Email change requested",
+        ChangeNoticeHeading = "Someone asked to change your email",
+        ChangeNoticeBody = newEmail => $"We received a request to move your MeepleAI account to the address <strong>{newEmail}</strong>. Your account stays on this address until the new one is confirmed from the link we sent there.",
+        ChangeNoticeCancelPrompt = "If you did not ask for it, use the button below: it stops the change, or brings your account back to this address if the new one was already confirmed.",
+        ChangeNoticeButton = "Cancel the change",
+        ChangeNoticeExpiry = "This link works also after the new address is confirmed, for 7 days: it brings your account back to this address with its verification, signs out every device and voids every password reset link. Then sign in again and, if your account has a password, change it.",
+        ChangeNoticeIgnore = "If you asked for it yourself, you do not need to do anything.",
+
         TwoFactorSubject = "Two-Factor Authentication Disabled",
         TwoFactorBannerHeading = "Security Alert",
         TwoFactorReasonByAdmin = "An administrator has disabled two-factor authentication on your account, likely due to a support request for lost authenticator access.",
@@ -236,6 +272,23 @@ internal sealed class AuthEmailTexts
         VerifyButton = "Verifica l'indirizzo email",
         VerifyExpiry = "Questo link di verifica scade tra 24 ore, per motivi di sicurezza.",
         VerifyIgnore = "Se non hai creato un account MeepleAI, puoi ignorare questa email.",
+
+        ChangeConfirmSubject = "Conferma la nuova email di MeepleAI",
+        ChangeConfirmTitle = "Conferma la nuova email",
+        ChangeConfirmHeading = "È il tuo nuovo indirizzo?",
+        ChangeConfirmBody = "È stato chiesto di spostare un account MeepleAI su questo indirizzo. Se sei stato tu, confermalo con il pulsante qui sotto: fino ad allora l'account resta sull'indirizzo che ha adesso.",
+        ChangeConfirmButton = "Conferma la nuova email",
+        ChangeConfirmExpiry = "Questo link scade tra 24 ore, e smette di funzionare se viene chiesto un cambio più recente.",
+        ChangeConfirmIgnore = "Se non l'hai chiesto tu, ignora questa email: non cambia nulla.",
+
+        ChangeNoticeSubject = "L'email del tuo account MeepleAI sta per cambiare",
+        ChangeNoticeTitle = "Richiesto un cambio di email",
+        ChangeNoticeHeading = "È stato chiesto di cambiare la tua email",
+        ChangeNoticeBody = newEmail => $"Abbiamo ricevuto la richiesta di spostare il tuo account MeepleAI sull'indirizzo <strong>{newEmail}</strong>. L'account resta su questo indirizzo finché il nuovo non viene confermato dal link che gli abbiamo mandato.",
+        ChangeNoticeCancelPrompt = "Se non l'hai chiesto tu, usa il pulsante qui sotto: ferma il cambio, o riporta l'account su questo indirizzo se il nuovo è già stato confermato.",
+        ChangeNoticeButton = "Annulla il cambio",
+        ChangeNoticeExpiry = "Il link funziona anche dopo la conferma del nuovo indirizzo, per 7 giorni: riporta l'account su questo indirizzo con la sua verifica, chiude tutte le sessioni aperte e annulla i link per reimpostare la password. Poi accedi di nuovo e, se l'account ha una password, cambiala.",
+        ChangeNoticeIgnore = "Se l'hai chiesto tu, non devi fare nulla.",
 
         TwoFactorSubject = "Autenticazione a due fattori disattivata",
         TwoFactorBannerHeading = "Avviso di sicurezza",

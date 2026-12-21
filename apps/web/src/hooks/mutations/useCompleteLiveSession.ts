@@ -4,7 +4,7 @@
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { invalidateLiveSessionDependents } from '@/hooks/queries/useInProgressLiveSession';
 import { liveSessionKeys } from '@/hooks/queries/useLiveSession';
 import { api } from '@/lib/api';
 import { gameNightLiveKeys } from '@/lib/game-nights/hooks/useGameNightLive';
@@ -18,7 +18,7 @@ export function useCompleteLiveSession(sessionId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: liveSessionKeys.detail(sessionId) });
       // #5464: a completed game is no longer «in corso» on the bar of every page.
-      void queryClient.invalidateQueries({ queryKey: inProgressLiveSessionKey });
+      invalidateLiveSessionDependents(queryClient);
     },
     // #4752 (the night → live game bridge): a game played from a night closes that night's sitting too, and
     // the night's reads (the detail page's games list, the night-live page, its diary) must follow — or

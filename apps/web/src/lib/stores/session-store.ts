@@ -16,7 +16,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 
-import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { invalidateLiveSessionDependents } from '@/hooks/queries/useInProgressLiveSession';
 import { api } from '@/lib/api';
 import { RateLimitError } from '@/lib/api/core/errors';
 import type {
@@ -29,12 +29,13 @@ import type {
 import { getQueryClient } from '@/lib/queryClient';
 
 /**
- * #5464: the bar of the game in progress, on every page, reads `GET /live-sessions/in-progress`. A store is not a
- * component and has no hook to ask the QueryClient with, so it asks the browser's one (the one `QueryProvider` gives
- * the app): a pause, a resume and a completion that went through must tell the bar.
+ * #5464: the bar of the game in progress, on every page, reads `GET /live-sessions/in-progress`, and the library home
+ * shows «in corso» on a card. A store is not a component and has no hook to ask the QueryClient with, so it asks the
+ * browser's one (the one `QueryProvider` gives the app): a pause, a resume and a completion that went through must
+ * tell both, and `invalidateLiveSessionDependents` is the one place that does.
  */
 function invalidateInProgressBar(): void {
-  void getQueryClient().invalidateQueries({ queryKey: inProgressLiveSessionKey });
+  invalidateLiveSessionDependents(getQueryClient());
 }
 
 /**

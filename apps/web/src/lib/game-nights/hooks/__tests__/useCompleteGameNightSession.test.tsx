@@ -11,6 +11,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
 import { ConflictError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
@@ -65,16 +66,18 @@ describe('useCompleteGameNightSession', () => {
 
 describe('useCompleteGameNightSession — la barra della partita in corso (#5464)', () => {
   // La partita completata non è più «in corso»: la barra in cima a ogni pagina la legge dal server e, con i default
-  // dell'app (`makeQueryClient`), direbbe «In corso» fino alla lettura successiva se chi completa non lo dicesse.
+  // dell'app (`makeQueryClient`), direbbe «In corso» fino alla lettura successiva se chi completa non lo dicesse. Lo
+  // stesso vale per la carta della home della libreria: «in corso» e giorno dell'ultima partita.
   function seededClient(): QueryClient {
     const qc = makeQueryClient();
     qc.setQueryData(inProgressLiveSessionKey, null);
+    qc.setQueryData(libraryHomeKey, { games: [] });
     return qc;
   }
 
   beforeEach(() => vi.clearAllMocks());
 
-  it('invalida la lettura della barra quando la partita è completata', async () => {
+  it('invalida la lettura della barra e la home della libreria quando la partita è completata', async () => {
     completeSessionMock.mockResolvedValue(undefined);
     const qc = seededClient();
     const { result } = renderHook(() => useCompleteGameNightSession(GN), { wrapper: wrapper(qc) });
@@ -83,6 +86,7 @@ describe('useCompleteGameNightSession — la barra della partita in corso (#5464
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(qc.getQueryState(inProgressLiveSessionKey)?.isInvalidated).toBe(true);
+    expect(qc.getQueryState(libraryHomeKey)?.isInvalidated).toBe(true);
   });
 
   it('non la tocca se il server rifiuta: la partita è ancora in corso', async () => {
@@ -94,5 +98,6 @@ describe('useCompleteGameNightSession — la barra della partita in corso (#5464
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(qc.getQueryState(inProgressLiveSessionKey)?.isInvalidated).toBe(false);
+    expect(qc.getQueryState(libraryHomeKey)?.isInvalidated).toBe(false);
   });
 });

@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 
 import { sessionsKeys } from '@/hooks/queries/useActiveSessions';
 import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
 import { recentCompanionsKeys } from '@/hooks/queries/useRecentCompanions';
 import { ApiError } from '@/lib/api/core/errors';
 import type { RecentCompanionDto } from '@/lib/api/schemas/live-sessions.schemas';
@@ -815,8 +816,9 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
   });
 
   // The active games are read by the dashboard and the play panel, the game in progress by the bar of every page (#5464),
-  // and the companions by this sheet when it opens again: none would show the new game until a window focus.
-  it('a game that started: the active games, the bar and the recent companions are read again', async () => {
+  // the library home by the «in corso» of a card, and the companions by this sheet when it opens again: none would show
+  // the new game until a window focus.
+  it('a game that started: the active games, the bar, the home and the recent companions are read again', async () => {
     const { queryClient } = renderSheet();
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
@@ -825,6 +827,7 @@ describe('WhoPlaysSheet — «Inizia la partita» (#5315)', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/sessions/live-1/live'));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: sessionsKeys.active() });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: libraryHomeKey });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: recentCompanionsKeys.all });
   });
 

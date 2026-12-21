@@ -13,6 +13,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { useCompleteLiveSession } from '../useCompleteLiveSession';
 import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
 import { liveSessionKeys } from '@/hooks/queries/useLiveSession';
 import { makeQueryClient } from '@/lib/queryClient';
 import { gameNightLiveKeys } from '@/lib/game-nights/hooks/useGameNightLive';
@@ -92,8 +93,9 @@ describe('useCompleteLiveSession (#2503)', () => {
 
   // #5464: the bar of the game in progress, on every page of the shell, reads `GET /live-sessions/in-progress`. With the
   // app's defaults (`makeQueryClient`: 5 minutes of freshness, no refetch on mount) a completed game would stay on the
-  // bar until the next poll, so the success must invalidate that key.
-  it('invalidates the bar of the game in progress on success, and only on success', async () => {
+  // bar until the next poll, so the success must invalidate that key — and the library home's, whose card says «in
+  // corso» and the day of the last game.
+  it('invalidates the bar and the library home on success, and only on success', async () => {
     completeSessionMock.mockResolvedValueOnce(undefined);
     const qc = makeQueryClient();
     const invalidateSpy = vi.spyOn(qc, 'invalidateQueries');
@@ -106,6 +108,7 @@ describe('useCompleteLiveSession (#2503)', () => {
     });
 
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: libraryHomeKey });
 
     // A refused «Termina partita» changed nothing on the bar.
     invalidateSpy.mockClear();
@@ -119,6 +122,7 @@ describe('useCompleteLiveSession (#2503)', () => {
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: libraryHomeKey });
   });
 
   // #4752 (the night → live game bridge): a game played from a night closes that night's sitting too, so the

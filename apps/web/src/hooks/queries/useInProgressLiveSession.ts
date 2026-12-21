@@ -5,16 +5,28 @@
  *
  * La barra legge il server, non uno store del client: c'è anche dopo un ricaricamento e su un altro dispositivo. Il
  * prezzo è che chi cambia lo stato di una partita (avvia, pausa, riprendi, completa) deve dirlo qui, con
- * {@link useInvalidateInProgressLiveSession}: con i default dell'app (cinque minuti di freschezza, niente rilettura al
- * montaggio) la barra altrimenti direbbe «In corso» per una partita già finita fino al giro successivo.
+ * {@link invalidateLiveSessionDependents} (o l'hook {@link useInvalidateInProgressLiveSession}): con i default
+ * dell'app (cinque minuti di freschezza, niente rilettura al montaggio) la barra altrimenti direbbe «In corso» per una
+ * partita già finita fino al giro successivo.
+ *
+ * Le letture che dipendono dalle partite sono **due**: la barra e la home della libreria (il «in corso» e il giorno
+ * dell'ultima partita di una carta). Le rinnova una funzione sola, perché un punto che ne invalidasse una e scordasse
+ * l'altra lascerebbe la carta e la barra in disaccordo fino a due minuti (#5464).
  */
 
 import { useCallback } from 'react';
 
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import type { InProgressLiveSession } from '@/lib/api/schemas/in-progress-live-session.schemas';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 
 export const inProgressLiveSessionKey = ['live-sessions', 'in-progress'] as const;
 
@@ -31,10 +43,20 @@ export function useInProgressLiveSession(): UseQueryResult<InProgressLiveSession
   });
 }
 
-/** Il gesto di chi ha cambiato lo stato di una partita: la barra la rilegge. Stabile fra un render e l'altro. */
+/**
+ * Il gesto di chi ha cambiato lo stato di una partita (avvia, pausa, riprendi, completa): la barra e la home della
+ * libreria la rileggono. **L'unico punto** che invalida `inProgressLiveSessionKey`: chi ha un `QueryClient` lo passa;
+ * chi non è un componente (uno store) usa quello del browser, lo stesso che `QueryProvider` monta.
+ */
+export function invalidateLiveSessionDependents(queryClient: QueryClient = getQueryClient()): void {
+  void queryClient.invalidateQueries({ queryKey: inProgressLiveSessionKey });
+  void invalidateLibraryHome(queryClient);
+}
+
+/** Il gesto di chi ha cambiato lo stato di una partita, per un componente. Stabile fra un render e l'altro. */
 export function useInvalidateInProgressLiveSession(): () => void {
   const queryClient = useQueryClient();
   return useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: inProgressLiveSessionKey });
+    invalidateLiveSessionDependents(queryClient);
   }, [queryClient]);
 }

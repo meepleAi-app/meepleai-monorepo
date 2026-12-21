@@ -42,7 +42,7 @@ import { GameTintScope } from '@/components/ui/game-tint';
 import { Button } from '@/components/ui/primitives/button';
 import { sessionsKeys } from '@/hooks/queries/useActiveSessions';
 import { useGameToolkitScoring } from '@/hooks/queries/useGameToolkitScoring';
-import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { invalidateLiveSessionDependents } from '@/hooks/queries/useInProgressLiveSession';
 import { recentCompanionsKeys, useRecentCompanions } from '@/hooks/queries/useRecentCompanions';
 import { useSelfPlayer } from '@/hooks/useSelfPlayer';
 import { trackSessionCreated } from '@/lib/analytics/flywheel-events';
@@ -319,10 +319,10 @@ function WhoPlaysBody({
       return;
     }
     // The game exists and has started. The active games (the dashboard and the play panel), the game in progress (the
-    // bar on top of every page, #5464) and the companions (this sheet, opened again) are read again, then the game
-    // opens. The guard stays up: nothing else is sent from here.
+    // bar on top of every page and the library home, #5464) and the companions (this sheet, opened again) are read
+    // again, then the game opens. The guard stays up: nothing else is sent from here.
     void queryClient.invalidateQueries({ queryKey: sessionsKeys.active() });
-    void queryClient.invalidateQueries({ queryKey: inProgressLiveSessionKey });
+    invalidateLiveSessionDependents(queryClient);
     void queryClient.invalidateQueries({ queryKey: recentCompanionsKeys.all });
     router.push(`/sessions/${sessionId}/live`);
     // Step 5 of the flywheel: the desktop wizard counted it, and this sheet replaces it. Outside the path that decides

@@ -15,9 +15,13 @@
  * com'è, con un link morto per un gioco privato cancellato. Per questo la query chiede `refetchOnMount: true`: rilegge
  * una voce invalidata o scaduta e lascia stare una fresca.
  *
- * Non ancora collegato: il giorno dell'ultima partita e la partita in corso (`lastCompletedAt`, `inProgress`)
- * cambiano quando una sessione si chiude o parte; fino ad allora si rileggono al ritorno sulla pagina dopo due minuti,
- * o sulla finestra.
+ * Terzo: il pallino «regole pronte», il giorno dell'ultima partita e la partita in corso (`rulesReady`,
+ * `lastCompletedAt`, `inProgress`) non cambiano con la libreria ma con due altre scritture, ed entrambe rinnovano la
+ * home: la dichiarazione di possesso (`OwnershipDeclarationDialog`, per tutti i punti che la offrono) e ogni cambio di
+ * stato di una partita (avvia, pausa, riprendi, completa), tramite `invalidateLiveSessionDependents`
+ * (`hooks/queries/useInProgressLiveSession.ts`), la stessa chiamata che rinnova la barra. Ciò che nessuna scrittura del
+ * client annuncia (un PDF che finisce l'indicizzazione, una partita sull'altro telefono) si rilegge al ritorno sulla
+ * pagina dopo due minuti, o sulla finestra.
  */
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';

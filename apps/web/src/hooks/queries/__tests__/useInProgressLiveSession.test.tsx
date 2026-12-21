@@ -13,10 +13,12 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { makeQueryClient } from '@/lib/queryClient';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient, makeQueryClient } from '@/lib/queryClient';
 
 import {
   inProgressLiveSessionKey,
+  invalidateLiveSessionDependents,
   useInProgressLiveSession,
   useInvalidateInProgressLiveSession,
 } from '../useInProgressLiveSession';
@@ -83,15 +85,65 @@ describe('useInProgressLiveSession', () => {
   });
 });
 
+// Le letture che dipendono dalle partite sono due: la barra e la home della libreria («in corso» e giorno dell'ultima
+// partita di una carta). Un punto che ne invalidasse una sola lascerebbe la carta e la barra in disaccordo fino a due
+// minuti: per questo le rinnova un gesto solo, e questi test chiedono **entrambe** (#5464).
+describe('invalidateLiveSessionDependents', () => {
+  function seed(queryClient: ReturnType<typeof makeQueryClient>) {
+    queryClient.setQueryData(inProgressLiveSessionKey, null);
+    queryClient.setQueryData(libraryHomeKey, { games: [] });
+  }
+  const isInvalidated = (queryClient: ReturnType<typeof makeQueryClient>, key: readonly string[]) =>
+    queryClient.getQueryState(key)?.isInvalidated === true;
+
+  it('invalida la barra e la home della libreria', () => {
+    const queryClient = makeQueryClient();
+    seed(queryClient);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+
+    invalidateLiveSessionDependents(queryClient);
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: libraryHomeKey });
+    expect(isInvalidated(queryClient, inProgressLiveSessionKey)).toBe(true);
+    expect(isInvalidated(queryClient, libraryHomeKey)).toBe(true);
+  });
+
+  it('senza un client usa quello del browser, lo stesso che monta QueryProvider', () => {
+    const browser = getQueryClient();
+    seed(browser);
+
+    invalidateLiveSessionDependents();
+
+    expect(isInvalidated(browser, inProgressLiveSessionKey)).toBe(true);
+    expect(isInvalidated(browser, libraryHomeKey)).toBe(true);
+  });
+
+  it('non tocca le altre letture', () => {
+    const queryClient = makeQueryClient();
+    seed(queryClient);
+    queryClient.setQueryData(['library', 'stats'], {});
+
+    invalidateLiveSessionDependents(queryClient);
+
+    expect(isInvalidated(queryClient, ['library', 'stats'])).toBe(false);
+  });
+});
+
 describe('useInvalidateInProgressLiveSession', () => {
-  it('invalida la chiave della barra', () => {
+  it('invalida la barra e la home della libreria', () => {
     const { queryClient, wrapper } = setup();
+    queryClient.setQueryData(inProgressLiveSessionKey, null);
+    queryClient.setQueryData(libraryHomeKey, { games: [] });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
 
     const { result } = renderHook(() => useInvalidateInProgressLiveSession(), { wrapper });
     result.current();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: inProgressLiveSessionKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: libraryHomeKey });
+    expect(queryClient.getQueryState(inProgressLiveSessionKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(libraryHomeKey)?.isInvalidated).toBe(true);
   });
 
   it('è lo stesso gesto a ogni render: chi lo mette fra le dipendenze non rilegge per niente', () => {

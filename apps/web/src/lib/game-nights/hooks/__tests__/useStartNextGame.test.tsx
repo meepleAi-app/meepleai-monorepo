@@ -11,6 +11,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { inProgressLiveSessionKey } from '@/hooks/queries/useInProgressLiveSession';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
 import { ConflictError, createApiError, NotFoundError } from '@/lib/api/core/errors';
 import { makeQueryClient } from '@/lib/queryClient';
 
@@ -131,18 +132,20 @@ describe('useStartNextGame', () => {
 describe('useStartNextGame — la barra della partita in corso (#5464)', () => {
   // La partita avviata da una serata è anche una LiveGameSession: la barra in cima a ogni pagina la legge dal server.
   // Con i default dell'app (`makeQueryClient`: cinque minuti di freschezza, niente rilettura al montaggio) non la
-  // vedrebbe fino alla lettura successiva, se chi avvia non lo dicesse.
+  // vedrebbe fino alla lettura successiva, se chi avvia non lo dicesse. Lo stesso vale per la carta della home della
+  // libreria («in corso», e la partita giocata di recente).
   const result = { sessionId: 's1', gameNightSessionId: 'gns1', sessionCode: 'ABC', playOrder: 1 };
 
   function seededClient(): QueryClient {
     const queryClient = makeQueryClient();
     queryClient.setQueryData(inProgressLiveSessionKey, null);
+    queryClient.setQueryData(libraryHomeKey, { games: [] });
     return queryClient;
   }
 
   beforeEach(() => vi.clearAllMocks());
 
-  it('invalida la lettura della barra quando la partita è partita', async () => {
+  it('invalida la lettura della barra e la home della libreria quando la partita è partita', async () => {
     startNextGameMock.mockResolvedValue(result);
     const queryClient = seededClient();
     const { result: hook } = renderHook(() => useStartNextGame(GN_ID), {
@@ -153,6 +156,7 @@ describe('useStartNextGame — la barra della partita in corso (#5464)', () => {
 
     await waitFor(() => expect(hook.current.isSuccess).toBe(true));
     expect(queryClient.getQueryState(inProgressLiveSessionKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(libraryHomeKey)?.isInvalidated).toBe(true);
   });
 
   it('non la tocca se il server rifiuta (409 max-live): nessuna partita è partita', async () => {
@@ -168,6 +172,7 @@ describe('useStartNextGame — la barra della partita in corso (#5464)', () => {
 
     await waitFor(() => expect(hook.current.isError).toBe(true));
     expect(queryClient.getQueryState(inProgressLiveSessionKey)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(libraryHomeKey)?.isInvalidated).toBe(false);
   });
 
   it("l'invalidazione non toglie la richiamata del chiamante (GamePickerDialog)", async () => {
@@ -182,5 +187,6 @@ describe('useStartNextGame — la barra della partita in corso (#5464)', () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith(result));
     expect(queryClient.getQueryState(inProgressLiveSessionKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(libraryHomeKey)?.isInvalidated).toBe(true);
   });
 });

@@ -4,10 +4,12 @@
  * `/library/<id>` o, per un gioco privato, `/library/private/<id>`.
  *
  * La scheda è un `Link` che contiene una `MeepleCard` senza `href`: l'ancora è una sola, e porta il nome accessibile
- * («Wingspan, regole pronte, gioco privato») e il `data-slot` che gli e2e cercano. Il pallino verde («regole pronte»,
- * lo stesso criterio della fascia della pagina del gioco) e il chip «privato» sono sopra la copertina, fuori dalla
- * `MeepleCard`: nessuna variante disegna `coverLabels`, e un chip passato lì non si vedrebbe. Sono decorativi
- * (`aria-hidden`): il nome accessibile della scheda dice già le due cose.
+ * («Wingspan, 1–5 giocatori, regole pronte, gioco privato») e il `data-slot` che gli e2e cercano. Un `aria-label` su un
+ * link **sostituisce** il nome che verrebbe dal contenuto: per questo contiene anche il sottotitolo che la scheda
+ * disegna («in corso», il giorno dell'ultima partita, i giocatori), o chi usa uno screen reader non lo sentirebbe mai.
+ * Il pallino verde («regole pronte», lo stesso criterio della fascia della pagina del gioco) e il chip «privato» sono
+ * sopra la copertina, fuori dalla `MeepleCard`: nessuna variante disegna `coverLabels`, e un chip passato lì non si
+ * vedrebbe. Sono decorativi (`aria-hidden`): il nome accessibile della scheda dice già le due cose.
  *
  * Il titolo è quello che manda il server: un gioco della libreria non ha traduzioni da scegliere con `useGameTitle`
  * (quelle sono del `SharedGame`).
@@ -38,9 +40,12 @@ function gameHref(game: LibraryHomeGame): string {
   return game.isPrivate ? `/library/private/${game.gameId}` : `/library/${game.gameId}`;
 }
 
-/** Il titolo, più «, regole pronte» e «, gioco privato» quando valgono. */
-function cardLabel(game: LibraryHomeGame): string {
-  return `${game.title}${game.rulesReady ? ', regole pronte' : ''}${game.isPrivate ? ', gioco privato' : ''}`;
+/**
+ * Il titolo, il sottotitolo che la scheda disegna, e «, regole pronte» e «, gioco privato» quando valgono: il nome
+ * accessibile dice tutto ciò che la scheda dice, e le due cose che dice solo a colori (il pallino, il chip).
+ */
+function cardLabel(game: LibraryHomeGame, sub: string | undefined): string {
+  return `${game.title}${sub ? `, ${sub}` : ''}${game.rulesReady ? ', regole pronte' : ''}${game.isPrivate ? ', gioco privato' : ''}`;
 }
 
 /** «2–4 giocatori», «2 giocatori» se sono uguali, «1 giocatore»; niente se il gioco non li dice. */
@@ -66,57 +71,63 @@ export function LibraryHomeGrid({ games, filter, now }: LibraryHomeGridProps): J
       data-slot="library-home-grid"
       className="grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 xl:gap-5"
     >
-      {games.map(entry => (
-        <li key={`${entry.isPrivate ? 'private' : 'catalog'}-${entry.gameId}`} className="min-w-0">
-          <Link
-            href={gameHref(entry)}
-            aria-label={cardLabel(entry)}
-            data-slot="library-grid-card"
-            // Lo scope della tinta: dentro la scheda, `bg-tint` è il colore di QUESTO gioco (vedi sotto).
-            data-tint={entry.tint}
-            // Due ritocchi alla `MeepleCard` per `data-slot`, senza toccarla:
-            // - senza `href` disegna in alto a destra un «⋯» che compare al passaggio e non fa niente
-            //   (`MenuPlaceholder`, decorativo e `aria-hidden`): qui lì sta il pallino «regole pronte», e il
-            //   mockup non ha alcun menu sulla card. Si nasconde.
-            // - senza copertina (o con una che non si carica, o di un host che non si disegna) la scheda mostra la
-            //   fascia con l'emoji, e il mockup dice «un gioco senza copertina usa la sua tinta»: la fascia
-            //   prende `bg-tint` dallo scope qui sopra e riempie l'area della copertina, invece di restare un
-            //   nastro di 100px sul colore dell'entità. Con una copertina quella fascia non c'è e la regola non
-            //   scatta. Si fa qui e non con un blocco sopra la scheda perché la scheda è un contesto di
-            //   sovrapposizione suo: un blocco sopra coprirebbe anche il badge «Gioco».
-            className={cn(
-              'relative block rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              '[&_[data-slot=menu-placeholder]]:hidden',
-              '[&_[data-slot=cover-emoji-band]]:h-full! [&_[data-slot=cover-emoji-band]]:bg-none! [&_[data-slot=cover-emoji-band]]:bg-tint!'
-            )}
+      {games.map(entry => {
+        const sub = subtitle(entry, filter, now);
+        return (
+          <li
+            key={`${entry.isPrivate ? 'private' : 'catalog'}-${entry.gameId}`}
+            className="min-w-0"
           >
-            <MeepleCard
-              entity="game"
-              variant="grid"
-              headingLevel={2}
-              title={entry.title}
-              subtitle={subtitle(entry, filter, now)}
-              imageUrl={entry.coverUrl ?? undefined}
-            />
-            {entry.isPrivate ? (
-              // Sotto il badge «Gioco» della copertina, dove la `MeepleCard` mette le sue etichette.
-              <span
-                aria-hidden="true"
-                className="absolute left-2.5 top-9 z-10 rounded-full border border-border bg-card/90 px-1.5 py-px text-[10px] font-extrabold leading-4 text-foreground"
-              >
-                privato
-              </span>
-            ) : null}
-            {entry.rulesReady ? (
-              <span
-                aria-hidden="true"
-                data-slot="rules-ready-dot"
-                className="absolute right-2.5 top-2.5 z-20 size-[13px] rounded-full border-2 border-white bg-[hsl(var(--c-success))] shadow-sm"
+            <Link
+              href={gameHref(entry)}
+              aria-label={cardLabel(entry, sub)}
+              data-slot="library-grid-card"
+              // Lo scope della tinta: dentro la scheda, `bg-tint` è il colore di QUESTO gioco (vedi sotto).
+              data-tint={entry.tint}
+              // Due ritocchi alla `MeepleCard` per `data-slot`, senza toccarla:
+              // - senza `href` disegna in alto a destra un «⋯» che compare al passaggio e non fa niente
+              //   (`MenuPlaceholder`, decorativo e `aria-hidden`): qui lì sta il pallino «regole pronte», e il
+              //   mockup non ha alcun menu sulla card. Si nasconde.
+              // - senza copertina (o con una che non si carica, o di un host che non si disegna) la scheda mostra la
+              //   fascia con l'emoji, e il mockup dice «un gioco senza copertina usa la sua tinta»: la fascia
+              //   prende `bg-tint` dallo scope qui sopra e riempie l'area della copertina, invece di restare un
+              //   nastro di 100px sul colore dell'entità. Con una copertina quella fascia non c'è e la regola non
+              //   scatta. Si fa qui e non con un blocco sopra la scheda perché la scheda è un contesto di
+              //   sovrapposizione suo: un blocco sopra coprirebbe anche il badge «Gioco».
+              className={cn(
+                'relative block rounded-2xl no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                '[&_[data-slot=menu-placeholder]]:hidden',
+                '[&_[data-slot=cover-emoji-band]]:h-full! [&_[data-slot=cover-emoji-band]]:bg-none! [&_[data-slot=cover-emoji-band]]:bg-tint!'
+              )}
+            >
+              <MeepleCard
+                entity="game"
+                variant="grid"
+                headingLevel={2}
+                title={entry.title}
+                subtitle={sub}
+                imageUrl={entry.coverUrl ?? undefined}
               />
-            ) : null}
-          </Link>
-        </li>
-      ))}
+              {entry.isPrivate ? (
+                // Sotto il badge «Gioco» della copertina, dove la `MeepleCard` mette le sue etichette.
+                <span
+                  aria-hidden="true"
+                  className="absolute left-2.5 top-9 z-10 rounded-full border border-border bg-card/90 px-1.5 py-px text-[10px] font-extrabold leading-4 text-foreground"
+                >
+                  privato
+                </span>
+              ) : null}
+              {entry.rulesReady ? (
+                <span
+                  aria-hidden="true"
+                  data-slot="rules-ready-dot"
+                  className="absolute right-2.5 top-2.5 z-20 size-[13px] rounded-full border-2 border-white bg-[hsl(var(--c-success))] shadow-sm"
+                />
+              ) : null}
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -109,7 +109,10 @@ function renderHome(queryClient = newQueryClient()) {
   return { ...render(<LibraryHome />, { wrapper }), queryClient };
 }
 
-/** La scheda di un gioco, trovata per il suo nome accessibile (il titolo, più «, regole pronte» e «, gioco privato»). */
+/**
+ * La scheda di un gioco, trovata per il suo nome accessibile: il titolo, il sottotitolo, e «, regole pronte» e
+ * «, gioco privato» quando valgono.
+ */
 const card = (title: string) => screen.getByRole('link', { name: new RegExp(`^${title}`) });
 
 const cardTitles = () =>
@@ -186,17 +189,63 @@ describe('LibraryHome — le schede', () => {
     expect(card('Draghi di casa')).toHaveAttribute('href', `/library/private/${PRIVATE_ID}`);
   });
 
-  it('sono link con data-slot per gli e2e, e un nome accessibile che dice «regole pronte» e «gioco privato»', async () => {
+  it('sono link con data-slot per gli e2e, e un nome accessibile che dice giocatori, «regole pronte» e «gioco privato»', async () => {
     answerWith(rawLibrary());
     renderHome();
     await waitForGrid();
 
     const links = [...document.querySelectorAll('a[data-slot="library-grid-card"]')];
     expect(links.map(link => link.getAttribute('aria-label'))).toEqual([
-      'Azul',
-      'Brass: Birmingham, regole pronte',
-      'Draghi di casa, gioco privato',
-      'Wingspan, regole pronte',
+      'Azul, 2–4 giocatori',
+      'Brass: Birmingham, 2–4 giocatori, regole pronte',
+      'Draghi di casa, 2–6 giocatori, gioco privato',
+      'Wingspan, 1–5 giocatori, regole pronte',
+    ]);
+  });
+
+  // Un `aria-label` su un link sostituisce il nome che verrebbe dal contenuto: se non ripete il sottotitolo, chi usa
+  // uno screen reader non sente mai «in corso» né il giorno dell'ultima partita, che sono il motivo del filtro.
+  it('il nome accessibile ha lo stesso sottotitolo che la scheda disegna, con ogni filtro', async () => {
+    answerWith({
+      games: [
+        rawGame({ lastCompletedAt: new Date(2026, 11, 2, 12).toISOString() }),
+        rawGame({ gameId: 'g2', title: 'Brass: Birmingham', inProgress: true }),
+        rawGame({
+          gameId: PRIVATE_ID,
+          isPrivate: true,
+          title: 'Draghi di casa',
+          rulesReady: false,
+          lastCompletedAt: new Date(2025, 9, 15, 12).toISOString(),
+        }),
+      ],
+    });
+    renderHome();
+    await waitForGrid();
+    const labels = () =>
+      [...document.querySelectorAll('a[data-slot="library-grid-card"]')].map(link =>
+        link.getAttribute('aria-label')
+      );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Giocati di recente' }));
+
+    expect(labels()).toEqual([
+      'Brass: Birmingham, in corso, regole pronte',
+      'Wingspan, mercoledì 2 dicembre, regole pronte',
+      'Draghi di casa, mercoledì 15 ottobre 2025, gioco privato',
+    ]);
+    // Il sottotitolo è quello che la scheda mostra, parola per parola: il nome non ne inventa uno suo.
+    expect(within(card('Brass: Birmingham')).getByText('in corso')).toBeInTheDocument();
+    expect(within(card('Wingspan')).getByText('mercoledì 2 dicembre')).toBeInTheDocument();
+    expect(
+      within(card('Draghi di casa')).getByText('mercoledì 15 ottobre 2025')
+    ).toBeInTheDocument();
+
+    // Con un altro filtro il sottotitolo torna a essere i giocatori, e il nome lo segue.
+    await userEvent.click(screen.getByRole('button', { name: 'Tutti' }));
+    expect(labels()).toEqual([
+      'Brass: Birmingham, 1–5 giocatori, regole pronte',
+      'Draghi di casa, 1–5 giocatori, gioco privato',
+      'Wingspan, 1–5 giocatori, regole pronte',
     ]);
   });
 
@@ -206,9 +255,11 @@ describe('LibraryHome — le schede', () => {
     });
     renderHome();
 
-    expect(await screen.findByRole('link', { name: 'Draghi, regole pronte, gioco privato' })).toBe(
-      card('Draghi')
-    );
+    expect(
+      await screen.findByRole('link', {
+        name: 'Draghi, 1–5 giocatori, regole pronte, gioco privato',
+      })
+    ).toBe(card('Draghi'));
   });
 
   it("il pallino delle regole pronte c'è solo sui giochi pronti", async () => {
@@ -461,6 +512,61 @@ describe('LibraryHome — la ricerca e i filtri', () => {
     // Ricerca e filtri restano: si può correggere la ricerca.
     expect(screen.getByRole('searchbox', { name: 'Cerca un gioco' })).toHaveValue('terraforming');
     expect(screen.getByRole('button', { name: 'Tutti' })).toBeInTheDocument();
+  });
+
+  // WCAG 4.1.3: chi scrive nella ricerca non vede il cambio. Un messaggio di stato si annuncia solo se la regione che lo
+  // porta era già nel documento quando il testo è comparso: una `role="status"` montata insieme al testo resta muta.
+  describe('«Nessun gioco trovato» si annuncia (WCAG 4.1.3)', () => {
+    const resultsStatus = () =>
+      document.querySelector<HTMLElement>('[data-slot="library-home-results"] [role="status"]');
+
+    it('la regione di stato è nel documento, vuota, prima che il messaggio compaia', async () => {
+      answerWith(rawLibrary());
+      renderHome();
+      await waitForGrid();
+
+      const region = resultsStatus();
+      expect(region).not.toBeNull();
+      expect(region).toBeEmptyDOMElement();
+
+      await userEvent.type(
+        screen.getByRole('searchbox', { name: 'Cerca un gioco' }),
+        'terraforming'
+      );
+
+      // La stessa regione, non una nuova: è il testo che le entra dentro.
+      expect(resultsStatus()).toBe(region);
+      expect(region).toHaveTextContent('Nessun gioco trovato');
+      expect(region).toHaveTextContent('«terraforming»');
+    });
+
+    it('si svuota quando i giochi tornano, senza smontarsi', async () => {
+      answerWith(rawLibrary());
+      renderHome();
+      await waitForGrid();
+      const search = screen.getByRole('searchbox', { name: 'Cerca un gioco' });
+      await userEvent.type(search, 'terraforming');
+      const region = resultsStatus();
+      expect(region).toHaveTextContent('Nessun gioco trovato');
+
+      await userEvent.clear(search);
+
+      expect(resultsStatus()).toBe(region);
+      expect(region).toBeEmptyDOMElement();
+      expect(screen.getAllByRole('link', { name: /giocatori/ })).not.toHaveLength(0);
+    });
+
+    it('vale anche per un filtro senza giochi', async () => {
+      answerWith({ games: [rawGame({ rulesReady: false })] });
+      renderHome();
+      await waitForGrid();
+      const region = resultsStatus();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Regole pronte' }));
+
+      expect(resultsStatus()).toBe(region);
+      expect(region).toHaveTextContent('Nessun gioco trovato');
+    });
   });
 
   it('un filtro senza giochi, senza ricerca, non parla di un gioco «che si chiama» niente', async () => {

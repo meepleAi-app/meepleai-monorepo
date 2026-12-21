@@ -197,20 +197,28 @@ export function LibraryHome(): JSX.Element {
             </div>
           </div>
 
-          {visible.length > 0 ? (
-            <LibraryHomeGrid games={visible} filter={filter} now={now} />
-          ) : (
-            <div className="flex flex-col items-center gap-3">
-              <Message icon="🔍" title="Nessun gioco trovato">
-                {noResultMessage(filter, trimmedQuery)}
-              </Message>
-              {trimmedQuery !== '' && filter === 'all' ? (
-                <Button asChild variant="outline" size="lg" className="mt-1 font-extrabold">
-                  <Link href={CATALOG_HREF}>Cercalo nel catalogo</Link>
-                </Button>
+          <div data-slot="library-home-results">
+            {/* Un messaggio di stato si annuncia solo se la regione è già nel documento quando il testo compare
+                (WCAG 4.1.3): chi scrive nella ricerca, o cambia filtro, non vede il cambio. Per questo è sempre
+                montata, vuota finché c'è la griglia, e il box non ha altezza né spazio: la griglia sta come prima. */}
+            <div role="status">
+              {visible.length === 0 ? (
+                <div className="flex flex-col items-center gap-3">
+                  <Message icon="🔍" title="Nessun gioco trovato">
+                    {noResultMessage(filter, trimmedQuery)}
+                  </Message>
+                  {trimmedQuery !== '' && filter === 'all' ? (
+                    <Button asChild variant="outline" size="lg" className="mt-1 font-extrabold">
+                      <Link href={CATALOG_HREF}>Cercalo nel catalogo</Link>
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
-          )}
+            {visible.length > 0 ? (
+              <LibraryHomeGrid games={visible} filter={filter} now={now} />
+            ) : null}
+          </div>
         </>
       )}
     </HubPageContainer>

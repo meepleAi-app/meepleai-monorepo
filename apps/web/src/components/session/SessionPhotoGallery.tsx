@@ -55,8 +55,11 @@ export interface SessionPhotoGalleryProps {
   isLoading?: boolean;
   /** Current user's player ID (for delete permission). */
   currentPlayerId?: string;
-  /** Whether current user is host (can delete any photo). */
-  isHost?: boolean;
+  /**
+   * Whether the current user created the session, and so can delete any photo (#5485, E3). The Host role does not
+   * count: everyone else deletes only the photos of their own seat.
+   */
+  isSessionCreator?: boolean;
   /** Called when a photo is deleted. */
   onDelete?: (attachmentId: string) => void;
   /** Called to fetch full-size detail for lightbox. */
@@ -218,7 +221,7 @@ export function SessionPhotoGallery({
   attachments,
   isLoading = false,
   currentPlayerId,
-  isHost = false,
+  isSessionCreator = false,
   readOnly = false,
   onDelete,
   onFetchDetail,
@@ -240,10 +243,10 @@ export function SessionPhotoGallery({
     (attachment: SessionAttachmentDto) => {
       if (readOnly) return false;
       if (!onDelete) return false;
-      if (isHost) return true;
+      if (isSessionCreator) return true;
       return currentPlayerId === attachment.playerId;
     },
-    [readOnly, onDelete, isHost, currentPlayerId]
+    [readOnly, onDelete, isSessionCreator, currentPlayerId]
   );
 
   const openLightbox = useCallback(

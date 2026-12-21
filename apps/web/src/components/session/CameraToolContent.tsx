@@ -22,8 +22,8 @@ export interface CameraToolContentProps {
   attachments: SessionAttachmentDto[];
   /** Whether data is loading. */
   isLoading?: boolean;
-  /** Whether current user is host. */
-  isHost?: boolean;
+  /** Whether the current user created the session, and so can delete any photo (#5485, E3). */
+  isSessionCreator?: boolean;
   /** Called when a new photo is uploaded. */
   onUploadComplete?: (attachment: SessionAttachmentDto) => void;
   /** Called when a photo is deleted. */
@@ -37,7 +37,7 @@ export function CameraToolContent({
   playerId,
   attachments,
   isLoading = false,
-  isHost = false,
+  isSessionCreator = false,
   onUploadComplete,
   onDelete,
   snapshotIndex,
@@ -77,7 +77,7 @@ export function CameraToolContent({
         attachments={attachments}
         isLoading={isLoading}
         currentPlayerId={playerId}
-        isHost={isHost}
+        isSessionCreator={isSessionCreator}
         onDelete={onDelete}
       />
 

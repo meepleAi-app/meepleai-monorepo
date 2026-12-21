@@ -19,6 +19,10 @@ internal sealed class UploadSessionAttachmentCommandValidator : AbstractValidato
             .NotEmpty()
             .WithMessage("Player ID is required.");
 
+        RuleFor(x => x.RequestedBy)
+            .NotEmpty()
+            .WithMessage("The caller is required.");
+
         RuleFor(x => x.ContentType)
             .Must(ct => ct is "image/jpeg" or "image/png")
             .WithMessage("Only image/jpeg and image/png are allowed.");

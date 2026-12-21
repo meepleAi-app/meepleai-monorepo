@@ -14,6 +14,10 @@ using FluentAssertions;
 
 namespace Api.Tests.BoundedContexts.GameManagement.Application.Handlers;
 
+/// <summary>
+/// The seats these sessions start with are guest seats (no user), so the cases outside «Authorization» upload as the
+/// session creator, which #5485 (E2) allows for a guest seat.
+/// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "GameManagement")]
 public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
@@ -59,7 +63,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(0);
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
         var result = await _sut.Handle(command, CancellationToken.None);
 
         result.SessionId.Should().Be(sessionId);
@@ -79,7 +83,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(0);
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
         await _sut.Handle(command, CancellationToken.None);
 
         _attachmentRepoMock.Verify(
@@ -102,7 +106,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(0);
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
         var result = await _sut.Handle(command, CancellationToken.None);
 
         result.Should().NotBeNull();
@@ -119,7 +123,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
             .Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((LiveGameSession?)null);
 
-        var command = CreateCommand(Guid.NewGuid(), Guid.NewGuid());
+        var command = CreateCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -134,7 +138,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
         SetupSessionRepo(sessionId, session);
 
-        var command = CreateCommand(sessionId, session.Players[0].Id);
+        var command = CreateCommand(sessionId, session.Players[0].Id, session.CreatedByUserId);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -150,7 +154,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
         SetupSessionRepo(sessionId, session);
 
-        var command = CreateCommand(sessionId, Guid.NewGuid());
+        var command = CreateCommand(sessionId, Guid.NewGuid(), session.CreatedByUserId);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -170,11 +174,105 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
         SetupSessionRepo(sessionId, session);
 
-        var command = CreateCommand(sessionId, unknownPlayerId);
+        var command = CreateCommand(sessionId, unknownPlayerId, session.CreatedByUserId);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
         await act.Should().ThrowAsync<NotFoundException>();
+    }
+
+    #endregion
+
+    #region Authorization (#5485, E2)
+
+    [Fact]
+    public async Task Handle_APlayerForTheirOwnSeat_Succeeds()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var user = Guid.NewGuid();
+        var seat = session.AddPlayer(user, "B", PlayerColor.Blue, TimeProvider.System);
+
+        SetupSessionRepo(sessionId, session);
+        SetupAttachmentCount(0);
+        SetupUploadSuccess();
+
+        var result = await _sut.Handle(CreateCommand(sessionId, seat.Id, user), CancellationToken.None);
+
+        result.PlayerId.Should().Be(seat.Id);
+    }
+
+    [Fact]
+    public async Task Handle_APlayerForAnotherRegisteredSeat_ThrowsAccessDenied_AndStoresNothing()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var otherSeat = session.AddPlayer(Guid.NewGuid(), "A", PlayerColor.Blue, TimeProvider.System);
+        var caller = Guid.NewGuid();
+        session.AddPlayer(caller, "B", PlayerColor.Green, TimeProvider.System);
+
+        SetupSessionRepo(sessionId, session);
+        SetupAttachmentCount(0);
+        SetupUploadSuccess();
+
+        var act = () => _sut.Handle(CreateCommand(sessionId, otherSeat.Id, caller), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        VerifyNothingStored();
+    }
+
+    [Fact]
+    public async Task Handle_TheCreatorForARegisteredPlayersSeat_ThrowsAccessDenied()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var otherSeat = session.AddPlayer(Guid.NewGuid(), "B", PlayerColor.Blue, TimeProvider.System);
+
+        SetupSessionRepo(sessionId, session);
+        SetupAttachmentCount(0);
+        SetupUploadSuccess();
+
+        var act = () => _sut.Handle(
+            CreateCommand(sessionId, otherSeat.Id, session.CreatedByUserId), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>("the seat belongs to its player, creator or not");
+        VerifyNothingStored();
+    }
+
+    [Fact]
+    public async Task Handle_SomeoneOtherThanTheCreatorForAGuestSeat_ThrowsAccessDenied()
+    {
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var caller = Guid.NewGuid();
+        session.AddPlayer(caller, "B", PlayerColor.Blue, TimeProvider.System);
+
+        SetupSessionRepo(sessionId, session);
+        SetupAttachmentCount(0);
+        SetupUploadSuccess();
+
+        var act = () => _sut.Handle(CreateCommand(sessionId, session.Players[0].Id, caller), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>("guest seats are uploaded for by the creator");
+        VerifyNothingStored();
+    }
+
+    [Fact]
+    public async Task Handle_AnEmptyCallerForASeatWhoseUserIsEmpty_ThrowsAccessDenied()
+    {
+        // The domain lets a seat carry Guid.Empty as its user: an empty caller must not match it.
+        var sessionId = Guid.NewGuid();
+        var session = CreateSessionInProgress(sessionId);
+        var emptySeat = session.AddPlayer(Guid.Empty, "Vuoto", PlayerColor.Blue, TimeProvider.System);
+
+        SetupSessionRepo(sessionId, session);
+        SetupAttachmentCount(0);
+        SetupUploadSuccess();
+
+        var act = () => _sut.Handle(CreateCommand(sessionId, emptySeat.Id, Guid.Empty), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        VerifyNothingStored();
     }
 
     #endregion
@@ -191,7 +289,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupSessionRepo(sessionId, session);
         SetupAttachmentCount(5); // Max is 5
 
-        var command = CreateCommand(sessionId, playerId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -209,7 +307,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(4); // Below max of 5
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
         var result = await _sut.Handle(command, CancellationToken.None);
 
         result.Should().NotBeNull();
@@ -236,7 +334,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionAttachmentUploadResult(false, null, null, 0, "S3 down"));
 
-        var command = CreateCommand(sessionId, playerId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -288,12 +386,30 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
     #region Helpers
 
-    private UploadSessionAttachmentCommand CreateCommand(Guid sessionId, Guid playerId)
+    private UploadSessionAttachmentCommand CreateCommand(Guid sessionId, Guid playerId, Guid requestedBy)
     {
         return new UploadSessionAttachmentCommand(
             sessionId, playerId, _dummyStream,
             "photo.jpg", "image/jpeg", 2048,
-            AttachmentType.BoardState, null, null);
+            AttachmentType.BoardState, null, null,
+            RequestedBy: requestedBy);
+    }
+
+    private void VerifyNothingStored()
+    {
+        _attachmentRepoMock.Verify(
+            x => x.CountByPlayerAndSnapshotAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
+            Times.Never, "a refusal is decided before the quota is read");
+        _attachmentServiceMock.Verify(
+            x => x.UploadAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Stream>(),
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long>(),
+                It.IsAny<AttachmentType>(), It.IsAny<string?>(), It.IsAny<int?>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+        _attachmentRepoMock.Verify(
+            x => x.AddAsync(It.IsAny<SessionAttachment>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private void SetupSessionRepo(Guid sessionId, LiveGameSession? session)

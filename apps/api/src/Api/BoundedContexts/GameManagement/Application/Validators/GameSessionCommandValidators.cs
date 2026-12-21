@@ -49,7 +49,7 @@ internal sealed class DeleteSessionAttachmentCommandValidator : AbstractValidato
         RuleFor(x => x.AttachmentId)
             .NotEmpty().WithMessage("Attachment ID is required");
 
-        RuleFor(x => x.RequestingPlayerId)
-            .NotEmpty().WithMessage("Requesting player ID is required");
+        RuleFor(x => x.RequestedBy)
+            .NotEmpty().WithMessage("The caller is required");
     }
 }

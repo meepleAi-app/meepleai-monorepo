@@ -1,7 +1,6 @@
 using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Entities.SessionAttachment;
-using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
@@ -51,14 +50,18 @@ internal sealed class DeleteSessionAttachmentCommandHandler
         if (attachment.SessionId != command.SessionId)
             throw new NotFoundException("SessionAttachment", command.AttachmentId.ToString());
 
-        // 3. Authorization: owner or host
-        var isOwner = attachment.PlayerId == command.RequestingPlayerId;
-        var isHost = session.Players.Any(p =>
-            p.Id == command.RequestingPlayerId && p.IsActive && p.Role == PlayerRole.Host);
+        // 3. #5485 (E3): the author, that is the player whose seat the photo belongs to, or the session creator. Both
+        // are read from the caller's user id. Before, both compared a seat id the client passed in the query string,
+        // and the Host role counted: whoever read the open attachment list could delete any photo.
+        // An empty caller is refused outright: a seat may carry Guid.Empty as its user id, and would match it.
+        var caller = command.RequestedBy;
+        var isAuthor = session.Players.Any(p => p.Id == attachment.PlayerId && p.UserId == caller);
+        var isCreator = session.CreatedByUserId == caller;
 
-        if (!isOwner && !isHost)
+        if (caller == Guid.Empty || (!isAuthor && !isCreator))
         {
-            throw new ForbiddenException("Only the photo owner or session host can delete attachments.");
+            throw new AccessDeniedException(
+                $"User {command.RequestedBy} may not delete attachment {command.AttachmentId} of session {command.SessionId}.");
         }
 
         // 4. Soft delete via repository (entities are read with AsNoTracking)
@@ -67,8 +70,8 @@ internal sealed class DeleteSessionAttachmentCommandHandler
         await _attachmentRepository.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         _logger.LogInformation(
-            "Soft-deleted attachment {AttachmentId} from session {SessionId} by player {PlayerId}",
-            command.AttachmentId, command.SessionId, command.RequestingPlayerId);
+            "Soft-deleted attachment {AttachmentId} from session {SessionId} by user {UserId}",
+            command.AttachmentId, command.SessionId, command.RequestedBy);
 
         // 5. Queue S3 blob cleanup (fire-and-forget, don't block response)
         _ = Task.Run(async () =>

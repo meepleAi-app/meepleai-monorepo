@@ -11,6 +11,11 @@ namespace Api.Routing;
 /// <summary>
 /// Session snapshot endpoints for time-travel and history management.
 /// Issue #4755: SessionSnapshot - Delta-based History + State Reconstruction.
+/// <para>
+/// #5485: the session is a <c>LiveGameSession</c>, despite the <c>/sessions/</c> prefix. Reading belongs to its
+/// participants; creating and restoring a snapshot to its creator, like save, pause and resume. Before, the only filter
+/// was <c>RequireAuthenticatedUser</c>, and anyone could roll back somebody else's game.
+/// </para>
 /// </summary>
 internal static class SessionSnapshotEndpoints
 {
@@ -20,15 +25,22 @@ internal static class SessionSnapshotEndpoints
 
         group.MapGet("/sessions/{sessionId}/snapshots", HandleGetSnapshots)
             .RequireAuthenticatedUser()
+            .RequireLiveSessionParticipant()
             .Produces<IReadOnlyList<SessionSnapshotDto>>()
             .Produces(400)
+            .Produces(401)
+            .Produces(403)
+            .Produces(404)
             .WithTags("SessionSnapshots")
             .WithSummary("Get all snapshots for a session")
             .WithDescription("Returns the list of all snapshots (metadata only) for a live session.");
 
         group.MapGet("/sessions/{sessionId}/snapshots/{index:int}", HandleGetSnapshotState)
             .RequireAuthenticatedUser()
+            .RequireLiveSessionParticipant()
             .Produces<ReconstructedStateDto>()
+            .Produces(401)
+            .Produces(403)
             .Produces(404)
             .WithTags("SessionSnapshots")
             .WithSummary("Get reconstructed state at snapshot index")
@@ -38,22 +50,28 @@ internal static class SessionSnapshotEndpoints
 
         group.MapPost("/sessions/{sessionId}/snapshots", HandleCreateManualSnapshot)
             .RequireAuthenticatedUser()
+            .RequireLiveSessionCreator()
             .Produces<SessionSnapshotDto>(201)
             .Produces(400)
+            .Produces(401)
+            .Produces(403)
             .Produces(404)
             .WithTags("SessionSnapshots")
             .WithSummary("Create a manual snapshot")
-            .WithDescription("Creates a manual save snapshot of the current session state.");
+            .WithDescription("Creates a manual save snapshot of the current session state. Only the session creator.");
 
         group.MapPost("/sessions/{sessionId}/snapshots/{index:int}/restore", HandleRestoreSnapshot)
             .RequireAuthenticatedUser()
+            .RequireLiveSessionCreator()
             .Produces<SessionSnapshotDto>(200)
             .Produces(400)
+            .Produces(401)
+            .Produces(403)
             .Produces(404)
             .Produces(409)
             .WithTags("SessionSnapshots")
             .WithSummary("Restore session state from a snapshot")
-            .WithDescription("Restores the session to the state at the specified snapshot index. Auto-creates a pre-restore snapshot of the current state. Issue #5581.");
+            .WithDescription("Restores the session to the state at the specified snapshot index. Auto-creates a pre-restore snapshot of the current state. Only the session creator. Issue #5581.");
 
         return group;
     }

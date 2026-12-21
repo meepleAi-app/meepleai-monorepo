@@ -112,14 +112,19 @@ describe('CameraToolContent', () => {
   });
 
   // ================================================================
-  // Host mode
+  // Session creator (#5485, E3: the Host role does not count)
   // ================================================================
 
-  it('allows host to delete any photo', () => {
+  it('allows the session creator to delete any photo', () => {
     const onDelete = vi.fn();
     const attachments = [makeAttachment({ id: 'att-1', playerId: 'other-player' })];
     render(
-      <CameraToolContent {...defaultProps} attachments={attachments} isHost onDelete={onDelete} />
+      <CameraToolContent
+        {...defaultProps}
+        attachments={attachments}
+        isSessionCreator
+        onDelete={onDelete}
+      />
     );
     expect(screen.getByTestId('delete-button')).toBeInTheDocument();
   });

@@ -1,21 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
 
 import { ANNA_PERSONA, buildAnnaInitialState } from './_helpers/annaPersona';
-import { assertExactUrl } from './_helpers/dataAssertionUtils';
 import { withRetry } from './_helpers/resilienceWrappers';
 import { mockAuthEndpoints, seedAuthSession } from './_helpers/seedAuthSession';
 import { seedCookieConsent } from './_helpers/seedCookieConsent';
 import { cleanupTestEntities, newTestRunId, seedLibraryGame } from './_helpers/seedEntities';
 
 /**
- * Cross-Asse Journey #2 — Empty CTA → wizard 4-step → publish → live opt-in flow.
+ * Cross-Asse Journey #2 — wizard 4-step → publish → live opt-in flow.
  *
- * Anna (host) lands on /dashboard with **0 GameNights** + **1 library game**
- * (DEC-C-8 Real BE seedLibraryGame factory shipped Macro 3a). She clicks the
- * Prossimi empty-state CTA to navigate /game-nights/new, fills the wizard
- * 4-step (Quando/Dove/Chi/Cosa), submits → redirects /game-nights/{newId} in
- * Draft state, publishes → "Aggiungi partita" → GamePickerDialog opens with
- * seeded library game visible.
+ * Anna (host) has **0 GameNights** + **1 library game** (DEC-C-8 Real BE
+ * seedLibraryGame factory shipped Macro 3a). She opens /game-nights/new, fills
+ * the wizard 4-step (Quando/Dove/Chi/Cosa), submits → redirects
+ * /game-nights/{newId} in Draft state, publishes → "Aggiungi partita" →
+ * GamePickerDialog opens with seeded library game visible.
+ *
+ * #5464 retired /dashboard and its Prossimi section: the first test of this
+ * journey («empty dashboard CTA navigates → wizard step 1 mount», `prossimi-empty`)
+ * went with them, and its wizard-mount check (step 1 active) moved into the
+ * wizard test below.
  *
  * **Initial state** (DEC-C-1 journey2):
  *   - 0 GameNight
@@ -23,7 +26,6 @@ import { cleanupTestEntities, newTestRunId, seedLibraryGame } from './_helpers/s
  *   - 1 library game (Catan E2E Test) seeded via Real BE factory
  *
  * **testid contract**:
- *   - Prossimi empty: `data-testid="prossimi-empty"` (ProssimiSection.tsx:73)
  *   - Wizard title input: `data-slot="game-night-create-title-input"` (_content.tsx:342)
  *   - Wizard stepper steps: `data-slot="game-night-create-stepper-stepN"` (GameNightCreateWizard:159)
  *   - Wizard nav next/submit: `data-slot="game-night-create-nav-next"` (GameNightCreateWizard:251)
@@ -99,44 +101,16 @@ test.describe('Cross-Asse Journey #2 — Empty CTA → wizard 4-step → live op
     }
   });
 
-  // ── T3b.1: Happy path — empty CTA → wizard mount ─────────────────────────
-  test('empty dashboard CTA navigates → wizard step 1 mount', async ({ page }) => {
-    // ─── Step 1: Navigate to /dashboard
-    await page.goto('/dashboard');
-    await expect(page).not.toHaveURL(/\/(login|auth|sign-in)/);
-
-    // ─── Step 2: Prossimi empty state visible (journey2 has 0 GN)
-    const empty = page.locator('[data-testid="prossimi-empty"]');
-    await expect(empty).toBeVisible({ timeout: 10_000 });
-
-    // ─── Step 3: Click CTA → navigate /game-nights/new
-    // EmptySection renders the action as a button OR a link wrapping a button.
-    // Use role=link to disambiguate from the parent button stack.
-    const cta = empty.getByRole('link').first();
-    await expect(cta).toBeVisible({ timeout: 5_000 });
-    await cta.click();
-
-    // ─── Step 4: Wizard mounted on /game-nights/new (strict URL)
-    await page.waitForURL(/\/game-nights\/new/, { timeout: 10_000 });
-    assertExactUrl(page.url(), /\/game-nights\/new(\?.*)?$/);
-
-    // Wizard skeleton visible
-    await expect(page.locator('[data-slot="game-night-create-wizard"]')).toBeVisible({
-      timeout: 10_000,
-    });
-
-    // Stepper visible with step 1 active
-    const step1 = page.locator('[data-slot="game-night-create-stepper-step1"]');
-    await expect(step1).toBeVisible({ timeout: 5_000 });
-    await expect(step1).toHaveAttribute('aria-current', 'step');
-  });
-
-  // ── T3b.2-3b.5: Wizard 4-step fill + submit + redirect ────────────────────
+  // ── T3b.1–3b.5: Wizard mount (step 1) + 4-step fill + submit + redirect ────────────────────
   test('fills wizard 4-step + submits → redirects /game-nights/{newId}', async ({ page }) => {
     await page.goto('/game-nights/new');
     await expect(page.locator('[data-slot="game-night-create-wizard"]')).toBeVisible({
       timeout: 10_000,
     });
+    // The wizard mounts on step 1 (the check the retired «empty CTA» test made on arrival).
+    const step1 = page.locator('[data-slot="game-night-create-stepper-step1"]');
+    await expect(step1).toBeVisible({ timeout: 5_000 });
+    await expect(step1).toHaveAttribute('aria-current', 'step');
 
     // ─── Title (above wizard, persisted into payload)
     await page

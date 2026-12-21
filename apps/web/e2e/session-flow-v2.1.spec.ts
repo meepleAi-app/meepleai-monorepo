@@ -1,16 +1,19 @@
 /**
  * Session Flow v2.1 — Playwright E2E tests (Issue #373)
  *
- * Covers the ContextualHand sidebar + GamePickerDialog flows:
- *   1. Happy path: idle sidebar → GamePicker → create session → navigate to session detail
- *   2. KB not ready: game item is disabled in the picker
- *   3. Sidebar lifecycle: active session → pause → resume via sidebar slot
+ * Covers the session and game-night routes the pages call:
  *   4. GameNight diary UNION: GET /game-nights/{id}/diary surfaces events from both sessions
+ *   5–9. Turn order, dice roll, score update, multi-game night, night closure (route contracts)
+ *
+ * Scenarios 1–3 (idle sidebar → GamePicker → create session; KB not ready; sidebar pause/resume) are gone with
+ * the ContextualHand sidebar (#5464, `contextual-hand-sidebar` and `start-session-from-sidebar` exist nowhere
+ * in `src`). A game in progress now shows as the «Partita in corso» bar, and «Riprendi» opens it:
+ * `flows/library-home-and-nav.spec.ts` and `flows/library-to-live-game.spec.ts` cover that. The numbering of
+ * the scenarios that remain is kept, so the comments that cite «Scenario N» still point at the right one.
  *
  * Mock boundary: HTTP layer only. Zustand stores, Zod validators, router, and
  * Playwright route matchers all run for real.
  *
- * Sidebar uses `hidden md:flex` — tests run at 1280×800 (desktop viewport).
  * SignalR / SSE diary stream is aborted to prevent retry storms.
  *
  * Related PRs: #365 (backend), #369 (frontend)
@@ -91,297 +94,15 @@ async function mockLibrary(
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.describe('Session Flow v2.1', () => {
-  // Desktop viewport — sidebar is hidden on mobile (hidden md:flex)
   test.use({ viewport: { width: 1280, height: 800 } });
 
   test.beforeEach(async ({ page }) => {
     const authHelper = new AuthHelper(page);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await authHelper.mockAuthenticatedSession(USER_FIXTURES.user);
-    // Clear Zustand persist state between tests to prevent cross-test bleed
-    await page.goto('about:blank');
-    await page.evaluate(() => localStorage.clear());
-  });
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // Scenario 1 — Happy path
-  //
-  // Flow: idle sidebar → click "Nuova partita" → GamePickerDialog opens →
-  //       select KB-ready game → POST /games/{id}/sessions → navigate to
-  //       /sessions/{sessionId}
-  //
-  // Validates:
-  //   - ContextualHandSidebar renders idle state with "Nuova partita" CTA
-  //   - GamePickerDialog renders, fetches library, shows game
-  //   - GamePickerItem is enabled when KB is ready
-  //   - Clicking game triggers POST /games/{id}/sessions
-  //   - Store transitions to active and router navigates to session detail
-  // ════════════════════════════════════════════════════════════════════════════
-
-  test('happy path: idle sidebar → GamePicker → create session → navigate', async ({ page }) => {
-    // initialize() calls GET /sessions/current → 204 (no active session)
-    await page
-      .context()
-      .route('**/api/v1/sessions/current', route => route.fulfill({ status: 204, body: '' }));
-
-    // Library: one KB-ready game (Catan)
-    await mockLibrary(page, [makeLibraryEntry(C.GAME_ID_READY, 'Catan')]);
-
-    // KB readiness for Catan → ready
-    await page.context().route(`**/api/v1/games/${C.GAME_ID_READY}/kb-readiness`, route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          isReady: true,
-          state: 'Ready',
-          readyPdfCount: 2,
-          failedPdfCount: 0,
-          warnings: [],
-        }),
-      })
-    );
-
-    // POST /games/{id}/sessions → CreateSessionResult
-    await page.context().route(`**/api/v1/games/${C.GAME_ID_READY}/sessions`, route => {
-      if (route.request().method() !== 'POST') return route.continue();
-      return route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          sessionId: C.SESSION_ID,
-          sessionCode: 'CATAN1',
-          participants: [
-            {
-              id: C.PARTICIPANT_ID,
-              userId: C.USER_ID,
-              displayName: 'Host',
-              isOwner: true,
-              joinOrder: 1,
-              finalRank: null,
-              totalScore: 0,
-            },
-          ],
-          gameNightEventId: C.GAME_NIGHT_ID,
-          gameNightWasCreated: true,
-          agentDefinitionId: null,
-          toolkitId: null,
-        }),
-      });
-    });
-
-    // Block SSE diary stream to avoid retry storms
-    await page
-      .context()
-      .route(`**/api/v1/sessions/${C.SESSION_ID}/diary/stream`, route => route.abort('failed'));
-
-    // Block useSessionSync SSE stream to avoid unhandled network errors
-    await page
-      .context()
-      .route(`**/api/v1/game-sessions/${C.SESSION_ID}/stream`, route => route.abort('failed'));
-
-    // Stub session hydration so the detail page does not throw
-    await page.context().route(`**/api/v1/live-sessions/${C.SESSION_ID}`, route => {
-      if (route.request().method() !== 'GET') return route.continue();
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          id: C.SESSION_ID,
-          sessionCode: 'CATAN1',
-          gameId: C.GAME_ID_READY,
-          gameName: 'Catan',
-          createdByUserId: C.USER_ID,
-          status: 'InProgress',
-          visibility: 'Private',
-          groupId: null,
-          createdAt: NOW,
-          startedAt: NOW,
-          pausedAt: null,
-          completedAt: null,
-          updatedAt: NOW,
-          lastSavedAt: null,
-          currentTurnIndex: 0,
-          currentTurnPlayerId: C.PARTICIPANT_ID,
-          agentMode: 'None',
-          notes: null,
-          players: [],
-          teams: [],
-          roundScores: [],
-          scoringConfig: { enabledDimensions: [], dimensionUnits: {} },
-        }),
-      });
-    });
-
-    // Block SignalR
-    await page.context().route('**/hubs/**', route => route.abort('failed'));
-
-    // Navigate to a page that renders the authenticated shell (sidebar included)
-    await page.goto('/library');
-    await page.waitForLoadState('domcontentloaded');
-
-    // ── Assert sidebar rendered ────────────────────────────────────────────
-    const sidebar = page.getByTestId('contextual-hand-sidebar');
-    await sidebar.waitFor({ state: 'visible', timeout: 10_000 });
-
-    // Idle state: "Nuova partita" button visible
-    const newGameBtn = page.getByTestId('start-session-from-sidebar');
-    await expect(newGameBtn).toBeVisible({ timeout: 5_000 });
-
-    // ── Open picker ────────────────────────────────────────────────────────
-    await newGameBtn.click();
-    await expect(page.getByTestId('game-picker-dialog')).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByTestId('game-picker-list')).toBeVisible();
-
-    // ── Catan appears and is enabled ───────────────────────────────────────
-    const catanItem = page.getByTestId(`game-picker-item-${C.GAME_ID_READY}`);
-    await expect(catanItem).toBeVisible({ timeout: 5_000 });
-    // KB-ready → button not disabled
-    await expect(catanItem).toBeEnabled();
-
-    // ── Select Catan → session created → navigate ──────────────────────────
-    await catanItem.click();
-
-    await page.waitForURL(`**/sessions/${C.SESSION_ID}`, { timeout: 10_000 });
-  });
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // Scenario 2 — KB not ready
-  //
-  // When a game's KB is not ready (isReady=false), the picker item button must
-  // be rendered in a disabled state so users cannot start a session without a
-  // Knowledge Base.
-  //
-  // Validates:
-  //   - GamePickerItem fetches GET /games/{id}/kb-readiness
-  //   - When isReady=false, the button carries the `disabled` attribute
-  // ════════════════════════════════════════════════════════════════════════════
-
-  test('KB not ready: game item is disabled in picker', async ({ page }) => {
-    // Idle sidebar
-    await page
-      .context()
-      .route('**/api/v1/sessions/current', route => route.fulfill({ status: 204, body: '' }));
-
-    // Library: one NOT-ready game
-    await mockLibrary(page, [makeLibraryEntry(C.GAME_ID_NOT_READY, 'Twilight Imperium')]);
-
-    // KB readiness → not ready (NoPdfs)
-    await page.context().route(`**/api/v1/games/${C.GAME_ID_NOT_READY}/kb-readiness`, route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          isReady: false,
-          state: 'NoPdfs',
-          readyPdfCount: 0,
-          failedPdfCount: 0,
-          warnings: [],
-        }),
-      })
-    );
-
-    await page.goto('/library');
-    await page.waitForLoadState('domcontentloaded');
-
-    const sidebar = page.getByTestId('contextual-hand-sidebar');
-    await sidebar.waitFor({ state: 'visible', timeout: 10_000 });
-
-    await page.getByTestId('start-session-from-sidebar').click();
-    await expect(page.getByTestId('game-picker-dialog')).toBeVisible({ timeout: 5_000 });
-
-    // Game item visible
-    const gameItem = page.getByTestId(`game-picker-item-${C.GAME_ID_NOT_READY}`);
-    await expect(gameItem).toBeVisible({ timeout: 5_000 });
-
-    // Wait for KB readiness query to resolve then assert disabled state
-    await expect(gameItem).toBeDisabled({ timeout: 5_000 });
-  });
-
-  // ════════════════════════════════════════════════════════════════════════════
-  // Scenario 3 — Sidebar lifecycle: active → pause → resume
-  //
-  // When getCurrentSession returns an active session, the sidebar slot shows
-  // the session card + "Pausa" CTA. Clicking pauses the session (POST /pause),
-  // the label flips to "Riprendi". Clicking again resumes (POST /resume) and
-  // the label returns to "Pausa".
-  //
-  // Validates:
-  //   - Sidebar initializes from GET /sessions/current (active session)
-  //   - ContextualHandSlot renders session slot with pause/resume toggle
-  //   - POST /sessions/{id}/pause is called when "Pausa" clicked
-  //   - POST /sessions/{id}/resume is called when "Riprendi" clicked
-  //   - Zustand context flips active ⇄ paused on success
-  // ════════════════════════════════════════════════════════════════════════════
-
-  test('sidebar lifecycle: active session → pause → Riprendi → resume', async ({ page }) => {
-    const pauseCalls: number[] = [];
-    const resumeCalls: number[] = [];
-
-    // GET /sessions/current → active session
-    await page.context().route('**/api/v1/sessions/current', route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          sessionId: C.SESSION_ID,
-          gameId: C.GAME_ID_READY,
-          status: 'Active',
-          sessionCode: 'CATAN1',
-          sessionDate: NOW,
-          updatedAt: null,
-          gameNightEventId: C.GAME_NIGHT_ID,
-        }),
-      })
-    );
-
-    // POST /pause
-    await page.context().route(`**/api/v1/sessions/${C.SESSION_ID}/pause`, route => {
-      if (route.request().method() !== 'POST') return route.continue();
-      pauseCalls.push(Date.now());
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-    });
-
-    // POST /resume
-    await page.context().route(`**/api/v1/sessions/${C.SESSION_ID}/resume`, route => {
-      if (route.request().method() !== 'POST') return route.continue();
-      resumeCalls.push(Date.now());
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
-    });
-
-    // Block SSE diary stream (active session triggers subscribeToDiary)
-    await page
-      .context()
-      .route(`**/api/v1/sessions/${C.SESSION_ID}/diary/stream`, route => route.abort('failed'));
-
-    await page.goto('/library');
-    await page.waitForLoadState('domcontentloaded');
-
-    const sidebar = page.getByTestId('contextual-hand-sidebar');
-    await sidebar.waitFor({ state: 'visible', timeout: 10_000 });
-
-    // ── Active: "Pausa" toggle visible ────────────────────────────────────
-    const pauseBtn = sidebar.getByTestId('pause-resume-toggle');
-    await expect(pauseBtn).toBeVisible({ timeout: 5_000 });
-    await expect(pauseBtn).toContainText(/pausa/i);
-
-    // ── Click Pausa → POST /pause called ──────────────────────────────────
-    await pauseBtn.click();
-    await expect
-      .poll(() => pauseCalls.length, { timeout: 5_000, message: 'pause endpoint not called' })
-      .toBe(1);
-
-    // ── Context flipped to paused: button shows "Riprendi" ────────────────
-    await expect(pauseBtn).toContainText(/riprendi/i, { timeout: 5_000 });
-
-    // ── Click Riprendi → POST /resume called ──────────────────────────────
-    await pauseBtn.click();
-    await expect
-      .poll(() => resumeCalls.length, { timeout: 5_000, message: 'resume endpoint not called' })
-      .toBe(1);
-
-    // ── Back to active: button shows "Pausa" again ────────────────────────
-    await expect(pauseBtn).toContainText(/pausa/i, { timeout: 5_000 });
+    // No localStorage to clear: every test runs in a fresh browser context, so no Zustand persist state bleeds
+    // across tests. (`goto('about:blank')` + `localStorage.clear()` threw a SecurityError in every test:
+    // about:blank has no storage in current Chromium.)
   });
 
   // ════════════════════════════════════════════════════════════════════════════

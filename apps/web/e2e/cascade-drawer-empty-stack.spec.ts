@@ -15,9 +15,25 @@ import { seedCookieConsent } from './_helpers/seedCookieConsent';
  *
  * `/library` asks `GET /api/v1/library/home` and nothing else, so the spec answers that with an empty list and
  * needs no backend: no seeding, no `cleanupTestEntities`.
+ *
+ * 🔴 It runs against `next dev` only. The bridge is compiled out under `NODE_ENV=production`, and the e2e
+ * server is a production one (`next start`) when `CI === 'true'` or `FORCE_PRODUCTION_SERVER === 'true'`
+ * (`playwright.config.ts`, `webServer.command`). There the page has no store to read, and the readout would
+ * throw: a test that fails on every CI run for a reason that is not a defect. It skips instead, with the reason.
+ * What it checks — the Escape key with nothing open — is covered nowhere else: `cascade-navigation-store.test.ts`
+ * (Vitest) unit-tests `popDrawer`, not the gesture. Moving this to a unit test of the keyboard handler is the way
+ * to have it run under `next start`.
  */
+const PRODUCTION_SERVER =
+  process.env.CI === 'true' || process.env.FORCE_PRODUCTION_SERVER === 'true';
 test.describe('Cascade drawer — empty stack', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium-only for speed');
+  test.skip(
+    PRODUCTION_SERVER,
+    'LIMITE: il ponte window.__cascadeStoreForE2E non esiste in un build di produzione (CI e ' +
+      'FORCE_PRODUCTION_SERVER usano `next start`, NODE_ENV=production): il test legge lo store, non il DOM. ' +
+      'Gira con `next dev`; sotto `next start` il gesto «Esc senza drawer aperti» non ha altra copertura.'
+  );
 
   test.beforeEach(async ({ page }) => {
     await seedCookieConsent(page);
@@ -65,6 +81,11 @@ async function readCascadeStore(page: Page): Promise<{
   activeEntityId: string | null;
   drawerStack: Array<{ entityType: string; entityId: string }>;
 }> {
+  // The store lives in a chunk the shell loads after hydration, and the bridge is registered when that module
+  // evaluates: a readout right after `goto` (which waits for `load`) found nothing in the first half second.
+  await page
+    .waitForFunction(() => '__cascadeStoreForE2E' in window, undefined, { timeout: 15_000 })
+    .catch(() => undefined); // the diagnostic below says what is missing, with the build to blame
   return await page.evaluate(() => {
     const store = (
       window as unknown as {

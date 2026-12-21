@@ -7,6 +7,11 @@
  * - Add to library modal
  * - Collection selection
  * - Success confirmation
+ *
+ * #5464: the test that asserted a quick-add button on the game cards of `/library` is gone. The cards of the home
+ * «I miei giochi» are links to the game; the way in is the «+ Aggiungi un gioco» link above the grid. The tests
+ * that remain open `/library` and act only `if` the control is visible, so they pass without exercising
+ * anything: kept as they were, not counted as coverage.
  */
 
 import { test, expect } from '../fixtures';
@@ -135,21 +140,6 @@ async function setupQuickAddMocks(page: Page) {
 
 test.describe('LIB-08: Quick Add to Library', () => {
   test.describe('Quick Add Button', () => {
-    test('should display quick add button on game cards', async ({ page }) => {
-      await setupQuickAddMocks(page);
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Should show add button on game cards
-      await expect(
-        page
-          .getByRole('button', { name: /add|library|\+/i })
-          .first()
-          .or(page.locator('[data-testid="quick-add"]').first())
-      ).toBeVisible({ timeout: 5000 });
-    });
-
     test('should show tooltip on hover', async ({ page }) => {
       await setupQuickAddMocks(page);
 

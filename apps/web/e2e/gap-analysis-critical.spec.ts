@@ -109,21 +109,6 @@ test.describe('Gap Analysis: Critical Features', () => {
 
       // TODO: Verify filtered cards match complexity
     });
-
-    test('Wishlist - Dashboard highlights widget', async ({ page }) => {
-      await page.goto('/dashboard');
-
-      const widget = page.locator('[data-testid="wishlist-highlights-widget"]');
-      await expect(widget).toBeVisible();
-
-      // Verify top 3 items displayed
-      const highlightCards = widget.locator('[data-testid="meeple-card"]');
-      await expect(highlightCards).toHaveCount(3);
-
-      // Click "View All"
-      await widget.locator('[data-testid="view-all-wishlist"]').click();
-      await expect(page).toHaveURL('/library/wishlist');
-    });
   });
 
   /**
@@ -293,24 +278,6 @@ test.describe('Gap Analysis: Critical Features', () => {
       const lockedCards = page.locator('[data-slot="achievement-card"]:not([data-unlocked])');
 
       // TODO: Verify locked achievements show requirements
-    });
-
-    test('Achievements - Dashboard widget recent achievements', async ({ page }) => {
-      await page.goto('/dashboard');
-
-      const widget = page.locator('[data-testid="recent-achievements-widget"]');
-      await expect(widget).toBeVisible();
-
-      // Verify last 3 achievements
-      const achievements = widget.locator('[data-slot="achievement-card"]');
-      await expect(achievements).toHaveCount(3);
-
-      // Click achievement → detail modal
-      await achievements.first().click();
-      const modal = page.locator('[data-testid="achievement-detail-modal"]');
-      await expect(modal).toBeVisible();
-
-      // TODO: Verify modal shows date earned, rarity, description
     });
   });
 

@@ -16,9 +16,9 @@ export async function loginAsAdmin(page: Page): Promise<void> {
   await page.fill('input[name="email"]', process.env.ADMIN_EMAIL || 'admin@meepleai.dev');
   await page.fill('input[name="password"]', process.env.ADMIN_PASSWORD || 'pVKOMQNK0tFNgGlX');
 
-  // Submit and wait for navigation (admin redirects to /admin, not /dashboard)
+  // Submit and wait for navigation (login lands every role on /library, #5464; /admin also counts)
   await page.click('button[type="submit"]');
-  await page.waitForURL(/\/(dashboard|admin)/, { timeout: 10000 });
+  await page.waitForURL(/\/(library|admin)/, { timeout: 10000 });
 }
 
 /**

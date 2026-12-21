@@ -7,6 +7,11 @@
  * - Filter by play status
  * - Multi-filter combinations
  * - Filter persistence
+ *
+ * #5464: the two tests that asserted the collection combobox and the play-status filter on `/library` are gone.
+ * The home «I miei giochi» has three filters (Tutti, Regole pronte, Giocati di recente) and a search box, no
+ * collections and no play-status select. The tests that remain open `/library` and act only `if` that control
+ * is visible, so they pass without exercising anything: kept as they were, not counted as coverage.
  */
 
 import { test, expect } from '../fixtures';
@@ -139,20 +144,6 @@ async function setupCollectionFilterMocks(page: Page) {
 
 test.describe('LIB-09: Collection Filters', () => {
   test.describe('Collection Filter', () => {
-    test('should display collection filter options', async ({ page }) => {
-      await setupCollectionFilterMocks(page);
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Should show collection filter
-      await expect(
-        page
-          .getByRole('combobox', { name: /collection/i })
-          .or(page.locator('[data-testid="collection-filter"]'))
-      ).toBeVisible({ timeout: 5000 });
-    });
-
     test('should show all collections in filter', async ({ page }) => {
       await setupCollectionFilterMocks(page);
 
@@ -208,23 +199,6 @@ test.describe('LIB-09: Collection Filters', () => {
   });
 
   test.describe('Play Status Filter', () => {
-    test('should display play status filter', async ({ page }) => {
-      await setupCollectionFilterMocks(page);
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      await expect(
-        page
-          .getByRole('combobox', { name: /status/i })
-          .or(
-            page
-              .locator('[data-testid="status-filter"]')
-              .or(page.getByText(/played|unplayed/i).first())
-          )
-      ).toBeVisible();
-    });
-
     test('should filter by played status', async ({ page }) => {
       await setupCollectionFilterMocks(page);
 

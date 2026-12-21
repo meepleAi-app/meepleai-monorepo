@@ -55,17 +55,28 @@ test.describe('Flussi — utente', () => {
     // Le tre sezioni di `PRIMARY_SECTIONS` (#5464): AppTopBar è la sorgente unica della
     // navigazione desktop (#1977 + #2158), quindi è qui che si misura se le sezioni sono
     // raggiungibili. Le altre destinazioni stanno sotto «Altro» e nel menu dell'avatar.
-    const voci = ['Giochi', 'Serate', 'Tu'];
+    //
+    // 🔴 Le voci si cercano per **href** dentro la navigazione principale, non per nome: le etichette
+    // passano da i18n e il browser di Playwright è `en-US` («Games», «Game nights», «You»), quindi un
+    // `getByRole('link', { name: 'Giochi' })` non trovava nulla e il test moriva su un prerequisito che
+    // il prodotto soddisfaceva. Il nome italiano resta nell'esito, per chi legge il report.
+    const voci = [
+      { voce: 'Giochi', href: '/library' },
+      { voce: 'Serate', href: '/game-nights' },
+      { voce: 'Tu', href: '/me' },
+    ];
     const esiti: string[] = [];
 
-    for (const voce of voci) {
+    for (const { voce, href } of voci) {
       // Si riparte da /library a ogni voce: cliccare in sequenza misurerebbe anche l'ordine,
       // che non è ciò che interessa qui.
       await page.goto('/library');
-      const link = page.getByRole('link', { name: voce, exact: true }).first();
-      await prerequisito(link, `voce di navigazione "${voce}"`);
+      const link = page
+        .getByRole('navigation', { name: 'Navigazione principale' })
+        .locator(`a[href="${href}"]`)
+        .first();
+      await prerequisito(link, `voce di navigazione "${voce}" (${href})`);
 
-      const href = await link.getAttribute('href');
       await link.click();
 
       // 🔴 `waitForLoadState('domcontentloaded')` NON attende una navigazione client-side: con
@@ -185,7 +196,8 @@ test.describe('Flussi — utente', () => {
     // Un `h1` per pagina non è pedanteria formale: è ciò che uno screen reader annuncia per dire
     // dove si è, e l'unica struttura su cui un utente che non vede può orientarsi. Il gate axe
     // controlla l'ordine delle intestazioni, non la **presenza** di una di primo livello.
-    const rotte = ['/library', '/games', '/sessions', '/toolkit', '/settings'];
+    // Le tre sezioni di `PRIMARY_SECTIONS` (#5464) più le impostazioni, che il menu dell'avatar raggiunge.
+    const rotte = ['/library', '/game-nights', '/me', '/settings'];
     const senza: string[] = [];
     const con: string[] = [];
 

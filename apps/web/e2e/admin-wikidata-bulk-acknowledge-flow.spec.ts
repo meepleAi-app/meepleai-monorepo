@@ -31,7 +31,7 @@ test.describe('Admin Wikidata bulk acknowledge flow (#2254)', () => {
     await page.getByLabel(/email/i).fill(process.env.E2E_ADMIN_EMAIL!);
     await page.getByLabel(/password/i).fill(process.env.E2E_ADMIN_PASSWORD!);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/(admin|dashboard)/);
+    await page.waitForURL(/\/(admin|library)/);
 
     // 2. Navigate to dead-letter page
     await page.goto('/admin/monitor/wikidata-dead-letters');

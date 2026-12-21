@@ -27,8 +27,8 @@ test.describe('API Keys UI Security - Issue #914', () => {
     await page.fill('input[name="password"]', 'Demo123!');
     await page.click('button[type="submit"]');
 
-    // Wait for redirect to home/dashboard
-    await page.waitForURL(/\/(home|dashboard|admin)/);
+    // Wait for the landing page after login (/library since #5464)
+    await page.waitForURL(/\/(home|library|admin)/);
 
     // Navigate to API keys page
     await page.goto(`${BASE_URL}/admin/api-keys`);

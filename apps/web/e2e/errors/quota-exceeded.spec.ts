@@ -7,6 +7,12 @@
  * - Session limit reached - cannot create session
  * - Quota exceeded modal/message display
  * - Removal options (no plan is offered: #5286, #5397)
+ *
+ * #5464: two tests are gone because they asserted controls of the hub that `/library` was before the home «I miei
+ * giochi»: a «remove / manage library» button on the page when the library is full, and a «5/5» quota readout after
+ * removing a game. The home has neither (no quota is shown, a game is removed from its own page). The tests that
+ * remain open `/library` and act only `if` the add button is visible, so they pass without exercising anything:
+ * kept as they were, not counted as coverage.
  */
 
 import { fulfillLibraryHome, isLibraryHomeRequest } from '../_helpers/seedAuthSession';
@@ -247,24 +253,6 @@ test.describe('ERR-14: Quota Exceeded Actions', () => {
       }
     });
 
-    test('should offer remove game option when library full', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Should show option to remove games or manage library
-      await expect(
-        page
-          .getByRole('button', { name: /remove|delete/i })
-          .first()
-          .or(page.getByText(/remove.*game|manage.*library/i))
-      ).toBeVisible();
-    });
-
     test('should show current usage in quota modal', async ({ page }) => {
       await setupQuotaExceededMocks(page, {
         tier: 'Free',
@@ -382,83 +370,6 @@ test.describe('ERR-14: Quota Exceeded Actions', () => {
         // Should NOT show quota exceeded for Premium
         await expect(page.getByText(/quota.*exceeded/i)).not.toBeVisible({ timeout: 2000 });
       }
-    });
-  });
-
-  test.describe('Recovery Actions', () => {
-    test('should update quota after removing item', async ({ page }) => {
-      let libraryCount = 5;
-
-      // Setup dynamic library count
-      await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            user: { id: 'test', email: 'test@example.com', tier: 'Free' },
-            expiresAt: new Date(Date.now() + 3600000).toISOString(),
-          }),
-        });
-      });
-
-      await page.route(`${API_BASE}/api/v1/library**`, async route => {
-        const method = route.request().method();
-        // #5464: the home (`GET /api/v1/library/home`) has its own shape.
-        if (isLibraryHomeRequest(route.request().url())) {
-          await fulfillLibraryHome(
-            route,
-            Array.from({ length: libraryCount }, (_, i) => ({
-              gameId: `game-${i}`,
-              isPrivate: false,
-              title: `Game ${i}`,
-            }))
-          );
-          return;
-        }
-        if (method === 'DELETE') {
-          libraryCount--;
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ message: 'Removed' }),
-          });
-        } else {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(
-              Array.from({ length: libraryCount }, (_, i) => ({
-                id: `game-${i}`,
-                title: `Game ${i}`,
-              }))
-            ),
-          });
-        }
-      });
-
-      await page.route(`${API_BASE}/api/v1/users/me/quota`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            library: { current: libraryCount, max: 5, unlimited: false },
-          }),
-        });
-      });
-
-      await page.route(`${API_BASE}/api/v1/games**`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([]),
-        });
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Initially at 5/5
-      await expect(page.getByText(/5.*\/.*5|5.*of.*5/i)).toBeVisible();
     });
   });
 });

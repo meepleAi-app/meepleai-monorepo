@@ -6,7 +6,7 @@
  * in CI → the surface stays in `loading` forever → no screenshot.
  *
  * **Contract**: when env var `NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED === '1'`
- * is baked into the build, the orchestrator (LibraryHub) substitutes the
+ * is baked into the build, `useLibrary` substitutes the
  * fixture for the real fetch and renders deterministic entries.
  *
  * **Production safety**: production builds do NOT set the env var. The
@@ -267,10 +267,10 @@ export function tryLoadVisualTestFixture(
 // without this hatch. Mirrors `parseStateOverride` in
 // `apps/web/src/lib/sessions-summary/visual-test-fixture.ts`.
 //
-// The hatch enables `?fixture=default|empty` on the /library route so the
-// 4 a11y E2E tests skipped by PR #1711 can re-activate:
-//   - apps/web/e2e/a11y/library.spec.ts (default + reduced-motion)
-//   - apps/web/e2e/a11y/games-library.spec.ts (default + reduced-motion)
+// The hatch enables `?fixture=default|empty` on any route that reads
+// `useLibrary`. It was added (#1714) so the a11y E2E tests of the old /library
+// hub could re-activate. Since #5464 `/library` reads `useLibraryHome` instead,
+// which has no hatch: `e2e/a11y/library.spec.ts` mocks the request.
 
 /**
  * Build-time gating for the `?fixture=` URL override hatch.
@@ -280,8 +280,7 @@ export function tryLoadVisualTestFixture(
  * The hatch is enabled only when IS_VISUAL_TEST_BUILD=true OR
  * NODE_ENV !== 'production' (development/test environments).
  */
-export const STATE_OVERRIDE_ENABLED =
-  IS_VISUAL_TEST_BUILD || process.env.NODE_ENV !== 'production';
+export const STATE_OVERRIDE_ENABLED = IS_VISUAL_TEST_BUILD || process.env.NODE_ENV !== 'production';
 
 export const libraryFixtureKindSchema = z.enum(['default', 'empty']);
 export type LibraryFixtureKind = z.infer<typeof libraryFixtureKindSchema>;

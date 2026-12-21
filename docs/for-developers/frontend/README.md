@@ -330,7 +330,7 @@ try {
 - **User Flows** _(planned)_
 - **Development Guide** _(planned)_
 - [V2 Migration Component Matrix](./v2-migration-matrix.md) — 46 SP4 wave 1+2 component stubs, paths, routes, acceptance criteria
-- **Bundle-size Budget Enforcement** _(planned)_ — per-route First Load JS gate
+- [Bundle-size Budget Enforcement](./bundle-size-budget.md) — per-route First Load JS gate (`frontend-bundle-size` in `ci.yml`, #5414): budgets, Linux measurement, what to do when it fails
 
 ---
 

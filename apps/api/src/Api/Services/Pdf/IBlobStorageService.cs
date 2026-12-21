@@ -203,6 +203,19 @@ internal interface IBlobStorageService
     /// <returns>The object's stream, or null if not found or if the backend does not host raw keys.</returns>
     /// <remarks>IMPORTANT: the caller MUST dispose the returned stream.</remarks>
     Task<Stream?> RetrieveRawKeyAsync(string rawKey, CancellationToken ct = default);
+
+    /// <summary>
+    /// #5305: like <see cref="RetrieveRawKeyAsync"/>, but <c>null</c> means only "the object does not
+    /// exist". Any other failure (network, timeout, 403, 5xx) is thrown, so a caller that records what it
+    /// read — the game tint sweep — can tell an absent cover from a storage that did not answer.
+    /// </summary>
+    /// <remarks>
+    /// The default implementation throws <see cref="NotSupportedException"/>: a backend that does not host
+    /// raw keys (the local file storage, test doubles) must not pass for one where the object is missing.
+    /// IMPORTANT: the caller MUST dispose the returned stream.
+    /// </remarks>
+    Task<Stream?> RetrieveRawKeyStrictAsync(string rawKey, CancellationToken ct = default) =>
+        throw new NotSupportedException($"{GetType().Name} does not read objects by raw key.");
 }
 
 /// <summary>

@@ -11,9 +11,11 @@ internal sealed class UpdateSlackTeamChannelCommandValidator : AbstractValidator
             .NotEmpty()
             .WithMessage("Id is required");
 
+        // #5310: the column's width (slack_team_channel_configs.channel_name, 100): 200 let a longer name reach the
+        // update, which failed with a 500.
         RuleFor(x => x.ChannelName)
-            .MaximumLength(200)
-            .WithMessage("ChannelName must not exceed 200 characters")
+            .MaximumLength(100)
+            .WithMessage("ChannelName must not exceed 100 characters")
             .When(x => x.ChannelName is not null);
 
         RuleFor(x => x.WebhookUrl)

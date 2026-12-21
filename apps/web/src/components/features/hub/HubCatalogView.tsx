@@ -210,7 +210,7 @@ export function HubCatalogView<TItem>({
             {labels.badge}
           </span>
           <h1
-            className="font-bold font-[Quicksand] text-2xl sm:text-3xl tracking-tight text-foreground"
+            className="font-bold text-2xl sm:text-3xl tracking-tight text-foreground"
             style={{ lineHeight: 1.1 }}
           >
             {labels.title}
@@ -227,9 +227,7 @@ export function HubCatalogView<TItem>({
                   <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                     {k.label}
                   </dt>
-                  <dd className="font-bold font-[Quicksand] text-lg text-foreground tabular-nums">
-                    {k.value}
-                  </dd>
+                  <dd className="font-bold text-lg text-foreground tabular-nums">{k.value}</dd>
                 </div>
               ))}
             </dl>
@@ -271,7 +269,7 @@ export function HubCatalogView<TItem>({
                   aria-pressed={isActive}
                   onClick={() => handleFilterClick(f)}
                   className={cn(
-                    'inline-flex shrink-0 items-center rounded-2xl border px-3 py-1 text-xs font-bold font-[Quicksand] transition-colors',
+                    'inline-flex shrink-0 items-center rounded-2xl border px-3 py-1 text-xs font-bold transition-colors',
                     isActive
                       ? 'border-transparent bg-foreground text-background'
                       : 'border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground'
@@ -295,15 +293,13 @@ export function HubCatalogView<TItem>({
           <span className="text-3xl" aria-hidden="true">
             ⚠️
           </span>
-          <h2 className="font-bold font-[Quicksand] text-base text-foreground">
-            {labels.errorTitle}
-          </h2>
+          <h2 className="font-bold text-base text-foreground">{labels.errorTitle}</h2>
           <p className="max-w-md text-sm text-muted-foreground">{labels.errorBody}</p>
           {onRetry && (
             <button
               type="button"
               onClick={onRetry}
-              className="mt-1 inline-flex items-center rounded-lg bg-foreground px-4 py-2 font-bold font-[Quicksand] text-xs text-background"
+              className="mt-1 inline-flex items-center rounded-lg bg-foreground px-4 py-2 font-bold text-xs text-background"
             >
               {labels.retryLabel}
             </button>
@@ -336,9 +332,7 @@ export function HubCatalogView<TItem>({
           <span className="text-4xl" aria-hidden="true">
             📭
           </span>
-          <h2 className="font-bold font-[Quicksand] text-base text-foreground">
-            {labels.emptyTitle}
-          </h2>
+          <h2 className="font-bold text-base text-foreground">{labels.emptyTitle}</h2>
           <p className="max-w-md text-sm text-muted-foreground">{labels.emptyBody}</p>
         </div>
       )}
@@ -351,9 +345,7 @@ export function HubCatalogView<TItem>({
           <span className="text-4xl" aria-hidden="true">
             🔍
           </span>
-          <h2 className="font-bold font-[Quicksand] text-base text-foreground">
-            {labels.filteredEmptyTitle}
-          </h2>
+          <h2 className="font-bold text-base text-foreground">{labels.filteredEmptyTitle}</h2>
           <p className="max-w-md text-sm text-muted-foreground">{labels.filteredEmptyBody}</p>
         </div>
       )}

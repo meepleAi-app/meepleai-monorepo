@@ -1,0 +1,451 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
+using Api.BoundedContexts.KnowledgeBase.Domain.Models;
+using Api.BoundedContexts.KnowledgeBase.Domain.Services;
+using Api.BoundedContexts.KnowledgeBase.Domain.Services.LlmManagement;
+using Api.BoundedContexts.KnowledgeBase.Infrastructure.DependencyInjection;
+using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
+using Api.Services;
+using Api.Services.LlmClients;
+using Api.Tests.Constants;
+using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Moq;
+using Xunit;
+using LlmUserContext = Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects.LlmUserContext;
+using RagStrategy = Api.BoundedContexts.KnowledgeBase.Domain.Enums.RagStrategy;
+
+namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Services;
+
+/// <summary>
+/// #5462: ogni metodo del gateway toglie i dati personali dal testo diretto a OpenRouter, e lo lascia
+/// com'è verso un provider locale. Prima, le varianti con modello esplicito e il ramo visione dei due
+/// metodi multimodali mandavano il testo così com'era. Il detector è quello vero: un doppio che
+/// sostituisce tutto passerebbe anche se il gateway gli desse il testo sbagliato.
+/// </summary>
+[Trait("Category", TestCategories.Unit)]
+[Trait("BoundedContext", "KnowledgeBase")]
+[Trait("Issue", "5462")]
+public sealed class HybridLlmServicePiiRedactionTests
+{
+    private const string Email = "mario.rossi@example.com";
+    private const string Placeholder = "[REDACTED_EMAIL]";
+    private const string OpenRouterModel = "meta-llama/llama-3.3-70b-instruct";
+    private const string LocalModel = "llama3.2:3b";
+    private const string CleanSystem = "Sei l'arbitro del gioco.";
+    private const string CleanUser = "Chi inizia il turno?";
+    private const string UserWithEmail = "Scrivimi a " + Email + " quando tocca a me.";
+    private const string UserRedacted = "Scrivimi a " + Placeholder + " quando tocca a me.";
+    private const string SystemWithEmail = "I reclami vanno a " + Email + ".";
+    private const string SystemRedacted = "I reclami vanno a " + Placeholder + ".";
+
+    private static readonly ImageContentPart Image = new("aGVsbG8=", "image/png");
+
+    private readonly Mock<ILlmClient> _openRouter = new();
+    private readonly Mock<ILlmClient> _local = new();
+    private readonly Mock<ILlmProviderSelector> _selector = new();
+    private readonly Mock<ICircuitBreakerRegistry> _circuitBreakers = new();
+    private readonly Mock<ILlmCostService> _costService = new();
+    private readonly Mock<ILlmBudgetGate> _gate = new();
+    private readonly List<ReceivedCall> _calls = [];
+
+    /// <summary>Ciò che un client ha ricevuto in una chiamata: il testo per ruolo, e le parti se ci sono.</summary>
+    private sealed record ReceivedCall(string Provider, string System, string User, IReadOnlyList<ContentPart>? Parts = null);
+
+    /// <summary>Il tipo di <c>GenerateJsonAsync</c>: la risposta dei doppi lo riempie.</summary>
+    private sealed class JsonProbe
+    {
+        public string? Value { get; set; }
+    }
+
+    public HybridLlmServicePiiRedactionTests()
+    {
+        Wire(_openRouter, "OpenRouter", OpenRouterModel, vision: true);
+        Wire(_local, "Ollama", LocalModel, vision: false); // come Ollama, che non ha la visione
+        RouteTo(_openRouter, "OpenRouter", OpenRouterModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync(It.IsAny<string>(), It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ProviderSelectionResult.NoProvider("none left"));
+        _gate.Setup(g => g.AdmitAsync(It.IsAny<LlmBudgetRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new LlmBudgetAdmission
+            {
+                ReservationId = Guid.NewGuid(),
+                Rejection = LlmBudgetRejection.None,
+                BudgetClass = LlmBudgetClass.Answer,
+                EstimatedCostUsd = 0.004m,
+            });
+    }
+
+    /// <summary>
+    /// Ogni metodo pubblico del gateway, con il modo di chiamarlo: (gateway, modello, sistema, utente).
+    /// Il modello conta per i metodi che lo ricevono; gli altri seguono il selettore.
+    /// <see cref="EveryPublicMethodOfTheGateway_HasARowHere"/> fallisce se un metodo pubblico non ha la sua riga.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, string, Task>> Paths =
+        new Dictionary<string, Func<HybridLlmService, string, string, string, Task>>(StringComparer.Ordinal)
+        {
+            ["GenerateCompletionAsync(String, String, RequestSource, CancellationToken)"] =
+                (sut, _, systemText, userText) => sut.GenerateCompletionAsync(systemText, userText, RequestSource.Manual),
+            ["GenerateCompletionAsync(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
+                (sut, _, systemText, userText) => sut.GenerateCompletionAsync(
+                    systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual),
+            ["GenerateCompletionStreamAsync(String, String, RequestSource, CancellationToken)"] =
+                (sut, _, systemText, userText) => Drain(sut.GenerateCompletionStreamAsync(systemText, userText, RequestSource.Manual)),
+            ["GenerateCompletionStreamAsync(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
+                (sut, _, systemText, userText) => Drain(sut.GenerateCompletionStreamAsync(
+                    systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual)),
+            ["GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)"] =
+                (sut, model, systemText, userText) => sut.GenerateAnswerAsync(Answer(model, systemText, userText)),
+            ["GenerateAnswerStreamAsync(LlmAnswerRequest, CancellationToken)"] =
+                (sut, model, systemText, userText) => Drain(sut.GenerateAnswerStreamAsync(Answer(model, systemText, userText))),
+            ["ChatAsync(LlmChatRequest, CancellationToken)"] =
+                (sut, model, systemText, userText) => sut.ChatAsync(Chat(model, systemText, userText)),
+            ["GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)"] =
+                (sut, _, systemText, userText) => sut.GenerateJsonAsync<JsonProbe>(systemText, userText, RequestSource.Manual),
+            ["GenerateJsonAsync<T>(String, String, User, RagStrategy, RequestSource, CancellationToken)"] =
+                (sut, _, systemText, userText) => sut.GenerateJsonAsync<JsonProbe>(
+                    systemText, userText, user: null, strategy: RagStrategy.Balanced, source: RequestSource.Manual),
+            [WithModel] =
+                (sut, model, systemText, userText) => sut.GenerateCompletionWithModelAsync(model, systemText, userText, RequestSource.Manual),
+            [StreamWithModel] =
+                (sut, model, systemText, userText) => Drain(sut.GenerateCompletionStreamWithModelAsync(model, systemText, userText, RequestSource.Manual)),
+            [WithModelFallback] =
+                (sut, model, systemText, userText) => sut.GenerateCompletionWithModelFallbackAsync(model, systemText, userText, RequestSource.Manual),
+            [Multimodal] =
+                (sut, _, systemText, userText) => sut.GenerateMultimodalCompletionAsync(WithImage(systemText, userText), RequestSource.Manual),
+            [MultimodalStream] =
+                (sut, _, systemText, userText) => Drain(sut.GenerateMultimodalCompletionStreamAsync(WithImage(systemText, userText), RequestSource.Manual)),
+        };
+
+    private const string WithModel = "GenerateCompletionWithModelAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
+    private const string StreamWithModel = "GenerateCompletionStreamWithModelAsync(String, String, String, RequestSource, Nullable<Double>, Nullable<Int32>, CancellationToken)";
+    private const string WithModelFallback = "GenerateCompletionWithModelFallbackAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
+    private const string Multimodal = "GenerateMultimodalCompletionAsync(IReadOnlyList<LlmMessage>, RequestSource, CancellationToken)";
+    private const string MultimodalStream = "GenerateMultimodalCompletionStreamAsync(IReadOnlyList<LlmMessage>, RequestSource, CancellationToken)";
+
+    public static TheoryData<string> AllPaths() => new(Paths.Keys.Order(StringComparer.Ordinal));
+
+    /// <summary>I metodi che fino a #5462 mandavano il testo così com'era.</summary>
+    public static TheoryData<string> PathsUncoveredBefore5462() => new(WithModel, StreamWithModel, WithModelFallback, Multimodal, MultimodalStream);
+
+    public static TheoryData<string> VisionPaths() => new(Multimodal, MultimodalStream);
+
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    public async Task AnEmailInTheUserText_ReachesOpenRouterRedacted(string path)
+    {
+        await Paths[path](CreateSut(), OpenRouterModel, CleanSystem, UserWithEmail);
+
+        var texts = TextsReceivedBy("OpenRouter");
+        texts.Should().NotBeEmpty("the call has to reach OpenRouter, or this proves nothing");
+        texts.Should().Contain(t => t.Contains(Placeholder, StringComparison.Ordinal));
+        texts.Should().NotContain(t => t.Contains(Email, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    public async Task AnEmailInTheUserText_ReachesALocalProviderAsWritten(string path)
+    {
+        RouteTo(_local, "Ollama", LocalModel);
+        // Nessun client locale ha la visione oggi: qui ce l'ha, perché le righe multimodali provino che il
+        // criterio guarda il client chiamato. Il caso di produzione è nel test sul ramo visione qui sotto.
+        _local.Setup(c => c.SupportsVision).Returns(true);
+
+        await Paths[path](CreateSut(), LocalModel, CleanSystem, UserWithEmail);
+
+        var texts = TextsReceivedBy("Ollama");
+        texts.Should().NotBeEmpty("the call has to reach the local provider, or this proves nothing");
+        texts.Should().Contain(t => t.Contains(Email, StringComparison.Ordinal));
+        texts.Should().NotContain(t => t.Contains(Placeholder, StringComparison.Ordinal));
+        TextsReceivedBy("OpenRouter").Should().BeEmpty();
+    }
+
+    [Theory]
+    [MemberData(nameof(PathsUncoveredBefore5462))]
+    public async Task AnEmailInTheUserText_IsReplaced_AndTheSystemPromptArrivesAsWritten(string path)
+    {
+        await Paths[path](CreateSut(), OpenRouterModel, CleanSystem, UserWithEmail);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Provider.Should().Be("OpenRouter");
+        call.User.Should().Be(UserRedacted);
+        call.System.Should().Be(CleanSystem);
+    }
+
+    [Theory]
+    [MemberData(nameof(PathsUncoveredBefore5462))]
+    public async Task AnEmailInTheSystemPrompt_IsReplaced_AndTheUserTextArrivesAsWritten(string path)
+    {
+        await Paths[path](CreateSut(), OpenRouterModel, SystemWithEmail, CleanUser);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Provider.Should().Be("OpenRouter");
+        call.System.Should().Be(SystemRedacted);
+        call.User.Should().Be(CleanUser);
+    }
+
+    [Theory]
+    [MemberData(nameof(VisionPaths))]
+    public async Task TheVisionBranch_ReplacesTheText_AndPassesTheImageAsItIs(string path)
+    {
+        await Paths[path](CreateSut(), OpenRouterModel, CleanSystem, UserWithEmail);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
+        call.Parts!.OfType<ImageContentPart>().Should().ContainSingle().Which.Should().Be(Image);
+        call.User.Should().Be(UserRedacted);
+    }
+
+    /// <summary>
+    /// Il ramo visione chiama il client instradato se ha la visione, altrimenti il primo che ce l'ha. In produzione
+    /// Ollama non l'ha: una foto instradata su Ollama va a OpenRouter, e il testo si ripulisce per il client chiamato,
+    /// non per quello instradato.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(VisionPaths))]
+    public async Task TheVisionBranch_RoutedToAClientWithoutVision_RedactsForTheClientItCalls(string path)
+    {
+        RouteTo(_local, "Ollama", LocalModel);
+
+        await Paths[path](CreateSut(), LocalModel, CleanSystem, UserWithEmail);
+
+        var call = _calls.Should().ContainSingle().Subject;
+        call.Provider.Should().Be("OpenRouter");
+        call.Parts.Should().NotBeNull("the call has to go down the vision branch, which passes the messages");
+        call.User.Should().Be(UserRedacted);
+    }
+
+    /// <summary>Il tetto conta il testo che parte, come i percorsi già coperti: il segnaposto è più corto dell'indirizzo.</summary>
+    [Theory]
+    [MemberData(nameof(PathsUncoveredBefore5462))]
+    public async Task TheBudget_CountsTheTextThatIsSent(string path)
+    {
+        await Paths[path](CreateSut(), OpenRouterModel, CleanSystem, UserWithEmail);
+
+        _gate.Verify(g => g.AdmitAsync(
+            It.Is<LlmBudgetRequest>(r => r.PromptCharacters == CleanSystem.Length + UserRedacted.Length),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TheFallback_ReplacesTheTextOnTheHopToOpenRouter()
+    {
+        FailsOn(_local, "Ollama", LocalModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync("Ollama", It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(_openRouter.Object, new LlmRoutingDecision("OpenRouter", OpenRouterModel, "fallback")));
+
+        await CreateSut().GenerateCompletionWithModelFallbackAsync(LocalModel, CleanSystem, UserWithEmail, RequestSource.Manual);
+
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("Ollama", UserWithEmail), ("OpenRouter", UserRedacted));
+    }
+
+    /// <summary>Ogni salto parte dal testo originale: quello ripulito per OpenRouter non passa al provider locale.</summary>
+    [Fact]
+    public async Task TheFallback_StartsEachHopFromTheOriginalText()
+    {
+        FailsOn(_openRouter, "OpenRouter", OpenRouterModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync("OpenRouter", It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(_local.Object, new LlmRoutingDecision("Ollama", LocalModel, "fallback")));
+
+        await CreateSut().GenerateCompletionWithModelFallbackAsync(OpenRouterModel, CleanSystem, UserWithEmail, RequestSource.Manual);
+
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("OpenRouter", UserRedacted), ("Ollama", UserWithEmail));
+    }
+
+    /// <summary>
+    /// Un metodo pubblico nuovo manda testo a un provider: senza una riga in <see cref="Paths"/> nessuna
+    /// teoria qui sopra lo prova, ed è così che le varianti con modello esplicito erano rimaste scoperte.
+    /// </summary>
+    [Fact]
+    public void EveryPublicMethodOfTheGateway_HasARowHere()
+    {
+        var declared = typeof(HybridLlmService)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Select(Signature)
+            .ToList();
+
+        declared.Should().OnlyHaveUniqueItems("two methods with the same key would share one row, and one of them would never run");
+        declared.Except(Paths.Keys).Should().BeEmpty("every public method of the gateway sends text to a provider, and needs a row in Paths");
+        Paths.Keys.Except(declared).Should().BeEmpty("a row of Paths names a method the gateway no longer has");
+    }
+
+    /// <summary>
+    /// Un metodo dell'interfaccia con un corpo di default che il gateway non sostituisce chiamerebbe il
+    /// provider senza passare da qui: il default di <c>GenerateAnswerAsync</c> chiama il modello senza fallback.
+    /// Un metodo che il gateway implementa in modo esplicito è privato, quindi l'inventario dei metodi pubblici
+    /// non lo vede: qui si confronta con le righe anche la mappa dell'interfaccia.
+    /// </summary>
+    [Fact]
+    public void EveryMethodOfTheInterface_IsImplementedByTheGateway_AndHasARowHere()
+    {
+        var map = typeof(HybridLlmService).GetInterfaceMap(typeof(ILlmService));
+
+        map.TargetMethods.Where(m => m.DeclaringType != typeof(HybridLlmService)).Select(m => m.Name)
+            .Should().BeEmpty("a default body of ILlmService would reach the provider outside the gateway");
+        map.TargetMethods.Select(Signature).Except(Paths.Keys)
+            .Should().BeEmpty("every method of ILlmService, also one the gateway implements explicitly, needs a row in Paths");
+    }
+
+    /// <summary>
+    /// Il detector è un parametro facoltativo del costruttore: se la registrazione smettesse di passarlo, ogni
+    /// rimozione si spegnerebbe senza errori, e gli host di integrazione non lo vedrebbero perché sostituiscono
+    /// il gateway. Qui le due registrazioni di produzione si risolvono davvero, con doppi al posto del resto.
+    /// </summary>
+    [Fact]
+    public async Task TheProductionRegistration_GivesTheGatewayTheDetector()
+    {
+        var production = new ServiceCollection();
+        var configuration = new ConfigurationBuilder().Build();
+        production.AddLogging();
+        production.AddSingleton<IConfiguration>(configuration);
+        production.AddKnowledgeBaseServices(configuration);
+
+        IServiceCollection services = new ServiceCollection();
+        services.AddLogging();
+        services.AddOptions();
+        foreach (var descriptor in production.Where(d => d.ServiceType == typeof(ILlmService) || d.ServiceType == typeof(IPiiDetector)))
+        {
+            services.Add(descriptor);
+        }
+
+        services.AddSingleton(_openRouter.Object);
+        services.AddSingleton(_selector.Object);
+        services.AddSingleton(_circuitBreakers.Object);
+        services.AddSingleton(_costService.Object);
+
+        await using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var gateway = scope.ServiceProvider.GetRequiredService<ILlmService>();
+
+        await gateway.GenerateCompletionAsync(CleanSystem, UserWithEmail, RequestSource.Manual);
+
+        _calls.Should().ContainSingle().Which.User.Should().Be(UserRedacted);
+    }
+
+    private HybridLlmService CreateSut() =>
+        new([_openRouter.Object, _local.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
+            NullLogger<HybridLlmService>.Instance,
+            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
+            budgetGate: _gate.Object);
+
+    private void RouteTo(Mock<ILlmClient> client, string provider, string model) =>
+        _selector
+            .Setup(s => s.SelectProviderAsync(
+                It.IsAny<LlmUserContext>(), It.IsAny<RagStrategy>(), It.IsAny<RequestSource>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(client.Object, new LlmRoutingDecision(provider, model, "test")));
+
+    /// <summary>Un client che registra ogni testo ricevuto, su tutte le sue chiamate, e risponde con un JSON valido.</summary>
+    private void Wire(Mock<ILlmClient> client, string provider, string model, bool vision)
+    {
+        client.Setup(c => c.ProviderName).Returns(provider);
+        client.Setup(c => c.SupportsModel(model)).Returns(true);
+        client.Setup(c => c.SupportsVision).Returns(vision);
+        client
+            .Setup(c => c.GenerateCompletionAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText)))
+            .ReturnsAsync(() => Success(provider, model));
+        client
+            .Setup(c => c.GenerateCompletionStreamAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText)))
+            .Returns(() => SuccessStream(provider, model));
+        client
+            .Setup(c => c.GenerateCompletionAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
+                _calls.Add(FromMessages(provider, messages)))
+            .ReturnsAsync(() => Success(provider, model));
+        client
+            .Setup(c => c.GenerateCompletionStreamAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
+                _calls.Add(FromMessages(provider, messages)))
+            .Returns(() => SuccessStream(provider, model));
+        client
+            .Setup(c => c.ChatAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmChatMessage>>(), It.IsAny<IReadOnlyList<LlmToolDefinition>>(),
+                It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmChatMessage>, IReadOnlyList<LlmToolDefinition>, double, int, CancellationToken>(
+                (_, messages, _, _, _, _) => _calls.Add(new ReceivedCall(
+                    provider,
+                    string.Join("\n", messages.Where(m => m.Role == LlmChatRoles.System).Select(m => m.Content)),
+                    string.Join("\n", messages.Where(m => m.Role == LlmChatRoles.User).Select(m => m.Content)))))
+            .ReturnsAsync(() => Success(provider, model));
+    }
+
+    /// <summary>Il client fallisce la chiamata di testo, ma la registra: serve per i salti del fallback.</summary>
+    private void FailsOn(Mock<ILlmClient> client, string provider, string model) =>
+        client
+            .Setup(c => c.GenerateCompletionAsync(
+                model, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText)))
+            .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
+
+    private List<string> TextsReceivedBy(string provider) =>
+        _calls.Where(c => c.Provider == provider).SelectMany(c => new[] { c.System, c.User }).ToList();
+
+    private static ReceivedCall FromMessages(string provider, IReadOnlyList<LlmMessage> messages) => new(
+        provider,
+        string.Join("\n", messages.Where(m => m.Role == "system").SelectMany(m => m.Content.OfType<TextContentPart>()).Select(t => t.Text)),
+        string.Join("\n", messages.Where(m => m.Role == "user").SelectMany(m => m.Content.OfType<TextContentPart>()).Select(t => t.Text)),
+        messages.SelectMany(m => m.Content).ToList());
+
+    private static IReadOnlyList<LlmMessage> WithImage(string systemText, string userText) =>
+    [
+        new("system", [new TextContentPart(systemText)]),
+        new("user", [new TextContentPart(userText), Image]),
+    ];
+
+    private static LlmAnswerRequest Answer(string model, string systemText, string userText) =>
+        new(systemText, userText, model, FallbackModelId: null, Temperature: 0.3, MaxTokens: 500, ProfileVersionId: null, RequestSource.Manual);
+
+    private static LlmChatRequest Chat(string model, string systemText, string userText) =>
+        new([new LlmChatMessage(LlmChatRoles.System, systemText), new LlmChatMessage(LlmChatRoles.User, userText)],
+            Tools: [], model, FallbackModelId: null, Temperature: 0.3, MaxTokens: 500, ProfileVersionId: null, RequestSource.Manual);
+
+    private static LlmCompletionResult Success(string provider, string model) =>
+        LlmCompletionResult.CreateSuccess(
+            """{"value":"ok"}""",
+            new LlmUsage(10, 5, 15),
+            new LlmCost { InputCost = 0.0001m, OutputCost = 0.0002m, ModelId = model, Provider = provider });
+
+    private static async IAsyncEnumerable<StreamChunk> SuccessStream(
+        string provider, string model, [EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await Task.Yield();
+        yield return new StreamChunk("ok");
+        yield return new StreamChunk(
+            null,
+            new LlmUsage(10, 5, 15),
+            new LlmCost { InputCost = 0.0001m, OutputCost = 0.0002m, ModelId = model, Provider = provider },
+            IsFinal: true);
+    }
+
+    private static async Task Drain(IAsyncEnumerable<StreamChunk> stream)
+    {
+        await foreach (var _ in stream)
+        {
+        }
+    }
+
+    /// <summary>Nome, parametri generici e tipi dei parametri: un overload non generico non prende la riga di quello generico.</summary>
+    private static string Signature(MethodInfo method) =>
+        method.Name
+        + (method.IsGenericMethodDefinition ? $"<{string.Join(", ", method.GetGenericArguments().Select(a => a.Name))}>" : "")
+        + $"({string.Join(", ", method.GetParameters().Select(p => TypeName(p.ParameterType)))})";
+
+    private static string TypeName(Type type) =>
+        type.IsGenericType
+            ? $"{type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)]}<{string.Join(", ", type.GetGenericArguments().Select(TypeName))}>"
+            : type.Name;
+}

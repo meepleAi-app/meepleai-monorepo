@@ -523,9 +523,7 @@ export function StrategyFlowVisualizer({
           <div className="flex items-center gap-3">
             <div className="text-4xl">{strategyData.icon}</div>
             <div>
-              <h3 className="text-2xl font-quicksand font-bold text-foreground">
-                {strategyData.name}
-              </h3>
+              <h3 className="text-2xl font-bold text-foreground">{strategyData.name}</h3>
               <p className="text-muted-foreground">{strategyData.description}</p>
             </div>
           </div>
@@ -562,34 +560,26 @@ export function StrategyFlowVisualizer({
         <div className="grid grid-cols-4 gap-3 pt-4 border-t border-border">
           <div className="text-center p-3 rounded-lg bg-gradient-to-br from-purple-500/10 to-transparent">
             <div className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Tokens</div>
-            <div className="text-xl font-bold font-quicksand text-purple-600">
-              {strategyData.tokens}
-            </div>
+            <div className="text-xl font-bold text-purple-600">{strategyData.tokens}</div>
           </div>
 
           <div className="text-center p-3 rounded-lg bg-gradient-to-br from-green-500/10 to-transparent">
             <div className="text-xs text-muted-foreground uppercase tracking-wide mb-1">Cost</div>
-            <div className="text-xl font-bold font-quicksand text-green-600">
-              ${strategyData.cost}
-            </div>
+            <div className="text-xl font-bold text-green-600">${strategyData.cost}</div>
           </div>
 
           <div className="text-center p-3 rounded-lg bg-gradient-to-br from-orange-500/10 to-transparent">
             <div className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
               Latency
             </div>
-            <div className="text-xl font-bold font-quicksand text-orange-600">
-              {strategyData.latency.display}
-            </div>
+            <div className="text-xl font-bold text-orange-600">{strategyData.latency.display}</div>
           </div>
 
           <div className="text-center p-3 rounded-lg bg-gradient-to-br from-blue-500/10 to-transparent">
             <div className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
               Accuracy
             </div>
-            <div className="text-xl font-bold font-quicksand text-blue-600">
-              {strategyData.accuracy.display}
-            </div>
+            <div className="text-xl font-bold text-blue-600">{strategyData.accuracy.display}</div>
           </div>
         </div>
       </Card>
@@ -618,7 +608,7 @@ export function AllStrategiesFlowView() {
   return (
     <div className="space-y-8">
       <div className="text-center mb-8">
-        <h2 className="text-3xl font-quicksand font-bold mb-2">
+        <h2 className="text-3xl font-bold mb-2">
           <span className="bg-gradient-to-r from-primary via-purple-500 to-orange-500 bg-clip-text text-transparent">
             Strategy Execution Flows
           </span>

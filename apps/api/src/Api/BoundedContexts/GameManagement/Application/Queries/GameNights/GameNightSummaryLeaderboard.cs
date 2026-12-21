@@ -1,6 +1,7 @@
 using Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
 using Api.Infrastructure;
+using Api.SharedKernel.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
@@ -24,11 +25,30 @@ internal static class GameNightSummaryLeaderboard
         var participants = await db.SessionTrackingParticipants
             .AsNoTracking()
             .Where(p => sessionIds.Contains(p.SessionId))
-            .Select(p => new { p.SessionId, p.DisplayName, p.FinalRank })
+            .Select(p => new RankedSeat(p.SessionId, p.DisplayName, p.FinalRank))
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return participants
+        return TopPerSession(participants);
+    }
+
+    /// <summary>
+    /// <see cref="BuildAsync"/> for the anonymous shared summary (#5323): a seat name not fit for anyone to read
+    /// (<see cref="GameNightSummaryPublicSeats"/>) is shown as <see cref="PlayerDisplayNames.Player"/>. The row and
+    /// its rank stay.
+    /// </summary>
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<GameNightRecapPlayerDto>> ForPublic(
+        IReadOnlyList<GameNightSummaryPublicSeats.Seat> seats)
+    {
+        ArgumentNullException.ThrowIfNull(seats);
+
+        return TopPerSession(seats
+            .Select(s => new RankedSeat(s.SessionId, s.PublicName(PlayerDisplayNames.Player), s.FinalRank))
+            .ToList());
+    }
+
+    private static Dictionary<Guid, IReadOnlyList<GameNightRecapPlayerDto>> TopPerSession(List<RankedSeat> seats) =>
+        seats
             .GroupBy(p => p.SessionId)
             .ToDictionary(
                 group => group.Key,
@@ -37,5 +57,6 @@ internal static class GameNightSummaryLeaderboard
                     .Take(TopN)
                     .Select(p => new GameNightRecapPlayerDto(p.DisplayName, p.FinalRank))
                     .ToList());
-    }
+
+    private sealed record RankedSeat(Guid SessionId, string DisplayName, int? FinalRank);
 }

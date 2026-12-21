@@ -12,9 +12,11 @@
  * nel contratto fra il client e il 204.
  */
 
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { z } from 'zod';
 
 import { HttpClient } from '../httpClient';
+import { globalRequestCache } from '../requestCache';
 
 /** Una `Response` 204 come la manda il backend: nessun corpo, nessun content-type. */
 function noContentResponse(): Response {
@@ -64,5 +66,44 @@ describe('HttpClient e le risposte 204', () => {
       id: 'abc',
       title: 'x',
     });
+  });
+});
+
+/**
+ * #5464: «nessuna partita in corso» è un `204` su `GET /api/v1/live-sessions/in-progress`. Il `get` lo leggeva come
+ * JSON e lanciava «Unexpected end of JSON input», cioè una risposta riuscita si presentava come un errore: lo stesso
+ * difetto di #4099, sull'unico verbo rimasto senza la guardia. Nessun chiamante di `get` poteva contare sul vecchio
+ * comportamento: un 204 era sempre un errore.
+ */
+describe('HttpClient.get e le risposte 204', () => {
+  beforeEach(() => {
+    // Un GET risposto meno di 100 ms fa viene servito di nuovo dalla cache di deduplica.
+    globalRequestCache.clear();
+  });
+
+  it('get restituisce null su 204, senza leggere un corpo che non c è', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(noContentResponse()) as unknown as typeof fetch;
+
+    await expect(clientWith(fetchImpl).get('/api/v1/nothing-here')).resolves.toBeNull();
+  });
+
+  it('get con uno schema restituisce null su 204: lo schema non vede un corpo vuoto', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(noContentResponse()) as unknown as typeof fetch;
+    const schema = z.object({ id: z.string() });
+    const parse = vi.spyOn(schema, 'safeParse');
+
+    await expect(clientWith(fetchImpl).get('/api/v1/nothing-here', schema)).resolves.toBeNull();
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('get interpreta ancora il corpo quando c è (200 con JSON)', async () => {
+    // Il controllo al rovescio: la guardia non deve far perdere le risposte che HANNO un corpo.
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(jsonResponse({ id: 'abc' })) as unknown as typeof fetch;
+
+    await expect(
+      clientWith(fetchImpl).get('/api/v1/something-here', z.object({ id: z.string() }))
+    ).resolves.toEqual({ id: 'abc' });
   });
 });

@@ -17,7 +17,7 @@ namespace Api.Tests.Unit.DocumentProcessing;
 [Trait("Issue", "3447")]
 public sealed class GetPdfImageRegionsQueryHandlerTests
 {
-    private static void SeedPdf(MeepleAiDbContext db, Guid pdfId, Guid ownerId, Guid? sharedGameId = null)
+    private static void SeedPdf(MeepleAiDbContext db, Guid pdfId, Guid ownerId, Guid? sharedGameId = null, bool isPublic = false)
     {
         db.PdfDocuments.Add(new PdfDocumentEntity
         {
@@ -29,6 +29,7 @@ public sealed class GetPdfImageRegionsQueryHandlerTests
             UploadedByUserId = ownerId,
             ProcessingState = "Ready",
             SharedGameId = sharedGameId,
+            IsPublic = isPublic,
         });
     }
 
@@ -89,11 +90,12 @@ public sealed class GetPdfImageRegionsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_SharedGamePdf_VisibleToAnyUser()
+    public async Task Handle_PublicSharedGamePdf_VisibleToAnyUser()
     {
         using var db = TestDbContextFactory.CreateInMemoryDbContext($"getimg_{Guid.NewGuid():N}");
         var pdfId = Guid.NewGuid();
-        SeedPdf(db, pdfId, ownerId: Guid.NewGuid(), sharedGameId: Guid.NewGuid()); // public shared-game PDF
+        // #5281: a catalog game's PDF is anyone's when it is public; one that is not is covered by PdfFileAccessHandlersTests.
+        SeedPdf(db, pdfId, ownerId: Guid.NewGuid(), sharedGameId: Guid.NewGuid(), isPublic: true);
         db.PdfImageRegions.Add(new PdfImageRegionEntity { PdfDocumentId = pdfId, PageNumber = 1, X = 0, Y = 0, Width = 0.5, Height = 0.5, ElementType = "Image" });
         await db.SaveChangesAsync();
 

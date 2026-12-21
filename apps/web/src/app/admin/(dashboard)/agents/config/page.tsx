@@ -35,9 +35,7 @@ export default function ConfigurationPage() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Configurazione AI
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Configurazione AI</h1>
         <p className="text-sm text-muted-foreground mt-1">Strategy e modelli degli agenti</p>
       </div>
 

@@ -23,7 +23,6 @@ import { FakeUploadXhr } from '@/__tests__/utils/fake-upload-xhr';
 import { resetPdfUploadLimit } from '@/__tests__/utils/pdf-upload-limits-mock';
 import { PdfUploadStep } from '@/app/(authenticated)/admin/wizard/steps/PdfUploadStep';
 import { UploadPrivatePDF } from '@/components/collection/wizard/steps/UploadPrivatePDF';
-import { UploadRulesStep } from '@/components/game-night/steps/UploadRulesStep';
 
 import { PdfUploadForm } from '../PdfUploadForm';
 
@@ -47,23 +46,6 @@ vi.mock('@/components/layout/Toast', () => ({
 const { setUploadedPdf, goNext } = vi.hoisted(() => ({ setUploadedPdf: vi.fn(), goNext: vi.fn() }));
 vi.mock('@/hooks/useAddGameWizard', () => ({
   useAddGameWizard: () => ({ setUploadedPdf, goNext, goBack: vi.fn() }),
-}));
-
-vi.mock('@/components/pdf/CopyrightDisclaimerModal', () => ({
-  CopyrightDisclaimerModal: ({ open, onAccept }: { open: boolean; onAccept: () => void }) =>
-    open ? (
-      <button type="button" onClick={onAccept}>
-        accept-disclaimer
-      </button>
-    ) : null,
-}));
-
-vi.mock('@/components/library/PdfProcessingStatus', () => ({
-  PdfProcessingStatus: ({ onContinue }: { onContinue: () => void }) => (
-    <button type="button" onClick={onContinue}>
-      continue-after-processing
-    </button>
-  ),
 }));
 
 vi.mock('@/components/pdf/PdfPreview', () => ({ PdfPreview: () => <div /> }));
@@ -161,51 +143,6 @@ describe('collection wizard (UploadPrivatePDF): the PDF is already there', () =>
     fireEvent.click(screen.getByRole('button', { name: /Upload PDF/ }));
 
     await waitFor(() => expect(setUploadedPdf).toHaveBeenCalledWith(NEW_DOCUMENT_ID, FILE_NAME));
-  });
-});
-
-describe('game night rules step (UploadRulesStep): the PDF is already there', () => {
-  async function uploadThroughTheStep(onComplete: (pdfId?: string) => void) {
-    render(
-      <UploadRulesStep gameId="game-1" gameTitle="Catan" onComplete={onComplete} onSkip={vi.fn()} />
-    );
-    fireEvent.click(screen.getByTestId('upload-rules-button'));
-    fireEvent.click(screen.getByText('accept-disclaimer'));
-    choose(screen.getByTestId('pdf-file-input'));
-    return screen.findByText('continue-after-processing');
-  }
-
-  it('completes with the EXISTING document id, not with nothing', async () => {
-    answerWith(INGEST_EXISTING_USER_BODY);
-    const onComplete = vi.fn();
-
-    fireEvent.click(await uploadThroughTheStep(onComplete));
-
-    expect(onComplete).toHaveBeenCalledWith(EXISTING_PDF_DOCUMENT_ID);
-  });
-
-  it('control: a PDF stored now completes with its documentId', async () => {
-    answerWith(INGEST_UPLOADED_BODY);
-    const onComplete = vi.fn();
-
-    fireEvent.click(await uploadThroughTheStep(onComplete));
-
-    expect(onComplete).toHaveBeenCalledWith(NEW_DOCUMENT_ID);
-  });
-
-  it('refuses a body that is neither of the two, as the step did for a body it could not read', async () => {
-    answerWith({});
-    render(
-      <UploadRulesStep gameId="game-1" gameTitle="Catan" onComplete={vi.fn()} onSkip={vi.fn()} />
-    );
-    fireEvent.click(screen.getByTestId('upload-rules-button'));
-    fireEvent.click(screen.getByText('accept-disclaimer'));
-
-    choose(screen.getByTestId('pdf-file-input'));
-
-    expect(await screen.findByTestId('upload-error')).toHaveTextContent(
-      'Risposta server non valida'
-    );
   });
 });
 

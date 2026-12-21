@@ -4,6 +4,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.GameManagement;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Domain.Interfaces;
 using Api.Tests.Constants;
@@ -462,5 +463,88 @@ public class GetGamePdfsQueryHandlerTests
         // Assert
         result.Should().HaveCount(1);
         result[0].ChunkCount.Should().Be(1, "must not double-count unrelated PDFs sharing the same SharedGameId");
+    }
+
+    // ─── #5281: the list gives the PDFs the user may download (ADR-101 §10) ───
+    // It is where the user opens, reads and manages a PDF of the game: the public ones, their own, all of them when they
+    // declared to own the game, all of them for an admin. It listed other users' private uploads too.
+
+    [Fact]
+    public async Task Handle_AUser_GetsThePublicPdfsAndTheirOwn_NotSomeoneElsesPrivateOne()
+    {
+        var (gameId, me) = await GivenACatalogGameWithThreePdfsAsync();
+
+        var result = await _handler.Handle(new GetGamePdfsQuery(gameId, me), CancellationToken.None);
+
+        result.Select(p => p.Name).Should().BeEquivalentTo(["catalog", "mine"]);
+    }
+
+    [Fact]
+    public async Task Handle_ADeclaredOwnerOfTheGame_GetsEveryPdf()
+    {
+        var (gameId, me) = await GivenACatalogGameWithThreePdfsAsync();
+        _db.UserLibraryEntries.Add(new UserLibraryEntryEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = me,
+            SharedGameId = gameId,
+            OwnershipDeclaredAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _handler.Handle(new GetGamePdfsQuery(gameId, me), CancellationToken.None);
+
+        result.Select(p => p.Name).Should().BeEquivalentTo(["catalog", "mine", "theirs"]);
+    }
+
+    [Fact]
+    public async Task Handle_ALibraryEntryWithoutADeclaration_DoesNotOpenSomeoneElsesPrivatePdf()
+    {
+        var (gameId, me) = await GivenACatalogGameWithThreePdfsAsync();
+        _db.UserLibraryEntries.Add(new UserLibraryEntryEntity { Id = Guid.NewGuid(), UserId = me, SharedGameId = gameId });
+        await _db.SaveChangesAsync();
+
+        var result = await _handler.Handle(new GetGamePdfsQuery(gameId, me), CancellationToken.None);
+
+        result.Select(p => p.Name).Should().NotContain("theirs");
+    }
+
+    [Fact]
+    public async Task Handle_AnAdmin_GetsEveryPdf()
+    {
+        var (gameId, _) = await GivenACatalogGameWithThreePdfsAsync();
+
+        var result = await _handler.Handle(new GetGamePdfsQuery(gameId, Guid.NewGuid(), RequesterIsAdmin: true), CancellationToken.None);
+
+        result.Select(p => p.Name).Should().BeEquivalentTo(["catalog", "mine", "theirs"]);
+    }
+
+    private async Task<(Guid GameId, Guid Me)> GivenACatalogGameWithThreePdfsAsync()
+    {
+        var gameId = Guid.NewGuid();
+        var me = Guid.NewGuid();
+        _db.SharedGames.Add(new SharedGameEntity { Id = gameId, Title = "Catalog game" });
+        foreach (var (name, uploader, isPublic) in new[]
+                 {
+                     ("catalog.pdf", Guid.NewGuid(), true),
+                     ("mine.pdf", me, false),
+                     ("theirs.pdf", Guid.NewGuid(), false),
+                 })
+        {
+            _db.PdfDocuments.Add(new PdfDocumentEntity
+            {
+                Id = Guid.NewGuid(),
+                SharedGameId = gameId,
+                FileName = name,
+                FilePath = $"/test/{name}",
+                FileSizeBytes = 100,
+                UploadedByUserId = uploader,
+                UploadedAt = DateTime.UtcNow,
+                IsPublic = isPublic,
+            });
+        }
+
+        await _db.SaveChangesAsync();
+        return (gameId, me);
     }
 }

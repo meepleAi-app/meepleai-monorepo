@@ -30,7 +30,7 @@ export default function KbFeedbackPage() {
   return (
     <div className="space-y-6 text-foreground">
       <div>
-        <h2 className="font-quicksand text-xl font-semibold text-foreground">Feedback KB Utenti</h2>
+        <h2 className="text-xl font-semibold text-foreground">Feedback KB Utenti</h2>
         <p className="text-sm text-muted-foreground mt-1">
           I feedback utile / non utile degli utenti sulle risposte, per versione del profilo
           dell&apos;agente

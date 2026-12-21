@@ -33,6 +33,12 @@ describe('ANSWER_INTENTS', () => {
   it('call the third one «Risposta secca», not by its id', () => {
     expect(ANSWER_INTENT_LABELS.secca).toBe('Risposta secca');
   });
+
+  it('promise the page of the manual in «Risposta secca», not just a citation (#5367, D16)', () => {
+    expect(ANSWER_INTENT_DESCRIPTIONS.secca).toBe(
+      'Una sola frase, con la pagina del manuale. Se il manuale non risponde, lo dice e basta'
+    );
+  });
 });
 
 describe('intentOf', () => {

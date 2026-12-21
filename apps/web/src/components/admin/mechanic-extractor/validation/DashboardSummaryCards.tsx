@@ -79,14 +79,12 @@ export function DashboardSummaryCards({ rows }: DashboardSummaryCardsProps) {
           className={`${TILE_CLASS[status]} backdrop-blur-md`}
         >
           <CardHeader className="pb-2">
-            <CardTitle className="font-quicksand text-sm text-muted-foreground">
-              {LABEL[status]}
-            </CardTitle>
+            <CardTitle className="text-sm text-muted-foreground">{LABEL[status]}</CardTitle>
           </CardHeader>
           <CardContent>
             <div
               data-testid={`${TEST_ID[status]}-count`}
-              className={`font-quicksand text-3xl font-bold ${VALUE_CLASS[status]}`}
+              className={`text-3xl font-bold ${VALUE_CLASS[status]}`}
             >
               {counts[status]}
             </div>

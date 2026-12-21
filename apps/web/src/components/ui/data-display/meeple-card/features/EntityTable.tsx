@@ -162,7 +162,7 @@ export function EntityTable({
             />
             <th
               scope="col"
-              className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left font-[var(--font-quicksand)] text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
+              className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
             >
               Dettagli
             </th>
@@ -175,13 +175,13 @@ export function EntityTable({
             />
             <th
               scope="col"
-              className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left font-[var(--font-quicksand)] text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
+              className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
             >
               Stato
             </th>
             <th
               scope="col"
-              className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-right font-[var(--font-quicksand)] text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
+              className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-right text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
             >
               Nav
             </th>
@@ -218,7 +218,7 @@ function SortableHeader({ label, column, sortBy, sortDirection, onClick }: Sorta
     <th
       scope="col"
       aria-sort={ariaSort}
-      className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left font-[var(--font-quicksand)] text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
+      className="border-b border-[var(--mc-border)] px-3.5 py-2.5 text-left text-[0.72rem] font-semibold uppercase tracking-wider text-[var(--mc-text-muted)]"
     >
       <button
         type="button"
@@ -287,7 +287,7 @@ function EntityTableRow({ card, onRowClick, isLast }: EntityTableRowProps) {
             }
           />
           <div className="min-w-0">
-            <div className="truncate font-[var(--font-quicksand)] text-[0.85rem] font-bold text-[var(--mc-text-primary)]">
+            <div className="truncate text-[0.85rem] font-bold text-[var(--mc-text-primary)]">
               {card.title}
             </div>
             {card.subtitle && (

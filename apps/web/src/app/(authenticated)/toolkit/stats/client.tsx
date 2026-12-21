@@ -37,7 +37,7 @@ export default function SessionStatsPage() {
           <span aria-hidden="true" className="text-2xl">
             🧰
           </span>
-          <h1 className="font-quicksand text-2xl font-bold">Session Analytics</h1>
+          <h1 className="text-2xl font-bold">Session Analytics</h1>
         </div>
         <p className="text-sm text-muted-foreground">
           Your gaming activity over the last 12 months
@@ -80,7 +80,7 @@ export default function SessionStatsPage() {
       {/* Most Played Games */}
       {data.mostPlayedGames.length > 0 && (
         <div>
-          <h2 className="mb-3 font-quicksand text-lg font-semibold">Most Played Games</h2>
+          <h2 className="mb-3 text-lg font-semibold">Most Played Games</h2>
           <div className="space-y-2" data-testid="most-played-list">
             {data.mostPlayedGames.map(game => (
               <div
@@ -100,7 +100,7 @@ export default function SessionStatsPage() {
       {/* Monthly Activity */}
       {data.monthlyActivity.length > 0 && (
         <div>
-          <h2 className="mb-3 font-quicksand text-lg font-semibold">Monthly Activity</h2>
+          <h2 className="mb-3 text-lg font-semibold">Monthly Activity</h2>
           <div className="flex items-end gap-2" data-testid="monthly-chart" style={{ height: 160 }}>
             {data.monthlyActivity.map(month => (
               <div key={month.month} className="flex flex-1 flex-col items-center gap-1">
@@ -122,7 +122,7 @@ export default function SessionStatsPage() {
       {/* Recent Score Trends */}
       {data.recentScoreTrends.length > 0 && (
         <div>
-          <h2 className="mb-3 font-quicksand text-lg font-semibold">Recent Scores</h2>
+          <h2 className="mb-3 text-lg font-semibold">Recent Scores</h2>
           <div className="space-y-1" data-testid="score-trends">
             {data.recentScoreTrends.slice(0, 10).map((score, i) => (
               <div

@@ -56,9 +56,7 @@ function PlayerScoreRow({ player, isLeader }: { player: SessionPlayerInfo; isLea
         {player.displayName.charAt(0).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-nunito text-sm font-semibold text-foreground">
-          {player.displayName}
-        </p>
+        <p className="truncate text-sm font-semibold text-foreground">{player.displayName}</p>
         {!player.isActive && <p className="text-[10px] text-muted-foreground italic">Inactive</p>}
       </div>
       <span className={cn('font-mono text-lg font-bold tabular-nums', textColor)}>
@@ -81,7 +79,7 @@ export function ScoreboardTab({ data }: ScoreboardTabProps) {
     return (
       <div className="flex h-48 flex-col items-center justify-center gap-2 text-muted-foreground">
         <Trophy className="h-8 w-8 opacity-30" />
-        <span className="font-nunito text-sm">No scores yet</span>
+        <span className="text-sm">No scores yet</span>
       </div>
     );
   }
@@ -101,7 +99,7 @@ export function ScoreboardTab({ data }: ScoreboardTabProps) {
     <div className="space-y-4">
       {/* Leaderboard */}
       <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground font-nunito">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Leaderboard
         </h3>
         <div className="space-y-1.5">
@@ -114,20 +112,27 @@ export function ScoreboardTab({ data }: ScoreboardTabProps) {
       {/* Round scores table */}
       {roundNumbers.length > 0 && (
         <div className="border-t border-border pt-3">
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground font-nunito">
+          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Round Scores
           </h3>
           <div className="overflow-x-auto rounded-lg bg-card/50">
-            <table className="w-full text-xs font-nunito">
+            <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="px-2 py-1.5 text-left text-muted-foreground font-medium">Player</th>
+                  <th className="px-2 py-1.5 text-left text-muted-foreground font-medium">
+                    Player
+                  </th>
                   {roundNumbers.map(round => (
-                    <th key={round} className="px-2 py-1.5 text-center text-muted-foreground font-medium">
+                    <th
+                      key={round}
+                      className="px-2 py-1.5 text-center text-muted-foreground font-medium"
+                    >
                       R{round}
                     </th>
                   ))}
-                  <th className="px-2 py-1.5 text-right text-muted-foreground font-medium">Total</th>
+                  <th className="px-2 py-1.5 text-right text-muted-foreground font-medium">
+                    Total
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -162,7 +167,7 @@ export function ScoreboardTab({ data }: ScoreboardTabProps) {
 
       {/* Scoring config info */}
       {data.scoringConfig && (
-        <div className="rounded-lg bg-indigo-50/40 px-3 py-2 text-xs text-indigo-600 font-nunito">
+        <div className="rounded-lg bg-indigo-50/40 px-3 py-2 text-xs text-indigo-600">
           Scoring: {data.scoringConfig.enabledDimensions?.join(', ')}
         </div>
       )}

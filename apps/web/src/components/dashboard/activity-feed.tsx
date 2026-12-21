@@ -39,9 +39,7 @@ export function ActivityFeed({ items, isSessionMode }: ActivityFeedProps) {
 
   if (sorted.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground font-nunito text-center py-4">
-        Nessuna attività recente
-      </p>
+      <p className="text-sm text-muted-foreground text-center py-4">Nessuna attività recente</p>
     );
   }
 
@@ -57,7 +55,7 @@ export function ActivityFeed({ items, isSessionMode }: ActivityFeedProps) {
             className={`flex items-center gap-3 rounded-xl border-l-4 px-4 py-3 transition-colors hover:bg-accent/50 ${PRIORITY_STYLES[item.priority]}`}
           >
             <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <span className="font-nunito text-sm text-foreground">{item.message}</span>
+            <span className="text-sm text-foreground">{item.message}</span>
           </Link>
         );
       })}

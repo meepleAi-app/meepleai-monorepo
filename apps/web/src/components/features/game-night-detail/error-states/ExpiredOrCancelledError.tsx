@@ -53,19 +53,19 @@ export function ExpiredOrCancelledError({
         {icon}
       </div>
       <div className="flex flex-col gap-1.5">
-        <h1 className="font-display text-lg font-extrabold text-foreground">{copy.heading}</h1>
+        <h1 className="text-lg font-extrabold text-foreground">{copy.heading}</h1>
         <p className="text-sm text-muted-foreground">{copy.body}</p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:gap-3">
         <Link
           href="/contact"
-          className="inline-flex items-center justify-center rounded-md border-0 bg-primary px-3.5 py-2.5 font-display text-sm font-bold text-primary-foreground no-underline hover:bg-primary/90"
+          className="inline-flex items-center justify-center rounded-md border-0 bg-primary px-3.5 py-2.5 text-sm font-bold text-primary-foreground no-underline hover:bg-primary/90"
         >
           {labels.requestNewInviteCta}
         </Link>
         <Link
           href="/"
-          className="inline-flex items-center justify-center rounded-md border border-border bg-muted px-3.5 py-2.5 font-display text-sm font-bold text-foreground no-underline hover:bg-muted/80"
+          className="inline-flex items-center justify-center rounded-md border border-border bg-muted px-3.5 py-2.5 text-sm font-bold text-foreground no-underline hover:bg-muted/80"
         >
           {labels.homeCta}
         </Link>

@@ -95,7 +95,7 @@ public class LabelingAssistTests
                 "How many players?",
                 It.IsAny<SearchMode>(),
                 null,
-                false,
+                true, // #5270: candidates come from the retrieval as it is now, never from the answer cache
                 It.IsAny<CancellationToken>()), Times.Once);
         }
         finally

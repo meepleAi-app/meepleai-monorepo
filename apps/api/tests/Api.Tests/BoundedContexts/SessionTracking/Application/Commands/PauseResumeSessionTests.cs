@@ -61,6 +61,10 @@ public sealed class PauseResumeSessionTests : IAsyncLifetime
         _isolatedDbConnectionString = await _fixture.CreateIsolatedDatabaseAsync(_databaseName);
 
         var services = IntegrationServiceCollectionBuilder.CreateBase(_isolatedDbConnectionString);
+        // #5315: a session created on an existing night asks GameManagement who sits at its table
+        // (IsGameNightParticipantQuery), which reads the night through its repository.
+        services.AddScoped<Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent.IGameNightEventRepository,
+            Api.BoundedContexts.GameManagement.Infrastructure.Persistence.GameNightEventRepository>();
         // #5158: inert until a test arms one. The host retries (CreateBase), so an armed fault is replayed.
         services.ConfigureDbContext<MeepleAiDbContext>(options => options.AddInterceptors(_faults.Save, _faults.Commit));
         _serviceProvider = services.BuildServiceProvider();

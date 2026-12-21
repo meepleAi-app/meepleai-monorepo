@@ -100,9 +100,7 @@ export default function SharedLibraryPage() {
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <Library className="h-8 w-8 text-primary" />
-            <h1 className="text-3xl font-bold font-quicksand">
-              Libreria di {sharedLibrary.ownerDisplayName}
-            </h1>
+            <h1 className="text-3xl font-bold">Libreria di {sharedLibrary.ownerDisplayName}</h1>
           </div>
           <p className="text-muted-foreground">
             Una collezione di giochi da tavolo condivisa pubblicamente

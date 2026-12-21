@@ -7,13 +7,15 @@ using Moq;
 using Xunit;
 using FluentAssertions;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 
 namespace Api.Tests.BoundedContexts.Administration.Application.Handlers;
 
 /// <summary>
 /// Tests for SearchUsersQueryHandler.
 /// Autocomplete searches by display name with a two-character minimum. #4727: the email is never
-/// matched partially and never returned whole — a term with an "@" is a lookup of exactly that address.
+/// matched partially and never returned whole. #5374: a term with an "@" finds nobody — the lookup of a whole
+/// address told any signed-in user whether that address has an account, and gave its id.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "Administration")]
@@ -36,9 +38,6 @@ public class SearchUsersQueryHandlerTests
     {
         _userProfileRepositoryMock.Verify(
             r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        _userProfileRepositoryMock.Verify(
-            r => r.GetByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -237,40 +236,37 @@ public class SearchUsersQueryHandlerTests
         var result = await _handler.Handle(
             new SearchUsersQuery(SearchQuery: "carla", MaxResults: 10), TestContext.Current.CancellationToken);
 
-        result[0].Email.Should().Be("c***i@example.com");
-        result[0].Email.Should().NotContain("carla.bianchi");
+        // #5374: the domain is hidden too: a company domain names the organisation.
+        result[0].Email.Should().Be("c***@e***.com");
+        result[0].Email.Should().NotContain("carla.bianchi").And.NotContain("example");
     }
 
-    [Fact]
-    public async Task Handle_WholeEmail_LooksUpThatAddressAndNeverSearchesNames()
+    // ---- #5374: a term with an «@» finds nobody ----
+
+    [Theory]
+    [InlineData("carla.verdi@example.com")]
+    [InlineData("CARLA.VERDI@EXAMPLE.COM")]
+    [InlineData(" carla.verdi@example.com ")]
+    [InlineData("carla@")]
+    [InlineData("@example.com")]
+    [InlineData("Carla @ casa")]
+    [Trait("Issue", "5374")]
+    public async Task Handle_TermWithAnAt_FindsNobody_AndSearchesNothing(string term)
     {
-        var carla = new UserProfileBuilder().WithEmail("carla@example.com").WithDisplayName("Carla").Build();
+        // Any name search answers with Carla, so a term with an «@» that reached the repository would find her. The
+        // lookup by whole address is gone from the repository: the name search is the only way left to the users.
         _userProfileRepositoryMock
-            .Setup(r => r.GetByEmailAsync("carla@example.com", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(carla);
+            .Setup(r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile>
+            {
+                new UserProfileBuilder().WithEmail("carla.verdi@example.com").WithDisplayName("Carla Verdi").Build(),
+            });
 
         var result = await _handler.Handle(
-            new SearchUsersQuery(SearchQuery: "carla@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
-
-        result.Should().ContainSingle();
-        result[0].DisplayName.Should().Be("Carla");
-        result[0].Email.Should().Be("c***a@example.com");
-        _userProfileRepositoryMock.Verify(
-            r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-    }
-
-    [Fact]
-    public async Task Handle_WholeEmailOfNobody_ReturnsEmpty()
-    {
-        _userProfileRepositoryMock
-            .Setup(r => r.GetByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((UserProfile?)null);
-
-        var result = await _handler.Handle(
-            new SearchUsersQuery(SearchQuery: "nessuno@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
+            new SearchUsersQuery(SearchQuery: term, MaxResults: 10), TestContext.Current.CancellationToken);
 
         result.Should().BeEmpty();
+        VerifyNothingWasSearched();
     }
 
     [Fact]
@@ -286,32 +282,14 @@ public class SearchUsersQueryHandlerTests
 
         result.Should().BeEmpty();
         _userProfileRepositoryMock.Verify(
-            r => r.GetByEmailAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            r => r.SearchByDisplayNameAsync("gmail", It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task Handle_UserWithoutDisplayName_IsShownByTheMaskedAddressNotAnEmptyName()
+    public async Task Handle_TermWithAnAt_IsNotWrittenToTheLogs()
     {
-        // The client schema requires a non-empty name; an exact-email hit on such a user used to fail the whole parse.
-        _userProfileRepositoryMock
-            .Setup(r => r.GetByEmailAsync("senza.nome@example.com", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserProfileBuilder().WithEmail("senza.nome@example.com").WithDisplayName(null).Build());
-
-        var result = await _handler.Handle(
-            new SearchUsersQuery(SearchQuery: "senza.nome@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
-
-        result[0].DisplayName.Should().Be("s***e@example.com");
-        result[0].DisplayName.Should().NotBeNullOrWhiteSpace();
-    }
-
-    [Fact]
-    public async Task Handle_WholeEmail_IsNotWrittenToTheLogs()
-    {
-        // For an email lookup the term is somebody's address.
-        _userProfileRepositoryMock
-            .Setup(r => r.GetByEmailAsync("carla@example.com", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new UserProfileBuilder().WithEmail("carla@example.com").Build());
-
+        // A term with an «@» is somebody's address. This holds the logs only: the rule that such a term finds nobody
+        // is Handle_TermWithAnAt_FindsNobody_AndSearchesNothing.
         await _handler.Handle(
             new SearchUsersQuery(SearchQuery: "carla@example.com", MaxResults: 10), TestContext.Current.CancellationToken);
 
@@ -323,5 +301,113 @@ public class SearchUsersQueryHandlerTests
                 It.IsAny<Exception>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.Never);
+    }
+
+    // ---- #5333: a name is never the address, nor the part of it before the «@» ----
+
+    [Theory]
+    [MemberData(nameof(AnotherUsersName.Names), MemberType = typeof(AnotherUsersName))]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_ReturnsOnlyTheUsersWhoseNameIsFitToShow(string name, bool shown)
+    {
+        // Found by a part of a hidden name, a user would say what the name is: the address, or the part before the «@».
+        var marta = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(name).Build();
+        var luca = new UserProfileBuilder().WithEmail("luca@altrove.it").WithDisplayName("Marta e Luca").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { marta, luca });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 10), TestContext.Current.CancellationToken);
+
+        var expected = shown
+            ? new[] { (marta.Id.ToString(), name), (luca.Id.ToString(), "Marta e Luca") }
+            : new[] { (luca.Id.ToString(), "Marta e Luca") };
+        result.Select(r => (r.Id, r.DisplayName)).Should().Equal(expected);
+        AnotherUsersName.ShouldShowOnlyAChosenName(result, name, shown);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_AHiddenMatch_TakesNoPlaceOfTheLimit()
+    {
+        // Dropped after the limit, a hidden match that sorts first lowered the count of the visible users: probed term
+        // after term, the count spelled the hidden name.
+        var hidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        var visible = new UserProfileBuilder().WithEmail("martina@altrove.it").WithDisplayName("Martina Neri").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden, visible });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 1), TestContext.Current.CancellationToken);
+
+        result.Select(r => r.Id).Should().Equal(visible.Id.ToString());
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_StopsAskingWhenTheMatchesRunOut()
+    {
+        var hidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 2), TestContext.Current.CancellationToken);
+
+        result.Should().BeEmpty();
+        _userProfileRepositoryMock.Verify(
+            r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_KeepsAskingWhileTheHiddenMatchesFillThePage()
+    {
+        var firstHidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        var secondHidden = new UserProfileBuilder().WithEmail("mario.neri@altrove.it").WithDisplayName("mario.neri").Build();
+        var visible = new UserProfileBuilder().WithEmail("martina@altrove.it").WithDisplayName("Martina Neri").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { firstHidden });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { firstHidden, secondHidden });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { firstHidden, secondHidden, visible });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 1), TestContext.Current.CancellationToken);
+
+        result.Select(r => r.Id).Should().Equal(visible.Id.ToString());
+        _userProfileRepositoryMock.Verify(
+            r => r.SearchByDisplayNameAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Fact]
+    [Trait("Issue", "5333")]
+    public async Task Handle_NameSearch_ReturnsNoMoreThanTheLimit_WhenARoundBringsMore()
+    {
+        var hidden = new UserProfileBuilder().WithEmail(AnotherUsersName.Email).WithDisplayName(AnotherUsersName.LocalPart).Build();
+        var first = new UserProfileBuilder().WithEmail("martina@altrove.it").WithDisplayName("Martina Neri").Build();
+        var second = new UserProfileBuilder().WithEmail("marco@altrove.it").WithDisplayName("Marco Bianchi").Build();
+        var third = new UserProfileBuilder().WithEmail("marisa@altrove.it").WithDisplayName("Marisa Verdi").Build();
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 2, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden, first });
+        _userProfileRepositoryMock
+            .Setup(r => r.SearchByDisplayNameAsync("mar", 4, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<UserProfile> { hidden, first, second, third });
+
+        var result = await _handler.Handle(
+            new SearchUsersQuery(SearchQuery: "mar", MaxResults: 2), TestContext.Current.CancellationToken);
+
+        result.Select(r => r.Id).Should().Equal(first.Id.ToString(), second.Id.ToString());
     }
 }

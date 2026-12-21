@@ -13,6 +13,8 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
+
 import { PublicLayout, type PublicUser } from '../PublicLayout';
 
 // Mock Next.js router and Link
@@ -80,7 +82,8 @@ vi.mock('@/hooks/queries/useCurrentUser', () => ({
   useCurrentUser: () => mockUseCurrentUser(),
 }));
 
-// Create a wrapper with QueryClientProvider for tests that need it
+// Create a wrapper with QueryClientProvider for tests that need it, plus the Intl provider:
+// UnifiedHeader's avatar menu reads its labels from the catalogue (#5464).
 const createTestQueryClient = () =>
   new QueryClient({
     defaultOptions: {
@@ -92,7 +95,11 @@ const createTestQueryClient = () =>
 
 const renderWithQueryClient = (ui: React.ReactElement) => {
   const testQueryClient = createTestQueryClient();
-  return render(<QueryClientProvider client={testQueryClient}>{ui}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={testQueryClient}>
+      <ItalianIntl>{ui}</ItalianIntl>
+    </QueryClientProvider>
+  );
 };
 
 describe('PublicLayout', () => {

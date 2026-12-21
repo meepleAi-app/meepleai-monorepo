@@ -35,6 +35,7 @@ const mockHookReturn: UseEmbeddingStatusReturn = {
   stageLabel: 'In attesa...',
   chunkProgress: '0/0',
   error: null,
+  isNotFound: false,
   refetch: vi.fn(),
 };
 

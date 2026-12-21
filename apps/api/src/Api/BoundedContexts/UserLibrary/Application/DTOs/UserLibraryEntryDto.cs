@@ -21,9 +21,9 @@ internal record UserLibraryEntryDto(
     DateTime? StateChangedAt = null,
     string? StateNotes = null,
     CustomPdfDto? CustomPdf = null,
-    bool HasKb = false,              // Issue #4998: true if >= 1 PDF fully indexed in RAG (ProcessingState.Ready)
+    bool HasKb = false,              // Issue #4998, #5267: true if >= 1 PDF has a searchable index (completed vector_document with chunks)
     int KbCardCount = 0,             // Issue #4998: total PDF documents linked to this game
-    int KbIndexedCount = 0,          // Issue #4998: PDF documents with ProcessingState.Ready
+    int KbIndexedCount = 0,          // Issue #4998, #5267: PDF documents with a searchable index, whatever their ProcessingState
     int KbProcessingCount = 0,       // Issue #4998: PDF documents currently in pipeline (not Ready/Failed)
     bool AgentIsOwned = true,        // Issue #4998: current user owns the agent for this game (always true in library context)
     int? MinPlayers = null,          // Game metadata from SharedGame for card back

@@ -14,7 +14,7 @@ test.describe('Badges Page', () => {
     await page.fill('input[name="email"]', 'test@example.com');
     await page.fill('input[name="password"]', 'password123');
     await page.click('button[type="submit"]');
-    await page.waitForURL('/dashboard');
+    await page.waitForURL('/library');
     await page.goto('/badges');
   });
 

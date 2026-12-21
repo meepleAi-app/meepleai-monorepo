@@ -468,7 +468,11 @@ describe('FeedbackButtons', () => {
 
     it('applies custom className', () => {
       const { container } = render(
-        <FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} className="custom-feedback" />
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          className="custom-feedback"
+        />
       );
 
       expect(container.firstChild).toHaveClass('custom-feedback');
@@ -521,7 +525,13 @@ describe('FeedbackButtons', () => {
 
     it('shows comment input when thumbs down clicked with showCommentOnNegative', async () => {
       const user = userEvent.setup();
-      render(<FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} showCommentOnNegative />);
+      render(
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          showCommentOnNegative
+        />
+      );
 
       await user.click(screen.getByLabelText('Rate as not helpful'));
 
@@ -530,7 +540,13 @@ describe('FeedbackButtons', () => {
 
     it('submits negative feedback with comment', async () => {
       const user = userEvent.setup();
-      render(<FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} showCommentOnNegative />);
+      render(
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          showCommentOnNegative
+        />
+      );
 
       // Click thumbs down to show comment input
       await user.click(screen.getByLabelText('Rate as not helpful'));
@@ -547,7 +563,13 @@ describe('FeedbackButtons', () => {
 
     it('cancels comment input on Cancel click', async () => {
       const user = userEvent.setup();
-      render(<FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} showCommentOnNegative />);
+      render(
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          showCommentOnNegative
+        />
+      );
 
       // Show comment input
       await user.click(screen.getByLabelText('Rate as not helpful'));
@@ -562,7 +584,13 @@ describe('FeedbackButtons', () => {
 
     it('cancels comment input on Escape key', async () => {
       const user = userEvent.setup();
-      render(<FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} showCommentOnNegative />);
+      render(
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          showCommentOnNegative
+        />
+      );
 
       // Show comment input
       await user.click(screen.getByLabelText('Rate as not helpful'));
@@ -577,7 +605,13 @@ describe('FeedbackButtons', () => {
 
     it('submits on Enter key in comment input', async () => {
       const user = userEvent.setup();
-      render(<FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} showCommentOnNegative />);
+      render(
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          showCommentOnNegative
+        />
+      );
 
       // Show comment input
       await user.click(screen.getByLabelText('Rate as not helpful'));
@@ -626,7 +660,13 @@ describe('FeedbackButtons', () => {
 
     it('comment textarea has aria-label', async () => {
       const user = userEvent.setup();
-      render(<FeedbackButtons value={null} onFeedbackChange={mockOnFeedbackChange} showCommentOnNegative />);
+      render(
+        <FeedbackButtons
+          value={null}
+          onFeedbackChange={mockOnFeedbackChange}
+          showCommentOnNegative
+        />
+      );
 
       await user.click(screen.getByLabelText('Rate as not helpful'));
 
@@ -674,12 +714,7 @@ describe('ChatMessage with Feedback', () => {
 
   it('does not render feedback buttons when typing', () => {
     render(
-      <ChatMessage
-        role="assistant"
-        content=""
-        isTyping
-        onFeedbackChange={mockOnFeedbackChange}
-      />
+      <ChatMessage role="assistant" content="" isTyping onFeedbackChange={mockOnFeedbackChange} />
     );
 
     expect(screen.queryByLabelText('Rate as helpful')).not.toBeInTheDocument();
@@ -699,12 +734,7 @@ describe('ChatMessage with Feedback', () => {
   });
 
   it('does not render feedback buttons when no handler provided', () => {
-    render(
-      <ChatMessage
-        role="assistant"
-        content="Test AI message"
-      />
-    );
+    render(<ChatMessage role="assistant" content="Test AI message" />);
 
     expect(screen.queryByLabelText('Rate as helpful')).not.toBeInTheDocument();
   });
@@ -733,5 +763,44 @@ describe('ChatMessage with Feedback', () => {
     );
 
     expect(screen.getByLabelText('Rate as helpful')).toBeDisabled();
+  });
+});
+
+// ============================================================================
+// #4202: il corpo già reso (la risposta dell'assistente in Markdown)
+// ============================================================================
+
+describe('ChatMessage — body slot (#4202)', () => {
+  it('shows the body in place of the literal content when one is given', () => {
+    render(
+      <ChatMessage
+        role="assistant"
+        content="**Risposta:** sì."
+        body={
+          <p>
+            <strong>Risposta:</strong> sì.
+          </p>
+        }
+      />
+    );
+    const message = screen.getByRole('article');
+
+    expect(message.querySelector('strong')).toHaveTextContent('Risposta:');
+    expect(message.textContent).not.toContain('**');
+  });
+
+  it('keeps the content as literal text when there is no body', () => {
+    render(<ChatMessage role="user" content="posso **pescare** due volte?" />);
+    const message = screen.getByRole('article');
+
+    expect(message).toHaveTextContent('posso **pescare** due volte?');
+    expect(message.querySelector('strong')).toBeNull();
+  });
+
+  it('shows the typing indicator, not the body, while typing', () => {
+    render(<ChatMessage role="assistant" content="" body={<p>corpo</p>} isTyping />);
+
+    expect(screen.getByTestId('chat-typing-indicator')).toBeInTheDocument();
+    expect(screen.queryByText('corpo')).not.toBeInTheDocument();
   });
 });

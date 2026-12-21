@@ -107,7 +107,7 @@ function SettingsCard({
     <div className="rounded-[10px] border border-border/60 bg-card overflow-hidden">
       <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
         <Icon className="h-3.5 w-3.5 text-entity-kb shrink-0" />
-        <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">{title}</h3>
+        <h3 className="text-[13px] font-extrabold text-foreground">{title}</h3>
       </div>
       <div className="p-3.5 space-y-0">{children}</div>
     </div>
@@ -174,9 +174,7 @@ export function KBSettings() {
       <div className="flex items-start gap-3 rounded-[10px] border border-entity-chat/30 bg-entity-chat/12 p-4">
         <InfoIcon className="h-4 w-4 text-entity-chat mt-0.5 shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="font-quicksand text-[13px] font-extrabold text-entity-chat">
-            Read-only Configuration
-          </p>
+          <p className="text-[13px] font-extrabold text-entity-chat">Read-only Configuration</p>
           <p className="mt-1 text-xs text-muted-foreground">
             These settings are configured via environment variables and config files. To modify
             them, update the server configuration and restart the API service.
@@ -279,9 +277,7 @@ export function KBSettings() {
         {/* Danger Zone header */}
         <div className="flex items-center gap-2.5 border-b border-entity-event/25 px-4 py-3 bg-gradient-to-r from-entity-event/14 to-entity-event/4">
           <AlertTriangleIcon className="h-4 w-4 text-entity-event shrink-0" />
-          <h2 className="font-quicksand text-[14px] font-extrabold text-entity-event">
-            Danger Zone
-          </h2>
+          <h2 className="text-[14px] font-extrabold text-entity-event">Danger Zone</h2>
           <span className="font-mono text-[10.5px] text-foreground ml-2">
             These actions may affect system performance and data availability.
           </span>
@@ -295,9 +291,7 @@ export function KBSettings() {
                 <RefreshCwIcon className="h-4 w-4 text-entity-event" />
               </div>
               <div>
-                <p className="font-quicksand text-[13.5px] font-extrabold text-foreground">
-                  Rebuild Vector Index
-                </p>
+                <p className="text-[13.5px] font-extrabold text-foreground">Rebuild Vector Index</p>
                 <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                   Triggers reindexing of all pgvector embeddings. May temporarily affect search.
                 </p>
@@ -366,9 +360,7 @@ export function KBSettings() {
                 <Trash2Icon className="h-4 w-4 text-entity-event" />
               </div>
               <div>
-                <p className="font-quicksand text-[13.5px] font-extrabold text-foreground">
-                  Clear KB Cache
-                </p>
+                <p className="text-[13.5px] font-extrabold text-foreground">Clear KB Cache</p>
                 <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                   Signals a cache reset. Cached entries will expire based on their TTL.
                 </p>

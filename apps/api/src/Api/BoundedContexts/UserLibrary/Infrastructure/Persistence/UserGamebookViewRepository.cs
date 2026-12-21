@@ -1,5 +1,6 @@
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
@@ -37,6 +38,30 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
         //   4. UNION with PrivateGameId-based entries via PrivateGames JOIN
         //
         // Filter: entry must have either an active campaign OR a private rulebook.
+        //
+        // #5281: on a catalog game the counts are of the PDFs the answers read for this user (ADR-101): the public ones
+        // and their own, no admin override — the card says whether the gamebook's rulebook can be asked. Another user's
+        // private upload, ready, processing or failed, gave the card a "ready", "indexing" or "error" it does not have
+        // for them, and its chunks to the size of the knowledge base. A private game's PDFs are its owner's: untouched.
+        var visiblePdfs = _dbContext.PdfDocuments.AsNoTracking().Where(PdfVisibility.VisibleToUser(userId));
+
+        // #5288: a PDF is "ready" when its index is searchable (LibraryKbIndex/KbIndex: a completed vector_document with at
+        // least one chunk, of a PDF active for RAG), not when its processing state is Ready. A queued reindex puts an
+        // indexed PDF back to Pending and a failed one leaves it Failed, both with the old index the answers still read:
+        // ready. Without a searchable index, "indexing" and "failed" stay those of the state (the decision on #5288): a PDF
+        // in a processing state, Uploading included (it counted nowhere before, and a lone upload fell back to "ready"),
+        // or Failed. A Ready PDF without a searchable index counts nowhere: nothing in its state is under way, and nothing
+        // will index the demo seed, a share-request copy made before #5279 or an empty index. Counted as indexing it
+        // would lock the card, whose "ready" also opens /library/{gameId}/play (#2917); with no other PDF the card
+        // falls back to "ready", as before #5288 (review of #5288). Next to a failed PDF the card says "error", as for
+        // the failed PDF alone, and /play stays locked as for that game (decided in review of #5288). A PDF taken out
+        // of the search (#5289) is not part of the knowledge base and counts nowhere either. No PDF counts twice, so
+        // TotalPages counts each once. The chunks are those of the searchable indexes: the size of the knowledge base
+        // the answers read.
+        var indexed = LibraryKbIndex.IndexedPdfIds(_dbContext);
+        var countedPdfs = _dbContext.PdfDocuments.AsNoTracking().Where(p => p.IsActiveForRag);
+        var visibleCountedPdfs = visiblePdfs.Where(p => p.IsActiveForRag);
+
         var sharedSide = from entry in _dbContext.UserLibraryEntries.AsNoTracking()
                          where entry.UserId == userId && entry.SharedGameId != null
                          join shared in _dbContext.SharedGames.AsNoTracking()
@@ -61,19 +86,24 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
                                  && c.GameRef.Id == entry.SharedGameId!.Value
                                  && !c.IsDeleted)
                          let chunkCount = _dbContext.TextChunks
-                             .Count(t => t.SharedGameId == entry.SharedGameId!.Value)
-                         let readyPdfCount = _dbContext.PdfDocuments
+                             .Count(t => t.SharedGameId == entry.SharedGameId!.Value
+                                 && visiblePdfs.Any(p => p.Id == t.PdfDocumentId)
+                                 && indexed.Contains(t.PdfDocumentId))
+                         let readyPdfCount = visibleCountedPdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
-                                 && p.ProcessingState == "Ready")
-                         let indexingPdfCount = _dbContext.PdfDocuments
+                                 && indexed.Contains(p.Id))
+                         let indexingPdfCount = visibleCountedPdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
+                                 && !indexed.Contains(p.Id)
                                  && (p.ProcessingState == "Pending"
+                                     || p.ProcessingState == "Uploading"
                                      || p.ProcessingState == "Extracting"
                                      || p.ProcessingState == "Chunking"
                                      || p.ProcessingState == "Embedding"
                                      || p.ProcessingState == "Indexing"))
-                         let failedPdfCount = _dbContext.PdfDocuments
+                         let failedPdfCount = visibleCountedPdfs
                              .Count(p => p.SharedGameId == entry.SharedGameId!.Value
+                                 && !indexed.Contains(p.Id)
                                  && p.ProcessingState == "Failed")
                          select new UserGamebookViewItem(
                              entry.Id,
@@ -96,20 +126,26 @@ internal sealed class UserGamebookViewRepository : IUserGamebookViewRepository
                               && entry.SharedGameId == null
                           join priv in _dbContext.PrivateGames.AsNoTracking()
                               on entry.PrivateGameId equals priv.Id
+                          // #5288 (#4244): a private PDF's chunks carry PrivateGameId. text_chunks.GameId is an FK to
+                          // shared_games and stays null for them, so counting by it gave every private gamebook 0.
                           let chunkCount = _dbContext.TextChunks
-                              .Count(t => t.GameId == priv.Id)
-                          let readyPdfCount = _dbContext.PdfDocuments
+                              .Count(t => t.PrivateGameId == priv.Id
+                                  && indexed.Contains(t.PdfDocumentId))
+                          let readyPdfCount = countedPdfs
                               .Count(p => p.PrivateGameId == priv.Id
-                                  && p.ProcessingState == "Ready")
-                          let indexingPdfCount = _dbContext.PdfDocuments
+                                  && indexed.Contains(p.Id))
+                          let indexingPdfCount = countedPdfs
                               .Count(p => p.PrivateGameId == priv.Id
+                                  && !indexed.Contains(p.Id)
                                   && (p.ProcessingState == "Pending"
+                                      || p.ProcessingState == "Uploading"
                                       || p.ProcessingState == "Extracting"
                                       || p.ProcessingState == "Chunking"
                                       || p.ProcessingState == "Embedding"
                                       || p.ProcessingState == "Indexing"))
-                          let failedPdfCount = _dbContext.PdfDocuments
+                          let failedPdfCount = countedPdfs
                               .Count(p => p.PrivateGameId == priv.Id
+                                  && !indexed.Contains(p.Id)
                                   && p.ProcessingState == "Failed")
                           select new UserGamebookViewItem(
                               entry.Id,

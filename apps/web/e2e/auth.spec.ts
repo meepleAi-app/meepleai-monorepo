@@ -129,8 +129,8 @@ test.describe('Role-Based Authorization', () => {
     await authHelper.setupRealSession('editor');
     await page.goto('/admin');
 
-    // Should redirect to dashboard or home (not login, since user is authenticated)
-    await page.waitForURL(/\/(dashboard)?$/, { timeout: 5000 });
+    // Should redirect to library or home (not login, since user is authenticated)
+    await page.waitForURL(/\/(library)?$/, { timeout: 5000 });
     expect(page.url()).not.toContain('/admin');
   });
 
@@ -141,8 +141,8 @@ test.describe('Role-Based Authorization', () => {
     await authHelper.setupRealSession('user');
     await page.goto('/admin');
 
-    // Should redirect to dashboard or home
-    await page.waitForURL(/\/(dashboard)?$/, { timeout: 5000 });
+    // Should redirect to library or home
+    await page.waitForURL(/\/(library)?$/, { timeout: 5000 });
     expect(page.url()).not.toContain('/admin');
   });
 
@@ -165,8 +165,8 @@ test.describe('Role-Based Authorization', () => {
     await authHelper.setupRealSession('editor');
     await page.goto('/admin/users');
 
-    // Should redirect away from admin area to dashboard or home
-    await page.waitForURL(/\/(dashboard)?$/, { timeout: 5000 });
+    // Should redirect away from admin area to library or home
+    await page.waitForURL(/\/(library)?$/, { timeout: 5000 });
     expect(page.url()).not.toContain('/admin');
   });
 
@@ -482,7 +482,7 @@ test.describe('Two-Factor Authentication (2FA) Flows', () => {
     await submitButton.click();
 
     // Wait for login result
-    await expect(page).toHaveURL(/dashboard|settings/, { timeout: 5000 });
+    await expect(page).toHaveURL(/library|settings/, { timeout: 5000 });
   });
 
   test('should show invalid 2FA code error', async ({ page }) => {
@@ -684,11 +684,11 @@ test.describe('Session Management', () => {
   test('should show session expiration warning', async ({ page }) => {
     const authHelper = new AuthHelper(page);
 
-    // Use real authentication for /dashboard access
+    // Use real authentication for /library access
     // Note: Session expiration warning depends on actual session state
     await authHelper.setupRealSession('admin');
 
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
 
     // Should show expiration warning banner or notification (if session is expiring soon)

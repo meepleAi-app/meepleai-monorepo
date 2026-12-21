@@ -23,6 +23,10 @@ import {
   type LibraryActivityItem,
 } from '../schemas/library-activity.schemas';
 import {
+  LibraryHomeResponseSchema,
+  type LibraryHomeResponse,
+} from '../schemas/library-home.schemas';
+import {
   PaginatedLibraryResponseSchema,
   UserLibraryStatsSchema,
   UserLibraryEntrySchema,
@@ -122,6 +126,8 @@ export interface LibraryClient {
   getQuota(): Promise<LibraryQuotaResponse>;
   // Library activity feed (Issue #642 — Wave B.3 followup)
   getActivity(limit?: number): Promise<LibraryActivityItem[]>;
+  // La libreria come home: i giochi del catalogo e i privati, in un solo elenco (#5464)
+  getLibraryHome(): Promise<LibraryHomeResponse>;
   addGame(gameId: string, request?: AddGameToLibraryRequest): Promise<UserLibraryEntry>;
   removeGame(gameId: string): Promise<void>;
   updateEntry(gameId: string, request: UpdateLibraryEntryRequest): Promise<UserLibraryEntry>;
@@ -309,6 +315,27 @@ export function createLibraryClient({ httpClient }: CreateLibraryClientParams): 
         LibraryActivityResponseSchema
       );
       return data ?? [];
+    },
+
+    /**
+     * La libreria come home (#5464, tappa 4 di #5297): i giochi dell'utente, del catalogo e privati, con il necessario
+     * per la griglia (copertina, tinta, regole pronte, ultima partita, partita in corso). Il filtro e l'ordine sono
+     * del client: il server manda l'elenco intero.
+     *
+     * Un `null` dal client HTTP (401 senza sessione, 204 senza corpo) **non** è una libreria vuota: la pagina
+     * direbbe «La tua libreria è vuota» con «+ Aggiungi un gioco» e la terrebbe in cache due minuti. Si lancia, e
+     * la pagina mostra l'errore con «Riprova». Come `getGameDetail`; `getLibrary`, che torna un elenco vuoto, è di
+     * prima.
+     */
+    async getLibraryHome(): Promise<LibraryHomeResponse> {
+      const data = await httpClient.get<LibraryHomeResponse>(
+        '/api/v1/library/home',
+        LibraryHomeResponseSchema
+      );
+      if (!data) {
+        throw new Error('Library home: no data (no session or an empty response)');
+      }
+      return data;
     },
 
     /**

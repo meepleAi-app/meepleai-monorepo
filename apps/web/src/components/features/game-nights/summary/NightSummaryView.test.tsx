@@ -121,9 +121,10 @@ describe('NightSummaryView', () => {
     });
 
     it('renders games count as Sessioni totali value', () => {
-      const stats = render(<NightSummaryView {...baseProps} />);
-      const sessionsCard = stats.container.querySelector('.font-display.text-\\[28px\\]');
-      expect(sessionsCard?.textContent).toBe('3');
+      render(<NightSummaryView {...baseProps} />);
+      // La card è il nonno dell'etichetta; il valore è l'elemento a 28px della stessa card.
+      const card = screen.getByText('Sessioni totali').parentElement!.parentElement!;
+      expect(card.querySelector('.text-\\[28px\\]')?.textContent).toBe('3');
     });
 
     it('renders durata totale value (also appears in hero date line)', () => {

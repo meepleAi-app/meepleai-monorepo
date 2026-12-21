@@ -2,6 +2,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Infrastructure.Persistence;
 
@@ -27,8 +28,8 @@ internal class AddMessageCommandHandler : ICommandHandler<AddMessageCommand, Cha
     {
         ArgumentNullException.ThrowIfNull(command);
         // Load thread
-        var thread = await _threadRepository.GetByIdAsync(command.ThreadId, cancellationToken)
-.ConfigureAwait(false) ?? throw new InvalidOperationException($"Chat thread with ID {command.ThreadId} not found");
+        var thread = await _threadRepository.GetByIdAsync(command.ThreadId, cancellationToken).ConfigureAwait(false)
+            ?? throw new NotFoundException("ChatThread", command.ThreadId.ToString());
 
         // Add message via domain method (handles sequencing internally)
         if (string.Equals(command.Role, ChatMessage.UserRole, StringComparison.Ordinal))

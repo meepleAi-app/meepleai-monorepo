@@ -23,12 +23,11 @@ const AUTHENTICATED_NAV_PREFIXES = [
   '/chat',
   '/sessions',
   '/games',
-  '/agents',
+  '/me',
   '/editor',
   '/settings',
   '/play-records',
   '/game-nights',
-  '/dashboard',
   '/profile',
 ];
 

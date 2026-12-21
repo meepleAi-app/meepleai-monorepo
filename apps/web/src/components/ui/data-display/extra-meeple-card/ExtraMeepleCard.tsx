@@ -7,7 +7,7 @@
  *
  * A ~600×900px expanded card with glassmorphism header, status badge,
  * session timer, and 4-tab system (Overview, Toolkit, Scoreboard, History).
- * Uses indigo entity color (HSL 240 60% 55%) with Quicksand/Nunito fonts.
+ * Uses indigo entity color (HSL 240 60% 55%) with the Nunito font.
  */
 
 import React, { useState } from 'react';
@@ -74,7 +74,7 @@ function SessionStatusPill({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold font-nunito',
+        'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold',
         config.bg,
         config.text
       )}
@@ -94,7 +94,7 @@ function SessionStatusPill({ status }: { status: string }) {
 function ElapsedTimeDisplay({ time }: { time?: string }) {
   if (!time) return null;
   return (
-    <div className="flex items-center gap-1.5 text-white/80 text-sm font-nunito">
+    <div className="flex items-center gap-1.5 text-white/80 text-sm">
       <Clock className="h-3.5 w-3.5" />
       <span className="tabular-nums">{time}</span>
     </div>
@@ -152,7 +152,7 @@ export const ExtraMeepleCard = React.memo(function ExtraMeepleCard({
       >
         <div className="flex flex-col items-center gap-3 text-muted-foreground">
           <Loader2 className="h-8 w-8 animate-spin" />
-          <span className="font-nunito text-sm">Loading session...</span>
+          <span className="text-sm">Loading session...</span>
         </div>
       </div>
     );
@@ -171,7 +171,7 @@ export const ExtraMeepleCard = React.memo(function ExtraMeepleCard({
       >
         <div className="flex flex-col items-center gap-3 text-red-400">
           <AlertCircle className="h-8 w-8" />
-          <span className="font-nunito text-sm">{error}</span>
+          <span className="text-sm">{error}</span>
         </div>
       </div>
     );
@@ -228,17 +228,15 @@ export const ExtraMeepleCard = React.memo(function ExtraMeepleCard({
 
           {/* Bottom row: title + player count */}
           <div className="space-y-1.5">
-            <h2 className="font-quicksand text-xl font-bold text-white leading-tight line-clamp-2">
-              {title}
-            </h2>
+            <h2 className="text-xl font-bold text-white leading-tight line-clamp-2">{title}</h2>
             <div className="flex items-center gap-4">
-              <div className="flex items-center gap-1.5 text-foreground/80 text-sm font-nunito">
+              <div className="flex items-center gap-1.5 text-foreground/80 text-sm">
                 <Users className="h-3.5 w-3.5" />
                 <span>
                   {playerCount} player{playerCount !== 1 ? 's' : ''}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 text-foreground/80 text-sm font-nunito">
+              <div className="flex items-center gap-1.5 text-foreground/80 text-sm">
                 <Gamepad2 className="h-3.5 w-3.5" />
                 <span className="font-mono text-xs opacity-60">
                   {sessionId ? sessionId.slice(0, 8) : ''}
@@ -271,7 +269,7 @@ export const ExtraMeepleCard = React.memo(function ExtraMeepleCard({
                 key={tab.id}
                 value={tab.id}
                 className={cn(
-                  'flex items-center gap-1.5 px-3 py-1.5 font-nunito text-xs font-medium',
+                  'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium',
                   'data-[state=active]:bg-card data-[state=active]:shadow-sm',
                   'data-[state=active]:text-indigo-700',
                   'transition-all duration-200',

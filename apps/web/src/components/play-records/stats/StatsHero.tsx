@@ -102,7 +102,7 @@ export function StatsHero({ stats }: StatsHeroProps) {
       </div>
 
       {/* Title */}
-      <h1 className="font-display text-2xl font-black tracking-tight text-foreground md:text-3xl">
+      <h1 className="text-2xl font-black tracking-tight text-foreground md:text-3xl">
         {t('playRecords.stats.title')} <span aria-hidden="true">📊</span>
       </h1>
 

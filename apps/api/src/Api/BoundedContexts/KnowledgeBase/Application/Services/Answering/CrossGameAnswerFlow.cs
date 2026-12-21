@@ -6,6 +6,7 @@ using Api.Models;
 using Api.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Models;
 using Api.Infrastructure.Entities;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - the flow, its contract and its request
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
@@ -263,7 +264,8 @@ internal sealed class CrossGameAnswerFlow : ICrossGameAnswerFlow
     {
         try
         {
-            var results = await _retrieval.RetrieveAcrossGamesAsync(request.Query, gameIds, profile, ct).ConfigureAwait(false);
+            // #5281: the public PDFs of each game and the asker's.
+            var results = await _retrieval.RetrieveAcrossGamesAsync(request.Query, gameIds, PdfViewer.Of(request.UserId), profile, ct).ConfigureAwait(false);
             return (results, null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)

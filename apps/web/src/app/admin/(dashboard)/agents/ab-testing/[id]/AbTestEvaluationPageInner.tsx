@@ -155,7 +155,7 @@ export function AbTestEvaluationPageInner({ id }: { id: string }) {
             <FlaskConical className="h-5 w-5 text-amber-600 dark:text-amber-400" />
           </div>
           <div>
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {isEvaluated ? 'A/B Test Results' : 'A/B Test Evaluation'}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -240,7 +240,7 @@ export function AbTestEvaluationPageInner({ id }: { id: string }) {
                 >
                   {/* Variant Header */}
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="font-quicksand text-lg font-bold text-amber-600 dark:text-amber-400">
+                    <span className="text-lg font-bold text-amber-600 dark:text-amber-400">
                       Variant {variant.label}
                     </span>
                     <span className="text-xs text-muted-foreground">

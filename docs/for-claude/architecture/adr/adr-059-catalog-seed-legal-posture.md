@@ -314,11 +314,20 @@ On 2026-11-05 the owner ran the existing admin re-host path (`POST /api/v1/admin
 
 ### 7.4 Exit procedure
 
-Delete the `bgg-covers/` prefix from the uploads bucket, then `UPDATE shared_games SET bgg_cover_r2_key = NULL` and `DELETE FROM game_cover_assignments WHERE source = 1` (`Bgg` = 1).
+First take the package away from the stack: move it out of `BGG_COVERS_DIR` (by default `../../meepleai-bgg-covers-package` from `infra/`), or point that variable elsewhere. Otherwise the seed layer of § 7.6 puts everything back at the next API start. Then delete the `bgg-covers/` prefix from the uploads bucket, `UPDATE shared_games SET bgg_cover_r2_key = NULL` and `DELETE FROM game_cover_assignments WHERE source = 1` (`Bgg` = 1).
 
 ### 7.5 Not verified
 
-That `restore.sql` works on a fresh database (idempotent by construction, never exercised), and that the package still matches the bucket after a volume wipe.
+That `restore.sql` works on a fresh database (idempotent by construction, never exercised). Since § 7.6 it is no longer the restore path.
+
+### 7.6 Restore during the dev seed (2026-12-20, #5452)
+
+Spec: [`2026-12-20-bgg-cover-package-seed.md`](../../../for-developers/specs/2026-12-20-bgg-cover-package-seed.md).
+
+- `BggCoverPackageSeedLayer` restores the package at every API start: missing objects are uploaded, an empty `bgg_cover_r2_key` is set, and `Card` and `Hero` get a `Bgg` assignment when they have none. An existing assignment or key is never overwritten. It reads only the package and never contacts BGG.
+- It runs only with seed profile `Dev`, environment `Development` and `SEED_BGG_COVERS_DIR` set. The package reaches the API container as a read-only bind mount (`infra/compose.bgg-covers.yml`), added by the Makefile only when `manifest.csv` exists. A bind mount is not part of any image, so § 7.3 holds.
+- `make bgg-covers-export` adds to the package the covers re-hosted later with the admin command. Downloading from BGG stays that command.
+- § 7.3 is unchanged: local development stack only, the legal checklist of Decision 5 still open.
 
 ---
 

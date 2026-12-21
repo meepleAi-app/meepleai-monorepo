@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.BoundedContexts.KnowledgeBase.Domain;
 using FluentValidation;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Validators;
@@ -17,8 +18,8 @@ internal sealed class PlaygroundChatCommandValidator : AbstractValidator<Playgro
         RuleFor(x => x.Message)
             .NotEmpty()
             .WithMessage("Message is required")
-            .MaximumLength(2000)
-            .WithMessage("Message cannot exceed 2000 characters");
+            .MaximumLength(PlaygroundLimits.ChatMessageMaxLength)
+            .WithMessage($"Message cannot exceed {PlaygroundLimits.ChatMessageMaxLength} characters");
 
         RuleFor(x => x.Strategy)
             .MaximumLength(200)
@@ -29,6 +30,13 @@ internal sealed class PlaygroundChatCommandValidator : AbstractValidator<Playgro
             .MaximumLength(200)
             .When(x => x.ModelOverride != null)
             .WithMessage("ModelOverride cannot exceed 200 characters");
+
+        // #5423: it replaces the agent's prompt, so it has an agent prompt's limit. Blank means none, as in the
+        // handler, so a blank one is not held to it.
+        RuleFor(x => x.SystemMessage)
+            .MaximumLength(PlaygroundLimits.AgentPromptMaxLength)
+            .When(x => !string.IsNullOrWhiteSpace(x.SystemMessage))
+            .WithMessage($"SystemMessage cannot exceed {PlaygroundLimits.AgentPromptMaxLength} characters");
 
         RuleFor(x => x.ProviderOverride)
             .MaximumLength(200)

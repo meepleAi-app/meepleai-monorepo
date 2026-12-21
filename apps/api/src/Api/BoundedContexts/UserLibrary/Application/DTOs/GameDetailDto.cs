@@ -55,15 +55,16 @@ internal record GameDetailDto(
     string? CustomCoverR2Key = null,
 
     // Issue #2035 — Designer names sourced from the SharedGame catalog M:N relation.
-    // The handler always emits a list (possibly empty) for consistency with the FE
-    // consumer (apps/web/src/components/.../GameDetailDesktop.tsx reads
-    // game?.designers?.[0]?.name). Null only if the DTO is constructed without the
-    // optional parameter (e.g. legacy paths) — current handler never produces null.
+    // The handler always emits a list (possibly empty). Null only if the DTO is
+    // constructed without the optional parameter (e.g. legacy paths) — the current
+    // handler never produces null.
     IReadOnlyList<string>? Designers = null,
 
     // Issue #2034 — ConnectionBar pill count (replaces a FE-side hardcoded zero):
     // chat threads owned by the requesting user for this game. #4138 removed AgentCount,
     // which counted AgentDefinitions linked to the SharedGame for the retired agent pip.
+    // #5315: the ConnectionBar went with the tabbed game page, and no screen reads the
+    // count any more.
     int ChatThreadCount = 0,
 
     // #4155: l'utente può interrogare il manuale del gioco (cancello RAG: admin, RAG pubblico,

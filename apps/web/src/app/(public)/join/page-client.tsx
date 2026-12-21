@@ -165,7 +165,7 @@ export function JoinPageClient(): JSX.Element {
               data-testid="join-form-card"
               className="rounded-2xl border border-border bg-card px-4 pt-5 pb-4 shadow-lg sm:px-5 sm:pt-6 sm:pb-5"
             >
-              <h2 className="m-0 mb-1 font-display text-[18px] font-bold tracking-[-0.01em] text-foreground">
+              <h2 className="m-0 mb-1 text-[18px] font-bold tracking-[-0.01em] text-foreground">
                 {t('pages.join.hero.alphaPill')}
               </h2>
               <p className="m-0 mb-4 text-[12px] leading-[1.55] text-muted-foreground">

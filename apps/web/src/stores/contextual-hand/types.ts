@@ -38,8 +38,8 @@ export interface ContextualHandState {
   /**
    * Extra data returned by createSession (agentId, toolkitId, gameNightId).
    * #4752: nothing sets it any more. Its only producer, `startSession`, was removed (it called a
-   * route the backend does not register and had no caller left), so it stays null; the agent and
-   * toolkit branches of `ContextualHandSlot` that read it are dead until something feeds it.
+   * route the backend does not register and had no caller left), so it stays null. #5464: its only
+   * reader, the slot of the contextual hand's bottom bar, went with the bar; nothing reads it any more.
    */
   createResult: CreateSessionResult | null;
 

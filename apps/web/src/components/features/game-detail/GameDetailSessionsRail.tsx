@@ -71,9 +71,7 @@ export function GameDetailSessionsRail(props: GameDetailSessionsRailProps): Reac
     >
       <header className="flex items-baseline justify-between gap-2">
         <div>
-          <h3 className="font-display text-[15px] font-extrabold text-foreground">
-            {labels.title}
-          </h3>
+          <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{labels.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
@@ -82,7 +80,7 @@ export function GameDetailSessionsRail(props: GameDetailSessionsRailProps): Reac
               href={viewAllHref}
               aria-label={labels.viewAllAriaLabel}
               data-slot="game-detail-sessions-view-all"
-              className="rounded-md border border-border px-3 py-1 font-display text-[11px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md border border-border px-3 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {labels.viewAll}
             </Link>
@@ -92,7 +90,7 @@ export function GameDetailSessionsRail(props: GameDetailSessionsRailProps): Reac
               type="button"
               onClick={onNewSession}
               data-slot="game-detail-sessions-new"
-              className="rounded-md border-none bg-emerald-700 px-3 py-1 font-display text-[11px] font-extrabold text-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-md border-none bg-emerald-700 px-3 py-1 text-[11px] font-extrabold text-white shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {labels.newSession}
             </button>
@@ -108,9 +106,7 @@ export function GameDetailSessionsRail(props: GameDetailSessionsRailProps): Reac
           <span aria-hidden="true" className="text-3xl">
             🎯
           </span>
-          <h4 className="font-display text-[14px] font-extrabold text-foreground">
-            {labels.empty}
-          </h4>
+          <h4 className="text-[14px] font-extrabold text-foreground">{labels.empty}</h4>
           <p className="max-w-sm text-[12px] text-muted-foreground">{labels.emptySubtitle}</p>
         </div>
       ) : (

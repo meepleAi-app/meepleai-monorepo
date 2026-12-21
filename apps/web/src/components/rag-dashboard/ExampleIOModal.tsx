@@ -253,7 +253,7 @@ export function ExampleIOModal({
           <div className="flex items-center gap-4">
             <div className="text-4xl">{strategyData.icon}</div>
             <div className="flex-1">
-              <DialogTitle className="text-2xl font-quicksand font-bold">
+              <DialogTitle className="text-2xl font-bold">
                 {strategyData.name} - Examples & Testing
               </DialogTitle>
               <p className="text-sm text-muted-foreground mt-1">{strategyData.description}</p>

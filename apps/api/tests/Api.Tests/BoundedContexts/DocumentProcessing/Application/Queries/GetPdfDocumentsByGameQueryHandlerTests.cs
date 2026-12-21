@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.UserLibrary.Domain.Repositories;
 using Api.Tests.BoundedContexts.DocumentProcessing.TestHelpers;
 using Api.Tests.Constants;
@@ -24,7 +25,9 @@ public class GetPdfDocumentsByGameQueryHandlerTests
     public GetPdfDocumentsByGameQueryHandlerTests()
     {
         _documentRepositoryMock = new Mock<IPdfDocumentRepository>();
-        _handler = new GetPdfDocumentsByGameQueryHandler(_documentRepositoryMock.Object, Mock.Of<IPrivateGameRepository>());
+        _handler = new GetPdfDocumentsByGameQueryHandler(
+            _documentRepositoryMock.Object, Mock.Of<IPrivateGameRepository>(), Mock.Of<IUserLibraryRepository>(),
+            Mock.Of<IRagAccessService>());
     }
     [Fact]
     public async Task Handle_WithMultipleDocuments_ReturnsAllMappedDtos()
@@ -54,7 +57,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -98,7 +101,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -121,7 +124,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -166,7 +169,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -205,7 +208,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -226,7 +229,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -247,7 +250,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(nonExistentGameId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(nonExistentGameId);
+        var query = new GetPdfDocumentsByGameQuery(nonExistentGameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
@@ -275,7 +278,7 @@ public class GetPdfDocumentsByGameQueryHandlerTests
             .Setup(r => r.FindByGameIdAsync(gameId, cancellationToken))
             .ReturnsAsync(documents);
 
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
 
         // Act
         var result = await _handler.Handle(query, cancellationToken);

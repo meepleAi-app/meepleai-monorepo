@@ -71,8 +71,14 @@ public class DeleteMessageCommandHandlerTests
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #5401 (#2568): the endpoint of this route does not read the thread first, so the 404 of a thread that is not
+    /// there comes from here. It is a <see cref="NotFoundException"/>, a 404 by its type: the
+    /// <see cref="InvalidOperationException"/> of before was a 404 only while its text said «not found».
+    /// </summary>
     [Fact]
-    public async Task Handle_ThreadNotFound_ThrowsInvalidOperationException()
+    [Trait("Issue", "5401")]
+    public async Task Handle_ThreadNotFound_ThrowsNotFoundException()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -86,9 +92,10 @@ public class DeleteMessageCommandHandlerTests
 
         // Act & Assert
         Func<Task> act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
-        var exception = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
 
-        exception.Message.Should().Contain(threadId.ToString());
+        exception.ResourceType.Should().Be("ChatThread");
+        exception.ResourceId.Should().Be(threadId.ToString());
 
         _mockRepository.Verify(r => r.UpdateAsync(It.IsAny<ChatThread>(), It.IsAny<CancellationToken>()), Times.Never);
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
@@ -148,8 +155,13 @@ public class DeleteMessageCommandHandlerTests
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// #5401 (#2568): a message that is not there is a <see cref="NotFoundException"/>, not a
+    /// <see cref="KeyNotFoundException"/>.
+    /// </summary>
     [Fact]
-    public async Task Handle_MessageNotFound_ThrowsKeyNotFoundException()
+    [Trait("Issue", "5401")]
+    public async Task Handle_MessageNotFound_ThrowsNotFoundException()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -165,10 +177,10 @@ public class DeleteMessageCommandHandlerTests
 
         // Act & Assert
         Func<Task> act = () => _handler.Handle(command, TestContext.Current.CancellationToken);
-        var exception = (await act.Should().ThrowAsync<KeyNotFoundException>()).Which;
+        var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
 
-        exception.Message.Should().Contain(nonExistentMessageId.ToString());
-        exception.Message.Should().Contain(threadId.ToString());
+        exception.ResourceType.Should().Be("ChatMessage");
+        exception.ResourceId.Should().Be(nonExistentMessageId.ToString());
 
         _mockRepository.Verify(r => r.UpdateAsync(It.IsAny<ChatThread>(), It.IsAny<CancellationToken>()), Times.Never);
         _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);

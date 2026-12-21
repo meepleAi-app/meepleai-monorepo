@@ -22,9 +22,6 @@ public sealed class LlmSystemConfigEntity
     public int BackgroundQuotaPercent { get; set; }
     public int EvaluationQuotaPercent { get; set; }
 
-    // Fallback chain (JSON)
-    public string FallbackChainJson { get; set; } = "[]";
-
     // Audit
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

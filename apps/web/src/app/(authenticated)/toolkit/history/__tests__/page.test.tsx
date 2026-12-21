@@ -10,6 +10,7 @@
  */
 
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { renderWithQuery } from '@/__tests__/utils/query-test-utils';
@@ -106,6 +107,35 @@ describe('ToolkitHistoryPage', () => {
     renderWithQuery(<ToolkitHistoryPage />);
 
     expect(await screen.findByText('Brass: Birmingham')).toBeInTheDocument();
+  });
+
+  // #5315: una partita su un gioco privato arriva con `gameId: null`. Il catalogo non la conosce:
+  // resta nell'elenco come «gioco sconosciuto», senza chiedere al catalogo un id che non c'è.
+  it('mostra una partita su un gioco privato come gioco sconosciuto, senza chiederla al catalogo (#5315)', async () => {
+    mockHistoryResponse([SESSION_1, { ...SESSION_2, id: 'session-private', gameId: null }]);
+    renderWithQuery(<ToolkitHistoryPage />);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('row')).toHaveLength(3); // 1 header + 2 sessions
+    });
+    expect(screen.getByText('Wingspan')).toBeInTheDocument();
+    expect(screen.getByText('Unknown game')).toBeInTheDocument();
+    const askedIds = mockUseSharedGamesByIds.mock.calls.map(([ids]) => ids);
+    expect(askedIds).toContainEqual(['game-1']);
+    for (const ids of askedIds) expect(ids).not.toContain(null);
+  });
+
+  // Il filtro per gioco seleziona per id: una partita senza gioco del catalogo non ne ha uno.
+  it('non offre nel filtro dei giochi una voce per la partita senza gioco del catalogo (#5315)', async () => {
+    const user = userEvent.setup();
+    mockHistoryResponse([SESSION_1, { ...SESSION_2, id: 'session-private', gameId: null }]);
+    renderWithQuery(<ToolkitHistoryPage />);
+
+    await screen.findByText('Wingspan');
+    await user.click(screen.getByRole('button', { name: 'Games' }));
+
+    expect(await screen.findByRole('checkbox', { name: 'Wingspan' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Unknown game' })).not.toBeInTheDocument();
   });
 
   it('renders the localized page title', async () => {

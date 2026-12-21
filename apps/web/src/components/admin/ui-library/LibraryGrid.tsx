@@ -10,10 +10,8 @@ export function LibraryGrid({ entries }: LibraryGridProps) {
   if (entries.length === 0) {
     return (
       <div className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border/50 p-8 text-center">
-        <p className="font-quicksand text-base font-semibold text-muted-foreground">
-          No components found
-        </p>
-        <p className="mt-1 font-nunito text-sm text-muted-foreground/70">
+        <p className="text-base font-semibold text-muted-foreground">No components found</p>
+        <p className="mt-1 text-sm text-muted-foreground/70">
           Try adjusting your filters or search query.
         </p>
       </div>

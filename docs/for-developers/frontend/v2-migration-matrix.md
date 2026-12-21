@@ -176,11 +176,11 @@ Each route is classified by **Tier** (S/M/L) which gates implementation strategy
 | Route | Tier | Primary Mockup | Rationale | Status |
 |-------|------|---------------|-----------|--------|
 | `/games?tab=library` | **S** | `sp4-games-index.html` | useLibraryGames single hook, 5-state lineare | ✅ done (B.1, PR #635) |
-| `/agents` | **S** | `sp4-agents-index.html` | useAgentList single hook, grid pattern | ✅ done (B.2, PR #637) |
-| `/library` | **S** | `sp4-library-desktop.html` | useLibrary single hook, hybrid grid | ✅ done (B.3, PR #638) |
+| `/agents` | **S** | `sp4-agents-index.html` | useAgentList single hook, grid pattern | ritirata (#4138, `18677f594f`); era ✅ done (B.2, PR #637) |
+| `/library` | **S** | `sp4-library-desktop.html` (hub ritirato, #5464) → `page-library-home-and-nav.html` | useLibrary single hook, hybrid grid; dal #5464 è la home «I miei giochi» (`LibraryHome`, un solo `GET /api/v1/library/home`) | hub ritirato (#5464); era ✅ done (B.3, PR #638) |
 | `/players` | **S** | `sp4-players-index.html` | usePlayerStatistics single hook, games-as-players grid (Wave 4 D1) — v1 carryover anti-pattern preserved | ✅ done (Wave 4 D1, PR #717) |
 | `/games/[id]` | **L** | `sp4-game-detail.html` | useGame + useAgents/Faqs/KbDocs by gameId — Phase 0.5 contract enforced | ✅ done (Wave C.1, PR #702) — `contracts/games-id-hooks.md` (TBD) |
-| `/agents/[id]` | **L** | `sp4-agent-detail.html` | useAgent + chat history + KB docs cross-resource (2-step chain agent.gameId) | ✅ done (Wave C.2, PR #711) — `contracts/agents-id-hooks.md` (TBD) |
+| `/agents/[id]` | **L** | `sp4-agent-detail.html` | useAgent + chat history + KB docs cross-resource (2-step chain agent.gameId) | ritirata (#4138, `18677f594f`); era ✅ done (Wave C.2, PR #711) |
 | `/sessions/[id]/live` | **L+** | `sp4-session-live.html` + `sp4-session-live-parts.jsx` | Real-time SSE + multi-hook + dialog states | pending — Phase 0.5 + sub-PR split |
 | `/discover` | **L** | `sp4-discover.html` | Multiple horizontal-row hooks | pending — Phase 0.5 required |
 | `/game-nights` | **L** | `sp4-game-nights-index.html` | Calendar + day-detail drawer + filters | ✅ done (Stage 3, PR #1173) |
@@ -217,13 +217,15 @@ the PR review.
 > **Routing decision (#1521)**: `/games` was a multi-tab hub (library/catalog/kb). The `sp4-games-index` mockup IS the **library** view, and `/library` (LibraryHub) is the canonical route for it. `/games` now **redirects to `/library`** (mirrors #1480 `/hub/toolkits` → `/toolkits`); the multi-tab orchestrator `GamesLibraryView` + `AdvancedFiltersDrawer` stub were removed.
 >
 > **#1566 update (2026-05-27)**: 3 of the 5 components were wired into the `games` tab of `LibraryHub` (reachable by clicking the "Giochi" tab) — `GamesFiltersInline` + `GamesResultsGrid` + `GamesEmptyState`. `GamesHero` and `GamesRecentRail` remain **shelf-ready**: `GamesHero` is superseded by the cross-entity `LibraryHeroDesktop` (#1618) in the multi-tab hub, and `GamesRecentRail` belongs to the game-night flow G3 (not `sp4-games-index`) — both deferred per [spec §7](../../superpowers/specs/2026-05-27-1566-library-games-tab-wireup-design.md#7-out-of-scope-tracked-separately).
+>
+> **#5464 update**: the tabbed `LibraryHub` is gone, and with it the `games` tab and the three components wired into it. `/library` is now the home «I miei giochi» (`LibraryHome`: search, three filters, one grid of the user's catalog and private games); the mockup is `page-library-home-and-nav.html`, and the old hub contract is [`contracts/library-hybrid-hub.md`](contracts/library-hybrid-hub.md), retired.
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
 | `sp4-games-index.jsx` | `GamesHero` | `apps/web/src/components/features/games/GamesHero.tsx` | `/library` (shelf-ready; #1566 deferred §7) | shelf-ready | #635 | T A M V | — |
-| `sp4-games-index.jsx` | `GamesFiltersInline` | `apps/web/src/components/features/games/GamesFiltersInline.tsx` | `/library?tab=games` | done | #1566 | T A V | — |
-| `sp4-games-index.jsx` | `GamesResultsGrid` | `apps/web/src/components/features/games/GamesResultsGrid.tsx` | `/library?tab=games` | done | #1566 | T A V | — |
-| `sp4-games-index.jsx` | `GamesEmptyState` | `apps/web/src/components/features/games/GamesEmptyState.tsx` | `/library?tab=games` | done | #1566 | T A V | — |
+| `sp4-games-index.jsx` | `GamesFiltersInline` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library?tab=games` | removed | #1566, #5464 | — | — |
+| `sp4-games-index.jsx` | `GamesResultsGrid` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library?tab=games` | removed | #1566, #5464 | — | — |
+| `sp4-games-index.jsx` | `GamesEmptyState` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library?tab=games` | removed | #1566, #5464 | — | — |
 | (extension G3) | `GamesRecentRail` | `apps/web/src/components/features/games/GamesRecentRail.tsx` | `/library` (shelf-ready; #1566 deferred §7) | shelf-ready | #907 | T A V | — |
 
 ### Game detail — `/games/[id]` — 8 components — **Tier L** ⚠️ Phase 0.5 required
@@ -238,9 +240,10 @@ the PR review.
 | `sp4-game-detail.jsx` | `GameDetailSessionsRail` | `apps/web/src/components/features/game-detail/GameDetailSessionsRail.tsx` | `/games/[id]` | done | #702 | T A V | #1396 |
 | `sp4-game-detail.jsx` | `GameDetailAgentsList` | `apps/web/src/components/features/game-detail/GameDetailAgentsList.tsx` | `/games/[id]` | done | #702 | T A V | #1396 |
 | `sp4-game-detail.jsx` | `GameDetailKbDocList` | `apps/web/src/components/features/game-detail/GameDetailKbDocList.tsx` | `/games/[id]` | done | #702 | T A V | #1396 |
-| `sp4-game-chat-tab.html` (G1+G5) | `GameChatTabV2 + 11 game-chat components` | `apps/web/src/components/features/game-chat/` | `/library/games/[id]?tab=aiChat` | done | #918 | T A V | — |
+| `sp4-game-chat-tab.html` (G1+G5) | `GameChatTabV2` + the game-chat components | `apps/web/src/components/features/game-chat/` | `/library/[id]/agent` | obsolete | #918, #5367 | — | replaced by `page-game-chat.html` (next row) |
+| `page-game-chat.html` | `GameChatPage` + the game-chat components | `apps/web/src/components/features/game-chat/` | `/library/[id]/agent`, `/library/private/[id]/agent` | done | #5367 | — | — |
 
-### Agents index — `/agents` — 4 components — **Tier S**
+### Agents index — `/agents` — 4 components — **Tier S** — ritirata (#4138)
 
 > **Updated 2026-04-30** (Wave B.2 spec-panel review): mockup `sp4-agents-index.jsx`
 > implementa pattern grid (3-col 1280 desktop), NON master-detail. `AgentsSidebarList`
@@ -255,34 +258,34 @@ the PR review.
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
-| `sp4-agents-index.jsx` | `AgentsHero` | `apps/web/src/components/features/agents/AgentsHero.tsx` | `/agents` | done | #637 | T A M V | #1568 |
-| `sp4-agents-index.jsx` | `AgentFilters` | `apps/web/src/components/features/agents/AgentFilters.tsx` | `/agents` | done | #637 | T A V | #1568 |
-| `sp4-agents-index.jsx` | `AgentsResultsGrid` | `apps/web/src/components/features/agents/AgentsResultsGrid.tsx` | `/agents` | done | #637 | T A V | #1568 |
-| `sp4-agents-index.jsx` | `EmptyAgents` | `apps/web/src/components/features/agents/EmptyAgents.tsx` | `/agents` | done | #637 | T A V | #1568 |
+| `sp4-agents-index.jsx` | `AgentsHero` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents` | removed | #637, #4141 | — | #1568 |
+| `sp4-agents-index.jsx` | `AgentFilters` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents` | removed | #637, #4141 | — | #1568 |
+| `sp4-agents-index.jsx` | `AgentsResultsGrid` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents` | removed | #637, #4141 | — | #1568 |
+| `sp4-agents-index.jsx` | `EmptyAgents` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents` | removed | #637, #4141 | — | #1568 |
 
 > audit_pr #1568: #1522 conformity audit (0% drift) — see [agents-index-gap-report.md](../../../admin-mockups/design_handoff/agents-index-gap-report.md). Components shipped Wave B.2 PR #637; rows were never reconciled from `pending` until this audit.
 
-### Agent detail — `/agents/[id]` — 7 components — **Tier L** ⚠️ Phase 0.5 required
+### Agent detail — `/agents/[id]` — 7 components — **Tier L** — ritirata (#4138)
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
-| `sp4-agent-detail.jsx` | `AgentHero` *(was AgentCharacterSheet stub — renamed per mockup)* | `apps/web/src/components/features/agent-detail/AgentHero.tsx` | `/agents/[id]` | done | #711 | T A M V | #1381 |
-| `sp4-agent-detail.jsx` | `PersonaCard` | `apps/web/src/components/features/agent-detail/PersonaCard.tsx` | `/agents/[id]` | done | #711 | T A V | #1381 |
-| `sp4-agent-detail.jsx` | `SystemPromptViewer` | `apps/web/src/components/features/agent-detail/SystemPromptViewer.tsx` | `/agents/[id]` | done | #711 | T A V | #1381 |
-| `sp4-agent-detail.jsx` | `KbDocList` | `apps/web/src/components/features/agent-detail/KbDocList.tsx` | `/agents/[id]` | done | #711 | T A V | #1381 |
-| `sp4-agent-detail.jsx` | `ChatHistoryTimeline` | `apps/web/src/components/features/agent-detail/ChatHistoryTimeline.tsx` | `/agents/[id]` | done | #711 | T A M V | #1381 |
-| `sp4-agent-detail.jsx` | `AgentSettingsForm` | `apps/web/src/components/features/agent-detail/AgentSettingsForm.tsx` | `/agents/[id]` | done | #711 | T A V | #1381 |
-| `sp4-agent-detail.jsx` | `AgentDangerZone` | `apps/web/src/components/features/agent-detail/AgentDangerZone.tsx` | `/agents/[id]` | done | #711 | T A V | #1381 |
+| `sp4-agent-detail.jsx` | `AgentHero` *(was AgentCharacterSheet stub — renamed per mockup)* | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
+| `sp4-agent-detail.jsx` | `PersonaCard` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
+| `sp4-agent-detail.jsx` | `SystemPromptViewer` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
+| `sp4-agent-detail.jsx` | `KbDocList` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
+| `sp4-agent-detail.jsx` | `ChatHistoryTimeline` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
+| `sp4-agent-detail.jsx` | `AgentSettingsForm` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
+| `sp4-agent-detail.jsx` | `AgentDangerZone` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
 
-### Library — `/library` — 5 components — **Tier S**
+### Library — `/library` — 5 components — **Tier S** — hub ritirato (#5464)
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
-| `sp4-library-desktop.jsx` | `LibraryHeroDesktop` | `apps/web/src/components/features/library/LibraryHeroDesktop.tsx` | `/library` | done | #574 | T A M V | #1397 |
-| `sp4-library-desktop.jsx` | `LibraryTabs` | `apps/web/src/components/features/library/LibraryTabs.tsx` | `/library` | done | #574 | T A M V | #1397 |
-| `sp4-library-desktop.jsx` | `LibraryHybridGrid` | `apps/web/src/components/features/library/LibraryHybridGrid.tsx` | `/library` | done | #574 | T A V | #1397 |
-| `sp4-library-desktop.jsx` | `BulkSelectionBar` | `apps/web/src/components/features/library/BulkSelectionBar.tsx` | `/library` | done | #574 | T A M V | #1397 |
-| `sp4-library-desktop.jsx` | `RecentActivityRail` | `apps/web/src/components/features/library/RecentActivityRail.tsx` | `/library` | done | #574 | T A V | #1397 |
+| `sp4-library-desktop.jsx` | `LibraryHeroDesktop` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `LibraryTabs` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `LibraryHybridGrid` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `BulkSelectionBar` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `RecentActivityRail` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
 
 ## Wave 2 — 16 components
 
@@ -527,7 +530,7 @@ the PR review.
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
-| `sp6-libro-game-quota-credits.jsx` | `CheckoutModal` (4 step) + `SoftWarningCredits` (toast/modal) | `apps/web/src/components/features/gamebook/{CheckoutModal,SoftWarningCredits}.tsx` | `/gamebook` (embedded) | done | #1291 | T A V | — |
+| `sp6-libro-game-quota-credits.jsx` | `CheckoutModal` (4 step) + `SoftWarningCredits` (toast/modal) | — (rimossi da #5278: il checkout simulava un acquisto che non esiste) | `/gamebook` (embedded) | removed | #1291, #5278 | — | — |
 
 ## SP6 — Nanolith libro-game gap-coverage (post-storyboard 2026-05-12) — 3 components
 
@@ -708,7 +711,8 @@ instead.
 | Route | Mockup | Note |
 |-------|--------|------|
 | `/onboarding` · `/setup` | `onboarding.html` | — |
-| `/dashboard` | `sp4-dashboard.html` | Mockup canonical (forward-design Pre-Stage-3, closes #491); FE stubs pending |
+| `/dashboard` | `sp4-dashboard.html` | ritirata (#5464): la route è un redirect 307 → `/library`, la home è la libreria; il mockup `sp4-dashboard.html` non è più in `design_files/` |
+| `/me` | `page-library-home-and-nav.html` | «Tu» (#5464): terza sezione della navigazione, voci di tutti i giorni, «Altro», tema e «Esci» (`state-04-tu`) |
 | `/discover` | `sp4-discover.html` | Tier L, pending |
 | `/profile` · `/profile/achievements` | `sp4-player-detail.html` ↻ + `sp5-profile-settings.html` [partial] | `/profile?tab=settings` coperto da sp5; self-view + achievements via sp4-player-detail reuse |
 | `/settings` (+ `/ai-consent`, `/api-keys`, `/notifications`, `/preferences`, `/profile`, `/security`, `/services`) | `settings.html` | Shell unica per 7 sub-route |
@@ -719,14 +723,14 @@ instead.
 
 | Route | Mockup | Note |
 |-------|--------|------|
-| `/library` | `sp4-library-desktop.html` + `sp4-library-mobile.html` | Tier S done (PR #574/635/638); mobile variant SP8 brief 2026-05-30 (IA semplificata 3 tab + overflow Più=Agents/KB) |
+| `/library` | `page-library-home-and-nav.html` (dal #5464; prima `sp4-library-desktop.html` + `sp4-library-mobile.html`) | home «I miei giochi»: l'hub a schede (PR #574/635/638, SP8 mobile) è ritirato |
 | `/library/wishlist` | `sp4-library-wishlist.html` [done] | B16 #1491 · Standalone (Option B vs A variant) · Card grid responsive + priority filter multi-select (Alta/Media/Bassa) + AddToWishlistDialog (game combo + radiogroup + target price + notes), 8 stati |
 | `/library/playlists` · `/[id]` · `/shared/[token]` | n/a | route INESISTENTI nel codebase (false-positive audit 2026-05-12, confermato 2026-05-22) — rimosso dal scope |
 | `/library/private` · `/add` · `/[id]` | `sp4-add-game-pdf-dedup.html` + `sp4-upload-wizard-extended.html` [partial] | — |
 | `/library/private/[id]/toolkit/configure` | `sp4-toolkit-detail.html` ↻ | — |
 | `/library/proposals` · `/propose` | `sp4-add-game-bgg-step.html` | Ingestion proposta |
 | `/library/[gameId]` | `sp4-game-detail.html` + `librogame-runthrough-game-detail.html` + `librogame-runthrough-game-onboarding.html` | IA closes #871 (PR #1037); onboarding gap-coverage 2026-05-12 (pending Stage-2); libro variant audit #1551 → **0% drift** (see [libro-detail-gap-report.md](../../../admin-mockups/design_handoff/libro-detail-gap-report.md)) |
-| `/library/[gameId]/agent` | `sp4-agent-detail.html` + `sp4-game-chat-tab.html` | — |
+| `/library/[gameId]/agent` · `/library/private/[id]/agent` | `page-game-chat.html` | La chat del gioco (#5367); `sp4-game-chat-tab.html` obsoleto |
 | `/library/[gameId]/play` | `librogame-runthrough-resume-picker.html` + `sp6-libro-game-resume-state.html` | Libro-game |
 | `/library/[gameId]/play/[campaignId]` | `librogame-runthrough-play-session.html` | 4 stati v1 congelati + 3 stati SP8 companion (state-05 diary, state-06 paragrafi-drawer, state-07 end-campaign) brief 2026-05-30; nuovo jsx twin con 3 lab interattivi; deviazione narrativa dati documentata (nuovi stati riferiscono §214/Tainted Grail/Niamh, congelati §289/Eldoria/Voidstone). NOTA: precedente reference a `sp6-libro-game-index.html` rimosso 2026-06-08 #2025 (è index `/gamebook` lista manuali, NON play-session) |
 | `/library/[gameId]/play/[campaignId]/translate` | `librogame-runthrough-translate-viewer.html` + `sp6-libro-game-photo-upload.html` | Tier S done (PR #790) |
@@ -739,7 +743,7 @@ instead.
 
 | Route | Mockup | Note |
 |-------|--------|------|
-| `/games` | `sp4-games-index.html` | redirect → `/library` (#1521); mockup = library view. #1566 wired 3/5 components into the `/library` games tab (Filters+Grid+EmptyState); GamesHero+GamesRecentRail deferred (§7) |
+| `/games` | `sp4-games-index.html` | redirect → `/library` (#1521); mockup = library view. #1566 wired 3/5 components into the `/library` games tab (Filters+Grid+EmptyState), removed with the hub by #5464; GamesHero+GamesRecentRail deferred (§7) |
 | `/games/[id]` | `sp4-game-detail.html` | Tier L done (PR #702) |
 | `/games/[id]/faqs` | `sp3-faq-enhanced.html` ↻ | Reuse |
 | `/games/[id]/reviews` · `/strategies` · `/rules` | — | gap (sub-tab) |
@@ -773,27 +777,28 @@ instead.
 | `/play-records` · `/new` · `/[id]` · `/[id]/edit` · `/stats` | `sp4-play-records-{index,new,detail,edit,stats}.html` (+ `sp4-play-records-data.js` dev-fixture) | 5 mockup canonical per 5 routes; FE stubs pending |
 | `/toolkit` · `/play` · `/history` · `/stats` · `/templates` · `/[sessionId]` | `sp4-toolkit-detail.html` ↻ | Shell unica |
 | `/gamebook` · `/gamebook/upload` | `sp6-libro-game-index.html` + `sp4-upload-wizard-extended.html` | done (PR #792/794+) |
-| `/agents` · `/agents/[id]` | `sp4-agents-index.html` + `sp4-agent-detail.html` | Tier S+L done |
+| `/agents` · `/agents/[id]` | `sp4-agents-index.html` + `sp4-agent-detail.html` | Ritirate (#4138, `18677f594f`); i due mockup sono usciti da `design_files/` con #2988 |
 | `/knowledge-base` · `/[id]` | `sp4-kb-hub.html` + `sp4-kb-detail.html` | KB-detail deferred (G4 v3) |
 | `/upload` | `sp4-upload-wizard-extended.html` + `sp4-add-game-pdf-dedup.html` | Dismessa (#4257): la rotta reindirizza ad `/admin/knowledge-base/upload` |
 | `/private-games/[id]` | `sp4-game-detail.html` ↻ | Reuse |
 
-### Chat `(chat)/`
+### Chat
 
 | Route | Mockup | Note |
 |-------|--------|------|
-| `/chat` · `/chat/new` · `/chat/[threadId]` | `chat-fullscreen.html` (page-mock) + `sp4-game-chat-tab.html` + `librogame-runthrough-setup-chat.html` + `nanolith-nav-chat-panel.html` | chat-fullscreen done (#491 partial, 2026-05-23) |
-| `/chat/agents/create` | `sp4-agents-index.html` [partial] | gap dedicato per "create flow" |
+| `/chat` | `page-game-chat.html` (state-10, state-11) | «Le tue conversazioni» (#5367) |
+| `/chat/new` · `/chat/[threadId]` | — | Rimandi alla chat del gioco (#5367), senza pagina propria |
+| `/chat/agents/create` | — | Ritirata (#4138, `18677f594f`) con il wizard di creazione agente |
 
 ### Power-user / editor (utente avanzato, non admin)
 
 | Route | Mockup | Note |
 |-------|--------|------|
 | `/editor` | `sp4-editor-index.html` [done] | B14 #1489 5/5 · RuleSpec atom editor split-view + PDF preview, 11 stati |
-| `/editor/agent-proposals` | `sp4-editor-proposals-index.html` [done] | B14 #1489 · Typology list, 5 status badge, 9 stati |
-| `/editor/agent-proposals/create` | `sp4-editor-proposals-create.html` [done] | B14 #1489 · Form multi-section 5 sezioni, 8 stati |
-| `/editor/agent-proposals/[id]/edit` | `sp4-editor-proposals-edit.html` [done] | B14 #1489 · Edit + 4 status variants + Revisions diff + Audit trail, 10 stati |
-| `/editor/agent-proposals/[id]/test` | `sp4-editor-proposals-test.html` [done] | B14 #1489 · Playground FSM streaming + Trace + Compare, 12 stati |
+| `/editor/agent-proposals` | `sp4-editor-proposals-index.html` | Ritirata (#4138, `18677f594f`) con le tipologie di agente; mockup `forward-refactor-obsolete` (B14 #1489) |
+| `/editor/agent-proposals/create` | `sp4-editor-proposals-new.html` | Ritirata (#4138, `18677f594f`) con le tipologie di agente; mockup `forward-refactor-obsolete` (B14 #1489) |
+| `/editor/agent-proposals/[id]/edit` | `sp4-editor-proposals-edit.html` | Ritirata (#4138, `18677f594f`) con le tipologie di agente; mockup `forward-refactor-obsolete` (B14 #1489) |
+| `/editor/agent-proposals/[id]/test` | `sp4-editor-proposals-test.html` | Ritirata (#4138, `18677f594f`) con le tipologie di agente; mockup `forward-refactor-obsolete` (B14 #1489) |
 | `/pipeline-builder` | — | gap |
 | `/n8n` | — | gap (integration UI) |
 
@@ -820,7 +825,7 @@ instead.
 1. **`/pricing`** — landing commerciale assente (tier-upgrade funnel). Proposta `[Design v1 · B12]`.
 
 > **Nota**: l'audit più recente `2026-05-22-mockup-gaps.md` identifica
-> ulteriori gap (P1 editor agent-proposals, toolkit sub-pages, wishlist,
+> ulteriori gap (P1 editor agent-proposals, route poi ritirate in #4138; toolkit sub-pages, wishlist,
 > sessions sub-pages, community follow-up) per cui sono già state aperte
 > issue B11 / B14 / B15 / B16 / B17. La riapertura di #492 (community
 > follow-up false-positive) e #491 chat full-screen (parziale, consegnato

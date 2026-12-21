@@ -133,7 +133,7 @@ export function KPISparklineStrip() {
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Container attivi
           </p>
-          <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+          <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
             {containers.active}
             <span className="text-sm text-muted-foreground font-semibold">/{containers.total}</span>
           </p>
@@ -160,7 +160,7 @@ export function KPISparklineStrip() {
           </p>
           {cpu.sourceAvailable ? (
             <>
-              <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+              <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
                 {cpu.value}
                 <span className="text-sm text-muted-foreground font-semibold">%</span>
               </p>
@@ -198,7 +198,7 @@ export function KPISparklineStrip() {
           </p>
           {memory.sourceAvailable ? (
             <>
-              <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+              <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
                 {memory.value}
                 <span className="text-sm text-muted-foreground font-semibold">
                   {memory.total > 0 ? `/${memory.total} GB` : ' GB'}
@@ -230,7 +230,7 @@ export function KPISparklineStrip() {
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Batch job in coda
           </p>
-          <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+          <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
             {batchJobs.queued}
             <span className="text-sm text-muted-foreground font-semibold">
               {' '}

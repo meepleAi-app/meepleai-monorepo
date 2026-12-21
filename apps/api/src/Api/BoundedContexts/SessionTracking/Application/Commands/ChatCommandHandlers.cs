@@ -17,6 +17,7 @@ using Api.SharedKernel.Domain.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using System.Text.Json;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 
@@ -301,7 +302,8 @@ internal class AskSessionAgentCommandHandler : IRequestHandler<AskSessionAgentCo
                 // (DDD Customer/Supplier), never by injecting a KB service. Vision stays as state
                 // context (gameState); the turn text is the retrieval query.
                 var grounded = await _mediator.Send(
-                    new AskGroundedSessionQuery(session.GameId, retrievalQuery, gameState, callerId),
+                    // #5281: the answer goes to the whole table, so it reads the host's PDFs (session.UserId), whoever asks.
+                    new AskGroundedSessionQuery(session.GameId, retrievalQuery, gameState, callerId, PdfViewer.User(session.UserId)),
                     retrievalCts.Token).ConfigureAwait(false);
 
                 if (hasImages && grounded.Citations.Count == 0)

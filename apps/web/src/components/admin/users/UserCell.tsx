@@ -32,7 +32,7 @@ export function UserCell({ user }: UserCellProps) {
         {initial}
       </span>
       <span className="flex flex-col min-w-0">
-        <span className="font-quicksand text-[12.5px] font-bold leading-tight truncate">
+        <span className="text-[12.5px] font-bold leading-tight truncate">
           {user.displayName ?? user.email}
         </span>
         {user.displayName && (

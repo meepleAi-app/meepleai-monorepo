@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
+using Api.SharedKernel.Domain.Covers;
 
 namespace Api.BoundedContexts.SharedGameCatalog.Application;
 
@@ -156,19 +157,17 @@ public sealed record GameMechanicSimpleDto(
     string Slug);
 
 /// <summary>
-/// Preview DTO for a published toolkit linked to a SharedGame via Game intermediate.
-/// Issue #603 (Wave A.4): nested in SharedGameDetailDto for /shared-games/[id] V2 mockup.
-/// Excludes default toolkits (Toolkit.IsDefault == true) per BR-02 Issue #5144.
-/// Shape mirrors what `Toolkit` aggregate exposes today; mockup fields without
-/// entity backing (Version, DownloadCount, rating) are deferred to future waves
-/// once the underlying domain model adopts them — frontend renders sensible
-/// defaults in the meantime (mirrors A.3a's ContributorsCount approximation).
+/// Preview DTO for a published toolkit in SharedGameDetailDto (Issue #603, Wave A.4).
 /// </summary>
+/// <remarks>
+/// #5323: the detail lists none today. The previews it carried were personal dashboards (<c>Toolkit</c>, #5144),
+/// which have no publication state and stay their owners' (ADR-101), with the owner's id and a name that could be
+/// the owner's address. Whether the published <c>GameToolkit</c>s take their place is #5330: an author, if any,
+/// would be a field added on purpose, named through <c>PlayerDisplayNames.ForOthers</c>.
+/// </remarks>
 public sealed record PublishedToolkitPreviewDto(
     Guid Id,
     string Name,
-    Guid OwnerId,
-    string OwnerName,
     DateTime LastUpdatedAt);
 
 /// <summary>
@@ -265,7 +264,12 @@ public sealed record SharedGameDetailDto(
     // Il FE lo traduce in object-position; assente dalle voci di cache pre-#3611, che si
     // deserializzano al centro e mantengono il comportamento precedente fino alla scadenza.
     double CoverFocalX = 0.5,
-    double CoverFocalY = 0.5);
+    double CoverFocalY = 0.5,
+    // #5305 (tappa 1 di #5297) — la tinta del gioco: scelta da un admin, altrimenti calcolata dalla
+    // copertina della card, altrimenti Terracotta. Il client riceve solo il nome e non calcola niente.
+    // Le voci di cache precedenti si deserializzano su Terracotta fino alla scadenza.
+    GameTint Tint = GameTint.Terracotta,
+    bool TintIsOverridden = false);
 
 /// <summary>
 /// Data transfer object for approval queue items.

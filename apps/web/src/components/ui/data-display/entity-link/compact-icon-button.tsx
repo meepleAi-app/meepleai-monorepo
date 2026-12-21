@@ -41,12 +41,12 @@ export function CompactIconButton({
     >
       <Icon className="h-4 w-4" />
       <span
-        className="absolute -right-1 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[8px] font-bold font-quicksand leading-none text-white"
+        className="absolute -right-1 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[8px] font-bold leading-none text-white"
         style={{ backgroundColor: `hsl(${entityColor})`, border: '1.5px solid hsl(var(--card))' }}
       >
         {count}
       </span>
-      <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[9px] font-semibold font-quicksand text-background opacity-0 transition-opacity duration-150 group-hover/ib:opacity-100">
+      <span className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-foreground px-2 py-1 text-[9px] font-semibold text-background opacity-0 transition-opacity duration-150 group-hover/ib:opacity-100">
         {ariaLabel}
         <span className="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-foreground" />
       </span>

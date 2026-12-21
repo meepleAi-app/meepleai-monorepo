@@ -83,17 +83,18 @@ describe('OwnershipConfirmationDialog', () => {
     expect(screen.getByText(/non puoi ancora fare domande/i)).toBeInTheDocument();
   });
 
-  // The destination is asserted, not hoped for: `/library/{id}?tab=aiChat` is
-  // the canonical per-game chat, and `aiChat` is a member of GameTabId. #4118
-  // is a family of redirects that point at tab ids which do not exist and
-  // silently open Info — so the exact query string is the thing worth pinning.
-  it('sends the user to the per-game AI chat tab', async () => {
+  // The destination is asserted, not hoped for: since #5315 the per-game chat
+  // has its own page, `/library/{id}/agent`. The old `?tab=aiChat` still works
+  // through a redirect of the game page; going there directly saves the hop.
+  // #4118 is a family of links that pointed at tab ids which did not exist and
+  // silently opened Info — so the exact address is the thing worth pinning.
+  it('sends the user to the chat of the game', async () => {
     const user = userEvent.setup();
     render(<OwnershipConfirmationDialog {...defaultProps} ownershipResult={withKbResult} />);
 
     await user.click(screen.getByTestId('ownership-ask-question'));
 
-    expect(mockPush).toHaveBeenCalledWith('/library/game-1?tab=aiChat');
+    expect(mockPush).toHaveBeenCalledWith('/library/game-1/agent');
   });
 
   // Without an indexed KB there is nothing to ask about, so the CTA must not be

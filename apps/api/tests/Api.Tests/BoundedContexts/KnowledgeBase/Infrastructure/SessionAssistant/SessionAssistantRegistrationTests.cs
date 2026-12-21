@@ -38,6 +38,8 @@ public sealed class SessionAssistantRegistrationTests
         services.AddScoped(_ => Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.IGroundedAnswerService>());
         // #4729: la sonda del regolamento legge i giochi del catalogo dal database.
         services.AddScoped(_ => Mock.Of<Api.SharedKernel.Application.Services.IDomainEventCollector>());
+        // #5420: la quota dei turni legge e conta le query di sessione del piano.
+        services.AddScoped(_ => Mock.Of<Api.SharedKernel.Services.ITierEnforcementService>());
         services.AddDbContext<Api.Infrastructure.MeepleAiDbContext>(o => o.UseInMemoryDatabase(Guid.NewGuid().ToString()));
         services.AddSingleton(TimeProvider.System);
         services.AddSessionAssistant();
@@ -53,6 +55,7 @@ public sealed class SessionAssistantRegistrationTests
             .Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<IAssistantSessionDirectory>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<IAssistantRulesReadiness>().Should().NotBeNull();
+        scope.ServiceProvider.GetRequiredService<AssistantTurnQuota>().Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant.Turn.AssistantTurnRunner>()
             .Should().NotBeNull();
         scope.ServiceProvider.GetRequiredService<Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant.Confirmation.IAssistantProposalApplier>()

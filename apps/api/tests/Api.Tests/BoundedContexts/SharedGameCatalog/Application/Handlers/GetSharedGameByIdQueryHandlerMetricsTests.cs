@@ -9,7 +9,7 @@
 //   • Success path                → request=success,  source=origin (cache miss)
 //   • Not-found path              → request=not_found, source=origin
 //   • Repeated call (cache hit)   → request=success,  source=hit
-//   • Cross-BC fan-out histograms → toolkit + agent + kb each emit one sample
+//   • Cross-BC fan-out histograms → agent + kb each emit one sample (no toolkit fan-out since #5323)
 using System.Collections.Concurrent;
 using System.Diagnostics.Metrics;
 using Api.BoundedContexts.SharedGameCatalog.Application;
@@ -169,15 +169,15 @@ public sealed class GetSharedGameByIdQueryHandlerMetricsTests
         render[0].Value.Should().BeGreaterThanOrEqualTo(0d);
         render[0].Tags["cache_outcome"].Should().Be(MeepleAiMetrics.SharedGameDetailCacheOutcomes.Origin);
 
-        // CrossBcQueryDurationSeconds: one sample for each fan-out (toolkit, agent, kb).
+        // CrossBcQueryDurationSeconds: one sample for each fan-out (agent, kb). No toolkit fan-out since #5323:
+        // the detail lists no personal dashboard.
         var crossBc = capture.DoubleMeasurements
             .Where(m => m.Name == "meepleai.shared_game_detail.cross_bc_query_duration_seconds")
             .ToList();
-        crossBc.Should().HaveCount(3);
+        crossBc.Should().HaveCount(2);
         var labels = crossBc.Select(m => (string?)m.Tags["bounded_context"]).ToList();
         labels.Should().BeEquivalentTo(new[]
         {
-            MeepleAiMetrics.SharedGameDetailBoundedContexts.Toolkit,
             MeepleAiMetrics.SharedGameDetailBoundedContexts.Agent,
             MeepleAiMetrics.SharedGameDetailBoundedContexts.Kb
         });
@@ -262,10 +262,10 @@ public sealed class GetSharedGameByIdQueryHandlerMetricsTests
         renderOutcomes.Should().Contain(MeepleAiMetrics.SharedGameDetailCacheOutcomes.Hit);
 
         // Cross-BC fan-out only runs on cache miss (inside the factory delegate),
-        // so we should see exactly 3 samples (one per BC), not 6.
+        // so we should see exactly 2 samples (agent, kb), not 4.
         var crossBc = capture.DoubleMeasurements
             .Where(m => m.Name == "meepleai.shared_game_detail.cross_bc_query_duration_seconds")
             .ToList();
-        crossBc.Should().HaveCount(3);
+        crossBc.Should().HaveCount(2);
     }
 }

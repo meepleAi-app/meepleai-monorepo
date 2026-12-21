@@ -78,7 +78,7 @@ export function RateLimitsTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold text-foreground">Rate Limits</h2>
+        <h2 className="text-lg font-semibold text-foreground">Rate Limits</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Configure request throttling and usage quotas across API, chat, and upload operations.
         </p>
@@ -92,7 +92,7 @@ export function RateLimitsTab() {
               className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md border-border/60 dark:border-zinc-700/40"
             >
               <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base font-quicksand">
+                <CardTitle className="flex items-center gap-2 text-base">
                   <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   {category.title}
                 </CardTitle>

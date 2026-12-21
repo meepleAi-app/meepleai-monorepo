@@ -260,6 +260,37 @@ public sealed class S3BlobStorageServiceTests : IDisposable
             It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>#5213: with AWSSDK.S3 4 a listing that matches nothing may carry no collection at all.</summary>
+    [Fact]
+    public async Task RetrieveAsync_AListingWithoutObjects_ReturnsNull()
+    {
+        _mockS3Client.Setup(x => x.ListObjectsV2Async(
+            It.IsAny<ListObjectsV2Request>(),
+            It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ListObjectsV2Response { HttpStatusCode = HttpStatusCode.OK, S3Objects = null });
+
+        var result = await _sut.RetrieveAsync("nonexistent", BlobCategory.Pdf, "game123");
+
+        result.Should().BeNull();
+    }
+
+    /// <summary>#5213: the same for a deletion, which finds nothing to delete.</summary>
+    [Fact]
+    public async Task DeleteAsync_AListingWithoutObjects_ReturnsFalse()
+    {
+        _mockS3Client.Setup(x => x.ListObjectsV2Async(
+            It.IsAny<ListObjectsV2Request>(),
+            It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ListObjectsV2Response { HttpStatusCode = HttpStatusCode.OK, S3Objects = null });
+
+        var result = await _sut.DeleteAsync("nonexistent", BlobCategory.Pdf, "game123");
+
+        result.Should().BeFalse();
+        _mockS3Client.Verify(x => x.DeleteObjectAsync(
+            It.IsAny<DeleteObjectRequest>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task DeleteAsync_FileNotFound_ReturnsFalse()
     {

@@ -141,6 +141,15 @@ describe('AgentProfileEditor', () => {
     expect(screen.getByLabelText('System prompt (en)')).toHaveValue('You are MeepleAI.');
   });
 
+  it('says the citation style does not decide the game chat', async () => {
+    // #5408: the game chat shows the manual references under the answer and asks for no page markers in the text.
+    await renderLoaded();
+
+    expect(screen.getByLabelText('Citation style')).toHaveAccessibleDescription(
+      /not used by the game chat/i
+    );
+  });
+
   it('shows retrieval and sources read-only, and says why and until when', async () => {
     await renderLoaded();
 

@@ -118,16 +118,16 @@ internal class UserLibraryRepository : RepositoryBase, IUserLibraryRepository
 
         // KB filter (#4227): the same rule as HasKb in GetUserLibraryQueryHandler, applied in SQL so
         // the total and the pages cover the whole library, not one page filtered by the client.
+        // A PDF counts when its index is searchable, whatever its processing state (#5267).
+        // #5281: and when this library's user may read it — another user's private PDF is not their KB.
         if (hasKb.HasValue)
         {
-            var completed = LibraryKbStates.CompletedLowerCase;
+            var visiblePdfs = LibraryKbIndex.CatalogPdfsVisibleTo(DbContext, userId);
+            var indexedPdfIds = LibraryKbIndex.IndexedPdfIds(DbContext);
             var wanted = hasKb.Value;
-#pragma warning disable CA1304, CA1311, MA0011 // p.ProcessingState.ToLower() is EF-translated to SQL lower(), never run in-process
-            query = query.Where(e => DbContext.PdfDocuments.Any(p =>
+            query = query.Where(e => visiblePdfs.Any(p =>
                 p.SharedGameId == e.SharedGameId
-                && p.PrivateGameId == null
-                && completed.Contains(p.ProcessingState.ToLower())) == wanted);
-#pragma warning restore CA1304, CA1311, MA0011
+                && indexedPdfIds.Contains(p.Id)) == wanted);
         }
 
         // Get total count before pagination

@@ -90,7 +90,7 @@ export const ManaSymbol = memo(function ManaSymbol({
       </span>
       {showLabel && (
         <span
-          className={cn('font-quicksand font-bold uppercase tracking-wider', LABEL_CLASSES[size])}
+          className={cn('font-bold uppercase tracking-wider', LABEL_CLASSES[size])}
           style={{ color }}
         >
           {config.displayName}

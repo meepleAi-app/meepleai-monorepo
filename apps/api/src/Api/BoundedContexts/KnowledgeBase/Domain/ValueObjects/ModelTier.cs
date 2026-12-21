@@ -23,7 +23,7 @@ public enum ModelTier
     Normal = 1,
 
     /// <summary>
-    /// Premium tier - premium subscription.
+    /// Premium tier - the premium plan.
     /// Access to high-performance models like GPT-4, Claude 3.
     /// </summary>
     Premium = 2,

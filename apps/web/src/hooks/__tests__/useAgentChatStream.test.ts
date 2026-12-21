@@ -9,11 +9,12 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, act } from '@testing-library/react';
+import { renderHook, act, waitFor } from '@testing-library/react';
 import { toast } from 'sonner';
 import { QA_TOO_MANY_REQUESTS_MESSAGE } from '@/components/chat-unified/qaStreamErrors';
+import { localTimeOf } from '@/lib/tier-limit';
 import { steppedFetch } from '@/test-utils/sse-stepped-stream';
-import { useAgentChatStream } from '../useAgentChatStream';
+import { useAgentChatStream, type StreamCitation } from '../useAgentChatStream';
 
 // Mock sonner toast
 vi.mock('sonner', () => ({
@@ -191,6 +192,40 @@ describe('useAgentChatStream', () => {
       });
 
       expect(read().body).not.toHaveProperty('chatId');
+    });
+  });
+
+  // ─── #5367: nessun proxy davanti all'API ─────────────────────────────────
+  //
+  // Il proxy Next verso OpenRouter non sapeva chi chiedeva, e lo accendeva una variabile pubblica
+  // insieme a un quarto argomento di `sendMessage` (il contesto del gioco). Il quarto argomento
+  // adesso è la sessione di gioco: con la variabile accesa non deve cambiare nulla.
+  describe("nessun proxy davanti all'API (#5367)", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('con NEXT_PUBLIC_USE_OPENROUTER_PROXY=true la domanda va comunque a /api/v1/agents/qa/stream', async () => {
+      vi.stubEnv('NEXT_PUBLIC_USE_OPENROUTER_PROXY', 'true');
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        body: createSSEStream([sseEvent(EventType.Complete, { totalTokens: 1 })]),
+      });
+      const { result } = renderHook(() => useAgentChatStream());
+
+      await act(async () => {
+        result.current.sendMessage('game-1', 'Quante carte?', 'thread-9', 'session-3');
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(new URL(url, 'http://localhost').pathname).toBe('/api/v1/agents/qa/stream');
+      expect(init.credentials).toBe('include');
+      expect(JSON.parse(String(init.body))).toEqual({
+        gameId: 'game-1',
+        query: 'Quante carte?',
+        chatId: 'thread-9',
+      });
     });
   });
 
@@ -826,7 +861,7 @@ describe('useAgentChatStream', () => {
   /**
    * #4168 (5g-b): la domanda fermata dalla quota del piano. Il backend manda un messaggio tecnico
    * («Tier limit exceeded: AgentQuery (3/3)»): il pannello mostra la spiegazione, con i numeri del
-   * piano e l'ora in cui il conteggio riparte.
+   * piano e l'ora in cui il conteggio riparte, senza rimandi ai piani (#5286).
    */
   it('explains the plan quota for errorCode TIER_LIMIT_EXCEEDED', async () => {
     const events = [
@@ -852,11 +887,50 @@ describe('useAgentChatStream', () => {
     });
 
     const explained =
-      /^Hai usato tutte le domande di oggi previste dal tuo piano \(3 su 3\)\. Il conteggio riparte alle \d{2}:\d{2} \(mezzanotte UTC\)\.$/;
+      /^Hai usato 3 domande su 3 del tuo piano\. Il conteggio riparte alle \d{2}:\d{2}\.$/;
     expect(result.current.state.error).toMatch(explained);
     expect(onError).toHaveBeenCalledWith(expect.stringMatching(explained), NOTHING_ARRIVED);
-    // Chi sa mostrare l'avviso con il link trova i numeri accanto alla frase.
+    // Chi mostra l'avviso trova i numeri accanto alla frase.
     expect(result.current.state.tierLimit).toEqual({ current: 3, max: 3, upgradeUrl: '/pricing' });
+  });
+
+  /**
+   * #5367: il backend dice quando riparte il contatore. L'ora della frase è quella, nel fuso
+   * di chi legge, e non la mezzanotte UTC di riserva.
+   */
+  it('says when the server says the plan quota starts again', async () => {
+    const resetsAt = '2026-12-15T10:30:00Z';
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: createSSEStream([
+        sseEvent(EventType.Error, {
+          errorMessage: 'Tier limit exceeded: AgentQuery (20/20)',
+          errorCode: 'TIER_LIMIT_EXCEEDED',
+          limitType: 'AgentQuery',
+          current: 20,
+          max: 20,
+          upgradeUrl: '/pricing',
+          resetsAt,
+        }),
+      ]),
+    });
+
+    const { result } = renderHook(() => useAgentChatStream());
+
+    await act(async () => {
+      result.current.sendMessage('agent-1', 'Hi');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    });
+
+    expect(result.current.state.error).toBe(
+      `Hai usato 20 domande su 20 del tuo piano. Il conteggio riparte alle ${localTimeOf(new Date(resetsAt))}.`
+    );
+    expect(result.current.state.tierLimit).toEqual({
+      current: 20,
+      max: 20,
+      upgradeUrl: '/pricing',
+      resetsAt,
+    });
   });
 
   it('carries no plan quota for another error', async () => {
@@ -976,6 +1050,33 @@ describe('useAgentChatStream', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // #5367: l'evento Citations della chat non porta più il testo del manuale, solo da dove viene
+  // (documento, pagina). Una fonte così si legge com'è: il testo non si inventa.
+  it('una citazione senza text si legge', async () => {
+    const coup: StreamCitation = { source: 'PDF:pdf-coup', page: 14, line: 0, score: 0.9 };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      body: createSSEStream([
+        sseEvent(EventType.Citations, { citations: [coup] }),
+        sseEvent(EventType.Token, { token: 'Due carte.' }),
+        sseEvent(EventType.Complete, { totalTokens: 2 }),
+      ]),
+    });
+    const onComplete = vi.fn();
+    const { result } = renderHook(() => useAgentChatStream({ onComplete }));
+
+    act(() => {
+      result.current.sendMessage('game-1', 'Quante carte?');
+    });
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+
+    expect(result.current.state.citations).toStrictEqual([coup]);
+    expect(onComplete).toHaveBeenCalledWith(
+      'Due carte.',
+      expect.objectContaining({ citations: [coup] })
+    );
   });
 
   // Un evento malformato non deve far cadere chi rende le fonti: si scarta.

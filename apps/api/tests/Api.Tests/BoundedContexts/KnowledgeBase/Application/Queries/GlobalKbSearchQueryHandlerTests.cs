@@ -1,3 +1,4 @@
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GlobalKbSearch;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
@@ -108,7 +109,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 "catan rules",
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 SearchMode.Hybrid,
                 It.IsAny<double>(),
@@ -128,7 +129,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
                 "catan rules",
                 It.Is<IReadOnlyList<Guid>>(ids =>
                     ids.Count == 2 && ids.Contains(gameId1) && ids.Contains(gameId2)),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 SearchMode.Hybrid,
                 It.IsAny<double>(),
@@ -188,7 +189,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
         var searchResult = BuildSearchResult(gameId, vectorDocId.ToString(), pdfDocId.ToString(), chunkIndex: 0, score: 0.9f);
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<MultiGameSearchResultItem> { searchResult });
@@ -228,7 +229,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
         var orphanResult = BuildSearchResult(gameId, orphanDocId.ToString(), orphanDocId.ToString(), chunkIndex: 0, score: 0.8f);
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<MultiGameSearchResultItem> { orphanResult });
@@ -301,7 +302,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                limit + 1, It.IsAny<PerGameRetrievalParameters>(), // handler must call with limit+1
+                It.IsAny<PdfViewer>(), limit + 1, It.IsAny<PerGameRetrievalParameters>(), // handler must call with limit+1
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
@@ -366,7 +367,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
 
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<MultiGameSearchResultItem>
@@ -439,7 +440,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
 
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), limit + 1,
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), limit + 1,
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(results);
@@ -482,7 +483,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -501,7 +502,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.Is<IReadOnlyList<Guid>>(ids => ids.Contains(gameC)),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -515,7 +516,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
                 It.IsAny<string>(),
                 It.Is<IReadOnlyList<Guid>>(ids =>
                     ids.Count == 2 && ids.Contains(gameA) && ids.Contains(gameB)),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -620,7 +621,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
 
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<MultiGameSearchResultItem>
@@ -658,7 +659,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -677,7 +678,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids.Contains(gameB)),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -728,7 +729,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -749,7 +750,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
                 It.IsAny<string>(),
                 It.Is<IReadOnlyList<Guid>>(ids =>
                     ids.Count == 2 && ids.Contains(gameA) && ids.Contains(gameB)),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -794,13 +795,13 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
         IReadOnlyList<Guid>? capturedDocIds = null;
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<Guid>, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
+            .Callback<string, IReadOnlyList<Guid>, PdfViewer, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, _, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
             .ReturnsAsync(new List<MultiGameSearchResultItem>());
 
         var query = BuildQuery(userId, "test", limit: 10, docType: new[] { "base" });
@@ -850,13 +851,13 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
         IReadOnlyList<Guid>? capturedDocIds = null;
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<Guid>, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
+            .Callback<string, IReadOnlyList<Guid>, PdfViewer, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, _, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
             .ReturnsAsync(new List<MultiGameSearchResultItem>());
 
         var query = BuildQuery(userId, "test", limit: 10, language: "en");
@@ -909,13 +910,13 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
         IReadOnlyList<Guid>? capturedDocIds = null;
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<Guid>, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
+            .Callback<string, IReadOnlyList<Guid>, PdfViewer, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, _, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
             .ReturnsAsync(new List<MultiGameSearchResultItem>());
 
         var query = BuildQuery(userId, "test", limit: 10, docType: new[] { "base" }, language: "en");
@@ -943,13 +944,13 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
         IReadOnlyList<Guid>? capturedDocIds = new[] { Guid.NewGuid() }; // sentinel - must be overwritten to null
         _searchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(), It.IsAny<double>(),
                 It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
-            .Callback<string, IReadOnlyList<Guid>, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
-                (_, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
+            .Callback<string, IReadOnlyList<Guid>, PdfViewer, int, PerGameRetrievalParameters, SearchMode, double, IReadOnlyList<Guid>?, CancellationToken>(
+                (_, _, _, _, _, _, _, docIds, _) => capturedDocIds = docIds)
             .ReturnsAsync(new List<MultiGameSearchResultItem>());
 
         // Default BuildQuery has docType = null, language = null
@@ -1100,7 +1101,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),
@@ -1136,7 +1137,7 @@ public sealed class GlobalKbSearchQueryHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<IReadOnlyList<Guid>>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<PerGameRetrievalParameters>(),
                 It.IsAny<SearchMode>(),
                 It.IsAny<double>(),

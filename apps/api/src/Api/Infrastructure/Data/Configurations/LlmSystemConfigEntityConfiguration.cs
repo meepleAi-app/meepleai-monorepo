@@ -59,11 +59,6 @@ public sealed class LlmSystemConfigEntityConfiguration : IEntityTypeConfiguratio
             .HasDefaultValue(20)
             .HasSentinel(-1);
 
-        builder.Property(e => e.FallbackChainJson)
-            .IsRequired()
-            .HasColumnType("jsonb")
-            .HasDefaultValueSql("'[]'::jsonb");
-
         builder.Property(e => e.CreatedAt)
             .IsRequired()
             .HasDefaultValueSql("CURRENT_TIMESTAMP");

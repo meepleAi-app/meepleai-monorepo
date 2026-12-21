@@ -67,7 +67,7 @@ export function KPIStatCard({
       </div>
       <div
         className={[
-          'font-display text-[28px] font-extrabold leading-none tabular-nums tracking-tight',
+          'text-[28px] font-extrabold leading-none tabular-nums tracking-tight',
           TONE_VALUE_TEXT[tone],
         ].join(' ')}
       >

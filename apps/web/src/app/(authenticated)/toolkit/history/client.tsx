@@ -95,8 +95,11 @@ export default function ToolkitHistoryPage(): JSX.Element {
   // Every game a session references, read by id from the catalog (#4187). It used to come
   // from one library page asked at 500 entries, while the server returns at most 100: past
   // that, sessions showed `unknownLabel`. A game the catalog does not know (a private game,
-  // a deleted one) still falls back to it.
-  const sessionGameIds = [...new Set(sessions.map(dto => dto.gameId))];
+  // a deleted one) still falls back to it. A session on a private game has no catalog id at all
+  // (`gameId: null`, #5315), so it is not asked.
+  const sessionGameIds = [
+    ...new Set(sessions.map(dto => dto.gameId).filter((id): id is string => id != null)),
+  ];
   const { gamesById } = useSharedGamesByIds(sessionGameIds, sessionGameIds.length > 0);
   const gameNameMap = new Map<string, string>();
   for (const [id, game] of Object.entries(gamesById)) {
@@ -114,6 +117,8 @@ export default function ToolkitHistoryPage(): JSX.Element {
 
   const gameCounts = new Map<string, { label: string; count: number }>();
   for (const row of allRows) {
+    // #5315: the game filter selects by catalog id, which a private-game session does not have.
+    if (row.gameId == null) continue;
     const existing = gameCounts.get(row.gameId);
     if (existing) existing.count += 1;
     else gameCounts.set(row.gameId, { label: row.gameName, count: 1 });
@@ -162,7 +167,7 @@ export default function ToolkitHistoryPage(): JSX.Element {
     setPage(1);
   };
 
-  const handleOpenGameStats = (_gameId: string) => {
+  const handleOpenGameStats = (_gameId: string | null) => {
     // No per-game stats route yet — send the user to the aggregate stats tab.
     router.push('/toolkit/stats');
   };
@@ -222,7 +227,7 @@ export default function ToolkitHistoryPage(): JSX.Element {
             <span aria-hidden="true" className="text-2xl sm:text-3xl">
               🧰
             </span>
-            <h1 className="font-quicksand text-2xl font-bold text-foreground sm:text-3xl">
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
               {t('pages.toolkitHistory.hero.title')}
             </h1>
           </div>

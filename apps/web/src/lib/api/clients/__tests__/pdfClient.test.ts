@@ -230,66 +230,6 @@ describe('createPdfClient', () => {
     });
   });
 
-  describe('cancelProcessing', () => {
-    it('should cancel processing', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await pdfClient.cancelProcessing('pdf-123');
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith('/api/v1/pdfs/pdf-123/processing');
-    });
-
-    it('should return void', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      const result = await pdfClient.cancelProcessing('pdf-123');
-
-      expect(result).toBeUndefined();
-    });
-
-    it('should encode pdfId in URL', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await pdfClient.cancelProcessing('pdf with/spaces');
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith(
-        expect.stringContaining('pdf%20with%2Fspaces')
-      );
-    });
-
-    it('should handle special characters in pdfId', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await pdfClient.cancelProcessing('pdf&id=123');
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith(expect.stringContaining('pdf%26id%3D123'));
-    });
-
-    it('should handle UUID format pdfIds', async () => {
-      const uuid = '550e8400-e29b-41d4-a716-446655440000';
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await pdfClient.cancelProcessing(uuid);
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith(`/api/v1/pdfs/${uuid}/processing`);
-    });
-
-    it('should propagate httpClient errors', async () => {
-      const error = new Error('Unauthorized');
-      mockHttpClient.delete.mockRejectedValueOnce(error);
-
-      await expect(pdfClient.cancelProcessing('pdf-123')).rejects.toThrow('Unauthorized');
-    });
-
-    it('should handle empty pdfId', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await pdfClient.cancelProcessing('');
-
-      expect(mockHttpClient.delete).toHaveBeenCalledWith('/api/v1/pdfs//processing');
-    });
-  });
-
   describe('getPdfDownloadUrl', () => {
     it('should generate download URL', () => {
       const url = pdfClient.getPdfDownloadUrl('pdf-123');
@@ -371,13 +311,6 @@ describe('createPdfClient', () => {
       await expect(pdfClient.getProcessingProgress('pdf-123')).rejects.toThrow('PDF not found');
     });
 
-    it('should propagate 401 errors from cancelProcessing', async () => {
-      const error = new Error('Unauthorized');
-      mockHttpClient.delete.mockRejectedValueOnce(error);
-
-      await expect(pdfClient.cancelProcessing('pdf-123')).rejects.toThrow('Unauthorized');
-    });
-
     it('should propagate timeout errors', async () => {
       const error = new TypeError('Request timeout');
       mockHttpClient.get.mockRejectedValueOnce(error);
@@ -404,13 +337,6 @@ describe('createPdfClient', () => {
       expect(result1?.percentComplete).toBe(30);
       expect(result2?.percentComplete).toBe(70);
       expect(result3?.percentComplete).toBe(100);
-    });
-
-    it('should handle cancel during processing', async () => {
-      mockHttpClient.delete.mockResolvedValueOnce(undefined);
-
-      await expect(pdfClient.cancelProcessing('pdf-123')).resolves.toBeUndefined();
-      expect(mockHttpClient.delete).toHaveBeenCalledTimes(1);
     });
 
     it('should generate consistent download URLs for same pdfId', () => {

@@ -17,10 +17,19 @@ internal static class UserGameKbEndpoints
         // KB-03: stato KB per un gioco (utente)
         group.MapGet("/games/{gameId:guid}/knowledge-base", async (
             Guid gameId,
+            HttpContext httpContext,
             IMediator mediator,
             CancellationToken ct) =>
         {
-            var dto = await mediator.Send(new GetUserGameKbStatusQuery(gameId), ct)
+            var (authenticated, session, error) = httpContext.TryGetActiveSession();
+            if (!authenticated) return error!;
+
+            // #5288: the KB of whoever asks, the PDFs the answers read for them (#5281), like the session gate.
+            // #5332: and whether they may rebuild it, by who acts, as the reindex route decides.
+            var dto = await mediator.Send(
+                    new GetUserGameKbStatusQuery(
+                        gameId, session.Principal!.Subject.Id, session.Principal!.EffectiveActor.Role),
+                    ct)
                 .ConfigureAwait(false);
             return Results.Ok(dto);
         })

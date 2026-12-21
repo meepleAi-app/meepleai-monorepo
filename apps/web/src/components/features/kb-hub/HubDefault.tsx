@@ -71,7 +71,8 @@ export interface HubDefaultProps {
   readonly pdfs: ReadonlyArray<KbPdf>;
   readonly labels: HubDefaultLabels;
   readonly onUpload: () => void;
-  readonly onReindexAll: () => void;
+  // #5332: absent when the viewer may not rebuild the KB (the server says so): the CTA is not rendered.
+  readonly onReindexAll?: () => void;
   readonly onPdfAction: (pdfId: string) => void;
   // Deferred (P83):
   readonly chunks?: number;
@@ -167,9 +168,7 @@ export function HubDefault(props: HubDefaultProps): ReactElement {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="m-0 font-display text-lg font-extrabold text-foreground">
-                {game.title} · KB
-              </h2>
+              <h2 className="m-0 text-lg font-extrabold text-foreground">{game.title} · KB</h2>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">{labels.headerSubtitle}</p>
           </div>
@@ -178,18 +177,20 @@ export function HubDefault(props: HubDefaultProps): ReactElement {
               type="button"
               onClick={onUpload}
               data-slot="kb-hub-default-upload-cta"
-              className="rounded-md border border-entity-kb/25 bg-entity-kb/10 px-3.5 py-2 font-display text-xs font-bold text-entity-kb-text transition-colors hover:bg-entity-kb/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
+              className="rounded-md border border-entity-kb/25 bg-entity-kb/10 px-3.5 py-2 text-xs font-bold text-entity-kb-text transition-colors hover:bg-entity-kb/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
             >
               {labels.uploadCta}
             </button>
-            <button
-              type="button"
-              onClick={onReindexAll}
-              data-slot="kb-hub-default-reindex-cta"
-              className="rounded-md bg-entity-kb px-3.5 py-2 font-display text-xs font-bold text-white shadow-md transition-colors hover:bg-entity-kb/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
-            >
-              {labels.reindexAllCta}
-            </button>
+            {onReindexAll && (
+              <button
+                type="button"
+                onClick={onReindexAll}
+                data-slot="kb-hub-default-reindex-cta"
+                className="rounded-md bg-entity-kb px-3.5 py-2 text-xs font-bold text-white shadow-md transition-colors hover:bg-entity-kb/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
+              >
+                {labels.reindexAllCta}
+              </button>
+            )}
           </div>
         </div>
 
@@ -203,9 +204,7 @@ export function HubDefault(props: HubDefaultProps): ReactElement {
             aria-live="polite"
             className="mb-2 rounded-md border border-[hsl(var(--c-warning)/0.3)] bg-[hsl(var(--c-warning)/0.1)] px-3 py-2 text-xs"
           >
-            <div className="font-display font-bold text-[hsl(var(--c-warning-ink))]">
-              {labels.indexingBadge}
-            </div>
+            <div className="font-bold text-[hsl(var(--c-warning-ink))]">{labels.indexingBadge}</div>
             {labels.indexingDescription && (
               <div className="mt-1 text-muted-foreground">{labels.indexingDescription}</div>
             )}

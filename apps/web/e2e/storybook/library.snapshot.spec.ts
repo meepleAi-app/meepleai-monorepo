@@ -1,10 +1,12 @@
 /**
- * @mockup admin-mockups/design_files/sp4-library-desktop.html
+ * @mockup admin-mockups/design_files/page-library-home-and-nav.html
  *
- * Library argTypes matrix snapshot suite — DS-17 Phase 2.5 (DEC-P3-3).
+ * La libreria come home — una storia per stato del mockup (#5464, tappa 4 di #5297): default, i due filtri, la
+ * libreria vuota, la ricerca senza risultati, il caricamento e l'errore. Le storie stanno in
+ * `src/app/(authenticated)/library/_content.stories.tsx`.
  *
- * 9 frame canonical Desktop mappati 1:1 al mockup stage. Mobile frames
- * deferred a Phase 4 hardening (Code-reviewer C1+C2).
+ * Strumento locale, fuori dalla CI (vedi `playwright.storybook.config.ts`). I riferimenti sono `*-win32.png`: dopo un
+ * cambio di grafica si rigenerano con `pnpm test:storybook:snapshots:update`.
  *
  * Refs: spec, umbrella #2063.
  */
@@ -12,33 +14,19 @@
 import { test, expect } from '@playwright/test';
 
 const FRAMES = [
+  { slug: 'pages-sp4-library-mockup-matrix--frame-09-default', file: 'library-09-default.png' },
   {
-    slug: 'pages-sp4-library-mockup-matrix--frame-09-all-grid-rail',
-    file: 'library-09-all-grid-rail.png',
+    slug: 'pages-sp4-library-mockup-matrix--frame-10-rules-ready',
+    file: 'library-10-rules-ready.png',
   },
-  {
-    slug: 'pages-sp4-library-mockup-matrix--frame-10-giochi-grid-bulk',
-    file: 'library-10-giochi-grid-bulk.png',
-  },
-  {
-    slug: 'pages-sp4-library-mockup-matrix--frame-11-filters-drawer-open',
-    file: 'library-11-filters-drawer-open.png',
-  },
-  {
-    slug: 'pages-sp4-library-mockup-matrix--frame-12-list-view-search',
-    file: 'library-12-list-view-search.png',
-  },
+  { slug: 'pages-sp4-library-mockup-matrix--frame-11-recent', file: 'library-11-recent.png' },
   {
     slug: 'pages-sp4-library-mockup-matrix--frame-13-empty-first-run',
     file: 'library-13-empty-first-run.png',
   },
   {
-    slug: 'pages-sp4-library-mockup-matrix--frame-14-empty-filtered',
-    file: 'library-14-empty-filtered.png',
-  },
-  {
-    slug: 'pages-sp4-library-mockup-matrix--frame-15-empty-tab-agents',
-    file: 'library-15-empty-tab-agents.png',
+    slug: 'pages-sp4-library-mockup-matrix--frame-14-search-no-results',
+    file: 'library-14-search-no-results.png',
   },
   { slug: 'pages-sp4-library-mockup-matrix--frame-16-loading', file: 'library-16-loading.png' },
   {

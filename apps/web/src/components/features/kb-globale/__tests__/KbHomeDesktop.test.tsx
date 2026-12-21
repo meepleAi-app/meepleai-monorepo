@@ -19,7 +19,7 @@ import userEvent from '@testing-library/user-event';
 import { axe, toHaveNoViolations } from 'jest-axe';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { KbDoc } from '@/lib/library/hybrid-hub.mappers';
+import type { KbDoc } from '@/lib/library/kb-doc';
 
 import type { KbHomeDesktopProps } from '../KbHomeDesktop';
 import { KbHomeDesktop } from '../KbHomeDesktop';

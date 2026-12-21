@@ -9,6 +9,7 @@ using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Models;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
@@ -304,7 +305,7 @@ public sealed class DocumentFilterIdentityTests
             new SearchQuery(
                 GameId: _gameId,
                 Query: Question,
-                Access: SearchAccess.AlreadyChecked,
+                Access: SearchAccess.AlreadyCheckedFor(PdfViewer.PublicOnly),
                 TopK: 10,
                 SearchMode: mode,
                 PdfDocumentIds: documentIds),
@@ -376,6 +377,8 @@ public sealed class DocumentFilterIdentityTests
         db.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = pdfId,
+            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+            IsPublic = true,
             FileName = fileName,
             FilePath = $"/tmp/{fileName}",
             FileSizeBytes = 1024,

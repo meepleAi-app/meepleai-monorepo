@@ -76,3 +76,22 @@ describe('gameNightsClient.cancelGuestInvitation (#4721)', () => {
     await expect(client.cancelGuestInvitation(GN_ID, INVITATION_ID)).rejects.toThrow('409');
   });
 });
+
+describe('gameNightsClient.resendGuestInvitation (#4706)', () => {
+  it('sends one POST, with no body, to the resend route of that invitation of that night', async () => {
+    mockHttpClient.post.mockResolvedValue(undefined);
+
+    await client.resendGuestInvitation(GN_ID, INVITATION_ID);
+
+    expect(mockHttpClient.post).toHaveBeenCalledTimes(1);
+    expect(mockHttpClient.post).toHaveBeenCalledWith(
+      `/api/v1/game-nights/${GN_ID}/guest-invitations/${INVITATION_ID}/resend`
+    );
+  });
+
+  it('lets a refusal reach the caller', async () => {
+    mockHttpClient.post.mockRejectedValue(new Error('429'));
+
+    await expect(client.resendGuestInvitation(GN_ID, INVITATION_ID)).rejects.toThrow('429');
+  });
+});

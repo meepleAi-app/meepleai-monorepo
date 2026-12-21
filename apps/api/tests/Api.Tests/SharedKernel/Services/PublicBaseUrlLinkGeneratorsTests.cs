@@ -67,7 +67,6 @@ public sealed class PublicBaseUrlLinkGeneratorsTests
     {
         ["game-night-invitation-email"] = ProduceGameNightInvitationEmailLinkAsync,
         ["session-invite-token"] = ProduceSessionInviteLinkAsync,
-        ["session-share-link"] = ProduceSessionShareLinkAsync,
         ["library-share-create"] = ProduceLibraryShareCreateLinkAsync,
         ["library-share-update"] = ProduceLibraryShareUpdateLinkAsync,
         ["library-share-get"] = ProduceLibraryShareGetLinkAsync,
@@ -296,25 +295,6 @@ public sealed class PublicBaseUrlLinkGeneratorsTests
             new GenerateInviteTokenCommand(session.Id, ownerId, 24), CancellationToken.None);
 
         return response.InviteUrl;
-    }
-
-    private static async Task<string> ProduceSessionShareLinkAsync(IConfiguration configuration)
-    {
-        var (repo, session, ownerId) = AnOwnedSession();
-        var scores = new Mock<IScoreEntryRepository>();
-        scores
-            .Setup(r => r.GetBySessionIdAsync(session.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Enumerable.Empty<ScoreEntry>());
-        var handler = new GenerateSessionShareLinkQueryHandler(
-            repo.Object,
-            scores.Object,
-            PublicBaseUrlTestSupport.ProviderFor(configuration),
-            NullLogger<GenerateSessionShareLinkQueryHandler>.Instance);
-
-        var response = await handler.Handle(
-            new GenerateSessionShareLinkQuery(session.Id, ownerId), CancellationToken.None);
-
-        return $"{response.ShareUrl} {response.OgMetadata.ImageUrl} {response.OgMetadata.Url}";
     }
 
     private static async Task<string> ProduceLibraryShareCreateLinkAsync(IConfiguration configuration)

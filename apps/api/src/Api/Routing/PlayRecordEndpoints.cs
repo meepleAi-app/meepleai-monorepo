@@ -34,6 +34,7 @@ internal static class PlayRecordEndpoints
             .Produces(404)
             .Produces(401)
             .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status422UnprocessableEntity) // #5338: a userId that is not the caller's
             .WithTags("PlayRecords")
             .WithSummary("Add player to play record")
             .WithDescription("Adds a registered user or guest player to a play record.");
@@ -191,7 +192,9 @@ internal static class PlayRecordEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var command = new AddPlayerToRecordCommand(recordId, httpContext.User.GetUserId(), request.UserId, request.DisplayName);
+        var callerId = httpContext.User.GetUserId();
+        SeatLinkGuard.EnsureOnlyTheCaller(callerId, request.UserId); // #5338
+        var command = new AddPlayerToRecordCommand(recordId, callerId, request.UserId, request.DisplayName);
         await mediator.Send(command, cancellationToken).ConfigureAwait(false);
         return Results.NoContent();
     }

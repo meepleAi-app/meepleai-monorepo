@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Authentication.Application.Commands;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using FluentValidation;
 
 namespace Api.BoundedContexts.Authentication.Application.Validators;
@@ -15,14 +16,20 @@ internal sealed class UpdateUserProfileCommandValidator : AbstractValidator<Upda
             .NotEmpty()
             .WithMessage("User ID is required");
 
+        // #5310: an empty name, or one of spaces only, leaves the name as it is (the handler skips it), so the rule
+        // judges only a name that will be stored.
         RuleFor(x => x.DisplayName)
-            .MinimumLength(2)
-            .WithMessage("Display name must be at least 2 characters")
-            .MaximumLength(100)
-            .WithMessage("Display name must not exceed 100 characters")
-            .Matches(@"^[a-zA-Z0-9\s\-_\.]+$")
-            .WithMessage("Display name can only contain letters, numbers, spaces, hyphens, underscores, and periods")
-            .When(x => x.DisplayName != null);
+            .Must(DisplayNameRule.FitsLength)
+            .WithMessage(DisplayNameRule.TooLongMessage)
+            .Must(DisplayNameWithoutAddress.Holds)
+            .WithMessage(DisplayNameWithoutAddress.Message)
+            .Must(DisplayNameRule.HasNoInvisibleCharacter)
+            .WithMessage(DisplayNameRule.InvisibleCharacterMessage)
+            .Must(DisplayNameRule.HasAVisibleCharacter)
+            .WithMessage(DisplayNameRule.NothingVisibleMessage)
+            .Must(DisplayNameRule.HasNoMarkup)
+            .WithMessage(DisplayNameRule.MarkupMessage)
+            .When(x => !string.IsNullOrWhiteSpace(x.DisplayName));
 
         RuleFor(x => x.Email)
             .EmailAddress()

@@ -8,19 +8,16 @@
  * Post Stage 0 BGG cleanup (line 390 "Rating BGG" → "Voto community", commit 79bcbda0e).
  * design_intent: current (see sp4-game-detail.fidelity.json).
  *
- * POST-EPIC #2096 M1-M7 wire verify (PR #2207 b98e4328b):
- * - M1 GameHero v2        → components/game-detail/GameHero.tsx
+ * POST-EPIC #2096 M1-M7 wire verify (PR #2207 b98e4328b). The hero, the
+ * library tabs, the contributors strip and the desktop layout of that list
+ * belonged to the tabbed /library/[gameId] page, retired by #5315; this page
+ * keeps:
  * - M2 Tabs animated      → components/features/game-detail (GameDetailTabsAnimated)
  * - M3 ConnectionBar      → components/ui/data-display/connection-bar
- * - M4 Toolbox 1-Card     → GameTabsPanel Toolbox tab
- * - M5 ContributorsStrip  → components/features/library/SessionContributorsStrip
- * - M6 Info 3-Card        → GameTabsPanel Info tab (KPI + Specs + Rules)
- * - M7 Layout             → components/game-detail/GameDetailDesktop.tsx
  * - Orchestrator          → _components/GameDetailView.tsx
  *
  * MSW handlers: story-level overrides for the 3 parallel fetches in
- * useLibraryGameDetail (library/games/:id + shared-games/:id + gamebooks)
- * and for the session-contributors strip (games/:id/session-contributors).
+ * useLibraryGameDetail (library/games/:id + shared-games/:id + gamebooks).
  * Global handlers in src/__tests__/mocks/handlers do NOT cover these paths.
  *
  * Refs: #2214, EPIC #2096 closure PR #2207, spec § 4.2.
@@ -122,24 +119,6 @@ const mockSharedGame = {
   updatedAt: '2025-01-01T00:00:00Z',
 };
 
-/** SessionContributorDto[] returned by /api/v1/games/:id/session-contributors */
-const mockContributors = [
-  {
-    userId: 'user-001',
-    displayName: 'Alice Rossi',
-    avatarUrl: null,
-    sessionCount: 12,
-    lastPlayedAt: '2026-05-20T19:30:00Z',
-  },
-  {
-    userId: 'user-002',
-    displayName: 'Marco Bianchi',
-    avatarUrl: null,
-    sessionCount: 8,
-    lastPlayedAt: '2026-04-15T21:00:00Z',
-  },
-];
-
 // ─── Shared MSW handlers ──────────────────────────────────────────────────────
 
 const gameDetailHandlers = [
@@ -151,10 +130,6 @@ const gameDetailHandlers = [
   http.get(`*/api/v1/shared-games/${FIXTURE_GAME_ID}`, () => HttpResponse.json(mockSharedGame)),
   // Gamebooks endpoint (catch-all — returns empty array, game is not a gamebook)
   http.get('*/api/v1/gamebooks', () => HttpResponse.json([])),
-  // Session contributors strip (Issue #2036 / M5)
-  http.get(`*/api/v1/games/${FIXTURE_GAME_ID}/session-contributors`, () =>
-    HttpResponse.json(mockContributors)
-  ),
 ];
 
 // ─── Meta ─────────────────────────────────────────────────────────────────────
@@ -172,6 +147,9 @@ const meta: Meta<typeof GameDetailPage> = {
         pathname: `/games/${FIXTURE_GAME_ID}`,
         // useParams reads from the segment — storybook/nextjs resolves [id] from pathname
         segments: [['id', FIXTURE_GAME_ID]],
+        // #5315: the fixture is a game in the library, which `/games/[id]` sends to its own page;
+        // `?vista=catalogo` («Vedi nel catalogo ›» of the game page) keeps the catalog page.
+        query: { vista: 'catalogo' },
       },
     },
     viewport: { defaultViewport: 'desktop' },
@@ -193,7 +171,7 @@ type Story = StoryObj<typeof GameDetailPage>;
 /**
  * Default — loaded state, Info tab (default tab).
  * Mockup parity: sp4-game-detail.html / sp4-game-detail.jsx default frame.
- * Verifies M1 GameHero v2 + M2 Tabs + M3 ConnectionBar + M5 Strip + M6 Info 3-Card + M7 Layout.
+ * Verifies M2 Tabs + M3 ConnectionBar.
  */
 export const Default: Story = {
   name: 'Loaded — Info tab (sp4-game-detail default)',
@@ -206,7 +184,7 @@ export const Default: Story = {
 
 /**
  * Loading state — all fetches pending.
- * Verifies skeleton/loading UI for GameHero and tabs.
+ * Verifies skeleton/loading UI for the hero and tabs.
  */
 export const Loading: Story = {
   name: 'Loading state',
@@ -222,9 +200,6 @@ export const Loading: Story = {
           return HttpResponse.json(mockSharedGame);
         }),
         http.get('*/api/v1/gamebooks', () => HttpResponse.json([])),
-        http.get(`*/api/v1/games/${FIXTURE_GAME_ID}/session-contributors`, () =>
-          HttpResponse.json([])
-        ),
       ],
     },
   },
@@ -245,10 +220,12 @@ export const NotFound: Story = {
         http.get(`*/api/v1/shared-games/${FIXTURE_GAME_ID}`, () =>
           HttpResponse.json(null, { status: 404 })
         ),
-        http.get('*/api/v1/gamebooks', () => HttpResponse.json([])),
-        http.get(`*/api/v1/games/${FIXTURE_GAME_ID}/session-contributors`, () =>
-          HttpResponse.json([])
+        // #5315: «not found» needs every read to say so. An unanswered private read is a failure, and the page would
+        // show the error state instead.
+        http.get(`*/api/v1/private-games/${FIXTURE_GAME_ID}`, () =>
+          HttpResponse.json(null, { status: 404 })
         ),
+        http.get('*/api/v1/gamebooks', () => HttpResponse.json([])),
       ],
     },
   },

@@ -93,10 +93,10 @@ public class AddToCollectionCommandValidatorTests
     }
 
     [Fact]
-    public void Validate_WithNotesExceeding2000Characters_FailsValidation()
+    public void Validate_WithNotesExceeding500Characters_FailsValidation()
     {
         // Arrange
-        var longNotes = new string('A', 2001);
+        var longNotes = new string('A', 501);
         var command = new AddToCollectionCommand(
             Guid.NewGuid(),
             EntityType.Agent,
@@ -110,14 +110,14 @@ public class AddToCollectionCommandValidatorTests
 
         // Assert
         result.ShouldHaveValidationErrorFor(x => x.Notes)
-            .WithErrorMessage("Notes cannot exceed 2000 characters");
+            .WithErrorMessage("Notes cannot exceed 500 characters");
     }
 
     [Fact]
-    public void Validate_WithNotesAt2000Characters_PassesValidation()
+    public void Validate_WithNotesAt500Characters_PassesValidation()
     {
         // Arrange
-        var maxNotes = new string('A', 2000);
+        var maxNotes = new string('A', 500);
         var command = new AddToCollectionCommand(
             Guid.NewGuid(),
             EntityType.Document,

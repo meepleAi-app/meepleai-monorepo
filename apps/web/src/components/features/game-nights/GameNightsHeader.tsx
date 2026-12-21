@@ -72,7 +72,7 @@ export function GameNightsHeader({
             <span aria-hidden="true">📅</span>
             <span>{labels.kicker}</span>
           </span>
-          <h1 className="mt-1 font-display text-2xl font-extrabold leading-tight tracking-tight text-foreground md:text-3xl">
+          <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-foreground md:text-3xl">
             {labels.title}
           </h1>
           <p className="mt-1 font-mono text-xs font-bold text-muted-foreground">
@@ -86,7 +86,7 @@ export function GameNightsHeader({
           className={clsx(
             'inline-flex items-center justify-center gap-1.5 self-stretch rounded-md px-4 py-2.5 md:self-auto',
             'bg-gradient-to-br from-entity-event to-entity-session text-white shadow-md shadow-entity-event/30',
-            'font-display text-sm font-extrabold'
+            'text-sm font-extrabold'
           )}
         >
           {labels.ctaNew}
@@ -116,7 +116,7 @@ export function GameNightsHeader({
                 onClick={() => onViewChange(key)}
                 onKeyDown={e => handleKeyDown(e, key)}
                 className={clsx(
-                  'rounded-t-md px-3 py-2 font-display text-xs font-extrabold transition-colors',
+                  'rounded-t-md px-3 py-2 text-xs font-extrabold transition-colors',
                   active
                     ? 'border-b-2 border-entity-event text-entity-event'
                     : 'border-b-2 border-transparent text-muted-foreground'

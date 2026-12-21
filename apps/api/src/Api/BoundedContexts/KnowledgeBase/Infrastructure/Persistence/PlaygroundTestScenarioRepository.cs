@@ -60,4 +60,14 @@ public sealed class PlaygroundTestScenarioRepository : RepositoryBase, IPlaygrou
         DbContext.Set<PlaygroundTestScenario>().Update(scenario);
         await DbContext.SaveChangesAsync(ct).ConfigureAwait(false);
     }
+
+    public async Task<bool> NameIsTakenAsync(string name, Guid? exceptId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var trimmed = name.Trim();
+        return await DbContext.Set<PlaygroundTestScenario>()
+            .AsNoTracking()
+            .AnyAsync(s => s.Name == trimmed && (exceptId == null || s.Id != exceptId), ct)
+            .ConfigureAwait(false);
+    }
 }

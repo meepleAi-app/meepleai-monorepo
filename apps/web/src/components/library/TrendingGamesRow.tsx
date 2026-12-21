@@ -33,7 +33,7 @@ export function TrendingGamesRow({ games, className }: TrendingGamesRowProps) {
   return (
     <div className={cn('w-full', className)}>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="flex items-center gap-2 font-quicksand text-base font-bold">
+        <h3 className="flex items-center gap-2 text-base font-bold">
           <span>🔥</span> Popolari questa settimana
         </h3>
         <Link href="/library" className="text-sm font-semibold text-primary hover:underline">
@@ -45,13 +45,13 @@ export function TrendingGamesRow({ games, className }: TrendingGamesRowProps) {
           const cardContent = (
             <>
               <div className="relative flex aspect-square items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5 text-2xl">
-                <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-md bg-primary font-quicksand text-[10px] font-extrabold text-white">
+                <span className="absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-md bg-primary text-[10px] font-extrabold text-white">
                   {i + 1}
                 </span>
                 <span className="text-2xl opacity-50">🎲</span>
               </div>
               <div className="p-2">
-                <p className="truncate font-quicksand text-xs font-bold">{game.title}</p>
+                <p className="truncate text-xs font-bold">{game.title}</p>
                 <p className="text-[10px] text-muted-foreground">
                   ★ {game.rating} · {game.playerRange}
                 </p>

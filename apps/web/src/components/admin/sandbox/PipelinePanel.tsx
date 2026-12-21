@@ -97,7 +97,7 @@ export function PipelinePanel({
       <PipelineShell>
         <div className="flex flex-col items-center justify-center py-10 text-center">
           <Activity className="h-10 w-10 text-foreground mb-3" />
-          <p className="font-nunito text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Seleziona un gioco per visualizzare la pipeline
           </p>
         </div>
@@ -118,9 +118,7 @@ export function PipelinePanel({
             className="flex items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3"
           >
             <AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" />
-            <p className="flex-1 font-nunito text-sm text-amber-800">
-              Il processing sembra bloccato.
-            </p>
+            <p className="flex-1 text-sm text-amber-800">Il processing sembra bloccato.</p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={handleRetry} data-testid="stuck-retry">
                 <RotateCcw className="mr-1 h-3 w-3" />
@@ -140,7 +138,7 @@ export function PipelinePanel({
             variant="ghost"
             size="sm"
             onClick={() => setShowDetails(v => !v)}
-            className="w-full justify-between font-nunito text-xs text-muted-foreground"
+            className="w-full justify-between text-xs text-muted-foreground"
             data-testid="toggle-details"
           >
             {showDetails ? 'Nascondi dettagli' : 'Mostra dettagli'}
@@ -165,7 +163,7 @@ export function PipelinePanel({
             variant="ghost"
             size="sm"
             onClick={() => setShowMetrics(v => !v)}
-            className="w-full justify-between font-nunito text-xs text-muted-foreground"
+            className="w-full justify-between text-xs text-muted-foreground"
             data-testid="toggle-metrics"
           >
             {showMetrics ? 'Nascondi metriche' : 'Mostra metriche'}
@@ -192,7 +190,7 @@ function PipelineShell({ children }: { children: React.ReactNode }) {
     <div className="rounded-xl border bg-card/70 backdrop-blur-sm p-4 space-y-4">
       <div className="flex items-center gap-2">
         <Activity className="h-4 w-4 text-amber-600" />
-        <h3 className="font-quicksand text-sm font-semibold">Pipeline</h3>
+        <h3 className="text-sm font-semibold">Pipeline</h3>
       </div>
       {children}
     </div>

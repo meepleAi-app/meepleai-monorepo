@@ -1,5 +1,6 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 
@@ -9,6 +10,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 /// </summary>
 internal interface IVectorStoreAdapter
 {
+    // #5281: every search takes the PdfViewer, with no default — the public PDFs and the viewer's own, filtered in
+    // SQL before the LIMIT (ADR-101).
     /// <summary>
     /// Performs vector similarity search.
     /// Issue #2051: supports document filtering.
@@ -20,6 +23,7 @@ internal interface IVectorStoreAdapter
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default);
 
@@ -33,6 +37,7 @@ internal interface IVectorStoreAdapter
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default);
 
@@ -93,6 +98,7 @@ internal interface IVectorStoreAdapter
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default);
 

@@ -4,6 +4,8 @@ using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
+using Api.Tests.BoundedContexts.GameManagement.TestHelpers;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -22,6 +24,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Handlers;
 public class ParseLedgerMessageCommandHandlerTests
 {
     private readonly Mock<IGameSessionStateRepository> _mockSessionStateRepo;
+    // #5236: every session here is created by SessionOwnerDoubles.Creator, the caller of the tests.
+    private readonly Mock<IGameSessionRepository> _mockSessionRepo = new();
     private readonly Mock<IStateParser> _mockParser;
     private readonly Mock<ILogger<ParseLedgerMessageCommandHandler>> _mockLogger;
     private readonly ParseLedgerMessageCommandHandler _handler;
@@ -33,8 +37,13 @@ public class ParseLedgerMessageCommandHandlerTests
         _mockParser = new Mock<IStateParser>();
         _mockLogger = new Mock<ILogger<ParseLedgerMessageCommandHandler>>();
 
+        _mockSessionRepo
+            .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, CancellationToken _) => new GameSessionBuilder().WithId(id).Build());
+
         _handler = new ParseLedgerMessageCommandHandler(
             _mockSessionStateRepo.Object,
+            _mockSessionRepo.Object,
             _mockParser.Object,
             _mockLogger.Object
         );
@@ -45,7 +54,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ho 5 punti";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -85,7 +94,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ho 3 punti";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -134,12 +143,35 @@ public class ParseLedgerMessageCommandHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((GameSessionState?)null);
 
-        var command = new ParseLedgerMessageCommand(sessionId, "test", Guid.NewGuid());
+        var command = new ParseLedgerMessageCommand(sessionId, "test", SessionOwnerDoubles.Creator);
 
         // Act & Assert
         Func<Task> act = async () => await _handler.Handle(command, TestCancellationToken);
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
+
+    [Theory]
+    [MemberData(nameof(NotTheCreator))]
+    public async Task Handle_WhenTheCallerIsNotTheCreator_IsNotFoundWithoutReadingOrParsing(Guid? ownerId)
+    {
+        // #5236: parsing reads the state (and returns its conflicts), so someone else's session is not
+        // found, like an unknown one — and the parser is never called on it.
+        var sessionId = Guid.NewGuid();
+        var handler = new ParseLedgerMessageCommandHandler(
+            _mockSessionStateRepo.Object,
+            SessionOwnerDoubles.RepositoryWith(sessionId, ownerId).Object,
+            _mockParser.Object,
+            _mockLogger.Object);
+        var command = new ParseLedgerMessageCommand(sessionId, "Marco ha 5 punti", SessionOwnerDoubles.Creator);
+
+        Func<Task> act = async () => await handler.Handle(command, TestCancellationToken);
+
+        (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Contain(sessionId.ToString());
+        _mockSessionStateRepo.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockParser.VerifyNoOtherCalls();
+    }
+
+    public static TheoryData<Guid?> NotTheCreator() => new() { SessionOwnerDoubles.Stranger, null };
 
     #region Issue #2468 - Extended Test Suite
 
@@ -148,7 +180,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ciao a tutti!";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -174,7 +206,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ho 3 punti e 5 legno";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -217,7 +249,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "forse ho 5 punti";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -254,7 +286,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ho 3 legno e 2 pietra";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -293,7 +325,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "tocca a Marco";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -331,7 +363,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "inizia la fase di produzione";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -368,7 +400,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "costruisco una strada";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -405,7 +437,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "costruisco un insediamento e ora ho 3 punti";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -448,7 +480,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ho vinto la partita";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -493,7 +525,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "ho 5 punti";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -521,7 +553,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "test message";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -548,7 +580,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "messaggio ambiguo con punti";
 
         var sessionState = CreateTestSessionState(sessionId);
@@ -589,7 +621,7 @@ public class ParseLedgerMessageCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var message = "test message";
 
         var sessionState = CreateTestSessionState(sessionId);

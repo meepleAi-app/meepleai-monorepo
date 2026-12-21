@@ -95,6 +95,7 @@ public sealed class KbReindexProcessorServiceScopeTests : IDisposable
             UploadedByUserId = _userId,
             ExtractedText = "some extracted text",
             ProcessingState = "Ready",
+            IsPublic = true, // #5332: a catalog game's reindex rebuilds its public PDFs
         });
         _db.SaveChanges();
     }

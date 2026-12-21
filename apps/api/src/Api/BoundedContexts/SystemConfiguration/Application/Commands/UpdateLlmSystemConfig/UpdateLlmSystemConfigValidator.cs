@@ -1,4 +1,3 @@
-using System.Text.Json;
 
 using FluentValidation;
 
@@ -60,25 +59,7 @@ internal sealed class UpdateLlmSystemConfigValidator : AbstractValidator<UpdateL
             .When(x => x.BackgroundQuotaPercent.HasValue && x.EvaluationQuotaPercent.HasValue)
             .WithMessage("BackgroundQuotaPercent and EvaluationQuotaPercent together cannot exceed 100");
 
-        RuleFor(x => x.FallbackChainJson)
-            .Must(BeValidJsonArray).When(x => x.FallbackChainJson is not null)
-            .WithMessage("FallbackChainJson must be a valid JSON array");
-
         RuleFor(x => x.UpdatedByUserId)
             .NotEqual(Guid.Empty).WithMessage("UpdatedByUserId is required");
-    }
-
-    private static bool BeValidJsonArray(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json)) return false;
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.ValueKind == JsonValueKind.Array;
-        }
-        catch (JsonException)
-        {
-            return false;
-        }
     }
 }

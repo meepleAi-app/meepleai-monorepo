@@ -1,7 +1,9 @@
+using Api.BoundedContexts.Administration.Domain.Entities;
 using Api.BoundedContexts.Administration.Domain.Enums;
 using Api.Tests.Constants;
 using Api.Tests.E2E.Infrastructure;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Net.Http.Json;
 using Xunit;
@@ -28,13 +30,7 @@ public sealed class BatchJobE2ETests : E2ETestBase
         var adminEmail = $"admin_{Guid.NewGuid():N}@example.com";
         var (token, userId) = await RegisterUserAsync(adminEmail, "AdminPass123!", "Test Admin");
 
-        // Set admin role directly on the persistence entity
-        var user = await DbContext.Users.FindAsync(userId);
-        if (user != null)
-        {
-            user.Role = "admin";
-            await DbContext.SaveChangesAsync();
-        }
+        await PromoteUserAsync(userId, "admin");
 
         // #3662: l'API autentica a sessione con cookie (`meepleai_session`), non con Bearer.
         // L'header Bearer non veniva semplicemente ignorato: faceva fallire l'autenticazione
@@ -158,10 +154,11 @@ public sealed class BatchJobE2ETests : E2ETestBase
         var jobId2 = await CreateTestJobAsync(JobType.CostAnalysis);
 
         // Mark job2 as completed
-        var job2 = await DbContext.BatchJobs.FindAsync(jobId2);
-        job2!.Start();
-        job2.Complete(null, "Done", null);
-        await DbContext.SaveChangesAsync();
+        await UpdateJobAsync(jobId2, job =>
+        {
+            job.Start();
+            job.Complete(null, "Done", null);
+        });
 
         // Act
         var response = await Client.GetAsync("/api/v1/admin/operations/batch-jobs?status=Queued");
@@ -261,10 +258,11 @@ public sealed class BatchJobE2ETests : E2ETestBase
     {
         // Arrange
         var jobId = await CreateTestJobAsync(JobType.CostAnalysis);
-        var job = await DbContext.BatchJobs.FindAsync(jobId);
-        job!.Start();
-        job.Complete(null, "Done", null);
-        await DbContext.SaveChangesAsync();
+        await UpdateJobAsync(jobId, job =>
+        {
+            job.Start();
+            job.Complete(null, "Done", null);
+        });
 
         // Act
         var response = await Client.PutAsync($"/api/v1/admin/operations/batch-jobs/{jobId}/cancel", null);
@@ -295,22 +293,17 @@ public sealed class BatchJobE2ETests : E2ETestBase
     {
         // Arrange
         var jobId = await CreateTestJobAsync(JobType.DataCleanup);
-        var job = await DbContext.BatchJobs.FindAsync(jobId);
-        job!.Start();
-        job.Fail("Test error");
-        await DbContext.SaveChangesAsync();
+        await UpdateJobAsync(jobId, job =>
+        {
+            job.Start();
+            job.Fail("Test error");
+        });
 
         // Act
         var response = await Client.PutAsync($"/api/v1/admin/operations/batch-jobs/{jobId}/retry", null);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);  // #3662: il contratto dichiara 204 NoContent
-        // #3662: l'API scrive su un ALTRO DbContext (gira dentro la WebApplicationFactory).
-        // Senza svuotare il change tracker, FindAsync restituisce l'istanza già tracciata da
-        // questo contesto -- lo stato pre-chiamata -- e l'assert fallisce pur essendo la riga
-        // aggiornata sul database.
-        DbContext.ChangeTracker.Clear();
-
 
         // Verify in database
         var retrieved = await DbContext.BatchJobs.FindAsync(jobId);
@@ -425,10 +418,11 @@ public sealed class BatchJobE2ETests : E2ETestBase
     {
         // Arrange - Create and fail job
         var jobId = await CreateTestJobAsync(JobType.DataCleanup);
-        var job = await DbContext.BatchJobs.FindAsync(jobId);
-        job!.Start();
-        job.Fail("Simulated error");
-        await DbContext.SaveChangesAsync();
+        await UpdateJobAsync(jobId, job =>
+        {
+            job.Start();
+            job.Fail("Simulated error");
+        });
 
         // Act - Retry job
         var retryResponse = await Client.PutAsync($"/api/v1/admin/operations/batch-jobs/{jobId}/retry", null);
@@ -437,11 +431,6 @@ public sealed class BatchJobE2ETests : E2ETestBase
         retryResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);  // #3662: il contratto dichiara 204 NoContent
 
         // Verify requeued
-        // #3662: l'API scrive su un ALTRO DbContext (gira dentro la WebApplicationFactory).
-        // Senza svuotare il change tracker, FindAsync restituisce l'istanza già tracciata da
-        // questo contesto -- lo stato pre-chiamata -- e l'assert fallisce pur essendo la riga
-        // aggiornata sul database.
-        DbContext.ChangeTracker.Clear();
 
         var retrieved = await DbContext.BatchJobs.FindAsync(jobId);
         retrieved.Should().NotBeNull();
@@ -500,6 +489,23 @@ public sealed class BatchJobE2ETests : E2ETestBase
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<CreateBatchJobResponse>();
         return result!.JobId;
+    }
+
+    /// <summary>
+    /// Applies <paramref name="change"/> to the job and saves it, then empties the change tracker so that the
+    /// reads after an API call see the database. #5322: the arranges read the job with <c>FindAsync</c>, which
+    /// on this NoTracking context (#3881) returns a Detached entity, so <c>SaveChangesAsync</c> wrote nothing and
+    /// the job stayed <c>Queued</c>.
+    /// </summary>
+    private async Task UpdateJobAsync(Guid jobId, Action<BatchJob> change)
+    {
+        var job = await DbContext.BatchJobs.AsTracking().SingleAsync(j => j.Id == jobId);
+        change(job);
+
+        var written = await DbContext.SaveChangesAsync();
+        written.Should().Be(1, "the arrange must write the job it changed, and only that");
+
+        DbContext.ChangeTracker.Clear();
     }
 
     #endregion

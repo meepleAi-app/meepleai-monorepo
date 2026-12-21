@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Api.BoundedContexts.KnowledgeBase.Domain.Events;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.Entities;
 using System.Globalization;
 
@@ -171,6 +172,59 @@ internal sealed class ChatThread : AggregateRoot<Guid>
     }
 
     /// <summary>
+    /// #5367 (D1): saves a question and its answer in one step, the way the game chat does when the answer is
+    /// complete. The question is dated when it was asked, the answer carries the version that wrote it and where in
+    /// the manual it comes from. Both messages are checked before either is added, so a refused answer does not
+    /// leave a question alone in the thread.
+    /// </summary>
+    /// <returns>The answer, which the caller needs for its id.</returns>
+    /// <exception cref="ConflictException">The thread is closed.</exception>
+    public ChatMessage RecordExchange(
+        string question,
+        DateTime askedAt,
+        string answer,
+        DateTime answeredAt,
+        IReadOnlyList<AnswerReference> references,
+        Guid? profileVersionId,
+        string? language)
+    {
+        ArgumentNullException.ThrowIfNull(references);
+
+        if (Status.IsClosed)
+            throw new ConflictException("Cannot record an exchange in a closed thread");
+
+        var asked = new ChatMessage(question, ChatMessage.UserRole, _messages.Count, askedAt);
+        var answered = new ChatMessage(answer, ChatMessage.AssistantRole, _messages.Count + 1, answeredAt);
+        answered.SetAnswerProvenance(profileVersionId, language);
+        answered.SetReferences(references);
+
+        AddMessage(asked);
+        AddMessage(answered);
+        return answered;
+    }
+
+    /// <summary>
+    /// #5367 (A-9): after «Continua», saves the whole answer in the same message and adds the references the
+    /// continuation brought. Those the answer already had stay, once each.
+    /// </summary>
+    /// <returns>The answer, with its new text and references.</returns>
+    /// <exception cref="NotFoundException">The message is not in the thread.</exception>
+    /// <exception cref="ConflictException">The thread is closed, or the message is not an answer that can change.</exception>
+    public ChatMessage ContinueAnswer(
+        Guid answerMessageId,
+        string wholeAnswer,
+        IReadOnlyList<AnswerReference> moreReferences)
+    {
+        ArgumentNullException.ThrowIfNull(moreReferences);
+
+        ReplaceAssistantAnswer(answerMessageId, wholeAnswer);
+
+        var answer = _messages.First(m => m.Id == answerMessageId);
+        answer.SetReferences(answer.References.Concat(moreReferences));
+        return answer;
+    }
+
+    /// <summary>
     /// Updates a user message and invalidates subsequent AI responses.
     /// </summary>
     public void UpdateMessage(Guid messageId, string newContent, Guid userId)
@@ -186,6 +240,25 @@ internal sealed class ChatThread : AggregateRoot<Guid>
         InvalidateMessagesAfter(message.SequenceNumber);
 
         AddDomainEvent(new MessageUpdatedEvent(Id, messageId, newContent.Length));
+    }
+
+    /// <summary>
+    /// #5231: saves the whole answer of the assistant after «Continua», in the same message. The id, the place and
+    /// the feedback of the answer stay, and no message after it is invalidated: a continuation is not the edit of a
+    /// question. Between two tabs the last write wins; the thread has no concurrency token. It raises the event of
+    /// any change to a message, so the audit says that the text is no longer the one that was added.
+    /// </summary>
+    public void ReplaceAssistantAnswer(Guid messageId, string content)
+    {
+        var message = _messages.FirstOrDefault(m => m.Id == messageId)
+            ?? throw new NotFoundException("ChatMessage", messageId.ToString());
+
+        if (Status.IsClosed)
+            throw new ConflictException("Cannot change an answer in a closed thread");
+
+        message.ReplaceAnswer(content);
+
+        AddDomainEvent(new MessageUpdatedEvent(Id, messageId, message.Content.Length));
     }
 
     /// <summary>

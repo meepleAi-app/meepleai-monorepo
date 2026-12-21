@@ -26,6 +26,7 @@ import {
 import { api } from '@/lib/api';
 import { NotFoundError } from '@/lib/api/core/errors';
 import type { OwnershipResult } from '@/lib/api/schemas/ownership.schemas';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 
 export interface OwnershipDeclarationDialogProps {
   gameId: string;
@@ -51,6 +52,10 @@ export function OwnershipDeclarationDialog({
     setIsLoading(true);
     try {
       const result = await api.library.declareOwnership(gameId);
+      // #5464: «regole pronte» on the library home's card follows the declaration. The dialog tells it, not the hosts
+      // (five of them offer it): a new one cannot forget. Without a `QueryClientProvider` of its own, like the other
+      // writers of that cache.
+      void invalidateLibraryHome();
       onOwnershipDeclared(result);
       setConfirmed(false);
       onOpenChange(false);
@@ -87,9 +92,7 @@ export function OwnershipDeclarationDialog({
     >
       <AlertDialogContent className="bg-card/70 backdrop-blur-md">
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-quicksand text-lg">
-            Possiedi {gameName}?
-          </AlertDialogTitle>
+          <AlertDialogTitle className="text-lg">Possiedi {gameName}?</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-4 text-sm text-muted-foreground">
               <p>Dichiarando il possesso avrai accesso a:</p>

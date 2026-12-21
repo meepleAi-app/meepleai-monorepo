@@ -70,8 +70,12 @@ internal sealed class SessionQuotaService : ISessionQuotaService
                 "User {UserId} has reached session limit: {CurrentCount}/{MaxSessions} for {Tier} tier",
                 userId, currentCount, maxSessions, userTier.Value);
 
+            // #5367 (#5286: no purchase offers, anywhere): the reason reaches the player in the 400 of a session or a
+            // gamebook campaign and in the 409 of a game night, so it says what to do and offers no plan. The web
+            // recognizes the quota by the start of the text: keep it.
             return SessionQuotaResult.Denied(
-                $"Concurrent session limit reached ({maxSessions} sessions for {userTier.Value} tier). Close an active session or upgrade your subscription.",
+                $"Concurrent session limit reached ({maxSessions} sessions for {userTier.Value} tier). " +
+                "Close an active session to start a new one.",
                 currentCount,
                 maxSessions);
         }

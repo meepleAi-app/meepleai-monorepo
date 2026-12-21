@@ -39,7 +39,7 @@ function StatCard({
           <Icon className="h-5 w-5" />
         </div>
         <div>
-          <p className="font-quicksand text-2xl font-bold text-foreground">{value}</p>
+          <p className="text-2xl font-bold text-foreground">{value}</p>
           <p className="text-xs text-muted-foreground">{label}</p>
         </div>
       </div>
@@ -186,9 +186,7 @@ export function EmailManagementTab() {
 
       {/* Send Test Email */}
       <div className="rounded-2xl border border-border/60 bg-card/70 backdrop-blur-sm p-5">
-        <h2 className="font-quicksand text-sm font-semibold text-foreground mb-3">
-          Send Test Email
-        </h2>
+        <h2 className="text-sm font-semibold text-foreground mb-3">Send Test Email</h2>
         <div className="flex gap-2">
           <input
             type="email"
@@ -215,7 +213,7 @@ export function EmailManagementTab() {
       {/* Dead letter queue */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-quicksand text-sm font-semibold text-foreground">
+          <h2 className="text-sm font-semibold text-foreground">
             Dead Letter Queue ({deadLetters.length})
           </h2>
           {deadLetters.length > 0 && (
@@ -311,7 +309,7 @@ export function EmailManagementTab() {
 
       {/* Email History */}
       <div>
-        <h2 className="font-quicksand text-sm font-semibold text-foreground mb-3">Email History</h2>
+        <h2 className="text-sm font-semibold text-foreground mb-3">Email History</h2>
         <div className="mb-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

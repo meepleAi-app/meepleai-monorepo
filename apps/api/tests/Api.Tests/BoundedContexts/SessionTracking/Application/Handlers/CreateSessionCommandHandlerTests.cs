@@ -262,6 +262,50 @@ public sealed class CreateSessionCommandHandlerTests : IDisposable
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
+    /// <summary>
+    /// #5281 (ADR-101 §9): the KB must be ready for the host creating the session — the PDFs its answers read, the public
+    /// ones and the host's. Another user's private ready PDF does not open the session, nor does their failed one block it.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5281")]
+    public async Task Handle_AsksTheKbReadinessForTheHost()
+    {
+        var userId = Guid.NewGuid();
+        var gameId = Guid.NewGuid();
+        _db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = userId,
+            Email = "host@example.com",
+            Role = "user",
+            Tier = "free"
+        });
+        await _db.SaveChangesAsync();
+        _quotaServiceMock
+            .Setup(s => s.CheckQuotaAsync(
+                userId,
+                It.IsAny<Api.SharedKernel.Domain.ValueObjects.UserTier>(),
+                It.IsAny<Api.SharedKernel.Domain.ValueObjects.Role>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(SessionQuotaResult.Allowed(0, 3));
+
+        await _handler.Handle(
+            new CreateSessionCommand(
+                userId,
+                gameId,
+                "Generic",
+                null,
+                null,
+                [new ParticipantDto { DisplayName = "Owner", IsOwner = true, UserId = userId }]),
+            CancellationToken.None);
+
+        _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<Api.BoundedContexts.KnowledgeBase.Application.Queries.GetKbReadinessQuery>(q =>
+                    q.GameId == gameId && q.Viewer.Equals(Api.SharedKernel.Domain.ValueObjects.PdfViewer.User(userId))),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
     // WS1 DEC-3 (#2633): the game-night orchestrators own the session↔night link on the
     // GameNightEvent aggregate, so SkipGameNightEnvelope=true must create ONLY the tracking
     // Session — no phantom ad-hoc night, no game_night_sessions link, no game-night diary rows.
@@ -394,6 +438,7 @@ public sealed class CreateSessionCommandHandlerTests : IDisposable
 
         // Persisting handler so the two chained creates share committed state through _db.
         var handler = CreatePersistingHandler();
+        SeatAtAnyNight(userId); // #5315: the 2nd create attaches to the night the 1st made, which userId organizes.
 
         var first = await handler.Handle(
             new CreateSessionCommand(
@@ -457,6 +502,7 @@ public sealed class CreateSessionCommandHandlerTests : IDisposable
         var nightId = await SeedPublishedNightWithLinksAsync(
             userId, gameId, count: 5,
             linkStatus: Api.BoundedContexts.GameManagement.Domain.Enums.GameNightSessionStatus.Pending.ToString());
+        SeatAtAnyNight(userId);
 
         var command = new CreateSessionCommand(
             userId, gameId, "Generic", null, null,
@@ -495,6 +541,7 @@ public sealed class CreateSessionCommandHandlerTests : IDisposable
         var nightId = await SeedPublishedNightWithLinksAsync(
             userId, gameId, count: 5,
             linkStatus: Api.BoundedContexts.GameManagement.Domain.Enums.GameNightSessionStatus.Completed.ToString());
+        SeatAtAnyNight(userId);
 
         var command = new CreateSessionCommand(
             userId, gameId, "Generic", null, null,
@@ -515,6 +562,60 @@ public sealed class CreateSessionCommandHandlerTests : IDisposable
             Api.BoundedContexts.GameManagement.Domain.Enums.GameNightSessionStatus.Pending.ToString(),
             newLink.Status);
     }
+
+    // #5315: a caller the night does not seat is refused before anything is checked or staged: no quota
+    // read, no session, no link, no diary row, and the night's game list as it was. The rule is asked to
+    // GameManagement about THIS caller and THIS night (the real rule runs in the integration tests).
+    [Fact]
+    public async Task Handle_CallerTheNightDoesNotSeat_ThrowsForbidden_BeforeAnythingIsStaged()
+    {
+        var userId = Guid.NewGuid();
+        var gameOfTheNight = Guid.NewGuid();
+        var nightId = await SeedPublishedNightWithLinksAsync(
+            Guid.NewGuid(), gameOfTheNight, count: 0,
+            linkStatus: Api.BoundedContexts.GameManagement.Domain.Enums.GameNightSessionStatus.Pending.ToString());
+        _mediatorMock
+            .Setup(m => m.Send(
+                It.IsAny<Api.BoundedContexts.GameManagement.Application.Queries.GameNights.IsGameNightParticipantQuery>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        var command = new CreateSessionCommand(
+            userId, Guid.NewGuid(), "Generic", null, null,
+            [new ParticipantDto { DisplayName = "Owner", IsOwner = true, UserId = userId }],
+            GameNightEventId: nightId);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => _handler.Handle(command, CancellationToken.None));
+
+        _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<Api.BoundedContexts.GameManagement.Application.Queries.GameNights.IsGameNightParticipantQuery>(q =>
+                    q.GameNightId == nightId && q.UserId == userId),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _quotaServiceMock.VerifyNoOtherCalls();
+        _sessionRepoMock.Verify(
+            r => r.AddAsync(It.IsAny<Api.BoundedContexts.SessionTracking.Domain.Entities.Session>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        Assert.Empty(_db.ChangeTracker.Entries<Api.Infrastructure.Entities.GameManagement.GameNightSessionEntity>());
+        Assert.Empty(_db.ChangeTracker.Entries<Api.Infrastructure.Entities.SessionTracking.SessionEventEntity>());
+        var night = await _db.GameNightEvents.AsNoTracking().SingleAsync(e => e.Id == nightId);
+        Assert.Equal(
+            System.Text.Json.JsonSerializer.Serialize(new List<Guid> { gameOfTheNight }),
+            night.GameIdsJson);
+    }
+
+    /// <summary>
+    /// #5315: the participation rule (GameManagement, through MediatR) seats <paramref name="userId"/> at
+    /// whatever night it is asked about. A Moq mediator answers <c>false</c> by default, which is a 403.
+    /// </summary>
+    private void SeatAtAnyNight(Guid userId) =>
+        _mediatorMock
+            .Setup(m => m.Send(
+                It.Is<Api.BoundedContexts.GameManagement.Application.Queries.GameNights.IsGameNightParticipantQuery>(q =>
+                    q.UserId == userId),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
     /// <summary>
     /// Builds a handler whose UnitOfWork actually flushes to the shared in-memory <see cref="_db"/>,

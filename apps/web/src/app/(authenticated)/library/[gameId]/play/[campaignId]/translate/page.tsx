@@ -1,9 +1,10 @@
 import { Content } from './_content';
+import { TRANSLATE_TITLE } from '../../../_lib/page-titles';
 
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Traduci pagina libro game',
+  title: TRANSLATE_TITLE,
 };
 
 export default async function TranslatePage({

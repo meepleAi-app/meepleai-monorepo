@@ -66,7 +66,7 @@ function KpiTile({ icon, value, label, accentClass, iconBgClass }: KpiTileProps)
       {/* Value */}
       <div
         className={clsx(
-          'font-display text-3xl font-extrabold leading-none tabular-nums tracking-tight',
+          'text-3xl font-extrabold leading-none tabular-nums tracking-tight',
           accentClass
         )}
       >

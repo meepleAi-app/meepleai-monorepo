@@ -39,6 +39,7 @@ import { buildSubmitPayload } from '@/lib/game-nights/wizard-validators';
 import { getBrowserTimeZone } from '@/lib/utils/browserTimeZone';
 
 import { useGameNightCandidates } from './_lib/useGameNightCandidates';
+import { usePreselectedGame } from './_lib/usePreselectedGame';
 
 const _TOTAL_STEPS = 4 as const;
 const SUBMIT_RETRY_DELAYS_MS: readonly number[] = [1000, 2000, 4000];
@@ -51,8 +52,10 @@ function parseStep(value: string | null): WizardStep {
 /**
  * Build the deeply-nested labels object the wizard expects from the flat
  * i18n catalog. Pure derivation; useMemo'd to avoid re-render churn.
+ * Exported for __tests__/story-labels.test.ts (#5413), which holds the
+ * Storybook fixture to the same keys.
  */
-function buildWizardLabels(
+export function buildWizardLabels(
   t: (key: string, values?: Record<string, unknown>) => string
 ): GameNightCreateWizardLabels {
   return {
@@ -192,15 +195,28 @@ export function NewGameNightContent(): ReactElement {
     draftRestoredRef.current = true;
   }, [draftPersist.initialDraft]);
 
-  // ─── URL `?step=` sync (reducer → URL)
+  // ─── `?gameId`: «Programma per un altro giorno» of the «Chi gioca?» sheet (#5315)
+  // The game is chosen once the library says the wizard offers it, after the draft above: on top of a restored draft,
+  // never instead of it. Once: a game the user then takes away stays away.
+  const preselectedGameId = usePreselectedGame(searchParams.get('gameId'));
+  const preselectionDoneRef = useRef(false);
   useEffect(() => {
-    const current = searchParams.get('step');
-    const next = String(state.step);
-    if (current === next) return;
+    if (preselectionDoneRef.current || preselectedGameId == null) return;
+    preselectionDoneRef.current = true;
+    dispatch({ type: 'selectGame', gameId: preselectedGameId });
+  }, [preselectedGameId]);
+
+  // ─── URL `?step=` sync (reducer → URL)
+  // Once chosen, the game of `?gameId` leaves the address too: a reload would choose it again on top of the restored
+  // draft, where the user may have taken it away. It runs again when the game is chosen (`preselectedGameId`).
+  useEffect(() => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set('step', next);
-    router.replace(`?${params.toString()}`, { scroll: false });
-  }, [state.step, router, searchParams]);
+    params.set('step', String(state.step));
+    if (preselectionDoneRef.current) params.delete('gameId');
+    const next = params.toString();
+    if (next === searchParams.toString()) return;
+    router.replace(`?${next}`, { scroll: false });
+  }, [state.step, router, searchParams, preselectedGameId]);
 
   // ─── Step 3 hooks
   const playerSearch = usePlayerSearch({ query: playerSearchQuery });

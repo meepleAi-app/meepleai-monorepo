@@ -70,12 +70,12 @@
 
 | File | Type | Mapped routes |
 |------|------|---------------|
-| `sp4-citation-pdf-viewer.html` | component-mock | Citation overlay used by game-chat tabs (`GameChatTab.tsx` → `CitationModal.tsx`), mounted in `/games/[id]` and `/library/[gameId]` (`?tab=aiChat`). NOT `/chat/[threadId]` — that route renders `PageViewerPanel.tsx`, a plain extracted-text side panel with no Snippet/PDF tabs or ownership gating. `/chat/[threadId]` full-screen has no page-mock (known gap, issue #491, see `docs/for-developers/audits/2026-05-22-mockup-gaps.md`). |
-| `sp4-game-chat-tab.html` | component-mock | Chat tab embedded in `/library/[gameId]/agent`, `/games/[id]` |
+| `sp4-citation-pdf-viewer.html` | component-mock | Citation overlay of the game-chat tabs (`GameChatTab.tsx` → `CitationModal.tsx`), **`forward-refactor-obsolete` since #5367**: both components and the placeholder route `knowledge-base/[id]/pdf` are gone. A reference under an answer, «nome del PDF · p. N», opens the page of the manual rendered from the PDF the reader may download — full screen on phone, beside the answer on desktop (`page-game-chat.html`, state-05-manual-page). Not to be built. |
+| `sp4-game-chat-tab.html` | component-mock | Chat tab embedded in `/library/[gameId]/agent` and `/games/[id]`, **`forward-refactor-obsolete` since #5367**: `GameChatTab` is gone, and the chat of the game is one page per game, the same on phone and desktop (`page-game-chat.html`). Not to be built. |
 | `sp4-game-detail-tab-rules.html` | sub-tab placeholder (#2148) | `/games/[id]/rules` — AI placeholder, designer review required |
 | `sp4-game-detail-tab-reviews.html` | sub-tab placeholder (#2148) | `/games/[id]/reviews` — friend-first M1 variant, designer review required |
 | `sp4-game-detail-tab-strategies.html` | sub-tab placeholder (#2148) | `/games/[id]/strategies` — AI placeholder, designer review required |
-| `sp4-game-detail-tab-chat.html` | sub-tab placeholder (#2148) | `/games/[id]/chat` — standalone (was partial via composite), designer review required |
+| `sp4-game-detail-tab-chat.html` | sub-tab placeholder (#2148) | `/games/[id]/chat` — standalone placeholder, **`forward-refactor-obsolete` since #5315**: `/games/[id]` sends a game in the library to its game page, `/library/[gameId]`, whose chat is `/library/[gameId]/agent`. Its chat tab offers «Aggiungi alla libreria» to whoever does not have the game, and links the chat of the game page with `?vista=catalogo`. Not to be built. |
 | `sp4-game-detail-tab-faqs.html` | sub-tab placeholder (#2148) | `/games/[id]/faqs` — game-scoped variant of public FAQ, designer review required |
 | `sp4-library-wishlist.html` | page-mock | `/library/wishlist` — personal wishlist (priority Alta/Media/Bassa, target price, notes); filters + sort + add/edit dialog. Issue #1491 |
 | `sp4-parts-common.jsx` | component-mock | Shared mockup runtime — `window.MAI` (entity helpers, StateBlock/Shimmer/SseBanner, fake dataset). Re-derived for sessions consolidation (2026-05-31). Replace with codebase modules at integration time. |
@@ -148,9 +148,10 @@
 
 _The `sp6-libro-game-*` family was retired by #2152 (#2025 cleanup completion).
 Canonical equivalents live under `librogame-runthrough-*` (Aaron Iter 1 cluster
-below). Only `librogame-runthrough-quota-credits.html` (checkout/quota overlay,
-`CheckoutModal.tsx` + `QuotaWidget`/`SoftWarningCredits`, issue #953) actually
-renders inside `/gamebook`. `librogame-runthrough-library-search.html` maps to
+below). `librogame-runthrough-quota-credits.html` (checkout/quota overlay, issue
+#953) used to render inside `/gamebook` through `CheckoutModal`/`SoftWarningCredits`:
+#5278 removed both, because the checkout simulated a purchase that does not exist.
+Only `QuotaWidget` remains, without an upgrade action. `librogame-runthrough-library-search.html` maps to
 `/library` instead — do NOT use it for `/gamebook`. The historic `/gamebook`
 index page-mock (`sp6-libro-game-index.jsx`) was deleted and never replaced:
 the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
@@ -165,19 +166,23 @@ the `GamebookHero` + `GamebookCard` grid has no page-mock coverage (gap)._
 
 | File | Type | Mapped routes |
 |------|------|---------------|
+| `page-game-chat.html` | page-mock | `/library/[gameId]/agent`, `/library/private/[id]/agent` e `/chat` — La chat del gioco, una per gioco e uguale su telefono e desktop: domande suggerite, riferimenti «nome del PDF · p. N» che aprono la pagina del manuale (a tutto schermo su telefono, accanto alla risposta su desktop), stile di risposta per conversazione, regole non pronte, quota e rifiuti, gioco privato. Più l'elenco «Le tue conversazioni» (`/chat`) e l'etichetta del PDF con l'indice vuoto (#5363). Tappa 3 di #5297 (#5367). Sostituisce la chat a pagina intera, la scheda «Agente», il pannello laterale e la lista delle chat di oggi. |
 
 ## Nanolith — Runthrough storyboard (Aaron Iter 1)
 
 | File | Type | Mapped routes |
 |------|------|---------------|
 | `librogame-game-night-storyboard.html` | dev-fixture | Meta-storyboard: embeds the `librogame-runthrough-*` mockups via `<iframe>` as a pre-implementation validation timeline (was `nanolith-game-night-storyboard.html` pre-rename #871, sync inline 2026-06-08 #2025). Not a page render-surface — route `/game-nights/[id]` is covered by `game-night-detail-rsvp.stories.tsx`. Scoped out of `lint:storybook-states` per #2970 (Option B). |
-| `primitive-nav-bottom-mobile.html` | component-mock | Mobile bottom-nav primitive (global, was `nanolith-nav-bottom-mobile.html` pre-#2152) |
-| `primitive-nav-chat-panel.html` | component-mock | Chat slide-over panel (used globally via `useChatPanel`, was `nanolith-nav-chat-panel.html` pre-#2152) |
-| `primitive-nav-topbar.html` | component-mock | Top-bar primitive (global, was `nanolith-nav-topbar.html` pre-#2152) |
+| `primitive-game-band.html` | component-mock | Fascia del gioco nelle otto tinte, pulsanti grandi «Gioca adesso» / «Chiedi alle regole» e card admin «Tinta» (tappa 1 di #5297, #5305). La fascia si monta sulla pagina del gioco nella tappa 2. |
+| `page-game-and-who-plays.html` | page-mock | Pagina del gioco (catalogo e privato) con la fascia nella tinta del gioco e le sezioni sotto, e il foglio unico «Chi gioca?» per avviare una partita (tappa 2 di #5297, #5315). Sostituisce la pagina a schede e i percorsi di avvio di oggi. |
+| `page-library-home-and-nav.html` | page-mock | La libreria come home (`/library`: griglia delle copertine con i giochi privati, ricerca, filtri rapidi, pallino «regole pronte»), la navigazione a tre sezioni Giochi · Serate · Tu, la pagina «Tu» e la barra della partita in corso (tappa 4 di #5297, #5464). Sostituisce la dashboard, l'hub misto della libreria, il menu ☰ del telefono e la mano della partita. |
+| `primitive-nav-bottom-mobile.html` | component-mock | Mobile bottom-nav primitive (global, was `nanolith-nav-bottom-mobile.html` pre-#2152). **`forward-refactor-obsolete` since #5464**: the phone bar is three tabs, Giochi · Serate · Tu, with no ☰ menu; the reference is `page-library-home-and-nav.html`. Not to be built. |
+| `primitive-nav-chat-panel.html` | component-mock | Chat slide-over panel (was `nanolith-nav-chat-panel.html` pre-#2152). **`forward-refactor-obsolete`** (#2321); the panel it describes was removed in #5367, and its chat is the page `page-game-chat.html` |
+| `primitive-nav-topbar.html` | component-mock | Top-bar primitive (global, was `nanolith-nav-topbar.html` pre-#2152). **`forward-refactor-obsolete` since #5464**: the desktop bar shows the three sections, Giochi · Serate · Tu, plus «Altro» and the avatar menu; the reference is `page-library-home-and-nav.html`. Not to be built. |
 | `librogame-runthrough-error-states.html` | component-mock | Trasversale: chat (N1/N2) · translate (N3) · encounter — stream-timeout / OCR-fail / LLM-503 / segmentation-fail (PR #1056) |
 | `librogame-runthrough-glossary-editor.html` | component-mock | `GlossaryEditorModal.tsx` (issue #952) — designed to float over `TranslateViewer` on `/library/[gameId]/play/[campaignId]/translate`; component built but NOT mounted in any live route (only imported by its own story/tests). NOT the mockup for `.../encounter` — that route renders `EncounterCheatsheetView` + the read-only `GlossaryLookupModal`, which has no mockup coverage (gap). |
 | `librogame-runthrough-library-search.html` | component-mock | In-library game search overlay for `/library` (own header states "Route: /library"). NOT `/gamebook` — `GamebookIndexView.tsx` uses no such search / `MeepleCard`-grid pattern. |
-| `librogame-runthrough-quota-credits.html` | component-mock | Quota/credits + checkout overlay, shipped inside `/gamebook` (`GamebookIndexView.tsx` → `QuotaWidget`/`SoftWarningCredits`/`CheckoutModal.tsx`, SP6 Iter 1.B #953). File header's claimed migration to `/library/.../play` + `/account/checkout/success` (#871) was never built — no `/account` or `/checkout` route exists; treat that comment as stale. |
+| `librogame-runthrough-quota-credits.html` | component-mock | Quota/credits + checkout overlay. Shipped inside `/gamebook` by SP6 Iter 1.B (#953) and **removed by #5278**: the checkout simulated a purchase (no payments, no credits in the API) and the quota blocks nothing. `forward-refactor-obsolete`; kept as a reference for a real payment flow. Only `QuotaWidget` remains, without an upgrade action. |
 
 ## Summary
 

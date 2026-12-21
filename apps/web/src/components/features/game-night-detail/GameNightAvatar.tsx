@@ -68,7 +68,7 @@ export function GameNightAvatar({
       role="img"
       aria-label={label}
       className={clsx(
-        'inline-flex shrink-0 items-center justify-center rounded-full font-display font-extrabold',
+        'inline-flex shrink-0 items-center justify-center rounded-full font-extrabold',
         'bg-[var(--avatar-bg)]',
         // White or black, whichever reaches 4.5:1 on this hue (#4910); a fixed white measured 2.52 on one real host.
         'text-[var(--avatar-fg)]',

@@ -35,12 +35,12 @@ function RuleVersionCard({ spec }: { spec: RuleSpec }) {
         >
           <div className="flex items-center gap-3">
             <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-            <CardTitle className="font-quicksand text-base">Version {spec.version}</CardTitle>
-            <Badge variant="secondary" className="font-nunito text-xs">
+            <CardTitle className="text-base">Version {spec.version}</CardTitle>
+            <Badge variant="secondary" className="text-xs">
               {spec.atoms.length} rule{spec.atoms.length !== 1 ? 's' : ''}
             </Badge>
           </div>
-          <div className="flex items-center gap-2 text-muted-foreground text-xs font-nunito">
+          <div className="flex items-center gap-2 text-muted-foreground text-xs">
             <span>{new Date(spec.createdAt).toLocaleDateString()}</span>
             {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
           </div>
@@ -49,18 +49,18 @@ function RuleVersionCard({ spec }: { spec: RuleSpec }) {
       {expanded && (
         <CardContent>
           {spec.atoms.length === 0 ? (
-            <p className="text-sm text-muted-foreground font-nunito">No rules in this version.</p>
+            <p className="text-sm text-muted-foreground">No rules in this version.</p>
           ) : (
             <ul className="space-y-3">
               {spec.atoms.map(atom => (
                 <li key={atom.id} className="border-l-2 border-muted pl-3">
                   {atom.section && (
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide font-nunito mb-1">
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1">
                       {atom.section}
                       {atom.page !== null && ` · p.${atom.page}`}
                     </p>
                   )}
-                  <p className="text-sm font-nunito">{atom.text}</p>
+                  <p className="text-sm">{atom.text}</p>
                 </li>
               ))}
             </ul>
@@ -105,9 +105,7 @@ export default function GameRulesPage() {
             <span aria-hidden="true" className="text-2xl">
               🎲
             </span>
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-              Regolamento
-            </h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Regolamento</h1>
           </div>
         </header>
 
@@ -123,9 +121,7 @@ export default function GameRulesPage() {
         {/* Error */}
         {error && (
           <Alert variant="destructive">
-            <AlertDescription className="font-nunito">
-              Failed to load rules: {error.message}
-            </AlertDescription>
+            <AlertDescription>Failed to load rules: {error.message}</AlertDescription>
           </Alert>
         )}
 
@@ -134,7 +130,7 @@ export default function GameRulesPage() {
           <>
             {rules.length === 0 ? (
               <Card>
-                <CardContent className="py-12 text-center text-muted-foreground font-nunito">
+                <CardContent className="py-12 text-center text-muted-foreground">
                   No rules have been published for this game yet.
                 </CardContent>
               </Card>

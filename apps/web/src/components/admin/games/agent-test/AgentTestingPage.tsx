@@ -40,7 +40,7 @@ export function AgentTestingPage({ gameId, gameTitle }: AgentTestingPageProps) {
           </Button>
         </Link>
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Test Agent: {gameTitle ?? 'Game'}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">

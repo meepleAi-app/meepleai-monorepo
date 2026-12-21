@@ -5,8 +5,8 @@
  * **Il difetto.** Le pagine di `/sessions/[id]` leggono una `LiveGameSession`, ma i link verso di
  * esse venivano costruiti con id di tre aggregati diversi: `LiveGameSession`, `GameSession` e la
  * `Session` di `SessionTracking`. Con l'id sbagliato la pagina risponde 404. Il nome della variabile
- * non aiuta: `HomeFeed` e `PlayPanel` scrivevano `session.id` di una `GameSession` e l'inventario
- * fatto a mano li aveva dati per giusti.
+ * non aiuta: `PlayPanel` e il feed della home scrivevano `session.id` di una `GameSession` e
+ * l'inventario fatto a mano li aveva dati per giusti.
  *
  * **Cosa controlla.** Ogni template `/sessions/${…}` scritto nel sorgente, fuori dalle pagine di
  * `sessions/[id]` (che linkano la stessa sessione della rotta) e da `lib/api` (rotte API, non
@@ -37,7 +37,6 @@ type Site =
   | { readonly dead: string; readonly unusedWhen: RegExp };
 
 const D4 = 'GameSessionDto.liveSessionId — la live correlata (D4)';
-const LIVE_STORE = 'useLiveSessionStore, valorizzato dalla pagina live';
 const DRAWER =
   'liveSessionId della GameSession che il cassetto carica da GET /api/v1/sessions/{id} (D4)';
 
@@ -49,11 +48,8 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
     { live: `SessionListItem.liveSessionId, da ${D4}` },
   ],
   'components/dashboard/session-hero.tsx': [{ live: D4 }],
-  'components/features/home/HomeFeed.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
-  'components/session/BackToSessionFAB.tsx': [{ live: D4 }],
-  'lib/library/hybrid-hub.mappers.ts': [{ live: D4 }],
   'lib/game-nights/liveGameHref.ts': [
     {
       live: 'GameNightSessionDto.liveSessionId e StartGameNightSessionResult.liveSessionId, la live creata con la partita della serata (#4752)',
@@ -62,33 +58,30 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'app/(authenticated)/play-records/[id]/edit/page.tsx': [
     { live: 'liveSessionId della partita registrata' },
   ],
-  'app/(authenticated)/sessions/new/page.tsx': [
-    { live: 'id restituito dal wizard desktop, che crea la live' },
-  ],
-  // One site since #4787: a player that cannot get in no longer sends the user to the live page on its own.
-  'app/(authenticated)/sessions/new/session-wizard-mobile.tsx': [
-    { live: 'api.liveSessions.createSession' },
-  ],
   'app/(authenticated)/sessions/join/page.tsx': [
     { live: 'api.liveSessions.getPublicByCode, la lobby pubblica della live (#2590, #4939)' },
   ],
   'components/dashboard/SessionPanel.tsx': [
     { live: 'store di sessione, che legge api.liveSessions' },
   ],
-  'components/layout/AppNav/LiveSessionPill.tsx': [{ live: LIVE_STORE }],
-  'components/layout/AppNav/MobileBottomBar.tsx': [{ live: LIVE_STORE }, { live: LIVE_STORE }],
-  'components/library/private-game-detail/PrivateGameHub.tsx': [
-    { live: 'api.liveSessions.createSession' },
-    { live: 'api.liveSessions.getActive' },
+  // #5315: il foglio «Chi gioca?», che crea e avvia la live in una richiesta sola.
+  'components/features/play/WhoPlaysSheet.tsx': [{ live: 'api.liveSessions.createSession' }],
+  // #5315: «Riprendi» della pagina del gioco.
+  'components/features/game-page/GamePageSections/ActiveGameSection.tsx': [
+    {
+      live: 'GamePlaySummaryDto.active.id, letto da live_game_sessions (GET /api/v1/live-sessions/game-summary)',
+    },
+  ],
+  // #5464: la barra della partita in corso, in cima a ogni pagina della shell.
+  'components/layout/LiveSessionBar/LiveSessionBar.tsx': [
+    {
+      live: 'InProgressLiveSessionDto.id, la partita in corso creata dal chiamante (GET /api/v1/live-sessions/in-progress, #5464)',
+    },
   ],
   'components/session/ScoreboardPage.tsx': [
     { live: 'id della rotta /sessions/[id]/scoreboard' },
     { live: 'id della rotta /sessions/[id]/scoreboard' },
   ],
-  'components/session/SessionCreationWizard.tsx': [
-    { live: 'store di sessione, che crea con api.liveSessions.createSession' },
-  ],
-  'components/session/StartSessionSheet.tsx': [{ live: 'api.liveSessions.createSession' }],
   'components/ui/data-display/extra-meeple-card/entities/SessionDrawerContent.tsx': [
     { live: DRAWER },
     { live: DRAWER },
@@ -96,15 +89,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   ],
 
   // ── codice che nessuno monta ──
-  // Il modulo mobile/drawer lo importa solo un test. Il nome SessionDrawerContent coincide con
-  // quello vivo della card estesa, quindi si cerca il percorso del modulo, non il componente.
-  'components/layout/mobile/drawer/SessionDrawerContent.tsx': [
-    { dead: 'nessuno importa mobile/drawer', unusedWhen: /layout\/mobile\/drawer/ },
-    { dead: 'nessuno importa mobile/drawer', unusedWhen: /layout\/mobile\/drawer/ },
-  ],
-  'app/(authenticated)/dashboard/_components/sections/SessionsTimeline.tsx': [
-    { dead: 'nessuno lo monta', unusedWhen: mountOf('SessionsTimeline') },
-  ],
   'components/dashboard/incomplete-session-hero.tsx': [
     { dead: 'nessuno lo monta', unusedWhen: mountOf('IncompleteSessionHero') },
   ],
@@ -162,7 +146,7 @@ describe('gate: chi costruisce un link a /sessions/{id} dichiara da dove viene l
 
   it('trova i produttori che conosce', () => {
     // Guardia di non vacuità: se la scansione si rompe, i controlli sotto passerebbero a vuoto.
-    expect(sites.get('components/session/StartSessionSheet.tsx')).toBe(1);
+    expect(sites.get('components/features/play/WhoPlaysSheet.tsx')).toBe(1);
     expect(sites.size).toBeGreaterThan(10);
   });
 

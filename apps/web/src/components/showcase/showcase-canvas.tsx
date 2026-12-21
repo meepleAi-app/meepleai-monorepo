@@ -69,9 +69,7 @@ export function ShowcaseCanvas({
       {/* Toolbar */}
       <div className="flex items-center justify-between border-b border-border/60 bg-card/80 px-4 py-2 backdrop-blur-sm">
         <div className="flex flex-col">
-          {title && (
-            <span className="text-sm font-semibold font-quicksand text-foreground">{title}</span>
-          )}
+          {title && <span className="text-sm font-semibold text-foreground">{title}</span>}
           {description && <span className="text-xs text-muted-foreground">{description}</span>}
         </div>
 

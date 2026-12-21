@@ -275,12 +275,7 @@ export function Hero({
         </div>
 
         {/* Title */}
-        <h1
-          className={clsx(
-            'm-0 font-display font-extrabold leading-tight text-foreground',
-            titleSize
-          )}
-        >
+        <h1 className={clsx('m-0 font-extrabold leading-tight text-foreground', titleSize)}>
           {title}
         </h1>
 

@@ -101,7 +101,7 @@ export default function JoinSessionPage() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-100 dark:bg-indigo-900/40">
             <Users className="h-7 w-7 text-indigo-600" />
           </div>
-          <h1 className="text-xl font-bold font-quicksand">Unisciti a una Sessione</h1>
+          <h1 className="text-xl font-bold">Unisciti a una Sessione</h1>
           <p className="text-sm text-muted-foreground">
             Inserisci il codice sessione condiviso dall&apos;organizzatore
           </p>

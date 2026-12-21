@@ -48,11 +48,11 @@ Logica di business pura e modelli di dominio:
   - `EntityType`: Tipi di entita collezionabili (Player, Event, Session, Agent, Document, ChatSession)
   - `PrivateGameSource`: Sorgente del gioco privato (Manual, BoardGameGeek)
   - `PostApprovalMigrationChoice`: Scelta migrazione (Pending, LinkToCatalog, KeepPrivate)
-- **Events/**: Domain events (15 eventi)
+- **Events/**: Domain events
   - `GameAddedToLibraryEvent`, `GameRemovedFromLibraryEvent`
   - `GameSessionRecordedEvent`, `GameStateChangedEvent`
   - `OwnershipDeclaredEvent`
-  - `PrivatePdfAssociatedEvent`, `PrivatePdfRemovedEvent`
+  - `PrivatePdfRemovedEvent`
   - `ItemAddedToCollectionEvent`, `ItemRemovedFromCollectionEvent`
   - `WishlistItemAddedEvent`, `WishlistItemUpdatedEvent`, `WishlistItemRemovedEvent`
 - **Repositories/**: Interfacce repository
@@ -162,7 +162,6 @@ DELETE /library/games/{gameId}/pdf                   -> ResetGamePdfCommand
 GET    /library/games/{gameId}/pdfs                  -> GetGamePdfsQuery
 GET    /library/games/{gameId}/pdf-status            -> GetGamePdfIndexingStatusQuery
 GET    /library/private-games/{gameId}/pdf-status    -> GetPrivateGamePdfIndexingStatusQuery
-GET    /library/{entryId}/pdf/progress               -> GetPdfProgressQuery
 DELETE /library/entries/{entryId}/private-pdf         -> RemovePrivatePdfCommand
 ```
 

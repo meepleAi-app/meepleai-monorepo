@@ -8,8 +8,9 @@ using System.Diagnostics.CodeAnalysis;
 /// Maps to HTTP 402 Payment Required with error code "PRIVATE_GAME_QUOTA_EXCEEDED".
 ///
 /// Issue #4978: the Bruno API smoke found that POST /private-games never checked the limit, so a free
-/// user created private games without end. The limit counts the private games the user has (not deleted);
-/// <see cref="TierQuotaExceededException"/> is the agents' variant and carries their error code.
+/// user created private games without end. The limit counts the private games the user has (not deleted).
+/// #5397 (#5286): the message says what to do and offers no plan; the web shows its own sentence, recognized by
+/// the code.
 /// </summary>
 public class PrivateGameQuotaExceededException : HttpException
 {
@@ -21,7 +22,7 @@ public class PrivateGameQuotaExceededException : HttpException
     [SetsRequiredMembers]
     public PrivateGameQuotaExceededException(int maxAllowed)
         : base(StatusCodes.Status402PaymentRequired, "PRIVATE_GAME_QUOTA_EXCEEDED",
-            $"You already have {maxAllowed} private games, the maximum on your current plan. Delete one or upgrade your plan to add more.")
+            $"You already have {maxAllowed} private games, the maximum on your current plan. Delete one to add another.")
     {
         MaxAllowed = maxAllowed;
     }

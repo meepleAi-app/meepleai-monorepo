@@ -5,7 +5,7 @@
  *   - useUserKbStatus    → documentCount, coverageLevel, coverageScore
  *   - useGamePdfs        → PDF list
  *   - useReindexKb       → full re-index mutation
- *   - useRebuildRaptor   → RAPTOR rebuild mutation (Pro tier — backend enforces)
+ *   - useRebuildRaptor   → RAPTOR rebuild mutation (premium plan — backend enforces; not wired in the UI, #5268)
  *   - useDeletePdf       → delete a PDF (Owner endpoint)
  *
  * Deferred props (P83) — chunks, embeddings, lastReindex, raptorLastRebuild,
@@ -245,10 +245,8 @@ export function KbHubContent({ gameId }: KbHubContentProps): ReactElement {
     title: t('pages.library.gameDetail.kb.raptor.title'),
     description: t('pages.library.gameDetail.kb.raptor.description'),
     lockedBadge: t('pages.library.gameDetail.kb.raptor.lockedBadge'),
-    activeBadge: t('pages.library.gameDetail.kb.raptor.activeBadge'),
     lockedNote: t('pages.library.gameDetail.kb.raptor.lockedNote'),
-    upgradeCta: t('pages.library.gameDetail.kb.raptor.upgradeCta'),
-    upgradeLink: t('pages.library.gameDetail.kb.raptor.upgradeLink'),
+    lockedCta: t('pages.library.gameDetail.kb.raptor.lockedCta'),
     rebuildCta: t('pages.library.gameDetail.kb.raptor.rebuildCta'),
     metrics: {
       lastRebuild: t('pages.library.gameDetail.kb.raptor.metrics.lastRebuild'),
@@ -391,10 +389,16 @@ export function KbHubContent({ gameId }: KbHubContentProps): ReactElement {
             pdfs={mapPdfs(pdfs)}
             labels={hubLabels}
             onUpload={handleUpload}
-            onReindexAll={() => {
-              setReindexPhase('confirm');
-              setReindexOpen(true);
-            }}
+            // #5332: only who may rebuild the KB sees the CTA (the owner of a private game, the staff on a
+            // catalog game). The server decides, the same rule as the route; anyone else got a 403 toast.
+            onReindexAll={
+              status?.canReindex
+                ? () => {
+                    setReindexPhase('confirm');
+                    setReindexOpen(true);
+                  }
+                : undefined
+            }
             onPdfAction={handlePdfActionTrigger}
             indexingPending={indexingPending}
           />

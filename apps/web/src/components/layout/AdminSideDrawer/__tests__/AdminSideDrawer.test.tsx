@@ -45,6 +45,15 @@ describe('AdminSideDrawer', () => {
     expect(screen.getByRole('link', { name: /Staging Access/i })).toBeInTheDocument();
   });
 
+  it("sends «Torna all'app» to the library, the home since /dashboard was retired (#5464)", () => {
+    mockUseCurrentUser.mockReturnValue({ data: { id: 'u', email: 'a@b.c', role: 'admin' } });
+    render(<AdminSideDrawer open onClose={() => {}} />);
+    expect(screen.getByRole('link', { name: /Torna all'app/i })).toHaveAttribute(
+      'href',
+      '/library'
+    );
+  });
+
   it('marks the active route with aria-current', () => {
     mockUseCurrentUser.mockReturnValue({ data: { id: 'u', email: 'a@b.c', role: 'admin' } });
     render(<AdminSideDrawer open onClose={() => {}} />);

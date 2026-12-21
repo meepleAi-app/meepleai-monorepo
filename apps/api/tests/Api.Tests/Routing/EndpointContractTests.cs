@@ -76,6 +76,7 @@ public sealed class EndpointContractTests : IClassFixture<RouteContractTestFacto
 
         // Chat
         yield return ["GET", "/api/v1/chat-threads"];
+        yield return ["GET", "/api/v1/chat-threads/conversations"];             // #5367 «Le tue conversazioni»
 
         // Models
         yield return ["GET", "/api/v1/models"];
@@ -110,6 +111,9 @@ public sealed class EndpointContractTests : IClassFixture<RouteContractTestFacto
 
         // Contact (public, no auth)
         yield return ["POST", "/api/v1/contact"];
+
+        // Plan limits for /pricing (public, no auth — #4387)
+        yield return ["GET", "/api/v1/tiers"];
     }
 
     // -----------------------------------------------------------------------

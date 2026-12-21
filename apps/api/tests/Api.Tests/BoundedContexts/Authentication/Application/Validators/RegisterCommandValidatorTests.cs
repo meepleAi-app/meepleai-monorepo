@@ -193,24 +193,6 @@ public sealed class RegisterCommandValidatorTests
     }
 
     [Fact]
-    public void Should_Fail_When_DisplayName_Is_Too_Short()
-    {
-        // Arrange
-        var command = new RegisterCommand(
-            Email: "test@example.com",
-            Password: "ValidUnusualPwd123!",
-            DisplayName: "A"
-        );
-
-        // Act
-        var result = _validator.TestValidate(command);
-
-        // Assert
-        result.ShouldHaveValidationErrorFor(x => x.DisplayName)
-            .WithErrorMessage("Display name must be at least 2 characters");
-    }
-
-    [Fact]
     public void Should_Fail_When_DisplayName_Exceeds_Maximum_Length()
     {
         // Arrange
@@ -251,27 +233,39 @@ public sealed class RegisterCommandValidatorTests
         result.ShouldNotHaveValidationErrorFor(x => x.DisplayName);
     }
 
+    // #5310: the rule of the profile, DisplayNameRule. The ASCII pattern it replaced refused all of these.
     [Theory]
-    [InlineData("Invalid@Name")]
-    [InlineData("Invalid#Name")]
-    [InlineData("Invalid$Name")]
-    [InlineData("Invalid%Name")]
-    public void Should_Fail_When_DisplayName_Has_Invalid_Characters(string displayName)
+    [MemberData(nameof(DisplayNameCases.Taken), MemberType = typeof(DisplayNameCases))]
+    public void Should_Pass_When_DisplayName_Holds_Nothing_That_Does_Harm(string what, string displayName)
     {
-        // Arrange
         var command = new RegisterCommand(
             Email: "test@example.com",
             Password: "ValidUnusualPwd123!",
             DisplayName: displayName
         );
 
-        // Act
         var result = _validator.TestValidate(command);
 
-        // Assert
-        result.ShouldHaveValidationErrorFor(x => x.DisplayName)
-            .WithErrorMessage("Display name can only contain letters, numbers, spaces, hyphens, underscores, and periods");
+        result.ShouldNotHaveValidationErrorFor(x => x.DisplayName);
+        _ = what; // names the case in the test's display name
     }
+
+    [Theory]
+    [MemberData(nameof(DisplayNameCases.Refused), MemberType = typeof(DisplayNameCases))]
+    public void Should_Fail_When_DisplayName_Holds_Something_That_Does_Harm(string what, string displayName, string refusal)
+    {
+        var command = new RegisterCommand(
+            Email: "test@example.com",
+            Password: "ValidUnusualPwd123!",
+            DisplayName: displayName
+        );
+
+        var result = _validator.TestValidate(command);
+
+        result.ShouldHaveValidationErrorFor(x => x.DisplayName).WithErrorMessage(refusal);
+        _ = what; // names the case in the test's display name
+    }
+
     [Theory]
     [InlineData("user")]
     [InlineData("editor")]
@@ -341,7 +335,7 @@ public sealed class RegisterCommandValidatorTests
         var command = new RegisterCommand(
             Email: "invalidemail",
             Password: "weak",
-            DisplayName: "A"
+            DisplayName: "A@B" // #5310: one character is a name; an «@» is not
         );
 
         // Act

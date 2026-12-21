@@ -54,8 +54,12 @@ const defaultOptions: DefaultOptions = {
 
 /**
  * Factory function to create a new QueryClient
+ *
+ * Exported so that a test can render under the production defaults (#4387): with a bare
+ * `new QueryClient()` a query refetches on mount, while here `refetchOnMount` is false, and a
+ * test written on the bare client proves a behaviour the app does not have.
  */
-function makeQueryClient(): QueryClient {
+export function makeQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions,
   });

@@ -1,13 +1,19 @@
 /**
- * Playwright config for Storybook visual snapshot tests (DS-17-8-v2).
+ * Playwright config for the Storybook specs under `e2e/storybook/`.
  *
- * ⚠️ LOCAL DEVELOPER TOOL — DESCOPED FROM CI on 2026-07-15 (#2063).
- * This suite is NOT a CI gate. Committed baselines are `*-win32.png` (Windows),
- * but CI runs on ubuntu-latest, so it never produced a real signal. Run it
- * locally on Windows to catch visual regressions during development:
- *   pnpm test:storybook:snapshots
- * Promoting it back to a CI gate requires Linux baselines (Docker/CI-generated).
- * See docs/for-developers/frontend/page-mock-story-pattern.md § "Visual gate descope".
+ * Two kinds of spec use it, and only one is a CI gate:
+ *
+ * - CI GATE (#5413): the `storybook-smoke` job of `.github/workflows/ci.yml` runs
+ *   `diagnostic.snapshot.spec.ts` (the stories in its `STORIES`, no screenshot) and
+ *   `all-stories.render.spec.ts` (the first story of every story file), naming
+ *   both files. They check that stories render, not how they look.
+ * - LOCAL DEVELOPER TOOL — the screenshot specs, DESCOPED FROM CI on 2026-07-15
+ *   (#2063). Committed baselines are `*-win32.png` (Windows), but CI runs on
+ *   ubuntu-latest, so they never produced a real signal. Run them locally on
+ *   Windows to catch visual regressions during development:
+ *     pnpm test:storybook:snapshots
+ *   Promoting them back to a CI gate requires Linux baselines (Docker/CI-generated).
+ *   See docs/for-developers/frontend/page-mock-story-pattern.md § "Visual gate descope".
  *
  * Builds the Storybook static artifact and serves it via http-server on port 6007
  * (avoids collision with `pnpm storybook` dev server on 6006). Runs snapshot
@@ -26,13 +32,16 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e/storybook',
-  testMatch: '*.snapshot.spec.ts',
+  // `*.render.spec.ts`: the sweep that renders every story file (#5413), the CI guard.
+  testMatch: ['*.snapshot.spec.ts', '*.render.spec.ts'],
   // Visual snapshots prefer sequential to avoid flakey diffs from parallel render races.
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // `list` in CI too: the sweep prints one `[storybook-sweep]` line per run and per
+  // broken story, and the job log is where they are read (#5413).
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://127.0.0.1:6007',
     trace: 'retain-on-failure',
@@ -63,8 +72,9 @@ export default defineConfig({
   webServer: {
     command: 'pnpm build-storybook && pnpm exec http-server storybook-static -p 6007 -s',
     url: 'http://127.0.0.1:6007',
-    // build-storybook can take ~2-3 min cold; safety margin for CI.
-    timeout: 5 * 60 * 1000,
+    // build-storybook took 7 min 40 s on a Windows dev box on 2026-12-20 (#5413),
+    // well past the ~2-3 min this used to assume: 10 min, and the CI step allows for it.
+    timeout: 10 * 60 * 1000,
     reuseExistingServer: !process.env.CI,
   },
 });

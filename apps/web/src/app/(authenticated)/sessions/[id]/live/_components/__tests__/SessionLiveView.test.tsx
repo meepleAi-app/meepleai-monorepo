@@ -105,6 +105,13 @@ vi.mock('@/hooks/queries/useLiveSession', () => ({
   useRefetchLiveSession: () => refetchLiveSessionMock,
 }));
 
+// #5464: the bar of the game in progress, on every page of the shell, reads `GET /live-sessions/in-progress`: a start,
+// a pause and a resume that went through must invalidate it. Mocked so these tests keep needing no QueryClientProvider.
+const invalidateInProgressMock = vi.fn();
+vi.mock('@/hooks/queries/useInProgressLiveSession', () => ({
+  useInvalidateInProgressLiveSession: () => invalidateInProgressMock,
+}));
+
 // ─── useSessionLiveStream mock ────────────────────────────────────────────
 
 const mockLiveStreamResult: UseSessionLiveStreamResult = {
@@ -2362,6 +2369,8 @@ describe('SessionLiveView — #4156: resume goes through the live session', () =
     });
 
     expect(resumeSessionMock).toHaveBeenCalledWith('session-abc-123');
+    // #5464: the bar of the game in progress says «In corso» again.
+    expect(invalidateInProgressMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the pause panel open when the resume fails', async () => {
@@ -2378,6 +2387,7 @@ describe('SessionLiveView — #4156: resume goes through the live session', () =
     });
 
     expect(resumeSessionMock).toHaveBeenCalledTimes(1);
+    expect(invalidateInProgressMock).not.toHaveBeenCalled();
     expect(routerReplace).not.toHaveBeenCalledWith(
       expect.not.stringContaining('dialog=pause'),
       expect.anything()
@@ -2650,6 +2660,8 @@ describe('SessionLiveView — #4750: creator as host, concluded session', () => 
       expect(startSessionMock).toHaveBeenCalledTimes(1);
       expect(startSessionMock).toHaveBeenCalledWith('session-abc-123');
       expect(refetchMock).toHaveBeenCalledTimes(1);
+      // #5464: a game that has just started is the one the bar of every page shows.
+      expect(invalidateInProgressMock).toHaveBeenCalledTimes(1);
     });
 
     it('whoever only holds the first seat is not offered it: the server answers 403 to them', () => {
@@ -2718,6 +2730,8 @@ describe('SessionLiveView — #4750: creator as host, concluded session', () => 
       const { toast } = await import('sonner');
       expect(toast.error).not.toHaveBeenCalled();
       expect(refetchMock).toHaveBeenCalledTimes(1);
+      // The start may have gone through whatever the answer said: the bar reads again.
+      expect(invalidateInProgressMock).toHaveBeenCalledTimes(1);
     });
 
     it.each(['Created', 'Setup'])(
@@ -2781,6 +2795,7 @@ describe('SessionLiveView — #4750: creator as host, concluded session', () => 
       expect(slotIn(container, 'start')).not.toHaveAttribute('aria-disabled');
       // A start that failed is not a start that went through: nothing to refresh.
       expect(refetchMock).not.toHaveBeenCalled();
+      expect(invalidateInProgressMock).not.toHaveBeenCalled();
       // The server's own text never reaches the user.
       expect(document.body.textContent).not.toContain('Internal Server Error');
     });
@@ -2847,6 +2862,8 @@ describe('SessionLiveView — #4763: the creator controls the live game', () => 
 
     expect(pauseSessionMock).toHaveBeenCalledWith('session-abc-123');
     expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
+    // #5464: the bar of the game in progress says «In pausa».
+    expect(invalidateInProgressMock).toHaveBeenCalledTimes(1);
   });
 
   it('a pause the server refuses is said, not swallowed', async () => {
@@ -2860,6 +2877,7 @@ describe('SessionLiveView — #4763: the creator controls the live game', () => 
     const { toast } = await import('sonner');
     expect(toast.error).toHaveBeenCalledWith(expect.any(String), { id: 'session-pause-error' });
     expect(refetchLiveSessionMock).not.toHaveBeenCalled();
+    expect(invalidateInProgressMock).not.toHaveBeenCalled();
   });
 
   it('Resume in the top bar resumes a paused session, then refetches it', async () => {
@@ -2875,6 +2893,7 @@ describe('SessionLiveView — #4763: the creator controls the live game', () => 
 
     expect(resumeSessionMock).toHaveBeenCalledWith('session-abc-123');
     expect(refetchLiveSessionMock).toHaveBeenCalledTimes(1);
+    expect(invalidateInProgressMock).toHaveBeenCalledTimes(1);
   });
 
   it('the Host seat that did not create the session gets no control: the server would answer 403', () => {

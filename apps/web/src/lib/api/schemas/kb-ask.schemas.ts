@@ -99,13 +99,15 @@ const KbIncomingCitationSchema = z.union([KbCitationSchema, KbWireCitationSchema
 /**
  * #4168 (5g-b): la domanda fermata dalla quota del piano (`TIER_LIMIT_EXCEEDED`). Con quel codice
  * l'errore porta anche i numeri del piano e il link ai piani, con gli stessi nomi del 403
- * `tier_limit_exceeded`. I numeri e il link così come arrivano: non sono ancora validati. Li legge `readTierLimit`, che
- * scarta ciò che non è un numero vero o un percorso di questo sito.
+ * `tier_limit_exceeded`, e, se il server la dice, la fine della finestra del contatore (`resetsAt`, #5367): l'avviso
+ * dice quell'ora, non la mezzanotte UTC. I campi così come arrivano: non sono ancora validati. Li legge `readTierLimit`,
+ * che scarta ciò che non è un numero vero, un percorso di questo sito o una data col fuso.
  */
 const KbTierLimitSchema = z.object({
   current: z.unknown().optional(),
   max: z.unknown().optional(),
   upgradeUrl: z.unknown().optional(),
+  resetsAt: z.unknown().optional(),
 });
 export type KbTierLimit = z.infer<typeof KbTierLimitSchema>;
 
@@ -122,13 +124,21 @@ const KbErrorDataSchema = z.union([
       current: z.unknown().optional(),
       max: z.unknown().optional(),
       upgradeUrl: z.unknown().optional(),
+      resetsAt: z.unknown().optional(),
     })
     .transform(e => ({
       message: e.errorMessage,
       code: e.errorCode ?? 'UNKNOWN',
       // Solo per la quota: gli altri errori restano com'erano, senza un campo in più.
       ...(e.errorCode === TIER_LIMIT_EXCEEDED
-        ? { tierLimit: { current: e.current, max: e.max, upgradeUrl: e.upgradeUrl } }
+        ? {
+            tierLimit: {
+              current: e.current,
+              max: e.max,
+              upgradeUrl: e.upgradeUrl,
+              ...(e.resetsAt !== undefined ? { resetsAt: e.resetsAt } : {}),
+            },
+          }
         : {}),
     })),
 ]);

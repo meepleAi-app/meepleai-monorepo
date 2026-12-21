@@ -21,7 +21,7 @@ export function SessionBanner() {
       )}
       data-testid="session-banner"
     >
-      <span className="font-nunito text-xs font-semibold text-indigo-700 truncate min-w-0">
+      <span className="text-xs font-semibold text-indigo-700 truncate min-w-0">
         {`Sessione #${activeSessionId.slice(0, 6)}`}
       </span>
 

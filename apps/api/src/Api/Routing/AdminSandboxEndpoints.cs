@@ -113,7 +113,8 @@ internal static class AdminSandboxEndpoints
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetPdfDocumentsByGameQuery(gameId);
+        // #5281: the sandbox is an admin view (RequireAdminSessionFilter): every PDF of the game, private ones included.
+        var query = new GetPdfDocumentsByGameQuery(gameId, RequesterIsAdmin: true);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
         return Results.Ok(result);
     }

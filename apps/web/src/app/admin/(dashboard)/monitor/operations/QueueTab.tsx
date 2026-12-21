@@ -171,7 +171,7 @@ export function QueueTab() {
   return (
     <div className="space-y-6" data-testid="queue-tab">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold">Processing Queue</h2>
+        <h2 className="text-lg font-semibold">Processing Queue</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           PDF processing jobs, status, and queue health.
         </p>

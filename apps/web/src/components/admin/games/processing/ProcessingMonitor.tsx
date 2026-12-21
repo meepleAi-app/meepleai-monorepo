@@ -108,8 +108,7 @@ function buildPipelineSteps(currentState: string, isFailed: boolean): PipelineSt
 
 function PipelineStepItem({ step }: { step: PipelineStep }) {
   const statusClasses = {
-    pending:
-      'bg-muted dark:bg-zinc-800 text-muted-foreground border-border dark:border-zinc-700',
+    pending: 'bg-muted dark:bg-zinc-800 text-muted-foreground border-border dark:border-zinc-700',
     active:
       'bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400 border-amber-300 dark:border-amber-700 ring-2 ring-amber-500/20',
     completed:
@@ -207,7 +206,7 @@ export function ProcessingMonitor({ gameId, gameTitle }: ProcessingMonitorProps)
           </Button>
         </Link>
         <div className="flex-1">
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Processing {gameTitle ?? 'Game'}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">

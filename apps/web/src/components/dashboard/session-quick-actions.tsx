@@ -48,7 +48,7 @@ export function SessionQuickActions({ gameId, sessionId: _sessionId }: SessionQu
             className="flex flex-col items-center gap-1.5 rounded-xl border border-border/30 bg-card/60 backdrop-blur-sm p-3 transition-all hover:shadow-md active:scale-95"
           >
             <Icon className="h-5 w-5 text-[hsl(25,90%,45%)]" />
-            <span className="font-quicksand text-xs font-bold text-foreground">{action.label}</span>
+            <span className="text-xs font-bold text-foreground">{action.label}</span>
           </button>
         );
       })}

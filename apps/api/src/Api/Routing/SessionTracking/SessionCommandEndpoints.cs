@@ -88,6 +88,9 @@ internal static class SessionCommandEndpoints
                 return Results.Unauthorized();
             }
 
+            // #5338: the owner's seat is the caller's, whatever the body says; every other seat is a guest or the caller.
+            SeatLinkGuard.EnsureOnlyTheCaller(userId, (request.Participants ?? []).Where(p => !p.IsOwner).Select(p => p.UserId));
+
             var result = await mediator.Send(request.ToCommand(userId), ct).ConfigureAwait(false);
             return Results.Created($"/api/v1/game-sessions/{result.SessionId}", result);
         })
@@ -96,8 +99,13 @@ internal static class SessionCommandEndpoints
         .WithTags("SessionTracking")
         .WithSummary("Create a new collaborative game session")
         .Produces(201)
-        .Produces(400)
-        .Produces(401);
+        .Produces(400)  // validation, and #5362 the tracking-session quota of the caller's tier: {"error":"quota_exceeded"}
+        .Produces(401)
+        .Produces(403)  // #5315: gameNightEventId of a night the caller does not sit at (organizer, RSVP member, accepted email guest)
+        .Produces(404)  // gameNightEventId of a night that does not exist
+        .Produces(409)  // a night that takes no more games (not Published/InProgress, or 5 open sessions), or a concurrent attach
+        .Produces(422); // #5338: a participant other than the owner linked to a userId that is not the caller's;
+                        // #5362: the game's rulebook is not ready yet: {"error":"kb_not_ready"} (CreateSessionCommandHandler)
     }
 
     /// <summary>
@@ -253,6 +261,8 @@ internal static class SessionCommandEndpoints
                 return Results.Unauthorized();
             }
 
+            SeatLinkGuard.EnsureOnlyTheCaller(userId, command.UserId); // #5338
+
             var result = await mediator.Send(command with { RequestedBy = userId }, ct).ConfigureAwait(false);
             return Results.Created($"/api/v1/sessions/{sessionId}/participants/{result.ParticipantId}", result);
         })
@@ -264,7 +274,8 @@ internal static class SessionCommandEndpoints
         .Produces(400)
         .Produces(401)
         .Produces(403)
-        .Produces(404);
+        .Produces(404)
+        .Produces(422); // #5338: a userId that is not the caller's
     }
 
     private static void MapAddNoteEndpoint(RouteGroupBuilder group)

@@ -140,7 +140,7 @@ describe('PhotoUploader — G8: chat link after completion', () => {
     vi.clearAllMocks();
   });
 
-  it('shows "Start chat" link when batch status is Completed', async () => {
+  it('«Inizia chat» porta alla chat del gioco caricato', async () => {
     mockUploadPhotoBatch.mockResolvedValue({ batchId: BATCH_ID });
     mockGetPhotoBatchStatus.mockResolvedValue({
       batchId: BATCH_ID,
@@ -170,8 +170,11 @@ describe('PhotoUploader — G8: chat link after completion', () => {
       expect(screen.getByTestId('chat-link-panel')).toBeInTheDocument();
     });
 
-    const link = screen.getByTestId('start-chat-link') as HTMLAnchorElement;
-    expect(link.href).toContain(`/chat?gameId=${GAME_ID}`);
+    // #5367: the chat of the game, not the old `/chat?gameId=` list.
+    expect(screen.getByTestId('start-chat-link')).toHaveAttribute(
+      'href',
+      `/library/${GAME_ID}/agent`
+    );
   });
 
   it('does not show chat link while batch is Processing', async () => {

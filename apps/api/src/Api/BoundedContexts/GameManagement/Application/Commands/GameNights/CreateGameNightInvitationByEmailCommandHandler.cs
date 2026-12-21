@@ -28,10 +28,7 @@ internal sealed class CreateGameNightInvitationByEmailCommandHandler
 
     private readonly IGameNightInvitationRepository _invitationRepository;
     private readonly IGameNightEventRepository _gameNightRepository;
-    private readonly IUserRepository _userRepository;
-    private readonly IGameCoreDataProvider _gameCoreData;
-    private readonly IGameNightEmailService _emailService;
-    private readonly IGameNightGuestEmailOptOutRepository _optOutRepository;
+    private readonly GameNightInvitationEmailSender _sender;
     private readonly IUnitOfWork _unitOfWork;
     private readonly IConfiguration _configuration;
     private readonly IPublicBaseUrlProvider _publicBaseUrl;
@@ -51,10 +48,7 @@ internal sealed class CreateGameNightInvitationByEmailCommandHandler
     {
         _invitationRepository = invitationRepository ?? throw new ArgumentNullException(nameof(invitationRepository));
         _gameNightRepository = gameNightRepository ?? throw new ArgumentNullException(nameof(gameNightRepository));
-        _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
-        _gameCoreData = gameCoreData ?? throw new ArgumentNullException(nameof(gameCoreData));
-        _emailService = emailService ?? throw new ArgumentNullException(nameof(emailService));
-        _optOutRepository = optOutRepository ?? throw new ArgumentNullException(nameof(optOutRepository));
+        _sender = new GameNightInvitationEmailSender(userRepository, gameCoreData, emailService, optOutRepository);
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _publicBaseUrl = publicBaseUrl ?? throw new ArgumentNullException(nameof(publicBaseUrl));
@@ -112,7 +106,7 @@ internal sealed class CreateGameNightInvitationByEmailCommandHandler
                 ?? throw new ConflictException(
                     $"A pending invitation already exists for {normalizedEmail} on this game night.");
 
-            await SendInvitationEmailAsync(gameNight, existing, baseUrl, cancellationToken).ConfigureAwait(false);
+            await _sender.SendAsync(gameNight, existing, baseUrl, cancellationToken).ConfigureAwait(false);
             return ToDto(existing);
         }
 
@@ -132,7 +126,7 @@ internal sealed class CreateGameNightInvitationByEmailCommandHandler
 
         // D1 a: emit invitation email synchronously after persistence so guests
         // receive the token-bearing accept/decline links.
-        await SendInvitationEmailAsync(gameNight, invitation, baseUrl, cancellationToken).ConfigureAwait(false);
+        await _sender.SendAsync(gameNight, invitation, baseUrl, cancellationToken).ConfigureAwait(false);
 
         return ToDto(invitation);
     }
@@ -147,60 +141,4 @@ internal sealed class CreateGameNightInvitationByEmailCommandHandler
         RespondedByUserId: invitation.RespondedByUserId,
         CreatedAt: invitation.CreatedAt,
         CreatedBy: invitation.CreatedBy);
-
-    private async Task SendInvitationEmailAsync(
-        GameNightEvent gameNight,
-        GameNightInvitation invitation,
-        string baseUrl,
-        CancellationToken cancellationToken)
-    {
-        // #4846: an address that asked to stop is not written to. The invitation is still recorded and the
-        // organizer's answer is the same as for anyone, so the answer does not tell who opted out.
-        if (await _optOutRepository.ExistsAsync(invitation.Email, cancellationToken).ConfigureAwait(false))
-        {
-            return;
-        }
-
-        var organizer = await _userRepository
-            .GetByIdAsync(gameNight.OrganizerId, cancellationToken)
-            .ConfigureAwait(false);
-
-        var organizerName = organizer?.DisplayName ?? "A friend";
-
-        var gameNames = new List<string>(capacity: gameNight.GameIds.Count);
-        foreach (var gameId in gameNight.GameIds)
-        {
-            var game = await _gameCoreData.GetCoreDataAsync(GameRef.Shared(gameId), cancellationToken).ConfigureAwait(false);
-            if (game is not null)
-            {
-                gameNames.Add(game.Title);
-            }
-        }
-
-        var rsvpAcceptUrl = $"{baseUrl}/invites/{invitation.Token}?action=accept";
-        var rsvpDeclineUrl = $"{baseUrl}/invites/{invitation.Token}?action=decline";
-        // A row written by an instance that predates the column has none; it fails here, as a state defect,
-        // rather than as an «invalid argument» from the link builder.
-        var unsubscribeKey = invitation.UnsubscribeKey
-            ?? throw new InvalidOperationException(
-                $"Invitation {invitation.Id} has no unsubscribe key: an email to its guest cannot carry the opt-out link.");
-        var unsubscribeUrl = GameNightGuestLinks.Unsubscribe(baseUrl, unsubscribeKey);
-
-        // #4754: the email speaks the organizer's language (the guest is an address, not an account: their own
-        // language is not known) and writes the time on the night's zone.
-        var locale = new GameNightEmailLocale(organizer?.Language, gameNight.TimeZoneId);
-
-        await _emailService.SendGameNightInvitationEmailAsync(
-            toEmail: invitation.Email,
-            organizerName: organizerName,
-            title: gameNight.Title,
-            scheduledAt: gameNight.ScheduledAt,
-            location: gameNight.Location,
-            gameNames: gameNames,
-            rsvpAcceptUrl: rsvpAcceptUrl,
-            rsvpDeclineUrl: rsvpDeclineUrl,
-            unsubscribeUrl: unsubscribeUrl,
-            locale: locale,
-            ct: cancellationToken).ConfigureAwait(false);
-    }
 }

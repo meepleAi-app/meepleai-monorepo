@@ -155,7 +155,7 @@ export function SessionShareCard({
   return (
     <section data-slot="session-share-card" className={clsx('flex flex-col gap-3', className)}>
       <div className="flex items-baseline justify-between">
-        <h3 className="font-display text-base font-extrabold text-foreground">
+        <h3 className="text-base font-extrabold text-foreground">
           <span aria-hidden="true" className="mr-1.5">
             📤
           </span>
@@ -230,7 +230,7 @@ export function SessionShareCard({
               <span aria-hidden="true">🏆</span>
             </div>
             <h4
-              className="mt-2 font-display text-xl font-extrabold tracking-tight"
+              className="mt-2 text-xl font-extrabold tracking-tight"
               style={{ color: theme === 'dark' ? '#fff' : '#0f0c1e' }}
               data-slot="share-preview-headline"
             >
@@ -280,7 +280,7 @@ export function SessionShareCard({
           onClick={() => onShare('twitter')}
           data-slot="share-button"
           data-channel="twitter"
-          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 font-display text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span aria-hidden="true">𝕏</span>
           {labels.shareTwitter}
@@ -290,7 +290,7 @@ export function SessionShareCard({
           onClick={() => onShare('instagram')}
           data-slot="share-button"
           data-channel="instagram"
-          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 font-display text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span aria-hidden="true">📸</span>
           {labels.shareInstagram}
@@ -300,7 +300,7 @@ export function SessionShareCard({
           onClick={() => onShare('whatsapp')}
           data-slot="share-button"
           data-channel="whatsapp"
-          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 font-display text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span aria-hidden="true">💬</span>
           {labels.shareWhatsApp}
@@ -310,7 +310,7 @@ export function SessionShareCard({
           onClick={() => onShare('copy')}
           data-slot="share-button"
           data-channel="copy"
-          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 font-display text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1.5 rounded-md border border-entity-session/30 bg-card px-3 py-1.5 text-[11px] font-bold text-foreground hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span aria-hidden="true">🔗</span>
           {labels.copyLink}
@@ -323,7 +323,7 @@ export function SessionShareCard({
           data-slot="share-button"
           data-channel="png"
           data-disabled="true"
-          className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-md border border-border bg-muted/40 px-3 py-1.5 font-display text-[11px] font-bold text-muted-foreground opacity-60"
+          className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-[11px] font-bold text-muted-foreground opacity-60"
         >
           <span aria-hidden="true">⬇</span>
           {labels.downloadPng}

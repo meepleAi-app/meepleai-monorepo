@@ -115,7 +115,7 @@ export function SecretsPanel() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Key className="h-5 w-5 text-muted-foreground" />
-          <h2 className="font-quicksand text-lg font-semibold">Secrets Management</h2>
+          <h2 className="text-lg font-semibold">Secrets Management</h2>
         </div>
         <span className="text-xs text-muted-foreground font-mono">{data.secretsDirectory}</span>
       </div>

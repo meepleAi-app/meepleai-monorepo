@@ -50,13 +50,6 @@ public sealed class UpdateLlmSystemConfigValidatorTests
     }
 
     [Fact]
-    public void AFallbackChain_IfSent_MustBeAJsonArray()
-    {
-        _validator.Validate(BudgetOnly() with { FallbackChainJson = "[\"OpenRouter\"]" }).IsValid.Should().BeTrue();
-        _validator.Validate(BudgetOnly() with { FallbackChainJson = "not json" }).IsValid.Should().BeFalse();
-    }
-
-    [Fact]
     public void QuotasOverOneHundredTogether_AreRefused()
     {
         _validator.Validate(BudgetOnly() with { BackgroundQuotaPercent = 60, EvaluationQuotaPercent = 50 })

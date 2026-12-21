@@ -25,7 +25,6 @@ export * from './gameContributorsClient'; // ISSUE-2746
 export * from './badgesClient'; // ISSUE-2747
 export * from './rateLimitsClient'; // ISSUE-2750
 export * from './emailVerificationClient'; // ISSUE-3076
-export * from './chatSessionsClient'; // ISSUE-3484
 export * from './testResultsClient'; // ISSUE-3379
 export * from './tierStrategyClient'; // ISSUE-3440
 export * from './dashboardClient'; // ISSUE-3316, ISSUE-3319
@@ -51,8 +50,8 @@ export * from './accessRequestsClient'; // Invite-only registration
 export * from './stagingAllowlistClient'; // #845 DevOps Wave 1
 export * from './adminNotificationsClient'; // Admin manual notifications
 export * from './contactClient'; // Public contact form
+export * from './adminContactMessagesClient'; // #5266 — admin list of the contact form messages
 export * from './agentMemoryClient'; // AgentMemory — groups, game memory
-export * from './agentDocumentsClient'; // User-scoped agent document selection
 export * from './infrastructureClient'; // AI Infrastructure Dashboard
 export * from './kbDocsClient'; // Issue #1592 Phase 2b — cross-game per-user KB docs listing
 export * from './kbQualityClient'; // Issue #1675 — Per-doc KB quality evaluations

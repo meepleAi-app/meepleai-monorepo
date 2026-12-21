@@ -9,7 +9,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 /// </summary>
 /// <param name="SessionId">Game session ID</param>
 /// <param name="Message">Chat message to parse</param>
-/// <param name="UserId">User ID for audit trail</param>
+/// <param name="UserId">Authenticated caller — must be the session creator (#5236): parsing reads the state.</param>
 internal sealed record ParseLedgerMessageCommand(
     Guid SessionId,
     string Message,

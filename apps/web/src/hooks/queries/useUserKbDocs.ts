@@ -12,7 +12,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
 import type { KbDocsListResponse, UserKbDocDto } from '@/lib/api/schemas/kb-docs.schemas';
-import type { KbDoc } from '@/lib/library/hybrid-hub.mappers';
+import type { KbDoc } from '@/lib/library/kb-doc';
 
 /** Adapter: DTO → FE `KbDoc`. Pure, unit-testable. */
 export function toKbDoc(dto: UserKbDocDto): KbDoc {

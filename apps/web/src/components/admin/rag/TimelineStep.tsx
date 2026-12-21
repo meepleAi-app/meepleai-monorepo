@@ -135,7 +135,7 @@ export function TimelineStep({
         </span>
 
         {/* Step Name */}
-        <span className="font-quicksand font-bold text-sm flex-shrink-0">{name}</span>
+        <span className="font-bold text-sm flex-shrink-0">{name}</span>
 
         {/* Duration Bar */}
         <div className="flex-1 mx-3">

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Api.BoundedContexts.GameManagement.Infrastructure.Persistence;
 using Api.Infrastructure;
+using Api.SharedKernel.Application.Services;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Api.Tests.Constants;
@@ -26,9 +28,12 @@ namespace Api.Tests.Integration.GameManagement;
 /// </para>
 /// <para>
 /// Write-path: <c>GameSessionStateRepository.UpdateAsync</c> stacca l'entità tracciata e riattacca
-/// un grafo <b>detached</b> (<c>:60-69</c>), quindi la conversione richiedeva anche il round-trip
-/// del token nel mapper — altrimenti il difetto si sarebbe spostato da «non protegge nulla» a
-/// «rifiuta ogni scrittura» (#3688). È ciò che verifica il secondo test.
+/// un grafo <b>detached</b>, quindi la conversione richiedeva anche il round-trip del token nel
+/// mapper — altrimenti il difetto si sarebbe spostato da «non protegge nulla» a «rifiuta ogni
+/// scrittura» (#3688). È ciò che verifica il secondo test. Da #5254 la radice si attacca da sola
+/// (<c>Entry().State = Modified</c>) e gli snapshot si riconciliano: il terzo test prova che la
+/// concorrenza si vede ancora passando dal repository, anche quando la scrittura aggiunge solo uno
+/// snapshot.
 /// </para>
 /// </summary>
 [Collection("Integration-GroupD")]
@@ -131,6 +136,42 @@ public sealed class GameSessionStateXminConcurrencyTests : IAsyncLifetime
         await secondWrite.Should().ThrowAsync<DbUpdateConcurrencyException>(
             "due mosse concorrenti sulla stessa partita devono escludersi: senza conflitto "
             + "rilevato l'ultima vince e una mossa sparisce dal tavolo (#3651)");
+    }
+
+    /// <summary>
+    /// #5254: due client leggono lo stato dal repository, il primo salva uno snapshot, il secondo ne
+    /// salva un altro partendo dalla lettura vecchia. Il secondo deve fallire sul token della radice:
+    /// la riconciliazione degli snapshot non deve aprire una via di scrittura che salti lo xmin.
+    /// </summary>
+    [Fact]
+    public async Task RepositoryUpdate_AfterAConcurrentSnapshot_ThrowsConcurrencyException()
+    {
+        var id = await SeedStateAsync();
+        var gameSessionId = (await _dbContext.GameSessionStates.AsNoTracking().SingleAsync(s => s.Id == id)).GameSessionId;
+
+        await using var firstContext = _fixture.CreateDbContext(_connectionString);
+        await using var secondContext = _fixture.CreateDbContext(_connectionString);
+        var first = new GameSessionStateRepository(firstContext, new DomainEventCollector());
+        var second = new GameSessionStateRepository(secondContext, new DomainEventCollector());
+
+        var seenByFirst = (await first.GetBySessionIdAsync(gameSessionId))!;
+        var seenBySecond = (await second.GetBySessionIdAsync(gameSessionId))!;
+
+        seenByFirst.CreateSnapshot(5, "dal primo client", "primo");
+        await first.UpdateAsync(seenByFirst);
+        await firstContext.SaveChangesAsync();
+
+        seenBySecond.CreateSnapshot(6, "dal secondo client", "secondo");
+        await second.UpdateAsync(seenBySecond);
+        var secondWrite = async () => await secondContext.SaveChangesAsync();
+
+        await secondWrite.Should().ThrowAsync<DbUpdateConcurrencyException>(
+            "la scrittura del secondo client parte da una lettura superata: lo xmin della radice deve fermarla");
+
+        await using var verification = _fixture.CreateDbContext(_connectionString);
+        (await verification.Set<GameStateSnapshotEntity>().AsNoTracking()
+            .Where(s => s.SessionStateId == id).Select(s => s.Description).ToListAsync())
+            .Should().Equal(["dal primo client"], because: "lo snapshot rifiutato non arriva in database");
     }
 
     [Fact]

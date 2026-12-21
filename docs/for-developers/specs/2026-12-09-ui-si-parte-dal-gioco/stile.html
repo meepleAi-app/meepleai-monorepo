@@ -1,0 +1,121 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  .ph { width: 240px; margin: 0 auto; border: 7px solid #222; border-radius: 26px; overflow: hidden; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .ph .top { display: flex; justify-content: space-between; padding: 9px 12px 4px; font-size: 12px; }
+  .ph .body { padding: 6px 12px 14px; height: 400px; }
+  .ph .btn { display: block; width: 100%; text-align: center; margin-top: 8px; }
+  .swatches { display: flex; gap: 6px; margin: 8px 0 4px; }
+  .swatches span { width: 26px; height: 26px; border-radius: 6px; border: 1px solid rgba(0,0,0,.1); }
+  .fontline { font-size: 12px; color: var(--text-secondary); }
+
+  /* 1 · Scatola di gioco */
+  .s1 { background: #f4ede3; color: #2b211b; font-family: 'Nunito', sans-serif; }
+  .s1 .title { font-family: 'Fraunces', serif; font-weight: 800; font-size: 22px; margin-top: 10px; letter-spacing: -.2px; }
+  .s1 .meta { font-size: 11.5px; color: #7d6e60; }
+  .s1 .cover { height: 128px; border-radius: 6px; background: linear-gradient(135deg,#7a9a6b,#3f5d48); box-shadow: 0 3px 0 #2e4434, 0 8px 14px rgba(43,33,27,.25); color:#fff; font-family:'Fraunces',serif; font-weight:800; font-size:18px; display:flex; align-items:flex-end; padding:10px; }
+  .s1 .btn { border-radius: 10px; padding: 12px; font-weight: 800; font-size: 14px; }
+  .s1 .p { background: #b4532a; color: #fff; box-shadow: 0 3px 0 #7e3517; }
+  .s1 .q { background: #fffaf3; color: #2b211b; border: 1.5px solid #d9c9b5; box-shadow: 0 3px 0 #d9c9b5; }
+  .s1 .card { background: #fffaf3; border: 1px solid #e4d6c4; border-radius: 8px; padding: 9px 10px; margin-top: 10px; font-size: 11.5px; }
+  .s1 .ok { color: #3f7a4f; font-weight: 700; }
+
+  /* 2 · Pulito e silenzioso */
+  .s2 { background: #ffffff; color: #111; font-family: 'Inter', sans-serif; }
+  .s2 .title { font-weight: 700; font-size: 20px; margin-top: 12px; letter-spacing: -.4px; }
+  .s2 .meta { font-size: 11px; color: #8a8a8e; }
+  .s2 .cover { height: 150px; border-radius: 14px; background: linear-gradient(135deg,#7a9a6b,#3f5d48); }
+  .s2 .btn { border-radius: 999px; padding: 11px; font-weight: 600; font-size: 13px; }
+  .s2 .p { background: #111; color: #fff; }
+  .s2 .q { background: #f2f2f4; color: #111; }
+  .s2 .card { border-top: 1px solid #ececee; padding: 10px 0 0; margin-top: 10px; font-size: 11.5px; }
+  .s2 .ok { color: #1f9d55; }
+
+  /* 3 · I colori del gioco */
+  .s3 { background: linear-gradient(180deg,#4f7458 0%,#355a41 46%,#f6f1ea 46%); color: #fff; font-family: 'Nunito', sans-serif; }
+  .s3 .top { color: #fff; }
+  .s3 .cover { height: 118px; width: 118px; margin: 4px auto 0; border-radius: 18px; background: linear-gradient(135deg,#8fb07e,#3f5d48); border: 3px solid rgba(255,255,255,.6); box-shadow: 0 8px 18px rgba(0,0,0,.3); }
+  .s3 .title { text-align: center; font-weight: 900; font-size: 21px; margin-top: 8px; }
+  .s3 .meta { text-align: center; font-size: 11px; color: #e3efe4; }
+  .s3 .btn { border-radius: 16px; padding: 12px; font-weight: 900; font-size: 14px; }
+  .s3 .p { background: #ffd23f; color: #2b2b2b; box-shadow: 0 4px 0 #d1a514; margin-top: 16px; }
+  .s3 .q { background: #fff; color: #355a41; box-shadow: 0 4px 0 #d8d0c4; }
+  .s3 .card { background: #fff; color: #2b2b2b; border-radius: 14px; padding: 9px 11px; margin-top: 10px; font-size: 11.5px; box-shadow: 0 2px 0 #e6ddd0; }
+  .s3 .ok { color: #c8f0cf; font-weight: 800; }
+</style>
+
+<h2>Che carattere deve avere l'app?</h2>
+<p class="subtitle">La stessa pagina del gioco in tre stili. Guarda come ti fa sentire, non i dettagli: colori e caratteri si possono ritoccare.</p>
+
+<div class="cards">
+
+  <div class="card" data-choice="scatola" onclick="toggleSelect(this)">
+    <div class="card-image" style="aspect-ratio:auto;padding:18px 8px">
+      <div class="ph s1">
+        <div class="top"><span>‹ Giochi</span><span>⋯</span></div>
+        <div class="body">
+          <div class="cover">Ark Nova</div>
+          <div class="title">Ark Nova</div>
+          <div class="meta">1–4 giocatori · 90–150 min · <span class="ok">● Regole pronte</span></div>
+          <span class="btn p">▶ Gioca adesso</span>
+          <span class="btn q">💬 Chiedi alle regole</span>
+          <div class="card"><b>Ultima partita</b><br>sabato · 3 giocatori · ha vinto Luca</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>1 · Scatola di gioco</h3>
+      <p class="fontline">Fraunces per i titoli, Nunito per il testo</p>
+      <div class="swatches"><span style="background:#f4ede3"></span><span style="background:#fffaf3"></span><span style="background:#b4532a"></span><span style="background:#3f7a4f"></span><span style="background:#2b211b"></span></div>
+      <p>Caldo e tattile: carta, cartone, pulsanti che sembrano pedine in rilievo. È l'evoluzione del crema e dell'arancio di oggi, con un solo sistema di caratteri. Ricorda il tavolo e la scatola, come le grandi foto calde di Airbnb.</p>
+      <p><b>Costa:</b> poco, perché parte da quello che c'è. Il rischio è che sembri «artigianale» più che moderna.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="pulito" onclick="toggleSelect(this)">
+    <div class="card-image" style="aspect-ratio:auto;padding:18px 8px">
+      <div class="ph s2">
+        <div class="top"><span>‹ Giochi</span><span>⋯</span></div>
+        <div class="body">
+          <div class="cover"></div>
+          <div class="title">Ark Nova</div>
+          <div class="meta">1–4 giocatori · 90–150 min · <span class="ok">Regole pronte</span></div>
+          <span class="btn p">Gioca adesso</span>
+          <span class="btn q">Chiedi alle regole</span>
+          <div class="card"><b>Ultima partita</b><br><span style="color:#8a8a8e">sabato · 3 giocatori · ha vinto Luca</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>2 · Pulito e silenzioso</h3>
+      <p class="fontline">Inter per tutto</p>
+      <div class="swatches"><span style="background:#ffffff"></span><span style="background:#f2f2f4"></span><span style="background:#111111"></span><span style="background:#1f9d55"></span><span style="background:#8a8a8e"></span></div>
+      <p>Bianco, molto spazio, l'unico colore è la copertina del gioco. Come Apple Music e Things: l'interfaccia sparisce e restano i giochi.</p>
+      <p><b>Costa:</b> perde personalità, e rischia di sembrare un'app qualsiasi. Ha il cambio più grande rispetto a oggi.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="colori" onclick="toggleSelect(this)">
+    <div class="card-image" style="aspect-ratio:auto;padding:18px 8px">
+      <div class="ph s3">
+        <div class="top"><span>‹ Giochi</span><span>⋯</span></div>
+        <div class="body">
+          <div class="cover"></div>
+          <div class="title">Ark Nova</div>
+          <div class="meta">1–4 giocatori · 90–150 min · <span class="ok">● Regole pronte</span></div>
+          <span class="btn p">▶ Gioca adesso</span>
+          <span class="btn q">💬 Chiedi alle regole</span>
+          <div class="card"><b>Ultima partita</b><br>sabato · 3 giocatori · ha vinto Luca</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>3 · I colori del gioco</h3>
+      <p class="fontline">Nunito pieno, forme tonde</p>
+      <div class="swatches"><span style="background:#355a41"></span><span style="background:#ffd23f"></span><span style="background:#ffffff"></span><span style="background:#f6f1ea"></span><span style="background:#2b2b2b"></span></div>
+      <p>Ogni gioco ha il suo colore, preso dalla copertina: entri in Ark Nova ed è verde, entri in Catan ed è ocra. Pulsanti grossi e gioiosi. Come Spotify (il colore dell'album) e Duolingo (i pulsanti in rilievo).</p>
+      <p><b>Costa:</b> il colore va estratto da ogni copertina, e il contrasto va verificato colore per colore: il controllo di accessibilità blocca la CI.</p>
+    </div>
+  </div>
+
+</div>

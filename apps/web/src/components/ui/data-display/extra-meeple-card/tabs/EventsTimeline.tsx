@@ -46,7 +46,12 @@ const EVENT_CONFIG: Record<
     label: string;
   }
 > = {
-  system: { icon: Settings, dot: 'bg-muted-foreground', text: 'text-muted-foreground', label: 'System' },
+  system: {
+    icon: Settings,
+    dot: 'bg-muted-foreground',
+    text: 'text-muted-foreground',
+    label: 'System',
+  },
   turn: { icon: RotateCcw, dot: 'bg-blue-400', text: 'text-blue-600', label: 'Turn' },
   score: { icon: Trophy, dot: 'bg-amber-400', text: 'text-amber-600', label: 'Score' },
   action: { icon: Zap, dot: 'bg-green-400', text: 'text-green-600', label: 'Action' },
@@ -122,19 +127,17 @@ function TimelineEventItem({
           <div className="flex items-start gap-1.5 min-w-0">
             <Icon className={cn('h-3 w-3 mt-0.5 flex-shrink-0', config.text)} />
             <div className="min-w-0">
-              <p className={cn('font-nunito text-xs font-medium', config.text)}>{event.label}</p>
+              <p className={cn('text-xs font-medium', config.text)}>{event.label}</p>
               {event.playerName && (
-                <p className="font-nunito text-[10px] text-muted-foreground">by {event.playerName}</p>
+                <p className="text-[10px] text-muted-foreground">by {event.playerName}</p>
               )}
             </div>
           </div>
           <div className="flex items-center gap-1 flex-shrink-0">
             {event.turnNumber != null && (
-              <span className="font-nunito text-[10px] text-muted-foreground">T{event.turnNumber}</span>
+              <span className="text-[10px] text-muted-foreground">T{event.turnNumber}</span>
             )}
-            <span className="font-nunito text-[10px] text-muted-foreground tabular-nums">
-              {formattedTime}
-            </span>
+            <span className="text-[10px] text-muted-foreground tabular-nums">{formattedTime}</span>
             {hasDetails &&
               (isExpanded ? (
                 <ChevronUp className="h-3 w-3 text-slate-300" />
@@ -148,7 +151,7 @@ function TimelineEventItem({
         {isExpanded && hasDetails && (
           <div className="mt-1.5 pl-5 space-y-1">
             {event.description && (
-              <p className="font-nunito text-[10px] text-muted-foreground">{event.description}</p>
+              <p className="text-[10px] text-muted-foreground">{event.description}</p>
             )}
             {event.snapshotId && onNavigateToSnapshot && (
               <button
@@ -156,7 +159,7 @@ function TimelineEventItem({
                   e.stopPropagation();
                   onNavigateToSnapshot(event.snapshotId!);
                 }}
-                className="font-nunito text-[10px] text-indigo-500 hover:text-indigo-700 underline"
+                className="text-[10px] text-indigo-500 hover:text-indigo-700 underline"
                 data-testid={`navigate-snapshot-${event.snapshotId}`}
               >
                 View snapshot
@@ -188,7 +191,7 @@ function FilterChip({
     <button
       onClick={onClick}
       className={cn(
-        'flex items-center gap-1 rounded-full px-2 py-0.5 font-nunito text-[10px] font-medium transition-colors',
+        'flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium transition-colors',
         active
           ? `${config.text} bg-card shadow-sm border border-border`
           : 'text-muted-foreground hover:text-muted-foreground'
@@ -210,8 +213,8 @@ export function EventsTimeline({ data, actions }: EventsTimelineProps) {
     return (
       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
         <Activity className="h-8 w-8 mb-2 opacity-50" />
-        <p className="font-nunito text-sm">No events yet</p>
-        <p className="font-nunito text-xs mt-1">Events will appear as the session progresses</p>
+        <p className="text-sm">No events yet</p>
+        <p className="text-xs mt-1">Events will appear as the session progresses</p>
       </div>
     );
   }
@@ -274,7 +277,7 @@ export function EventsTimeline({ data, actions }: EventsTimelineProps) {
       </div>
 
       {/* Event count */}
-      <p className="font-nunito text-[10px] text-muted-foreground">
+      <p className="text-[10px] text-muted-foreground">
         {filteredEvents.length} of {data.totalEvents} events
       </p>
 
@@ -295,7 +298,7 @@ export function EventsTimeline({ data, actions }: EventsTimelineProps) {
       {/* Filtered empty state */}
       {filteredEvents.length === 0 && activeFilters.size > 0 && (
         <div className="flex flex-col items-center py-4 text-muted-foreground">
-          <p className="font-nunito text-xs">No events match the selected filters</p>
+          <p className="text-xs">No events match the selected filters</p>
         </div>
       )}
     </div>

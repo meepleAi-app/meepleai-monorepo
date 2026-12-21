@@ -22,6 +22,11 @@ interface ScoreInputProps {
   participants: Participant[];
   rounds: number[];
   categories?: string[];
+  /**
+   * #5315: a score must name one of `categories` (a live game scores only on the dimensions of its scoring config):
+   * the first is chosen at the start, and «no category» is not offered.
+   */
+  requireCategory?: boolean;
   currentRound?: number;
   onSubmit: (data: {
     participantId: string;
@@ -37,6 +42,7 @@ export function ScoreInput({
   participants,
   rounds,
   categories = [],
+  requireCategory = false,
   currentRound,
   onSubmit,
   onUndo,
@@ -45,7 +51,9 @@ export function ScoreInput({
   const { t } = useTranslation();
   const [participantId, setParticipantId] = useState<string>('');
   const [roundNumber, setRoundNumber] = useState<number | null>(currentRound ?? null);
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(
+    requireCategory ? (categories[0] ?? null) : null
+  );
   const [scoreValue, setScoreValue] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -216,7 +224,9 @@ export function ScoreInput({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="none">{t('sessionScoreInput.noCategory')}</SelectItem>
+                  {requireCategory ? null : (
+                    <SelectItem value="none">{t('sessionScoreInput.noCategory')}</SelectItem>
+                  )}
                   {categories.map(cat => (
                     <SelectItem key={cat} value={cat}>
                       {cat}

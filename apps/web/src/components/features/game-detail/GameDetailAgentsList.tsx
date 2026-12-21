@@ -73,9 +73,7 @@ export function GameDetailAgentsList(props: GameDetailAgentsListProps): ReactEle
     >
       <header className="flex items-baseline justify-between gap-2">
         <div>
-          <h3 className="font-display text-[15px] font-extrabold text-foreground">
-            {labels.title}
-          </h3>
+          <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{labels.subtitle}</p>
         </div>
       </header>
@@ -100,7 +98,7 @@ export function GameDetailAgentsList(props: GameDetailAgentsListProps): ReactEle
           <span aria-hidden="true" className="text-2xl">
             ⚠️
           </span>
-          <p className="font-display text-[14px] font-bold text-rose-700 dark:text-rose-400">
+          <p className="text-[14px] font-bold text-rose-700 dark:text-rose-400">
             {labels.errorLabel}
           </p>
           <p className="text-[12px] text-muted-foreground">{labels.errorSubtitle}</p>
@@ -108,7 +106,7 @@ export function GameDetailAgentsList(props: GameDetailAgentsListProps): ReactEle
             type="button"
             onClick={state.retry}
             data-slot="game-detail-agents-retry"
-            className="rounded-md border border-rose-300 bg-transparent px-4 py-2 font-display text-[12px] font-bold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:border-rose-700/50 dark:text-rose-400 dark:hover:bg-rose-950/20"
+            className="rounded-md border border-rose-300 bg-transparent px-4 py-2 text-[12px] font-bold text-rose-700 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 dark:border-rose-700/50 dark:text-rose-400 dark:hover:bg-rose-950/20"
           >
             {labels.retryLabel}
           </button>
@@ -121,9 +119,7 @@ export function GameDetailAgentsList(props: GameDetailAgentsListProps): ReactEle
           <span aria-hidden="true" className="text-3xl">
             🤖
           </span>
-          <h4 className="font-display text-[14px] font-extrabold text-foreground">
-            {labels.empty}
-          </h4>
+          <h4 className="text-[14px] font-extrabold text-foreground">{labels.empty}</h4>
           <p className="max-w-sm text-[12px] text-muted-foreground">{labels.emptySubtitle}</p>
         </div>
       ) : (
@@ -143,7 +139,7 @@ export function GameDetailAgentsList(props: GameDetailAgentsListProps): ReactEle
                 🤖
               </div>
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-display text-[14px] font-extrabold text-foreground">
+                <span className="truncate text-[14px] font-extrabold text-foreground">
                   {agent.name}
                 </span>
                 <span className="truncate font-mono text-[11px] font-semibold text-muted-foreground">
@@ -169,7 +165,7 @@ export function GameDetailAgentsList(props: GameDetailAgentsListProps): ReactEle
                 href={`/agents/${agent.id}`}
                 aria-label={labels.openAriaLabel.replace('{name}', agent.name)}
                 data-slot="game-detail-agent-open"
-                className="rounded-md border border-border px-2 py-1 font-display text-[11px] font-extrabold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-md border border-border px-2 py-1 text-[11px] font-extrabold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 ↗
               </Link>

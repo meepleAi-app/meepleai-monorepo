@@ -56,7 +56,7 @@ internal sealed class GameLibraryQuotaService : IGameLibraryQuotaService
                 userId, currentCount, maxGames, userTier.Value);
 
             return LibraryQuotaResult.Denied(
-                $"Game library limit reached ({maxGames} games for {userTier.Value} tier). Upgrade your subscription to add more games.",
+                $"Game library limit reached ({maxGames} games for {userTier.Value} tier). Remove a game from your library to add another.",
                 currentCount,
                 maxGames);
         }

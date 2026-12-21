@@ -44,7 +44,10 @@ import { seedCookieConsent } from '../_helpers/seedCookieConsent';
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 const GAME_ID = '00000000-0000-4000-8000-000000000581';
 
-async function gotoGameDetailReady(page: Page, search = ''): Promise<void> {
+// #5315: with the visual-test fixture this suite runs on, `/games/[id]` does not route (the fixture replaces the read),
+// so the catalog page shows anyway. The fixture is a game in the library: if the suite ever runs without the fixture,
+// `?vista=catalogo` («Vedi nel catalogo ›» of the game page) keeps it on the catalog page instead of `/library/[gameId]`.
+async function gotoGameDetailReady(page: Page, search = '?vista=catalogo'): Promise<void> {
   await seedAuthSession(page);
   await seedCookieConsent(page);
   await mockAuthEndpoints(page);

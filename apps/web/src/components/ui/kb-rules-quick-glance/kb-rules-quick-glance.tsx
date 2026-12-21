@@ -85,7 +85,7 @@ export function KBRulesQuickGlance({
             ⚠
           </span>
           <div className="min-w-0 flex-1">
-            <div className="font-display text-xs font-extrabold text-foreground">{errorTitle}</div>
+            <div className="text-xs font-extrabold text-foreground">{errorTitle}</div>
             <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{errorMessage}</p>
             <div className="mt-1.5 flex gap-1.5">
               <button

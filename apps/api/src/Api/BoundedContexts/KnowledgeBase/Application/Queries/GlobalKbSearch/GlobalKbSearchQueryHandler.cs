@@ -7,6 +7,7 @@ using Api.Middleware.Exceptions;
 using Api.Observability;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.GlobalKbSearch;
 
@@ -151,6 +152,7 @@ internal sealed class GlobalKbSearchQueryHandler
             .SearchAsync(
                 query: query.Query,
                 gameIds: accessibleGameIds,
+                viewer: PdfViewer.Of(query.UserId), // #5281: the public PDFs and the searcher's
                 limit: probeLimit,
                 perGame: PerGameRetrievalParameters.From(profile.Content),
                 mode: query.Mode,

@@ -23,11 +23,11 @@ export function EntityZone({ entity, title, count, viewAllHref, children }: Enti
         <span
           data-testid="entity-badge"
           role="presentation"
-          className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--e)/0.12)] px-2 py-0.5 font-quicksand text-[11px] font-extrabold uppercase tracking-wider text-[hsl(var(--e))]"
+          className="inline-flex items-center gap-1 rounded-md bg-[hsl(var(--e)/0.12)] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[hsl(var(--e))]"
         >
           {entity}
         </span>
-        <h2 id={titleId} className="font-quicksand text-xl font-bold text-foreground">
+        <h2 id={titleId} className="text-xl font-bold text-foreground">
           {title}
         </h2>
         <span
@@ -40,7 +40,7 @@ export function EntityZone({ entity, title, count, viewAllHref, children }: Enti
           <Link
             href={viewAllHref}
             aria-label={`Vedi tutti i ${title}, vai a ${viewAllHref}`}
-            className="ml-auto font-quicksand text-sm font-bold text-[hsl(var(--e))] hover:underline"
+            className="ml-auto text-sm font-bold text-[hsl(var(--e))] hover:underline"
           >
             Vedi tutti →
           </Link>

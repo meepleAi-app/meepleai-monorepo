@@ -77,7 +77,7 @@ function LoadingState({ className, testId }: { className?: string; testId?: stri
     >
       <div className="flex flex-col items-center gap-3 text-muted-foreground">
         <Loader2 className="h-8 w-8 animate-spin" />
-        <span className="font-nunito text-sm">Caricamento...</span>
+        <span className="text-sm">Caricamento...</span>
       </div>
     </div>
   );
@@ -103,7 +103,7 @@ function ErrorState({
     >
       <div className="flex flex-col items-center gap-3 text-red-400">
         <AlertCircle className="h-8 w-8" />
-        <span className="font-nunito text-sm">{error}</span>
+        <span className="text-sm">{error}</span>
       </div>
     </div>
   );
@@ -122,9 +122,9 @@ function StatCard({
     <div className={cn('rounded-lg border p-2.5', COLORS.accentBorder, `${COLORS.accentBg}/30`)}>
       <div className="flex items-center gap-1.5 mb-1">
         <Icon className={cn('h-3.5 w-3.5', COLORS.accent)} />
-        <span className="font-nunito text-[10px] text-muted-foreground">{label}</span>
+        <span className="text-[10px] text-muted-foreground">{label}</span>
       </div>
-      <p className={cn('font-quicksand text-sm font-bold', COLORS.accent)}>{value}</p>
+      <p className={cn('text-sm font-bold', COLORS.accent)}>{value}</p>
     </div>
   );
 }
@@ -144,7 +144,7 @@ function TabTrigger({
     <TabsTrigger
       value={value}
       className={cn(
-        'flex items-center gap-1.5 px-3 py-1.5 font-nunito text-xs font-medium',
+        'flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium',
         'data-[state=active]:bg-card data-[state=active]:shadow-sm',
         COLORS.activeAccent,
         'transition-all duration-200'
@@ -193,17 +193,13 @@ function DetailsTab({ data }: { data: SharedGameDetailData }) {
         <div className="flex items-center gap-2 rounded-lg bg-orange-50/50 border border-orange-200/40 p-3">
           <Star className="h-5 w-5 text-orange-500" />
           <div>
-            <p className="font-quicksand text-lg font-bold text-orange-700">
-              {data.averageRating.toFixed(1)}
-            </p>
-            <p className="font-nunito text-[10px] text-orange-500">Rating medio</p>
+            <p className="text-lg font-bold text-orange-700">{data.averageRating.toFixed(1)}</p>
+            <p className="text-[10px] text-orange-500">Rating medio</p>
           </div>
         </div>
       )}
       {data.description && (
-        <p className="font-nunito text-xs text-muted-foreground leading-relaxed">
-          {data.description}
-        </p>
+        <p className="text-xs text-muted-foreground leading-relaxed">{data.description}</p>
       )}
     </div>
   );
@@ -221,13 +217,11 @@ function DocumentRow({ doc }: { doc: SharedGameDocumentInfo }) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-          <span className="font-nunito text-xs font-medium text-foreground truncate">
-            {typeLabel}
-          </span>
-          <span className="font-nunito text-[10px] text-muted-foreground">v{doc.version}</span>
+          <span className="text-xs font-medium text-foreground truncate">{typeLabel}</span>
+          <span className="text-[10px] text-muted-foreground">v{doc.version}</span>
         </div>
         {doc.isActive && (
-          <span className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold font-nunito bg-green-100 text-green-700">
+          <span className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold bg-green-100 text-green-700">
             Attivo
           </span>
         )}
@@ -247,13 +241,13 @@ function DocumentsTab({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="font-nunito text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {data.documents.length} documento{data.documents.length !== 1 ? 'i' : ''}
         </span>
         <div className="flex items-center gap-2">
           <Link
             href="/admin/knowledge-base/queue"
-            className="flex items-center gap-1 font-nunito text-[10px] text-orange-600 hover:text-orange-700 transition-colors"
+            className="flex items-center gap-1 text-[10px] text-orange-600 hover:text-orange-700 transition-colors"
           >
             Vedi coda
             <ExternalLink className="h-3 w-3" />
@@ -263,7 +257,7 @@ function DocumentsTab({
             onClick={onUploadPdf}
             className={cn(
               'flex items-center gap-1 rounded-lg px-2.5 py-1.5',
-              'font-nunito text-[10px] font-bold',
+              'text-[10px] font-bold',
               'bg-orange-100 text-orange-700 border border-orange-200',
               'hover:bg-orange-200 transition-colors'
             )}
@@ -277,8 +271,8 @@ function DocumentsTab({
       {data.documents.length === 0 ? (
         <div className="rounded-lg bg-muted border border-border/40 p-6 text-center">
           <FileText className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="font-nunito text-xs text-muted-foreground">Nessun documento caricato</p>
-          <p className="font-nunito text-[10px] text-slate-300 mt-1">
+          <p className="text-xs text-muted-foreground">Nessun documento caricato</p>
+          <p className="text-[10px] text-slate-300 mt-1">
             Carica un PDF per iniziare l&apos;indicizzazione
           </p>
         </div>
@@ -313,7 +307,7 @@ function KbCardsTab({ data }: { data: SharedGameDetailData }) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="font-nunito text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {completedCards.length} card indicizzat{completedCards.length !== 1 ? 'e' : 'a'}
         </span>
         {/* Issue #4138: a "Crea Agente" button stood here — per-game agents are gone (ADR-094). */}
@@ -322,10 +316,8 @@ function KbCardsTab({ data }: { data: SharedGameDetailData }) {
       {groups.length === 0 ? (
         <div className="rounded-lg bg-muted border border-border/40 p-6 text-center">
           <BookOpen className="h-8 w-8 text-slate-300 mx-auto mb-2" />
-          <p className="font-nunito text-xs text-muted-foreground">Nessuna KB card generata</p>
-          <p className="font-nunito text-[10px] text-slate-300 mt-1">
-            Indicizza un PDF per creare le card
-          </p>
+          <p className="text-xs text-muted-foreground">Nessuna KB card generata</p>
+          <p className="text-[10px] text-slate-300 mt-1">Indicizza un PDF per creare le card</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -339,10 +331,10 @@ function KbCardsTab({ data }: { data: SharedGameDetailData }) {
                 {/* Group header */}
                 <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 border-b border-border/40">
                   <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  <span className="font-nunito text-[10px] font-bold text-muted-foreground truncate">
+                  <span className="text-[10px] font-bold text-muted-foreground truncate">
                     {fileName}
                   </span>
-                  <span className="ml-auto font-nunito text-[9px] text-muted-foreground shrink-0">
+                  <span className="ml-auto text-[9px] text-muted-foreground shrink-0">
                     {cards.length} card
                   </span>
                 </div>
@@ -360,24 +352,24 @@ function KbCardsTab({ data }: { data: SharedGameDetailData }) {
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className={cn(
-                              'rounded-full px-2 py-0.5 text-[9px] font-bold font-nunito border',
+                              'rounded-full px-2 py-0.5 text-[9px] font-bold border',
                               statusStyle
                             )}
                           >
                             {card.indexingStatus}
                           </span>
                           {card.documentType && (
-                            <span className="font-nunito text-[9px] text-muted-foreground">
+                            <span className="text-[9px] text-muted-foreground">
                               {card.documentType}
                             </span>
                           )}
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
-                          <span className="font-nunito text-[9px] text-muted-foreground">
+                          <span className="text-[9px] text-muted-foreground">
                             {card.chunkCount} chunk
                           </span>
                           {card.indexedAt && (
-                            <span className="font-nunito text-[9px] text-slate-300">
+                            <span className="text-[9px] text-slate-300">
                               {new Date(card.indexedAt).toLocaleDateString('it-IT', {
                                 day: '2-digit',
                                 month: '2-digit',
@@ -443,11 +435,11 @@ export const SharedGameExtraMeepleCard = React.memo(function SharedGameExtraMeep
         <div className="relative flex h-full flex-col justify-end p-5">
           <div className="flex items-end justify-between">
             <div className="space-y-0.5">
-              <h2 className="font-quicksand text-xl font-bold text-white leading-tight line-clamp-2">
+              <h2 className="text-xl font-bold text-white leading-tight line-clamp-2">
                 {data.title}
               </h2>
               {data.publisher && (
-                <p className="font-nunito text-sm text-foreground/80">
+                <p className="text-sm text-foreground/80">
                   {data.publisher}
                   {data.yearPublished ? ` (${data.yearPublished})` : ''}
                 </p>
@@ -455,9 +447,7 @@ export const SharedGameExtraMeepleCard = React.memo(function SharedGameExtraMeep
             </div>
             <div className="flex items-center gap-1 rounded-full bg-card/20 backdrop-blur-sm px-2.5 py-1">
               <FileText className="h-3 w-3 text-white" />
-              <span className="font-quicksand text-sm font-bold text-white">
-                {data.documents.length} doc
-              </span>
+              <span className="text-sm font-bold text-white">{data.documents.length} doc</span>
             </div>
           </div>
         </div>

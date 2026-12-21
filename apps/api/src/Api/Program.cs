@@ -304,6 +304,7 @@ builder.Services.Configure<RateLimitConfiguration>(builder.Configuration.GetSect
 builder.Services.Configure<FollowUpQuestionsConfiguration>(builder.Configuration.GetSection("FollowUpQuestions")); // CHAT-02
 builder.Services.Configure<RagPromptsConfiguration>(builder.Configuration.GetSection("RagPrompts")); // AI-07.1: RAG prompt templates
 builder.Services.Configure<HybridCacheConfiguration>(builder.Configuration.GetSection("HybridCache")); // PERF-05: HybridCache configuration
+builder.Services.Configure<AiResponseCacheOptions>(builder.Configuration.GetSection(AiResponseCacheOptions.SectionName)); // #5270: AI answer cache, off by default
 builder.Services.Configure<HybridSearchConfiguration>(builder.Configuration.GetSection("HybridSearch")); // AI-14: Hybrid search configuration
 builder.Services.Configure<WeeklyEvaluationConfiguration>(builder.Configuration.GetSection("QualityEvaluation")); // BGAI-042: Weekly evaluation configuration
 builder.Services.Configure<BggImportQueueConfiguration>(builder.Configuration.GetSection("BggImportQueue")); // ISSUE-3541: BGG import queue configuration
@@ -369,22 +370,9 @@ builder.Services.AddHostedService<Api.Observability.GamebookCacheWarmupService>(
 // Issue #1449: FluentValidation for CQRS pipeline
 builder.Services.AddFluentValidation();
 
-// DDD-PHASE1: MediatR for CQRS (Commands, Queries, Handlers)
-// Issue #1449: Add ValidationBehavior to MediatR pipeline
-builder.Services.AddMediatR(cfg =>
-{
-    cfg.RegisterServicesFromAssembly(typeof(Program).Assembly);
-    cfg.AddOpenBehavior(typeof(Api.SharedKernel.Application.Behaviors.ValidationBehavior<,>));
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.Administration.Application.Behaviors.AuditLoggingBehavior<,>)); // Issue #3691: Audit logging
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.Authentication.Application.Behaviors.TwoFactorEnforcementBehavior<,>)); // Issue #186 P1.1: 2FA admin enforcement (shadow mode)
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.SessionTracking.Application.Behaviors.ValidatePlayerRoleBehavior<,>)); // Issue #4765: Role validation
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.KbQuality.Application.Behaviors.EvalRateLimitBehavior<,>)); // Issue #1675: KB quality eval sliding rate limit (registered BEFORE cost cap)
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.KbQuality.Application.Behaviors.EvalCostCapBehavior<,>)); // Issue #1675: KB quality eval cost cap (D-H, A1)
-    cfg.AddOpenBehavior(typeof(Api.BoundedContexts.UserNotifications.Application.Behaviors.NotificationDedupePipelineBehavior<,>)); // #2383 (ADR-068/072): swallow 23505 on UX_notifications_user_source_event_id (race-safe idempotent dispatch)
-    var mediatrLicenseKey = Environment.GetEnvironmentVariable("MEDIATR_LICENSE_KEY");
-    if (!string.IsNullOrWhiteSpace(mediatrLicenseKey))
-        cfg.LicenseKey = mediatrLicenseKey;
-});
+// DDD-PHASE1: MediatR for CQRS (Commands, Queries, Handlers) and the pipeline behaviors, in order (#5310: in an
+// extension, so that the architecture tests read these registrations)
+builder.Services.AddMediatRPipeline(Environment.GetEnvironmentVariable("MEDIATR_LICENSE_KEY"));
 
 // Issue #1534: the open-generic DomainEventAuditHandler<TEvent> is auto-registered by
 // MediatR's RegisterServicesFromAssembly above. No explicit AddTransient registration
@@ -1019,6 +1007,7 @@ v1Api.MapRateLimitAdminEndpoints();    // Issue #2738: Rate limit admin manageme
 v1Api.MapSessionLimitsConfigEndpoints(); // Issue #3070: Session limits config
 v1Api.MapPdfTierUploadLimitsConfigEndpoints(); // Issue #3333: PDF tier upload limits config (bulk)
 v1Api.MapAdminTierEndpoints();         // E2-1: Admin tier CRUD
+v1Api.MapPublicTierEndpoints();        // #4387: limiti pubblici dei piani free e premium, per /pricing
 v1Api.MapSessionInviteEndpoints();     // E3-1: Session invite flow
 v1Api.MapAnalyticsEndpoints();         // Dashboard statistics & metrics
 v1Api.MapActivityTimelineEndpoints();  // Issue #4315: Activity timeline with page-based pagination

@@ -32,7 +32,7 @@ export function EmptyCTA({ entity, icon, title, sub, actions }: EmptyCTAProps): 
         {icon}
       </span>
       <div>
-        <p className="font-quicksand text-base font-bold text-foreground">{title}</p>
+        <p className="text-base font-bold text-foreground">{title}</p>
         <p className="mt-1 max-w-sm text-sm leading-relaxed text-muted-foreground">{sub}</p>
       </div>
       {actions.length > 0 && (
@@ -43,8 +43,8 @@ export function EmptyCTA({ entity, icon, title, sub, actions }: EmptyCTAProps): 
               href={action.href}
               className={
                 action.primary
-                  ? 'inline-flex items-center gap-1 rounded-full bg-[hsl(var(--e))] px-4 py-2 font-quicksand text-xs font-bold text-white shadow-sm transition-transform hover:scale-[1.03]'
-                  : 'inline-flex items-center gap-1 rounded-full border border-[hsl(var(--e)/0.6)] bg-transparent px-4 py-2 font-quicksand text-xs font-bold text-[hsl(var(--e))]'
+                  ? 'inline-flex items-center gap-1 rounded-full bg-[hsl(var(--e))] px-4 py-2 text-xs font-bold text-white shadow-sm transition-transform hover:scale-[1.03]'
+                  : 'inline-flex items-center gap-1 rounded-full border border-[hsl(var(--e)/0.6)] bg-transparent px-4 py-2 text-xs font-bold text-[hsl(var(--e))]'
               }
             >
               {action.label}

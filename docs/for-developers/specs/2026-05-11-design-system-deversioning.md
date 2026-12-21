@@ -7,7 +7,7 @@
 | **Last sync** | 2026-05-13 (umbrella #1023 spec-panel review) |
 | **Author** | spec-panel (Wiegers/Cockburn/Fowler/Adzic/Crispin/Nygard) |
 | **Supersedes (partial)** | [`2026-04-26-v2-design-migration.md`](./2026-04-26-v2-design-migration.md) — Phase 0 matrix logic obsoleted post-migration |
-| **Related** | [`v2-migration-matrix.md`](../frontend/v2-migration-matrix.md), [`sp3-shared-game-detail.jsx`](../../../admin-mockups/design_files/sp3-shared-game-detail.jsx) |
+| **Related** | [`v2-migration-matrix.md`](../frontend/v2-migration-matrix.md), `sp3-shared-game-detail.jsx` (tolto da #2988: `git show 90f731b4f6^:admin-mockups/design_files/sp3-shared-game-detail.jsx`) |
 | **Branch convention** | `feature/issue-{N}-deversioning-{stage}` per PR stage |
 
 ## 1. Problem statement
@@ -149,8 +149,8 @@ apps/web/src/components/
 | `hub/<entity>` (NEW public) | 3 mockup pronti³ | mockup canonici merged via #1148 (sp4-hub-{games,agents,toolkits}) |
 
 ¹ `dashboard` re-etichettato da `NEW` a `REFACTOR-FORWARD` dopo spec-panel 2026-05-14 (D2): `DashboardClient.tsx` PR #309 (chat/session-centric) verrà sostituito dal target mockup (entity-overview-centric). Features kept/dropped/added documentate nel mockup JSDoc top. Sub-issue Pre-Stage-3: #1149.
-² Mockup canonico: [`sp4-dashboard.{html,jsx}`](../../../admin-mockups/design_files/sp4-dashboard.jsx). Hero greeting + 4 KPI grid + 5 entity sections (4 in 2×2 grid + Events full-width).
-³ Mockup canonici: [`sp4-hub-games.{html,jsx}`](../../../admin-mockups/design_files/sp4-hub-games.jsx), [`sp4-hub-agents.{html,jsx}`](../../../admin-mockups/design_files/sp4-hub-agents.jsx), [`sp4-hub-toolkits.{html,jsx}`](../../../admin-mockups/design_files/sp4-hub-toolkits.jsx). Auth model: `/hub/games` pubblico, `/hub/agents` + `/hub/toolkits` authenticated (decisione D1 spec-panel 2026-05-14).
+² Mockup canonico: `sp4-dashboard.{html,jsx}`, tolto da #3048 (#2114): `git show a924891c0f^:admin-mockups/design_files/sp4-dashboard.jsx`. Hero greeting + 4 KPI grid + 5 entity sections (4 in 2×2 grid + Events full-width).
+³ Mockup canonici: `sp4-hub-games.{html,jsx}`, `sp4-hub-agents.{html,jsx}`, `sp4-hub-toolkits.{html,jsx}`, ritirati da #2308: `git show 61bad9e49a^:admin-mockups/design_files/sp4-hub-games.jsx` (idem `sp4-hub-agents.jsx`, `sp4-hub-toolkits.jsx`). Auth model: `/hub/games` pubblico, `/hub/agents` + `/hub/toolkits` authenticated (decisione D1 spec-panel 2026-05-14).
 | `game-nights` (Wave 3) | 8 | Tier L — richiede Phase 0.5 contract |
 | `discover` (Wave 3) | 6 | Tier L — richiede Phase 0.5 contract |
 
@@ -227,7 +227,7 @@ export const entityRoute = {
 
 Route group: `apps/web/src/app/(authenticated)/dashboard/`
 
-Mockup canonico (PR #1149): [`admin-mockups/design_files/sp4-dashboard.{html,jsx}`](../../../admin-mockups/design_files/sp4-dashboard.jsx)
+Mockup canonico (PR #1149): `admin-mockups/design_files/sp4-dashboard.{html,jsx}`, tolto da #3048 (#2114): `git show a924891c0f^:admin-mockups/design_files/sp4-dashboard.jsx`
 
 Layout: **Hero greeting + 4 KPI grid** sopra una griglia 2×2 di sezioni per entità + Events full-width:
 
@@ -271,9 +271,9 @@ Catalogo pubblico **browse globale** per entità principali:
 - `/hub/agents` + `/hub/toolkits`: **authenticated** — install inline (hover-revealed); no StickyCTA.
 
 Mockup canonici (PR #1148):
-- [`admin-mockups/design_files/sp4-hub-games.{html,jsx}`](../../../admin-mockups/design_files/sp4-hub-games.jsx)
-- [`admin-mockups/design_files/sp4-hub-agents.{html,jsx}`](../../../admin-mockups/design_files/sp4-hub-agents.jsx)
-- [`admin-mockups/design_files/sp4-hub-toolkits.{html,jsx}`](../../../admin-mockups/design_files/sp4-hub-toolkits.jsx)
+- `admin-mockups/design_files/sp4-hub-games.{html,jsx}`, ritirato da #2308: `git show 61bad9e49a^:admin-mockups/design_files/sp4-hub-games.jsx`
+- `admin-mockups/design_files/sp4-hub-agents.{html,jsx}`, ritirato da #2308: `git show 61bad9e49a^:admin-mockups/design_files/sp4-hub-agents.jsx`
+- `admin-mockups/design_files/sp4-hub-toolkits.{html,jsx}`, ritirato da #2308: `git show 61bad9e49a^:admin-mockups/design_files/sp4-hub-toolkits.jsx`
 
 Detail "hub" (`/hub/<entity>/[id]`) usa `DetailPageLayout variant="public"` con `StickyCTA` "Accedi per installare" (pattern SP3, fuori scope #1148).
 
@@ -311,7 +311,7 @@ Detail "hub" (`/hub/<entity>/[id]`) usa `DetailPageLayout variant="public"` con 
 
 Originariamente sezione "Open questions"; tutte chiuse durante Stage 1+2 (vedi §12 change log).
 
-- ~~Q1: Quale subagent per Stage 1 audit?~~ **Risolto** in #1024 / PR #1028 — `frontend-architect` + Playwright visual diff. Report finale: [`docs/for-developers/audits/2026-05-11-mockup-conformity.md`](../audits/2026-05-11-mockup-conformity.md).
+- ~~Q1: Quale subagent per Stage 1 audit?~~ **Risolto** in #1024 / PR #1028 — `frontend-architect` + Playwright visual diff. Report finale: `docs/for-developers/audits/2026-05-11-mockup-conformity.md`, tolto da #1343 (`git show 15d26f57cd^:docs/for-developers/audits/2026-05-11-mockup-conformity.md`).
 - ~~Q2: Naming definitivo `components/features/` vs `components/feature/` vs `components/compositions/`?~~ **Risolto** in #1025 / PR #1032 — adottato `components/features/` (compositions) e `components/ui/` (primitives).
 - ~~Q3: Aprire umbrella issue per tracking?~~ **Risolto** — umbrella aperta come #1023, sotto-issue #1024 / #1025 / #1026 per stage.
 
@@ -321,7 +321,7 @@ Originariamente sezione "Open questions"; tutte chiuse durante Stage 1+2 (vedi �
 - Existing migration matrix (sarà superseded dallo Stage 1 report): [`v2-migration-matrix.md`](../frontend/v2-migration-matrix.md)
 - Token system: [`v2-token-system.md`](../frontend/v2-token-system.md), audit [`v2-a11y-token-audit.md`](../frontend/v2-a11y-token-audit.md)
 - ConnectionBar reference: PR #549/#552
-- SP3 reference implementation: [`sp3-shared-game-detail.jsx`](../../../admin-mockups/design_files/sp3-shared-game-detail.jsx)
+- SP3 reference implementation: `sp3-shared-game-detail.jsx`, tolto da #2988: `git show 90f731b4f6^:admin-mockups/design_files/sp3-shared-game-detail.jsx`
 
 ## 12. Change log
 

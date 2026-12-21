@@ -107,6 +107,22 @@ export function useCancelGuestInvitation(gameNightId: string) {
   });
 }
 
+/**
+ * #4706: the organizer sends a pending invitation by email again. Nothing on screen changes when it works, but a
+ * refusal because the guest answered in the meantime (409) means the list on screen is stale, and the counts
+ * with it: the night namespace is refreshed either way, as after a withdrawal.
+ */
+export function useResendGuestInvitation(gameNightId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (invitationId: string) =>
+      api.gameNights.resendGuestInvitation(gameNightId, invitationId),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: gameNightKeys.all });
+    },
+  });
+}
+
 export function useCreateGameNight() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -93,7 +93,7 @@ public class StreamDebugQaQueryHandlerTests
             Arg.Any<ChatThread?>(),                    // chatThread
             Arg.Is<UserTier?>(t => t != null && t.Value == "enterprise"), // admin gets Enterprise
             "it",                                      // agentLanguage from agent.ChatLanguage
-            Arg.Any<CancellationToken>(),
+            Arg.Any<PdfViewer>(), Arg.Any<CancellationToken>(),
             Arg.Any<IRagDebugEventCollector?>(),
             Arg.Any<RetrievalProfile?>());
 
@@ -133,7 +133,7 @@ public class StreamDebugQaQueryHandlerTests
             Arg.Any<ChatThread?>(),
             Arg.Any<UserTier?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>(),
+            Arg.Any<PdfViewer>(), Arg.Any<CancellationToken>(),
             Arg.Any<IRagDebugEventCollector?>(),
             Arg.Is<RetrievalProfile?>(p => p != null && p.TopK == 15));
     }
@@ -166,7 +166,7 @@ public class StreamDebugQaQueryHandlerTests
             Arg.Any<ChatThread?>(),
             Arg.Any<UserTier?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>(),
+            Arg.Any<PdfViewer>(), Arg.Any<CancellationToken>(),
             Arg.Any<IRagDebugEventCollector?>(),
             Arg.Is<RetrievalProfile?>(p => p == null));
     }
@@ -202,7 +202,7 @@ public class StreamDebugQaQueryHandlerTests
             Arg.Any<ChatThread?>(),
             Arg.Any<UserTier?>(),
             "en",
-            Arg.Any<CancellationToken>(),
+            Arg.Any<PdfViewer>(), Arg.Any<CancellationToken>(),
             Arg.Any<IRagDebugEventCollector?>(),
             Arg.Any<RetrievalProfile?>());
     }
@@ -317,8 +317,8 @@ public class StreamDebugQaQueryHandlerTests
 
     private void SetupEmptyDocuments()
     {
-        _pdfDocumentRepository.FindByGameIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(new List<Api.BoundedContexts.DocumentProcessing.Domain.Entities.PdfDocument>());
+        _pdfDocumentRepository.GetReadinessRowsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyCollection<Guid>?>(), Arg.Any<CancellationToken>())
+            .Returns(new List<Api.BoundedContexts.DocumentProcessing.Domain.Repositories.PdfReadinessRow>());
     }
 
     private void SetupGameWithoutAgent()
@@ -350,7 +350,7 @@ public class StreamDebugQaQueryHandlerTests
             Arg.Any<ChatThread?>(),
             Arg.Any<UserTier?>(),
             Arg.Any<string>(),
-            Arg.Any<CancellationToken>(),
+            Arg.Any<PdfViewer>(), Arg.Any<CancellationToken>(),
             Arg.Any<IRagDebugEventCollector?>(),
             Arg.Any<RetrievalProfile?>())
             .Returns(assembled);

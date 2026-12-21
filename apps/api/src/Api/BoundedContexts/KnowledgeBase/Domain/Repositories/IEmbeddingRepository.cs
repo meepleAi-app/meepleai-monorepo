@@ -1,5 +1,6 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 
@@ -39,6 +40,7 @@ internal interface IEmbeddingRepository
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default);
 
@@ -53,6 +55,7 @@ internal interface IEmbeddingRepository
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default);
 
@@ -87,6 +90,7 @@ internal interface IEmbeddingRepository
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default);
 }

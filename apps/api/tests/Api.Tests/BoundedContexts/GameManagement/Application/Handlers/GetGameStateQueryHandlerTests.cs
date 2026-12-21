@@ -1,8 +1,8 @@
 using System.Text.Json;
-using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
+using Api.Tests.BoundedContexts.GameManagement.TestHelpers;
 using Moq;
 using Xunit;
 using FluentAssertions;
@@ -12,37 +12,34 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Handlers;
 
 /// <summary>
 /// Tests for GetGameStateQueryHandler.
-/// Issue #2403: GameSessionState Entity
+/// Issue #2403: GameSessionState Entity. Issue #5236: only the session creator reads the state;
+/// for anyone else the answer is the one of an unknown session (null).
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 public class GetGameStateQueryHandlerTests
 {
-    private readonly Mock<IGameSessionStateRepository> _stateRepositoryMock;
-    private readonly GetGameStateQueryHandler _handler;
+    private readonly Guid _sessionId = Guid.NewGuid();
+    private readonly Mock<IGameSessionStateRepository> _stateRepositoryMock = new();
 
-    public GetGameStateQueryHandlerTests()
-    {
-        _stateRepositoryMock = new Mock<IGameSessionStateRepository>();
-        _handler = new GetGameStateQueryHandler(_stateRepositoryMock.Object);
-    }
+    private GetGameStateQueryHandler HandlerFor(Guid? ownerId) =>
+        new(_stateRepositoryMock.Object, SessionOwnerDoubles.RepositoryWith(_sessionId, ownerId).Object);
 
     [Fact]
     public async Task Handle_WithExistingState_ReturnsStateDto()
     {
         // Arrange
         var state = CreateGameSessionState();
-        var query = new GetGameStateQuery(state.GameSessionId);
-
         _stateRepositoryMock
-            .Setup(r => r.GetBySessionIdAsync(state.GameSessionId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(state);
 
         // Act
-        var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator)
+            .Handle(new GetGameStateQuery(_sessionId, SessionOwnerDoubles.Creator), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
-        result.Id.Should().Be(state.Id);
+        result!.Id.Should().Be(state.Id);
         result.GameSessionId.Should().Be(state.GameSessionId);
         result.TemplateId.Should().Be(state.TemplateId);
         result.Version.Should().Be(state.Version);
@@ -52,54 +49,85 @@ public class GetGameStateQueryHandlerTests
     public async Task Handle_WithNonExistentState_ReturnsNull()
     {
         // Arrange
-        var sessionId = Guid.NewGuid();
-        var query = new GetGameStateQuery(sessionId);
-
         _stateRepositoryMock
-            .Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((GameSessionState?)null);
 
         // Act
-        var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator)
+            .Handle(new GetGameStateQuery(_sessionId, SessionOwnerDoubles.Creator), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().BeNull();
+    }
+
+    [Theory]
+    [MemberData(nameof(NotTheCreator))]
+    public async Task Handle_WhenTheCallerIsNotTheCreator_ReturnsNullWithoutReadingTheState(Guid? ownerId)
+    {
+        // #5236: someone else's session, or one with no owner, reads exactly like an unknown one.
+        _stateRepositoryMock
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateGameSessionState());
+
+        var result = await HandlerFor(ownerId)
+            .Handle(new GetGameStateQuery(_sessionId, SessionOwnerDoubles.Creator), TestContext.Current.CancellationToken);
+
+        result.Should().BeNull();
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSessionDoesNotExist_ReturnsNull()
+    {
+        var result = await HandlerFor(SessionOwnerDoubles.Creator)
+            .Handle(new GetGameStateQuery(Guid.NewGuid(), SessionOwnerDoubles.Creator), TestContext.Current.CancellationToken);
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WithAnEmptyRequester_IsRejectedBeforeReading()
+    {
+        var act = () => HandlerFor(ownerId: null)
+            .Handle(new GetGameStateQuery(_sessionId, Guid.Empty), TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Handle_WithCancellationToken_PassesToRepository()
     {
         // Arrange
-        var sessionId = Guid.NewGuid();
-        var query = new GetGameStateQuery(sessionId);
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
 
         _stateRepositoryMock
-            .Setup(r => r.GetBySessionIdAsync(sessionId, token))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, token))
             .ReturnsAsync((GameSessionState?)null);
 
         // Act
-        await _handler.Handle(query, token);
+        await HandlerFor(SessionOwnerDoubles.Creator).Handle(new GetGameStateQuery(_sessionId, SessionOwnerDoubles.Creator), token);
 
         // Assert
-        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(sessionId, token), Times.Once);
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(_sessionId, token), Times.Once);
     }
 
     [Fact]
     public async Task Handle_WithNullQuery_ThrowsArgumentNullException()
     {
-        // Act & Assert
-        var act =
-            () => _handler.Handle(null!, TestContext.Current.CancellationToken);
+        var act = () => HandlerFor(SessionOwnerDoubles.Creator).Handle(null!, TestContext.Current.CancellationToken);
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
-    private static GameSessionState CreateGameSessionState()
+    public static TheoryData<Guid?> NotTheCreator() => new() { SessionOwnerDoubles.Stranger, null };
+
+    private GameSessionState CreateGameSessionState()
     {
         return GameSessionState.Create(
             id: Guid.NewGuid(),
-            gameSessionId: Guid.NewGuid(),
+            gameSessionId: _sessionId,
             templateId: Guid.NewGuid(),
             initialState: JsonDocument.Parse("{\"turn\": 1, \"players\": []}"),
             createdBy: "system"

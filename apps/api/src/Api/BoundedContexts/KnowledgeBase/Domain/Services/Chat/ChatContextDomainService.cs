@@ -46,9 +46,39 @@ internal class ChatContextDomainService
     /// For short conversations: all messages verbatim.
     /// For long conversations: summary of older messages + recent messages verbatim.
     /// </summary>
-    public virtual string BuildChatHistoryContext(ChatThread thread)
+    public virtual string BuildChatHistoryContext(ChatThread thread) => BuildChatHistoryContext(thread, before: null);
+
+    /// <summary>
+    /// #5399: the history of the thread as the answer <paramref name="before"/> was asked for, which is what «Continua»
+    /// goes on from. The exchange it continues is already in the thread, saved before the token was issued, and the
+    /// prompt carries its question and the partial answer on their own: the history is the messages before the question
+    /// of that answer, in the order of the thread (<see cref="ChatMessage.SequenceNumber"/>), with the same window. The
+    /// summary stays only if it was made before the cut, otherwise it would tell turns that came after it. When
+    /// <paramref name="before"/> is null, or names no message of the thread (an answer that was not saved), the history
+    /// is the whole thread, as <see cref="BuildChatHistoryContext(ChatThread)"/>.
+    /// </summary>
+    public virtual string BuildChatHistoryContext(ChatThread thread, Guid? before)
     {
         ArgumentNullException.ThrowIfNull(thread);
+
+        if (before is { } answerId && thread.GetMessageById(answerId) is { } answer)
+        {
+            // The question of the answer is the last one before it. Without one, the cut is the answer itself.
+            var cut = thread.Messages
+                .Where(m => m.IsUserMessage && m.SequenceNumber < answer.SequenceNumber)
+                .Select(m => (int?)m.SequenceNumber)
+                .Max() ?? answer.SequenceNumber;
+            var prefix = thread.Messages
+                .Where(m => m.SequenceNumber < cut)
+                .OrderBy(m => m.SequenceNumber)
+                .ToList();
+
+            // LastSummarizedMessageCount is how many messages the thread had when it was summarized.
+            var summaryBeforeTheCut = thread.LastSummarizedMessageCount <= prefix.Count
+                ? thread.ConversationSummary
+                : null;
+            return BuildHistory(prefix, summaryBeforeTheCut);
+        }
 
         if (thread.IsEmpty)
             return string.Empty;
@@ -57,6 +87,14 @@ internal class ChatContextDomainService
             .OrderBy(m => m.Timestamp)
             .ToList();
 
+        return BuildHistory(allMessages, thread.ConversationSummary);
+    }
+
+    /// <summary>
+    /// The sliding window over <paramref name="allMessages"/>, oldest first, after the summary when they are many.
+    /// </summary>
+    private static string BuildHistory(IReadOnlyList<ChatMessage> allMessages, string? conversationSummary)
+    {
         // Short conversation: all messages verbatim
         if (allMessages.Count <= VerbatimWindowSize)
         {
@@ -71,11 +109,11 @@ internal class ChatContextDomainService
         var parts = new List<string>();
 
         // Include conversation summary if available
-        if (!string.IsNullOrWhiteSpace(thread.ConversationSummary))
+        if (!string.IsNullOrWhiteSpace(conversationSummary))
         {
-            var summary = thread.ConversationSummary.Length > MaxSummaryChars
-                ? string.Concat(thread.ConversationSummary.AsSpan(0, MaxSummaryChars - 3), "...")
-                : thread.ConversationSummary;
+            var summary = conversationSummary.Length > MaxSummaryChars
+                ? string.Concat(conversationSummary.AsSpan(0, MaxSummaryChars - 3), "...")
+                : conversationSummary;
             parts.Add($"Conversation summary (earlier context):\n{summary}");
         }
 
@@ -247,23 +285,37 @@ internal class ChatContextDomainService
     /// </summary>
     private static string FormatVerbatimMessages(IReadOnlyList<ChatMessage> messages)
     {
+        // #5265: newest first. Walking from the oldest and stopping at the first message that did not fit kept
+        // the oldest turns and dropped the most recent ones, and once long answers are saved one of them is
+        // enough to cut every later turn out. Whole messages while they fit; the first that does not enters
+        // cut to what is left of the budget, keeping its beginning; then the walk stops.
         var contextLines = new List<string>();
-        var totalChars = 0;
+        var remaining = MaxVerbatimChars;
 
-        foreach (var message in messages)
+        for (var i = messages.Count - 1; i >= 0 && remaining > 0; i--)
         {
-            var line = $"{message.Role}: {message.Content}";
+            var line = $"{messages[i].Role}: {messages[i].Content}";
 
-            if (totalChars + line.Length > MaxVerbatimChars)
-                break;
+            if (line.Length <= remaining)
+            {
+                contextLines.Add(line);
+                remaining -= line.Length;
+                continue;
+            }
 
-            contextLines.Add(line);
-            totalChars += line.Length;
+            // Room for the role, its separator and at least one character of the message, plus the ellipsis.
+            if (remaining > messages[i].Role.Length + 3)
+            {
+                contextLines.Add(line[..(remaining - 1)] + "…");
+            }
+
+            break;
         }
 
         if (contextLines.Count == 0)
             return string.Empty;
 
+        contextLines.Reverse();
         return "Previous conversation:\n" + string.Join("\n", contextLines);
     }
 }

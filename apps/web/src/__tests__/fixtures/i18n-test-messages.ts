@@ -302,6 +302,10 @@ export const libraryGameDetailHeaderMessages = {
   'pages.library.gameDetail.documentTitle.format': '{gameName} · MeepleAI',
   'pages.library.gameDetail.documentTitle.loading': 'Loading game — MeepleAI',
   'pages.library.gameDetail.documentTitle.notFound': 'Game not found — MeepleAI',
+  'pages.library.gameDetail.documentTitle.chatFormat': 'Ask the rules · {gameName} · MeepleAI',
+  'pages.library.gameDetail.documentTitle.kbFormat': 'Knowledge Base · {gameName} · MeepleAI',
+  'pages.library.gameDetail.documentTitle.toolkitFormat': 'Scoresheet · {gameName} · MeepleAI',
+  'pages.library.gameDetail.documentTitle.error': 'Game failed to load — MeepleAI',
 } as const;
 
 // =============================================================================
@@ -309,8 +313,7 @@ export const libraryGameDetailHeaderMessages = {
 // =============================================================================
 
 // =============================================================================
-// #1816 P3 batched i18n — pages.library + common.entity (catalog pagination,
-// AddGameDrawer, ChatNavigationContext)
+// #1816 P3 batched i18n — pages.library (catalog pagination, AddGameDrawer)
 // =============================================================================
 
 export const catalogPaginationMessages = {
@@ -334,17 +337,6 @@ export const addGameDrawerMessages = {
     'Search the community catalog and add a game in one click. Upload the rulebook and configure the AI agent later, from the game detail page.',
 } as const;
 
-export const entityLabelMessages = {
-  'common.entity.game': 'Game',
-  'common.entity.agent': 'Agent',
-  'common.entity.session': 'Session',
-  'common.entity.kb': 'KB',
-  'common.entity.player': 'Players',
-  'common.entity.chat': 'Chat',
-  'common.entity.event': 'Events',
-  'common.entity.toolkit': 'Toolkit',
-} as const;
-
 export const allTestMessages: Record<string, string> = {
   ...oauthMessages,
   ...twoFactorVerificationMessages,
@@ -355,7 +347,6 @@ export const allTestMessages: Record<string, string> = {
   ...libraryGameDetailHeaderMessages,
   ...catalogPaginationMessages,
   ...addGameDrawerMessages,
-  ...entityLabelMessages,
 };
 
 // =============================================================================

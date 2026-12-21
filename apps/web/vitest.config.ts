@@ -41,21 +41,12 @@ export default defineConfig({
         'src/lib/api/core/httpClient.ts', // Infrastructure (comprehensive tests in __tests__)
         'src/components/citations/**', // Citations feature (E2E tested)
         'src/lib/api/core/logger.ts', // API logger infrastructure
-        'src/components/chat/ChatProvider.tsx', // Complex provider (integration tested)
         'src/components/auth/AuthProvider.tsx', // Complex provider (integration tested)
         'src/lib/animations/**', // Animation utilities (visual)
-        'src/store/chat/compatibility.ts', // Storybook/testing compatibility layer
         // Issue #1951: Exclude UI components with Storybook + E2E coverage
         'src/components/auth/LoginForm.tsx', // Login UI (E2E tested)
         'src/components/auth/RegisterForm.tsx', // Register UI (E2E tested)
         'src/components/auth/RequireRole.tsx', // RBAC (E2E tested)
-        'src/components/chat/ChatContent.tsx', // Chat UI (E2E tested)
-        'src/components/chat/ChatHistory.tsx', // Chat UI (E2E tested)
-        'src/components/chat/ChatSidebar.tsx', // Chat UI (E2E tested)
-        'src/components/chat/GameSelector.tsx', // Game selection (E2E tested)
-        'src/components/chat/Message.tsx', // Message display (E2E tested)
-        'src/components/chat/MessageList.tsx', // Message list (E2E tested)
-        'src/components/pages/ChatPage.tsx', // Page component (E2E tested)
         'src/**/*.stories.*', // Storybook stories (not executed in unit tests)
         'src/**/*.story.*', // Legacy story formats
         // Issue #1951: progress, checkbox, accordion, sheet, meeple-logo now have unit tests

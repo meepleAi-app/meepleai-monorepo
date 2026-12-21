@@ -6,6 +6,7 @@
 
 import {
   keepPreviousData,
+  replaceEqualDeep,
   useQuery,
   useMutation,
   useQueryClient,
@@ -15,6 +16,7 @@ import {
 
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
 import { api } from '@/lib/api';
+import { ForbiddenError, isNotFoundError } from '@/lib/api/core/errors';
 import { fetchUserGamebooks } from '@/lib/api/gamebooks-list';
 import type { LibraryActivityItem } from '@/lib/api/schemas/library-activity.schemas';
 import type {
@@ -37,12 +39,15 @@ import type {
   PrivateGameDto,
   AddPrivateGameRequest,
 } from '@/lib/api/schemas/private-games.schemas';
+import type { GameTint } from '@/lib/games/game-tint';
+import { invalidateLibraryHome, libraryHomeKey } from '@/lib/library/library-home-cache';
 import {
   libraryFixtures,
   parseLibraryStateOverride,
   STATE_OVERRIDE_ENABLED,
 } from '@/lib/library/visual-test-fixture';
 
+import { conversationsKeys } from './chatThreadKeys';
 import { sharedGamesKeys } from './useSharedGames';
 
 /**
@@ -65,6 +70,8 @@ export const libraryKeys = {
   privateGame: (id: string) => [...libraryKeys.all, 'privateGame', id] as const,
   privateGames: (params?: Record<string, unknown>) =>
     [...libraryKeys.all, 'privateGames', { params }] as const,
+  // La home «I miei giochi» (#5464): vedi `lib/library/library-home-cache.ts` e `useLibraryHome`.
+  home: () => libraryHomeKey,
 };
 
 /**
@@ -152,8 +159,8 @@ export function useLibraryQuota(
 /**
  * Hook to fetch the user's library activity feed (Issue #642 — Wave B.3 followup).
  *
- * Powers the `RecentActivityRail` sidebar on `/library`. Server-side limit is
- * clamped to 1–50; default 20.
+ * Server-side limit is clamped to 1–50; default 20. No screen reads it since
+ * `/library` became the home (#5464): the rail it used to power was removed.
  *
  * @param limit - Number of recent events to fetch (default: 20)
  * @param enabled - Whether to run the query (default: true)
@@ -276,6 +283,10 @@ export function useAddGameToLibrary(): UseMutationResult<
 
       return { previousGameStatus, previousQuota, previousCollectionStatus };
     },
+    onSuccess: () => {
+      // La home «I miei giochi» (#5464) non ha una scrittura ottimistica: si rinnova solo se il gioco è entrato.
+      void invalidateLibraryHome(queryClient);
+    },
     onError: (_err, { gameId }, context) => {
       // Rollback to previous data on error
       if (context?.previousGameStatus) {
@@ -294,6 +305,12 @@ export function useAddGameToLibrary(): UseMutationResult<
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.quota() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(gameId) });
+      // #5315: the detail held the catalog view (no library entry) for its two minutes of staleTime, and the game
+      // page would have read the game as not owned right after adding it.
+      queryClient.invalidateQueries({ queryKey: libraryKeys.gameDetail(gameId) });
+      // #5400: «Le tue conversazioni» lists the threads of a catalog game only while it is in the library. The hub of
+      // `/library` stays mounted and reads the list from the same cache as `/chat`: the game's threads come back.
+      queryClient.invalidateQueries({ queryKey: conversationsKeys.all });
 
       // Cross-cache: invalidate useCollectionActions cache
       queryClient.invalidateQueries({ queryKey: ['library-status', gameId] });
@@ -425,6 +442,10 @@ export function useRemoveGameFromLibrary(): UseMutationResult<void, Error, strin
         previousCollectionStatus,
       };
     },
+    onSuccess: () => {
+      // La home «I miei giochi» (#5464) non ha una scrittura ottimistica: si rinnova solo se il gioco è uscito.
+      void invalidateLibraryHome(queryClient);
+    },
     onError: (_err, gameId, context) => {
       // Rollback to previous data on error
       if (context?.previousLibrary) {
@@ -451,6 +472,9 @@ export function useRemoveGameFromLibrary(): UseMutationResult<void, Error, strin
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.quota() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(gameId) });
+      // #5400: the threads of a catalog game out of the library leave «Le tue conversazioni» (the chat route would send
+      // them to `/games/{id}`). The hub of `/library` stays mounted and reads the list from the same cache as `/chat`.
+      queryClient.invalidateQueries({ queryKey: conversationsKeys.all });
 
       // Cross-cache: invalidate useCollectionActions cache
       queryClient.invalidateQueries({ queryKey: ['library-status', gameId] });
@@ -492,6 +516,8 @@ export function useUpdateLibraryEntry(): UseMutationResult<
       // Invalidate library list and stats
       queryClient.invalidateQueries({ queryKey: libraryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
+      // La home «I miei giochi» (#5464)
+      void invalidateLibraryHome(queryClient);
       // Invalidate game status
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(variables.gameId) });
     },
@@ -518,6 +544,10 @@ export function useToggleLibraryFavorite(): UseMutationResult<
   return useMutation({
     mutationFn: async ({ gameId, isFavorite }: { gameId: string; isFavorite: boolean }) => {
       return api.library.updateEntry(gameId, { isFavorite });
+    },
+    onSuccess: () => {
+      // La home «I miei giochi» (#5464) non ha una scrittura ottimistica: si rinnova solo se la scrittura è riuscita.
+      void invalidateLibraryHome(queryClient);
     },
     onMutate: async ({ gameId, isFavorite }) => {
       // Cancel any outgoing refetches to avoid overwriting optimistic update
@@ -647,6 +677,8 @@ export function useUpdateGameState(): UseMutationResult<
       // Invalidate library list and stats
       queryClient.invalidateQueries({ queryKey: libraryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: libraryKeys.stats() });
+      // La home «I miei giochi» (#5464)
+      void invalidateLibraryHome(queryClient);
       // Invalidate game status
       queryClient.invalidateQueries({ queryKey: libraryKeys.gameStatus(variables.gameId) });
     },
@@ -852,7 +884,22 @@ export interface LibraryGameDetail {
   // the requesting user's threads for the game. Optional + default 0 so legacy
   // BE responses don't break callers.
   chatThreadCount?: number;
+  // #5315 — la tinta del gioco per la fascia della pagina del gioco: dal gioco del catalogo
+  // (`SharedGameDetail.tint`) o dal gioco privato. Assente se il catalogo non ha risposto.
+  tint?: GameTint;
+  /** #5315 — da quale lettura viene il dettaglio (`LibraryGameDetailSource`). Assente nei dettagli scritti a mano. */
+  source?: LibraryGameDetailSource;
 }
+
+/**
+ * #5315 — da quale lettura viene un `LibraryGameDetail`, per la pagina `/library/[gameId]` che decide dove portare:
+ * - `library`: la voce di libreria di un gioco del catalogo (`GET /api/v1/library/games/{id}`);
+ * - `private`: un gioco privato dell'utente (`GET /api/v1/private-games/{id}`);
+ * - `catalog`: un gioco del catalogo che non è nella libreria, perché la lettura della libreria ha risposto 404;
+ * - `catalog-unverified`: lo stesso gioco del catalogo, ma la lettura della libreria è fallita per un altro motivo (un
+ *   guasto, la rete): non sappiamo se il gioco è nella libreria.
+ */
+export type LibraryGameDetailSource = 'library' | 'private' | 'catalog' | 'catalog-unverified';
 
 /**
  * Map a PrivateGameDto into the LibraryGameDetail shape so the unified
@@ -896,6 +943,8 @@ function mapPrivateGameToLibraryGameDetail(privateGame: PrivateGameDto): Library
     winRate: null,
     avgDuration: null,
     bggId: privateGame.bggId ?? null,
+    tint: privateGame.tint,
+    source: 'private',
   };
 }
 
@@ -928,10 +977,20 @@ export function useLibraryGameDetail(
       // shared-catalog browse, AND private-game ownership (e.g. Nanolith
       // dogfood). Without the PrivateGame fallback, page.tsx:76 collapses
       // owned private games into a misleading "Gioco non trovato" state.
-      const [gameDetail, sharedGame, privateGame, gamebooks] = await Promise.all([
-        api.library.getGameDetail(gameId).catch(() => null),
-        api.sharedGames.getById(gameId).catch(() => null),
-        api.library.getPrivateGame(gameId).catch(() => null),
+      const [libraryRead, catalogRead, privateRead, gamebooks] = await Promise.all([
+        // #5315: only a 404 says the game is not in the library. Any other failure (a fault, the network, the 401)
+        // falls back to the catalog view as before, but `source` says the library was not read. The client refuses an
+        // id that is not a UUID before asking: no library holds it.
+        readGame(
+          api.library.getGameDetail(gameId),
+          error => isNotFoundError(error) || !UUID.test(gameId)
+        ),
+        readGame(api.sharedGames.getById(gameId), isNotFoundError),
+        // 403: the private game of another user, which this user cannot see either.
+        readGame(
+          api.library.getPrivateGame(gameId),
+          error => isNotFoundError(error) || error instanceof ForbiddenError
+        ),
         // Issue #1288 Bug 2 — merge counter aggregati dal nuovo endpoint
         // /api/v1/gamebooks (popolato solo per entry con campagna attiva o
         // PDF privato). Catch → null per giochi senza qualifica gamebook.
@@ -951,12 +1010,14 @@ export function useLibraryGameDetail(
           }
         : null;
 
+      const gameDetail = libraryRead.found;
+      const sharedGame = catalogRead.found;
       if (!gameDetail) {
         // PrivateGame ownership takes priority over catalog fallback: an owned
         // private game is more specific than a community-only entry, and
         // typically a private-game UUID will NOT match shared_games anyway.
-        if (privateGame) {
-          const mapped = mapPrivateGameToLibraryGameDetail(privateGame);
+        if (privateRead.found) {
+          const mapped = mapPrivateGameToLibraryGameDetail(privateRead.found);
           return gamebookStats ? { ...mapped, ...gamebookStats } : mapped;
         }
         // Game not in user's library → fall back to catalog-only view (G1).
@@ -965,6 +1026,10 @@ export function useLibraryGameDetail(
         // libraryEntryId === '' signals heroVariant === 'community' downstream
         // (GameDetailView uses truthy check on libraryEntryId).
         if (!sharedGame) {
+          // #5315: `null` is an answer — the pages say «not found» — so it needs every read to have given it. A read
+          // that failed for another reason (a fault, the network) may hide the game: the detail is an error, retried.
+          const failed = [libraryRead, catalogRead, privateRead].find(read => read.failed);
+          if (failed) throw failed.error;
           // Genuine not-found: neither library entry nor catalog record.
           return null;
         }
@@ -986,7 +1051,7 @@ export function useLibraryGameDetail(
           gameYearPublished: sharedGame.yearPublished ?? null,
           gameIconUrl: sharedGame.thumbnailUrl ?? null,
           // #4085: `sharedGame.imageUrl` is the tombstone column (#2123), always empty since
-          // the BGG user-side asset ban — always null/empty in practice. `coverUrl` is what
+          // the user-side asset ban — always null/empty in practice. `coverUrl` is what
           // the backend actually resolves (CoverUrlResolver, L3→L4→L2 priority) and what
           // SharedGameDto already carries; this branch (game NOT in the user's library —
           // the "community" hero variant) was reading the wrong field.
@@ -1007,6 +1072,8 @@ export function useLibraryGameDetail(
           designers: sharedGame.designers,
           publishers: sharedGame.publishers,
           bggId: sharedGame.bggId,
+          tint: sharedGame.tint,
+          source: libraryRead.failed ? 'catalog-unverified' : 'catalog',
           ...(gamebookStats ?? {}),
         };
       }
@@ -1049,6 +1116,7 @@ export function useLibraryGameDetail(
         customCoverR2Key: gameDetail.customCoverR2Key ?? null,
         // Issue #2034 — ConnectionBar pill count from BE (zod-defaulted to 0).
         chatThreadCount: gameDetail.chatThreadCount,
+        source: 'library',
       };
 
       // Add extended info from SharedGame if available (categories, mechanics, designers)
@@ -1059,6 +1127,7 @@ export function useLibraryGameDetail(
         result.designers = sharedGame.designers;
         result.publishers = sharedGame.publishers;
         result.bggId = sharedGame.bggId;
+        result.tint = sharedGame.tint;
       }
 
       // Issue #1288 Bug 2 — merge counter aggregati gamebook se questa
@@ -1073,7 +1142,45 @@ export function useLibraryGameDetail(
     },
     enabled: enabled && !!gameId,
     staleTime: 2 * 60 * 1000, // Library details can change (2min)
+    structuralSharing: keepConfirmedLibraryEntry,
   });
+}
+
+/** The library client refuses an id that is not a UUID before asking (`libraryClient.getGameDetail`). */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One of the reads of `useLibraryGameDetail` (#5315). `found` is `null` when the read did not find the game; `failed`
+ * says it did not find it because it failed for a reason other than «not there» (`isAbsence`), so it says nothing.
+ */
+type GameRead<T> =
+  | { readonly found: T | null; readonly failed: false }
+  | { readonly found: null; readonly failed: true; readonly error: unknown };
+
+function readGame<T>(
+  read: Promise<T | null>,
+  isAbsence: (error: unknown) => boolean
+): Promise<GameRead<T>> {
+  return read.then(
+    found => ({ found, failed: false as const }),
+    (error: unknown) =>
+      isAbsence(error)
+        ? { found: null, failed: false as const }
+        : { found: null, failed: true as const, error }
+  );
+}
+
+/**
+ * #5315: a rereading that verified nothing does not replace a detail the library confirmed. The pages reread the game
+ * on their own (back on the tab, after an invalidation); when the library read fails and the catalog answers, the new
+ * detail is the catalog view (`catalog-unverified`), which would turn a game in the library into one that is not.
+ * Everything else is TanStack's default structural sharing.
+ */
+function keepConfirmedLibraryEntry(previous: unknown, next: unknown): unknown {
+  const before = previous as LibraryGameDetail | null | undefined;
+  const after = next as LibraryGameDetail | null;
+  if (before?.libraryEntryId && after?.source === 'catalog-unverified') return previous;
+  return replaceEqualDeep(previous, next);
 }
 
 // ========================================
@@ -1081,20 +1188,29 @@ export function useLibraryGameDetail(
 // ========================================
 
 /**
- * Hook to fetch a single private game by ID
+ * Hook to fetch a single private game by ID: the page of the private game (`/library/private/[id]`, #5315).
+ *
+ * `null` is an answer: the server said the game is not there for this user — a 404, or the 403 of the private game of
+ * another user, which this user cannot see either. It is read once, and the page says «not found». Any other failure
+ * (a fault, the network) stays an error, and the page offers «Riprova».
  *
  * @param privateGameId - Private game UUID
  * @param enabled - Whether to run the query (default: true)
- * @returns UseQueryResult with private game data
+ * @returns UseQueryResult with the private game, or null when it is not there for this user
  */
 export function usePrivateGame(
   privateGameId: string | undefined,
   enabled = true
-): UseQueryResult<PrivateGameDto, Error> {
+): UseQueryResult<PrivateGameDto | null, Error> {
   return useQuery({
     queryKey: libraryKeys.privateGame(privateGameId ?? ''),
-    queryFn: async (): Promise<PrivateGameDto> => {
-      return api.library.getPrivateGame(privateGameId!);
+    queryFn: async (): Promise<PrivateGameDto | null> => {
+      try {
+        return await api.library.getPrivateGame(privateGameId!);
+      } catch (error) {
+        if (isNotFoundError(error) || error instanceof ForbiddenError) return null;
+        throw error;
+      }
     },
     enabled: enabled && !!privateGameId,
     staleTime: 2 * 60 * 1000,

@@ -2,6 +2,7 @@
 
 **Date**: 2026-09-07
 **Status**: Accepted — decisione del committente, presa nell'ambito dell'Epic #3916. Questo ADR la registra, ne misura l'impatto e fissa i vincoli di esecuzione.
+**Superseded in parte** (2026-12-14): dalla spec [«si parte dal gioco»](../../../for-developers/specs/2026-12-09-ui-si-parte-dal-gioco-design.md) (epic #5297) e dalla tappa 2 (#5315), per un gioco nella libreria la pagina del gioco è `/library/[gameId]`, con le sue sottorotte (`agent`, `kb`, `play`, `toolbox`, `toolkit`). `/games/[id]` resta la scheda del catalogo: per un gioco posseduto rimanda alla pagina del gioco, salvo `?vista=catalogo`. Lo spostamento delle route di #3927 non si fa più.
 **Issue**: #3925 (UX-06a). Esecuzione in #3927 (spostamento route), #3928 (codemod link), #3929 (redirect).
 **Related**: #3916 (Epic web UI/UX redesign) · #3934 (spike sorgente regolamento, che aggiunge la decisione §6) · #3938 (stessa classe di problema su Settings) · piano `docs/for-developers/audits/2026-09-07-web-ux-glass-redesign-plan.md` §M.1.
 

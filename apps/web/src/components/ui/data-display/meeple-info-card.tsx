@@ -5,7 +5,7 @@
  * Tabbed card showing Knowledge Base (PDFs), Social Links, and optional Stats.
  * Used alongside MeepleCard (hero, flippable) on detail pages.
  *
- * Follows MeepleAI design system: rounded-3xl, bg-[#FFFDF9], font-quicksand/font-nunito
+ * Follows MeepleAI design system: rounded-3xl, bg-[#FFFDF9], Nunito
  */
 
 'use client';
@@ -201,7 +201,7 @@ export function MeepleInfoCard({
                 key={tab}
                 onClick={() => setActiveTab(tab)}
                 className={cn(
-                  'flex flex-1 items-center justify-center gap-2 px-3 py-4 font-quicksand text-sm font-semibold transition-all',
+                  'flex flex-1 items-center justify-center gap-2 px-3 py-4 text-sm font-semibold transition-all',
                   isActive
                     ? `border-b-2 text-[${config.color}]`
                     : 'text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]'
@@ -232,12 +232,12 @@ export function MeepleInfoCard({
           {activeTab === 'kb' && (
             <div className="flex flex-1 flex-col">
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="font-quicksand text-lg font-bold text-[#2D2A26]">Documenti PDF</h3>
+                <h3 className="text-lg font-bold text-[#2D2A26]">Documenti PDF</h3>
                 {!readOnly && (
                   <Button
                     size="sm"
                     onClick={() => setIsPdfModalOpen(true)}
-                    className="bg-[hsl(25,95%,38%)] font-quicksand font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+                    className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
                   >
                     <Upload className="mr-1.5 h-4 w-4" />
                     Carica
@@ -249,7 +249,7 @@ export function MeepleInfoCard({
               {docsLoading && documents.length === 0 && (
                 <div className="flex flex-1 flex-col items-center justify-center text-center">
                   <Loader2 className="mb-3 h-8 w-8 animate-spin text-[hsl(25,95%,38%)]" />
-                  <p className="font-nunito text-sm text-[#6B665C]">Caricamento documenti...</p>
+                  <p className="text-sm text-[#6B665C]">Caricamento documenti...</p>
                 </div>
               )}
 
@@ -259,7 +259,7 @@ export function MeepleInfoCard({
                   <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50">
                     <FileText className="h-8 w-8 text-red-400" />
                   </div>
-                  <p className="mb-3 font-nunito text-sm text-red-600">{docsError}</p>
+                  <p className="mb-3 text-sm text-red-600">{docsError}</p>
                   <Button
                     variant="outline"
                     size="sm"
@@ -286,7 +286,7 @@ export function MeepleInfoCard({
                           <FileText className="h-5 w-5 text-[hsl(25,95%,38%)]" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-nunito text-sm font-medium text-[#2D2A26]">
+                          <p className="truncate text-sm font-medium text-[#2D2A26]">
                             {doc.fileName}
                           </p>
                           <div className="flex items-center gap-2">
@@ -354,10 +354,8 @@ export function MeepleInfoCard({
                   <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[hsla(25,95%,38%,0.1)]">
                     <FileText className="h-8 w-8 text-[hsl(25,95%,38%)]" />
                   </div>
-                  <h4 className="mb-2 font-quicksand text-lg font-semibold text-[#2D2A26]">
-                    Nessun documento
-                  </h4>
-                  <p className="mb-4 max-w-xs font-nunito text-sm text-[#6B665C]">
+                  <h4 className="mb-2 text-lg font-semibold text-[#2D2A26]">Nessun documento</h4>
+                  <p className="mb-4 max-w-xs text-sm text-[#6B665C]">
                     {readOnly
                       ? 'Nessun documento disponibile per questo gioco.'
                       : 'Carica regolamenti, errata o regole della casa per averli sempre a portata di mano.'}
@@ -365,7 +363,7 @@ export function MeepleInfoCard({
                   {!readOnly && (
                     <Button
                       onClick={() => setIsPdfModalOpen(true)}
-                      className="bg-[hsl(25,95%,38%)] font-quicksand font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+                      className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
                     >
                       <Plus className="mr-1.5 h-4 w-4" />
                       Carica PDF
@@ -380,12 +378,12 @@ export function MeepleInfoCard({
           {activeTab === 'social' && (
             <div className="flex flex-1 flex-col">
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="font-quicksand text-lg font-bold text-[#2D2A26]">Link Utili</h3>
+                <h3 className="text-lg font-bold text-[#2D2A26]">Link Utili</h3>
                 {!readOnly && (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="border-[rgba(45,42,38,0.12)] font-quicksand font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
+                    className="border-[rgba(45,42,38,0.12)] font-semibold text-[#6B665C] hover:bg-[rgba(45,42,38,0.04)] hover:text-[#2D2A26]"
                   >
                     <Plus className="mr-1.5 h-4 w-4" />
                     Aggiungi
@@ -409,9 +407,7 @@ export function MeepleInfoCard({
                           <IconComponent className="h-5 w-5 text-[hsl(262,83%,62%)]" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate font-nunito text-sm font-medium text-[#2D2A26]">
-                            {link.name}
-                          </p>
+                          <p className="truncate text-sm font-medium text-[#2D2A26]">{link.name}</p>
                           <p className="truncate text-xs text-[#9C958A]">{link.url}</p>
                         </div>
                         <ExternalLink className="h-4 w-4 flex-shrink-0 text-[#9C958A]" />
@@ -424,10 +420,8 @@ export function MeepleInfoCard({
                   <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[hsla(262,83%,62%,0.1)]">
                     <Link2 className="h-8 w-8 text-[hsl(262,83%,62%)]" />
                   </div>
-                  <h4 className="mb-2 font-quicksand text-lg font-semibold text-[#2D2A26]">
-                    Nessun link
-                  </h4>
-                  <p className="mb-4 max-w-xs font-nunito text-sm text-[#6B665C]">
+                  <h4 className="mb-2 text-lg font-semibold text-[#2D2A26]">Nessun link</h4>
+                  <p className="mb-4 max-w-xs text-sm text-[#6B665C]">
                     {readOnly
                       ? 'Nessun link disponibile per questo gioco.'
                       : 'Aggiungi link utili come sito ufficiale o forum.'}
@@ -435,7 +429,7 @@ export function MeepleInfoCard({
                   {!readOnly && (
                     <Button
                       variant="outline"
-                      className="border-[hsl(262,83%,62%)] font-quicksand font-semibold text-[hsl(262,83%,62%)] hover:bg-[hsla(262,83%,62%,0.1)]"
+                      className="border-[hsl(262,83%,62%)] font-semibold text-[hsl(262,83%,62%)] hover:bg-[hsla(262,83%,62%,0.1)]"
                     >
                       <Plus className="mr-1.5 h-4 w-4" />
                       Aggiungi Link
@@ -449,9 +443,7 @@ export function MeepleInfoCard({
           {/* Stats Tab */}
           {activeTab === 'stats' && statsData && (
             <div className="flex flex-1 flex-col">
-              <h3 className="mb-4 font-quicksand text-lg font-bold text-[#2D2A26]">
-                Statistiche di Gioco
-              </h3>
+              <h3 className="mb-4 text-lg font-bold text-[#2D2A26]">Statistiche di Gioco</h3>
 
               {/* Stats Grid */}
               <div className="mb-6 grid grid-cols-2 gap-3">
@@ -459,31 +451,27 @@ export function MeepleInfoCard({
                 <div className="rounded-xl bg-[rgba(45,42,38,0.04)] p-4 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-1.5 text-[#6B665C]">
                     <BarChart3 className="h-4 w-4" />
-                    <span className="font-nunito text-xs">Partite</span>
+                    <span className="text-xs">Partite</span>
                   </div>
-                  <p className="font-quicksand text-2xl font-bold text-[#2D2A26]">
-                    {statsData.timesPlayed}
-                  </p>
+                  <p className="text-2xl font-bold text-[#2D2A26]">{statsData.timesPlayed}</p>
                 </div>
 
                 {/* Win Rate */}
                 <div className="rounded-xl bg-[rgba(45,42,38,0.04)] p-4 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-1.5 text-[#6B665C]">
                     <Trophy className="h-4 w-4" />
-                    <span className="font-nunito text-xs">Vittorie</span>
+                    <span className="text-xs">Vittorie</span>
                   </div>
-                  <p className="font-quicksand text-2xl font-bold text-[#2D2A26]">
-                    {statsData.winRate || 'N/A'}
-                  </p>
+                  <p className="text-2xl font-bold text-[#2D2A26]">{statsData.winRate || 'N/A'}</p>
                 </div>
 
                 {/* Last Played */}
                 <div className="rounded-xl bg-[rgba(45,42,38,0.04)] p-4 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-1.5 text-[#6B665C]">
                     <Calendar className="h-4 w-4" />
-                    <span className="font-nunito text-xs">Ultima</span>
+                    <span className="text-xs">Ultima</span>
                   </div>
-                  <p className="font-quicksand text-sm font-bold text-[#2D2A26]">
+                  <p className="text-sm font-bold text-[#2D2A26]">
                     {statsData.lastPlayed
                       ? new Date(statsData.lastPlayed).toLocaleDateString('it-IT', {
                           day: 'numeric',
@@ -497,9 +485,9 @@ export function MeepleInfoCard({
                 <div className="rounded-xl bg-[rgba(45,42,38,0.04)] p-4 text-center">
                   <div className="mb-1.5 flex items-center justify-center gap-1.5 text-[#6B665C]">
                     <Clock className="h-4 w-4" />
-                    <span className="font-nunito text-xs">Durata media</span>
+                    <span className="text-xs">Durata media</span>
                   </div>
-                  <p className="font-quicksand text-sm font-bold text-[#2D2A26]">
+                  <p className="text-sm font-bold text-[#2D2A26]">
                     {statsData.avgDuration || 'N/A'}
                   </p>
                 </div>
@@ -508,7 +496,7 @@ export function MeepleInfoCard({
               {/* Recent Sessions */}
               {recentSessions && recentSessions.length > 0 && (
                 <div>
-                  <h4 className="mb-3 font-quicksand text-sm font-semibold uppercase tracking-wider text-[#9C958A]">
+                  <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-[#9C958A]">
                     Sessioni Recenti
                   </h4>
                   <div className="space-y-2">
@@ -530,7 +518,7 @@ export function MeepleInfoCard({
                               {session.didWin ? 'W' : 'L'}
                             </span>
                           )}
-                          <span className="font-nunito text-sm text-[#2D2A26]">
+                          <span className="text-sm text-[#2D2A26]">
                             {new Date(session.playedAt).toLocaleDateString('it-IT', {
                               day: 'numeric',
                               month: 'short',
@@ -538,9 +526,7 @@ export function MeepleInfoCard({
                             })}
                           </span>
                         </div>
-                        <span className="font-nunito text-xs text-[#9C958A]">
-                          {session.durationFormatted}
-                        </span>
+                        <span className="text-xs text-[#9C958A]">{session.durationFormatted}</span>
                       </div>
                     ))}
                   </div>

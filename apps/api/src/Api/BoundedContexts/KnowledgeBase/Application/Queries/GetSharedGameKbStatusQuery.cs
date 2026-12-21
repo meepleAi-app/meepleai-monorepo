@@ -1,5 +1,7 @@
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -24,9 +26,10 @@ internal sealed record GetSharedGameKbStatusQuery(Guid SharedGameId)
     : IQuery<SharedGameKbStatusDto>;
 
 /// <summary>
-/// Handles GetSharedGameKbStatusQuery.
-/// Queries PdfDocuments by SharedGameId to count indexed (Ready) and in-progress documents,
-/// then checks VectorDocuments by SharedGameId for completed indexing.
+/// Handles GetSharedGameKbStatusQuery. #5288: <c>IndexedCount</c> and <c>HasKb</c> are the rule of the catalog flag
+/// <c>has_knowledge_base</c> — the game's PDFs that answer everyone (<c>KbIndex.PublicCatalogPdfs</c>): the query
+/// carries no user, so the answer is the same for everyone. <c>ProcessingCount</c> counts the uploads in flight that
+/// would join them: public, not tied to a private game.
 /// </summary>
 internal sealed class GetSharedGameKbStatusQueryHandler
     : IQueryHandler<GetSharedGameKbStatusQuery, SharedGameKbStatusDto>
@@ -44,16 +47,19 @@ internal sealed class GetSharedGameKbStatusQueryHandler
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        // Count VectorDocuments with completed indexing for this shared game
-        var indexedCount = await _db.VectorDocuments
-            .Where(v => v.SharedGameId == query.SharedGameId
-                     && v.IndexingStatus == "completed")
+        // The PDFs with a searchable index that answer everyone (one per index: pdf_document_id is unique).
+        var indexedCount = await KbIndex.PublicCatalogPdfs(_db)
+            .Where(p => p.SharedGameId == query.SharedGameId)
             .CountAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // Count PdfDocuments currently being processed (not Ready, not Failed, not Pending)
+        // The uploads in flight (not Ready, not Failed, not Pending) that would answer everyone. The same for everyone too:
+        // another user's private upload, or one tied to a private game, is nobody else's to see on its way (review of
+        // #5288).
         var processingCount = await _db.PdfDocuments
+            .Where(PdfVisibility.VisibleTo(PdfViewer.PublicOnly))
             .Where(p => p.SharedGameId == query.SharedGameId
+                     && p.PrivateGameId == null
                      && p.ProcessingState != "Ready"
                      && p.ProcessingState != "Failed"
                      && p.ProcessingState != "Pending")

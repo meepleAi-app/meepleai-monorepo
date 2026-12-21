@@ -50,7 +50,7 @@ export function ScoreProposalCard({
         <div className="flex items-start justify-between gap-3">
           {/* Proposal info */}
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm font-medium font-nunito text-foreground">
+            <p className="text-sm font-medium text-foreground">
               <span className="font-semibold">{proposerName}</span>
               {' proposes '}
               <span className="font-mono font-bold text-amber-900 bg-amber-100 px-1 rounded">
@@ -59,7 +59,7 @@ export function ScoreProposalCard({
               {' for '}
               <span className="font-semibold">{targetPlayerName}</span>
             </p>
-            <p className="text-xs text-muted-foreground font-nunito">
+            <p className="text-xs text-muted-foreground">
               Round {round} &middot; {dimension}
             </p>
           </div>

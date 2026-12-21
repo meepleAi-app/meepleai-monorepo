@@ -12,7 +12,7 @@ namespace Api.Routing;
 
 /// <summary>
 /// All GET/query endpoints: active session, scoreboard, session details/history/code,
-/// dice history, SSE streams (v1 and v2), export/share, invite, media, chat,
+/// dice history, SSE streams (v1 and v2), PDF export, invite, media, chat,
 /// toolkit state, diary events, checkpoints, and session statistics.
 /// </summary>
 internal static class SessionQueryEndpoints
@@ -34,9 +34,8 @@ internal static class SessionQueryEndpoints
         // GST-003: Real-time SSE stream
         MapSessionStreamEndpoint(group);
 
-        // Session export and sharing endpoints (Issue #3347)
+        // Session export endpoint (Issue #3347). #5373: the anonymous share read is gone.
         MapExportSessionPdfEndpoint(group);
-        MapGetShareableSessionEndpoint(group);
 
         // Session invite link endpoints (Issue #3354)
         MapGetSessionByInviteEndpoint(group);
@@ -355,7 +354,7 @@ internal static class SessionQueryEndpoints
         .Produces(404);
     }
 
-    // ========== Export and Sharing Endpoints (Issue #3347) ==========
+    // ========== Export Endpoint (Issue #3347) ==========
 
     private static void MapExportSessionPdfEndpoint(RouteGroupBuilder group)
     {
@@ -395,26 +394,6 @@ internal static class SessionQueryEndpoints
         .WithDescription("Generates a PDF report of the session with scores, rankings, and optional history.")
         .Produces(200)
         .Produces(401)
-        .Produces(404);
-    }
-
-    private static void MapGetShareableSessionEndpoint(RouteGroupBuilder group)
-    {
-        group.MapGet("/game-sessions/{sessionId:guid}/share", async (
-            Guid sessionId,
-            IMediator mediator,
-            CancellationToken ct) =>
-        {
-            var query = new GetShareableSessionQuery(sessionId);
-            var result = await mediator.Send(query, ct).ConfigureAwait(false);
-            return Results.Ok(result);
-        })
-        .AllowAnonymous()
-        .WithName("GetShareableSession")
-        .WithTags("SessionTracking", "Share")
-        .WithSummary("Get shareable session summary")
-        .WithDescription("Returns a public-facing session summary that can be shared without authentication.")
-        .Produces(200)
         .Produces(404);
     }
 

@@ -5,6 +5,7 @@ using Api.Infrastructure;
 using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 
@@ -55,6 +56,7 @@ internal class EmbeddingRepository : RepositoryBase, IEmbeddingRepository
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default)
     {
@@ -65,6 +67,7 @@ internal class EmbeddingRepository : RepositoryBase, IEmbeddingRepository
             queryVector,
             topK,
             minScore,
+            viewer,
             pdfDocumentIds,
             cancellationToken).ConfigureAwait(false);
     }
@@ -74,6 +77,7 @@ internal class EmbeddingRepository : RepositoryBase, IEmbeddingRepository
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default)
     {
@@ -85,6 +89,7 @@ internal class EmbeddingRepository : RepositoryBase, IEmbeddingRepository
             queryVector,
             topK,
             minScore,
+            viewer,
             pdfDocumentIds,
             cancellationToken).ConfigureAwait(false);
     }
@@ -120,6 +125,7 @@ internal class EmbeddingRepository : RepositoryBase, IEmbeddingRepository
         Vector queryVector,
         int topK,
         double minScore,
+        PdfViewer viewer,
         IReadOnlyList<Guid>? pdfDocumentIds = null,
         CancellationToken cancellationToken = default)
     {
@@ -130,6 +136,7 @@ internal class EmbeddingRepository : RepositoryBase, IEmbeddingRepository
             queryVector,
             topK,
             minScore,
+            viewer,
             pdfDocumentIds,
             cancellationToken).ConfigureAwait(false);
     }

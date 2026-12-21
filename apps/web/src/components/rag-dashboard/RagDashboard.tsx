@@ -205,7 +205,7 @@ function Section({ title, description, children, className }: SectionProps) {
   return (
     <div className={cn('space-y-4', className)}>
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">{title}</h2>
+        <h2 className="text-lg font-semibold">{title}</h2>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
       {children}

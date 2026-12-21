@@ -1,6 +1,7 @@
 using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Administration.Domain.Entities;
 using Api.BoundedContexts.Administration.Domain.Repositories;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
@@ -75,9 +76,22 @@ internal sealed class SeedAdminUserCommandHandler : ICommandHandler<SeedAdminUse
                 _logger,
                 required: false)
             ?? Environment.GetEnvironmentVariable("ADMIN_PASSWORD");
-        var adminDisplayName = _configuration["INITIAL_ADMIN_DISPLAY_NAME"]
+        var configuredDisplayName = _configuration["INITIAL_ADMIN_DISPLAY_NAME"]
             ?? Environment.GetEnvironmentVariable("INITIAL_ADMIN_DISPLAY_NAME")
             ?? "System Administrator";
+
+        // #5383: the name is shown to other users, so it holds no «@» (DisplayNameWithoutAddress, #5333). A value with
+        // one, empty or blank («INITIAL_ADMIN_DISPLAY_NAME=» in an env file is not null) becomes a generated name, as
+        // OAuth does. Not a refusal: an exception here leaves the API without an admin and skips the seed layers after
+        // it. The warning does not repeat the value, which may be an address; the admin renames themself from the
+        // profile.
+        var adminDisplayName = DisplayNameWithoutAddress.OrGenerated(configuredDisplayName);
+        if (!string.Equals(adminDisplayName, configuredDisplayName, StringComparison.Ordinal))
+        {
+            _logger.LogWarning(
+                "INITIAL_ADMIN_DISPLAY_NAME is blank or contains '@': the initial admin gets the generated name {DisplayName}",
+                adminDisplayName);
+        }
 
         // Validate credentials
         if (string.IsNullOrWhiteSpace(adminEmail))

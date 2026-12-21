@@ -8,6 +8,7 @@ using Api.Infrastructure.Entities;
 using Api.Middleware.Exceptions;
 using Api.Models;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
@@ -50,7 +51,7 @@ public class StreamSetupGuideQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding>());
         _llmServiceMock = new Mock<ILlmService>();
@@ -101,7 +102,7 @@ public class StreamSetupGuideQueryHandlerTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(embeddings);
     }

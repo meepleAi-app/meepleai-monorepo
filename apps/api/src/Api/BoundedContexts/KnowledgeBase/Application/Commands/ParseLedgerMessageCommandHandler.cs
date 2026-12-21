@@ -1,9 +1,11 @@
 #pragma warning disable MA0002 // Dictionary without StringComparer
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using MediatR;
 using Microsoft.Extensions.Logging;
 
@@ -17,15 +19,18 @@ internal sealed class ParseLedgerMessageCommandHandler
     : IRequestHandler<ParseLedgerMessageCommand, LedgerParseResultDto>
 {
     private readonly IGameSessionStateRepository _sessionStateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly IStateParser _stateParser;
     private readonly ILogger<ParseLedgerMessageCommandHandler> _logger;
 
     public ParseLedgerMessageCommandHandler(
         IGameSessionStateRepository sessionStateRepository,
+        IGameSessionRepository sessionRepository,
         IStateParser stateParser,
         ILogger<ParseLedgerMessageCommandHandler> logger)
     {
         _sessionStateRepository = sessionStateRepository;
+        _sessionRepository = sessionRepository;
         _stateParser = stateParser;
         _logger = logger;
     }
@@ -40,6 +45,14 @@ internal sealed class ParseLedgerMessageCommandHandler
             "Parsing ledger message for session {SessionId}: {Message}",
             command.SessionId,
             command.Message);
+
+        // #5236: parsing compares the message with the current state and returns the conflicts, so it
+        // is a READ of that state: someone else's session is not found, like an unknown one.
+        if (!await _sessionRepository.IsCreatorAsync(command.SessionId, command.UserId, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new NotFoundException("GameSession", command.SessionId.ToString());
+        }
 
         // Get current game state
         var sessionState = await _sessionStateRepository

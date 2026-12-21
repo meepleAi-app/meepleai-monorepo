@@ -2,7 +2,23 @@
 
 ## Responsabilita
 
-Gestisce la memoria persistente degli agenti AI relativa ai giochi e ai gruppi di gioco. Fornisce il contesto necessario affinche gli agenti possano personalizzare le risposte in base alla storia di gioco, alle regole della casa e alle preferenze del gruppo.
+Gestisce la memoria persistente degli agenti AI relativa ai giochi e ai gruppi di gioco.
+
+Cosa arriva davvero a un prompt (#5386):
+- le house rule vanno tutte nel contesto dell'assistente della partita live, e una sola, quella che corrisponde alla domanda, nella Q&A non in streaming;
+- le note e le preferenze del gruppo non arrivano a nessun prompt. Il vecchio `AgentMemoryContextBuilder`, che le avrebbe portate, non aveva chiamanti ed è stato tolto. Se debbano arrivarci si decide in una issue a parte.
+
+Limiti delle house rule, per gioco e proprietario (`HouseRuleLimits`, #5386):
+- al massimo 20 regole, 6000 caratteri in totale e 2000 per regola;
+- il dominio li applica a ogni aggiunta e modifica. Una modifica che non fa crescere il totale supera il controllo del totale, ma la regola modificata deve stare nei 2000 caratteri: una regola salvata più lunga si può solo accorciare fino a 2000;
+- il prompt dell'assistente usa gli stessi limiti, per le righe salvate prima del tetto.
+
+Limiti delle note e del glossario, per gioco e proprietario (`GameMemoryLimits`, #5421). Stanno nella stessa riga delle house rule, e l'assistente della partita live la legge e la deserializza intera a ogni turno e a ogni chiamata dei suoi strumenti:
+- al massimo 20 note, di 5000 caratteri ciascuna;
+- al massimo 100 voci di glossario, tutte le lingue insieme. Un termine arriva a 200 caratteri, una definizione a 2000 (misurati dopo il trim, come si salvano), la lingua a 16;
+- il dominio li applica a ogni aggiunta, con l'errore 400 `game_memory_limit`. I validatori danno il 422 per una nota o una voce troppo lunga, misurata come la misura il dominio;
+- una riga salvata oltre i limiti si carica com'è, e rifiuta solo le aggiunte nuove. Non ci sono rotte per modificare o togliere note e voci (#5418);
+- un termine già presente nella stessa lingua resta un doppione (409) anche a glossario pieno. Il confronto è sul termine com'è salvato, dopo il trim, e senza distinguere maiuscole e minuscole.
 
 ## Funzionalita Principali
 

@@ -79,14 +79,14 @@ public class RagPromptAssemblyEnhancementsTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>());
 
         // Default: empty vector search (no embedding matches)
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ScoredEmbedding>());
     }
 
@@ -118,7 +118,7 @@ public class RagPromptAssemblyEnhancementsTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ftsResults);
     }
 
@@ -170,14 +170,14 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "Hello!",
-            TestGameId, null, tier, "it", CancellationToken.None);
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: Search services should NOT be called when adaptive routing skips retrieval
         _embeddingMock.Verify(
             e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()),
             Times.Never);
         _textSearchMock.Verify(
-            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
             Times.Never);
         result.Citations.Should().BeEmpty();
         result.SystemPrompt.Should().Contain("No game documentation is currently available");
@@ -206,7 +206,7 @@ public class RagPromptAssemblyEnhancementsTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>
             {
                 new(docId, "Initial chunk text", 0, 1, 0.90f),
@@ -218,7 +218,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How does castling work?",
-            TestGameId, null, tier, "it", CancellationToken.None);
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: CRAG evaluation should be called with the initial chunks
         _relevanceEvaluatorMock.Verify(
@@ -227,7 +227,7 @@ public class RagPromptAssemblyEnhancementsTests
 
         // FTS should be called at least twice: initial search + CRAG expanded search
         _textSearchMock.Verify(
-            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
             Times.AtLeast(2));
     }
 
@@ -260,7 +260,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None);
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: IQueryExpander should be used (not the default LLM-based expansion)
         _queryExpanderMock.Verify(
@@ -298,7 +298,7 @@ public class RagPromptAssemblyEnhancementsTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>
             {
                 new(docId, "Pawns move forward one square.", 0, 1, 0.90f),
@@ -310,7 +310,7 @@ public class RagPromptAssemblyEnhancementsTests
         _textSearchMock
             .Setup(t => t.SearchRaptorSummariesAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>
             {
                 new(raptorDocId, "Summary: Movement rules overview for all pieces.", 100, 1, 0.80f),
@@ -322,13 +322,13 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None);
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: RAPTOR search should be called
         _textSearchMock.Verify(
             t => t.SearchRaptorSummariesAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()),
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
             Times.Once);
 
         // Result should contain chunks from both standard and RAPTOR retrieval
@@ -352,13 +352,13 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None);
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: RAPTOR search should NOT be called
         _textSearchMock.Verify(
             t => t.SearchRaptorSummariesAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()),
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -382,7 +382,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None);
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: Enhancement services should NOT be called
         _complexityClassifierMock.Verify(
@@ -400,7 +400,7 @@ public class RagPromptAssemblyEnhancementsTests
             e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
         _textSearchMock.Verify(
-            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
     }
 
@@ -415,7 +415,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert: Enhancement service should NOT be called when tier is null
         _ragEnhancementMock.Verify(
@@ -455,7 +455,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act — explicit LiveSession policy alongside a tier that WOULD otherwise enable enhancements
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None,
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.LiveSession);
 
         // Assert — enhancements gated off explicitly: no tier lookup, no adaptive routing
@@ -487,7 +487,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act — explicit set, tier null
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "Hello!",
-            TestGameId, null, userTier: null, "it", CancellationToken.None,
+            TestGameId, null, userTier: null, "it", viewer: PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.LiveSessionWith(RagEnhancement.AdaptiveRouting));
 
         // Assert — the enhancement activated from the explicit set, without any tier lookup
@@ -511,7 +511,7 @@ public class RagPromptAssemblyEnhancementsTests
         var docId = Guid.NewGuid();
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
-                It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>
             {
                 new(docId, "Initial chunk text", 0, 1, 0.90f),
@@ -523,7 +523,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act — explicit CRAG set AND a tier that would otherwise drive the tier path
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How does castling work?",
-            TestGameId, null, tier, "it", CancellationToken.None,
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.LiveSessionWith(RagEnhancement.CragEvaluation));
 
         // Assert — CRAG ran from the explicit set; the tier lookup was bypassed entirely
@@ -552,7 +552,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act — explicit None set + a tier that WOULD otherwise enable AdaptiveRouting
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None,
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.LiveSessionWith(RagEnhancement.None));
 
         // Assert — no tier lookup, no enhancement ran
@@ -581,7 +581,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act — explicit-null set + a tier → legacy tier path
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None,
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.Default);
 
         // Assert — the tier lookup ran (legacy path preserved)
@@ -612,7 +612,7 @@ public class RagPromptAssemblyEnhancementsTests
         // Act — live path alongside a tier whose enhancements include CRAG
         await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, tier, "it", CancellationToken.None,
+            TestGameId, null, tier, "it", PdfViewer.PublicOnly, CancellationToken.None,
             retrievalPolicy: RetrievalPolicy.LiveSession);
 
         // Assert — CRAG evaluation never runs on the live path, and the tier is never even consulted

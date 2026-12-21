@@ -23,7 +23,7 @@ const AvatarImage = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Image>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
 >(({ className, src, ...props }, ref) => {
-  // #5072: a BGG URL (#2123, ADR-059 §5) is dropped like a missing one, so AvatarFallback shows.
+  // #5072: a URL on a blocked host (#2123, ADR-059 §5) is dropped like a missing one, so AvatarFallback shows.
   const blocked = useBlockedImageSrc(typeof src === 'string' ? src : undefined);
   return (
     <AvatarPrimitive.Image

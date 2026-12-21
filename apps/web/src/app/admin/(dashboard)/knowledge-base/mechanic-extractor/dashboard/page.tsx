@@ -45,7 +45,7 @@ export default function MechanicValidationDashboardPage() {
     <div className="mx-auto max-w-[1100px] space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             AI Comprehension Validation — Dashboard
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -94,7 +94,7 @@ export default function MechanicValidationDashboardPage() {
 
       <Card data-testid="thresholds-card">
         <CardHeader>
-          <CardTitle className="font-quicksand text-lg">Certification Thresholds</CardTitle>
+          <CardTitle className="text-lg">Certification Thresholds</CardTitle>
         </CardHeader>
         <CardContent>
           {isThresholdsLoading && (

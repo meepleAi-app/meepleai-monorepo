@@ -589,8 +589,7 @@ export default [
     },
   },
   // Enforce chat/shared boundary: shared primitives are leaf modules and MUST
-  // NOT depend on feature-layer chat modules (chat-unified or chat/panel).
-  // See docs/superpowers/plans/2026-04-24-chat-shared-primitives-phase-0.md (AC-8).
+  // NOT depend on feature-layer chat modules (chat-unified).
   {
     files: ["src/components/chat/shared/**/*.{ts,tsx}"],
     rules: {
@@ -599,14 +598,9 @@ export default [
         {
           patterns: [
             {
-              group: [
-                "**/components/chat-unified/**",
-                "@/components/chat-unified/**",
-                "**/components/chat/panel/**",
-                "@/components/chat/panel/**",
-              ],
+              group: ["**/components/chat-unified/**", "@/components/chat-unified/**"],
               message:
-                "chat/shared/* MUST NOT depend on chat-unified/* or chat/panel/*. Shared primitives are leaf modules.",
+                "chat/shared/* MUST NOT depend on chat-unified/*. Shared primitives are leaf modules.",
             },
           ],
         },

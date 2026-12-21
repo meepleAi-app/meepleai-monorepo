@@ -109,9 +109,7 @@ export function RecalcProgressDrawer({ jobId, onClose }: RecalcProgressDrawerPro
     >
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="font-quicksand text-base font-semibold text-foreground">
-            Mass recalculation
-          </h2>
+          <h2 className="text-base font-semibold text-foreground">Mass recalculation</h2>
           <p className="text-xs text-muted-foreground">Job ID: {jobId}</p>
         </div>
         {data && isTerminal(data.status) && (

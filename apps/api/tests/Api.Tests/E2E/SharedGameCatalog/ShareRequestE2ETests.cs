@@ -255,8 +255,9 @@ public sealed class ShareRequestE2ETests : E2ETestBase
         var rejectPayload = new { reason = "Does not meet quality standards for E2E testing" };
         var rejectResponse = await Client.PostAsJsonAsync($"/api/v1/admin/share-requests/{requestId}/reject", rejectPayload);
 
-        // Assert - Accept 403 Forbidden if admin role not properly configured in E2E environment
-        rejectResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NotFound, HttpStatusCode.BadRequest, HttpStatusCode.Forbidden);
+        // Assert - #5322: the 403 accepted here was the admin that LoginAsAdminAsync never promoted
+        rejectResponse.StatusCode.Should().BeOneOf(
+            HttpStatusCode.OK, HttpStatusCode.NotFound, HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -356,12 +357,8 @@ public sealed class ShareRequestE2ETests : E2ETestBase
 
         // Step 5: Admin views pending requests
         var pendingResponse = await Client.GetAsync("/api/v1/admin/share-requests");
-        pendingResponse.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Forbidden);
-
-        if (pendingResponse.StatusCode == HttpStatusCode.Forbidden)
-        {
-            return; // Skip - admin policy not configured in test
-        }
+        // #5322: this accepted 403 and returned, because LoginAsAdminAsync never promoted the user
+        pendingResponse.StatusCode.Should().Be(HttpStatusCode.OK, await DescribeResponseAsync(pendingResponse));
 
         // Step 6: Admin starts review
         var startReviewResponse = await Client.PostAsync($"/api/v1/admin/share-requests/{requestId}/start-review", null);
@@ -385,8 +382,7 @@ public sealed class ShareRequestE2ETests : E2ETestBase
     #region Helper Methods
 
     /// <summary>
-    /// Logs in as the admin user configured in E2ETestFixture.
-    /// Admin credentials: admin@test.local / TestUnusualAdm123!
+    /// Logs in as admin@test.local / TestUnusualAdm123! (registered on first use) and promotes it to admin.
     /// </summary>
     private async Task<(string SessionToken, Guid UserId)> LoginAsAdminAsync()
     {
@@ -415,7 +411,9 @@ public sealed class ShareRequestE2ETests : E2ETestBase
             {
                 var registerResult = await registerResponse.Content.ReadFromJsonAsync<RegisterResponse>();
                 var sessionToken = ExtractSessionCookie(registerResponse);
-                return (sessionToken ?? throw new InvalidOperationException("Session token not found"), registerResult!.User!.Id);
+                await PromoteUserAsync(registerResult!.User!.Id, "admin");
+                return (sessionToken ?? throw new InvalidOperationException("Session token not found"),
+                    registerResult.User.Id);
             }
 
             throw new InvalidOperationException($"Could not login or register admin: {response.StatusCode}");
@@ -423,7 +421,10 @@ public sealed class ShareRequestE2ETests : E2ETestBase
 
         var loginResult = await response.Content.ReadFromJsonAsync<LoginResponse>();
         var token = ExtractSessionCookie(response);
-        return (token ?? throw new InvalidOperationException("Session token not found"), loginResult!.User!.Id);
+        // #5322: the user is shared with AdminGameCreationJourneyE2ETests, which promotes it; promoting it here
+        // too keeps this class from depending on which of the two runs first.
+        await PromoteUserAsync(loginResult!.User!.Id, "admin");
+        return (token ?? throw new InvalidOperationException("Session token not found"), loginResult.User.Id);
     }
 
     private static string? ExtractSessionCookie(HttpResponseMessage response)

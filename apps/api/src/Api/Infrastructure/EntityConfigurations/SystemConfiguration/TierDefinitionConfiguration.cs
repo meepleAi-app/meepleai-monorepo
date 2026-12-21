@@ -17,17 +17,17 @@ internal class TierDefinitionConfiguration : IEntityTypeConfiguration<TierDefini
 
         builder.Property(e => e.Name)
             .IsRequired()
-            .HasMaxLength(50)
+            .HasMaxLength(TierDefinition.NameMaxLength)
             .HasColumnName("name");
 
         builder.Property(e => e.DisplayName)
             .IsRequired()
-            .HasMaxLength(100)
+            .HasMaxLength(TierDefinition.DisplayNameMaxLength)
             .HasColumnName("display_name");
 
         builder.Property(e => e.LlmModelTier)
             .IsRequired()
-            .HasMaxLength(20)
+            .HasMaxLength(TierDefinition.LlmModelTierMaxLength)
             .HasColumnName("llm_model_tier");
 
         builder.Property(e => e.IsDefault)

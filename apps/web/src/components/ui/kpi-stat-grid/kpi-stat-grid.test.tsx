@@ -96,7 +96,7 @@ describe('KPIStatCard', () => {
   ] as const)('applies tone=%s utility classes', (tone, borderClass, textClass) => {
     const { container } = render(<KPIStatCard label="A" value="1" tone={tone} />);
     const card = container.firstChild as HTMLElement;
-    const value = container.querySelector('.font-display') as HTMLElement;
+    const value = screen.getByText('1');
     expect(card.className).toContain(borderClass);
     expect(value.className).toContain(textClass);
   });

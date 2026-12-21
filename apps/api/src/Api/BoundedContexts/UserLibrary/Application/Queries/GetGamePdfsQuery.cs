@@ -10,7 +10,12 @@ namespace Api.BoundedContexts.UserLibrary.Application.Queries;
 /// </summary>
 /// <param name="GameId">The game ID (from SharedGameCatalog)</param>
 /// <param name="UserId">The user ID requesting PDFs</param>
+/// <param name="RequesterIsAdmin">
+/// Whether the requester is an admin (#5281): the list gives the PDFs they may download, and an admin may every one of
+/// a catalog game.
+/// </param>
 internal record GetGamePdfsQuery(
     Guid GameId,
-    Guid UserId
+    Guid UserId,
+    bool RequesterIsAdmin = false
 ) : IRequest<List<GamePdfDto>>;

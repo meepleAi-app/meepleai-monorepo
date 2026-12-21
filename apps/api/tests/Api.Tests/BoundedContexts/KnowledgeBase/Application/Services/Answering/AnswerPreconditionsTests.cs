@@ -97,9 +97,9 @@ public sealed class AnswerPreconditionsTests
 
     // ─── Passo 2: la quota del piano (5g-b) ──────────────────────
 
-    private void ThePlanSays(int used, int max, bool counterReadable = true) =>
+    private void ThePlanSays(int used, int max, bool counterReadable = true, DateTime? resetsAt = null) =>
         _tiers.Setup(t => t.CheckUsageAsync(User, TierAction.AgentQuery, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new TierUsageCheck(used, max, counterReadable));
+            .ReturnsAsync(new TierUsageCheck(used, max, counterReadable, resetsAt));
 
     [Fact]
     public async Task AQuestionUnderTheQuota_Passes()
@@ -123,6 +123,21 @@ public sealed class AnswerPreconditionsTests
         var quota = await _sut.CheckQuotaAsync(User, Ct);
 
         quota.Should().Be(new AnswerQuota(User, Current: 3, Max: 3, Exceeded: true, Counts: true));
+    }
+
+    /// <summary>
+    /// #5367 (D15): the stopped question can say when the count restarts, and it is the plan that
+    /// knows. The quota carries what the reading of the counter said, and does not work it out.
+    /// </summary>
+    [Fact]
+    public async Task CheckQuotaAsync_CarriesWhenTheCountRestarts()
+    {
+        var at = new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc);
+        ThePlanSays(used: 20, max: 20, resetsAt: at);
+
+        var quota = await _sut.CheckQuotaAsync(User, Ct);
+
+        quota.ResetsAt.Should().Be(at);
     }
 
     [Fact]
@@ -241,6 +256,20 @@ public sealed class AnswerPreconditionsTests
             current: 3,
             max: 3,
             upgradeUrl: "/pricing"));
+    }
+
+    /// <summary>
+    /// #5367 (D15): the event also says when the quota starts again, the one thing the 403 cannot
+    /// say. The chat shows that hour, in place of the offer of a plan.
+    /// </summary>
+    [Fact]
+    public void ToStreamingError_SaysWhenTheQuotaStartsAgain()
+    {
+        var at = new DateTime(2026, 12, 15, 0, 0, 0, DateTimeKind.Utc);
+
+        var error = new AnswerQuota(User, Current: 20, Max: 20, Exceeded: true, Counts: true, ResetsAt: at).ToStreamingError();
+
+        error.resetsAt.Should().Be(at);
     }
 
     /// <summary>

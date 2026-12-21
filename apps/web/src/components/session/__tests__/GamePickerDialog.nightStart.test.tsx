@@ -267,7 +267,7 @@ describe('GamePickerDialog — avvio di una partita della serata (#4752)', () =>
       'la quota di sessioni è esaurita',
       new ConflictError({
         message:
-          'Concurrent session limit reached (3 sessions for free tier). Close an active session or upgrade your subscription.',
+          'Concurrent session limit reached (3 sessions for free tier). Close an active session to start a new one.',
       }),
       /numero massimo di sessioni attive/i,
     ],
@@ -277,7 +277,7 @@ describe('GamePickerDialog — avvio di una partita della serata (#4752)', () =>
       'la quota di partite attive è esaurita',
       new ConflictError({
         message:
-          'Session limit reached (1 active sessions for Free tier). Complete or abandon existing sessions, or upgrade your subscription.',
+          'Session limit reached (1 active sessions for Free tier). Close an active session to start a new one.',
       }),
       /numero massimo di sessioni attive/i,
     ],

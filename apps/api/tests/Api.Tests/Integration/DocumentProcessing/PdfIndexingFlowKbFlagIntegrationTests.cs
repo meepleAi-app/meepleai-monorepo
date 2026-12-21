@@ -329,6 +329,55 @@ public sealed class PdfIndexingFlowKbFlagIntegrationTests : IAsyncLifetime
         await _dbContext.SaveChangesAsync(TestCancellationToken);
     }
 
+    /// <summary>
+    /// #5280: a public PDF of the game uploaded by the staff, Ready with a completed index, while the game's flag is still
+    /// false — what the inline projection would have set if it had run.
+    /// </summary>
+    private async Task SeedPublicIndexedPdfOfTheStaffAsync(Guid sharedGameId)
+    {
+        var staff = new UserEntity
+        {
+            Id = Guid.NewGuid(),
+            Email = $"kbflag-staff-{Guid.NewGuid():N}@test.com",
+            DisplayName = "KB Flag Staff",
+            Role = "Editor",
+            Tier = "Free",
+            CreatedAt = DateTime.UtcNow
+        };
+        _dbContext!.Users.Add(staff);
+
+        var pdfId = Guid.NewGuid();
+        _dbContext.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = pdfId,
+            FileName = "staff-rules.pdf",
+            FilePath = $"/tmp/staff-rules-{pdfId:N}.pdf",
+            FileSizeBytes = 2048,
+            ContentType = "application/pdf",
+            UploadedByUserId = staff.Id,
+            UploadedAt = DateTime.UtcNow.AddHours(-1),
+            ProcessingState = "Ready",
+            ProcessedAt = DateTime.UtcNow.AddHours(-1),
+            SharedGameId = sharedGameId,
+            IsPublic = true,
+            Language = "en",
+        });
+        _dbContext.VectorDocuments.Add(new VectorDocumentEntity
+        {
+            Id = Guid.NewGuid(),
+            PdfDocumentId = pdfId,
+            SharedGameId = sharedGameId,
+            ChunkCount = 3,
+            TotalCharacters = 300,
+            IndexingStatus = "completed",
+            IndexedAt = DateTime.UtcNow.AddHours(-1),
+            EmbeddingModel = "test-model",
+            EmbeddingDimensions = 768,
+        });
+        await _dbContext.SaveChangesAsync(TestCancellationToken);
+        _dbContext.ChangeTracker.Clear();
+    }
+
     private static IFormFile CreateMockFormFile(string fileName, byte[] content, string contentType = "application/pdf")
     {
         var formFile = new Mock<IFormFile>();
@@ -363,6 +412,12 @@ public sealed class PdfIndexingFlowKbFlagIntegrationTests : IAsyncLifetime
 
         testGame.HasKnowledgeBase.Should().BeFalse(
             "precondition: SharedGame starts without indexed KB");
+
+        // #5280: the flag counts the PUBLIC indexed PDFs of the game (ADR-101). The upload below is a user's, and a
+        // user's upload is born private (#5281), so on its own it no longer makes the game «AI ready» for everyone.
+        // The game also has a public PDF of the staff, already indexed, whose flag the projection missed: the event
+        // of the upload recomputes the flag from the source, and only a projection that ran can raise it.
+        await SeedPublicIndexedPdfOfTheStaffAsync(testGame.Id);
 
         var pdfBytes = CreateValidPdfBytes(1024);
         var formFile = CreateMockFormFile("rules.pdf", pdfBytes);
@@ -434,9 +489,9 @@ public sealed class PdfIndexingFlowKbFlagIntegrationTests : IAsyncLifetime
             .AsNoTracking()
             .SingleAsync(g => g.Id == testGame.Id, TestCancellationToken);
         updatedGame.HasKnowledgeBase.Should().BeTrue(
-            "after PDF indexing completes, VectorDocumentIndexedEvent must propagate to flip " +
-            "shared_games.has_knowledge_base = true. Without this, admin tabs and user 'agente pronto' " +
-            "badges stay invisible forever (root cause of epic #2242).");
+            "after PDF indexing completes, VectorDocumentIndexedEvent must propagate and recompute " +
+            "shared_games.has_knowledge_base from its source (#5280). Without this, admin tabs and user " +
+            "'agente pronto' badges stay invisible forever (root cause of epic #2242).");
 
         // Block B: KbsCount must reflect actual indexed chunks across BOTH GetAll and GetFiltered handlers.
         // The bug: GetAllSharedGamesQueryHandler.cs:93 and GetFilteredSharedGamesQueryHandler.cs:123

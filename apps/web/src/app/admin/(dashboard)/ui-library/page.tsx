@@ -34,8 +34,8 @@ export default function UILibraryPage() {
     <div className="space-y-6 p-6">
       {/* Page header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold text-foreground">UI Library</h1>
-        <p className="mt-1 font-nunito text-sm text-muted-foreground">
+        <h1 className="text-2xl font-bold text-foreground">UI Library</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           Browse all {TOTAL_COUNT} components, view live previews, and explore usage patterns.
         </p>
       </div>
@@ -69,14 +69,14 @@ export default function UILibraryPage() {
         <section className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-6">
           <div className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
-            <h2 className="font-quicksand text-lg font-semibold text-foreground">Compositions</h2>
+            <h2 className="text-lg font-semibold text-foreground">Compositions</h2>
           </div>
-          <p className="font-nunito text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Explore how components are composed together to build complete UI patterns.
           </p>
           <Link
             href="/admin/ui-library/compositions"
-            className="inline-flex items-center rounded-lg border border-border/60 bg-background px-4 py-2 font-nunito text-sm text-muted-foreground transition-colors hover:border-amber-200 hover:bg-amber-50 hover:text-amber-900 dark:hover:bg-amber-950/20 dark:hover:text-amber-300"
+            className="inline-flex items-center rounded-lg border border-border/60 bg-background px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-amber-200 hover:bg-amber-50 hover:text-amber-900 dark:hover:bg-amber-950/20 dark:hover:text-amber-300"
           >
             View Compositions
           </Link>

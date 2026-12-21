@@ -120,7 +120,7 @@ export function WelcomeContent({ redirectToParam }: WelcomeContentProps) {
 
         {/* Welcome Message */}
         <div className="space-y-3">
-          <h1 className="text-3xl md:text-4xl font-bold font-quicksand text-foreground dark:text-white">
+          <h1 className="text-3xl md:text-4xl font-bold text-foreground dark:text-white">
             Benvenuto in MeepleAI! 🎉
           </h1>
           <p className="text-lg text-muted-foreground">

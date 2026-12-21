@@ -8,6 +8,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Models;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -109,7 +110,7 @@ public class DatasetEvaluationServiceTests
             .Setup(r => r.AssemblePromptAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
                 It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<ChatThread?>(),
-                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<CancellationToken>(),
+                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
                 It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(), It.IsAny<RetrievalPolicy?>()))
             .ReturnsAsync(assembled);
 
@@ -139,7 +140,7 @@ public class DatasetEvaluationServiceTests
         _mockRagPromptService.Verify(r => r.AssemblePromptAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
             It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<ChatThread?>(),
-            It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<CancellationToken>(),
+            It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
             It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(),
             It.Is<RetrievalPolicy?>(p => p != null && p.EnabledEnhancements == RagEnhancement.CragEvaluation)),
             Times.Once);
@@ -193,7 +194,7 @@ public class DatasetEvaluationServiceTests
         _mockRagPromptService.Verify(r => r.AssemblePromptAsync(
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
             It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<ChatThread?>(),
-            It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<CancellationToken>(),
+            It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
             It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(), It.IsAny<RetrievalPolicy?>()),
             Times.Never);
     }

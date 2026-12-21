@@ -139,9 +139,7 @@ export function SessionDrawerContent({ entityId, initialTabId }: SessionDrawerCo
           <TabsContent value="live" className="mt-0">
             <div className="space-y-2">
               {data.players.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
-                  Nessun giocatore
-                </p>
+                <p className="text-xs text-muted-foreground text-center py-8">Nessun giocatore</p>
               ) : (
                 data.players.map(player => (
                   <div
@@ -156,7 +154,7 @@ export function SessionDrawerContent({ entityId, initialTabId }: SessionDrawerCo
                   >
                     {/* Avatar circle */}
                     <div
-                      className="h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-white text-xs font-bold font-quicksand"
+                      className="h-8 w-8 shrink-0 rounded-full flex items-center justify-center text-white text-xs font-bold"
                       style={{ backgroundColor: player.color }}
                       aria-hidden="true"
                     >
@@ -164,15 +162,13 @@ export function SessionDrawerContent({ entityId, initialTabId }: SessionDrawerCo
                     </div>
 
                     {/* Name */}
-                    <span className="flex-1 font-nunito text-sm font-medium text-foreground">
+                    <span className="flex-1 text-sm font-medium text-foreground">
                       {player.displayName}
                     </span>
 
                     {/* Score */}
                     {player.totalScore != null && (
-                      <span className="font-quicksand text-sm font-bold text-indigo-700">
-                        {player.totalScore}
-                      </span>
+                      <span className="text-sm font-bold text-indigo-700">{player.totalScore}</span>
                     )}
 
                     {/* Active indicator */}
@@ -193,29 +189,21 @@ export function SessionDrawerContent({ entityId, initialTabId }: SessionDrawerCo
             <TabsContent value="toolkit" className="mt-0">
               <div className="space-y-3">
                 <div className="rounded-lg bg-indigo-50/50 border border-indigo-200/40 p-3">
-                  <p className="font-nunito text-[10px] text-indigo-500 uppercase tracking-wider">
-                    Toolkit
-                  </p>
-                  <p className="font-quicksand text-sm font-bold text-indigo-700">{toolkit.name}</p>
+                  <p className="text-[10px] text-indigo-500 uppercase tracking-wider">Toolkit</p>
+                  <p className="text-sm font-bold text-indigo-700">{toolkit.name}</p>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-lg bg-card/50 border border-border/40 p-2.5 text-center">
-                    <p className="font-quicksand text-lg font-bold text-indigo-700">
-                      {toolkit.diceTools.length}
-                    </p>
-                    <p className="font-nunito text-[10px] text-muted-foreground">Dadi</p>
+                    <p className="text-lg font-bold text-indigo-700">{toolkit.diceTools.length}</p>
+                    <p className="text-[10px] text-muted-foreground">Dadi</p>
                   </div>
                   <div className="rounded-lg bg-card/50 border border-border/40 p-2.5 text-center">
-                    <p className="font-quicksand text-lg font-bold text-indigo-700">
-                      {toolkit.cardTools.length}
-                    </p>
-                    <p className="font-nunito text-[10px] text-muted-foreground">Carte</p>
+                    <p className="text-lg font-bold text-indigo-700">{toolkit.cardTools.length}</p>
+                    <p className="text-[10px] text-muted-foreground">Carte</p>
                   </div>
                   <div className="rounded-lg bg-card/50 border border-border/40 p-2.5 text-center">
-                    <p className="font-quicksand text-lg font-bold text-indigo-700">
-                      {toolkit.timerTools.length}
-                    </p>
-                    <p className="font-nunito text-[10px] text-muted-foreground">Timer</p>
+                    <p className="text-lg font-bold text-indigo-700">{toolkit.timerTools.length}</p>
+                    <p className="text-[10px] text-muted-foreground">Timer</p>
                   </div>
                 </div>
               </div>
@@ -226,7 +214,7 @@ export function SessionDrawerContent({ entityId, initialTabId }: SessionDrawerCo
           <TabsContent value="timeline" className="mt-0">
             <div className="space-y-2">
               {data.timeline.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
+                <p className="text-xs text-muted-foreground text-center py-8">
                   Nessun evento registrato
                 </p>
               ) : (
@@ -236,12 +224,10 @@ export function SessionDrawerContent({ entityId, initialTabId }: SessionDrawerCo
                     className="flex items-start gap-2.5 rounded-lg bg-card/50 border border-border/40 p-2.5"
                   >
                     <div className="flex-1 min-w-0">
-                      <p className="font-nunito text-xs font-medium text-foreground truncate">
+                      <p className="text-xs font-medium text-foreground truncate">
                         {event.label ?? event.description}
                       </p>
-                      <p className="font-nunito text-[10px] text-muted-foreground">
-                        {event.timestamp}
-                      </p>
+                      <p className="text-[10px] text-muted-foreground">{event.timestamp}</p>
                     </div>
                   </div>
                 ))

@@ -3,6 +3,7 @@ using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Application.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.Services.Pdf;
 using Api.SharedKernel.Application.Interfaces;
@@ -52,7 +53,8 @@ internal class DownloadPdfQueryHandler : IQueryHandler<DownloadPdfQuery, PdfDown
                 p.FileName,
                 p.FilePath,
                 p.ContentType,
-                p.UploadedByUserId
+                p.UploadedByUserId,
+                p.IsPublic
             })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
@@ -63,12 +65,18 @@ internal class DownloadPdfQueryHandler : IQueryHandler<DownloadPdfQuery, PdfDown
         }
 
         // Step 2: Authorization check
-        // SharedGame PDFs (SharedGameId set, no PrivateGameId) are accessible to all authenticated users.
-        // PrivateGame PDFs are restricted to the owner or admin.
-        bool isSharedGamePdf = pdf.SharedGameId != null && pdf.PrivateGameId == null;
-        bool isOwner = pdf.UploadedByUserId == query.UserId;
+        // #5281: downloading the file is the rule of ADR-101 §10 — a public PDF is any user's, whatever its game; one
+        // that is not public is its uploader's, an admin's and, on a catalog game, of whoever declared to own it. Before,
+        // every PDF of a catalog game was anyone's, IsPublic ignored.
+        var mayRead = await PdfVisibility.MayReadTheFileAsync(
+                _dbContext,
+                new PdfFileFacts(pdf.IsPublic, pdf.UploadedByUserId, pdf.SharedGameId, pdf.PrivateGameId),
+                query.UserId,
+                query.IsAdmin,
+                cancellationToken)
+            .ConfigureAwait(false);
 
-        if (!query.IsAdmin && !isOwner && !isSharedGamePdf)
+        if (!mayRead)
         {
             _logger.LogWarning(
                 "User {UserId} denied access to download PDF {PdfId} (owner: {OwnerId})",

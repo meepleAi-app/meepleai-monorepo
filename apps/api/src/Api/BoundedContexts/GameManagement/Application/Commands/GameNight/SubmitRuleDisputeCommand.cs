@@ -22,6 +22,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using CitationDto = Api.Models.CitationDto;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.GameManagement.Application.Commands.GameNight;
 
@@ -368,6 +369,8 @@ internal sealed class SubmitRuleDisputeCommandHandler
                         Question: request.Description,
                         GameStateContext: null,
                         UserId: Guid.Empty,
+                        // #5281: the verdict stands for nobody's library — the public PDFs only.
+                        Viewer: PdfViewer.PublicOnly,
                         AgentLanguage: "it",
                         ResponseInstructions: ArbiterVerdictFormat.ResponseInstructions(session)),
                     linked.Token)

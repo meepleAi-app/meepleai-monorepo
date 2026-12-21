@@ -163,7 +163,7 @@ export function AlertRuleList({
                   <div className="flex items-center gap-2.5">
                     <RuleMark severity={rule.severity} />
                     <div className="flex min-w-0 flex-col leading-tight">
-                      <span className="truncate font-quicksand text-sm font-bold text-foreground">
+                      <span className="truncate text-sm font-bold text-foreground">
                         {rule.name}
                       </span>
                       <span className="mt-0.5 font-mono text-[9.5px] font-semibold tracking-wide text-muted-foreground">

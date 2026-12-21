@@ -27,9 +27,7 @@ export function PromptsTab() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-            Prompt Templates
-          </h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Prompt Templates</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
             System prompts for AI agents. Version-controlled with audit history.
           </p>

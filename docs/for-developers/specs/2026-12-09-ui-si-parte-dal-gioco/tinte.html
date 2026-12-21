@@ -1,0 +1,63 @@
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+  .pipe { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 18px; font-size: 14px; }
+  .pipe .stage { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; }
+  .pipe .arrow { color: var(--text-secondary); font-size: 18px; }
+  .examples { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; margin-bottom: 22px; }
+  .ex { display: flex; align-items: center; gap: 10px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 13px; }
+  .ex .raw { width: 46px; height: 46px; border-radius: 8px; flex: none; border: 1px solid rgba(0,0,0,.1); }
+  .ex .to { color: var(--text-secondary); }
+  .ex .chip { padding: 4px 10px; border-radius: 999px; font-weight: 700; font-family: 'Nunito', sans-serif; }
+  .board { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .tint { border-radius: 16px; overflow: hidden; border: 1px solid var(--border); font-family: 'Nunito', sans-serif; }
+  .tint .band { padding: 14px 14px 12px; }
+  .tint .name { font-weight: 900; font-size: 18px; }
+  .tint .meta { font-size: 12px; opacity: .9; margin-top: 2px; }
+  .tint .b { display: block; text-align: center; border-radius: 13px; padding: 9px; font-weight: 900; font-size: 13px; margin-top: 8px; }
+  .tint .rest { background: #f6f1ea; color: #2b2b2b; padding: 8px 12px 10px; font-size: 11.5px; }
+  .tint .label { display: flex; justify-content: space-between; font-family: system-ui, sans-serif; }
+  .tint .ratio { color: #3d6b48; font-weight: 600; }
+</style>
+
+<h2>Come si rende prevedibile il colore di ogni gioco</h2>
+<p class="subtitle">Il colore della copertina non finisce mai sulla pagina così com'è. Serve solo a scegliere la più vicina fra otto tinte disegnate e provate una volta per tutte.</p>
+
+<div class="pipe">
+  <span class="stage">📦 Copertina salvata</span><span class="arrow">→</span>
+  <span class="stage">🎨 Colore dominante (tono e luminosità)</span><span class="arrow">→</span>
+  <span class="stage">📏 La tinta più vicina fra le 8</span><span class="arrow">→</span>
+  <span class="stage">💾 Salvata sul gioco, modificabile dall'admin</span>
+</div>
+
+<h3>Anche i casi difficili finiscono in una tinta leggibile</h3>
+<div class="examples">
+  <div class="ex"><span class="raw" style="background:#6fa35b"></span><span>Copertina verde prato</span><span class="to">→</span><span class="chip" style="background:#2f5a3f;color:#fff">Bosco</span></div>
+  <div class="ex"><span class="raw" style="background:#f4e400"></span><span>Giallo limone</span><span class="to">→</span><span class="chip" style="background:#ecdfc6;color:#2b211b">Sabbia</span></div>
+  <div class="ex"><span class="raw" style="background:#ff2d95"></span><span>Rosa fluo</span><span class="to">→</span><span class="chip" style="background:#6b1f2f;color:#fff">Bordeaux</span></div>
+  <div class="ex"><span class="raw" style="background:#9cc9e8"></span><span>Azzurro pastello</span><span class="to">→</span><span class="chip" style="background:#1f3a5f;color:#fff">Notte</span></div>
+  <div class="ex"><span class="raw" style="background:#3c3c3c"></span><span>Scatola nera</span><span class="to">→</span><span class="chip" style="background:#33363b;color:#fff">Grafite</span></div>
+  <div class="ex"><span class="raw" style="background:repeating-linear-gradient(45deg,#ddd 0 6px,#f4f4f4 6px 12px)"></span><span>Nessuna copertina</span><span class="to">→</span><span class="chip" style="background:#9a3f1c;color:#fff">Terracotta</span></div>
+</div>
+
+<h3>Le otto tinte: ogni coppia di colori ha il contrasto misurato</h3>
+<div class="board">
+
+  <div class="tint"><div class="band" style="background:#2f5a3f;color:#fff"><div class="name">Bosco</div><div class="meta">1–4 giocatori · regole pronte</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#2f5a3f">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 7,9 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#1f3a5f;color:#fff"><div class="name">Notte</div><div class="meta">1–4 giocatori · regole pronte</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#1f3a5f">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 11,5 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#0f5e63;color:#fff"><div class="name">Petrolio</div><div class="meta">1–4 giocatori · regole pronte</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#0f5e63">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 7,5 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#6b1f2f;color:#fff"><div class="name">Bordeaux</div><div class="meta">1–4 giocatori · regole pronte</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#6b1f2f">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 11,3 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#4b2a6b;color:#fff"><div class="name">Viola</div><div class="meta">1–4 giocatori · regole pronte</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#4b2a6b">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 11,4 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#9a3f1c;color:#fff"><div class="name">Terracotta</div><div class="meta">la tinta della casa</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#9a3f1c">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 6,8 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#33363b;color:#fff"><div class="name">Grafite</div><div class="meta">1–4 giocatori · regole pronte</div><span class="b" style="background:#ffd23f;color:#2b2b2b">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#33363b">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 12,1 · pulsante 9,8</span><span class="ratio">AA ✓</span></div></div>
+
+  <div class="tint"><div class="band" style="background:#ecdfc6;color:#2b211b"><div class="name">Sabbia</div><div class="meta">l'unica chiara: testo e pulsante scuri</div><span class="b" style="background:#2b211b;color:#fff">▶ Gioca adesso</span><span class="b" style="background:#fff;color:#2b211b">💬 Chiedi alle regole</span></div><div class="rest label"><span>testo 11,9 · pulsante 15,7</span><span class="ratio">AA ✓</span></div></div>
+
+</div>
+
+<p class="subtitle" style="margin-top:18px">I numeri sono rapporti di contrasto WCAG; la soglia AA per il testo normale è 4,5. Il colore occupa solo la fascia in alto della pagina del gioco e il pulsante principale: il resto dell'app resta crema, come oggi.</p>

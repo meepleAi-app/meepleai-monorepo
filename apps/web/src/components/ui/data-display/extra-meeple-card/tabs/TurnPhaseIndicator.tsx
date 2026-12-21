@@ -38,14 +38,12 @@ export function TurnPhaseIndicator({ state }: TurnPhaseIndicatorProps) {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <GitBranch className="h-3.5 w-3.5 text-indigo-500" />
-          <span className="font-nunito text-xs font-bold text-foreground">
-            Turn {state.currentTurnNumber}
-          </span>
+          <span className="text-xs font-bold text-foreground">Turn {state.currentTurnNumber}</span>
           {state.totalTurns != null && (
-            <span className="font-nunito text-[10px] text-muted-foreground">of {state.totalTurns}</span>
+            <span className="text-[10px] text-muted-foreground">of {state.totalTurns}</span>
           )}
         </div>
-        <span className="font-nunito text-[10px] font-semibold text-indigo-600">
+        <span className="text-[10px] font-semibold text-indigo-600">
           {state.phases[state.currentPhaseIndex]}
         </span>
       </div>
@@ -84,7 +82,7 @@ export function TurnPhaseIndicator({ state }: TurnPhaseIndicatorProps) {
               {/* Phase label */}
               <p
                 className={cn(
-                  'mt-1 font-nunito text-[10px] truncate text-center',
+                  'mt-1 text-[10px] truncate text-center',
                   isCurrent && 'font-bold text-foreground',
                   isCompleted && 'font-medium text-muted-foreground',
                   isFuture && 'text-muted-foreground'

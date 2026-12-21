@@ -679,7 +679,7 @@ export function ParameterGuide({ className }: ParameterGuideProps) {
   const categories = ['search', 'embedding', 'llm', 'cache', 'routing', 'validation'] as const;
 
   return (
-    <Card className={cn('', className)}>
+    <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Settings className="h-5 w-5 text-primary" />

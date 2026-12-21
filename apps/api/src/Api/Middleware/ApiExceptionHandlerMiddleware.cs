@@ -181,12 +181,12 @@ internal class ApiExceptionHandlerMiddleware
     {
         var endpoint = GetRoutePattern(context) ?? context.Request.Path.ToString();
 
-        // Record validation error metrics
+        // Record validation error metrics. #5310: a refused input is a client error, not an unhandled one.
         MeepleAiMetrics.RecordApiError(
             exception: validationException,
             httpStatusCode: StatusCodes.Status422UnprocessableEntity,
             endpoint: endpoint,
-            isUnhandled: true);
+            isUnhandled: false);
 
         context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
         context.Response.ContentType = "application/json";
@@ -433,6 +433,15 @@ internal class ApiExceptionHandlerMiddleware
     {
         return ex switch
         {
+            // #5310: the refusal of a validator (ValidationBehavior). Its own branch writes the 422 with the errors; this
+            // line sets the severity the log reads it with. In FluentValidation 12 the exception derives from Exception
+            // and no longer from ArgumentException, so without it the fallback logged every 422 as an unhandled error.
+            FluentValidation.ValidationException => (
+                StatusCodes.Status422UnprocessableEntity,
+                "validation_error",
+                "One or more validation errors occurred"
+            ),
+
             // Custom HTTP exceptions (from Middleware/Exceptions)
             HttpException httpEx => (
                 httpEx.StatusCode,
@@ -471,6 +480,28 @@ internal class ApiExceptionHandlerMiddleware
                 StatusCodes.Status400BadRequest,
                 "validation_error",
                 validationEx.Message
+            ),
+            // #5315: la quota esaurita ha un codice suo, così il client la riconosce da un dato del contratto e non dal
+            // testo, che è del server e in inglese. Oggi la lanciano l'avvio di una partita live (quota delle partite),
+            // la creazione di una sessione o di una campagna (`SessionQuotaExceededException`, #5362) e l'aggiunta di un
+            // gioco alla libreria (#5397, `LibraryQuota`): il client sa quale, dalla chiamata che fa. Lo stato resta il
+            // 400 di ogni DomainException.
+            QuotaExceededException quotaEx => (
+                StatusCodes.Status400BadRequest,
+                "quota_exceeded",
+                quotaEx.Message
+            ),
+            // #5386: the house-rule cap has its own code, as the quota does, so a client can say why the rule was refused.
+            Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException houseRulesEx => (
+                StatusCodes.Status400BadRequest,
+                Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException.Code,
+                houseRulesEx.Message
+            ),
+            // #5421: so is the cap on the notes and the glossary of a game's memory, which share the row of the rules.
+            Api.BoundedContexts.AgentMemory.Domain.Exceptions.GameMemoryLimitExceededException gameMemoryEx => (
+                StatusCodes.Status400BadRequest,
+                Api.BoundedContexts.AgentMemory.Domain.Exceptions.GameMemoryLimitExceededException.Code,
+                gameMemoryEx.Message
             ),
             DomainException domainEx => (
                 StatusCodes.Status400BadRequest,

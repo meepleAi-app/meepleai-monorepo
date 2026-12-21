@@ -37,10 +37,10 @@ function FAQItem({ faq }: { faq: GameFAQ }) {
       >
         <div className="flex items-start gap-2 flex-1 min-w-0">
           <HelpCircle className="h-4 w-4 text-primary mt-0.5 shrink-0" />
-          <span className="font-medium font-nunito text-sm">{faq.question}</span>
+          <span className="font-medium text-sm">{faq.question}</span>
         </div>
         <div className="flex items-center gap-2 shrink-0 text-muted-foreground">
-          <span className="text-xs font-nunito flex items-center gap-1">
+          <span className="text-xs flex items-center gap-1">
             <ThumbsUp className="h-3 w-3" />
             {faq.upvotes}
           </span>
@@ -49,7 +49,7 @@ function FAQItem({ faq }: { faq: GameFAQ }) {
       </button>
       {open && (
         <div className="px-4 pb-4 pt-1 bg-muted/20 border-t border-border/50">
-          <p className="text-sm font-nunito text-muted-foreground leading-relaxed">{faq.answer}</p>
+          <p className="text-sm text-muted-foreground leading-relaxed">{faq.answer}</p>
         </div>
       )}
     </li>
@@ -98,9 +98,7 @@ export default function GameFaqsPage() {
             <span aria-hidden="true" className="text-2xl">
               📚
             </span>
-            <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-              FAQ
-            </h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">FAQ</h1>
           </div>
         </header>
 
@@ -116,9 +114,7 @@ export default function GameFaqsPage() {
         {/* Error */}
         {error && (
           <Alert variant="destructive">
-            <AlertDescription className="font-nunito">
-              Failed to load FAQs: {error.message}
-            </AlertDescription>
+            <AlertDescription>Failed to load FAQs: {error.message}</AlertDescription>
           </Alert>
         )}
 
@@ -127,14 +123,14 @@ export default function GameFaqsPage() {
           <>
             {faqs.length === 0 ? (
               <Card>
-                <CardContent className="py-12 text-center text-muted-foreground font-nunito">
+                <CardContent className="py-12 text-center text-muted-foreground">
                   No FAQs available for this game yet.
                 </CardContent>
               </Card>
             ) : (
               <Card className="border-l-4 border-l-[hsl(262,83%,58%)] shadow-lg">
                 <CardHeader>
-                  <CardTitle className="font-quicksand text-xl flex items-center gap-2">
+                  <CardTitle className="text-xl flex items-center gap-2">
                     <HelpCircle className="h-5 w-5 text-primary" />
                     {totalCount} Question{totalCount !== 1 ? 's' : ''}
                   </CardTitle>
@@ -154,11 +150,10 @@ export default function GameFaqsPage() {
                         size="sm"
                         onClick={() => setPage(p => p - 1)}
                         disabled={page === 0}
-                        className="font-nunito"
                       >
                         Previous
                       </Button>
-                      <span className="text-sm text-muted-foreground font-nunito">
+                      <span className="text-sm text-muted-foreground">
                         Page {page + 1} of {totalPages}
                       </span>
                       <Button
@@ -166,7 +161,6 @@ export default function GameFaqsPage() {
                         size="sm"
                         onClick={() => setPage(p => p + 1)}
                         disabled={page >= totalPages - 1}
-                        className="font-nunito"
                       >
                         Next
                       </Button>

@@ -21,9 +21,9 @@ const MOCK_STATUS = {
 function ChartPlaceholder({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex h-48 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/50 bg-muted/20">
-      <p className="font-quicksand text-sm font-semibold text-foreground">{title}</p>
-      <p className="font-nunito text-xs text-muted-foreground">{description}</p>
-      <span className="rounded-full border border-border/50 px-2.5 py-0.5 font-nunito text-[10px] text-muted-foreground">
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-xs text-muted-foreground">{description}</p>
+      <span className="rounded-full border border-border/50 px-2.5 py-0.5 text-[10px] text-muted-foreground">
         requires live API data
       </span>
     </div>
@@ -35,23 +35,19 @@ export default function UsageMonitoringScene() {
     <div className="space-y-8">
       {/* KPI cards — fully rendered with mock data */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">KPI Cards</h3>
+        <h3 className="text-base font-semibold text-foreground">KPI Cards</h3>
         <KpiCards status={MOCK_STATUS} isLoading={false} />
       </div>
 
       {/* Loading state */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          KPI Cards — Loading State
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">KPI Cards — Loading State</h3>
         <KpiCards status={null} isLoading={true} />
       </div>
 
       {/* Charts — require recharts with real data */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Charts (require live data)
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Charts (require live data)</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <ChartPlaceholder
             title="UsageChart"

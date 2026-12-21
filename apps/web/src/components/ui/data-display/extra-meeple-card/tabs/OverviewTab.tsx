@@ -38,9 +38,7 @@ function PlayerAvatar({ player }: { player: SessionPlayerInfo }) {
         {player.displayName.charAt(0).toUpperCase()}
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate font-nunito text-sm font-semibold text-foreground">
-          {player.displayName}
-        </p>
+        <p className="truncate text-sm font-semibold text-foreground">{player.displayName}</p>
         <p className="text-xs text-muted-foreground capitalize">{player.role}</p>
       </div>
       {player.totalScore !== undefined && (
@@ -63,8 +61,8 @@ function StatItem({
     <div className="flex items-center gap-2 rounded-lg bg-card/50 px-3 py-2">
       <Icon className="h-4 w-4 text-indigo-400 flex-shrink-0" />
       <div className="min-w-0">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-nunito">{label}</p>
-        <p className="text-sm font-semibold text-foreground font-nunito truncate">{value}</p>
+        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
+        <p className="text-sm font-semibold text-foreground truncate">{value}</p>
       </div>
     </div>
   );
@@ -86,7 +84,7 @@ function ActionButton({
     <button
       onClick={onClick}
       className={cn(
-        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium font-nunito transition-colors',
+        'flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors',
         variant === 'primary' && 'bg-indigo-500 text-white hover:bg-indigo-600',
         variant === 'danger' && 'bg-red-50 text-red-600 hover:bg-red-100',
         variant === 'default' && 'bg-muted text-foreground hover:bg-muted'
@@ -111,7 +109,7 @@ interface OverviewTabProps {
 export function OverviewTab({ data, status, actions }: OverviewTabProps) {
   if (!data) {
     return (
-      <div className="flex h-48 items-center justify-center text-sm text-muted-foreground font-nunito">
+      <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
         No session data available
       </div>
     );
@@ -154,7 +152,7 @@ export function OverviewTab({ data, status, actions }: OverviewTabProps) {
       <div>
         <div className="mb-2 flex items-center gap-1.5">
           <Users className="h-3.5 w-3.5 text-indigo-500" />
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground font-nunito">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Players ({data.players.length})
           </h3>
         </div>

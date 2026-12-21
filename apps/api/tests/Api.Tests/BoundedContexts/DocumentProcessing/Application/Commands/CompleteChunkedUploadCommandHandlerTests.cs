@@ -5,6 +5,7 @@ using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
 using Api.Services;
 using Api.Services.Pdf;
 using Api.Tests.Constants;
@@ -173,6 +174,38 @@ public class CompleteChunkedUploadCommandHandlerTests
             pdf.PrivateGameId.Should().Be(gameId);
             pdf.SharedGameId.Should().BeNull();
         }
+    }
+
+    // #5281: an editor's or admin's upload on a catalog game is catalog content; a user's stays theirs; a private game's
+    // PDF is private whoever uploads it.
+    [Theory]
+    [InlineData("user", true, false)]
+    [InlineData("creator", true, false)]
+    [InlineData("editor", true, true)]
+    [InlineData("admin", true, true)]
+    [InlineData("superadmin", true, true)]
+    [InlineData("admin", false, false)]
+    public async Task Complete_TheRecordIsPublic_OnlyForTheStaffOnACatalogGame(string role, bool sharedGame, bool expectedPublic)
+    {
+        var db = TestDbContextFactory.CreateInMemoryDbContext();
+        var userId = Guid.NewGuid();
+        db.Users.Add(new UserEntity
+        {
+            Id = userId, Email = $"{role}-{userId:N}@test.com", DisplayName = role, Role = role, Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        var gameId = Guid.NewGuid();
+        var fileId = Guid.NewGuid().ToString("N");
+
+        using var upload = TempChunkedUpload.Create(sharedGame ? gameId : null, userId, privateGameId: sharedGame ? null : gameId);
+        var handler = CreateHandler(db, upload.Session, $"pdfs/{gameId}/{fileId}_rules.pdf", fileId,
+            new InlineBackgroundTaskService(), Mock.Of<IMediator>());
+
+        var result = await handler.Handle(new CompleteChunkedUploadCommand(upload.Session.Id, userId), CancellationToken.None);
+
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        (await db.PdfDocuments.AsNoTracking().SingleAsync()).IsPublic.Should().Be(expectedPublic);
     }
 
     private static CompleteChunkedUploadCommandHandler CreateHandler(

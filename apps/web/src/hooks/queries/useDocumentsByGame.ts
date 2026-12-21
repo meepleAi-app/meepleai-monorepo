@@ -21,7 +21,17 @@ interface UseDocumentsByGameOptions {
    * mostrato per ciascuno segue il backend. Si ferma da solo quando tutti sono in uno stato finale.
    */
   pollWhileProcessing?: boolean;
+  /**
+   * #5315: rilegge a ogni montaggio, anche con l'elenco in cache. La pagina del gioco carica e cancella i PDF su
+   * un'altra pagina (`/library/[id]/kb`): tornando, l'elenco deve dire ciò che è successo là, come la fascia.
+   */
+  refetchOnMount?: boolean;
 }
+
+/** La chiave della lettura: chi carica un PDF la invalida (la pagina del gioco, #5315). */
+export const documentsByGameKeys = {
+  byGame: (gameId: string | null) => ['documents', 'by-game', gameId] as const,
+};
 
 /** Ogni quanto si rilegge l'elenco mentre un documento è in elaborazione. */
 const PROCESSING_POLL_MS = 3_000;
@@ -38,9 +48,10 @@ export function useDocumentsByGame({
   gameId,
   enabled = true,
   pollWhileProcessing = false,
+  refetchOnMount = false,
 }: UseDocumentsByGameOptions) {
   return useQuery<PdfDocumentDto[], Error>({
-    queryKey: ['documents', 'by-game', gameId] as const,
+    queryKey: documentsByGameKeys.byGame(gameId),
     queryFn: async () => {
       if (!gameId) {
         throw new Error('Game ID is required');
@@ -48,7 +59,9 @@ export function useDocumentsByGame({
       return api.documents.getDocumentsByGame(gameId);
     },
     enabled: enabled && gameId !== null,
-    staleTime: 30_000, // 30 seconds - documents don't change frequently
+    // 30 seconds - documents don't change frequently; on every mount when asked (#5315).
+    staleTime: refetchOnMount ? 0 : 30_000,
+    ...(refetchOnMount ? { refetchOnMount: true } : {}),
     gcTime: 5 * 60_000, // 5 minutes cache
     refetchInterval: query =>
       pollWhileProcessing && hasDocumentInProgress(query.state.data) ? PROCESSING_POLL_MS : false,

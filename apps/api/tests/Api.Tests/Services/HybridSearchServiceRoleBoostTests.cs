@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -241,7 +242,7 @@ public sealed class HybridSearchServiceRoleBoostTests
         var mock = new Mock<IKeywordSearchService>();
         mock
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
@@ -294,14 +295,14 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(BuildEmbedding(chunkIndex: 0, GameBookRole.Tutorial)));
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock());
 
         // Act
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Semantic,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Semantic,
             queryRoleHint: GameBookRole.Tutorial,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -321,13 +322,13 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(BuildEmbedding(chunkIndex: 0, GameBookRole.RulesReference)));
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock());
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Semantic,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Semantic,
             queryRoleHint: GameBookRole.Tutorial,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -347,13 +348,13 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(first, second));
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock());
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Semantic,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Semantic,
             queryRoleHint: GameBookRole.None,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -385,13 +386,13 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(ranked.ToArray()));
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock());
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Semantic,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Semantic,
             queryRoleHint: GameBookRole.Tutorial,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -423,21 +424,21 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ScoredEmbedding> { new(embedding, cosine) });
         // Legacy unscored path (pre-fix) — also returns the chunk so the test fails on the
         // VECTORSCORE VALUE (1.0 vs 0.77), not on an empty result set.
         vectorStore
             .Setup(v => v.SearchAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding> { embedding });
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock(), BuildEmptyKeywordMock());
 
         // Act
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Hybrid,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert — VectorScore equals the cosine the vector store returned.
@@ -460,14 +461,14 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(BuildEmbedding(chunkIndex: 0, GameBookRole.Tutorial)));
 
         // Empty keyword arm → the chunk is vector-only.
         var sut = BuildSut(vectorStore, BuildEmbeddingMock(), BuildEmptyKeywordMock());
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Hybrid,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid,
             queryRoleHint: GameBookRole.Tutorial,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -483,13 +484,13 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(BuildEmbedding(chunkIndex: 0, GameBookRole.RulesReference)));
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock(), BuildEmptyKeywordMock());
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Hybrid,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid,
             queryRoleHint: GameBookRole.Tutorial,
             cancellationToken: TestContext.Current.CancellationToken);
 
@@ -519,14 +520,14 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(BuildEmbedding(chunkIndex, GameBookRole.None, pdfDocumentId: pdfId)));
 
         // Keyword arm returns the SAME chunk (same PdfDocumentId + ChunkIndex).
         var keywordMock = new Mock<IKeywordSearchService>();
         keywordMock
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>
@@ -546,7 +547,7 @@ public sealed class HybridSearchServiceRoleBoostTests
         var sut = BuildSut(vectorStore, BuildEmbeddingMock(), keywordMock);
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Hybrid,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         // Fused into ONE result (not two half-strength duplicates).
@@ -570,13 +571,13 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Scored(BuildEmbedding(chunkIndex: 3, GameBookRole.None, pdfDocumentId: pdfId)));
 
         var sut = BuildSut(vectorStore, BuildEmbeddingMock());
 
         var results = await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Semantic,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Semantic,
             cancellationToken: TestContext.Current.CancellationToken);
 
         results.Should().HaveCount(1);
@@ -594,13 +595,13 @@ public sealed class HybridSearchServiceRoleBoostTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(),
-                It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ScoredEmbedding>());
 
         var keywordMock = new Mock<IKeywordSearchService>();
         keywordMock
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>
@@ -612,7 +613,7 @@ public sealed class HybridSearchServiceRoleBoostTests
         var sut = BuildSut(vectorStore, BuildEmbeddingMock(), keywordMock);
 
         var act = async () => await sut.SearchAsync(
-            "anything", Guid.NewGuid(), SearchMode.Hybrid,
+            "anything", Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid,
             cancellationToken: TestContext.Current.CancellationToken);
 
         var results = await act.Should().NotThrowAsync();

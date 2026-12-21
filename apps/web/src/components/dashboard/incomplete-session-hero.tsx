@@ -23,18 +23,16 @@ export function IncompleteSessionHero({ session }: IncompleteSessionHeroProps) {
         <AlertTriangle className="h-8 w-8 text-amber-500" />
       </span>
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-bold font-quicksand uppercase tracking-widest text-amber-700 dark:text-amber-400">
+        <p className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">
           Sessione da completare
         </p>
-        <h2 className="font-quicksand text-base font-bold text-foreground mt-0.5">
-          {session.gameName}
-        </h2>
-        <p className="text-xs text-muted-foreground font-nunito mt-0.5">{timeAgo}</p>
+        <h2 className="text-base font-bold text-foreground mt-0.5">{session.gameName}</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">{timeAgo}</p>
       </div>
       <Link href={`/sessions/${session.id}`} className="shrink-0">
         <Button
           size="sm"
-          className="font-quicksand font-bold gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
+          className="font-bold gap-1.5 bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
         >
           Completa
         </Button>

@@ -1,13 +1,12 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.GetUserGameKbStatus;
-using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
-using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.SystemConfiguration.Domain.Repositories;
 using Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
+using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Services;
-using Api.SharedKernel.Domain.Interfaces;
 using Api.Tests.Constants;
 using FluentAssertions;
 using MediatR;
@@ -26,18 +25,23 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Queries;
 /// timestamps, and lifetime/last-7-days cost aggregates with explicit null-default
 /// scenarios for each new field.
 /// </summary>
+/// <remarks>
+/// #5288: the KB is the PDFs of the catalog game the user may read, with a searchable index, read from the database: the
+/// rows are seeded (a public, indexed PDF of a catalog game), not stubbed through a repository. Which PDFs count is proven
+/// on Postgres in <see cref="GetUserGameKbStatusSearchableIndexIntegrationTests"/>; here, what the handler builds on them.
+/// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
 public sealed class GetUserGameKbStatusQueryHandlerTests
 {
-    private readonly IVectorDocumentRepository _vectorRepoMock;
+    private static readonly Guid UserId = Guid.NewGuid();
+
     private readonly IConfigurationRepository _configRepoMock;
     private readonly MeepleAiDbContext _db;
     private readonly GetUserGameKbStatusQueryHandler _sut;
 
     public GetUserGameKbStatusQueryHandlerTests()
     {
-        _vectorRepoMock = Substitute.For<IVectorDocumentRepository>();
         _configRepoMock = Substitute.For<IConfigurationRepository>();
 
         var options = new DbContextOptionsBuilder<MeepleAiDbContext>()
@@ -49,7 +53,6 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
             new Mock<IDomainEventCollector>().Object);
 
         _sut = new GetUserGameKbStatusQueryHandler(
-            _vectorRepoMock,
             _configRepoMock,
             _db);
     }
@@ -58,14 +61,11 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_NoDocuments_ReturnsNotIndexed()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument>());
+        var gameId = await SeedGameAsync();
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.Should().NotBeNull();
@@ -89,12 +89,9 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_HasDocuments_NoCoverageConfig_ReturnsIndexedWithDefaults()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var vectorDoc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 10);
-
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { vectorDoc });
+        var gameId = await SeedGameAsync();
+        var indexedAt = new DateTime(2026, 4, 1, 9, 0, 0, DateTimeKind.Utc);
+        await SeedIndexedPdfAsync(gameId, chunks: 10, indexedAt);
 
         _configRepoMock
             .GetByKeyAsync(
@@ -106,7 +103,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.IsIndexed.Should().BeTrue();
@@ -118,19 +115,15 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
         // #1529: single 10-chunk doc → ChunksCount=10, EmbeddingsCount=10 (1:1 mapping)
         result.ChunksCount.Should().Be(10);
         result.EmbeddingsCount.Should().Be(10);
-        result.LastReindexAt.Should().NotBeNull("VectorDocument ctor stamps IndexedAt = DateTime.UtcNow");
+        result.LastReindexAt.Should().Be(indexedAt);
     }
 
     [Fact]
     public async Task Handle_HasDocuments_WithCoverageConfig_ReturnsCoverageData()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var vectorDoc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "it", 25);
-
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { vectorDoc });
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 25);
 
         var coverageKey = $"KB:Coverage:{gameId}";
         var coverageConfig = new SystemConfig(
@@ -159,7 +152,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.IsIndexed.Should().BeTrue();
@@ -173,12 +166,8 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_HasDocuments_WithSuggestedQuestions_ReturnsQuestions()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var vectorDoc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 15);
-
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { vectorDoc });
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 15);
 
         var coverageKey = $"KB:Coverage:{gameId}";
         _configRepoMock
@@ -208,7 +197,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.IsIndexed.Should().BeTrue();
@@ -217,16 +206,50 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
         result.SuggestedQuestions.Should().Contain("What happens on your turn?");
     }
 
+    /// <summary>
+    /// #5288: coverage and suggested questions belong to a KB the user can ask. A game whose only index is empty has
+    /// none for them, so the configuration is not read and the defaults stay.
+    /// </summary>
+    [Fact]
+    public async Task Handle_NoSearchableIndex_DoesNotReadCoverageOrQuestions()
+    {
+        // Arrange
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 0);
+
+        _configRepoMock
+            .GetByKeyAsync(
+                Arg.Any<string>(),
+                Arg.Any<string?>(),
+                Arg.Any<bool>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new SystemConfig(
+                Guid.NewGuid(),
+                new ConfigKey($"KB:Coverage:{gameId}"),
+                "{\"score\":75,\"level\":\"Complete\"}",
+                "json",
+                Guid.NewGuid(),
+                category: "KnowledgeBase"));
+
+        // Act
+        var result = await _sut.Handle(
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
+
+        // Assert
+        result.IsIndexed.Should().BeFalse();
+        result.CoverageScore.Should().Be(0);
+        result.CoverageLevel.Should().Be("None");
+        result.SuggestedQuestions.Should().BeEmpty();
+        await _configRepoMock.DidNotReceiveWithAnyArgs()
+            .GetByKeyAsync(default!, default, default, default);
+    }
+
     [Fact]
     public async Task Handle_MalformedCoverageJson_UsesDefaults()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var vectorDoc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 5);
-
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { vectorDoc });
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 5);
 
         var coverageKey = $"KB:Coverage:{gameId}";
         var badConfig = new SystemConfig(
@@ -255,7 +278,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert — malformed JSON should not throw; defaults used
         result.IsIndexed.Should().BeTrue();
@@ -269,21 +292,18 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_MultipleVectorDocs_SumsChunksAcrossAll()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var doc1 = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 30);
-        var doc2 = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "it", 45);
-        var doc3 = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "de", 25);
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 30);
+        await SeedIndexedPdfAsync(gameId, chunks: 45);
+        await SeedIndexedPdfAsync(gameId, chunks: 25);
 
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { doc1, doc2, doc3 });
         _configRepoMock
             .GetByKeyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((SystemConfig?)null);
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.DocumentCount.Should().Be(3);
@@ -295,37 +315,17 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_MultipleVectorDocs_PicksMaxIndexedAtForLastReindex()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var pdfId = Guid.NewGuid();
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 10, new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc));
+        await SeedIndexedPdfAsync(gameId, chunks: 5, new DateTime(2026, 6, 15, 8, 30, 0, DateTimeKind.Utc));
 
-        // Use Rehydrate to control IndexedAt explicitly (the public ctor stamps DateTime.UtcNow).
-        var older = VectorDocument.Rehydrate(
-            id: Guid.NewGuid(),
-            gameId: gameId,
-            pdfDocumentId: pdfId,
-            language: "en",
-            totalChunks: 10,
-            indexedAt: new DateTime(2026, 1, 1, 12, 0, 0, DateTimeKind.Utc),
-            sharedGameId: null);
-        var newer = VectorDocument.Rehydrate(
-            id: Guid.NewGuid(),
-            gameId: gameId,
-            pdfDocumentId: Guid.NewGuid(),
-            language: "en",
-            totalChunks: 5,
-            indexedAt: new DateTime(2026, 6, 15, 8, 30, 0, DateTimeKind.Utc),
-            sharedGameId: null);
-
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { older, newer });
         _configRepoMock
             .GetByKeyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((SystemConfig?)null);
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.LastReindexAt.Should().Be(new DateTime(2026, 6, 15, 8, 30, 0, DateTimeKind.Utc));
@@ -335,12 +335,9 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_NoRaptorSummaries_ReturnsNullRaptorLastRebuild()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var doc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 10);
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 10);
 
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { doc });
         _configRepoMock
             .GetByKeyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((SystemConfig?)null);
@@ -348,7 +345,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
         // No raptor_summaries seeded
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.RaptorLastRebuildAt.Should().BeNull("RAPTOR has never been rebuilt for this game");
@@ -358,13 +355,9 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     public async Task Handle_HasRaptorSummaries_ReturnsMaxCreatedAt()
     {
         // Arrange
-        var gameId = Guid.NewGuid();
-        var pdfId = Guid.NewGuid();
-        var doc = new VectorDocument(Guid.NewGuid(), gameId, pdfId, "en", 10);
+        var gameId = await SeedGameAsync();
+        var pdfId = await SeedIndexedPdfAsync(gameId, chunks: 10);
 
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { doc });
         _configRepoMock
             .GetByKeyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((SystemConfig?)null);
@@ -399,7 +392,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), TestContext.Current.CancellationToken);
+            new GetUserGameKbStatusQuery(gameId, UserId), TestContext.Current.CancellationToken);
 
         // Assert
         result.RaptorLastRebuildAt.Should().Be(newerTs);
@@ -410,13 +403,10 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
     {
         // Regression guard: RAPTOR query MUST be game-scoped, not cross-game.
         // Arrange
-        var gameId = Guid.NewGuid();
+        var gameId = await SeedGameAsync();
         var otherGameId = Guid.NewGuid();
-        var doc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 10);
+        await SeedIndexedPdfAsync(gameId, chunks: 10);
 
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { doc });
         _configRepoMock
             .GetByKeyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((SystemConfig?)null);
@@ -436,7 +426,7 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), TestContext.Current.CancellationToken);
+            new GetUserGameKbStatusQuery(gameId, UserId), TestContext.Current.CancellationToken);
 
         // Assert
         result.RaptorLastRebuildAt.Should().BeNull("RAPTOR summaries belong to a different game");
@@ -448,23 +438,65 @@ public sealed class GetUserGameKbStatusQueryHandlerTests
         // Issue #1529: per-game cost attribution does not exist yet.
         // LifetimeCostUsd → constant 0.00m, CostHistoryLast7Days → empty [].
         // Arrange
-        var gameId = Guid.NewGuid();
-        var doc = new VectorDocument(Guid.NewGuid(), gameId, Guid.NewGuid(), "en", 99);
+        var gameId = await SeedGameAsync();
+        await SeedIndexedPdfAsync(gameId, chunks: 99);
 
-        _vectorRepoMock
-            .GetByGameIdAsync(gameId, Arg.Any<CancellationToken>())
-            .Returns(new List<VectorDocument> { doc });
         _configRepoMock
             .GetByKeyAsync(Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns((SystemConfig?)null);
 
         // Act
         var result = await _sut.Handle(
-            new GetUserGameKbStatusQuery(gameId), CancellationToken.None);
+            new GetUserGameKbStatusQuery(gameId, UserId), CancellationToken.None);
 
         // Assert
         result.LifetimeCostUsd.Should().Be(0.00m);
         result.CostHistoryLast7Days.Should().BeEmpty(
             "no per-game cost attribution exists yet — [] communicates 'no data ever', distinct from a 7-element zero array which would mean 'KB used but free in last week'");
+    }
+
+    /// <summary>A catalog game: the KB of a game that is not in the catalog is empty (#5288).</summary>
+    private async Task<Guid> SeedGameAsync()
+    {
+        var gameId = Guid.NewGuid();
+        _db.SharedGames.Add(new SharedGameEntity { Id = gameId, Title = "Test Game" });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return gameId;
+    }
+
+    /// <summary>
+    /// A public PDF of the catalog game and its completed index (<see cref="KbIndex"/>): with
+    /// <paramref name="chunks"/> above zero, part of the KB of every user. Returns the PDF's id.
+    /// </summary>
+    private async Task<Guid> SeedIndexedPdfAsync(Guid gameId, int chunks, DateTime? indexedAt = null)
+    {
+        var pdfId = Guid.NewGuid();
+        _db.PdfDocuments.Add(new PdfDocumentEntity
+        {
+            Id = pdfId,
+            SharedGameId = gameId,
+            UploadedByUserId = Guid.NewGuid(),
+            IsPublic = true,
+            FileName = $"rules-{pdfId:N}.pdf",
+            FilePath = $"/test/rules-{pdfId:N}.pdf",
+            FileSizeBytes = 1024,
+            UploadedAt = DateTime.UtcNow,
+            ProcessingState = "Ready",
+        });
+        _db.VectorDocuments.Add(new VectorDocumentEntity
+        {
+            Id = Guid.NewGuid(),
+            GameId = gameId,
+            SharedGameId = gameId,
+            PdfDocumentId = pdfId,
+            ChunkCount = chunks,
+            TotalCharacters = chunks * 100,
+            IndexingStatus = KbIndex.CompletedStatus,
+            IndexedAt = indexedAt ?? DateTime.UtcNow,
+            EmbeddingModel = "test-model",
+            EmbeddingDimensions = 1024,
+        });
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return pdfId;
     }
 }

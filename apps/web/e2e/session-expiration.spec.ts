@@ -173,7 +173,7 @@ test.describe('Session Expiration Behavior', () => {
 
     // Should stay on chat page
     await expect(page).toHaveURL('/chat');
-    await expect(page.getByRole('heading', { name: 'MeepleAI Chat' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Le tue conversazioni' })).toBeVisible();
 
     // Should NOT show session expiration warning
     // Note: This assumes no warning UI is shown when remainingMinutes >= 5
@@ -276,7 +276,7 @@ test.describe('Session Expiration Behavior', () => {
 
     // Initially should be on chat page
     await expect(page).toHaveURL('/chat');
-    await expect(page.getByRole('heading', { name: 'MeepleAI Chat' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Le tue conversazioni' })).toBeVisible();
 
     // Wait for enough time to trigger the hook's manual check or polling
     // The hook polls every 5 minutes, but we can trigger earlier by waiting for API call
@@ -320,7 +320,7 @@ test.describe('Session Expiration Behavior', () => {
 
     // Should stay on chat page (not redirect due to network error)
     await expect(page).toHaveURL('/chat');
-    await expect(page.getByRole('heading', { name: 'MeepleAI Chat' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Le tue conversazioni' })).toBeVisible();
   });
 
   test('should handle unauthenticated user gracefully (null response)', async ({ page }) => {

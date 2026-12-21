@@ -1,4 +1,5 @@
 using Api.BoundedContexts.AgentMemory.Domain.Enums;
+using Api.BoundedContexts.AgentMemory.Domain.Exceptions;
 
 namespace Api.BoundedContexts.AgentMemory.Domain.Models;
 
@@ -30,7 +31,8 @@ internal sealed class GlossaryEntry
         if (string.IsNullOrWhiteSpace(language))
             throw new ArgumentException("Language cannot be empty.", nameof(language));
 
-        return new GlossaryEntry
+        // #5421: measured as stored, after the trim.
+        var entry = new GlossaryEntry
         {
             Term = term.Trim(),
             Definition = definition.Trim(),
@@ -38,10 +40,23 @@ internal sealed class GlossaryEntry
             Source = source,
             AddedAt = DateTime.UtcNow
         };
+        EnsureFits(entry.Term.Length, GameMemoryLimits.MaxTermLength, "A glossary term");
+        EnsureFits(entry.Definition.Length, GameMemoryLimits.MaxDefinitionLength, "A glossary definition");
+        EnsureFits(entry.Language.Length, GameMemoryLimits.MaxLanguageLength, "The language of a glossary entry");
+        return entry;
+    }
+
+    private static void EnsureFits(int length, int maxLength, string what)
+    {
+        if (length > maxLength)
+        {
+            throw new GameMemoryLimitExceededException($"{what} cannot exceed {maxLength} characters.");
+        }
     }
 
     /// <summary>
-    /// Restores from persistence with the original AddedAt timestamp.
+    /// Restores from persistence with the original AddedAt timestamp. #5421: checks no limit, so a row stored above
+    /// <see cref="GameMemoryLimits"/> still loads.
     /// </summary>
     internal static GlossaryEntry Restore(
         string term,

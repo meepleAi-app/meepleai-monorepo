@@ -70,7 +70,7 @@ export function DrawerShell({
 }: DrawerShellProps): JSX.Element {
   // #4168 (5g-b): la quota del piano non è un guasto. Niente riquadro d'errore e niente «Riprova»,
   // che ripeterebbe una domanda fermata allo stesso modo fino a domani: l'avviso della chat, con
-  // i numeri del piano e il link ai piani.
+  // i numeri del piano e l'ora in cui il conteggio riparte, senza rimandi ai piani (#5286).
   const tierLimit =
     state.status === 'error' && state.error?.code === TIER_LIMIT_EXCEEDED
       ? readTierLimit(state.error.tierLimit)
@@ -90,7 +90,7 @@ export function DrawerShell({
           🤖
         </span>
         <div className="flex-1 min-w-0">
-          <div className="font-display font-bold text-sm truncate">{labels.title}</div>
+          <div className="font-bold text-sm truncate">{labels.title}</div>
           <div className="font-mono text-[10px] text-muted-foreground">{labels.subtitle}</div>
         </div>
         <button

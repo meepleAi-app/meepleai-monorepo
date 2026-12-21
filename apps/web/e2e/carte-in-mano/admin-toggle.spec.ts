@@ -10,7 +10,11 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
-import { seedMockRoleCookies } from '../_helpers/seedAuthSession';
+import {
+  fulfillLibraryHome,
+  isLibraryHomeRequest,
+  seedMockRoleCookies,
+} from '../_helpers/seedAuthSession';
 
 const API_BASE =
   process.env.PLAYWRIGHT_API_BASE || process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
@@ -56,11 +60,14 @@ async function mockAuth(page: Page, role: 'Admin' | 'User') {
 
   // Catch-all for other API calls
   await page.context().route(`${API_BASE}/api/v1/**`, route =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ data: [], items: [], totalCount: 0 }),
-    })
+    // #5464: the `/library` home reads `GET /api/v1/library/home` (`{ games: [...] }`): an empty library.
+    isLibraryHomeRequest(route.request().url())
+      ? fulfillLibraryHome(route, [])
+      : route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [], items: [], totalCount: 0 }),
+        })
   );
 }
 

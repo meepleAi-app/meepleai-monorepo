@@ -136,7 +136,7 @@ export function HubToolkitCardGrid({
         <div>
           <h2
             className={clsx(
-              'm-0 mb-0.5 line-clamp-1 font-bold font-[Quicksand] text-foreground leading-tight',
+              'm-0 mb-0.5 line-clamp-1 font-bold text-foreground leading-tight',
               compact ? 'text-[13px]' : 'text-[15px]'
             )}
           >
@@ -198,7 +198,7 @@ export function HubToolkitCardGrid({
           onInstall?.(toolkit.id);
         }}
         className={clsx(
-          'absolute left-3.5 right-3.5 translate-y-2 rounded-md bg-entity-toolkit px-3 py-2 font-bold font-[Quicksand] text-xs text-white opacity-0 shadow-lg transition-all',
+          'absolute left-3.5 right-3.5 translate-y-2 rounded-md bg-entity-toolkit px-3 py-2 font-bold text-xs text-white opacity-0 shadow-lg transition-all',
           'group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100',
           compact ? 'bottom-2.5' : 'bottom-3.5'
         )}

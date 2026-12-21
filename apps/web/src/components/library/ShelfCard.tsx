@@ -99,7 +99,7 @@ export function ShelfCard({
   // ------------------------------------------------------------------
   // Cover background style
   // ------------------------------------------------------------------
-  // #5072: a BGG cover (#2123, ADR-059 §5) counts as no cover.
+  // #5072: a cover on a blocked host (#2123, ADR-059 §5) counts as no cover.
   const coverImage = cssImageUrl(imageUrl);
   const coverStyle: React.CSSProperties = coverImage
     ? { backgroundImage: coverImage, backgroundSize: 'cover', backgroundPosition: 'center' }

@@ -36,6 +36,13 @@ namespace Api.Tests.Integration.KnowledgeBase;
 public sealed class AgentProfileFieldEffectHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "profile_effect")
 {
+    // #4389: il gettone di «Continua» su un Redis vero (vedi ContinuationTokensOnRealRedis).
+    private readonly string _redisAddress = shared.RedisConnectionString;
+    private StackExchange.Redis.IConnectionMultiplexer? _redis;
+
+    private StackExchange.Redis.IConnectionMultiplexer Redis =>
+        _redis ??= StackExchange.Redis.ConnectionMultiplexer.Connect(_redisAddress);
+
     internal RecordingLlmService Llm { get; } = new();
     internal RecordingReranker Reranker { get; } = new();
     internal InMemoryAiResponseCache Cache { get; } = new();
@@ -51,6 +58,7 @@ public sealed class AgentProfileFieldEffectHostFixture(SharedTestcontainersFixtu
             services.AddSingleton<ICrossEncoderReranker>(Reranker);
             services.RemoveAll<IEmbeddingService>();
             services.AddScoped<IEmbeddingService>(_ => QueryVectorEmbeddings.Create());
+            ContinuationTokensOnRealRedis.Register(services, () => Redis);
         }));
 }
 
@@ -352,15 +360,51 @@ public sealed class AgentProfileFieldEffectTests
     [Theory]
     [InlineData(CitationStyle.PageReferencesInText)]
     [InlineData(CitationStyle.StructuredEvents)]
-    public async Task CitationStyle_DecidesTheCitationInstruction(CitationStyle style)
+    public async Task CitationStyle_DecidesTheCitationInstruction_OfTheSingleQuestion(CitationStyle style)
     {
+        // #5408: the single question has no references beside the answer, so the profile's style decides there.
         await PublishAsync(c => Modified(c, citationStyle: style));
 
-        await AskAsync(Question);
+        await AskSingleAsync(Question);
 
         _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.CitationInstruction(style));
         _hostFixture.Llm.LastSystemPrompt.Should().NotContain(AnswerPromptBuilder.CitationInstruction(
             style == CitationStyle.PageReferencesInText ? CitationStyle.StructuredEvents : CitationStyle.PageReferencesInText));
+    }
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public async Task GameChat_NeverAsksForPageMarkers_WhateverTheCitationStyle(CitationStyle style)
+    {
+        // #5408: the game chat shows the manual references under every answer (#5367, D3), and the Italian answers
+        // carried «[Page N]» in English on top of them, copied from the example the prompt gave. It says so with the
+        // flag, as useGameChatStream sends it.
+        await PublishAsync(c => Modified(c, citationStyle: style));
+
+        await AskAsync(Question, referencesAttached: true);
+
+        _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        _hostFixture.Llm.LastSystemPrompt.Should()
+            .NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.PageReferencesInText))
+            .And.NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.StructuredEvents));
+        // The passages keep their marker: what changes is what the answer is asked to write.
+        CountOf(_hostFixture.Llm.LastUserPrompt, "[Page ").Should().BeGreaterThan(0);
+    }
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public async Task QaStream_WithoutTheReferencesAttached_FollowsTheCitationStyle(CitationStyle style)
+    {
+        // #5408: the same stream serves the admin RAG panel, the catalog wizard and the RAG dashboard, which show no
+        // references beside the answer: there the profile's style still decides.
+        await PublishAsync(c => Modified(c, citationStyle: style));
+
+        await AskAsync(Question);
+
+        _hostFixture.Llm.LastSystemPrompt.Should().Contain(AnswerPromptBuilder.CitationInstruction(style))
+            .And.NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
     }
 
     // ─── La domanda singola (/knowledge-base/ask) ───────────────────────────────
@@ -905,19 +949,24 @@ public sealed class AgentProfileFieldEffectTests
     }
 
     /// <summary>
-    /// «Continua» manda una domanda VUOTA e la risposta parziale da proseguire. Con la domanda sola
-    /// nella chiave, tutte le continuazioni di un gioco avevano la stessa chiave: la seconda
-    /// riceveva il seguito della prima.
+    /// «Continua» manda una domanda VUOTA e il gettone della risposta da proseguire. Con la domanda
+    /// sola nella chiave, tutte le continuazioni di un gioco avevano la stessa chiave: la seconda
+    /// riceveva il seguito della prima. #4389: i gettoni sono veri, di due risposte tagliate alla
+    /// STESSA domanda, così le due continuazioni differiscono solo per il testo da proseguire. Lo
+    /// stile diverso teneva la seconda fuori dalla cache; da #5245 una risposta tagliata non ci va
+    /// comunque.
     /// </summary>
     [Fact]
     [Trait("Issue", "4279")]
     public async Task Cache_DoesNotServeAContinuationTheSequelOfAnotherAnswer()
     {
-        await AskAsync(string.Empty, continuationToken: ContinuationOf("Each player draws five cards and then"));
+        var first = await TruncatedAnswerTokenAsync("Each player draws five cards and then", responseStyle: "concise");
+        var second = await TruncatedAnswerTokenAsync(
+            $"The variant called {ThreadSecret} changes the setup:", responseStyle: "detailed");
+        await AskAsync(string.Empty, continuationToken: first);
         _hostFixture.Llm.Reset();
 
-        var events = await AskAsync(
-            string.Empty, continuationToken: ContinuationOf($"The variant called {ThreadSecret} changes the setup:"));
+        var events = await AskAsync(string.Empty, continuationToken: second);
 
         _hostFixture.Llm.LastAnswer.Should().NotBeNull($"primo evento: «{FirstStateOf(events)}»");
         _hostFixture.Llm.LastUserPrompt.Should().Contain(ThreadSecret, "si prosegue la risposta di questa richiesta");
@@ -998,10 +1047,17 @@ public sealed class AgentProfileFieldEffectTests
         FirstStateOf(events).Should().Be("Retrieved from cache");
     }
 
-    /// <summary>Il token che il client manda con «Continua»: la risposta parziale, in base64.</summary>
-    private static string ContinuationOf(string partialAnswer) =>
-        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
-            JsonSerializer.Serialize(new { partialAnswer })));
+    /// <summary>
+    /// #4389: il gettone che il client manda con «Continua», emesso dal server per una risposta che il
+    /// modello taglia dopo <paramref name="partialAnswer"/>. Un gettone scritto a mano non passa più.
+    /// </summary>
+    private async Task<string> TruncatedAnswerTokenAsync(string partialAnswer, string responseStyle)
+    {
+        _hostFixture.Llm.TruncateNextAnswerAs = partialAnswer;
+        var events = await AskAsync(Question, responseStyle: responseStyle);
+        return events.Single(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.ContinuationAvailable)
+            .GetProperty("data").GetProperty("continuationToken").GetString()!;
+    }
 
     private async Task<Guid> TheVectorDocumentOfTheGameAsync()
     {
@@ -1156,7 +1212,8 @@ public sealed class AgentProfileFieldEffectTests
 
     private async Task<List<JsonElement>> AskAsync(
         string query, string? acceptLanguage = null, Guid? chatId = null, string? token = null,
-        IReadOnlyList<Guid>? documentIds = null, string? continuationToken = null, string? responseStyle = null)
+        IReadOnlyList<Guid>? documentIds = null, string? continuationToken = null, string? responseStyle = null,
+        bool? referencesAttached = null)
     {
         // Il thread e il filtro entrano nel corpo solo quando ci sono: le altre domande restano
         // quelle di sempre.
@@ -1169,6 +1226,7 @@ public sealed class AgentProfileFieldEffectTests
         if (documentIds is not null) payload["documentIds"] = documentIds;
         if (continuationToken is not null) payload["continuationToken"] = continuationToken;
         if (responseStyle is not null) payload["responseStyle"] = responseStyle;
+        if (referencesAttached is not null) payload["referencesAttached"] = referencesAttached;
         var request = TestSessionHelper.CreateAuthenticatedRequest(
             HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token, payload);
         if (acceptLanguage is not null)
@@ -1253,12 +1311,16 @@ internal sealed class RecordingLlmService : ILlmService
     /// <summary>Se vero, la prossima risposta fallisce come un gateway senza modelli disponibili.</summary>
     public bool RefuseNext { get; set; }
 
+    /// <summary>#4389: se c'è, la prossima risposta in streaming è questo testo, tagliato per lunghezza.</summary>
+    public string? TruncateNextAnswerAs { get; set; }
+
     public void Reset()
     {
         LastAnswer = null;
         LastSystemPrompt = null;
         LastUserPrompt = null;
         RefuseNext = false;
+        TruncateNextAnswerAs = null;
     }
 
     public Task<LlmCompletionResult> GenerateAnswerAsync(LlmAnswerRequest request, CancellationToken ct = default)
@@ -1301,11 +1363,13 @@ internal sealed class RecordingLlmService : ILlmService
     {
         LastSystemPrompt = systemPrompt;
         LastUserPrompt = userPrompt;
+        var truncated = TruncateNextAnswerAs;
+        TruncateNextAnswerAs = null;
         await Task.Yield();
-        yield return new StreamChunk("Five cards.");
+        yield return new StreamChunk(truncated ?? "Five cards.");
         yield return new StreamChunk(null, new LlmUsage(100, 3, 103),
             new LlmCost { InputCost = 0m, OutputCost = 0m, ModelId = "test-model", Provider = "Test" },
-            IsFinal: true, FinishReason: "stop");
+            IsFinal: true, FinishReason: truncated is null ? "stop" : "length");
     }
 
     public Task<LlmCompletionResult> GenerateCompletionAsync(
@@ -1343,10 +1407,14 @@ internal sealed class RecordingReranker : ICrossEncoderReranker
     public int Calls => Volatile.Read(ref _calls);
     public int? LastChunkCount { get; private set; }
 
+    /// <summary>#4389: la domanda per cui ha riordinato i passaggi l'ultima volta.</summary>
+    public string? LastQuery { get; private set; }
+
     public void Reset()
     {
         Interlocked.Exchange(ref _calls, 0);
         LastChunkCount = null;
+        LastQuery = null;
     }
 
     public Task<RerankResult> RerankAsync(
@@ -1354,6 +1422,7 @@ internal sealed class RecordingReranker : ICrossEncoderReranker
     {
         Interlocked.Increment(ref _calls);
         LastChunkCount = chunks.Count;
+        LastQuery = query;
         var kept = chunks.Take(topK ?? chunks.Count)
             .Select(c => new RerankedChunk(c.Id, c.Content, c.OriginalScore, c.OriginalScore, c.Metadata))
             .ToList();

@@ -1,4 +1,5 @@
 using Api.Infrastructure.Entities.GameManagement;
+using Api.Infrastructure.Entities.UserLibrary;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,7 +20,15 @@ internal sealed class LiveGameSessionEntityConfiguration : IEntityTypeConfigurat
 
     public void Configure(EntityTypeBuilder<LiveGameSessionEntity> builder)
     {
-        builder.ToTable("live_game_sessions");
+        builder.ToTable("live_game_sessions", t =>
+        {
+            // #5315: un gioco del catalogo o un gioco privato, non entrambi. «Al più uno» e non «esattamente
+            // uno»: la partita a nome libero non ha nessuno dei due, e lo stesso la partita il cui gioco è stato
+            // cancellato (ON DELETE SET NULL su entrambe le chiavi).
+            t.HasCheckConstraint(
+                "ck_live_game_sessions_single_game_source",
+                "game_id IS NULL OR private_game_id IS NULL");
+        });
 
         builder.HasKey(e => e.Id);
 
@@ -35,6 +44,10 @@ internal sealed class LiveGameSessionEntityConfiguration : IEntityTypeConfigurat
 
         builder.Property(e => e.GameId)
             .HasColumnName("game_id");
+
+        // #5315: il gioco privato della partita. Mai in game_id, che punta a shared_games.
+        builder.Property(e => e.PrivateGameId)
+            .HasColumnName("private_game_id");
 
         builder.Property(e => e.GameName)
             .HasColumnName("game_name")
@@ -174,6 +187,11 @@ internal sealed class LiveGameSessionEntityConfiguration : IEntityTypeConfigurat
             .HasDatabaseName("ix_live_game_sessions_game_status")
             .HasFilter("game_id IS NOT NULL");
 
+        // #5315: lo stesso indice per i giochi privati (la partita in corso e l'ultima partita di un gioco).
+        builder.HasIndex(e => new { e.PrivateGameId, e.Status })
+            .HasDatabaseName("ix_live_game_sessions_private_game_status")
+            .HasFilter("private_game_id IS NOT NULL");
+
         builder.HasIndex(e => e.Status)
             .HasDatabaseName("ix_live_game_sessions_status");
 
@@ -195,6 +213,13 @@ internal sealed class LiveGameSessionEntityConfiguration : IEntityTypeConfigurat
         builder.HasOne(e => e.Game)
             .WithMany()
             .HasForeignKey(e => e.GameId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5315: SET NULL come game_id. Un gioco privato si cancella anche davvero (PrivateGameRepository.DeleteAsync,
+        // la cascata dalla cancellazione dell'utente): la partita resta, senza gioco.
+        builder.HasOne<PrivateGameEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.PrivateGameId)
             .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne(e => e.CreatedByUser)

@@ -120,7 +120,7 @@ export function GoldenClaimsList({ sharedGameId, claims }: GoldenClaimsListProps
     <div data-testid="golden-claims-list" className="space-y-6">
       {grouped.map(group => (
         <section key={group.section} className="space-y-2">
-          <h3 className="font-quicksand text-sm font-semibold tracking-wide text-foreground">
+          <h3 className="text-sm font-semibold tracking-wide text-foreground">
             {SECTION_LABEL[group.section]}{' '}
             <span className="text-muted-foreground">({group.claims.length})</span>
           </h3>

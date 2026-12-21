@@ -1,10 +1,13 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
+import { ApiError } from '@/lib/api/core/errors';
+
 import {
   GamebookCampaignSchema,
   GamebookCampaignSpineSchema,
   SessionBookProgressSchema,
   createCampaign,
+  deleteCampaign,
   getCampaign,
   getCampaignProgress,
   getCampaignSpine,
@@ -167,6 +170,45 @@ describe('gamebook-campaigns client', () => {
   it('throws helpful error on non-2xx', async () => {
     fetchMock.mockResolvedValueOnce(new Response('forbidden', { status: 403 }));
     await expect(getCampaign(validRow.id)).rejects.toThrow(/403/);
+  });
+
+  // #5367: chi mostra l'errore lo riconosce dal codice della risposta (`error`), come la quota delle partite dal vivo
+  // (`isSessionQuotaError`), e lo dice con parole sue. Il corpo grezzo non entra nel messaggio.
+  it('a refusal carries the code of the answer, not its raw body', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: 'quota_exceeded',
+          message: 'Concurrent session limit reached (3 sessions for Free tier).',
+          correlationId: 'trace-1',
+        }),
+        { status: 400, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const error = await createCampaign({ gameId: validRow.gameRefId, title: 'Campagna' }).catch(
+      (thrown: unknown) => thrown
+    );
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ statusCode: 400, code: 'quota_exceeded' });
+    expect((error as ApiError).message).not.toContain('{');
+    expect((error as ApiError).message).not.toContain('trace-1');
+  });
+
+  it('deleteCampaign: a refusal carries the code too', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'forbidden', message: 'Not the owner' }), {
+        status: 403,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+
+    const error = await deleteCampaign(validRow.id).catch((thrown: unknown) => thrown);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ statusCode: 403, code: 'forbidden' });
+    expect((error as ApiError).message).not.toContain('{');
   });
 
   it('getCampaignProgress GETs /progress and parses array (issue #1388)', async () => {

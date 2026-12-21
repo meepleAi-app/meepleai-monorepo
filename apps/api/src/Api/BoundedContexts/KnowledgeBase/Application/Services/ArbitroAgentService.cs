@@ -132,16 +132,29 @@ internal sealed class ArbitroAgentService : IArbitroAgentService
                 elapsedMs: stopwatch.ElapsedMilliseconds);
         }
 
+        // #5315: una sessione su un gioco privato non ha GameId. Stato, regole strutturate e FAQ dei
+        // conflitti esistono solo per i giochi del catalogo: nessuna regola da applicare, quindi incerto.
+        if (session.GameId is not Guid gameId)
+        {
+            return CreateUncertainResult(
+                validationId: validationId,
+                confidence: 0.0,
+                reasoning: "No rule specification available for this game",
+                applicableRules: new List<ArbitroRuleAtomDto>(),
+                conflicts: null,
+                elapsedMs: stopwatch.ElapsedMilliseconds);
+        }
+
         // STEP 2: Retrieve game state context
         var stateRetrievalStart = stopwatch.ElapsedMilliseconds;
-        var gameStateContext = await RetrieveGameStateAsync(session.GameId, cancellationToken)
+        var gameStateContext = await RetrieveGameStateAsync(gameId, cancellationToken)
             .ConfigureAwait(false);
         stateRetrievalTime = stopwatch.ElapsedMilliseconds - stateRetrievalStart;
 
         // STEP 3: Get applicable rules from domain service
         var ruleRetrievalStart = stopwatch.ElapsedMilliseconds;
         var applicableRules = await _moveValidationService.GetApplicableRulesAsync(
-            session.GameId,
+            gameId,
             move,
             ruleSpecVersion: null,
             cancellationToken).ConfigureAwait(false);
@@ -186,7 +199,7 @@ internal sealed class ArbitroAgentService : IArbitroAgentService
         {
             var faqLookupStart = stopwatch.ElapsedMilliseconds;
             var faqResolution = await _conflictFaqRepository.FindByPatternAsync(
-                session.GameId,
+                gameId,
                 conflicts[0].Pattern,
                 cancellationToken).ConfigureAwait(false);
             var faqLookupTime = stopwatch.ElapsedMilliseconds - faqLookupStart;

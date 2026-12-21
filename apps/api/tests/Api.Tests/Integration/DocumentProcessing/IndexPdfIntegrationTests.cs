@@ -292,6 +292,7 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
 
         if (withVectorDoc)
         {
+            var indexedAt = DateTime.UtcNow;
             var vectorDoc = new VectorDocumentEntity
             {
                 Id = Guid.NewGuid(),
@@ -299,7 +300,8 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
                 GameId = gameId,
                 ChunkCount = 5,
                 TotalCharacters = pdfDoc.ExtractedText?.Length ?? 0,
-                IndexedAt = DateTime.UtcNow,
+                IndexedAt = indexedAt,
+                FirstIndexedAt = indexedAt, // #5324: indexed once so far
                 IndexingStatus = "completed",
                 EmbeddingModel = "test-model",
                 EmbeddingDimensions = 768
@@ -348,6 +350,30 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
         vectorDoc.Should().NotBeNull();
         vectorDoc!.IndexingStatus.Should().Be("completed");
         vectorDoc.ChunkCount.Should().BeGreaterThan(0);
+    }
+
+    /// <summary>
+    /// #5289: un reindex rimetteva nelle risposte un PDF che un admin, o il suo autore, aveva tolto dalla ricerca: l'indice
+    /// forzava <c>IsActiveForRag</c> a vero, scavalcando la guardia del comando.
+    /// </summary>
+    [Fact]
+    public async Task IndexPdf_OfAPdfTakenOutOfTheSearch_LeavesItOut()
+    {
+        await ResetDatabaseAsync();
+        var text = "Game setup instructions.\n\nPlace components on board.\n\nEach player takes 5 cards.";
+        var pdfId = await CreateTestPdfAsync("TakenOut.pdf", text, "completed", withVectorDoc: false);
+        await _dbContext!.PdfDocuments
+            .Where(p => p.Id == pdfId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.IsActiveForRag, false), TestCancellationToken);
+        // The row was written around the tracker: the entity it holds is stale (IsActiveForRag, xmin).
+        _dbContext.ChangeTracker.Clear();
+        var handler = _serviceProvider!.GetRequiredService<IndexPdfCommandHandler>();
+
+        var result = await handler.Handle(new IndexPdfCommand(pdfId.ToString()), TestCancellationToken);
+
+        result.Success.Should().BeTrue(result.ErrorMessage);
+        (await _dbContext.PdfDocuments.AsNoTracking().Where(p => p.Id == pdfId).Select(p => p.IsActiveForRag)
+            .SingleAsync(TestCancellationToken)).Should().BeFalse();
     }
 
     /// <summary>
@@ -800,6 +826,8 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
             .FirstOrDefaultAsync(v => v.PdfDocumentId == pdfId, TestCancellationToken);
         originalVectorDoc.Should().NotBeNull();
         var originalIndexedAt = originalVectorDoc!.IndexedAt;
+        var originalFirstIndexedAt = originalVectorDoc.FirstIndexedAt;
+        originalFirstIndexedAt.Should().NotBeNull();
 
         // Wait a moment to ensure timestamp difference
         await Task.Delay(TestConstants.Timing.RetryDelay, TestCancellationToken);
@@ -821,6 +849,9 @@ public sealed class IndexPdfIntegrationTests : IAsyncLifetime
         updatedVectorDoc!.Id.Should().Be(originalVectorDoc.Id, "same entity should be updated");
         updatedVectorDoc.IndexedAt.Should().BeAfter(originalIndexedAt!.Value, "IndexedAt should be updated");
         updatedVectorDoc.IndexingStatus.Should().Be("completed");
+        // #5324: the handler sets the row back to processing first, so the pipeline sees a transition into completed;
+        // a reindex is still no new KB.
+        updatedVectorDoc.FirstIndexedAt.Should().Be(originalFirstIndexedAt, "a reindex keeps the first index date");
     }
 
     /// <summary>

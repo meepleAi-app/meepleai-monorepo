@@ -100,12 +100,14 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
         ChatThread? chatThread,
         UserTier? userTier,
         string agentLanguage,
+        PdfViewer viewer,
         CancellationToken ct,
         IRagDebugEventCollector? debugCollector = null,
         RetrievalProfile? profileOverride = null,
         RetrievalPolicy? retrievalPolicy = null)
     {
         ArgumentNullException.ThrowIfNull(agentTypology);
+        ArgumentNullException.ThrowIfNull(viewer);
         ArgumentNullException.ThrowIfNull(gameTitle);
         ArgumentNullException.ThrowIfNull(userQuestion);
         ArgumentNullException.ThrowIfNull(agentLanguage);
@@ -116,7 +118,7 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
         var hasExpansions = expansionGameIds.Count > 0;
 
         // Step 1: Retrieve RAG context (includes expansion boost), passing pre-resolved expansion IDs
-        var (ragContext, citations, retrievalFailed) = await RetrieveRagContextAsync(userQuestion, gameId, expansionGameIds, userTier, ct, debugCollector, profileOverride, retrievalPolicy).ConfigureAwait(false);
+        var (ragContext, citations, retrievalFailed) = await RetrieveRagContextAsync(userQuestion, gameId, expansionGameIds, userTier, viewer, ct, debugCollector, profileOverride, retrievalPolicy).ConfigureAwait(false);
 
         // Step 2: Build system prompt (persona + RAG chunks + expansion priority + copyright instruction)
         var hasProtectedCitations = citations.Any(c => c.CopyrightTier == CopyrightTier.Protected);
@@ -171,7 +173,7 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
     /// this flag tells them apart.
     /// </returns>
     private async Task<(string ragContext, List<ChunkCitation> citations, bool retrievalFailed)> RetrieveRagContextAsync(
-        string userQuestion, Guid gameId, IReadOnlyList<Guid> expansionGameIds, UserTier? userTier, CancellationToken ct,
+        string userQuestion, Guid gameId, IReadOnlyList<Guid> expansionGameIds, UserTier? userTier, PdfViewer viewer, CancellationToken ct,
         IRagDebugEventCollector? debugCollector = null,
         RetrievalProfile? profileOverride = null,
         RetrievalPolicy? retrievalPolicy = null)
@@ -297,7 +299,7 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
 
                 var queryVector = new Vector(embeddingResult.Embeddings[0]);
                 var scoredEmbeddings = await _embeddingRepository
-                    .SearchByVectorWithScoresAsync(gameId, queryVector, profile.TopK, profile.MinScore, pdfDocumentIds: null, ct)
+                    .SearchByVectorWithScoresAsync(gameId, queryVector, profile.TopK, profile.MinScore, viewer, pdfDocumentIds: null, cancellationToken: ct)
                     .ConfigureAwait(false);
 
                 foreach (var scored in scoredEmbeddings)
@@ -324,7 +326,7 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
             }
 
             // Step 2b: Hybrid search — semantic vector chunks + PostgreSQL FTS + RRF fusion (graceful degradation)
-            allChunks = await TryHybridSearchAsync(userQuestion, gameId, allChunks, profile, ct).ConfigureAwait(false);
+            allChunks = await TryHybridSearchAsync(userQuestion, gameId, allChunks, profile, viewer, ct).ConfigureAwait(false);
 
             // Deduplicate by PdfId+ChunkIndex, keep highest score
             var filteredChunks = allChunks
@@ -379,7 +381,7 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
                     var expandedQuery = await ExpandQueryAsync(userQuestion, ct).ConfigureAwait(false);
                     var expandedChunks = await TryHybridSearchAsync(
                         expandedQuery.FirstOrDefault() ?? userQuestion,
-                        gameId, new List<SearchResultItem>(), profile, ct).ConfigureAwait(false);
+                        gameId, new List<SearchResultItem>(), profile, viewer, ct).ConfigureAwait(false);
 
                     if (evaluation.UseRetrievedDocuments)
                     {
@@ -435,7 +437,7 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
                 try
                 {
                     var raptorChunks = await _textSearch.SearchRaptorSummariesAsync(
-                        gameId, userQuestion, topK: 3, ct).ConfigureAwait(false);
+                        gameId, userQuestion, 3, viewer, ct).ConfigureAwait(false);
 
                     if (raptorChunks.Count > 0)
                     {
@@ -610,11 +612,11 @@ internal sealed class RagPromptAssemblyService : IRagPromptAssemblyService
     }
 
     private async Task<List<SearchResultItem>> TryHybridSearchAsync(
-        string userQuestion, Guid gameId, List<SearchResultItem> vectorChunks, RetrievalProfile profile, CancellationToken ct)
+        string userQuestion, Guid gameId, List<SearchResultItem> vectorChunks, RetrievalProfile profile, PdfViewer viewer, CancellationToken ct)
     {
         try
         {
-            var ftsResults = await _textSearch.FullTextSearchAsync(gameId, userQuestion, profile.FtsTopK, ct).ConfigureAwait(false);
+            var ftsResults = await _textSearch.FullTextSearchAsync(gameId, userQuestion, profile.FtsTopK, viewer, ct).ConfigureAwait(false);
             if (ftsResults.Count == 0)
                 return vectorChunks;
 

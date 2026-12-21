@@ -3,6 +3,7 @@ using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.ValueObjects;
@@ -63,16 +64,16 @@ internal class GetGameDetailsQueryHandler : IQueryHandler<GetGameDetailsQuery, G
             .Select(s => s.CompletedAt)
             .FirstOrDefault();
 
-        // Issue #2243 Block C: load KB flag + real chunk count for the detail page.
+        // Issue #2243 Block C: load KB flag + KB count for the detail page. #5288: the count is the flag's rule, the
+        // PDFs that answer everyone (KbIndex.PublicCatalogPdfs): the query carries no user, and the flag is public.
+        var publicKbPdfs = KbIndex.PublicCatalogPdfs(_db);
         var kbInfo = await _db.SharedGames
             .AsNoTracking()
             .Where(g => g.Id == query.GameId)
             .Select(g => new
             {
                 g.HasKnowledgeBase,
-                KbsCount = _db.VectorDocuments
-                    .Where(v => v.SharedGameId == g.Id && v.IndexingStatus == "completed")
-                    .Count()
+                KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id)
             })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);

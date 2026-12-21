@@ -226,7 +226,7 @@ export function BulkActionBar({
               >
                 <X className="h-4 w-4" />
               </Button>
-              <span className="text-sm font-medium text-foreground font-nunito">
+              <span className="text-sm font-medium text-foreground">
                 {selectedCount} selezionati
               </span>
               {operationProgress && (

@@ -158,8 +158,8 @@ export default function AdminAgentViewPage() {
             <Bot className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold font-quicksand">{agent.name}</h1>
-            <p className="text-muted-foreground font-nunito">{agent.description}</p>
+            <h1 className="text-3xl font-bold">{agent.name}</h1>
+            <p className="text-muted-foreground">{agent.description}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -221,7 +221,7 @@ export default function AdminAgentViewPage() {
           {/* 1. Configuration Section */}
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 font-quicksand">
+              <CardTitle className="flex items-center gap-2">
                 <Settings className="h-5 w-5" />
                 Configuration
               </CardTitle>
@@ -268,7 +268,7 @@ export default function AdminAgentViewPage() {
           {/* 2. Channel Configuration Section */}
           <Card className="border-blue-200">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 font-quicksand">
+              <CardTitle className="flex items-center gap-2">
                 <Radio className="h-5 w-5 text-blue-600" />
                 Channel Configuration
               </CardTitle>
@@ -324,7 +324,7 @@ export default function AdminAgentViewPage() {
           {/* 3. Chat Section - Redirects to unified chat */}
           <Card className="border-amber-200">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 font-quicksand">
+              <CardTitle className="flex items-center gap-2">
                 <MessageCircle className="h-5 w-5 text-amber-600" />
                 Agent Chat
               </CardTitle>

@@ -127,7 +127,7 @@ export default function MechanicMetricsPage(): JSX.Element {
     <div className="space-y-6" data-testid="mechanic-metrics-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Mechanic Extractor — Metriche
           </h1>
           <p className="text-sm text-muted-foreground">

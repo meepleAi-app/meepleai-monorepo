@@ -10,14 +10,12 @@ namespace Api.Routing;
 /// User-facing endpoints for Knowledge Base lifecycle management operations.
 ///
 /// Endpoints:
-///   POST /games/{gameId:guid}/kb/reindex         — Re-embed all chunks for all PDFs of a game
+///   POST /games/{gameId:guid}/kb/reindex         — Queue the re-chunk and re-embed of a game's KB (#941, ADR-057)
 ///   POST /games/{gameId:guid}/kb/raptor/rebuild  — Rebuild RAPTOR summary tree (premium only)
 ///
 /// Both endpoints follow the jobId pattern, returning 202 Accepted with:
-/// <code>{ "jobId": "...", "status": "completed", "pdfCount": N }</code>
-///
-/// Note: Current implementation is synchronous (status always "completed").
-/// True async background-job support is a future enhancement.
+/// <code>{ "jobId": "...", "status": "queued", "pdfCount": N }</code>
+/// The reindex is "completed" at once only when there is nothing to index.
 ///
 /// Issue #903: SG2 — KB lifecycle con re-index smoke test.
 /// </summary>
@@ -34,7 +32,8 @@ internal static class KbManagementEndpoints
     /// <summary>
     /// POST /games/{gameId:guid}/kb/reindex
     ///
-    /// Re-embed all chunks of all indexed PDFs belonging to a game's Knowledge Base.
+    /// Queues the re-chunk and re-embed of a game's Knowledge Base. #5332: only its owner rebuilds a private game's KB,
+    /// only the staff (editor or above) a catalog game's; anyone else gets 403. One reindex of a game at a time: 409.
     /// Returns 202 Accepted with a job descriptor.
     /// </summary>
     private static void MapReindexEndpoint(RouteGroupBuilder group)
@@ -51,7 +50,7 @@ internal static class KbManagementEndpoints
             var command = new ReindexGameKbCommand(
                 GameId: gameId,
                 UserId: session.Principal!.Subject.Id,
-                UserRole: session.Principal!.EffectiveActor.Role); // Bug B6: enforce per-game RAG access (admin bypass)
+                UserRole: session.Principal!.EffectiveActor.Role); // #5332: who acts decides the staff rule
             var result = await mediator.Send(command, ct).ConfigureAwait(false);
 
             return Results.Accepted(
@@ -68,10 +67,10 @@ internal static class KbManagementEndpoints
         .WithTags("Games", "KnowledgeBase")
         .WithSummary("Re-index all PDFs in a game's Knowledge Base")
         .WithDescription(
-            "Re-embeds all chunks of all indexed PDFs for the given game. " +
-            "Returns 202 Accepted with a job descriptor. " +
-            "Current implementation: synchronous (status = 'completed'). " +
-            "Issue #903: SG2 smoke test.");
+            "Queues the re-chunk and re-embed of the game's knowledge base: of a private game its PDFs, of a catalog " +
+            "game its public PDFs. Only the owner of a private game, or an editor or above on a catalog game, may " +
+            "(403 otherwise, #5332). One reindex of a game at a time (409). " +
+            "Returns 202 Accepted with a job descriptor: status 'queued', or 'completed' when there is nothing to index.");
     }
 
     /// <summary>

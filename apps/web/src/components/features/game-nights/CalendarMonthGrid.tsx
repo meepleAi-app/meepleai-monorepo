@@ -69,7 +69,7 @@ export function CalendarMonthGrid({
         >
           ‹
         </button>
-        <h2 className="min-w-[140px] font-display text-base font-extrabold text-foreground md:text-xl">
+        <h2 className="min-w-[140px] text-base font-extrabold text-foreground md:text-xl">
           {labels.monthHeading}
         </h2>
         <button
@@ -83,7 +83,7 @@ export function CalendarMonthGrid({
         <button
           type="button"
           disabled
-          className="ml-1.5 rounded-md border border-entity-event/40 px-3.5 py-1.5 font-display text-xs font-extrabold text-entity-event"
+          className="ml-1.5 rounded-md border border-entity-event/40 px-3.5 py-1.5 text-xs font-extrabold text-entity-event"
         >
           {labels.today}
         </button>

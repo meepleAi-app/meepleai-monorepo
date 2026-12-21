@@ -45,7 +45,7 @@ export function SerataSpineStrip({ spine }: SerataSpineStripProps): ReactElement
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate font-display text-sm font-semibold text-entity-event">
+          <span className="truncate text-sm font-semibold text-entity-event">
             {spine.gameNightTitle}
           </span>
 

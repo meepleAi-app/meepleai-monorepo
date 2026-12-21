@@ -45,10 +45,7 @@ export function BlockedLiveSessionModal({
         onClick={e => e.stopPropagation()}
         className="w-full max-w-sm rounded-xl border border-border bg-card p-5 text-center shadow-lg"
       >
-        <h2
-          id="blocked-live-session-title"
-          className="font-display text-lg font-extrabold text-foreground"
-        >
+        <h2 id="blocked-live-session-title" className="text-lg font-extrabold text-foreground">
           C&apos;è già una partita live
         </h2>
         <p className="mt-2 font-mono text-sm text-muted-foreground">
@@ -59,7 +56,7 @@ export function BlockedLiveSessionModal({
             <button
               type="button"
               onClick={onJumpToLive}
-              className="rounded-md border border-entity-session/30 bg-entity-session/10 px-4 py-2 font-display text-[13px] font-extrabold text-entity-session hover:bg-entity-session/15"
+              className="rounded-md border border-entity-session/30 bg-entity-session/10 px-4 py-2 text-[13px] font-extrabold text-entity-session hover:bg-entity-session/15"
             >
               Apri la partita live
             </button>
@@ -67,7 +64,7 @@ export function BlockedLiveSessionModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md border border-border bg-card px-4 py-2 font-display text-[13px] font-extrabold text-foreground hover:bg-muted"
+            className="rounded-md border border-border bg-card px-4 py-2 text-[13px] font-extrabold text-foreground hover:bg-muted"
           >
             Chiudi
           </button>

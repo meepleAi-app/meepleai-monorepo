@@ -35,7 +35,7 @@ export interface LibraryHeroStats {
 
 /**
  * KB-presence test. An entry counts as "in the knowledge base" if either:
- *   - the backend computed `hasKb = true` (≥ 1 PDF fully indexed in RAG), or
+ *   - the backend computed `hasKb = true` (≥ 1 PDF with a searchable index, #5267), or
  *   - any PDF document is linked, even if still processing (`kbCardCount > 0`).
  *
  * The OR is intentional: we want the `kb` tab to surface entries with a PDF

@@ -34,7 +34,10 @@ internal static class PdfPageCoverRenderer
         try
         {
             jpeg = await mediator
-                .Send(new GetPdfPageImageQuery(pdfDocumentId, pageNumber), cancellationToken)
+                .Send(
+                    // #5281: the server's own render, for no user: the file rule is for requests.
+                    new GetPdfPageImageQuery(pdfDocumentId, pageNumber, RequesterUserId: null, RequesterIsAdmin: false),
+                    cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)

@@ -151,7 +151,7 @@ function SnapshotCard({
           type="button"
           onClick={() => onRestore(snapshot.id)}
           disabled={isRestoring || isDeleting}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-quicksand font-bold hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-bold hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           <RotateCcwIcon className={`h-3.5 w-3.5 ${isRestoring ? 'animate-spin' : ''}`} />
           {isRestoring ? 'Restore...' : 'Ripristina'}
@@ -161,7 +161,7 @@ function SnapshotCard({
             type="button"
             onClick={() => onDelete(snapshot.id)}
             disabled={isRestoring || isDeleting}
-            className="inline-flex items-center gap-1.5 rounded-md border border-entity-event/55 bg-card px-2 py-1 text-[11px] font-quicksand font-bold text-entity-event hover:bg-entity-event/8 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-1.5 rounded-md border border-entity-event/55 bg-card px-2 py-1 text-[11px] font-bold text-entity-event hover:bg-entity-event/8 transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Trash2Icon className="h-3.5 w-3.5" />
           </button>
@@ -267,9 +267,7 @@ export default function KbSnapshotsPage() {
       <section className="rounded-[10px] border border-border/60 bg-card overflow-hidden">
         <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
           <ArchiveIcon className="h-3.5 w-3.5 text-entity-kb shrink-0" />
-          <h2 className="font-quicksand text-[13px] font-extrabold text-foreground">
-            Snapshot disponibili
-          </h2>
+          <h2 className="text-[13px] font-extrabold text-foreground">Snapshot disponibili</h2>
           {snapshots.length > 0 && (
             <span className="font-mono text-[10px] text-muted-foreground ml-auto">
               {snapshots.length} snapshot

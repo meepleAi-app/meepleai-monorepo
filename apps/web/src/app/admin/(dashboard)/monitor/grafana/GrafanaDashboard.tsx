@@ -219,9 +219,7 @@ function GrafanaNotConfigured() {
       data-testid="grafana-not-configured"
     >
       <BarChart3 className="mx-auto h-10 w-10 text-muted-foreground/50 mb-3" />
-      <h3 className="font-quicksand text-base font-semibold text-foreground">
-        Grafana Not Configured
-      </h3>
+      <h3 className="text-base font-semibold text-foreground">Grafana Not Configured</h3>
       <p className="mt-1 text-sm text-muted-foreground max-w-md mx-auto">
         Set the{' '}
         <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono">

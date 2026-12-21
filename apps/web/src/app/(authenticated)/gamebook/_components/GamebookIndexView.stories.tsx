@@ -120,7 +120,7 @@ export const Frame02_Empty: Story = {
 // ── Frame 03 · Quota Soft — 4 gamebooks, quota 47/50 ─────────────────────────
 
 export const Frame03_QuotaSoft: Story = {
-  name: '03 · Quota Soft — 4 gamebooks, quota 47/50 (soft warning overlay)',
+  name: '03 · Quota Soft — 4 gamebooks, quota 47/50 (inline warning)',
   parameters: {
     nextjs: {
       appDirectory: true,
@@ -133,8 +133,7 @@ export const Frame03_QuotaSoft: Story = {
       description: {
         story:
           'Stato quota-soft (usage ≥ 90%). 4 gamebook. QuotaWidget variant=soft con ' +
-          'avviso giallo. SoftWarningCredits overlay (toast mobile / modal desktop) ' +
-          'visibile se non precedentemente dismissed.',
+          'avviso giallo in linea. Nessun dialogo e nessun acquisto (#5278).',
       },
     },
   },
@@ -143,7 +142,7 @@ export const Frame03_QuotaSoft: Story = {
 // ── Frame 04 · Quota Hard — 4 gamebooks, quota 50/50 ─────────────────────────
 
 export const Frame04_QuotaHard: Story = {
-  name: '04 · Quota Hard — 4 gamebooks, quota 50/50 (hard banner, hero CTA gated)',
+  name: '04 · Quota Hard — 4 gamebooks, quota 50/50 (quota-reached banner)',
   parameters: {
     nextjs: {
       appDirectory: true,
@@ -156,8 +155,8 @@ export const Frame04_QuotaHard: Story = {
       description: {
         story:
           'Stato quota-hard (100% usato). 4 gamebook. QuotaWidget variant=hard con ' +
-          'banner rosso. Hero CTA reindirizza al checkout invece di /gamebook/upload ' +
-          '(isHardLimit=true). CheckoutModal apribile dal banner.',
+          'banner «quota raggiunta»: informa, non blocca, perché la quota non blocca ' +
+          'le traduzioni. La CTA dell’hero porta sempre a /gamebook/upload (#5278).',
       },
     },
   },

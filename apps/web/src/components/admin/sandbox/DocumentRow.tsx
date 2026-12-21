@@ -74,10 +74,10 @@ export function DocumentRow({ doc, onReindex, onDelete }: DocumentRowProps) {
       <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
 
       <div className="flex flex-col min-w-0 flex-1">
-        <span className="font-nunito text-sm font-medium truncate" title={doc.fileName}>
+        <span className="text-sm font-medium truncate" title={doc.fileName}>
           {doc.fileName}
         </span>
-        <span className="font-nunito text-xs text-muted-foreground">
+        <span className="text-xs text-muted-foreground">
           {formatFileSize(doc.fileSize)}
           {' \u00b7 '}
           {doc.chunkCount} chunk

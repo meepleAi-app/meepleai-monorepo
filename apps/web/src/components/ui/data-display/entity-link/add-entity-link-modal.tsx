@@ -137,7 +137,7 @@ export function AddEntityLinkModal({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-quicksand text-base font-bold">
+          <DialogTitle className="flex items-center gap-2 text-base font-bold">
             <LinkIcon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             Add Connection
           </DialogTitle>
@@ -186,7 +186,7 @@ export function AddEntityLinkModal({
                       onClick={() => setTargetEntityType(et)}
                       className={cn(
                         'inline-flex items-center gap-1 rounded-full px-2.5 py-1',
-                        'text-xs font-medium font-nunito transition-all duration-150',
+                        'text-xs font-medium transition-all duration-150',
                         'focus:outline-none focus:ring-2 focus:ring-border',
                         targetEntityType === et
                           ? 'ring-2 ring-offset-1 ring-slate-400'

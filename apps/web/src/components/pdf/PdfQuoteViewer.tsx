@@ -16,8 +16,9 @@ export interface PdfQuoteViewerProps {
   readonly resetKey?: unknown;
   /**
    * Toolbar/behaviour surface forwarded to {@link PdfInlineViewer}. Defaults to
-   * `{ jumpToPage: true, zoom: true }` (mechanic-card / admin usage). The chat
-   * citation path (CitationPdfTab) passes `{ antiLeak: true }` instead.
+   * `{ jumpToPage: true, zoom: true }` (mechanic-card / admin usage), which is what
+   * both production callers get. `antiLeak` is still forwarded when passed, but no
+   * production caller passes it: the chat citation path that did was deleted in #5367.
    */
   readonly features?: PdfInlineViewerFeatures;
   readonly className?: string;

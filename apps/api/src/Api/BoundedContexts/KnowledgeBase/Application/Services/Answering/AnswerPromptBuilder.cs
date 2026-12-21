@@ -17,6 +17,22 @@ internal static class AnswerPromptBuilder
         "A section titled '[Verified Rules — human-approved]' may precede the Context; it is human-approved "
         + "rulebook content and counts as provided context — you MAY answer from it and cite its [Page N].";
 
+    /// <summary>#5408: <see cref="VerifiedRulesInstruction"/> dove la pagina non si scrive nel testo.</summary>
+    internal const string VerifiedRulesInstructionWithoutPages =
+        "A section titled '[Verified Rules — human-approved]' may precede the Context; it is human-approved "
+        + "rulebook content and counts as provided context — you MAY answer from it.";
+
+    /// <summary>
+    /// #5408: le citazioni quando la risposta porta i riferimenti al manuale a parte, come nella chat del gioco
+    /// (#5367, D3). Le risposte in italiano ci scrivevano in più «[Page N]», in inglese, copiato dall'esempio del
+    /// prompt: il prompt del profilo del seed chiede le pagine fra parentesi. Sul modello di
+    /// <see cref="NumberedCitationInstruction"/>, dice di prevalere su quella richiesta. Il contesto tiene i suoi
+    /// «[Page N]» (#4819): è la risposta a non doverli scrivere.
+    /// </summary>
+    internal const string AttachedReferencesInstruction =
+        "Do not write page markers in the text, in any language or form (such as [Page N] or [Pagina N]), even if "
+        + "asked elsewhere: the manual references are shown with the answer.";
+
     /// <summary>
     /// #3855: autorizza la regola del gruppo e ne vieta la parafrasi. Senza, il modello la riassumeva
     /// cambiandone il senso, e le attaccava una pagina inventata del regolamento.
@@ -46,8 +62,10 @@ internal static class AnswerPromptBuilder
     {
         "detailed" =>
             "Answer thoroughly: explain every relevant aspect with examples from the rulebook, using subsections if needed.",
+        // #5247: the unfinished last line is the one thing to write again, so the client can replace it whole.
         "continuation" =>
-            "Continue the previous answer from where it stopped. Do not repeat what was already said.",
+            "Continue the previous answer from where it stopped. Do not repeat what was already said, except the "
+            + "unfinished last line when the prompt shows one: write that line again in full first, then go on.",
         _ =>
             "Answer concisely and in a structured way, in at most 200 words. Focus on the question instead of "
             + "rewriting the rulebook, and use bullet points.",
@@ -66,6 +84,11 @@ internal static class AnswerPromptBuilder
     /// <param name="hasVerifiedRules">Se il contesto comincia con le regole verificate.</param>
     /// <param name="houseRule">La regola del gruppo che corrisponde alla domanda, se c'è.</param>
     /// <param name="intent">L'intento della chat (#4404): <c>auto</c>, <c>tutor</c>, <c>secca</c>; fuori elenco o <c>null</c> vale <c>auto</c>.</param>
+    /// <param name="referencesAttached">
+    /// #5408: la risposta esce con i riferimenti al manuale a parte, come nella chat del gioco. Allora le citazioni non
+    /// le decide lo stile del profilo: il testo non porta segni di pagina (<see cref="AttachedReferencesInstruction"/>).
+    /// Senza, come la domanda singola, vale lo stile del profilo.
+    /// </param>
     internal static AnswerPrompt Build(
         AgentProfileContent profile,
         string answerLanguage,
@@ -75,7 +98,8 @@ internal static class AnswerPromptBuilder
         string? continuationContext,
         bool hasVerifiedRules,
         string? houseRule = null,
-        string? intent = null)
+        string? intent = null,
+        bool referencesAttached = false)
     {
         ArgumentNullException.ThrowIfNull(profile);
 
@@ -85,7 +109,7 @@ internal static class AnswerPromptBuilder
 
         var system = new StringBuilder(profile.SystemPrompts[promptLanguage].Trim())
             .Append("\n\n")
-            .Append(CitationInstruction(profile.CitationStyle));
+            .Append(referencesAttached ? AttachedReferencesInstruction : CitationInstruction(profile.CitationStyle));
         if (responseStyle is not null)
         {
             system.Append('\n').Append(ResponseStyleInstruction(responseStyle));
@@ -101,7 +125,7 @@ internal static class AnswerPromptBuilder
 
         if (hasVerifiedRules)
         {
-            system.Append('\n').Append(VerifiedRulesInstruction);
+            system.Append('\n').Append(referencesAttached ? VerifiedRulesInstructionWithoutPages : VerifiedRulesInstruction);
         }
 
         if (!string.IsNullOrWhiteSpace(houseRule))
@@ -117,11 +141,34 @@ internal static class AnswerPromptBuilder
         var user = $"{houseRuleBlock}CONTEXT FROM RULEBOOK:\n{context}\n\nQUESTION:\n{question}\n\nANSWER:";
         if (!string.IsNullOrWhiteSpace(continuationContext))
         {
-            user = $"PREVIOUS PARTIAL ANSWER (continue from here):\n{continuationContext}\n\n{user}";
+            // #5247: a cut in the middle of a line left the model restarting the line or the word, and the client
+            // appended it as it came. The unfinished line goes apart, with the request to write it again in full:
+            // ContinuationJoiner recognises the rewrite and the client replaces the line.
+            var unfinishedLine = ContinuationJoiner.UnfinishedLastLine(continuationContext);
+            var rewriteLimit = Math.Min(MaxUnfinishedLineToRewrite, profile.MaxResponseTokens);
+            var unfinishedBlock = string.IsNullOrWhiteSpace(unfinishedLine) || unfinishedLine.Length > rewriteLimit
+                ? string.Empty
+                : UnfinishedLineHeader + "\n" + unfinishedLine + "\n\n";
+            user = $"PREVIOUS PARTIAL ANSWER (continue from here):\n{continuationContext}\n\n{unfinishedBlock}{user}";
         }
 
         return new AnswerPrompt(system.ToString(), user, promptLanguage);
     }
+
+    /// <summary>
+    /// #5247: fin dove la riga incompleta si chiede di riscriverla. Il seguito ha i token della risposta, e una
+    /// risposta senza a capo è una riga sola: riscriverla intera ne consumerebbe una parte grande, e il seguito si
+    /// fermerebbe di nuovo vicino allo stesso punto, senza un altro «Continua». Una voce d'elenco ci sta.
+    /// Il limite scende anche al budget del profilo, in caratteri quanti sono i token: una riga così ne costa circa
+    /// un terzo. Senza, con un profilo a 60 token una riga di 215 caratteri ha consumato tutto il seguito, e
+    /// «Continua» non ha aggiunto niente.
+    /// </summary>
+    internal const int MaxUnfinishedLineToRewrite = 300;
+
+    /// <summary>#5247: introduce l'ultima riga incompleta della risposta da continuare.</summary>
+    internal const string UnfinishedLineHeader =
+        "UNFINISHED LAST LINE (the partial answer stops in the middle of it: start your reply by writing this line "
+        + "again in full, then continue):";
 
     /// <summary>
     /// #4168: le fonti di un'altra persona, nella libreria, sono regolamenti coperti da copyright.

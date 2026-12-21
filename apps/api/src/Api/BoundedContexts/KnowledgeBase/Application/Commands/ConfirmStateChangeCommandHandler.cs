@@ -1,6 +1,8 @@
 #pragma warning disable MA0002 // Dictionary without StringComparer
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -17,15 +19,18 @@ internal sealed class ConfirmStateChangeCommandHandler
     : IRequestHandler<ConfirmStateChangeCommand, MediatR.Unit>
 {
     private readonly IGameSessionStateRepository _sessionStateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ConfirmStateChangeCommandHandler> _logger;
 
     public ConfirmStateChangeCommandHandler(
         IGameSessionStateRepository sessionStateRepository,
+        IGameSessionRepository sessionRepository,
         IUnitOfWork unitOfWork,
         ILogger<ConfirmStateChangeCommandHandler> logger)
     {
         _sessionStateRepository = sessionStateRepository;
+        _sessionRepository = sessionRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -41,6 +46,10 @@ internal sealed class ConfirmStateChangeCommandHandler
             command.SessionId,
             command.StateChanges.Count);
 
+        // #5236: only the session creator confirms changes to its state (403), before it is read.
+        await _sessionRepository.EnsureCreatorAsync(command.SessionId, command.UserId, cancellationToken)
+            .ConfigureAwait(false);
+
         // Get current session state
         var sessionState = await _sessionStateRepository
             .GetBySessionIdAsync(command.SessionId, cancellationToken)
@@ -48,14 +57,14 @@ internal sealed class ConfirmStateChangeCommandHandler
 
         if (sessionState == null)
         {
-            throw new InvalidOperationException(
-                $"Game session {command.SessionId} not found");
+            throw new NotFoundException("GameSessionState", command.SessionId.ToString());
         }
 
         // Get current state as dictionary
         var currentStateDict = ParseJsonToDictionary(sessionState.CurrentState);
 
-        // Apply state changes
+        // Apply state changes. The request body binds every value as a JsonElement, which serialises
+        // as it came; the turn is read back from the serialised state (#5258), not from this dictionary.
         foreach (var (key, value) in command.StateChanges)
         {
             currentStateDict[key] = value;
@@ -72,7 +81,7 @@ internal sealed class ConfirmStateChangeCommandHandler
         // Create snapshot if description provided
         if (!string.IsNullOrWhiteSpace(command.Description))
         {
-            var currentTurn = GetCurrentTurn(currentStateDict);
+            var currentTurn = sessionState.GetCurrentTurn();
             sessionState.CreateSnapshot(
                 turnNumber: currentTurn,
                 description: command.Description,
@@ -84,9 +93,12 @@ internal sealed class ConfirmStateChangeCommandHandler
                 command.Description);
         }
 
-        // Persist changes with concurrency check
+        // Persist changes with concurrency check.
+        // #5254: the state is read AsNoTracking, so without UpdateAsync SaveChanges found nothing to
+        // write and the route answered 204 for a change that was never saved.
         try
         {
+            await _sessionStateRepository.UpdateAsync(sessionState, cancellationToken).ConfigureAwait(false);
             await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (DbUpdateConcurrencyException ex)
@@ -136,23 +148,16 @@ internal sealed class ConfirmStateChangeCommandHandler
         return element.ValueKind switch
         {
             JsonValueKind.String => element.GetString(),
-            JsonValueKind.Number => element.TryGetInt32(out var i) ? i : element.GetDouble(),
+            // Integers stay ints: without the cast the ternary has type double (#5254). The turn no
+            // longer depends on it, since #5258 reads it from the serialised state.
+            JsonValueKind.Number => element.TryGetInt32(out var i) ? (object)i : element.GetDouble(),
             JsonValueKind.True => true,
             JsonValueKind.False => false,
             JsonValueKind.Null => null,
-            _ => element.GetRawText()
+            // #5254: objects and arrays stay JSON. GetRawText() turned them into strings, so
+            // {"players":[...]} came back as {"players":"[...]"} — harmless while nothing was saved,
+            // a corruption of every nested state once the confirm started to persist.
+            _ => element.Clone()
         };
-    }
-
-    /// <summary>
-    /// Gets current turn number from state
-    /// </summary>
-    private static int GetCurrentTurn(Dictionary<string, object?> state)
-    {
-        if (state.TryGetValue("turn", out var turnValue) && turnValue is int turn)
-        {
-            return turn;
-        }
-        return 1; // Default to turn 1 if not found
     }
 }

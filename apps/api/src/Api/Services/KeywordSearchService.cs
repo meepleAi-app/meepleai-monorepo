@@ -4,6 +4,8 @@ using Api.Helpers;
 using Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - Contains Service with Configuration classes
 namespace Api.Services;
@@ -42,6 +44,7 @@ internal class KeywordSearchService : IKeywordSearchService
     public async Task<List<KeywordSearchResult>> SearchAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit = 10,
         bool phraseSearch = false,
         List<string>? boostTerms = null,
@@ -142,6 +145,9 @@ internal class KeywordSearchService : IKeywordSearchService
                     WHERE
                         (""GameId"" = @gameId::uuid OR ""PrivateGameId"" = @gameId::uuid)
                         AND {tsvectorExpr} @@ to_tsquery(@textSearchConfig::regconfig, @tsQuery)
+                        AND EXISTS (
+                            SELECT 1 FROM pdf_documents AS pd
+                            WHERE pd.""Id"" = text_chunks.""PdfDocumentId"" AND {PdfVisibility.SqlPredicate("pd")})
                         AND NOT EXISTS (
                             SELECT 1 FROM text_chunks AS child
                             WHERE child.""ParentChunkId"" = text_chunks.""Id"")
@@ -162,7 +168,8 @@ internal class KeywordSearchService : IKeywordSearchService
                     new NpgsqlParameter("@normalization", DefaultNormalization),
                     new NpgsqlParameter("@gameId", gameIdString),
                     new NpgsqlParameter("@minScore", minScore),
-                    new NpgsqlParameter("@limit", safeLimit)) // Use capped limit
+                    new NpgsqlParameter("@limit", safeLimit), // Use capped limit
+                    PdfVisibility.SqlParameter(viewer)) // #5281: the public PDFs and the viewer's own, before the LIMIT
                 .AsNoTracking()
                 .ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -200,89 +207,6 @@ internal class KeywordSearchService : IKeywordSearchService
             // S2139: Logging removed. Wrapped for context.
             // CA1031: We catch all exceptions to ensure comprehensive error handling for the service boundary.
             throw new InvalidOperationException($"Error during keyword search for query '{query}': {ex.Message}", ex);
-        }
-#pragma warning restore CA1031 // Do not catch general exception types
-    }
-
-    public async Task<List<KeywordDocumentResult>> SearchDocumentsAsync(
-        string query,
-        Guid gameId,
-        int limit = 10,
-        string language = "en",
-        CancellationToken cancellationToken = default)
-    {
-        // Issue #1445: Use centralized query validation
-        var queryError = QueryValidator.ValidateQuery(query);
-        if (queryError != null)
-        {
-            // Return empty results for invalid queries (maintains existing behavior)
-            return new List<KeywordDocumentResult>();
-        }
-
-        // Security: Cap limit parameter
-        var safeLimit = Math.Min(Math.Max(limit, 1), 100);
-
-        var gameIdString = gameId.ToString();
-
-        // Document-level keyword search stays pinned to the english 'search_vector' column.
-        // Unlike SearchAsync it does NOT use a query-time to_tsvector, so a non-english config
-        // here would reintroduce the #2569 footgun (e.g. an 'italian' query against the english
-        // column silently returns 0 rows). This path has no callers today (only SearchAsync is
-        // used), so pinning to english keeps it correct and footgun-free.
-        var textSearchConfig = DefaultTextSearchConfig;
-
-        try
-        {
-            // English-pinned (DefaultTextSearchConfig) → no synonym expansion, by design.
-            var tsQuery = BuildTsQuery(query, phraseSearch: false, DefaultTextSearchConfig);
-
-            // Security: Set query timeout
-            var previousTimeout = _dbContext.Database.GetCommandTimeout();
-            _dbContext.Database.SetCommandTimeout(5);
-
-            var sql = @"
-                SELECT
-                    ""Id"",
-                    ""FileName"",
-                    ""GameId"",
-                    ""PageCount"",
-                    ts_rank_cd(search_vector, to_tsquery(@textSearchConfig::regconfig, @tsQuery), @normalization) AS ""RelevanceScore""
-                FROM pdf_documents
-                WHERE
-                    ""GameId"" = @gameId::uuid
-                    AND search_vector @@ to_tsquery(@textSearchConfig::regconfig, @tsQuery)
-                ORDER BY ""RelevanceScore"" DESC
-                LIMIT @limit";
-
-            var results = await _dbContext.Database
-                .SqlQueryRaw<KeywordDocumentRawResult>(
-                    sql,
-                    new NpgsqlParameter("@textSearchConfig", textSearchConfig),
-                    new NpgsqlParameter("@tsQuery", tsQuery),
-                    new NpgsqlParameter("@normalization", DefaultNormalization),
-                    new NpgsqlParameter("@gameId", gameIdString),
-                    new NpgsqlParameter("@limit", safeLimit)) // Use capped limit
-                .AsNoTracking()
-                .ToListAsync(cancellationToken).ConfigureAwait(false);
-
-            // Restore previous timeout
-            _dbContext.Database.SetCommandTimeout(previousTimeout);
-
-            return results.Select(r => new KeywordDocumentResult
-            {
-                DocumentId = r.Id.ToString(),
-                FileName = r.FileName,
-                GameId = r.GameId,
-                RelevanceScore = r.RelevanceScore,
-                PageCount = r.PageCount
-            }).ToList();
-        }
-#pragma warning disable CA1031 // Do not catch general exception types
-        catch (Exception ex)
-        {
-            // S2139: Logging removed. Wrapped for context.
-            // CA1031: We catch all exceptions to ensure comprehensive error handling for the service boundary.
-            throw new InvalidOperationException($"Error during document keyword search for query '{query}': {ex.Message}", ex);
         }
 #pragma warning restore CA1031 // Do not catch general exception types
     }

@@ -2,6 +2,7 @@ using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.Services.Pdf;
 using Api.SharedKernel.Application.Interfaces;
@@ -66,15 +67,14 @@ internal sealed class GetAllSharedGamesQueryHandler : IRequestHandler<GetAllShar
         // inside an EF expression tree. Materialize first, then resolve covers sequentially.
         var games = new List<SharedGameDto>(entities.Count);
 
-        // Issue #2243 (epic #2242) Block B: pre-compute KbsCount per page (real chunk count from
-        // VectorDocuments) instead of hardcoding 0. Single batched query avoids N+1.
+        // Issue #2243 (epic #2242) Block B: pre-compute KbsCount per page instead of hardcoding 0. Single batched
+        // query avoids N+1. #5288: the PDFs that answer everyone (KbIndex.PublicCatalogPdfs), the rule of the
+        // has_knowledge_base flag next to it, grouped by the PDF's game.
         var pageGameIds = entities.Select(e => e.Id).ToList();
-        var kbsCountByGame = await _context.VectorDocuments
+        var kbsCountByGame = await KbIndex.PublicCatalogPdfs(_context)
             .AsNoTracking()
-            .Where(v => v.SharedGameId != null
-                && pageGameIds.Contains(v.SharedGameId.Value)
-                && v.IndexingStatus == "completed")
-            .GroupBy(v => v.SharedGameId!.Value)
+            .Where(p => pageGameIds.Contains(p.SharedGameId!.Value))
+            .GroupBy(p => p.SharedGameId!.Value)
             .Select(grp => new { GameId = grp.Key, Count = grp.Count() })
             .ToDictionaryAsync(x => x.GameId, x => x.Count, cancellationToken)
             .ConfigureAwait(false);

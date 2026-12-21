@@ -121,7 +121,7 @@ export function AiConsentSection(): React.JSX.Element {
     <div className="space-y-6">
       {/* Section header row */}
       <div className="flex items-center justify-between">
-        <h3 className="font-quicksand font-bold text-foreground">AI &amp; data consent</h3>
+        <h3 className="font-bold text-foreground">AI &amp; data consent</h3>
         <Button
           onClick={handleSave}
           disabled={isSaving || !hasChanges}

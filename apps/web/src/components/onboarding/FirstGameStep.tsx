@@ -18,6 +18,7 @@ import { AccessibleButton } from '@/components/accessible';
 import { GamePicker, type GameOption } from '@/components/features/game-picker';
 import { useTranslation } from '@/hooks/useTranslation';
 import { api } from '@/lib/api';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 import { getErrorMessage } from '@/lib/utils/errorHandler';
 
 export interface FirstGameStepProps {
@@ -49,6 +50,8 @@ export function FirstGameStep({ onComplete, onSkip, onGameAdded }: FirstGameStep
     setErrorMessage('');
     try {
       await api.library.addGame(selectedGame.id);
+      // La home «I miei giochi» (#5464) legge l'elenco in cache: il primo gioco deve comparirci.
+      void invalidateLibraryHome();
       toast.success(t('pages.onboarding.firstGame.toast.added', { title: selectedGame.title }));
       // #4155: the declaration needs the library entry, so it comes after the add. If it fails the
       // game stays added and onboarding goes on: the chat offers the declaration again.

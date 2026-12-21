@@ -94,7 +94,7 @@ export function SessionPanel() {
     >
       {/* Header: game name + live dot + duration */}
       <div className="flex items-center gap-2">
-        <span className="font-quicksand font-semibold text-foreground truncate max-w-[180px]">
+        <span className="font-semibold text-foreground truncate max-w-[180px]">
           {slot.gameName}
         </span>
         <LiveDot />

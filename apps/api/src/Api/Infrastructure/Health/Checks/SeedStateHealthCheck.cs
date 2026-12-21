@@ -75,8 +75,8 @@ public sealed class SeedStateHealthCheck : IHealthCheck
         try
         {
             // #3075: exclude demo mock placeholders (seed/ prefix, no real blob/chunks) from the
-            // RAG-readiness counts. SeedBadswormPersonaCommandHandler seeds them in deliberate
-            // non-Ready states (Pending/Embedding) for the dashboard demo; they are not real corpus
+            // RAG-readiness counts. SeedBadswormPersonaCommandHandler used to seed them in non-Ready
+            // states (Pending/Embedding) for the dashboard demo, and since #5280 deletes them; they are not real corpus
             // content, so counting them would wrongly pin seed_state to indexing/partial_failed.
             var pdfTotal = await _db.PdfDocuments
                 .AsNoTracking()

@@ -44,7 +44,7 @@ export function GameDetailSpecsCard(props: GameDetailSpecsCardProps): ReactEleme
       data-slot="game-detail-specs-card"
       className={clsx('rounded-2xl border border-border bg-card p-[18px] shadow-sm', className)}
     >
-      <h3 className="mb-3.5 font-display text-[15px] font-extrabold text-foreground">{title}</h3>
+      <h3 className="mb-3.5 text-[15px] font-extrabold text-foreground">{title}</h3>
       <div
         role="list"
         aria-label={title}
@@ -60,7 +60,7 @@ export function GameDetailSpecsCard(props: GameDetailSpecsCardProps): ReactEleme
             <div className="mb-[3px] font-mono text-[9px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
               {item.label}
             </div>
-            <div className="line-clamp-1 font-display text-[14px] font-extrabold text-foreground">
+            <div className="line-clamp-1 text-[14px] font-extrabold text-foreground">
               {item.value}
             </div>
           </div>

@@ -30,12 +30,12 @@ export const NotificationRoutes = {
   gameNightTemplate: '/game-nights/{id}',
   gameTemplate: '/games/{id}',
   // Static routes (no parameter)
-  dashboard: '/dashboard',
   accountSuspended: '/account/suspended',
   contributions: '/contributions',
   contributionsPending: '/contributions/requests?status=pending',
   adminKnowledgeBaseQueue: '/admin/knowledge-base/queue',
   adminMechanicExtractorDashboard: '/admin/knowledge-base/mechanic-extractor/dashboard',
+  adminContactMessages: '/admin/users/contact-messages', // #5266
   userBadges: '/users/me/badges',
   settingsSubscription: '/settings/subscription',
   adminAgentsUsage: '/admin/agents/usage',

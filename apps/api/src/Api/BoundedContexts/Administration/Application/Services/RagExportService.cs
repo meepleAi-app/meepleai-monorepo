@@ -138,7 +138,11 @@ internal sealed class RagExportService : IRagExportService
             PageCount: pdfDoc.PageCount,
             CharacterCount: pdfDoc.CharacterCount,
             ContentHash: pdfDoc.ContentHash,
-            FileSizeBytes: pdfDoc.FileSizeBytes);
+            FileSizeBytes: pdfDoc.FileSizeBytes,
+            // #5324: the column is UTC; SpecifyKind keeps a value read without a Kind from being taken as local.
+            FirstIndexedAt: vectorDoc.FirstIndexedAt is { } first
+                ? new DateTimeOffset(DateTime.SpecifyKind(first, DateTimeKind.Utc))
+                : null);
 
         var stats = new RagExportDocumentStats(
             TotalChunks: chunks.Count,

@@ -441,9 +441,7 @@ export default function InspectorPage() {
     <div className="min-h-screen space-y-6 p-6">
       {/* Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          RAG Inspector
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">RAG Inspector</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Monitora e analizza le esecuzioni RAG in tempo reale
         </p>
@@ -793,7 +791,7 @@ export default function InspectorPage() {
                   onChange={e => setSelectedExecutionId(e.target.value)}
                   className={cn(
                     'flex-1 min-w-[280px] rounded-xl border border-black/20 px-4 py-2.5',
-                    'bg-card/70 font-nunito text-sm text-zinc-800 backdrop-blur-sm',
+                    'bg-card/70 text-sm text-zinc-800 backdrop-blur-sm',
                     'cursor-pointer appearance-none transition-colors',
                     'hover:bg-card/90 focus:outline-none focus:ring-2 focus:ring-amber-500',
                     'dark:border-input dark:bg-zinc-700/70 dark:text-zinc-100'
@@ -855,7 +853,7 @@ export default function InspectorPage() {
               ) : pipelineSteps.length > 0 ? (
                 <>
                   <div className="mb-4 flex items-center gap-2">
-                    <h2 className="font-quicksand text-lg font-bold text-zinc-800 dark:text-zinc-100">
+                    <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
                       Pipeline Flow
                     </h2>
                   </div>
@@ -875,9 +873,7 @@ export default function InspectorPage() {
             {/* Timeline */}
             <div className="glass-card rounded-2xl border border-black/10 bg-card/90 p-5 backdrop-blur-md dark:border-border dark:bg-zinc-800/90">
               <div className="mb-4 flex items-center gap-2">
-                <h2 className="font-quicksand text-lg font-bold text-zinc-800 dark:text-zinc-100">
-                  Step Details
-                </h2>
+                <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">Step Details</h2>
               </div>
 
               {isLoadingDetail ? (
@@ -927,7 +923,7 @@ export default function InspectorPage() {
         <TabsContent value="waterfall">
           <div className="glass-card rounded-2xl border border-black/10 bg-card/90 p-5 backdrop-blur-md dark:border-border dark:bg-zinc-800/90">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-quicksand text-lg font-bold text-zinc-800 dark:text-zinc-100">
+              <h2 className="text-lg font-bold text-zinc-800 dark:text-zinc-100">
                 Call Trace (Waterfall)
               </h2>
               {selectedExecution && (

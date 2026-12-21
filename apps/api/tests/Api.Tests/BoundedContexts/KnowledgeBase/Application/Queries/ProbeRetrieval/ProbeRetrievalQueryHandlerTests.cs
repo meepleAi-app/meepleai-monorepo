@@ -7,6 +7,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Middleware.Exceptions;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Tests.Constants;
 using FluentAssertions;
@@ -70,9 +71,9 @@ public sealed class ProbeRetrievalQueryHandlerTests
         // Lo stesso recupero della chat: il pool del profilo a ciascun braccio, la sua soglia sul
         // braccio vettoriale e i suoi pesi sulla fusione.
         search.Embeddings.Verify(e => e.SearchByVectorWithScoresAsync(
-            Game, It.IsAny<Vector>(), 12, 0.4, null, It.IsAny<CancellationToken>()), Times.Once);
+            Game, It.IsAny<Vector>(), 12, 0.4, It.IsAny<PdfViewer>(), null, It.IsAny<CancellationToken>()), Times.Once);
         search.Keywords.Verify(k => k.SearchAsync(
-            Question, Game, 12, It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(),
+            Question, Game, It.IsAny<PdfViewer>(), 12, It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(),
             It.IsAny<CancellationToken>()), Times.Once);
         search.Fusion.Verify(f => f.FuseResults(
             It.IsAny<List<SearchResult>>(), It.IsAny<List<SearchResult>>(), It.IsAny<int>(), It.IsAny<GameBookRole>(),

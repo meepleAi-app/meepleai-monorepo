@@ -85,33 +85,6 @@ test.describe('Keyboard Shortcuts - System', () => {
   });
 });
 
-test.describe('Keyboard Shortcuts - Editor', () => {
-  test.beforeEach(async ({ page }) => {
-    await setupMockAuth(page, 'User', 'user@meepleai.dev');
-  });
-
-  // TODO Issue #2247: Chat input interaction needs refinement
-  // Skip until chat send behavior is confirmed
-  test.skip('Ctrl/Cmd+Enter should send message in chat', async ({ page }) => {
-    await page.goto('/chat');
-    await page.waitForLoadState('networkidle');
-
-    // Find chat input
-    const chatInput = page.getByPlaceholder(/ask a question|fai una domanda/i);
-    await chatInput.fill('Test message');
-
-    // Press Ctrl/Cmd+Enter
-    await page.keyboard.press(`${modKey}+Enter`);
-
-    // Message should be sent (verify send button was clicked or message appears)
-    // Wait a bit for action to process
-    await page.waitForTimeout(1000);
-
-    // Input should be cleared or message should appear in chat
-    // TODO: Add more specific assertion when chat behavior is confirmed
-  });
-});
-
 test.describe('Tab Order - Comprehensive', () => {
   test('Landing page should have logical tab order', async ({ page }) => {
     await page.goto('/');

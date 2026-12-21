@@ -279,6 +279,34 @@ public sealed class GetTopContributorsQueryHandlerTests : IDisposable
     }
 
     [Fact]
+    [Trait("Issue", "5323")]
+    public async Task Handle_ExcludesUsersWhoseNameIsOrHoldsTheirAddress()
+    {
+        // Since #5160 every user has a DisplayName, so the null guard above no longer catches anything on
+        // Postgres; a name that is the address (OAuth, an admin edit, an accepted invitation) must not reach
+        // a public leaderboard either.
+        var alice = Guid.NewGuid();
+        var isTheAddress = Guid.NewGuid();
+        var holdsTheAddress = Guid.NewGuid();
+        SeedUser(alice, "Alice");
+        SeedUser(isTheAddress, displayName: $"{isTheAddress:N}@test.local");
+        SeedUser(holdsTheAddress, displayName: $"Bob ({holdsTheAddress:N}@test.local)");
+
+        SeedSession(alice, status: "Completed");
+        SeedSession(isTheAddress, status: "Completed");
+        SeedSession(holdsTheAddress, status: "Completed");
+
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var result = await _handler.Handle(
+            new GetTopContributorsQuery(),
+            TestContext.Current.CancellationToken);
+
+        result.Select(r => r.UserId).Should().Equal(alice);
+        result[0].DisplayName.Should().Be("Alice");
+    }
+
+    [Fact]
     public async Task Handle_ExcludesSessionsWhereUserHasNoUserRecord()
     {
         // Foreign user-id with no Users row → must be filtered out (privacy guard step 4).
@@ -455,7 +483,7 @@ public sealed class GetTopContributorsQueryHandlerTests : IDisposable
             TestContext.Current.CancellationToken);
 
         _cacheMock.Verify(c => c.GetOrCreateAsync(
-            "top-contributors:7",
+            "top-contributors:v2:7",
             It.IsAny<Func<CancellationToken, Task<List<TopContributorDto>>>>(),
             It.Is<string[]>(tags => tags.Length == 1 && tags[0] == GetTopContributorsQueryHandler.CacheTag),
             It.Is<TimeSpan?>(ts => ts == TimeSpan.FromHours(1)),

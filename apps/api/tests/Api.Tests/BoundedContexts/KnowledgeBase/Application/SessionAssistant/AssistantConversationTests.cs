@@ -224,4 +224,16 @@ public sealed class AssistantConversationTests
     [InlineData("Vuoi che prepari una proposta da confermare?", false)]
     public void ClaimedActionDetector_FlagsDeclaredProposals(string text, bool expected) =>
         ClaimedActionDetector.ClaimsProposal(text).Should().Be(expected);
+
+    // #5386: a memory stored before the cap still loads with all its rules; the prompt takes them within the cap's limits.
+    [Fact]
+    [Trait("Issue", "5386")]
+    public void Build_AMemoryStoredAboveTheCap_SendsTheRulesThatFit()
+    {
+        var state = State() with { HouseRules = Enumerable.Range(1, 25).Select(i => $"Regola numero {i}.").ToList() };
+
+        var context = AssistantConversation.Build(SessionAssistantPrompts.Default, "it", state, [], "x")[1].Text;
+
+        context.Should().Contain("Regola numero 20.").And.NotContain("Regola numero 21.");
+    }
 }

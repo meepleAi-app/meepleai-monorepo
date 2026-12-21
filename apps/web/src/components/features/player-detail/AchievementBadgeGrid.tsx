@@ -65,7 +65,7 @@ export function AchievementBadgeGrid({
     >
       {/* Header row: title + view-all link */}
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-display text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
         {count > 0 ? (
           <Link
             href={viewAllHref}
@@ -73,7 +73,7 @@ export function AchievementBadgeGrid({
             data-slot="player-detail-achievement-view-all"
             className={clsx(
               'rounded-md border border-border px-2.5 py-1',
-              'font-display text-[11px] font-bold text-foreground',
+              'text-[11px] font-bold text-foreground',
               'transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
             )}
           >

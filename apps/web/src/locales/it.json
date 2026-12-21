@@ -333,16 +333,10 @@
     "send": "Invia",
     "sources": "Fonti",
     "thinking": "Sto pensando...",
-    "title": "Chat AI",
-    "infoPanel": {
-      "linkedGameLabel": "Gioco collegato",
-      "citationsHeading": "Citazioni ({count})",
-      "suggestedQuestionsHeading": "Domande suggerite",
-      "agentSectionHeading": "Agente",
-      "agentTypeLabel": "Tipo"
-    }
+    "title": "Chat AI"
   },
   "common": {
+    "pageCount": "{count, plural, one {# pagina} other {# pagine}}",
     "all": "Tutti",
     "back": "Indietro",
     "cancel": "Annulla",
@@ -413,16 +407,6 @@
           "resolved": "Incidente risolto"
         }
       }
-    },
-    "entity": {
-      "game": "Gioco",
-      "agent": "Agente",
-      "session": "Sessione",
-      "kb": "KB",
-      "player": "Giocatori",
-      "chat": "Chat",
-      "event": "Eventi",
-      "toolkit": "Toolkit"
     }
   },
   "comments": {
@@ -553,11 +537,37 @@
     "chat": "Chat",
     "games": "Giochi",
     "home": "Home",
+    "loggingOut": "Disconnessione…",
     "login": "Accedi",
     "logout": "Esci",
     "logoutFrom": "Esci da MeepleAI",
+    "me": {
+      "admin": "Amministrazione",
+      "catalog": "Catalogo",
+      "chat": "Le tue conversazioni",
+      "editor": "Editor delle regole",
+      "gamebook": "Librogame",
+      "more": "Altro",
+      "notifications": "Notifiche",
+      "notificationsUnread": "{count, plural, one {Notifiche, # nuova} other {Notifiche, # nuove}}",
+      "playRecords": "Storico partite",
+      "players": "Giocatori",
+      "sessions": "Partite",
+      "settings": "Impostazioni",
+      "theme": "Tema",
+      "themeDark": "Scuro",
+      "themeLight": "Chiaro",
+      "title": "Tu",
+      "toolkit": "Toolkit",
+      "wishlist": "Wishlist"
+    },
     "profile": "Profilo",
     "register": "Registrati",
+    "sections": {
+      "games": "Giochi",
+      "me": "Tu",
+      "nights": "Serate"
+    },
     "settings": "Impostazioni",
     "upload": "Carica"
   },
@@ -728,7 +738,7 @@
     },
     "processing": "Elaborazione in corso...",
     "requirements": {
-      "pages": "Massimo {max} pagine",
+      "pages": "Massimo {max, plural, one {# pagina} other {# pagine}}",
       "quality": "PDF di alta qualità (non scansioni)",
       "text": "Testo selezionabile",
       "title": "Requisiti"
@@ -876,7 +886,8 @@
     "processing": "Elaborazione in corso",
     "indexed": "Knowledge Base pronta",
     "failed": "Indicizzazione fallita",
-    "createAgent": "Crea agente",
+    "openGame": "Vai al gioco",
+    "openGameNamed": "Vai al gioco {name}",
     "retry": "Riprova"
   },
   "notificationCenter": {
@@ -939,8 +950,8 @@
           "content": "MeepleAI è un assistente basato su intelligenza artificiale progettato per aiutare gli utenti a comprendere le regole dei giochi da tavolo. Il servizio include: elaborazione di PDF di regolamenti, risposte a domande sulle regole tramite AI, gestione di una libreria personale di giochi, e accesso a un catalogo condiviso dalla community."
         },
         "freemiumModel": {
-          "title": "3. Modello Freemium",
-          "content": "MeepleAI offre funzionalità base gratuite e funzionalità premium a pagamento. Le funzionalità gratuite includono un numero limitato di query giornaliere e l'accesso al catalogo. Le funzionalità premium includono query illimitate, elaborazione prioritaria e funzionalità avanzate. I dettagli specifici sono disponibili nella pagina dei prezzi."
+          "title": "3. Piani e limiti d'uso",
+          "content": "Al momento MeepleAI è gratuito: non è richiesto alcun pagamento e non è possibile acquistare un piano. Ogni account ha un piano, assegnato da MeepleAI, che stabilisce limiti d'uso, come il numero di domande al giorno. I limiti dei piani Free e Premium sono indicati nella [pagina dei prezzi](/pricing) e possono cambiare."
         },
         "userAccount": {
           "title": "4. Account Utente",
@@ -1043,7 +1054,7 @@
         },
         "dataCollected": {
           "title": "3. Dati Raccolti",
-          "content": "Raccogliamo le seguenti categorie di dati: Dati di registrazione (email, nome visualizzato, password criptata); Dati di utilizzo (query all'AI, giochi nella libreria, preferenze); Dati tecnici (indirizzo IP, tipo di browser, sistema operativo); Contenuti caricati (PDF di regolamenti per elaborazione). Non raccogliamo dati sensibili né dati di minori di 16 anni."
+          "content": "Raccogliamo le seguenti categorie di dati: Dati di registrazione (email, nome visualizzato, password criptata); Dati di utilizzo (query all'AI, giochi nella libreria, preferenze); Dati tecnici (indirizzo IP, tipo di browser, sistema operativo); Contenuti caricati (PDF di regolamenti per elaborazione).\n\n**Modulo di contatto**: se ci scrivi dalla pagina [Contatti](/contact), conserviamo nome, email, oggetto e testo del messaggio per poterti rispondere. Li vedono solo gli amministratori di MeepleAI e li cancelliamo dopo 90 giorni.\n\nNon raccogliamo dati sensibili né dati di minori di 16 anni."
         },
         "purposes": {
           "title": "4. Finalità del Trattamento",
@@ -1303,6 +1314,7 @@
       "subtitle": "Siamo qui per aiutarti",
       "description": "Hai domande, suggerimenti o feedback? Scrivici!",
       "form": {
+        "title": "Invia un messaggio",
         "name": "Nome",
         "namePlaceholder": "Il tuo nome",
         "email": "Email",
@@ -1311,18 +1323,19 @@
         "subjectPlaceholder": "Di cosa vuoi parlarci?",
         "message": "Messaggio",
         "messagePlaceholder": "Scrivi il tuo messaggio...",
+        "honeypot": "Lascia vuoto questo campo",
         "submit": "Invia Messaggio",
         "sending": "Invio in corso...",
-        "success": "Messaggio inviato con successo! Ti risponderemo il prima possibile.",
+        "success": "Messaggio ricevuto. Lo legge il team di MeepleAI; se serve una risposta, ti scriviamo all'indirizzo che hai indicato.",
         "error": "Si è verificato un errore. Riprova più tardi."
       },
       "info": {
-        "title": "Altre modalità di contatto",
-        "email": "Email",
-        "emailValue": "support@meepleai.com",
-        "social": "Social",
-        "response": "Tempi di Risposta",
-        "responseValue": "Rispondiamo solitamente entro 24-48 ore lavorative"
+        "title": "Cosa succede al tuo messaggio",
+        "content": "Arriva al team di MeepleAI. Lo conserviamo per 90 giorni, poi lo cancelliamo."
+      },
+      "nav": {
+        "home": "Torna alla Home",
+        "faq": "Domande Frequenti"
       },
       "subjects": {
         "general": "Domanda generale",
@@ -1386,7 +1399,7 @@
         "q1": {
           "question": "Come creo un account su MeepleAI?",
           "short": "Durante l'alpha privata, accedi tramite invito ricevuto via email o iscriviti alla waitlist su /join.",
-          "long": "Durante l'**alpha privata** (in corso fino a Q2 2026), MeepleAI è accessibile solo tramite invito.\n\nCi sono due modi:\n\n1. **Inviti diretti**: se conosci un membro alpha, puoi chiedergli un link `/accept-invite/{token}`. Ogni utente ha 5 inviti.\n2. **Waitlist**: registrati su `/join` indicando il tuo gioco preferito. Inviamo nuovi inviti settimanalmente in base alla posizione.\n\nDopo il go-live pubblico (post-alpha), la registrazione sarà aperta a tutti."
+          "long": "Durante l'**alpha privata** MeepleAI è accessibile solo tramite invito.\n\nCi sono due modi:\n\n1. **Invito**: gli inviti li manda il team di MeepleAI, via email, con il link per creare l'account.\n2. **Waitlist**: registrati su `/join` indicando il tuo gioco preferito.\n\nDopo il go-live pubblico (post-alpha), la registrazione sarà aperta a tutti."
         },
         "q2": {
           "question": "Ho dimenticato la password, come la recupero?",
@@ -1406,7 +1419,7 @@
         "q5": {
           "question": "Posso aggiungere un gioco non presente nel catalogo?",
           "short": "Durante l'alpha solo gli admin possono aggiungere giochi. Suggerisci nuovi giochi via /contact.",
-          "long": "Durante l'**alpha privata**, l'aggiunta di nuovi giochi al catalogo è ristretta agli admin per garantire qualità delle KB.\n\nPuoi **suggerire un gioco** via `/contact`: indicaci titolo, editore, anno e un link a un database giochi di riferimento. Valutiamo le richieste settimanalmente. Post-alpha, gli utenti potranno proporre giochi self-service con approvazione moderata."
+          "long": "Durante l'**alpha privata**, l'aggiunta di nuovi giochi al catalogo è ristretta agli admin per garantire qualità delle KB.\n\nPuoi **suggerire un gioco** via `/contact`: indicaci titolo, editore, anno e un link a un database giochi di riferimento. Post-alpha, gli utenti potranno proporre giochi self-service con approvazione moderata."
         },
         "q6": {
           "question": "Come funziona la mia libreria personale?",
@@ -1426,7 +1439,7 @@
         "q9": {
           "question": "Posso scegliere quale modello AI usare?",
           "short": "Sì. Ogni agente espone i modelli supportati (Claude, GPT-4o, Gemini). Cambialo dal menu chat in alto.",
-          "long": "Sì. Ogni agente dichiara i **modelli supportati**. Dal menu chat (in alto a destra durante una conversazione) puoi switchare tra:\n\n- **Claude Sonnet** (default, qualità top)\n- **GPT-4o** (veloce, economico)\n- **Gemini Pro** (long-context per regolamenti grossi)\n\nDurante l'alpha tutti i modelli sono **gratis** con limite 100 msg/giorno."
+          "long": "Sì. Ogni agente dichiara i **modelli supportati**. Dal menu chat (in alto a destra durante una conversazione) puoi switchare tra:\n\n- **Claude Sonnet** (default, qualità top)\n- **GPT-4o** (veloce, economico)\n- **Gemini Pro** (long-context per regolamenti grossi)\n\nDurante l'alpha le domande sono **gratuite**, entro il limite giornaliero del tuo piano: lo trovi su `/pricing`."
         },
         "q10": {
           "question": "Quali dati raccoglie MeepleAI?",
@@ -1445,18 +1458,18 @@
         },
         "q13": {
           "question": "MeepleAI è gratuito?",
-          "short": "Durante l'alpha sì, completamente gratuito. Post-alpha avremo un free tier + piano Pro a pagamento.",
-          "long": "Durante l'**alpha privata** MeepleAI è **completamente gratuito** per i membri invitati.\n\nPost-alpha (Q2 2026 stimato) avremo:\n\n- **Free tier**: catalogo pubblico, 50 msg AI/giorno, 1 toolkit installato\n- **Pro** (~ €5/mese): AI illimitata, toolkit illimitati, agenti privati, priorità support\n\nI membri alpha riceveranno **3 mesi Pro gratis** come ringraziamento."
+          "short": "Sì: durante l'alpha MeepleAI è gratuito.",
+          "long": "Durante l'**alpha privata** MeepleAI è **gratuito** per i membri invitati.\n\nI piani e i loro limiti sono sulla pagina `/pricing`, che li legge dai piani applicati."
         },
         "q14": {
           "question": "Quanto durerà l'alpha?",
-          "short": "L'alpha è iniziata Gen 2026. Stimiamo go-live pubblico in Q2 2026 (Apr-Giu).",
-          "long": "L'**alpha privata** è partita a **Gennaio 2026** con i primi 100 inviti.\n\nStimiamo il go-live pubblico per **Q2 2026** (Aprile-Giugno), in funzione di:\n\n- Stabilità infrastruttura\n- Catalogo giochi (target 100+ giochi indicizzati)\n- Feedback alpha members\n\nAggiornamenti regolari sul nostro changelog `/changelog`."
+          "short": "L'alpha è iniziata a gennaio 2026. Il go-live pubblico non ha ancora una data.",
+          "long": "L'**alpha privata** è partita a **gennaio 2026** con i primi 100 inviti.\n\nIl go-live pubblico non ha ancora una data: dipende da\n\n- stabilità dell'infrastruttura\n- catalogo giochi (obiettivo: 100+ giochi indicizzati)\n- feedback dei membri alpha"
         }
       },
       "footer": {
         "title": "Non hai trovato risposta?",
-        "subtitle": "Il nostro team risponde entro 24 ore. Scrivici per richieste, bug o feedback sulla piattaforma."
+        "subtitle": "Scrivici per richieste, bug o feedback sulla piattaforma: il messaggio arriva al team di MeepleAI."
       },
       "contactCta": "Contattaci",
       "howItWorksCta": "Come Funziona"
@@ -2225,11 +2238,9 @@
           "raptor": {
             "title": "RAPTOR Rebuild",
             "description": "Recursive Abstractive Processing Tree Of Retrieval",
-            "lockedBadge": "🔒 PRO",
-            "activeBadge": "PRO ✓",
-            "lockedNote": "RAPTOR richiede piano Pro. Abilita clustering gerarchico per retrieval Q&A avanzato.",
-            "upgradeCta": "🔒 Rebuild RAPTOR — Upgrade to Pro",
-            "upgradeLink": "Scopri piano Pro",
+            "lockedBadge": "🔒 Non disponibile",
+            "lockedNote": "La ricostruzione RAPTOR non si può avviare da questa pagina.",
+            "lockedCta": "🔒 Ricostruisci RAPTOR",
             "rebuildCta": "🦅 Rebuild RAPTOR",
             "metrics": {
               "lastRebuild": "Ultimo rebuild",
@@ -2263,7 +2274,11 @@
         },
         "documentTitle": {
           "format": "{gameName} · MeepleAI",
+          "chatFormat": "Chiedi alle regole · {gameName} · MeepleAI",
+          "kbFormat": "Knowledge Base · {gameName} · MeepleAI",
+          "toolkitFormat": "Segnapunti · {gameName} · MeepleAI",
           "loading": "Caricamento gioco — MeepleAI",
+          "error": "Il gioco non si è caricato — MeepleAI",
           "notFound": "Gioco non trovato — MeepleAI"
         }
       },
@@ -2290,6 +2305,7 @@
           "emptyResultsSubtitle": "Prova con un titolo diverso o controlla l'ortografia.",
           "toastAdded": "«{gameName}» aggiunto alla tua libreria!",
           "toastError": "Impossibile aggiungere «{gameName}». Riprova.",
+          "toastLibraryFull": "Hai raggiunto il limite di giochi in libreria del tuo piano. Togline uno per aggiungerne un altro.",
           "emptyManualCta": "Aggiungi manualmente",
           "blockedMessage": "Hai già «{gameTitle}» in libreria.",
           "blockedCta": "Vai alla scheda",
@@ -3297,7 +3313,7 @@
         "ctaEdit": "Modifica",
         "ctaShare": "Condividi",
         "ctaShareAriaLabel": "Condividi questo gioco",
-        "ctaAddToLibrary": "+ Aggiungi a libreria",
+        "ctaAddToLibrary": "+ Aggiungi alla libreria",
         "ctaSimilar": "Vedi simili",
         "favoriteAriaLabel": "Preferito"
       },
@@ -3405,17 +3421,16 @@
         "leaderboardPlays": "Partite",
         "leaderboardAvg": "Punteggio medio",
         "leaderboardWins": "Vittorie",
-        "leaderboardEmpty": "Ancora nessun dato in classifica.",
-        "communityGateTitle": "Le tue statistiche",
-        "communityGateDescription": "Aggiungi questo gioco alla tua libreria per sbloccare le tue statistiche di gioco.",
-        "communityGateCta": "Aggiungi alla libreria"
+        "leaderboardEmpty": "Ancora nessun dato in classifica."
       },
       "chat": {
         "title": "Chat con l'assistente",
-        "empty": "Nessun messaggio. Fai una domanda sulle regole del gioco.",
+        "empty": "Le domande sulle regole si fanno nella chat del gioco.",
         "openCta": "Apri la chat",
         "userPrefix": "Tu",
-        "assistantPrefix": "Assistente"
+        "assistantPrefix": "Assistente",
+        "communityGateTitle": "Chiedi alle regole",
+        "communityGateDescription": "Le domande sulle regole si fanno dalla pagina del gioco, che si apre quando il gioco è nella tua libreria."
       },
       "houseRules": {
         "title": "Regole della casa",
@@ -3726,7 +3741,7 @@
         "registeredTab": "Utente registrato",
         "displayNameLabel": "Nome",
         "displayNamePlaceholder": "Es. Marco",
-        "searchUserPlaceholder": "Cerca per nome o email…",
+        "searchUserPlaceholder": "Cerca per nome…",
         "confirmCta": "Aggiungi",
         "cancelCta": "Annulla",
         "errorNoColorAvailable": "Nessun colore disponibile (tutti i 10 slot sono occupati).",
@@ -4157,6 +4172,7 @@
           "assistant_disabled": "L'assistente non è attivo.",
           "assistant_model_without_tools": "L'assistente non è disponibile: il modello configurato non sa usare gli strumenti.",
           "session_state_invalid": "La partita è conclusa: l'assistente non risponde più.",
+          "tier_limit_exceeded": "Per oggi le domande del tuo piano sono finite: ne hai usate {used} su {max}. Il conteggio riparte alle {time}.",
           "other": "L'assistente non è disponibile."
         },
         "rulesMissing": "Per questo gioco non c'è ancora un regolamento pronto: posso segnare i punti e dirti a chi tocca, ma non posso rispondere sulle regole. Carica il PDF dalla scheda del gioco; se l'hai già caricato e l'avviso resta, controlla che l'indicizzazione sia finita senza errori.",
@@ -4179,6 +4195,8 @@
           "assistant_disabled": "L'assistente non è attivo.",
           "assistant_model_without_tools": "L'assistente non è disponibile: il modello configurato non sa usare gli strumenti.",
           "session_state_invalid": "La partita è conclusa: l'assistente non risponde più.",
+          "tier_limit_exceeded": "Per oggi le domande del tuo piano sono finite.",
+          "turn_in_progress": "C'è già una domanda in corso: aspetta la risposta e riprova.",
           "other": "L'assistente non è disponibile in questo momento. Riprova, o segna a mano."
         },
         "card": {
@@ -4332,7 +4350,7 @@
       "statusCompleted": "Elaborazione completata",
       "statusFailed": "Elaborazione fallita",
       "statusCancelled": "Elaborazione annullata",
-      "progress": "{processed} / {total} pagine",
+      "progress": "{processed} / {total, plural, one {# pagina} other {# pagine}}",
       "confidence": "Confidenza media",
       "errorMessage": "Errore: {message}",
       "noFilesSelected": "Nessun file selezionato",
@@ -4412,9 +4430,9 @@
           "progressSubtitle": "Puoi tenere il telefono in tasca.",
           "progressLabel": "{processedPages, plural, =0 {0 di {totalPages}} one {1 di {totalPages}} other {{processedPages} di {totalPages}}}",
           "partialTitle": "Quasi pronto",
-          "partialSubtitle": "{ok} pagine ok, {retake} da riscattare per qualità migliore.",
+          "partialSubtitle": "{ok, plural, one {# pagina ok} other {# pagine ok}}, {retake} da riscattare per qualità migliore.",
           "completeTitle": "Manuale pronto!",
-          "completeSubtitle": "{total} pagine indicizzate, {high} ad alta confidenza.",
+          "completeSubtitle": "{total, plural, one {# pagina indicizzata} other {# pagine indicizzate}}, {high} ad alta confidenza.",
           "lowConfidenceLabel": "Bassa confidenza — riscatta consigliato",
           "retakeAria": "Riscatta pagina {pageNumber}",
           "retakeButton": "📷 Riscatta",
@@ -4573,8 +4591,7 @@
         "usedCount": "{used, plural, =0 {0 di {total}} one {1 di {total}} other {{used} di {total}}}",
         "resetIn": "Resetta il {date}",
         "softWarning": "Stai per esaurire la quota mensile",
-        "hardLimit": "Quota raggiunta — acquista crediti per continuare",
-        "upgrade": "Acquista crediti"
+        "hardLimit": "Hai raggiunto la quota di questo mese. Per ora puoi continuare a tradurre."
       },
       "card": {
         "statusReady": "Pronto",
@@ -4678,6 +4695,15 @@
         "confirming": "Ritiro…",
         "cancel": "Annulla",
         "error": "Non sono riuscito a ritirare l'invito. Riprova."
+      },
+      "resend": {
+        "trigger": "Reinvia",
+        "triggerAria": "Reinvia l'invito a {email}",
+        "sending": "Invio…",
+        "sent": "Invito reinviato a {email}, con lo stesso link.",
+        "tooSoon": "L'invito è partito meno di un'ora fa: potrai reinviarlo più tardi.",
+        "conflict": "L'invito non è più in attesa: l'elenco è aggiornato.",
+        "error": "Non sono riuscito a reinviare l'invito. Riprova."
       },
       "rsvpStatus": {
         "accepted": "Confermato",
@@ -4899,7 +4925,7 @@
       "searchPlaceholder": "Cerca un giocatore o digita un'email…",
       "searchAriaLabel": "Cerca un giocatore",
       "emptyStateTitle": "Aggiungi i primi invitati",
-      "emptyStateBody": "Cerca per nome o email. I tuoi compagni di gioco abituali appaiono qui sotto.",
+      "emptyStateBody": "Cerca per nome, o invita per email. I tuoi compagni di gioco abituali appaiono qui sotto.",
       "regularsTitle": "I tuoi abituali",
       "regularsHelper": "Ordinati per frequenza nelle ultime serate.",
       "regularsEmpty": "Nessun giocatore abituale ancora.",

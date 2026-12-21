@@ -65,16 +65,15 @@ test.describe('Gamebook multi-config @gamebook-multi-config', () => {
     );
 
     await page.goto('/library/games/fighting-fantasy/play');
+    // #5367: the link opens the one chat of the game.
     await page.getByTestId('gamebook-open-chat').click();
 
-    const chatInput = page.getByTestId('gamebook-chat-input');
+    const chatInput = page.getByPlaceholder('Chiedi una regola…');
     await expect(chatInput).toBeVisible();
     await chatInput.fill('come si crea il personaggio?');
     await chatInput.press('Enter');
 
-    const assistantBubble = page
-      .locator('[data-testid="chat-message-bubble"][data-role="assistant"]')
-      .last();
+    const assistantBubble = page.getByRole('article', { name: 'Risposta' }).last();
     await expect(assistantBubble).toBeVisible({ timeout: 30_000 });
     await expect(assistantBubble).toContainText(/.{20,}/);
 
@@ -93,14 +92,12 @@ test.describe('Gamebook multi-config @gamebook-multi-config', () => {
     await page.goto('/library/games/maracaibo/play');
     await page.getByTestId('gamebook-open-chat').click();
 
-    const chatInput = page.getByTestId('gamebook-chat-input');
+    const chatInput = page.getByPlaceholder('Chiedi una regola…');
     await expect(chatInput).toBeVisible();
     await chatInput.fill('setup per 3 giocatori');
     await chatInput.press('Enter');
 
-    const assistantBubble = page
-      .locator('[data-testid="chat-message-bubble"][data-role="assistant"]')
-      .last();
+    const assistantBubble = page.getByRole('article', { name: 'Risposta' }).last();
     await expect(assistantBubble).toBeVisible({ timeout: 30_000 });
   });
 
@@ -112,7 +109,8 @@ test.describe('Gamebook multi-config @gamebook-multi-config', () => {
 
     await page.goto('/library/games/7th-continent/play');
 
+    // The chat of the game does not depend on a GameBook (#5367): `gamebook-open-chat` is a link to
+    // it, and a link is never disabled, so the chat is not part of the companion mode checked here.
     await expect(page.getByText(/Modalità companion non disponibile/i)).toBeVisible();
-    await expect(page.getByTestId('gamebook-open-chat')).toBeDisabled();
   });
 });

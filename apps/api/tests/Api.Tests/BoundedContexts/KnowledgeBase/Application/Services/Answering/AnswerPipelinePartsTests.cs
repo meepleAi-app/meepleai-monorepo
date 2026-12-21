@@ -160,6 +160,83 @@ public sealed class AnswerPipelinePartsTests
         prompt.UserPrompt.Should().StartWith("[House Rule for this group]\nThe youngest player starts.\n\nCONTEXT FROM RULEBOOK:");
     }
 
+    // ─── Segni di pagina nella chat del gioco (#5408) ───────────────────────────
+
+    /// <summary>The marker the profile's style asks for, and the one the verified rules asked to cite.</summary>
+    private const string PageMarkerExample = "for example [Page 3]";
+    private const string CiteVerifiedRulesPage = "cite its [Page N]";
+
+    private static AgentProfileContent ContentWith(CitationStyle style) =>
+        AgentProfileContent.Create(
+            "MeepleAI", "d", "p", "deepseek-flash", null, 0.3m, 1500, style,
+            // The seed's prompt ends asking for the marker: the instruction must say it wins over that.
+            new Dictionary<string, string> { ["en"] = "EN prompt. Always cite the page number in brackets, e.g. [Page 3]." },
+            "en", 20, 5, 0.55m, 0.7m, 0.3m, true,
+            Enum.GetValues<DocumentCategory>(),
+            Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects.SessionAssistantSettings.Disabled,
+            AgentProfileContent.NoIntentInstructions);
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public void Build_WithReferencesAttached_ForbidsPageMarkers_WhateverTheStyleOfTheProfile(CitationStyle style)
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            ContentWith(style), "it", "[Page 3] text", "Chi inizia?", "concise", null, hasVerifiedRules: false,
+            referencesAttached: true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        AnswerPromptBuilder.AttachedReferencesInstruction.Should().Contain("even if asked elsewhere",
+            "the profile's own prompt asks for [Page 3], and the instruction must say it wins");
+        prompt.SystemPrompt.Should().NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.PageReferencesInText));
+        prompt.SystemPrompt.Should().NotContain(AnswerPromptBuilder.CitationInstruction(CitationStyle.StructuredEvents),
+            "one instruction about citing, not two that say it differently");
+        // The context keeps its markers: #4819 and the passages counted in the prompt read them.
+        prompt.UserPrompt.Should().Contain("[Page 3] text");
+    }
+
+    [Fact]
+    public void Build_WithReferencesAttachedAndVerifiedRules_DoesNotAskToCiteTheirPage()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            ContentWith(CitationStyle.PageReferencesInText), "it", "[Page 3] text", "Chi inizia?", "concise", null,
+            hasVerifiedRules: true, referencesAttached: true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.VerifiedRulesInstructionWithoutPages);
+        prompt.SystemPrompt.Should().NotContain(CiteVerifiedRulesPage);
+        prompt.SystemPrompt.Should().NotContain(AnswerPromptBuilder.VerifiedRulesInstruction);
+    }
+
+    [Fact]
+    public void Build_WithReferencesAttachedAndAHouseRule_KeepsBothInstructions_AndNeitherAsksForAMarker()
+    {
+        // From the critique of #5408: the house rule already says «never attach a [Page N]»; the two must read as one.
+        var prompt = AnswerPromptBuilder.Build(
+            ContentWith(CitationStyle.PageReferencesInText), "it", "[Page 3] text", "Chi inizia?", "concise", null,
+            hasVerifiedRules: true, houseRule: "Inizia il più giovane.", referencesAttached: true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction)
+            .And.Contain(AnswerPromptBuilder.HouseRuleInstruction);
+        prompt.SystemPrompt.Should().NotContain(PageMarkerExample).And.NotContain(CiteVerifiedRulesPage);
+    }
+
+    [Theory]
+    [InlineData(CitationStyle.PageReferencesInText)]
+    [InlineData(CitationStyle.StructuredEvents)]
+    public void Build_WithoutReferencesAttached_KeepsTheStyleOfTheProfile(CitationStyle style)
+    {
+        // The single question (/knowledge-base/ask, /agents/qa) has no references beside the answer: the profile decides.
+        var content = ContentWith(style);
+
+        var prompt = AnswerPromptBuilder.Build(content, "it", "[Page 3] text", "Chi inizia?", "concise", null, true);
+
+        prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.CitationInstruction(style))
+            .And.Contain(AnswerPromptBuilder.VerifiedRulesInstruction)
+            .And.NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        prompt.Should().Be(AnswerPromptBuilder.Build(
+            content, "it", "[Page 3] text", "Chi inizia?", "concise", null, true, referencesAttached: false));
+    }
+
     // ─── Intento della risposta (#4404, ADR-098 §5) ──────────────────────────────
 
     private static AnswerPrompt BuildFor(AgentProfileContent profile, string? intent) =>
@@ -309,6 +386,65 @@ public sealed class AnswerPipelinePartsTests
         prompt.SystemPrompt.Should().Contain(AnswerPromptBuilder.ResponseStyleInstruction("continuation"));
     }
 
+    // #5247: a cut in the middle of a line left the model restarting the line or the word. The unfinished line
+    // goes apart, with the request to write it again in full, so the client can replace it whole.
+
+    [Fact]
+    public void Build_ShowsTheUnfinishedLastLineApart_AndAsksToWriteItAgain()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Ogni colore completo vale 10 punti.", "Come si conta?", "continuation",
+            "Punteggio finale:\n- **10 punti", false);
+
+        prompt.UserPrompt.Should().StartWith("PREVIOUS PARTIAL ANSWER (continue from here):\nPunteggio finale:\n- **10 punti\n\n");
+        prompt.UserPrompt.Should().Contain($"{AnswerPromptBuilder.UnfinishedLineHeader}\n- **10 punti\n\nCONTEXT FROM RULEBOOK:");
+        prompt.SystemPrompt.Should().Contain("write that line again in full first");
+    }
+
+    [Fact]
+    public void Build_APartialThatEndsWithALineBreak_HasNoUnfinishedLine()
+    {
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Si mescolano le tessere.", "Come si prepara?", "continuation",
+            "Setup:\n- Mescola le tessere.\n", false);
+
+        prompt.UserPrompt.Should().NotContain(AnswerPromptBuilder.UnfinishedLineHeader);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Build_AsksToWriteTheLineAgain_OnlyUpToTheLimit(int overTheLimit, bool asked)
+    {
+        // Il seguito ha i token della risposta, e una risposta senza a capo è una riga sola: riscriverla intera
+        // ne consumerebbe una parte grande, e il seguito si fermerebbe di nuovo vicino allo stesso punto.
+        var line = new string('x', AnswerPromptBuilder.MaxUnfinishedLineToRewrite + overTheLimit);
+
+        var prompt = AnswerPromptBuilder.Build(
+            Content(), "it", "[Page 3] Ogni giocatore pesca.", "Come si pesca?", "continuation", "Setup:\n" + line, false);
+
+        prompt.UserPrompt.Contains(AnswerPromptBuilder.UnfinishedLineHeader, StringComparison.Ordinal).Should().Be(asked);
+        prompt.UserPrompt.Should().StartWith($"PREVIOUS PARTIAL ANSWER (continue from here):\nSetup:\n{line}\n\n");
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public void Build_AsksToWriteTheLineAgain_OnlyIfItLeavesMostOfTheBudget(int overTheBudget, bool asked)
+    {
+        // Sullo stack, con un profilo a 60 token, una riga di 215 caratteri da riscrivere ha consumato tutto il
+        // seguito: il modello si è fermato mentre la ripeteva ancora, e «Continua» non ha aggiunto niente. Una riga
+        // lunga in caratteri al più quanto il budget in token ne costa circa un terzo.
+        const int budget = 60;
+        var line = new string('x', budget + overTheBudget);
+
+        var prompt = AnswerPromptBuilder.Build(
+            Content(maxResponseTokens: budget), "it", "[Page 3] Ogni giocatore pesca.", "Come si pesca?", "continuation",
+            "Setup:\n" + line, false);
+
+        prompt.UserPrompt.Contains(AnswerPromptBuilder.UnfinishedLineHeader, StringComparison.Ordinal).Should().Be(asked);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -388,7 +524,7 @@ public sealed class AnswerPipelinePartsTests
 
     private static AgentProfileContent Content(
         Dictionary<string, string>? prompts = null, decimal temperature = 0.3m,
-        IReadOnlyDictionary<string, string>? intents = null) =>
+        IReadOnlyDictionary<string, string>? intents = null, int maxResponseTokens = 1500) =>
         AgentProfileContent.Create(
             "MeepleAI",
             "Test profile",
@@ -396,7 +532,7 @@ public sealed class AnswerPipelinePartsTests
             "deepseek-flash",
             "meta-llama/llama-3.3-70b-instruct",
             temperature,
-            1500,
+            maxResponseTokens,
             CitationStyle.PageReferencesInText,
             prompts ?? new Dictionary<string, string> { ["en"] = "EN prompt" },
             "en",

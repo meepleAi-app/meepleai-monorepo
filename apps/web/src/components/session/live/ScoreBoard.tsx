@@ -47,17 +47,12 @@ function PlayerScoreCard({ player, score, isLeader }: PlayerScoreCardProps) {
     >
       {/* Player name + leader badge */}
       <div className="flex items-center justify-between gap-1">
-        <span className="font-quicksand font-semibold text-sm truncate text-foreground">
-          {player.name}
-        </span>
+        <span className="font-semibold text-sm truncate text-foreground">{player.name}</span>
         {isLeader && <Crown className="h-4 w-4 shrink-0 text-amber-500" aria-label="Leader" />}
       </div>
 
       {/* Score */}
-      <p
-        data-testid={`player-score-${player.id}`}
-        className="text-2xl font-quicksand font-bold text-foreground"
-      >
+      <p data-testid={`player-score-${player.id}`} className="text-2xl font-bold text-foreground">
         {score}
       </p>
 
@@ -68,7 +63,7 @@ function PlayerScoreCard({ player, score, isLeader }: PlayerScoreCardProps) {
             ' '
           )}
         />
-        <span className="text-xs text-muted-foreground font-nunito">
+        <span className="text-xs text-muted-foreground">
           {player.isOnline ? 'Online' : 'Offline'}
         </span>
       </div>
@@ -99,11 +94,11 @@ export function ScoreBoard({ sessionId }: ScoreBoardProps) {
 
   return (
     <div className="space-y-6 p-4">
-      <h2 className="text-xl font-quicksand font-bold text-foreground">Punteggi</h2>
+      <h2 className="text-xl font-bold text-foreground">Punteggi</h2>
 
       {/* Empty state */}
       {players.length === 0 && (
-        <p className="text-sm text-muted-foreground font-nunito text-center py-8">
+        <p className="text-sm text-muted-foreground text-center py-8">
           Nessun giocatore ancora registrato.
         </p>
       )}

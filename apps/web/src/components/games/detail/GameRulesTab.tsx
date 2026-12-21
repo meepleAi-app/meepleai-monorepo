@@ -37,6 +37,7 @@ import {
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Button } from '@/components/ui/primitives/button';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
+import { italianPageCount } from '@/lib/i18n/italian-message';
 
 // ============================================================================
 // Types
@@ -191,12 +192,13 @@ export function GameRulesTab({ gameId, documents = [], isLoading = false }: Game
                       </div>
                       <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1">
                         <span>{formatFileSize(doc.fileSizeBytes)}</span>
-                        {doc.pageCount && (
+                        {/* #5407: «1 pagina», in Italian like the rest of the tab, and no bare «0». */}
+                        {doc.pageCount ? (
                           <>
                             <span>&middot;</span>
-                            <span>{doc.pageCount} pagine</span>
+                            <span>{italianPageCount(doc.pageCount)}</span>
                           </>
-                        )}
+                        ) : null}
                         <span>&middot;</span>
                         <span>
                           Caricato il {new Date(doc.uploadedAt).toLocaleDateString('it-IT')}

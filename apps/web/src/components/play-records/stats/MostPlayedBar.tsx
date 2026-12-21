@@ -31,7 +31,7 @@ export function MostPlayedBar({ stats }: MostPlayedBarProps) {
           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-entity-game/12 text-entity-game">
             🎲
           </div>
-          <h2 className="font-display text-base font-black text-foreground md:text-lg">
+          <h2 className="text-base font-black text-foreground md:text-lg">
             {t('playRecords.stats.mostPlayed.title')}
           </h2>
         </header>
@@ -68,7 +68,7 @@ export function MostPlayedBar({ stats }: MostPlayedBarProps) {
         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-entity-game/12 text-entity-game">
           🎲
         </div>
-        <h2 className="font-display text-base font-black text-foreground md:text-lg">
+        <h2 className="text-base font-black text-foreground md:text-lg">
           {t('playRecords.stats.mostPlayed.title')}
         </h2>
         <div className="flex-1" />
@@ -99,7 +99,7 @@ export function MostPlayedBar({ stats }: MostPlayedBarProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2 mb-1">
                   <span
-                    className="truncate font-display text-sm font-bold text-foreground"
+                    className="truncate text-sm font-bold text-foreground"
                     data-testid="game-label"
                     aria-label={`${index + 1}. ${sharedGame?.title || game.gameName} - ${game.plays} partite`}
                   >

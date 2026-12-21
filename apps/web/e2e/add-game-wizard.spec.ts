@@ -16,6 +16,8 @@
 
 import { test, expect, Page } from '@playwright/test';
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from './_helpers/seedAuthSession';
+
 // ============================================================================
 // Constants
 // ============================================================================
@@ -139,6 +141,11 @@ async function setupAuth(page: Page) {
   // Catch-all for unmocked API calls (MUST be first)
   await page.route(`${API_BASE}/api/**`, async route => {
     const method = route.request().method();
+    // #5464: the `/library` home reads `GET /api/v1/library/home` (`{ games: [...] }`): an empty library.
+    if (method === 'GET' && isLibraryHomeRequest(route.request().url())) {
+      await fulfillLibraryHome(route, []);
+      return;
+    }
     if (method === 'GET') {
       await route.fulfill({
         status: 200,

@@ -7,6 +7,8 @@
 
 import { test, expect, type Page } from '@playwright/test';
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from './_helpers/seedAuthSession';
+
 const API_BASE =
   process.env.PLAYWRIGHT_API_BASE || process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
 
@@ -247,11 +249,17 @@ test.describe('MeepleCard — Bulk Select', () => {
       })
     );
     await page.context().route(`${API_BASE}/api/v1/library**`, route =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: MOCK_GAMES, totalCount: MOCK_GAMES.length }),
-      })
+      // #5464: `/library` reads `GET /api/v1/library/home`, which this glob also catches: it gets its own shape.
+      isLibraryHomeRequest(route.request().url())
+        ? fulfillLibraryHome(
+            route,
+            MOCK_GAMES.map(game => ({ gameId: game.id, isPrivate: false, title: game.title }))
+          )
+        : route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ items: MOCK_GAMES, totalCount: MOCK_GAMES.length }),
+          })
     );
   });
 

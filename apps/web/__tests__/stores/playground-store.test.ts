@@ -147,10 +147,14 @@ describe('playground-store', () => {
   it('clearResponseState resets per-response fields but keeps messages', () => {
     act(() => {
       usePlaygroundStore.getState().addMessage({ role: 'user', content: 'Hello' });
-      usePlaygroundStore.getState().addCitations([{ text: 'a', source: 'doc.pdf', page: 1, line: 1, score: 0.9 }]);
+      usePlaygroundStore
+        .getState()
+        .addCitations([{ text: 'a', source: 'doc.pdf', page: 1, line: 1, score: 0.9 }]);
       usePlaygroundStore.getState().addStateUpdate('Loading...');
       usePlaygroundStore.getState().setFollowUpQuestions(['Q1']);
-      usePlaygroundStore.getState().setCompletionMetadata({ promptTokens: 100, completionTokens: 50, totalTokens: 150 });
+      usePlaygroundStore
+        .getState()
+        .setCompletionMetadata({ promptTokens: 100, completionTokens: 50, totalTokens: 150 });
     });
 
     // Messages should exist
@@ -173,7 +177,9 @@ describe('playground-store', () => {
   it('clearMessages resets everything including messages', () => {
     act(() => {
       usePlaygroundStore.getState().addMessage({ role: 'user', content: 'Hello' });
-      usePlaygroundStore.getState().addCitations([{ text: 'a', source: 'doc.pdf', page: 1, line: 1, score: 0.9 }]);
+      usePlaygroundStore
+        .getState()
+        .addCitations([{ text: 'a', source: 'doc.pdf', page: 1, line: 1, score: 0.9 }]);
     });
 
     act(() => {
@@ -194,6 +200,43 @@ describe('playground-store', () => {
     });
 
     expect(usePlaygroundStore.getState().systemMessage).toBe('You are a board game expert');
+  });
+
+  // #5423: the override was saved in the browser, and once the API reads it, an old one would reach the model.
+
+  it('does not save the system message in the browser', () => {
+    act(() => {
+      usePlaygroundStore.getState().setSystemMessage('You are a board game expert');
+      usePlaygroundStore.getState().setStrategy('MultiModelConsensus');
+    });
+
+    const saved = localStorage.getItem('playground-storage') ?? '';
+    expect(saved).toContain('MultiModelConsensus');
+    expect(saved).not.toContain('You are a board game expert');
+  });
+
+  it('drops a system message saved before #5423, and keeps the rest of what was saved', async () => {
+    // The store holds other values than the saved ones, so the assertions read what rehydration brought back.
+    act(() => usePlaygroundStore.setState({ strategy: 'SingleModel', currentAgentId: null }));
+    localStorage.setItem(
+      'playground-storage',
+      JSON.stringify({
+        state: {
+          systemMessage: 'A prompt that never reached the model',
+          strategy: 'RetrievalOnly',
+          currentAgentId: 'agent-referee',
+        },
+        version: 0,
+      })
+    );
+
+    await act(async () => {
+      await usePlaygroundStore.persist.rehydrate();
+    });
+
+    expect(usePlaygroundStore.getState().systemMessage).toBe('');
+    expect(usePlaygroundStore.getState().strategy).toBe('RetrievalOnly');
+    expect(usePlaygroundStore.getState().currentAgentId).toBe('agent-referee');
   });
 
   // ─── Session ─────────────────────────────────

@@ -2,6 +2,7 @@ using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.SharedGameCatalog.Application.DTOs;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.SharedKernel.Domain.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -91,7 +92,10 @@ internal sealed class GetBadgeLeaderboardQueryHandler : IRequestHandler<GetBadge
             {
                 Rank = rank++,
                 UserId = entry.UserId,
-                UserName = user?.DisplayName ?? "Unknown",
+                // #5323: an anonymous route. A name that is, or holds, the user's address or the part of it before
+                // the «@» (what an accepted invitation stores), or an account that no longer exists, is shown as the
+                // neutral name; the row and its rank stay. Email.Value, not the implicit conversion: it throws on null.
+                UserName = PlayerDisplayNames.ForPublic(user?.DisplayName, user?.Email.Value, PlayerDisplayNames.Player),
                 AvatarUrl = null, // User entity does not have avatar URL (future enhancement)
                 ContributionCount = entry.ContributionCount,
                 BadgeCount = entry.BadgeCount,

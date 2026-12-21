@@ -1,32 +1,38 @@
 import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/components/layout/AppNav/AppTopBar', () => ({
   AppTopBar: () => <div data-testid="app-top-bar" />,
 }));
 
+// The stub shows what the shell hands to the bar: since #5464 a user's phone has no ☰ and no drawer to open.
 vi.mock('@/components/layout/AppNav/MobileTopBar', () => ({
-  MobileTopBar: () => <div data-testid="mobile-top-bar" />,
+  MobileTopBar: ({
+    adminMode,
+    onHamburgerClick,
+  }: {
+    adminMode?: boolean;
+    onHamburgerClick?: () => void;
+  }) => (
+    <div
+      data-testid="mobile-top-bar"
+      data-admin-mode={String(Boolean(adminMode))}
+      data-has-hamburger-handler={String(typeof onHamburgerClick === 'function')}
+    />
+  ),
 }));
 
 vi.mock('@/components/layout/AppNav/MobileBottomBar', () => ({
   MobileBottomBar: () => <div data-testid="mobile-bottom-bar" />,
 }));
 
-vi.mock('@/components/chat/panel/ChatSlideOverPanel', () => ({
-  ChatSlideOverPanel: () => null,
+// #5464: the bar of the game in progress decides by itself where it shows (its own tests); the shell only places it.
+vi.mock('@/components/layout/LiveSessionBar', () => ({
+  LiveSessionBar: () => <div data-testid="live-session-bar" />,
 }));
 
-vi.mock('@/components/layout/SideDrawer/SideDrawer', () => ({
-  SideDrawer: () => null,
-}));
-
-// #1977 (audit follow-up of umbrella #1974, finding F18): MainSidebar mount
-// was removed from DesktopShell to dedupe primary navigation with the
-// AppTopBar. The component is no longer imported by the shell, so no stub
-// is needed here. #2158 (Fix #4): the orphan `MainSidebar/` and the unused
-// `main-nav/` module (MAIN_NAV_ITEMS + MainNavList) were deleted; the mobile
-// drawer uses `SideDrawerItems` (useNavigationItems → UNIFIED_NAV_ITEMS).
+// #5464: the phone's hamburger drawer (`SideDrawer`) is gone: the bottom bar holds the three sections
+// and the «Tu» page holds the rest. The shell mounts no drawer, so there is nothing to stub.
 
 vi.mock('@/components/layout/UserShell/SessionBanner', () => ({
   SessionBanner: () => null,
@@ -40,13 +46,21 @@ vi.mock('@/components/layout/UserShell/EmailVerificationBanner', () => ({
   EmailVerificationBanner: () => <div data-testid="email-verification-banner-stub" />,
 }));
 
+let mockPathname = '/dashboard';
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/dashboard',
+  usePathname: () => mockPathname,
 }));
 
 import { DesktopShell } from '../DesktopShell';
 
+/** #5406: `main` keeps at the bottom the height of `MobileBottomBar`, the same token. */
+const MOBILE_NAV_PADDING = 'pb-[var(--size-mobile-nav-height)]';
+
 describe('DesktopShell', () => {
+  beforeEach(() => {
+    mockPathname = '/dashboard';
+  });
+
   it('renders the desktop and mobile top bars plus children', () => {
     render(
       <DesktopShell>
@@ -56,6 +70,38 @@ describe('DesktopShell', () => {
     expect(screen.getByTestId('app-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('mobile-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('content')).toBeInTheDocument();
+  });
+
+  it('mounts the bar of the game in progress right after the top bars, in the flow and before the page (#5464)', () => {
+    render(
+      <DesktopShell>
+        <div data-testid="content">hello</div>
+      </DesktopShell>
+    );
+    const bar = screen.getByTestId('live-session-bar');
+    const mobileTopBar = screen.getByTestId('mobile-top-bar');
+    const main = screen.getByRole('main');
+
+    // Right under the phone's top bar, above the mini-nav and the banners, and outside `main`: not over the content.
+    expect(mobileTopBar.nextElementSibling).toBe(bar);
+    expect(main).not.toContainElement(bar);
+    expect(bar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The bar is a flex item of the shell column: no fixed or sticky wrapper around it.
+    expect(bar.parentElement).toBe(mobileTopBar.parentElement);
+  });
+
+  it('mounts no drawer and hands the mobile top bar no hamburger (#5464)', () => {
+    render(
+      <DesktopShell>
+        <div>child</div>
+      </DesktopShell>
+    );
+    const topBar = screen.getByTestId('mobile-top-bar');
+    // No ☰ for a user: the handler would open a drawer the shell no longer has, and `adminMode` is the admin shell's.
+    expect(topBar).toHaveAttribute('data-has-hamburger-handler', 'false');
+    expect(topBar).toHaveAttribute('data-admin-mode', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('drawer-overlay')).toBeNull();
   });
 
   it('renders the mobile bottom bar', () => {
@@ -82,7 +128,8 @@ describe('DesktopShell', () => {
         <div>child</div>
       </DesktopShell>
     );
-    expect(screen.getByRole('main').className).toContain('pb-16');
+    expect(screen.getByRole('main').className).toContain(MOBILE_NAV_PADDING);
+    expect(screen.getByRole('main').className).not.toMatch(/\bpb-16\b/);
   });
 
   it('mounts the MiniNavSlot so per-page useMiniNavConfig renders (F23a #1974)', () => {
@@ -109,5 +156,43 @@ describe('DesktopShell', () => {
       </DesktopShell>
     );
     expect(screen.getByTestId('email-verification-banner-stub')).toBeInTheDocument();
+  });
+
+  // #5406: the chat of the game fills the window under the bars and the banners. The root is as tall as the window,
+  // `main` is a flex column that does not grow past it, and the chat takes what is left (`flex-1`).
+  describe('on the chat of a game (fillsViewport, #5406)', () => {
+    it('the root is as tall as the window, and `main` a flex column that can shrink', () => {
+      mockPathname = '/library/g1/agent';
+      const { container } = render(
+        <DesktopShell>
+          <div>child</div>
+        </DesktopShell>
+      );
+      const root = container.firstElementChild as HTMLElement;
+      expect(root.className.split(/\s+/)).toContain('h-dvh');
+      expect(root.className.split(/\s+/)).not.toContain('min-h-dvh');
+
+      const main = screen.getByRole('main').className.split(/\s+/);
+      expect(main).toEqual(
+        expect.arrayContaining(['flex', 'flex-col', 'min-h-0', MOBILE_NAV_PADDING, 'md:pb-0'])
+      );
+    });
+
+    it('elsewhere the root grows with the page, and `main` is not a flex column', () => {
+      mockPathname = '/library/g1';
+      const { container } = render(
+        <DesktopShell>
+          <div>child</div>
+        </DesktopShell>
+      );
+      const root = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+      expect(root).toContain('min-h-dvh');
+      expect(root).not.toContain('h-dvh');
+
+      const main = screen.getByRole('main').className.split(/\s+/);
+      expect(main).not.toContain('flex-col');
+      expect(main).not.toContain('min-h-0');
+      expect(main).toContain(MOBILE_NAV_PADDING);
+    });
   });
 });

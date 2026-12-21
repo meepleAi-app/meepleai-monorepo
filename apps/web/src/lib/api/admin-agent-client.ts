@@ -126,24 +126,3 @@ export async function getAgentDefinitionStats(): Promise<{
 
   return response.json();
 }
-
-/**
- * Test an agent with a sample query (playground)
- */
-export async function testAgent(agentId: string, query: string): Promise<{
-  response: string;
-  confidence: number;
-  executionTimeMs: number;
-}> {
-  const response = await fetch(`${BASE_URL}/${agentId}/playground/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}: Failed to test agent`);
-  }
-
-  return response.json();
-}

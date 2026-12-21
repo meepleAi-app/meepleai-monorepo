@@ -21,32 +21,36 @@ public sealed class DomainEventTypeResolverTests
     [Fact]
     public void Resolves_registered_event_by_registry_alias()
     {
-        // Pick any alias currently in the registry — the assertion is "alias → registered CLR type".
-        // EventTypeRegistry.AliasByType is the source of truth; we trust whatever is there today.
+        // Every alias in the registry resolves to its CLR type. Since #5327 the registry is a
+        // FrozenDictionary, whose order is not the order of the source: one entry picked with First()
+        // would be a different one from run to run, so all of them are checked.
         EventTypeRegistry.AliasByType.Should().NotBeEmpty(
             "the resolver tests assume the registry is non-empty (#661 already registered events)");
 
-        var (clrType, alias) = EventTypeRegistry.AliasByType.First();
-
-        var resolved = Resolver.Resolve(alias);
-
-        resolved.Should().Be(clrType);
+        foreach (var (clrType, alias) in EventTypeRegistry.AliasByType)
+        {
+            Resolver.Resolve(alias).Should().Be(clrType, "alias '{0}' is registered for {1}", alias, clrType.Name);
+        }
     }
 
     [Fact]
     public void Resolves_unregistered_event_by_clr_fullname()
     {
-        // PdfStateChangedEvent is intentionally NOT in the registry (decision B3 #1590).
-        // It's a perfect candidate for FullName fallback.
-        var pdfStateChangedType = typeof(IDomainEvent).Assembly
-            .GetType("Api.BoundedContexts.DocumentProcessing.Domain.Events.PdfStateChangedEvent");
+        // Any concrete event of the Api assembly the registry does not list. This test named
+        // PdfStateChangedEvent until #5327, but #2245 had registered it, so it resolved a registered
+        // event by FullName and no longer covered the fallback it is named after.
+        var unregisteredType = typeof(IDomainEvent).Assembly.GetTypes()
+            .Where(t => typeof(IDomainEvent).IsAssignableFrom(t))
+            .Where(t => t is { IsClass: true, IsAbstract: false, ContainsGenericParameters: false })
+            .Where(t => !EventTypeRegistry.AliasByType.ContainsKey(t))
+            .OrderBy(t => t.FullName, StringComparer.Ordinal)
+            .FirstOrDefault();
 
-        pdfStateChangedType.Should().NotBeNull(
-            "the test assumes PdfStateChangedEvent exists in the assembly");
+        unregisteredType.Should().NotBeNull("setup: the Api assembly has events the registry does not list");
 
-        var resolved = Resolver.Resolve(pdfStateChangedType!.FullName!);
+        var resolved = Resolver.Resolve(unregisteredType!.FullName!);
 
-        resolved.Should().Be(pdfStateChangedType);
+        resolved.Should().Be(unregisteredType);
     }
 
     [Fact]

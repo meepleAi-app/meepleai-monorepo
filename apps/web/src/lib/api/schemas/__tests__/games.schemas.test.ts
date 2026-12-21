@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { GameSessionDtoSchema, PaginatedGamesResponseSchema } from '../games.schemas';
+import {
+  GameSessionDtoSchema,
+  PaginatedGamesResponseSchema,
+  PaginatedSessionsResponseSchema,
+} from '../games.schemas';
 
 const base = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -49,6 +53,29 @@ describe('GameSessionDtoSchema #4156', () => {
   it('accepts a session no live session correlates to', () => {
     expect(GameSessionDtoSchema.parse({ ...base, liveSessionId: null }).liveSessionId).toBeNull();
     expect(GameSessionDtoSchema.parse(base).liveSessionId).toBeUndefined();
+  });
+});
+
+// #5315: una partita su un gioco privato ha GameSession.PrivateGameId e GameId null, e il
+// backend manda `gameId: null`; null anche nello storico quando il gioco privato è stato
+// cancellato (FK con SET NULL). `httpClient.validateResponse` scarta l'intera risposta se una
+// riga non passa: con `gameId` obbligatorio, una sola partita privata faceva sparire tutte le
+// sessioni attive dell'utente, anche quelle sui giochi del catalogo.
+describe('GameSessionDtoSchema #5315', () => {
+  it('accepts a session played on a private game (gameId null)', () => {
+    expect(GameSessionDtoSchema.parse({ ...base, gameId: null }).gameId).toBeNull();
+  });
+
+  it('keeps every row of a page that mixes catalog and private-game sessions', () => {
+    const privateRow = { ...base, id: '00000000-0000-4000-8000-000000000002', gameId: null };
+    const parsed = PaginatedSessionsResponseSchema.parse({
+      sessions: [base, privateRow],
+      total: 2,
+      page: 1,
+      pageSize: 20,
+    });
+
+    expect(parsed.sessions.map(s => s.gameId)).toEqual([base.gameId, null]);
   });
 });
 

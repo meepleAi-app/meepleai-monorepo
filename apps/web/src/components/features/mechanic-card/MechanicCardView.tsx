@@ -113,9 +113,7 @@ function ErrorShell({ onRetry }: { onRetry: () => void }): ReactElement {
         <span aria-hidden="true" className="text-4xl">
           ⚠️
         </span>
-        <h1 className="font-display text-xl font-extrabold text-foreground">
-          Couldn&apos;t load this card
-        </h1>
+        <h1 className="text-xl font-extrabold text-foreground">Couldn&apos;t load this card</h1>
         <p className="max-w-sm text-sm text-muted-foreground">
           Something went wrong while loading the card. Please try again.
         </p>
@@ -124,7 +122,7 @@ function ErrorShell({ onRetry }: { onRetry: () => void }): ReactElement {
           onClick={onRetry}
           data-slot="mechanic-card-error-retry"
           data-testid="mechanic-card-error-retry"
-          className="rounded-md border border-border bg-transparent px-4 py-2 font-display text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md border border-border bg-transparent px-4 py-2 text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Retry
         </button>
@@ -211,15 +209,12 @@ function SectionBlock({
       <div className="mb-3 flex items-baseline gap-3 border-b border-border/60 pb-2">
         {/* Sections ARE an ordered sequence (Summary→…→FAQ), so a rulebook-style
             chapter numeral encodes real order rather than decorating. */}
-        <span
-          aria-hidden="true"
-          className="font-display text-sm font-bold tabular-nums text-entity-game"
-        >
+        <span aria-hidden="true" className="text-sm font-bold tabular-nums text-entity-game">
           {String(index + 1).padStart(2, '0')}
         </span>
         <h2
           id={`mechanic-card-section-heading-${section.section}`}
-          className="font-display text-lg font-extrabold tracking-tight text-foreground"
+          className="text-lg font-extrabold tracking-tight text-foreground"
         >
           {label}
         </h2>
@@ -382,7 +377,7 @@ export function MechanicCardView({ gameId }: MechanicCardViewProps): ReactElemen
 
           <h1
             data-testid="mechanic-card-title"
-            className="font-display text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl"
+            className="text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl"
           >
             {card.gameName}
           </h1>

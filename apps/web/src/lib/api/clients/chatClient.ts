@@ -5,16 +5,21 @@
  * Covers: ChatThreads, Messages, RuleSpec Comments, Cache Management, Export
  */
 
+import { z } from 'zod';
+
 import { throwIfQaTooManyRequests } from '@/components/chat-unified/qaStreamErrors';
+import type { AnswerIntent } from '@/lib/chat/answer-intent';
 import type { FeedbackOutcome } from '@/lib/constants/feedback';
 
 import { downloadFile, getApiBase } from '../core/httpClient';
 import {
   ChatThreadDtoSchema,
+  ConversationListSchema,
   RuleSpecCommentsResponseSchema,
   RuleSpecCommentSchema,
   CacheStatsSchema,
   type ChatThreadDto,
+  type ConversationList,
   type RuleSpecCommentsResponse,
   type RuleSpecComment,
   type CacheStats,
@@ -26,9 +31,17 @@ export interface CreateChatClientParams {
   httpClient: HttpClient;
 }
 
+/** `GET /chat-threads?gameId=`: the threads of one game, with their messages. */
+const ThreadsByGameResponseSchema = z.object({
+  threads: z.array(ChatThreadDtoSchema),
+  count: z.number(),
+});
+
 export interface CreateChatThreadRequest {
   gameId?: string | null;
   agentId?: string | null;
+  /** #5367: the style of the answers, chosen before the first question. The server stores it as the thread's `agentType`. */
+  agentType?: AnswerIntent | null;
   title?: string | null;
   initialMessage?: string | null;
   selectedKnowledgeBaseIds?: string[] | null;
@@ -71,6 +84,8 @@ export interface BulkExportRequest {
 export interface ChatClient {
   // Chat Threads
   getThreadsByGame(gameId: string): Promise<ChatThreadDto[]>;
+  /** #5367 (D9): «Le tue conversazioni», i thread dell'utente col loro gioco, dal più recente. */
+  getMyConversations(params?: { page?: number; pageSize?: number }): Promise<ConversationList>;
   getThreadById(threadId: string): Promise<ChatThreadDto | null>;
   createThread(request: CreateChatThreadRequest): Promise<ChatThreadDto>;
   addMessage(threadId: string, request: AddMessageRequest): Promise<ChatThreadDto>;
@@ -83,6 +98,8 @@ export interface ChatClient {
   // Chat Messages
   // Returns the full updated thread DTO (handler returns ChatThreadDto)
   updateMessage(chatId: string, messageId: string, content: string): Promise<ChatThreadDto>;
+  /** #5231: la risposta dell'assistente dopo «Continua», intera, nello stesso messaggio. */
+  replaceAssistantAnswer(threadId: string, messageId: string, content: string): Promise<void>;
   deleteMessage(chatId: string, messageId: string): Promise<void>;
 
   // Chat Export
@@ -137,10 +154,31 @@ export function createChatClient({ httpClient }: CreateChatClientParams): ChatCl
     // ========== Chat Threads ==========
 
     async getThreadsByGame(gameId: string): Promise<ChatThreadDto[]> {
-      const response = await httpClient.get<{ threads: ChatThreadDto[]; count: number }>(
-        `/api/v1/chat-threads?gameId=${encodeURIComponent(gameId)}`
+      const response = await httpClient.get(
+        `/api/v1/chat-threads?gameId=${encodeURIComponent(gameId)}`,
+        ThreadsByGameResponseSchema
       );
       return response?.threads ?? [];
+    },
+
+    /**
+     * Senza parametri, la pagina che il server dà da sé (la prima, 50 righe). `httpClient.get` risponde `null` solo a
+     * un 401, che non è un elenco vuoto: mostrarlo come tale direbbe «nessuna conversazione» a chi ne ha.
+     */
+    async getMyConversations(params?: {
+      page?: number;
+      pageSize?: number;
+    }): Promise<ConversationList> {
+      const query = new URLSearchParams();
+      if (params?.page !== undefined) query.set('page', String(params.page));
+      if (params?.pageSize !== undefined) query.set('pageSize', String(params.pageSize));
+      const search = query.toString();
+      const list = await httpClient.get(
+        `/api/v1/chat-threads/conversations${search ? `?${search}` : ''}`,
+        ConversationListSchema
+      );
+      if (!list) throw new Error('Conversations unavailable (401)');
+      return list;
     },
 
     async getThreadById(threadId: string): Promise<ChatThreadDto | null> {
@@ -209,6 +247,22 @@ export function createChatClient({ httpClient }: CreateChatClientParams): ChatCl
         `/api/v1/chat-threads/${chatId}/messages/${messageId}`,
         { content },
         ChatThreadDtoSchema
+      );
+    },
+
+    /**
+     * #5231: salva la risposta dell'assistente dopo «Continua», intera, nello stesso messaggio. Non è
+     * `updateMessage`, la modifica di una domanda, che rifiuta le risposte e invalida quelle dopo. Manda tutto il
+     * testo, non solo il seguito: un ritentativo su 502 o 503 dà la stessa risposta, non il seguito due volte.
+     */
+    async replaceAssistantAnswer(
+      threadId: string,
+      messageId: string,
+      content: string
+    ): Promise<void> {
+      await httpClient.put(
+        `/api/v1/chat-threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/answer`,
+        { content }
       );
     },
 
@@ -358,6 +412,11 @@ export interface QaStreamRequest {
   chatId?: string;
   responseStyle?: 'concise' | 'detailed';
   continuationToken?: string;
+  /**
+   * #5408: the references of the answer are shown below it, so the text writes no page markers. The game chat
+   * sends it; without it the agent profile decides how the answer cites its pages.
+   */
+  referencesAttached?: boolean;
 }
 
 export const QA_EVENT_TYPES = {
@@ -367,23 +426,28 @@ export const QA_EVENT_TYPES = {
   TOKEN: 7,
   FOLLOW_UP: 8,
   ERROR: 5,
+  /**
+   * The offsets of the sentences each source backs. The server still sends it; since #4202 (D1) the
+   * chat does not read it: the sources of an answer are shown only as references to a manual page
+   * (`ManualReferenceButton`), never as highlighters inside its text, whose offsets did not fall on word boundaries.
+   */
   INLINE_CITATION: 28,
   CONTINUATION_AVAILABLE: 29,
+  /**
+   * #5247: before the first token of a continuation, the unfinished last line of the answer shown so far,
+   * which the model wrote again in full. The bubble drops it (only if it ends with exactly that text), then
+   * appends the tokens.
+   */
+  CONTINUATION_REPLACE: 30,
 } as const;
-
-export interface InlineCitationMatch {
-  startOffset: number;
-  endOffset: number;
-  snippetIndex: number;
-  /** `null`/absent when the server could not vouch for a page (#4819). */
-  pageNumber?: number | null;
-  pdfDocumentId: string;
-  confidence: number;
-}
 
 export interface ContinuationData {
   continuationToken: string;
   reason: string;
+}
+
+export interface ContinuationReplaceData {
+  replace: string;
 }
 
 export interface QaStreamEvent {
@@ -393,13 +457,21 @@ export interface QaStreamEvent {
 
 /**
  * Async generator that streams QA responses from POST /api/v1/agents/qa/stream.
- * Yields parsed SSE events with { type, data } structure.
+ * Yields parsed SSE events with { type, data } structure; `data` is `unknown`, and
+ * `@/lib/chat/qa-stream-events` is where each event's data is read.
  *
- * StreamingEventType reference:
+ * StreamingEventType reference (see `QA_EVENT_TYPES`):
  *  0 = StateUpdate  (status, chatThreadId)
- *  4 = Complete     (answer, snippets, totalTokens, followUpQuestions)
- *  5 = Error        (message)
- *  7 = Token        (string token)
+ *  1 = Citations    (source and page of each passage, never its text)
+ *  4 = Complete     (totals and, from the chat of a game, `answerMessageId` and `references`; the answer is the
+ *                    Token events, not a field)
+ *  5 = Error        (errorCode, errorMessage)
+ *  7 = Token        (the next piece of the answer, not the text so far: the reader appends the pieces)
+ *  8 = FollowUp     (questions)
+ * 29 = ContinuationAvailable (continuationToken, reason)
+ *
+ * The generator ends at `[DONE]`, skips an event whose JSON is malformed, and rejects with an `AbortError`
+ * when `signal` is aborted.
  */
 export async function* qaStream(
   request: QaStreamRequest,

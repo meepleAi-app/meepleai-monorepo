@@ -155,7 +155,7 @@ export function KbDocDetailPanel({ docId, selectedDocMeta }: KbDocDetailPanelPro
               📄
             </span>
             <div className="flex-1 min-w-0">
-              <h2 className="font-quicksand font-bold text-lg truncate">{lockedTitle}</h2>
+              <h2 className="font-bold text-lg truncate">{lockedTitle}</h2>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
                 <span
                   className={`inline-flex items-center px-2 py-0.5 text-[10px] font-semibold rounded-full border ${processingChipClass(envelope.processingStatus)}`}
@@ -180,7 +180,7 @@ export function KbDocDetailPanel({ docId, selectedDocMeta }: KbDocDetailPanelPro
         {/* Processing notice in the body */}
         <div className="p-6">
           <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4">
-            <h3 className="font-quicksand font-bold text-base text-amber-700 dark:text-amber-300 mb-1">
+            <h3 className="font-bold text-base text-amber-700 dark:text-amber-300 mb-1">
               Documento in elaborazione
             </h3>
             <p className="text-sm text-muted-foreground">
@@ -226,7 +226,7 @@ export function KbDocDetailPanel({ docId, selectedDocMeta }: KbDocDetailPanelPro
                 📄
               </span>
               <div className="flex-1 min-w-0">
-                <h2 className="font-quicksand font-bold text-lg truncate">{doc.title}</h2>
+                <h2 className="font-bold text-lg truncate">{doc.title}</h2>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground font-mono">
                   <span>{doc.gameName ?? 'KB globale'}</span>
                   <span aria-hidden="true">·</span>
@@ -290,7 +290,7 @@ export function KbDocDetailPanel({ docId, selectedDocMeta }: KbDocDetailPanelPro
 
           {/* Chunks */}
           <section className="p-4">
-            <h3 className="font-quicksand font-semibold text-sm mb-2">Chunks</h3>
+            <h3 className="font-semibold text-sm mb-2">Chunks</h3>
             <ul className="divide-y divide-border/60 dark:divide-zinc-700/60">
               {chunks.map(c => (
                 <li key={c.id} className="py-2.5">
@@ -335,7 +335,7 @@ function Stat({ label, value }: { label: string; value: string }) {
       <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted-foreground">
         {label}
       </dt>
-      <dd className="font-quicksand text-[15px] font-bold">{value}</dd>
+      <dd className="text-[15px] font-bold">{value}</dd>
     </div>
   );
 }

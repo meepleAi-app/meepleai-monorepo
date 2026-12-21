@@ -15,5 +15,6 @@ internal record PlaygroundChatCommand(
     Guid? GameId = null,
     string? Strategy = null,
     string? ModelOverride = null,
-    string? ProviderOverride = null
+    string? ProviderOverride = null,
+    string? SystemMessage = null
 ) : IStreamingQuery<RagStreamingEvent>;

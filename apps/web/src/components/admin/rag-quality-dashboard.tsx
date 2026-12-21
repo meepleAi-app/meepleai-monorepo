@@ -51,11 +51,11 @@ function SummaryCard({ title, value, icon, isLoading }: SummaryCardProps) {
           {icon}
         </div>
         <div>
-          <p className="font-nunito text-sm text-muted-foreground">{title}</p>
+          <p className="text-sm text-muted-foreground">{title}</p>
           {isLoading ? (
             <Skeleton className="mt-1 h-7 w-20" />
           ) : (
-            <p className="font-quicksand text-2xl font-bold tracking-tight">
+            <p className="text-2xl font-bold tracking-tight">
               {value !== undefined ? formatNumber(value) : '—'}
             </p>
           )}
@@ -98,10 +98,10 @@ export function RagQualityDashboard() {
       {/* Page Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             RAG Quality Dashboard
           </h1>
-          <p className="font-nunito text-sm text-muted-foreground mt-1">
+          <p className="text-sm text-muted-foreground mt-1">
             Monitor RAG pipeline health and enhancement status
           </p>
         </div>
@@ -152,9 +152,7 @@ export function RagQualityDashboard() {
       {/* Top Games by Chunk Count */}
       <Card className="bg-card/70 backdrop-blur-md">
         <CardHeader>
-          <CardTitle className="font-quicksand text-sm font-semibold">
-            Top Games by Chunk Count
-          </CardTitle>
+          <CardTitle className="text-sm font-semibold">Top Games by Chunk Count</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -165,7 +163,7 @@ export function RagQualityDashboard() {
             </div>
           ) : report?.topGamesByChunkCount && report.topGamesByChunkCount.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full font-nunito text-sm">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="pb-2 font-medium">Game</th>
@@ -203,9 +201,7 @@ export function RagQualityDashboard() {
       {/* Enhancement Flags */}
       <Card className="bg-card/70 backdrop-blur-md">
         <CardHeader>
-          <CardTitle className="font-quicksand text-sm font-semibold">
-            Enhancement Feature Flags
-          </CardTitle>
+          <CardTitle className="text-sm font-semibold">Enhancement Feature Flags</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -216,7 +212,7 @@ export function RagQualityDashboard() {
             </div>
           ) : report?.enhancementStatuses && report.enhancementStatuses.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full font-nunito text-sm">
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-muted-foreground">
                     <th className="pb-2 font-medium">Enhancement</th>

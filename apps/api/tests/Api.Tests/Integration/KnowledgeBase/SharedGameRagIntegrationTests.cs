@@ -3,6 +3,7 @@ using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -146,7 +147,7 @@ public sealed class SharedGameRagIntegrationTests
 
         // Act
         var results = await service.FullTextSearchAsync(
-            Guid.NewGuid(), query: "   ", limit: 10, CancellationToken.None);
+            Guid.NewGuid(), query: "   ", limit: 10, viewer: PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         results.Should().BeEmpty();
@@ -270,6 +271,8 @@ public sealed class SharedGameRagIntegrationTests
             _dbContext.PdfDocuments.Add(new PdfDocumentEntity
             {
                 Id = TestPdfDocId,
+                // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+                IsPublic = true,
                 FileName = "catan-rules.pdf",
                 FilePath = "/uploads/catan-rules.pdf",
                 FileSizeBytes = 50000,
@@ -328,11 +331,11 @@ public sealed class SharedGameRagIntegrationTests
 
             // Act 1: Search by SharedGameId (the key scenario for shared game RAG)
             var resultsBySharedId = await service.FullTextSearchAsync(
-                TestSharedGameId, "victory points", limit: 10, TestCancellationToken);
+                TestSharedGameId, "victory points", limit: 10, viewer: PdfViewer.PublicOnly, TestCancellationToken);
 
             // Act 2: Search by GameId (should still work as before)
             var resultsByGameId = await service.FullTextSearchAsync(
-                TestGameId, "victory points", limit: 10, TestCancellationToken);
+                TestGameId, "victory points", limit: 10, viewer: PdfViewer.PublicOnly, TestCancellationToken);
 
             // Assert — the query should execute without throwing.
             // If tsvector trigger populated search_vector, we get results.
@@ -410,7 +413,7 @@ public sealed class SharedGameRagIntegrationTests
 
             // Act — search by sharedCatalogId (which is NOT the GameId on the chunk)
             var results = await service.FullTextSearchAsync(
-                sharedCatalogId, "robber blocks resource", limit: 10, TestCancellationToken);
+                sharedCatalogId, "robber blocks resource", limit: 10, viewer: PdfViewer.User(TestUploaderUserId), TestCancellationToken);
 
             // Assert — query must not throw; if FTS trigger works, should find the chunk
             results.Should().NotBeNull();

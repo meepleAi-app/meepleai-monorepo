@@ -237,6 +237,24 @@ describe('ScoreInput', () => {
       });
     });
 
+    // #5315: a live game scores only on the dimensions of its scoring config; the server refuses any other, and «no
+    // category» has nothing to go to.
+    it('with a required category: the first is chosen, and «no category» is not offered', async () => {
+      const user = userEvent.setup();
+      render(<ScoreInput {...defaultProps} categories={['Birds', 'Eggs']} requireCategory />);
+
+      expect(screen.getByRole('combobox', { name: /category/i })).toHaveTextContent('Birds');
+      await user.click(screen.getByRole('combobox', { name: /category/i }));
+      expect(screen.queryByRole('option', { name: 'No Category' })).not.toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Eggs' })).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+
+      await user.type(screen.getByRole('spinbutton'), '7');
+      await user.click(screen.getByRole('button', { name: /add score/i }));
+
+      expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining({ category: 'Birds' }));
+    });
+
     it('clears score after successful submission', async () => {
       const user = userEvent.setup();
       render(<ScoreInput {...defaultProps} />);

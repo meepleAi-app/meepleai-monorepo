@@ -118,7 +118,7 @@ export function SetupWizard({ sessionId, playerCount }: SetupWizardProps) {
     return (
       <div className="flex flex-col items-center justify-center py-10 gap-3">
         <Loader2 className="h-8 w-8 animate-spin text-amber-500" />
-        <p className="text-sm text-muted-foreground font-nunito">Generazione checklist di setup...</p>
+        <p className="text-sm text-muted-foreground">Generazione checklist di setup...</p>
       </div>
     );
   }
@@ -128,7 +128,7 @@ export function SetupWizard({ sessionId, playerCount }: SetupWizardProps) {
   if (error || !checklist) {
     return (
       <div className="rounded-xl bg-card/70 backdrop-blur-md border border-border p-6 text-center">
-        <p className="text-sm text-muted-foreground font-nunito">
+        <p className="text-sm text-muted-foreground">
           Setup non disponibile — usa la chat per chiedere all&apos;agente
         </p>
       </div>
@@ -151,7 +151,7 @@ export function SetupWizard({ sessionId, playerCount }: SetupWizardProps) {
             key={tab.id}
             type="button"
             className={[
-              'flex-1 rounded-md px-3 py-1.5 text-sm font-quicksand font-semibold transition-colors',
+              'flex-1 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors',
               activeTab === tab.id
                 ? 'bg-card text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground',

@@ -75,7 +75,7 @@ export function StickyCta({ signInHref, labels, className }: StickyCtaProps): JS
         <a
           href={signInHref}
           className={clsx(
-            'flex w-full items-center justify-center gap-2 rounded-md px-4 py-3 font-display text-[14px] font-semibold text-white no-underline',
+            'flex w-full items-center justify-center gap-2 rounded-md px-4 py-3 text-[14px] font-semibold text-white no-underline',
             'transition-[transform,box-shadow] duration-150',
             'hover:scale-[1.01]',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2'

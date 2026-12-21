@@ -1,3 +1,4 @@
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.BoundedContexts.Testing.Infrastructure;
 using FluentValidation;
 
@@ -28,5 +29,13 @@ internal sealed class SeedTestPlayerCommandValidator : AbstractValidator<SeedTes
         RuleFor(x => x.DisplayName)
             .NotEmpty()
             .When(x => x.Role is "guest");
+
+        // #5383: a «player» is a user, and their name is the profile's (users.DisplayName), which holds no «@»
+        // (DisplayNameWithoutAddress, #5333). A «guest» stays free: it stands for RespondedByName, the text a guest
+        // types when answering an invitation.
+        RuleFor(x => x.DisplayName)
+            .Must(DisplayNameWithoutAddress.Holds)
+            .WithMessage(DisplayNameWithoutAddress.Message)
+            .When(x => x.Role is "player");
     }
 }

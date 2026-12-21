@@ -1,3 +1,4 @@
+using System.Globalization;
 using Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 using Api.BoundedContexts.SystemConfiguration.Domain.ValueObjects;
 using Api.Infrastructure;
@@ -258,6 +259,9 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
     #region CheckUsageAsync Tests (Issue #4168, 5g-b)
 
+    // The tests of this region are about the count and the limit. The end of the window comes from the
+    // real clock here, and has its own tests below (#5367, A11): it is left out of the comparison.
+
     [Fact]
     public async Task CheckUsageAsync_UnderTheLimit_ReportsTheCountAndIsNotExceeded()
     {
@@ -269,7 +273,7 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
         var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
 
-        usage.Should().Be(new TierUsageCheck(Current: 5, Max: 20, CounterReadable: true));
+        (usage with { ResetsAt = null }).Should().Be(new TierUsageCheck(Current: 5, Max: 20, CounterReadable: true));
         usage.Exceeded.Should().BeFalse();
     }
 
@@ -284,7 +288,7 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
         var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
 
-        usage.Should().Be(new TierUsageCheck(Current: 20, Max: 20, CounterReadable: true));
+        (usage with { ResetsAt = null }).Should().Be(new TierUsageCheck(Current: 20, Max: 20, CounterReadable: true));
         usage.Exceeded.Should().BeTrue();
     }
 
@@ -302,7 +306,7 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
         var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
 
-        usage.Should().Be(new TierUsageCheck(Current: 0, Max: 20, CounterReadable: true));
+        (usage with { ResetsAt = null }).Should().Be(new TierUsageCheck(Current: 0, Max: 20, CounterReadable: true));
     }
 
     /// <summary>
@@ -320,7 +324,7 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
         var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
 
-        usage.Should().Be(new TierUsageCheck(Current: 0, Max: 20, CounterReadable: false));
+        (usage with { ResetsAt = null }).Should().Be(new TierUsageCheck(Current: 0, Max: 20, CounterReadable: false));
         usage.Exceeded.Should().BeFalse();
     }
 
@@ -341,19 +345,50 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
         var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
 
-        usage.Should().Be(new TierUsageCheck(Current: 25, Max: TierLimits.PremiumTier.MaxAgentQueriesPerDay, CounterReadable: true));
+        (usage with { ResetsAt = null }).Should().Be(new TierUsageCheck(Current: 25, Max: TierLimits.PremiumTier.MaxAgentQueriesPerDay, CounterReadable: true));
         usage.Exceeded.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// #5232: «enterprise» è il tier più alto per il routing LLM, il rate limit BGG e i permessi, ma nessun piano porta
+    /// quel nome: per le quote prendeva i limiti del gratuito. Ora si risolve su «premium», come «pro».
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5232")]
+    public async Task CheckUsageAsync_AnEnterpriseUser_GetsThePremiumPlan()
+    {
+        var userId = Guid.NewGuid();
+        await SeedUser(userId, role: "user", tier: "enterprise");
+        await SeedTierDefinition("free", TierLimits.FreeTier);
+        await SeedTierDefinition("premium", TierLimits.PremiumTier);
+        _mockDb.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
+            .ReturnsAsync((RedisValue)"25");
+
+        var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
+
+        (usage with { ResetsAt = null }).Should().Be(new TierUsageCheck(Current: 25, Max: TierLimits.PremiumTier.MaxAgentQueriesPerDay, CounterReadable: true));
+        usage.Exceeded.Should().BeFalse();
+        _mockLogger.Verify(
+            l => l.Log(
+                LogLevel.Warning,
+                It.IsAny<EventId>(),
+                It.IsAny<It.IsAnyType>(),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Never,
+            "a plan that exists is not a fallback");
     }
 
     /// <summary>
     /// Un piano che non esiste fra le definizioni dà i limiti del gratuito, come prima: ma non più
     /// in silenzio, perché con la quota di domande quel ripiego ferma l'utente a 20 al giorno.
+    /// #5232: il nome è fittizio; «enterprise» ora si risolve su «premium».
     /// </summary>
     [Fact]
     public async Task CheckUsageAsync_AUserOnAPlanThatDoesNotExist_GetsTheFreeLimits_AndItIsLogged()
     {
         var userId = Guid.NewGuid();
-        await SeedUser(userId, role: "user", tier: "enterprise");
+        await SeedUser(userId, role: "user", tier: "piano-inesistente");
         await SeedTierDefinition("free", TierLimits.FreeTier);
         _mockDb.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
             .ReturnsAsync(RedisValue.Null);
@@ -365,7 +400,7 @@ public sealed class TierEnforcementServiceTests : IDisposable
             l => l.Log(
                 LogLevel.Warning,
                 It.IsAny<EventId>(),
-                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains("enterprise", StringComparison.Ordinal)),
+                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains("piano-inesistente", StringComparison.Ordinal)),
                 It.IsAny<Exception?>(),
                 It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
             Times.AtLeastOnce);
@@ -420,6 +455,105 @@ public sealed class TierEnforcementServiceTests : IDisposable
 
         read.Should().Equal($"tier:usage:{userId}:AgentQuery:{day}");
         written.Should().Equal(read);
+    }
+
+    #endregion
+
+    #region The end of the counter window (#5367, A11)
+
+    private static DateTime Utc(string instant) =>
+        DateTime.Parse(instant, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
+
+    /// <summary>
+    /// A daily counter restarts at the next UTC midnight. A reading of 23:59:59 is the case that tells
+    /// "the next midnight" from "a day from now"; midnight itself already belongs to the new day.
+    /// </summary>
+    [Theory]
+    [InlineData(TierAction.AgentQuery, "2026-12-14T23:59:59Z", "2026-12-15T00:00:00Z")]
+    [InlineData(TierAction.SessionAgentQuery, "2026-12-14T23:59:59Z", "2026-12-15T00:00:00Z")]
+    [InlineData(TierAction.UploadSessionPhoto, "2026-12-14T23:59:59Z", "2026-12-15T00:00:00Z")]
+    [InlineData(TierAction.AgentQuery, "2026-12-15T00:00:00Z", "2026-12-16T00:00:00Z")]
+    public void WindowEndOf_ADailyAction_IsTheNextUtcMidnight(TierAction action, string now, string expected)
+    {
+        var end = TierEnforcementService.WindowEndOf(action, Utc(now));
+
+        end.Should().Be(Utc(expected));
+        end!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Theory]
+    [InlineData(TierAction.UploadPdf, "2026-12-31T10:00:00Z", "2027-01-01T00:00:00Z")]
+    [InlineData(TierAction.TranslateGamebookParagraph, "2026-12-31T10:00:00Z", "2027-01-01T00:00:00Z")]
+    [InlineData(TierAction.UploadPdf, "2026-02-10T08:00:00Z", "2026-03-01T00:00:00Z")]
+    public void WindowEndOf_AMonthlyAction_IsTheFirstOfTheNextMonth(TierAction action, string now, string expected)
+    {
+        var end = TierEnforcementService.WindowEndOf(action, Utc(now));
+
+        end.Should().Be(Utc(expected));
+        end!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    /// <summary>
+    /// The week is the ISO one, Monday to Sunday: a Monday already belongs to the new week, and the
+    /// last second of a Sunday is the last of the old one, across the turn of the year as well.
+    /// </summary>
+    [Theory]
+    [InlineData("2026-12-14T10:00:00Z", "2026-12-21T00:00:00Z")] // Monday
+    [InlineData("2026-12-16T12:00:00Z", "2026-12-21T00:00:00Z")] // Wednesday
+    [InlineData("2027-01-03T23:59:59Z", "2027-01-04T00:00:00Z")] // Sunday, 2026-W53 into 2027-W01
+    public void WindowEndOf_AWeeklyAction_IsTheNextIsoMonday(string now, string expected)
+    {
+        var end = TierEnforcementService.WindowEndOf(TierAction.ProposeToSharedCatalog, Utc(now));
+
+        end.Should().Be(Utc(expected));
+        end!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    /// <summary>
+    /// The actions of the fallback branch of the date bucket have no window of their own: saving a
+    /// session and rebuilding the RAPTOR tree are on/off settings of the plan, not counters that the clock
+    /// restarts, so there is no instant at which a count begins again.
+    /// </summary>
+    [Theory]
+    [InlineData(TierAction.SaveSession)]
+    [InlineData(TierAction.RaptorRebuild)]
+    public void WindowEndOf_AnActionWithoutADateWindow_IsNull(TierAction action) =>
+        TierEnforcementService.WindowEndOf(action, Utc("2026-12-14T10:00:00Z")).Should().BeNull();
+
+    /// <summary>
+    /// The reading says when its own window ends. Same far-from-UTC local zone as the test of the day
+    /// bucket: a window taken from the local time of the clock would end a day late.
+    /// </summary>
+    [Fact]
+    public async Task CheckUsageAsync_ALimitedAction_SaysWhenItsWindowEnds()
+    {
+        var userId = Guid.NewGuid();
+        await SeedUser(userId, role: "user", tier: "free");
+        await SeedTierDefinition("free", TierLimits.FreeTier);
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.Parse("2026-12-14T15:30:00Z", CultureInfo.InvariantCulture));
+        time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone(
+            "far-from-utc", TimeSpan.FromHours(14), "far-from-utc", "far-from-utc"));
+        var sut = new TierEnforcementService(_mockRedis.Object, _dbContext, _memoryCache, _mockLogger.Object, time);
+        _mockDb.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
+            .ReturnsAsync((RedisValue)"20");
+
+        var usage = await sut.CheckUsageAsync(userId, TierAction.AgentQuery);
+
+        usage.ResetsAt.Should().Be(Utc("2026-12-15T00:00:00Z"));
+        usage.ResetsAt!.Value.Kind.Should().Be(DateTimeKind.Utc);
+    }
+
+    [Fact]
+    public async Task CheckUsageAsync_AnUnlimitedPlan_HasNoResetTime()
+    {
+        var userId = Guid.NewGuid();
+        await SeedUser(userId, role: "admin", tier: "free");
+        await SeedTierDefinition("free", TierLimits.FreeTier);
+
+        var usage = await _sut.CheckUsageAsync(userId, TierAction.AgentQuery);
+
+        usage.IsUnlimited.Should().BeTrue();
+        usage.ResetsAt.Should().BeNull();
     }
 
     #endregion

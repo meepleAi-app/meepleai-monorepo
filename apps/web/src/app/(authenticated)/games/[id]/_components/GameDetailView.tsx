@@ -15,6 +15,12 @@
  *
  * Tab state lives here (useState) — pure presentation in child components.
  *
+ * #5315 (tappa 2 di #5297, task C5): un gioco che ha la sua pagina ci va, con `router.replace` — un gioco nella
+ * libreria (anche nella lista dei desideri) a `/library/[gameId]`, un gioco privato a `/library/private/[id]` — salvo
+ * `?vista=catalogo`, il «Vedi nel catalogo ›» della pagina del gioco. Lo decide `gameDetailRoute`, su una risposta letta
+ * con la pagina montata; una lettura in cui solo la libreria fallisce è un errore, con «Riprova». Chi non ha il gioco
+ * trova nella scheda della chat «Aggiungi alla libreria»; dopo l'aggiunta la pagina porta alla pagina del gioco.
+ *
  * Refs #581.
  */
 
@@ -68,8 +74,10 @@ import {
   IS_VISUAL_TEST_BUILD,
   tryLoadVisualTestFixture,
 } from '@/lib/games/game-detail-visual-test-fixture';
+import { addToLibraryErrorMessage } from '@/lib/library/add-game-errors';
 
 import { GameDetailOwnershipCta } from './GameDetailOwnershipCta';
+import { gameDetailRoute } from '../_lib/game-detail-route';
 
 // ─── State override hatch (dev / visual-test only) ─────────────────────────
 
@@ -100,9 +108,9 @@ export interface GameDetailViewProps {
 /**
  * Hybrid 7-tab config (Issue #1466): preserves the 6 codebase tabs and adds `stats`
  * after `sessions` (mockup-required). In `community` variant, `sessions` and `stats`
- * are locked (require the game to be in the user's library); the locked tab content
- * renders a <GameDetailCommunityGate>. Other tabs (info/rules/faqs/agents/documents)
- * remain accessible as public information.
+ * are locked (require the game to be in the user's library): a locked tab is a disabled
+ * button, which the keyboard skips too, so its panel never opens and holds nothing (#5315).
+ * Other tabs (info/rules/faqs/chat/documents) remain accessible as public information.
  */
 function buildTabsConfig(
   t: ReturnType<typeof useTranslation>['t'],
@@ -127,6 +135,8 @@ function buildTabsConfig(
       label: t('pages.gameDetail.tabs.stats'),
       locked: lockedInCommunity,
     },
+    // #5315: open in the community variant too, where it offers «Aggiungi alla libreria». A locked tab is a disabled
+    // button, and its panel cannot be reached.
     { key: 'chat' as TabKey, label: t('pages.gameDetail.tabs.chat') },
     { key: 'documents' as TabKey, label: t('pages.gameDetail.tabs.documents') },
   ];
@@ -198,13 +208,17 @@ function buildStatsKpiCards(
 // ─── Shells ────────────────────────────────────────────────────────────────
 
 function LoadingShell({ label }: { label: string }): ReactElement {
+  // #5315: the label in a status, which a screen reader announces. An aria-label on a div without a role is not
+  // announced, and ARIA forbids it there.
   return (
     <div
       data-slot="game-detail-loading"
       aria-busy="true"
-      aria-label={label}
       className="flex min-h-[60vh] flex-col gap-4 p-4 sm:p-8"
     >
+      <p role="status" className="sr-only">
+        {label}
+      </p>
       <div className="h-[240px] w-full animate-pulse rounded-2xl bg-muted" />
       <div className="h-12 w-full animate-pulse rounded-xl bg-muted" />
       <div className="h-40 w-full animate-pulse rounded-2xl bg-muted" />
@@ -231,13 +245,13 @@ function ErrorShell({
       <span aria-hidden="true" className="text-4xl">
         ⚠️
       </span>
-      <h2 className="font-display text-[20px] font-extrabold text-foreground">{title}</h2>
+      <h1 className="text-[20px] font-extrabold text-foreground">{title}</h1>
       <p className="max-w-sm text-[14px] text-muted-foreground">{subtitle}</p>
       <button
         type="button"
         onClick={onRetry}
         data-slot="game-detail-error-retry"
-        className="rounded-md border border-border bg-transparent px-4 py-2 font-display text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-md border border-border bg-transparent px-4 py-2 text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
       </button>
@@ -262,12 +276,12 @@ function NotFoundShell({
       <span aria-hidden="true" className="text-5xl">
         🎲
       </span>
-      <h2 className="font-display text-[20px] font-extrabold text-foreground">{title}</h2>
+      <h1 className="text-[20px] font-extrabold text-foreground">{title}</h1>
       <p className="max-w-sm text-[14px] text-muted-foreground">{subtitle}</p>
       <Link
         href="/games"
         data-slot="game-detail-not-found-cta"
-        className="inline-flex items-center gap-1.5 rounded-md border-none bg-amber-700 px-4 py-2.5 font-display text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex items-center gap-1.5 rounded-md border-none bg-amber-700 px-4 py-2.5 text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cta}
       </Link>
@@ -481,6 +495,33 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     }
   }, [tab, detail?.kbStatus, sharedGameDetailQuery.data, documentsTabDocs.length, gameId]);
 
+  // ── Where the page sends the user (#5315) ────────────────────────────────
+  // A game with its own page goes there, decided on an answer read with the page mounted: with an answer from the
+  // cache the page reads the game again first (`verify`). The app does not reread on mount by itself
+  // (`refetchOnMount: false`). The visual-test fixture and a state forced by `?state=` replace the read: they send
+  // nobody anywhere.
+  const route =
+    fixture == null && stateOverride == null
+      ? gameDetailRoute(
+          gameId,
+          {
+            data: detailQuery.data,
+            isError: detailQuery.isError,
+            isFresh: detailQuery.isFetchedAfterMount,
+          },
+          { vista: searchParams.get('vista') }
+        )
+      : null;
+  const { refetch: refetchDetail, isFetching: isFetchingDetail } = detailQuery;
+  const verify = route?.kind === 'verify';
+  useEffect(() => {
+    if (verify && !isFetchingDetail) void refetchDetail();
+  }, [verify, isFetchingDetail, refetchDetail]);
+  const redirectHref = route?.kind === 'redirect' ? route.href : null;
+  useEffect(() => {
+    if (redirectHref) router.replace(redirectHref);
+  }, [redirectHref, router]);
+
   // ── FSM state derivation ─────────────────────────────────────────────────
   const realKind = useMemo(() => {
     // Fixture overrides the FSM when IS_VISUAL_TEST_BUILD — render 'default' directly.
@@ -498,11 +539,13 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     stateOverride === 'empty' ? 'not-found' : stateOverride != null ? stateOverride : realKind;
 
   // ── Shell renders (FSM cells 1, 2, 3, 4) ─────────────────────────────────
-  if (effectiveKind === 'loading') {
+  // #5315: the catalog page does not show while the page reads the game again or leaves; nor when the library could
+  // not be read (`route.kind === 'error'`), where it would offer «Aggiungi alla libreria» to a user who may have the game.
+  if (effectiveKind === 'loading' || verify || redirectHref) {
     return <LoadingShell label={t('pages.gameDetail.states.loading.ariaLabel')} />;
   }
 
-  if (effectiveKind === 'error') {
+  if (effectiveKind === 'error' || route?.kind === 'error') {
     return (
       <ErrorShell
         title={t('pages.gameDetail.states.error.title')}
@@ -606,12 +649,6 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     empty: t('pages.gameDetail.stats.leaderboardEmpty'),
   };
 
-  const communityGateLabels = {
-    title: t('pages.gameDetail.stats.communityGateTitle'),
-    description: t('pages.gameDetail.stats.communityGateDescription'),
-    cta: t('pages.gameDetail.stats.communityGateCta'),
-  };
-
   const chatTabLabels = {
     title: t('pages.gameDetail.chat.title'),
     empty: t('pages.gameDetail.chat.empty'),
@@ -642,12 +679,13 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
       {
         onSuccess: () => {
           toast.success(`${safeDetail.gameTitle} aggiunto alla tua libreria.`);
-          router.push(`/library/${gameId}`);
+          // #5315: the game is in the library now, and has its own page. Replaced, not pushed: this page would send
+          // the user on, so it does not stay in the history.
+          router.replace(`/library/${gameId}`);
         },
+        // #5397: the library full is said in the app's words, recognized by the code of the answer.
         onError: error => {
-          toast.error(
-            error instanceof Error ? error.message : 'Impossibile aggiungere il gioco. Riprova.'
-          );
+          toast.error(addToLibraryErrorMessage(error));
         },
       }
     );
@@ -681,6 +719,9 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
     playersLine: s.players ?? '',
   }));
 
+  // #5315: a game starts in one way, the «Chi gioca?» sheet of the game page, which `?play=1` opens on arrival.
+  const playHref = `/library/${gameId}?play=1`;
+
   return (
     <div data-slot="game-detail-view" className="flex min-h-screen flex-col bg-background">
       {/* Hero (A11y: aria-label on section inside component) */}
@@ -692,9 +733,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
         isFavorite={safeDetail.isFavorite}
         labels={heroLabels}
         onBack={() => router.push('/games')}
-        onPlay={
-          heroVariant === 'own' ? () => router.push(`/sessions/new?gameId=${gameId}`) : undefined
-        }
+        onPlay={heroVariant === 'own' ? () => router.push(playHref) : undefined}
         // Edit is admin-only; on /games/{id} (catalog/library view) we don't expose it
         // (the route /library/{id}/edit doesn't exist, and SharedGame edit is in /admin/shared-games/{id})
         onEdit={undefined}
@@ -780,7 +819,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
           <GameDetailFaqList faqs={[]} viewAllHref={`/games/${gameId}/faqs`} labels={faqLabels} />
         </div>
 
-        {/* Sessions tab — locked in community variant (#1466) */}
+        {/* Sessions tab — locked in community variant (#1466): it never opens, and holds nothing (#5315) */}
         <div
           role="tabpanel"
           id={panelIdFor('sessions')}
@@ -788,24 +827,18 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
           hidden={tab !== 'sessions'}
           data-slot="game-detail-panel-sessions"
         >
-          {isCommunityVariant ? (
-            <GameDetailCommunityGate
-              title={communityGateLabels.title}
-              description={communityGateLabels.description}
-              ctaLabel={communityGateLabels.cta}
-              onAdd={handleAddToLibrary}
-            />
-          ) : (
+          {isCommunityVariant ? null : (
             <GameDetailSessionsRail
               sessions={recentSessions}
               viewAllHref={`/games/${gameId}/sessions`}
               labels={sessionsLabels}
-              onNewSession={() => router.push(`/sessions/new?gameId=${gameId}`)}
+              onNewSession={() => router.push(playHref)}
             />
           )}
         </div>
 
-        {/* Stats tab — play-KPI + leaderboard; locked in community variant (#1466) */}
+        {/* Stats tab — play-KPI + leaderboard; locked in community variant (#1466): it never opens, and holds
+            nothing (#5315) */}
         <div
           role="tabpanel"
           id={panelIdFor('stats')}
@@ -813,14 +846,7 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
           hidden={tab !== 'stats'}
           data-slot="game-detail-panel-stats"
         >
-          {isCommunityVariant ? (
-            <GameDetailCommunityGate
-              title={communityGateLabels.title}
-              description={communityGateLabels.description}
-              ctaLabel={communityGateLabels.cta}
-              onAdd={handleAddToLibrary}
-            />
-          ) : (
+          {isCommunityVariant ? null : (
             <div className="flex flex-col gap-6">
               <GameDetailKpiCards cards={statsKpiCards} />
               {leaderboardQuery.isLoading ? (
@@ -849,7 +875,12 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
 
         {/* Chat tab — Issue #4138: era la tab Agents. La lista agenti e' uscita
             con il concetto di agente per gioco; resta l'anteprima della chat,
-            che era il suo valore. */}
+            che era il suo valore. #5315: la chat è nella pagina del gioco, che si
+            apre a chi ha il gioco nella libreria. Chi non ce l'ha trova qui
+            «Aggiungi alla libreria», con le parole del pulsante dell'hero; chi ce
+            l'ha (?vista=catalogo) va alla chat del gioco, `/library/{id}/agent`,
+            che dice da sé se le regole sono in preparazione, da caricare o da
+            dichiarare, o che sono di chi ha il gioco (lista dei desideri). */}
         <div
           role="tabpanel"
           id={panelIdFor('chat')}
@@ -857,29 +888,27 @@ export function GameDetailView({ gameId }: GameDetailViewProps): ReactElement {
           hidden={tab !== 'chat'}
           data-slot="game-detail-panel-chat"
         >
-          <div className="flex flex-col gap-6">
-            {/* Inline chat preview (#1471) — `messages={[]}` stays empty for now: this
-                is the catalogue preview, not a live thread; full chat lives at
-                /library/{id}/agent. Block A of #2289 / #2247 wires the
-                `disabled` guard so the CTA is unreachable until the SharedGame
-                has indexed KB. Gating drives off `LibraryGameDetail.kbStatus`
-                (`'ready' | 'indexing' | 'error'`) which `useLibraryGameDetail`
-                derives from the existing gamebook merge. `LibraryGameDetail`
-                does NOT carry `hasKnowledgeBase` directly — using the
-                broader `SharedGameDetail` shape here would require a second
-                fetch we don't yet need. */}
-            <GameDetailChatTab
-              messages={[]}
-              openHref={`/library/${gameId}/agent`}
-              labels={chatTabLabels}
-              disabled={safeDetail.kbStatus !== 'ready'}
-              disabledTitle={
-                safeDetail.kbStatus !== 'ready'
-                  ? "Disponibile dopo l'indicizzazione del primo PDF di regole."
-                  : undefined
-              }
+          {isCommunityVariant ? (
+            <GameDetailCommunityGate
+              icon="💬"
+              title={t('pages.gameDetail.chat.communityGateTitle')}
+              description={t('pages.gameDetail.chat.communityGateDescription')}
+              ctaLabel={heroLabels.ctaAddToLibrary}
+              onAdd={handleAddToLibrary}
             />
-          </div>
+          ) : (
+            <div className="flex flex-col gap-6">
+              {/* Inline chat preview (#1471) — `messages={[]}` stays empty: this is
+                  the catalogue preview, not a live thread. #5315: so its empty line
+                  says where the questions are, which holds whether or not the user
+                  has asked any («Le tue domande» are on the game page). */}
+              <GameDetailChatTab
+                messages={[]}
+                openHref={`/library/${gameId}/agent`}
+                labels={chatTabLabels}
+              />
+            </div>
+          )}
         </div>
 
         {/* Documents tab — wired via lazy useSharedGameDetail (#2309 DEC-A+B).

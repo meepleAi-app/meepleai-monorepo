@@ -285,11 +285,11 @@ Scenario U1-18 [Smoke]: Pagina Contatti con form
 ```
 
 ```gherkin
-Scenario U1-19 [Smoke]: Pagina Pricing (3 tier)
+Scenario U1-19 [Smoke]: Pagina Pricing (Free e Premium)
   Given NON sono autenticato
   When apro /pricing
-  Then la pagina carica con i 3 tier Free / Pro / Team
-  Osservabile ✅: hero "board-game friendly" presente · 3 PricingCard renderizzate (Free €0, Pro €9/mese, Team €29/mese) con CTA · link footer "Domande frequenti" (→ /faq) presente · nessun errore Console/Network non atteso
+  Then la pagina carica con i piani Free e Premium, su due colonne
+  Osservabile ✅: hero "board-game friendly" presente · 2 PricingCard renderizzate: Free €0 con «Inizia gratis» (→ /register) e Premium €9/mese con «Presto disponibile», un pulsante disabilitato (#5233) · nessuna card Team (#5232) · link footer "Domande frequenti" (→ /faq) presente · nessun errore Console/Network non atteso
   Route: (public)/pricing
   Utente: nessuno (pubblica)
 ```

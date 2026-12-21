@@ -1,5 +1,4 @@
 export const SECTION_EMOJI: Record<string, string> = {
-  '/dashboard': '🏠',
   '/library': '📚',
   '/sessions': '🎲',
   '/chat': '✨',

@@ -5,7 +5,7 @@
 | **Status** | approved (brainstorming 2026-05-12) |
 | **Date** | 2026-05-12 |
 | **Author** | brainstorming session — user + assistant |
-| **Implements** | WS-D from [`2026-05-12-mockup-conformity-roadmap.md`](./2026-05-12-mockup-conformity-roadmap.md) §3 |
+| **Implements** | WS-D from `2026-05-12-mockup-conformity-roadmap.md` §3 (removed in #1343: `git show 15d26f57cd^:docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`) |
 | **Umbrella issue** | #1066 |
 | **Tracking issue** | #1070 |
 | **Branch convention** | `feature/issue-1070-mockup-conformity-states` (Foundation), `feature/issue-1070-mockup-conformity-states-exemplar` (Exemplar PR2) |
@@ -310,13 +310,13 @@ PR2 Exemplar soddisfa **AC-D.1 + AC-D.4** (prima route enforced, `error ≠ not-
 
 ## 11. References
 
-- Roadmap spec: [`2026-05-12-mockup-conformity-roadmap.md`](./2026-05-12-mockup-conformity-roadmap.md) §3 WS-D
+- Roadmap spec: `2026-05-12-mockup-conformity-roadmap.md` §3 WS-D. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`
 - Token canonicalization companion: [`2026-05-12-token-canonicalization.md`](./2026-05-12-token-canonicalization.md) — finished via DS-1..DS-16 series
-- Existing visual regression workflows: [`visual-regression-mockups.yml`](../../../.github/workflows/visual-regression-mockups.yml), [`visual-regression-migrated.yml`](../../../.github/workflows/visual-regression-migrated.yml)
+- Visual regression workflows of the time, removed in #1343: `git show 15d26f57cd^:.github/workflows/visual-regression-mockups.yml`, `git show 15d26f57cd^:.github/workflows/visual-regression-migrated.yml`
 - Existing fixture pattern Wave B: 5 files `*-visual-test-fixture.ts` in `apps/web/src/lib/sessions*/`
 - Sample mockups con `Stati:` declaration:
-  - [`nanolith-runthrough-game-detail.html`](../../../admin-mockups/design_files/nanolith-runthrough-game-detail.html) — 4 stati
-  - [`nanolith-runthrough-error-states.html`](../../../admin-mockups/design_files/nanolith-runthrough-error-states.html) — 4 stati tecnici
+  - `nanolith-runthrough-game-detail.html` — 4 stati (rinominato `librogame-runthrough-game-detail.html` da #1356, tolto da #2988: `git show 90f731b4f6^:admin-mockups/design_files/librogame-runthrough-game-detail.html`)
+  - [`librogame-runthrough-error-states.html`](../../../admin-mockups/design_files/librogame-runthrough-error-states.html) — 4 stati tecnici al 2026-05-12, estesi poi da #1460 (era `nanolith-runthrough-error-states.html`, rinominato da #1356)
   - [`sp4-game-chat-tab.html`](../../../admin-mockups/design_files/sp4-game-chat-tab.html) — 4 stati multi-line
 
 ---

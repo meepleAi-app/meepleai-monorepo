@@ -13,9 +13,9 @@ internal sealed class GameSessionCompletedEvent : DomainEventBase
     public Guid SessionId { get; }
 
     /// <summary>
-    /// Gets the ID of the game that was played.
+    /// Gets the ID of the catalog game that was played; null for a private game (#5315).
     /// </summary>
-    public Guid GameId { get; }
+    public Guid? GameId { get; }
 
     /// <summary>
     /// Gets when the session was completed.
@@ -30,7 +30,7 @@ internal sealed class GameSessionCompletedEvent : DomainEventBase
     /// <summary>
     /// Initializes a new instance of the <see cref="GameSessionCompletedEvent"/> class.
     /// </summary>
-    public GameSessionCompletedEvent(Guid sessionId, Guid gameId, DateTime completedAt, TimeSpan duration)
+    public GameSessionCompletedEvent(Guid sessionId, Guid? gameId, DateTime completedAt, TimeSpan duration)
     {
         SessionId = sessionId;
         GameId = gameId;

@@ -510,7 +510,7 @@ describe('NightLiveClientView — organizer interactive start (WS1 DEC-10)', () 
       refuseWith(
         new ConflictError({
           message:
-            'Session limit reached (1 active sessions for Free tier). Complete or abandon existing sessions, or upgrade your subscription.',
+            'Session limit reached (1 active sessions for Free tier). Close an active session to start a new one.',
         })
       );
       mockQuery({

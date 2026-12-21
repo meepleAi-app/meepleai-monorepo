@@ -1,0 +1,126 @@
+<style>
+  .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px; align-items: start; }
+  .step h3 { margin: 0 0 4px; font-size: 15px; }
+  .step p { font-size: 13px; color: var(--text-secondary); margin: 0 0 10px; min-height: 52px; }
+  .ph { width: 230px; margin: 0 auto; background: #f7f3ee; border: 7px solid #222; border-radius: 26px; overflow: hidden;
+        font-family: system-ui, sans-serif; color: #2a2420; font-size: 11.5px; text-align: left; box-shadow: 0 6px 18px rgba(0,0,0,.18); position: relative; }
+  .ph .top { display: flex; justify-content: space-between; align-items: center; padding: 9px 11px 5px; font-weight: 600; }
+  .ph .body { padding: 5px 11px 11px; height: 400px; position: relative; overflow: hidden; }
+  .ph .muted { color: #8a7f74; font-size: 10.5px; }
+  .ph .big { display: block; width: 100%; border: 0; border-radius: 13px; padding: 11px; font-size: 13px; font-weight: 700; margin-top: 7px; }
+  .ph .primary { background: #c2552d; color: #fff; }
+  .ph .second { background: #fff; color: #2a2420; border: 1.5px solid #e3d9cd; }
+  .ph .chip { display: inline-block; background: #fff; border: 1px solid #e3d9cd; border-radius: 999px; padding: 3px 8px; margin: 3px 3px 0 0; font-size: 10.5px; }
+  .ph .chip.on { background: #2a2420; color: #fff; border-color: #2a2420; }
+  .ph .cover { border-radius: 9px; color: #fff; font-weight: 700; display: flex; align-items: flex-end; padding: 6px; position: relative; font-size: 11px; }
+  .ph .g1 { background: linear-gradient(135deg,#7a9a6b,#3f5d48); }
+  .ph .g2 { background: linear-gradient(135deg,#c79a3a,#8a5a1c); }
+  .ph .g3 { background: linear-gradient(135deg,#5b7fb0,#2f4a72); }
+  .ph .g4 { background: linear-gradient(135deg,#a0607a,#5e2f45); }
+  .ph .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #4caf6a; border: 1.5px solid #fff; }
+  .ph .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px; }
+  .ph .tabbar { display: flex; justify-content: space-around; border-top: 1px solid #e3d9cd; background: #fff; padding: 8px 0; font-size: 10px; color: #8a7f74; }
+  .ph .tabbar b { color: #c2552d; }
+  .ph .live { background: #2a2420; color: #fff; border-radius: 11px; padding: 7px 9px; display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; }
+  .ph .search { background: #fff; border: 1.5px solid #e3d9cd; border-radius: 12px; padding: 8px 10px; color: #8a7f74; margin-top: 7px; }
+  .ph .card { background: #fff; border: 1px solid #e3d9cd; border-radius: 11px; padding: 8px 9px; margin-top: 7px; }
+  .ph .bubble { border-radius: 13px; padding: 8px 10px; margin-top: 7px; max-width: 88%; line-height: 1.35; }
+  .ph .me { background: #2a2420; color: #fff; margin-left: auto; }
+  .ph .ai { background: #fff; border: 1px solid #e3d9cd; }
+  .ph .src { display: inline-block; margin-top: 5px; background: #f1e6da; border-radius: 6px; padding: 2px 6px; font-size: 10px; font-weight: 600; color: #8a4a2a; }
+  .ph .composer { position: absolute; left: 11px; right: 11px; bottom: 11px; background: #fff; border: 1.5px solid #e3d9cd; border-radius: 14px; padding: 9px 10px; color: #8a7f74; display: flex; justify-content: space-between; }
+  .ph .scrim { position: absolute; inset: 0; background: rgba(42,36,32,.35); }
+  .ph .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 16px 16px 0 0; padding: 11px; box-shadow: 0 -6px 16px rgba(0,0,0,.15); }
+  .ph .person { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f0e8de; }
+  .borrow { margin-top: 22px; }
+  .borrow li { margin-bottom: 6px; }
+</style>
+
+<h2>Direzione A, lungo tutto il percorso</h2>
+<p class="subtitle">Quattro schermate, da quando apri l'app a quando chiedi o giochi. Sotto: cosa prende in prestito dalle altre due direzioni.</p>
+
+<div class="flow">
+
+  <div class="step">
+    <h3>1 · Libreria (la home)</h3>
+    <p>Apri l'app e vedi i tuoi giochi. Il pallino verde vuol dire «regole pronte». Una partita in corso sta in alto.</p>
+    <div class="ph">
+      <div class="top"><span>I miei giochi</span><span>👤</span></div>
+      <div class="body" style="height:362px">
+        <div class="live"><span>● Catan · in corso da 45 min</span><span>Riprendi ›</span></div>
+        <div class="search">🔍 Cerca un gioco</div>
+        <div><span class="chip on">Tutti</span><span class="chip">Regole pronte</span><span class="chip">Giocati di recente</span></div>
+        <div class="grid">
+          <div class="cover g1" style="height:92px">Ark Nova<span class="dot"></span></div>
+          <div class="cover g2" style="height:92px">Catan<span class="dot"></span></div>
+          <div class="cover g3" style="height:92px">Wingspan<span class="dot"></span></div>
+          <div class="cover g4" style="height:92px">Azul</div>
+        </div>
+      </div>
+      <div class="tabbar"><b>Giochi</b><span>Serate</span><span>Tu</span></div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3>2 · Pagina del gioco</h3>
+    <p>Un tocco sulla copertina. Due pulsanti grandi, e sotto quello che ti serve sapere di quel gioco.</p>
+    <div class="ph">
+      <div class="top"><span>‹ Giochi</span><span>⋯</span></div>
+      <div class="body">
+        <div class="cover g1" style="height:105px;font-size:14px">Ark Nova</div>
+        <div style="margin-top:7px;font-weight:700;font-size:14px">Ark Nova</div>
+        <div class="muted">1–4 giocatori · 90–150 min · <span style="color:#3d8a55">● Regole pronte</span></div>
+        <button class="big primary">▶ Gioca adesso</button>
+        <button class="big second">💬 Chiedi alle regole</button>
+        <div class="card"><b>Ultima partita</b><div class="muted">sabato · 3 giocatori · ha vinto Luca</div></div>
+        <div class="card"><b>Le tue domande</b><div class="muted">«Come si contano i progetti di conservazione?»</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3>3 · Chiedi alle regole</h3>
+    <p>Una sola chat per gioco, sempre la stessa. Ogni risposta dice da che pagina del manuale viene, e la apre.</p>
+    <div class="ph">
+      <div class="top"><span>‹ Ark Nova</span><span class="muted">regole</span></div>
+      <div class="body">
+        <div class="muted">Prova a chiedere</div>
+        <div><span class="chip">Come finisce la partita?</span><span class="chip">Cosa fa Associazione?</span></div>
+        <div class="bubble me">Quando finisce la partita?</div>
+        <div class="bubble ai">Quando i due segnalini di un giocatore, attrattiva e conservazione, si incrociano. Da lì ogni altro giocatore fa un ultimo turno.<br><span class="src">📄 Manuale p. 22</span></div>
+        <div class="composer"><span>Chiedi una regola…</span><span>➤</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h3>4 · Gioca adesso</h3>
+    <p>Un foglio solo: chi gioca. Tu sei già dentro, i soliti compagni a un tocco. «Inizia» e sei in partita.</p>
+    <div class="ph">
+      <div class="top"><span>‹ Ark Nova</span><span>⋯</span></div>
+      <div class="body">
+        <div class="cover g1" style="height:105px">Ark Nova</div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div style="font-weight:700;font-size:13px">Chi gioca?</div>
+          <div class="person"><span>✓ Tu</span><span class="muted">host</span></div>
+          <div class="person"><span>✓ Luca</span><span class="muted">giocato sabato</span></div>
+          <div class="person"><span>○ Giulia</span><span></span></div>
+          <div style="margin-top:6px"><span class="chip">+ Aggiungi un ospite</span></div>
+          <button class="big primary">Inizia la partita</button>
+          <div class="muted" style="text-align:center;margin-top:7px">Programma per un altro giorno ›</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="borrow">
+  <h3>Cosa prende dalle altre due</h3>
+  <ul>
+    <li><b>Da C (Spotify):</b> la partita in corso resta in alto in ogni schermata, e la riapri con un tocco.</li>
+    <li><b>Da B (NotebookLM):</b> le domande suggerite all'inizio della chat, e la pagina del manuale accanto a ogni risposta.</li>
+    <li><b>Tre schede in basso invece del menu «Altro»:</b> Giochi, Serate, Tu.</li>
+  </ul>
+</div>

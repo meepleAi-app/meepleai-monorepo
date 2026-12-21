@@ -39,7 +39,7 @@ export function UsedByAgentRow({ agent }: UsedByAgentRowProps) {
         className="block hover:bg-muted/40 rounded-md px-3 py-2 -mx-3 transition-colors"
       >
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-quicksand font-bold text-sm truncate">{agent.name}</span>
+          <span className="font-bold text-sm truncate">{agent.name}</span>
           {agent.isSystemDefined && (
             <span
               data-testid="used-by-system-badge"

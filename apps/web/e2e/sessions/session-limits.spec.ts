@@ -54,7 +54,7 @@ async function setupSessionLimitsMocks(
   }));
 
   // Mock auth/me endpoint
-  await page.route(`${API_BASE}/api/v1/auth/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -72,7 +72,7 @@ async function setupSessionLimitsMocks(
   });
 
   // Mock sessions list endpoint
-  await page.route(`${API_BASE}/api/v1/game-sessions`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/game-sessions`, async route => {
     const method = route.request().method();
 
     if (method === 'GET') {
@@ -116,7 +116,7 @@ async function setupSessionLimitsMocks(
   });
 
   // Mock session quota endpoint
-  await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -130,7 +130,7 @@ async function setupSessionLimitsMocks(
   });
 
   // Mock games endpoint
-  await page.route(`${API_BASE}/api/v1/games**`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/games**`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -143,7 +143,7 @@ async function setupSessionLimitsMocks(
   });
 
   // Mock user profile endpoint
-  await page.route(`${API_BASE}/api/v1/users/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -168,7 +168,9 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await page.waitForLoadState('networkidle');
 
       // Find and click create session button
-      const createButton = page.getByRole('button', { name: /create.*session|new.*session|start/i });
+      const createButton = page.getByRole('button', {
+        name: /create.*session|new.*session|start/i,
+      });
       await expect(createButton).toBeVisible();
       await expect(createButton).toBeEnabled();
     });
@@ -190,27 +192,19 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await page.waitForLoadState('networkidle');
 
       // Create button should be disabled or show upgrade prompt
-      const createButton = page.getByRole('button', { name: /create.*session|new.*session|start/i });
+      const createButton = page.getByRole('button', {
+        name: /create.*session|new.*session|start/i,
+      });
 
       if (await createButton.isVisible()) {
         // Either button is disabled
         const isDisabled = await createButton.isDisabled();
         if (!isDisabled) {
-          // Or clicking shows error/upgrade modal
+          // Or clicking shows the limit (#5397: no plan is offered)
           await createButton.click();
-          await expect(page.getByText(/limit.*reached|upgrade|cannot.*create/i)).toBeVisible();
+          await expect(page.getByText(/limit.*reached|cannot.*create/i)).toBeVisible();
         }
       }
-    });
-
-    test('should show upgrade to Normal prompt at limit', async ({ page }) => {
-      await setupSessionLimitsMocks(page, { tier: 'Free', currentSessions: 3, allowCreate: false });
-
-      await page.goto('/sessions');
-      await page.waitForLoadState('networkidle');
-
-      // Should show upgrade prompt
-      await expect(page.getByText(/upgrade.*normal|10.*session/i)).toBeVisible();
     });
   });
 
@@ -226,31 +220,32 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
     });
 
     test('should allow creating session when under limit', async ({ page }) => {
-      await setupSessionLimitsMocks(page, { tier: 'Normal', currentSessions: 9, allowCreate: true });
+      await setupSessionLimitsMocks(page, {
+        tier: 'Normal',
+        currentSessions: 9,
+        allowCreate: true,
+      });
 
       await page.goto('/sessions');
       await page.waitForLoadState('networkidle');
 
-      const createButton = page.getByRole('button', { name: /create.*session|new.*session|start/i });
+      const createButton = page.getByRole('button', {
+        name: /create.*session|new.*session|start/i,
+      });
       await expect(createButton).toBeEnabled();
     });
 
     test('should show limit reached at 10 sessions', async ({ page }) => {
-      await setupSessionLimitsMocks(page, { tier: 'Normal', currentSessions: 10, allowCreate: false });
+      await setupSessionLimitsMocks(page, {
+        tier: 'Normal',
+        currentSessions: 10,
+        allowCreate: false,
+      });
 
       await page.goto('/sessions');
       await page.waitForLoadState('networkidle');
 
       await expect(page.getByText(/limit.*reached|10.*\/.*10/i)).toBeVisible();
-    });
-
-    test('should show upgrade to Premium prompt at limit', async ({ page }) => {
-      await setupSessionLimitsMocks(page, { tier: 'Normal', currentSessions: 10, allowCreate: false });
-
-      await page.goto('/sessions');
-      await page.waitForLoadState('networkidle');
-
-      await expect(page.getByText(/upgrade.*premium|unlimited/i)).toBeVisible();
     });
   });
 
@@ -265,12 +260,18 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
     });
 
     test('should always allow creating sessions', async ({ page }) => {
-      await setupSessionLimitsMocks(page, { tier: 'Premium', currentSessions: 50, allowCreate: true });
+      await setupSessionLimitsMocks(page, {
+        tier: 'Premium',
+        currentSessions: 50,
+        allowCreate: true,
+      });
 
       await page.goto('/sessions');
       await page.waitForLoadState('networkidle');
 
-      const createButton = page.getByRole('button', { name: /create.*session|new.*session|start/i });
+      const createButton = page.getByRole('button', {
+        name: /create.*session|new.*session|start/i,
+      });
       await expect(createButton).toBeEnabled();
     });
 
@@ -290,7 +291,7 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await setupSessionLimitsMocks(page, { tier: 'Free', currentSessions: 2, allowCreate: true });
 
       // Override to simulate server error
-      await page.route(`${API_BASE}/api/v1/game-sessions`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/game-sessions`, async route => {
         const method = route.request().method();
         if (method === 'POST') {
           await route.fulfill({
@@ -310,7 +311,9 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await page.goto('/sessions');
       await page.waitForLoadState('networkidle');
 
-      const createButton = page.getByRole('button', { name: /create.*session|new.*session|start/i });
+      const createButton = page.getByRole('button', {
+        name: /create.*session|new.*session|start/i,
+      });
       if (await createButton.isVisible()) {
         await createButton.click();
 
@@ -323,7 +326,7 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await setupSessionLimitsMocks(page, { tier: 'Free', currentSessions: 2, allowCreate: true });
 
       // Override to simulate race condition (another device created session)
-      await page.route(`${API_BASE}/api/v1/game-sessions`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/game-sessions`, async route => {
         const method = route.request().method();
         if (method === 'POST') {
           await route.fulfill({
@@ -346,7 +349,9 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await page.goto('/sessions');
       await page.waitForLoadState('networkidle');
 
-      const createButton = page.getByRole('button', { name: /create.*session|new.*session|start/i });
+      const createButton = page.getByRole('button', {
+        name: /create.*session|new.*session|start/i,
+      });
       if (await createButton.isVisible()) {
         await createButton.click();
 
@@ -361,7 +366,7 @@ test.describe('SESS-07: Session Limits Enforcement', () => {
       await setupSessionLimitsMocks(page, { tier: 'Free', currentSessions: 3 });
 
       // Mock session end endpoint
-      await page.route(`${API_BASE}/api/v1/game-sessions/*/end`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/game-sessions/*/end`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',

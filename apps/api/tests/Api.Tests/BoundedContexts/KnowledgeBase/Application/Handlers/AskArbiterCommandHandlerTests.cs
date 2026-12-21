@@ -9,6 +9,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -64,7 +65,7 @@ public sealed class AskArbiterCommandHandlerTests : IDisposable
             .Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -331,7 +332,7 @@ public sealed class AskArbiterCommandHandlerTests : IDisposable
         result.IsConclusive.Should().BeFalse();
         result.ExpansionWarning.Should().NotBeNullOrEmpty();
         _mockHybridSearchService.Verify(
-            s => s.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<SearchMode>(),
+            s => s.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(), It.IsAny<List<Guid>?>(), It.IsAny<float>(), It.IsAny<float>(),
                 It.IsAny<double>(), It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()),
             Times.Never);

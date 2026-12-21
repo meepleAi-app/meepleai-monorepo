@@ -124,6 +124,23 @@ describe('SessionAssistantPanelDtoSchema (#4372, #4373)', () => {
     });
     expect(parsed.availability).toEqual({ enabled: false, code: 'assistant_disabled' });
   });
+
+  it('#5420: keeps the quota of a plan that is over, which the panel says', () => {
+    const parsed = SessionAssistantPanelDtoSchema.parse({
+      availability: {
+        enabled: false,
+        code: 'tier_limit_exceeded',
+        quota: { used: 30, max: 30, resetsAt: '2026-12-21T00:00:00Z' },
+      },
+      messages: [],
+      proposals: [],
+    });
+    expect(parsed.availability.quota).toEqual({
+      used: 30,
+      max: 30,
+      resetsAt: '2026-12-21T00:00:00Z',
+    });
+  });
 });
 
 describe('SessionAssistantPanelDtoSchema — rulesLoaded (#4729)', () => {

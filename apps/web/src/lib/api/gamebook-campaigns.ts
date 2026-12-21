@@ -14,7 +14,11 @@
 
 import { z } from 'zod';
 
+import { createApiError } from '@/lib/api/core/errors';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
+
+const CAMPAIGNS_PATH = '/api/v1/gamebook/campaigns';
 
 export const GamebookCampaignSchema = z.object({
   id: z.string().uuid(),
@@ -117,16 +121,18 @@ export interface CreateCampaignInput {
   guestNames?: string[];
 }
 
+/**
+ * #5367: an answer that is not 2xx becomes an `ApiError` with the code of the body (`error`, such as `quota_exceeded`)
+ * and the status, as the shared HTTP client does: the screen recognises the refusal from the code and says it in its
+ * own words (`createCampaignErrorMessage`). The raw body never goes into the message: it is JSON, in English, and the
+ * quota one offered a plan.
+ */
+async function throwIfNotOk(res: Response): Promise<void> {
+  if (!res.ok) throw await createApiError(res.url || CAMPAIGNS_PATH, res);
+}
+
 async function parseJson<T>(res: Response, schema: z.ZodSchema<T>): Promise<T> {
-  if (!res.ok) {
-    let detail = '';
-    try {
-      detail = await res.text();
-    } catch {
-      /* ignore body read failure */
-    }
-    throw new Error(`Gamebook campaigns API error ${res.status}: ${detail || res.statusText}`);
-  }
+  await throwIfNotOk(res);
   const raw = await res.json();
   return schema.parse(raw);
 }
@@ -252,13 +258,5 @@ export async function deleteCampaign(id: string): Promise<void> {
     method: 'DELETE',
     credentials: 'include',
   });
-  if (!res.ok) {
-    let detail = '';
-    try {
-      detail = await res.text();
-    } catch {
-      /* ignore */
-    }
-    throw new Error(`Gamebook campaigns API error ${res.status}: ${detail || res.statusText}`);
-  }
+  await throwIfNotOk(res);
 }

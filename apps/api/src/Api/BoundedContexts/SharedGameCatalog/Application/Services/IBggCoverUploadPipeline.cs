@@ -30,4 +30,16 @@ internal interface IBggCoverUploadPipeline
     /// <exception cref="Amazon.S3.AmazonS3Exception">When the underlying S3 client fails.</exception>
     /// <exception cref="System.OperationCanceledException">When <paramref name="ct"/> signals cancellation.</exception>
     Task<string> UploadAsync(int bggId, byte[] imageBytes, string extension, CancellationToken ct);
+
+    /// <summary>
+    /// #5452 — tells whether the object <see cref="UploadAsync"/> would write for this
+    /// <paramref name="bggId"/> and <paramref name="extension"/> is already in the bucket, so the
+    /// dev seed from the local cover package uploads only what is missing.
+    /// </summary>
+    /// <returns><see langword="false"/> only when the storage answers "not found".</returns>
+    /// <exception cref="Amazon.S3.AmazonS3Exception">
+    /// On any other storage failure: a storage that does not answer does not say the object is
+    /// missing, and the caller must not write from that (#5305).
+    /// </exception>
+    Task<bool> ExistsAsync(int bggId, string extension, CancellationToken ct);
 }

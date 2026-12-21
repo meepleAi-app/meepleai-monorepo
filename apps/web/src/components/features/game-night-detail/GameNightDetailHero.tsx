@@ -127,7 +127,7 @@ export function GameNightDetailHero({
 
         <h1
           className={clsx(
-            'font-display text-xl font-extrabold leading-tight tracking-tight text-foreground md:text-2xl',
+            'text-xl font-extrabold leading-tight tracking-tight text-foreground md:text-2xl',
             isCancelled && 'line-through decoration-2 decoration-destructive/60'
           )}
         >
@@ -184,7 +184,7 @@ export function GameNightDetailHero({
             size={28}
           />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-xs font-extrabold text-foreground">
+            <div className="truncate text-xs font-extrabold text-foreground">
               {labels.organizedByLine}
             </div>
             {labels.metaLine !== undefined && (

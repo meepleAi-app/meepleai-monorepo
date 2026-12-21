@@ -14,7 +14,7 @@
  * 2. Backend redirects to provider (Google/Discord/GitHub)
  * 3. Provider authenticates user → redirects to backend callback
  * 4. Backend creates/links user & session → redirects to /auth/callback
- * 5. Frontend shows success → redirects to /dashboard
+ * 5. Frontend shows success → redirects to /library
  *
  * Testing Strategy:
  * - Mock OAuth endpoints using AuthHelper patterns
@@ -177,8 +177,8 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       // Should show success message
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -194,8 +194,8 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       // Simulate callback with new user flag
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
-      // Wait for redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Wait for redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify user profile data is available (session cookie exists)
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -212,7 +212,7 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session cookie exists
       const cookies = await authHelper.getSessionCookies();
@@ -230,8 +230,8 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       // Simulate callback with existing user flag (new=false)
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_EXISTING_USER}`);
 
-      // Should redirect to dashboard (no welcome message)
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home (no welcome message)
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -287,8 +287,8 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       // Should show success message
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -305,7 +305,7 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -361,8 +361,8 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       // Should show success message
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -379,7 +379,7 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -461,8 +461,8 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       // Simulate OAuth callback
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
-      // Wait for redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Wait for redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Reload page
       await page.reload();
@@ -483,7 +483,7 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Navigate to another page
       await page.goto('/library');
@@ -504,7 +504,7 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify role cookie exists
       const cookies = await authHelper.getSessionCookies();
@@ -535,7 +535,7 @@ test.describe('OAuth Flows - Complete E2E Coverage', () => {
         await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
         // Wait for redirect
-        await page.waitForURL(/dashboard/, { timeout: 5000 });
+        await page.waitForURL(/library/, { timeout: 5000 });
 
         // Verify session
         const isAuthenticated = await authHelper.verifyAuthenticated();

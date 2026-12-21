@@ -79,7 +79,7 @@ export type GamebookCardData = z.infer<typeof gamebookCardDataSchema>;
  *   - `used`       Number of paragraphs translated this period
  *   - `total`      Period budget (50 for free tier, larger for premium)
  *   - `resetDate`  ISO 8601 timestamp when the next reset occurs
- *   - `tier`       Pricing tier — affects the `quota.upgrade` CTA visibility
+ *   - `tier`       Pricing tier
  *
  * Soft warning threshold: used / total ≥ 0.9 (≥90%)
  * Hard limit threshold:    used >= total (==100%)

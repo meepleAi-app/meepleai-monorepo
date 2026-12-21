@@ -43,7 +43,7 @@ export function RetrievedChunkCard({
             data-testid="score-bar"
           />
         </div>
-        <span className="font-nunito text-xs font-medium tabular-nums" data-testid="score-value">
+        <span className="text-xs font-medium tabular-nums" data-testid="score-value">
           {chunk.score.toFixed(2)}
         </span>
         {chunk.used && (
@@ -60,7 +60,7 @@ export function RetrievedChunkCard({
       {/* Text preview */}
       <div className="cursor-pointer" onClick={onToggleExpand} data-testid="chunk-text-area">
         <p
-          className={`font-nunito text-xs text-foreground/80 ${expanded ? '' : 'line-clamp-2'}`}
+          className={`text-xs text-foreground/80 ${expanded ? '' : 'line-clamp-2'}`}
           data-testid="chunk-text"
         >
           {chunk.text}

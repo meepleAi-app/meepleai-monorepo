@@ -65,7 +65,7 @@ export function KbFeedbackVersionSummary({ versions, selected, onSelect }: Props
                   isSelected ? 'bg-muted' : ''
                 }`}
               >
-                <span className="font-quicksand text-sm font-bold text-foreground w-36">
+                <span className="text-sm font-bold text-foreground w-36">
                   {versionLabel(version)}
                 </span>
                 <span className="text-[11px] text-muted-foreground flex-1">

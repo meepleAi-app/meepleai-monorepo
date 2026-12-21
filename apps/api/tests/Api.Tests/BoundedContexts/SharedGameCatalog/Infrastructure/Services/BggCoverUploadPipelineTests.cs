@@ -213,6 +213,56 @@ public sealed class BggCoverUploadPipelineTests : IDisposable
         Action act = () => new BggCoverUploadPipeline(_mockS3Client.Object, _options, null!);
         act.Should().Throw<ArgumentNullException>().WithParameterName("logger");
     }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // #5452 — il seed dal pacchetto chiede se l'oggetto c'è già, per non ricaricarlo a ogni
+    // avvio e per ricaricarlo quando il volume è stato cancellato. Una HEAD sulla stessa chiave
+    // che UploadAsync scrive; «assente» solo su un 404, ogni altro errore lancia (#5305).
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ExistsAsync_ObjectPresent_ReturnsTrue_AndAsksForTheKeyUploadWrites()
+    {
+        GetObjectMetadataRequest? captured = null;
+        _mockS3Client
+            .Setup(x => x.GetObjectMetadataAsync(It.IsAny<GetObjectMetadataRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<GetObjectMetadataRequest, CancellationToken>((req, _) => captured = req)
+            .ReturnsAsync(new GetObjectMetadataResponse { HttpStatusCode = HttpStatusCode.OK });
+
+        var exists = await _sut.ExistsAsync(13, "PNG", CancellationToken.None);
+
+        exists.Should().BeTrue();
+        captured.Should().NotBeNull();
+        captured!.BucketName.Should().Be("test-bucket");
+        captured.Key.Should().Be("bgg-covers/13/cover.png", "la stessa chiave normalizzata che UploadAsync scrive");
+    }
+
+    [Fact]
+    public async Task ExistsAsync_NotFound_ReturnsFalse()
+    {
+        _mockS3Client
+            .Setup(x => x.GetObjectMetadataAsync(It.IsAny<GetObjectMetadataRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("Not Found") { StatusCode = HttpStatusCode.NotFound });
+
+        var exists = await _sut.ExistsAsync(13, ".png", CancellationToken.None);
+
+        exists.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task ExistsAsync_AnyOtherFailure_Throws_BecauseItIsNotAnAbsence(HttpStatusCode status)
+    {
+        _mockS3Client
+            .Setup(x => x.GetObjectMetadataAsync(It.IsAny<GetObjectMetadataRequest>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AmazonS3Exception("boom") { StatusCode = status });
+
+        var act = () => _sut.ExistsAsync(13, ".png", CancellationToken.None);
+
+        await act.Should().ThrowAsync<AmazonS3Exception>(
+            "uno storage che non risponde non dice che l'oggetto manca: il chiamante non deve scrivere");
+    }
 }
 
 [Trait("Category", "Unit")]

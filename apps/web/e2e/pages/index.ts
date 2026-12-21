@@ -24,7 +24,6 @@ export { BasePage } from './base/BasePage';
 // Helpers (NEW - Comprehensive mock utilities)
 export { AuthHelper, USER_FIXTURES, type UserFixture } from './helpers/AuthHelper';
 export { AdminHelper } from './helpers/AdminHelper';
-export { ChatHelper, type ChatMessage } from './helpers/ChatHelper';
 export { GamesHelper, type Game } from './helpers/GamesHelper';
 
 // Real Backend Helpers (Issue #3082 - Real backend integration)
@@ -54,9 +53,6 @@ export { ProfilePage } from './auth/ProfilePage'; // NEW - Profile management
 
 // Pages - Admin
 export { AdminPage } from './admin/AdminPage';
-
-// Pages - Chat/RAG
-export { ChatPage } from './chat/ChatPage';
 
 // Pages - Games
 export { GamePage } from './game/GamePage';

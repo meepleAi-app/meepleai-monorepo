@@ -91,7 +91,7 @@ function PipelineNode({ step, isActive, onClick }: PipelineNodeProps): React.JSX
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => {
+      onKeyDown={e => {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           onClick();
@@ -111,14 +111,10 @@ function PipelineNode({ step, isActive, onClick }: PipelineNodeProps): React.JSX
       </span>
 
       {/* Name */}
-      <span className="font-quicksand text-sm font-bold text-zinc-800 dark:text-zinc-100">
-        {step.name}
-      </span>
+      <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100">{step.name}</span>
 
       {/* Latency */}
-      <span
-        className={`font-mono text-xs font-semibold ${getLatencyColorClass(step.latencyMs)}`}
-      >
+      <span className={`font-mono text-xs font-semibold ${getLatencyColorClass(step.latencyMs)}`}>
         {step.latencyMs}ms
       </span>
     </div>
@@ -130,12 +126,7 @@ function PipelineNode({ step, isActive, onClick }: PipelineNodeProps): React.JSX
 function PipelineConnector(): React.JSX.Element {
   return (
     <div className="flex w-12 flex-shrink-0 items-center justify-center">
-      <svg
-        width="48"
-        height="2"
-        className="overflow-visible"
-        aria-hidden="true"
-      >
+      <svg width="48" height="2" className="overflow-visible" aria-hidden="true">
         <line
           x1="0"
           y1="1"
@@ -168,7 +159,7 @@ function LatencyBar({ steps, totalLatency }: LatencyBarProps): React.JSX.Element
         <span className="text-lg" aria-hidden="true">
           ⏱
         </span>
-        <h3 className="font-quicksand text-sm font-bold text-zinc-800 dark:text-zinc-100">
+        <h3 className="text-sm font-bold text-zinc-800 dark:text-zinc-100">
           Latency Breakdown ({totalLatency}ms total)
         </h3>
       </div>

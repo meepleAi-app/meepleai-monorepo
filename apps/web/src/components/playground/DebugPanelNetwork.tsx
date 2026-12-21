@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui';
 import type { ApiTrace } from '@/lib/agent/playground-sse-parser';
 import { cn } from '@/lib/utils';
 
+import { PreRedactionNote } from './PreRedactionNote';
+
 interface DebugPanelNetworkProps {
   apiTraces: ApiTrace[];
 }
@@ -100,6 +102,7 @@ export function DebugPanelNetwork({ apiTraces }: DebugPanelNetworkProps) {
                         <pre className="font-mono text-[10px] bg-background rounded p-1 max-h-20 overflow-auto whitespace-pre-wrap break-all">
                           {trace.requestPreview}
                         </pre>
+                        {trace.service === 'llm' && <PreRedactionNote />}
                       </div>
                     )}
                   </div>

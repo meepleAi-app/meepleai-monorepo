@@ -76,7 +76,7 @@ export function GameProcessingQueue({ gameId }: GameProcessingQueueProps) {
   return (
     <Card className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md border-border/50 dark:border-zinc-700/50">
       <CardHeader className="pb-3">
-        <CardTitle className="font-quicksand text-base">Coda elaborazione</CardTitle>
+        <CardTitle className="text-base">Coda elaborazione</CardTitle>
         <CardDescription>
           {gameJobCount} di questo gioco &middot; {globalQueueDepth} totali
         </CardDescription>

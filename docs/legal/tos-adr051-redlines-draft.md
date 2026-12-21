@@ -41,7 +41,7 @@ Priorità dei gap, dal più al meno critico:
 - **[DA VALIDARE — domanda 6]:** l'estensione (ii) è opponibile? La responsabilità per il contenuto *generato da MeepleAI* può essere manlevata dall'utente, o resta in capo a MeepleAI?
 
 **Conformità DMCA / takedown** — **unificare il canale:**
-> Le notifiche di rimozione per violazione del diritto d'autore possono essere inviate tramite la pagina [Richiesta di rimozione](/legal/takedown) o all'indirizzo **takedown@meepleai.app**.
+> Le notifiche di rimozione per violazione del diritto d'autore possono essere inviate tramite la pagina «Richiesta di rimozione» (`/legal/takedown`) o all'indirizzo **takedown@meepleai.app**.
 - ✅ **DECISO 2026-07-15 (operativo):** canale ufficiale takedown = **`takedown@meepleai.app`**. Il ToS §5 (`it.json`/`en.json`) è **già stato allineato** (era `legal@meepleai.com`). `abuse@meepleai.app` resta un canale distinto (User-Agent BGG, ADR-059); il contatto generale §12 resta `legal@meepleai.com`.
 - **[DA VALIDARE — domanda 4]:** la procedura notice-and-takedown attuale (form `/legal/takedown` + email + SLA 3/10 gg + soppressione immediata) è sufficiente per DSA (UE) e DMCA §512 (US)? Servono counter-notice, agente designato, contenuti minimi della notifica?
 

@@ -93,6 +93,33 @@ public class EnqueueStorageMigrationCommandHandlerTests
     /// <c>ex.Message</c> for each per-object enqueue failure — EF Core / npgsql
     /// exceptions carry SQL fragments and parameter values.
     /// </summary>
+    /// <summary>
+    /// #5213: with AWSSDK.S3 4 an empty page may carry neither the objects nor the truncation flag; the migration
+    /// enqueues nothing and stops, instead of failing on a null collection.
+    /// </summary>
+    [Fact]
+    public async Task Handle_APageWithoutObjectsOrFlag_EnqueuesNothingAndStops()
+    {
+        var s3Mock = new Mock<IAmazonS3>();
+        s3Mock
+            .Setup(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ListObjectsV2Response { S3Objects = null, IsTruncated = null });
+        var outboxMock = new Mock<IStorageOperationOutboxService>();
+        var handler = new EnqueueStorageMigrationCommandHandler(
+            CreateS3Storage(s3Mock.Object),
+            outboxMock.Object,
+            Mock.Of<ILogger<EnqueueStorageMigrationCommandHandler>>());
+
+        var result = await handler.Handle(
+            new EnqueueStorageMigrationCommand(
+                MigrationId: Guid.NewGuid(), LegacyPrefix: "pdf_uploads/", Category: BlobCategory.Pdf, DryRun: false),
+            CancellationToken.None);
+
+        result.Errors.Should().BeEmpty();
+        s3Mock.Verify(c => c.ListObjectsV2Async(It.IsAny<ListObjectsV2Request>(), It.IsAny<CancellationToken>()), Times.Once);
+        outboxMock.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task Handle_WhenOutboxEnqueueThrows_ShouldNotIncludeRawExceptionMessageInError()
     {

@@ -5,7 +5,7 @@
  * - Email/password login (no 2FA by default)
  * - Session creation and JWT handling
  * - OAuth login flows (Google, GitHub, Discord)
- * - Dashboard access after login
+ * - Landing page after login (/library since #5464)
  *
  * Strategy: Full-stack assertions with response interception
  * Execution: Serial (maintains login state across tests)
@@ -60,12 +60,12 @@ test.describe('Authentication Flow', () => {
     expect(data.user.isTwoFactorEnabled).toBe(false);
     expect(data.expiresAt).toBeDefined(); // Session expiration
 
-    // Verify redirect to dashboard
-    await page.waitForURL(/\/(dashboard|admin)/, { timeout: 10000 });
-    expect(page.url()).toMatch(/\/(dashboard|admin)/);
+    // Verify redirect to the landing page: login lands every role on /library (#5464, no /dashboard any more)
+    await page.waitForURL(/\/(library|admin)/, { timeout: 10000 });
+    expect(page.url()).toMatch(/\/(library|admin)/);
 
-    // Verify dashboard loaded successfully
-    await expect(page.locator('h1:has-text("Dashboard"), h1:has-text("Admin")')).toBeVisible({
+    // Verify the landing page loaded successfully
+    await expect(page.locator('h1:has-text("I miei giochi"), h1:has-text("Admin")')).toBeVisible({
       timeout: 5000,
     });
 
@@ -95,7 +95,7 @@ test.describe('Authentication Flow', () => {
 
     // Verify still authenticated (not redirected to login)
     await page.waitForLoadState('networkidle');
-    expect(page.url()).toMatch(/\/(dashboard|admin)/);
+    expect(page.url()).toMatch(/\/(library|admin)/);
 
     // Verify user profile accessible
     const profileResponse = await page.request.get('/api/v1/users/profile');
@@ -169,8 +169,8 @@ test.describe('Authentication Flow', () => {
     // Login first
     await loginAsAdmin(page);
 
-    // Verify on dashboard
-    expect(page.url()).toMatch(/\/(dashboard|admin)/);
+    // Verify on the landing page
+    expect(page.url()).toMatch(/\/(library|admin)/);
 
     // Logout
     const logoutButton = page.locator('button:has-text("Logout"), button:has-text("Sign out")');

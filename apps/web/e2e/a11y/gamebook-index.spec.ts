@@ -4,8 +4,8 @@
  * Combines:
  *   - axe-core WCAG 2.1 AA scan: default state (full layout)
  *   - axe-core WCAG 2.1 AA scan: empty state (EmptyGamebooks CTA)
- *   - axe-core WCAG 2.1 AA scan: quota-soft state (soft banner + upgrade CTA)
- *   - axe-core WCAG 2.1 AA scan: quota-hard state (hard banner + disabled CTA)
+ *   - axe-core WCAG 2.1 AA scan: quota-soft state (soft banner)
+ *   - axe-core WCAG 2.1 AA scan: quota-hard state (quota-reached banner, no upgrade CTA — #5278)
  *   - axe-core WCAG 2.1 AA scan: loading state (aria-live="polite" skeleton)
  *   - axe-core WCAG 2.1 AA scan: error state (role="alert" + retry CTA)
  *   - prefers-reduced-motion contract: skeleton ShimmerBlock motion-safe class

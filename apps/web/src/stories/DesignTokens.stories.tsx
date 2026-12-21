@@ -7,7 +7,17 @@
 
 import type { Meta, StoryObj } from '@storybook/react';
 
-const ColorSwatch = ({ color, name, hex, hsl }: { color: string; name: string; hex: string; hsl: string }) => (
+const ColorSwatch = ({
+  color,
+  name,
+  hex,
+  hsl,
+}: {
+  color: string;
+  name: string;
+  hex: string;
+  hsl: string;
+}) => (
   <div className="flex items-center gap-4 p-4 border border-border rounded-lg">
     <div
       className="w-20 h-20 rounded-lg shadow-md border border-border"
@@ -21,7 +31,15 @@ const ColorSwatch = ({ color, name, hex, hsl }: { color: string; name: string; h
   </div>
 );
 
-const FontSample = ({ family, weights, sample }: { family: string; weights: string; sample: string }) => (
+const FontSample = ({
+  family,
+  weights,
+  sample,
+}: {
+  family: string;
+  weights: string;
+  sample: string;
+}) => (
   <div className="p-6 border border-border rounded-lg bg-card">
     <div className="text-sm text-muted-foreground mb-2">
       {family} ({weights})
@@ -61,48 +79,24 @@ export const ColorPalette: Story = {
   render: () => (
     <div className="space-y-6 p-8 bg-muted">
       <div>
-        <h2 className="text-3xl font-bold mb-6 font-quicksand">MeepleAI Brand Colors</h2>
+        <h2 className="text-3xl font-bold mb-6">MeepleAI Brand Colors</h2>
         <p className="text-muted-foreground mb-8">
-          Warm, inviting palette designed for board game enthusiasts. All colors are WCAG 2.1 AA compliant.
+          Warm, inviting palette designed for board game enthusiasts. All colors are WCAG 2.1 AA
+          compliant.
         </p>
       </div>
 
       <div className="space-y-4">
-        <h3 className="text-xl font-semibold mb-4 font-quicksand">Primary Colors</h3>
-        <ColorSwatch
-          color="#d2691e"
-          name="Meeple Orange"
-          hex="#d2691e"
-          hsl="25 85% 45%"
-        />
-        <ColorSwatch
-          color="#8b5cf6"
-          name="Meeple Purple"
-          hex="#8b5cf6"
-          hsl="262 83% 62%"
-        />
+        <h3 className="text-xl font-semibold mb-4">Primary Colors</h3>
+        <ColorSwatch color="#d2691e" name="Meeple Orange" hex="#d2691e" hsl="25 85% 45%" />
+        <ColorSwatch color="#8b5cf6" name="Meeple Purple" hex="#8b5cf6" hsl="262 83% 62%" />
       </div>
 
       <div className="space-y-4 mt-8">
-        <h3 className="text-xl font-semibold mb-4 font-quicksand">Surface & Text Colors</h3>
-        <ColorSwatch
-          color="#f8f6f0"
-          name="Warm Background"
-          hex="#f8f6f0"
-          hsl="30 25% 97%"
-        />
-        <ColorSwatch
-          color="#2d2d2d"
-          name="Dark Text"
-          hex="#2d2d2d"
-          hsl="0 0% 18%"
-        />
-        <ColorSwatch
-          color="#e8e4d8"
-          name="Border"
-          hex="#e8e4d8"
-          hsl="30 12% 90%"
-        />
+        <h3 className="text-xl font-semibold mb-4">Surface & Text Colors</h3>
+        <ColorSwatch color="#f8f6f0" name="Warm Background" hex="#f8f6f0" hsl="30 25% 97%" />
+        <ColorSwatch color="#2d2d2d" name="Dark Text" hex="#2d2d2d" hsl="0 0% 18%" />
+        <ColorSwatch color="#e8e4d8" name="Border" hex="#e8e4d8" hsl="30 12% 90%" />
         <ColorSwatch
           color="#fef3e2"
           name="Light Orange Highlight"
@@ -112,7 +106,7 @@ export const ColorPalette: Story = {
       </div>
 
       <div className="mt-8 p-6 bg-card rounded-lg border border-border">
-        <h3 className="text-xl font-semibold mb-4 font-quicksand">Usage in Tailwind</h3>
+        <h3 className="text-xl font-semibold mb-4">Usage in Tailwind</h3>
         <pre className="text-sm bg-muted p-4 rounded-lg overflow-x-auto">
           <code>{`// Primary orange
 <button className="bg-meeple-orange text-white">Button</button>
@@ -135,44 +129,36 @@ export const ColorPalette: Story = {
 
 /**
  * Typography System
- * Quicksand for headings (bold, friendly), Nunito for body (readable, warm)
+ * One typeface, Nunito, for headings and body text (#5305). JetBrains Mono stays for code.
  */
 export const Typography: Story = {
   render: () => (
     <div className="space-y-8 p-8 bg-muted">
       <div>
-        <h2 className="text-3xl font-bold mb-6 font-quicksand">MeepleAI Typography</h2>
+        <h2 className="text-3xl font-bold mb-6">MeepleAI Typography</h2>
         <p className="text-muted-foreground mb-8">
-          Dual font system: Quicksand for headings (friendly, bold), Nunito for body text (readable, warm).
+          One typeface: Nunito for headings and body text (#5305). JetBrains Mono stays for code.
         </p>
       </div>
 
-      <FontSample
-        family="Quicksand"
-        weights="400, 500, 600, 700"
-        sample="MeepleAI Dashboard"
-      />
-
-      <FontSample
-        family="Nunito"
-        weights="300, 400, 600, 700"
-        sample="Your AI board game assistant"
-      />
+      <FontSample family="Nunito" weights="400–800" sample="Your AI board game assistant" />
 
       <div className="mt-8 p-6 bg-card rounded-lg border border-border">
-        <h3 className="text-xl font-semibold mb-4 font-quicksand">Typography Guidelines</h3>
+        <h3 className="text-xl font-semibold mb-4">Typography Guidelines</h3>
         <ul className="space-y-2 text-sm">
           <li className="flex items-start gap-2">
             <span className="font-bold">Headings (h1-h6):</span>
-            <span className="text-muted-foreground">Use Quicksand with weights 600-700 for bold, friendly impact</span>
+            <span className="text-muted-foreground">
+              Nunito 700–800 (font-bold, font-extrabold)
+            </span>
           </li>
           <li className="flex items-start gap-2">
             <span className="font-bold">Body text:</span>
-            <span className="text-muted-foreground">Use Nunito with weights 300-700 for optimal readability</span>
+            <span className="text-muted-foreground">Nunito 400</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="font-bold">Buttons:</span>
-            <span className="text-muted-foreground">Quicksand 700 for strong calls-to-action</span>
+            <span className="text-muted-foreground">Nunito 800 for strong calls-to-action</span>
           </li>
           <li className="flex items-start gap-2">
             <span className="font-bold">Labels:</span>
@@ -181,17 +167,14 @@ export const Typography: Story = {
         </ul>
 
         <div className="mt-6">
-          <h4 className="font-semibold mb-3 font-quicksand">Tailwind Usage</h4>
+          <h4 className="font-semibold mb-3">Tailwind Usage</h4>
           <pre className="text-sm bg-muted p-4 rounded-lg overflow-x-auto">
-            <code>{`// Headings (auto-applied to h1-h6)
-<h1 className="font-quicksand font-bold">Dashboard</h1>
+            <code>{`// Nunito is the default everywhere: no font class needed
+<h1 className="font-extrabold">Dashboard</h1>
+<p>Description text</p>
 
-// Body text (default)
-<p className="font-nunito">Description text</p>
-
-// Semantic classes
-<h2 className="font-heading">Heading</h2>
-<p className="font-body">Body text</p>`}</code>
+// Code
+<code className="font-mono">pnpm dev</code>`}</code>
           </pre>
         </div>
       </div>
@@ -209,7 +192,7 @@ export const CompleteSystem: Story = {
       <div className="max-w-4xl mx-auto space-y-8">
         {/* Header */}
         <div>
-          <h1 className="text-4xl font-bold mb-2" style={{ fontFamily: 'Quicksand', color: '#2d2d2d' }}>
+          <h1 className="text-4xl font-bold mb-2" style={{ color: '#2d2d2d' }}>
             🎲 MeepleAI Design System
           </h1>
           <p className="text-lg" style={{ fontFamily: 'Nunito', color: '#666' }}>
@@ -227,7 +210,10 @@ export const CompleteSystem: Story = {
             }}
           >
             <div className="flex justify-between items-start mb-4">
-              <span className="text-sm font-semibold" style={{ fontFamily: 'Nunito', color: '#666' }}>
+              <span
+                className="text-sm font-semibold"
+                style={{ fontFamily: 'Nunito', color: '#666' }}
+              >
                 Total Users
               </span>
               <div
@@ -237,7 +223,7 @@ export const CompleteSystem: Story = {
                 <span className="text-2xl">👥</span>
               </div>
             </div>
-            <div className="text-5xl font-bold mb-2" style={{ fontFamily: 'Quicksand', color: '#2d2d2d' }}>
+            <div className="text-5xl font-bold mb-2" style={{ color: '#2d2d2d' }}>
               2,847
             </div>
             <div className="text-sm font-bold" style={{ color: '#16a34a' }}>
@@ -255,10 +241,7 @@ export const CompleteSystem: Story = {
           >
             <div className="flex justify-between items-center mb-4">
               <div className="flex items-center gap-2">
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: '#16a34a' }}
-                />
+                <div className="w-3 h-3 rounded-full" style={{ backgroundColor: '#16a34a' }} />
                 <span className="text-sm font-bold" style={{ color: '#16a34a' }}>
                   Operativo
                 </span>
@@ -267,7 +250,7 @@ export const CompleteSystem: Story = {
                 10s fa
               </span>
             </div>
-            <div className="text-xl font-bold mb-1" style={{ fontFamily: 'Quicksand', color: '#2d2d2d' }}>
+            <div className="text-xl font-bold mb-1" style={{ color: '#2d2d2d' }}>
               PostgreSQL
             </div>
             <div className="text-sm font-bold" style={{ color: '#16a34a' }}>
@@ -281,7 +264,6 @@ export const CompleteSystem: Story = {
           <button
             className="px-7 py-3 rounded-xl font-bold transition-all hover:shadow-lg"
             style={{
-              fontFamily: 'Quicksand',
               backgroundColor: '#d2691e',
               color: 'white',
             }}
@@ -291,7 +273,6 @@ export const CompleteSystem: Story = {
           <button
             className="px-7 py-3 rounded-xl font-bold transition-all hover:shadow-lg"
             style={{
-              fontFamily: 'Quicksand',
               backgroundColor: '#16a34a',
               color: 'white',
             }}
@@ -301,7 +282,6 @@ export const CompleteSystem: Story = {
           <button
             className="px-7 py-3 rounded-xl font-bold transition-all hover:shadow-lg"
             style={{
-              fontFamily: 'Quicksand',
               backgroundColor: '#8b5cf6',
               color: 'white',
             }}
@@ -312,11 +292,14 @@ export const CompleteSystem: Story = {
 
         {/* Activity Feed Example */}
         <div className="bg-card rounded-2xl border p-6" style={{ borderColor: '#e8e4d8' }}>
-          <h3 className="text-xl font-bold mb-4" style={{ fontFamily: 'Quicksand', color: '#2d2d2d' }}>
+          <h3 className="text-xl font-bold mb-4" style={{ color: '#2d2d2d' }}>
             Activity Feed
           </h3>
           <div className="space-y-3">
-            <div className="p-4 rounded-lg border hover:bg-muted transition-all" style={{ borderColor: '#e8e4d8' }}>
+            <div
+              className="p-4 rounded-lg border hover:bg-muted transition-all"
+              style={{ borderColor: '#e8e4d8' }}
+            >
               <div className="flex gap-3">
                 <span className="text-2xl">👤</span>
                 <div>
@@ -354,9 +337,7 @@ export const CompleteSystem: Story = {
 
         {/* CSS Variables Reference */}
         <div className="bg-card rounded-2xl border p-6" style={{ borderColor: '#e8e4d8' }}>
-          <h3 className="text-xl font-bold mb-4" style={{ fontFamily: 'Quicksand' }}>
-            CSS Variables Reference
-          </h3>
+          <h3 className="text-xl font-bold mb-4">CSS Variables Reference</h3>
           <pre className="text-sm bg-muted p-4 rounded-lg overflow-x-auto">
             <code>{`/* MeepleAI Brand Colors (in design-tokens.css) */
 --color-meeple-orange: 25 85% 45%;         /* #d2691e */
@@ -372,7 +353,7 @@ export const CompleteSystem: Story = {
 --meeple-surface: var(--color-meeple-warm-bg);
 
 /* Font families */
---font-heading: var(--font-quicksand);
+--font-heading: var(--font-nunito);
 --font-body: var(--font-nunito);
 
 /* Tailwind usage (in globals.css @theme inline) */
@@ -399,22 +380,24 @@ export const DarkModePreview: Story = {
   render: () => (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8 p-8">
       {/* Light Mode */}
-      <div className="space-y-4" style={{ backgroundColor: '#f8f6f0', padding: '2rem', borderRadius: '1rem' }}>
-        <h3 className="text-xl font-bold mb-4" style={{ fontFamily: 'Quicksand', color: '#2d2d2d' }}>
+      <div
+        className="space-y-4"
+        style={{ backgroundColor: '#f8f6f0', padding: '2rem', borderRadius: '1rem' }}
+      >
+        <h3 className="text-xl font-bold mb-4" style={{ color: '#2d2d2d' }}>
           Light Mode
         </h3>
         <div className="bg-card p-4 rounded-lg border" style={{ borderColor: '#e8e4d8' }}>
           <div className="text-sm font-semibold mb-2" style={{ color: '#666' }}>
             Metric Card
           </div>
-          <div className="text-3xl font-bold" style={{ fontFamily: 'Quicksand', color: '#2d2d2d' }}>
+          <div className="text-3xl font-bold" style={{ color: '#2d2d2d' }}>
             1,234
           </div>
         </div>
         <button
           className="w-full px-6 py-3 rounded-xl font-bold"
           style={{
-            fontFamily: 'Quicksand',
             backgroundColor: '#d2691e',
             color: 'white',
           }}
@@ -424,22 +407,27 @@ export const DarkModePreview: Story = {
       </div>
 
       {/* Dark Mode Compatible */}
-      <div className="space-y-4" style={{ backgroundColor: '#1a1a1a', padding: '2rem', borderRadius: '1rem' }}>
-        <h3 className="text-xl font-bold mb-4" style={{ fontFamily: 'Quicksand', color: '#f5f5f5' }}>
+      <div
+        className="space-y-4"
+        style={{ backgroundColor: '#1a1a1a', padding: '2rem', borderRadius: '1rem' }}
+      >
+        <h3 className="text-xl font-bold mb-4" style={{ color: '#f5f5f5' }}>
           Dark Mode Compatible
         </h3>
-        <div className="p-4 rounded-lg border" style={{ backgroundColor: '#2d2d2d', borderColor: '#3d3d3d' }}>
+        <div
+          className="p-4 rounded-lg border"
+          style={{ backgroundColor: '#2d2d2d', borderColor: '#3d3d3d' }}
+        >
           <div className="text-sm font-semibold mb-2" style={{ color: '#999' }}>
             Metric Card
           </div>
-          <div className="text-3xl font-bold" style={{ fontFamily: 'Quicksand', color: '#f5f5f5' }}>
+          <div className="text-3xl font-bold" style={{ color: '#f5f5f5' }}>
             1,234
           </div>
         </div>
         <button
           className="w-full px-6 py-3 rounded-xl font-bold"
           style={{
-            fontFamily: 'Quicksand',
             backgroundColor: '#d2691e',
             color: 'white',
           }}

@@ -19,6 +19,8 @@ internal class VectorDocumentEntityConfiguration : IEntityTypeConfiguration<Vect
         builder.Property(e => e.IndexingStatus).IsRequired().HasMaxLength(32);
         builder.Property(e => e.EmbeddingModel).IsRequired().HasMaxLength(128);
         builder.Property(e => e.EmbeddingDimensions).IsRequired();
+        // Issue #5324: the first completion of the index, written once; «new this week» reads it.
+        builder.Property(e => e.FirstIndexedAt).HasColumnName("first_indexed_at");
         builder.HasOne(e => e.Game)
             .WithMany()
             .HasForeignKey(e => e.GameId)

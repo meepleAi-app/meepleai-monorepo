@@ -64,7 +64,11 @@ internal sealed class TierEnforcementService : ITierEnforcementService
 
         // Contributors are resolved as premium. "pro" is an alias of premium (UserTier), and no
         // plan carries that name: without this, a pro user got the free plan's limits (#4168).
-        var tierName = user.IsContributor || string.Equals(user.Tier, "pro", StringComparison.OrdinalIgnoreCase)
+        // #5232: "enterprise" neither. It is the highest tier for the LLM routing, the BGG rate limit
+        // and the permissions, and it got the free plan's quotas.
+        var tierName = user.IsContributor
+            || string.Equals(user.Tier, "pro", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(user.Tier, "enterprise", StringComparison.OrdinalIgnoreCase)
             ? "premium"
             : user.Tier;
 
@@ -104,12 +108,15 @@ internal sealed class TierEnforcementService : ITierEnforcementService
         var limits = await GetLimitsAsync(userId, ct).ConfigureAwait(false);
         var max = GetMaxForAction(limits, action);
 
-        // No limit, nothing to compare the counter with: it is not read.
+        // No limit, nothing to compare the counter with: it is not read, and no window ends.
         if (max == int.MaxValue)
             return new TierUsageCheck(0, max, CounterReadable: true);
 
+        // Taken before the read, not after: if the clock crosses a window between the two, the other order
+        // would pair the count of the old window with the end of the new one, a day late. Issue #5367 (A11).
+        var resetsAt = WindowEndOf(action, UtcNow);
         var current = await TryReadRedisCounterAsync(userId, action).ConfigureAwait(false);
-        return new TierUsageCheck(current ?? 0, max, CounterReadable: current.HasValue);
+        return new TierUsageCheck(current ?? 0, max, CounterReadable: current.HasValue, ResetsAt: resetsAt);
     }
 
     public async Task RecordUsageAsync(Guid userId, TierAction action, CancellationToken ct = default)
@@ -285,6 +292,32 @@ internal sealed class TierEnforcementService : ITierEnforcementService
         // Count-based actions don't use date buckets, but we still need a key
         _ => UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
     };
+
+    /// <summary>
+    /// The instant the counter of <paramref name="action"/> starts again: the end of the window that
+    /// <see cref="GetDateBucket"/> puts <paramref name="utcNow"/> in, with <see cref="DateTimeKind.Utc"/>.
+    /// Null for the actions of its fallback branch, which have no date window. The two follow each
+    /// other: a new bucket here is a new window there. Issue #5367 (A11).
+    /// </summary>
+    internal static DateTime? WindowEndOf(TierAction action, DateTime utcNow)
+    {
+        var today = DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc);
+
+        return action switch
+        {
+            TierAction.AgentQuery or TierAction.SessionAgentQuery or TierAction.UploadSessionPhoto
+                => today.AddDays(1),
+
+            TierAction.UploadPdf or TierAction.TranslateGamebookParagraph
+                => new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1),
+
+            // ISO weeks run Monday to Sunday: the next Monday, a whole week on when today is one.
+            TierAction.ProposeToSharedCatalog
+                => today.AddDays(7 - ((int)today.DayOfWeek + 6) % 7),
+
+            _ => null
+        };
+    }
 
     private static TimeSpan GetTtlForAction(TierAction action) => action switch
     {

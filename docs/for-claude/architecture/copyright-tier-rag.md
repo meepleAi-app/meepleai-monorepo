@@ -33,7 +33,7 @@ Instruction localization follows `AgentDefinition.ChatLanguage` (ISO 639-1, `"au
 
 File: `apps/api/src/Api/BoundedContexts/KnowledgeBase/Application/Commands/ChatWithSessionAgentCommandHandler.cs`
 
-When serializing the SSE `StreamingComplete` event, `CitationDto.SnippetPreview` is nullified for `CopyrightTier.Protected` entries. Frontend (`RuleSourceCard`, `CitationSheet`) shows `ParaphrasedSnippet` extracted from the LLM response via `[ref:documentId:pageNum]` markers.
+When serializing the SSE `StreamingComplete` event, `CitationDto.SnippetPreview` is nullified for `CopyrightTier.Protected` entries. Frontend (`RuleSourceCard`) shows `ParaphrasedSnippet` extracted from the LLM response via `[ref:documentId:pageNum]` markers.
 
 ### Layer 4 — Response-body gate (`ICopyrightLeakGuard`)
 

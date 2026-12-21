@@ -58,10 +58,8 @@ export function DrawerErrorState({
     >
       <AlertCircle className="h-10 w-10 text-red-400" aria-hidden="true" />
       <div className="space-y-1">
-        <p className="font-quicksand text-sm font-semibold text-foreground">
-          Si è verificato un errore
-        </p>
-        <p className="font-nunito text-xs text-muted-foreground">{error}</p>
+        <p className="text-sm font-semibold text-foreground">Si è verificato un errore</p>
+        <p className="text-xs text-muted-foreground">{error}</p>
       </div>
       {onRetry && (
         <button
@@ -69,7 +67,7 @@ export function DrawerErrorState({
           className={cn(
             'flex items-center gap-1.5 rounded-lg',
             'bg-muted px-3 py-1.5',
-            'font-nunito text-xs font-medium text-foreground',
+            'text-xs font-medium text-foreground',
             'transition-colors duration-150 hover:bg-muted',
             'focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1'
           )}
@@ -93,8 +91,8 @@ export function DrawerComingSoon({ label, issueNumber }: { label: string; issueN
         <Wrench className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
       </div>
       <div className="space-y-1">
-        <p className="font-quicksand text-sm font-semibold text-muted-foreground">{label}</p>
-        <p className="font-nunito text-xs text-muted-foreground">In arrivo — Issue #{issueNumber}</p>
+        <p className="text-sm font-semibold text-muted-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">In arrivo — Issue #{issueNumber}</p>
       </div>
     </div>
   );

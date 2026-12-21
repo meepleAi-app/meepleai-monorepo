@@ -129,9 +129,7 @@ export default function InvitationsPage() {
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-            Inviti
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Inviti</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Gestisci gli inviti utente e monitora il loro stato.
           </p>

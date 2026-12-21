@@ -93,7 +93,7 @@ export default async function AdminConfigPage({ searchParams }: AdminConfigPageP
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="font-quicksand text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
           Configurazione
         </h1>
         <p className="mt-0.5 text-sm text-muted-foreground">

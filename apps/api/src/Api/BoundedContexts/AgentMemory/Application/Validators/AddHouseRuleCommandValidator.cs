@@ -1,4 +1,5 @@
 using Api.BoundedContexts.AgentMemory.Application.Commands;
+using Api.SharedKernel.Domain.Validation;
 using FluentValidation;
 
 namespace Api.BoundedContexts.AgentMemory.Application.Validators;
@@ -21,7 +22,7 @@ internal sealed class AddHouseRuleCommandValidator : AbstractValidator<AddHouseR
         RuleFor(x => x.Description)
             .NotEmpty()
             .WithMessage("Description is required")
-            .MaximumLength(2000)
-            .WithMessage("Description cannot exceed 2000 characters");
+            .MaximumLength(HouseRuleLimits.MaxLength)
+            .WithMessage($"Description cannot exceed {HouseRuleLimits.MaxLength} characters");
     }
 }

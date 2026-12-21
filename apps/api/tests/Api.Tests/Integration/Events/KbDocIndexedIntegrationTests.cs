@@ -20,9 +20,9 @@ namespace Api.Tests.Integration.Events;
 /// <c>kb.doc.indexed</c> row in <c>domain_event_logs</c> — NOT one per transition.
 ///
 /// BE-3 #1590 — design decision B2: only the Ready terminal transition raises the
-/// user-meaningful "doc indexed" event. <c>PdfStateChangedEvent</c> (internal, unregistered)
-/// continues to fire on every transition for cache/metrics handlers; only
-/// <c>KbDocIndexedEvent</c> (registered alias "kb.doc.indexed") reaches the log table.
+/// user-meaningful "doc indexed" event. <c>PdfStateChangedEvent</c> fires on every transition; it
+/// is logged too since #2245, under its own alias "pdf.state.changed", so the only
+/// <c>kb.doc.indexed</c> row is the one of <c>KbDocIndexedEvent</c>.
 ///
 /// Design decision (gameName resolution): <c>PdfDocument.TransitionTo</c> is a pure domain
 /// method with no repository access. The event carries <c>GameName = null</c>; the Task 8
@@ -155,9 +155,8 @@ public sealed class KbDocIndexedIntegrationTests : IAsyncLifetime
         row.PayloadJson.Should().Contain(gameId.ToString(),
             "gameId value must match the seeded shared game");
 
-        // Confirm PdfStateChangedEvent rows are NOT in kb.doc.indexed
-        // (PdfStateChangedEvent is unregistered → only dispatched via MediatR in-memory)
+        // PdfStateChangedEvent is logged under "pdf.state.changed" (#2245), not "kb.doc.indexed"
         rows.Should().HaveCount(1,
-            "PdfStateChangedEvent (internal, unregistered) must not produce kb.doc.indexed rows");
+            "PdfStateChangedEvent, logged as pdf.state.changed, must not produce kb.doc.indexed rows");
     }
 }

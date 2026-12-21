@@ -3,11 +3,13 @@
  *
  * Contact form page with:
  * - Functional form with validation
- * - Subject dropdown
- * - Contact information
+ * - Subject dropdown (the keys the backend accepts)
+ * - A hidden honeypot field (#5266)
+ * - What happens to the message: it reaches the MeepleAI team and is kept for 90 days
  * - Bilingual support (IT/EN) via i18n
  *
- * @see Issue for legal pages implementation
+ * #5266: the page promises no response time. The message is kept and shown to the admins
+ * (`/admin/users/contact-messages`), who are notified; there is no reply deadline to promise.
  */
 
 'use client';
@@ -18,33 +20,35 @@ import { useRouter } from 'next/navigation';
 
 import { Btn } from '@/components/ui/btn';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-display/card';
-import { Separator } from '@/components/ui/navigation/separator';
 import { Button } from '@/components/ui/primitives/button';
 import { useTranslation } from '@/hooks/useTranslation';
 import { api } from '@/lib/api';
-
-// Subject keys for the dropdown
-const SUBJECT_KEYS = ['general', 'support', 'feedback', 'partnership', 'press', 'other'] as const;
+import { CONTACT_SUBJECT_KEYS } from '@/lib/api/clients/contactClient';
 
 type FormState = {
   name: string;
   email: string;
   subject: string;
   message: string;
+  /** Honeypot: hidden from people, so it stays empty unless a bot fills every field. */
+  website: string;
 };
 
 type FormStatus = 'idle' | 'sending' | 'success' | 'error';
 
+const EMPTY_FORM: FormState = {
+  name: '',
+  email: '',
+  subject: '',
+  message: '',
+  website: '',
+};
+
 export default function ContactPage() {
   const router = useRouter();
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
 
-  const [formData, setFormData] = useState<FormState>({
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
-  });
+  const [formData, setFormData] = useState<FormState>(EMPTY_FORM);
   const [status, setStatus] = useState<FormStatus>('idle');
 
   const handleChange = (
@@ -64,9 +68,10 @@ export default function ContactPage() {
         email: formData.email,
         subject: formData.subject,
         message: formData.message,
+        website: formData.website,
       });
       setStatus('success');
-      setFormData({ name: '', email: '', subject: '', message: '' });
+      setFormData(EMPTY_FORM);
     } catch {
       setStatus('error');
     }
@@ -89,9 +94,7 @@ export default function ContactPage() {
           {/* Contact Form */}
           <Card className="md:col-span-2">
             <CardHeader>
-              <CardTitle className="text-lg">
-                {locale === 'it' ? 'Invia un messaggio' : 'Send a Message'}
-              </CardTitle>
+              <CardTitle className="text-lg">{t('pages.contact.form.title')}</CardTitle>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleSubmit} className="space-y-4">
@@ -146,7 +149,7 @@ export default function ContactPage() {
                     className="w-full px-3 py-2 border border-input rounded-md bg-card/90 backdrop-blur-[12px] dark:bg-card dark:backdrop-blur-none text-foreground focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   >
                     <option value="">{t('pages.contact.form.subjectPlaceholder')}</option>
-                    {SUBJECT_KEYS.map(key => (
+                    {CONTACT_SUBJECT_KEYS.map(key => (
                       <option key={key} value={key}>
                         {t(`pages.contact.subjects.${key}`)}
                       </option>
@@ -174,6 +177,24 @@ export default function ContactPage() {
                   />
                 </div>
 
+                {/*
+                  Honeypot (#5266): off screen, out of the accessibility tree and out of the tab
+                  order, so a person leaves it empty. The server answers 200 to a filled one but
+                  does not keep the message.
+                */}
+                <div aria-hidden="true" className="sr-only" data-testid="contact-honeypot">
+                  <label htmlFor="website">{t('pages.contact.form.honeypot')}</label>
+                  <input
+                    type="text"
+                    id="website"
+                    name="website"
+                    value={formData.website}
+                    onChange={handleChange}
+                    tabIndex={-1}
+                    autoComplete="off"
+                  />
+                </div>
+
                 {/* Submit Button */}
                 <Btn
                   type="submit"
@@ -190,12 +211,15 @@ export default function ContactPage() {
 
                 {/* Status Messages */}
                 {status === 'success' && (
-                  <p className="text-green-600 dark:text-green-400 text-sm text-center">
+                  <p
+                    role="status"
+                    className="text-green-600 dark:text-green-400 text-sm text-center"
+                  >
                     {t('pages.contact.form.success')}
                   </p>
                 )}
                 {status === 'error' && (
-                  <p className="text-red-600 dark:text-red-400 text-sm text-center">
+                  <p role="alert" className="text-red-600 dark:text-red-400 text-sm text-center">
                     {t('pages.contact.form.error')}
                   </p>
                 )}
@@ -203,45 +227,14 @@ export default function ContactPage() {
             </CardContent>
           </Card>
 
-          {/* Contact Info Sidebar */}
+          {/* What happens to the message */}
           <div className="space-y-4">
-            <Card>
+            <Card data-testid="contact-what-happens">
               <CardHeader>
                 <CardTitle className="text-lg">{t('pages.contact.info.title')}</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {t('pages.contact.info.email')}
-                  </p>
-                  <a
-                    href={`mailto:${t('pages.contact.info.emailValue')}`}
-                    className="text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    {t('pages.contact.info.emailValue')}
-                  </a>
-                </div>
-                <Separator />
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {t('pages.contact.info.response')}
-                  </p>
-                  <p className="text-foreground">{t('pages.contact.info.responseValue')}</p>
-                </div>
-                <Separator />
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    {t('pages.contact.info.social')}
-                  </p>
-                  <div className="flex gap-2 mt-2">
-                    <Button variant="ghost" size="sm">
-                      Twitter
-                    </Button>
-                    <Button variant="ghost" size="sm">
-                      Discord
-                    </Button>
-                  </div>
-                </div>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">{t('pages.contact.info.content')}</p>
               </CardContent>
             </Card>
           </div>
@@ -250,10 +243,10 @@ export default function ContactPage() {
         {/* Footer Navigation */}
         <div className="mt-12 flex flex-col sm:flex-row justify-between items-center gap-4 pt-8 border-t border-border">
           <Button variant="ghost" onClick={() => router.push('/')}>
-            ← {locale === 'it' ? 'Torna alla Home' : 'Back to Home'}
+            ← {t('pages.contact.nav.home')}
           </Button>
           <Button variant="outline" onClick={() => router.push('/faq')}>
-            {locale === 'it' ? 'Domande Frequenti' : 'FAQ'} →
+            {t('pages.contact.nav.faq')} →
           </Button>
         </div>
       </div>

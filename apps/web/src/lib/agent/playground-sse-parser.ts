@@ -136,6 +136,11 @@ export interface PromptTemplateInfo {
   role: string;
   promptCount: number;
   lastModified: string | null;
+  /**
+   * #5423: where the system prompt's base came from — the agent's template, the fallback made from its name and
+   * description, or the request's system message (`override`). Count and date are the agent's, whatever the source.
+   */
+  source?: 'agent' | 'fallback' | 'override';
 }
 
 export interface TierInfo {
@@ -190,10 +195,7 @@ export interface PlaygroundSSEHandlers {
  * Expects format: `data: {"type":<n>,"data":{...},"timestamp":"..."}`
  * Non-data lines (empty, comments, event: lines) are silently ignored.
  */
-export function parsePlaygroundSSELine(
-  line: string,
-  handlers: PlaygroundSSEHandlers,
-): void {
+export function parsePlaygroundSSELine(line: string, handlers: PlaygroundSSEHandlers): void {
   const trimmed = line.trim();
 
   // Only process data lines
@@ -275,10 +277,7 @@ export function parsePlaygroundSSELine(
  * Process a chunk of SSE data that may contain multiple lines.
  * Handles the case where chunks arrive with multiple events.
  */
-export function parsePlaygroundSSEChunk(
-  chunk: string,
-  handlers: PlaygroundSSEHandlers,
-): void {
+export function parsePlaygroundSSEChunk(chunk: string, handlers: PlaygroundSSEHandlers): void {
   const lines = chunk.split('\n');
   for (const line of lines) {
     parsePlaygroundSSELine(line, handlers);

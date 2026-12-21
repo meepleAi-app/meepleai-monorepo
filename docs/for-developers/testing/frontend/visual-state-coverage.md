@@ -1,7 +1,14 @@
 # Visual State Coverage
 
 > **Issue:** #1070 (WS-D Mockup Conformity Roadmap, umbrella #1066)
-> **Status:** Foundation shipped 2026-05-12
+> **Status:** Foundation shipped 2026-05-12 · **retired** 2026-12-12 (#5315)
+>
+> Nothing of the Foundation is left in the repository. The extractor, `state-matrix.json`, its schema and the
+> `state-coverage-check.yml` workflow were gone before #5315 (none of them exists on `main-dev`); `state-override.ts`
+> had one consumer, the exemplar `/library/[gameId]`, and #5315 deleted it with that page (the game page replaced it,
+> and its mockup `nanolith-runthrough-game-detail.html` no longer existed either). The rest of this document records
+> the design. To bring the `?state=` override back, restore it from history:
+> `git log --diff-filter=D -- apps/web/src/lib/visual-test/state-override.ts`.
 
 ## Overview
 
@@ -71,16 +78,20 @@ pnpm tsx scripts/extract-mockup-states.ts --write
 pnpm tsx scripts/extract-mockup-states.ts --enforced-only
 ```
 
-## Using `state-override.ts` in a route component (PR2 Exemplar onward)
+## Using `state-override.ts` in a route component (PR2 Exemplar onward, retired by #5315)
+
+The PR2 exemplar was `/library/[gameId]`, with the states of
+`nanolith-runthrough-game-detail.html`. #5315 replaced that page with the game page and deleted the
+helper with its last consumer. The pattern below is the one it had.
 
 ```tsx
 'use client';
 import { useStateOverride } from '@/lib/visual-test/state-override';
 
-const LIBRARY_GAME_DETAIL_STATES = ['default', 'loading', 'error', 'not-found'] as const;
+const ROUTE_STATES = ['default', 'loading', 'error', 'not-found'] as const;
 
-export default function LibraryGameDetailPage() {
-  const stateOverride = useStateOverride(LIBRARY_GAME_DETAIL_STATES);
+export default function SomeRoutePage() {
+  const stateOverride = useStateOverride(ROUTE_STATES);
   // stateOverride is `null` in production (early-return after Rules-of-Hooks call).
   // In `?state=loading` visual test mode, returns 'loading' for branching.
 
@@ -111,7 +122,7 @@ No overlap. The state coverage gate is **declarative** (state names match), not 
 ## References
 
 - Spec: [`docs/for-developers/specs/2026-05-12-ws-d-state-coverage-design.md`](../../specs/2026-05-12-ws-d-state-coverage-design.md)
-- Roadmap: [`docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`](../../specs/2026-05-12-mockup-conformity-roadmap.md) §3 WS-D
+- Roadmap: `docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md` §3 WS-D. The file was removed with the visual-gate suite (#1343): read it with `git show 15d26f57cd^:docs/for-developers/specs/2026-05-12-mockup-conformity-roadmap.md`
 - Plan: [`docs/for-developers/plans/2026-05-12-ws-d-foundation.md`](../../plans/2026-05-12-ws-d-foundation.md)
 - Umbrella issue: #1066
 - Tracking issue: #1070

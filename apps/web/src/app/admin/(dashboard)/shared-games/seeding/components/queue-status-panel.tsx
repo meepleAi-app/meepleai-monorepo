@@ -38,7 +38,7 @@ export function QueueStatusPanel() {
   return (
     <Card className="border-blue-200 bg-blue-50/50 dark:border-blue-800/40 dark:bg-blue-900/10">
       <CardHeader className="pb-2">
-        <CardTitle className="font-quicksand text-sm font-semibold flex items-center gap-2">
+        <CardTitle className="text-sm font-semibold flex items-center gap-2">
           <Loader2Icon className="h-4 w-4 animate-spin text-blue-500" />
           Enrichment Queue Active
         </CardTitle>

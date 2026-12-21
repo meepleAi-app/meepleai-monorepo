@@ -33,7 +33,7 @@ function TraceNode({ step, index }: { step: PipelineTraceStep; index: number }) 
   const Icon = STEP_ICONS[step.name] || Search;
 
   return (
-    <div className="font-nunito" data-testid={`trace-step-${index}`}>
+    <div data-testid={`trace-step-${index}`}>
       <button
         className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted transition-colors"
         onClick={() => setExpanded(!expanded)}
@@ -76,7 +76,7 @@ export function PipelineTraceTree({ trace }: PipelineTraceTreeProps) {
       {trace.steps.map((step, i) => (
         <TraceNode key={`${step.name}-${i}`} step={step} index={i} />
       ))}
-      <div className="mt-2 flex items-center justify-between border-t pt-2 px-2 text-xs font-nunito">
+      <div className="mt-2 flex items-center justify-between border-t pt-2 px-2 text-xs">
         <span className="text-muted-foreground">Totale</span>
         <span className="font-semibold tabular-nums" data-testid="trace-total-duration">
           {trace.totalDurationMs}ms

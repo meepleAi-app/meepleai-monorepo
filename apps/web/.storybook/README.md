@@ -20,8 +20,10 @@ This directory contains the Storybook configuration for the MeepleAI frontend co
 ## Configuration Details
 
 ### Framework
-- **Storybook**: v10.0.7
-- **Framework**: `@storybook/nextjs` (Next.js 16.0.1)
+- **Storybook**: `storybook` and every `@storybook/*` package at the **same** version (see `apps/web/package.json`).
+- **Framework**: `@storybook/nextjs`.
+- ⚠️ **With `next` ≥ 16.4, `@storybook/nextjs` must be ≥ 10.6.3** (#5413). Older versions miss `parentRenderTree` in the layout-router context mock, and every story dies on `Cannot read properties of undefined (reading 'data')`. Upgrade the whole group together: a Dependabot PR that moves only `storybook` does not fix it.
+- The `storybook-smoke` job of `.github/workflows/ci.yml` builds Storybook and renders the first story of every story file (`e2e/storybook/all-stories.render.spec.ts`), so a break like this one fails at promotion.
 - **Builder**: Webpack 5
 - **Compiler**: SWC
 
@@ -102,7 +104,7 @@ Check `pnpm storybook doctor` for version mismatches.
 
 ## Visual Testing (Chromatic)
 
-**Status**: ✅ Phase 1 Complete (Infrastructure)
+**Status**: ⏸ not active — no token in the repository, the job is skipped. See [CHROMATIC.md](./CHROMATIC.md#status--not-active-checked-2026-12-20-5413).
 
 ### Current State
 - **Coverage**: 0% (no stories yet)

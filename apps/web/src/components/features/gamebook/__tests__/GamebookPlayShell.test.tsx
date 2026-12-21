@@ -1,13 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 import * as hookModule from '@/lib/gamebook/hooks/useGamebookCampaign';
 import * as mutModule from '@/lib/gamebook/hooks/useUpdateGamebookProgress';
 import * as booksHook from '@/hooks/useGameBooks';
-
-const openChatMock = vi.fn();
 
 vi.mock('next/link', () => ({
   default: ({
@@ -30,10 +28,6 @@ import { GamebookPlayShell } from '../GamebookPlayShell';
 vi.mock('@/lib/gamebook/hooks/useGamebookCampaign');
 vi.mock('@/lib/gamebook/hooks/useUpdateGamebookProgress');
 vi.mock('@/hooks/useGameBooks');
-vi.mock('@/lib/stores/chat-panel-store', () => ({
-  useChatPanelStore: (selector: (s: { open: typeof openChatMock }) => unknown) =>
-    selector({ open: openChatMock }),
-}));
 
 const fakeCampaign = {
   id: 'c1',
@@ -117,8 +111,9 @@ describe('GamebookPlayShell', () => {
     expect(link.closest('a')?.href).toContain('/library/g1/play/c1/translate');
   });
 
-  // Issue #1288 Bug 3 — chat panel preselects game context from active campaign.
-  it('opens chat with gameContext derived from the active campaign', () => {
+  // #5367 (tappa 3 di #5297): the side panel is gone. The campaign's game has one chat, the one of the game, and the
+  // button is a link to it: the id is the game's (`g1`), not the campaign's (`c1`).
+  it('«Apri chat con agente» è un link alla chat del gioco', () => {
     vi.mocked(hookModule.useGamebookCampaign).mockReturnValue({
       data: fakeCampaign,
       isLoading: false,
@@ -126,15 +121,9 @@ describe('GamebookPlayShell', () => {
 
     wrap(<GamebookPlayShell campaignId="c1" gameId="g1" />);
 
-    fireEvent.click(screen.getByTestId('gamebook-open-chat'));
-
-    expect(openChatMock).toHaveBeenCalledTimes(1);
-    expect(openChatMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        id: 'g1',
-        name: 'Campagna #1',
-        kbStatus: 'ready',
-      })
-    );
+    const chat = screen.getByTestId('gamebook-open-chat');
+    expect(chat.tagName).toBe('A');
+    expect(chat).toHaveAttribute('href', '/library/g1/agent');
+    expect(chat).toHaveTextContent('Apri chat con agente');
   });
 });

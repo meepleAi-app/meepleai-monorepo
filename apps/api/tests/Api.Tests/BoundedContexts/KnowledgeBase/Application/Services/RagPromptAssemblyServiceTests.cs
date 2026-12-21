@@ -80,7 +80,7 @@ public class RagPromptAssemblyServiceTests
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(Array.Empty<ScoredEmbedding>());
     }
 
@@ -119,7 +119,7 @@ public class RagPromptAssemblyServiceTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(ftsResults);
     }
 
@@ -155,7 +155,7 @@ public class RagPromptAssemblyServiceTests
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(scored);
     }
 
@@ -192,7 +192,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — semantic chunks above threshold produce grounded context
         result.Citations.Should().NotBeEmpty();
@@ -219,7 +219,7 @@ public class RagPromptAssemblyServiceTests
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(scored);
         SetupTextSearchResults(); // no FTS — the vector chunk alone flows through hybrid fusion
         SetupRerankerPassthrough();
@@ -228,7 +228,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — the (only) coordinate-bearing citation kept its bbox + char offsets end-to-end.
         var cited = result.Citations.Should().ContainSingle(c => c.BoundingBoxesJson != null).Which;
@@ -265,7 +265,7 @@ public class RagPromptAssemblyServiceTests
         _embeddingRepositoryMock
             .Setup(r => r.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(scored);
         SetupTextSearchResults(); // no FTS — the vector chunk alone flows through hybrid fusion
         SetupRerankerPassthrough();
@@ -274,7 +274,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — the citation's source doc id is the owning PDF id, never the vector-store doc id.
         var citation = result.Citations.Should().ContainSingle().Which;
@@ -307,7 +307,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — No chunks pass the 0.55 threshold with FTS-only RRF scores
         result.Should().NotBeNull();
@@ -331,7 +331,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pieces move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — No citations because FTS-only RRF scores are below 0.55
         result.Citations.Should().BeEmpty();
@@ -352,7 +352,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "arbitro", "Chess", null, "What is en passant?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("No game documentation is currently available");
@@ -373,7 +373,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("No game documentation is currently available");
@@ -402,7 +402,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "Can they capture?",
-            TestGameId, thread, null, "it", CancellationToken.None);
+            TestGameId, thread, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.UserPrompt.Should().Contain("Conversation History");
@@ -436,7 +436,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "Final question",
-            TestGameId, thread, null, "it", CancellationToken.None);
+            TestGameId, thread, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.UserPrompt.Should().Contain("[Previous conversation summary]");
@@ -458,7 +458,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.UserPrompt.Should().NotContain("Conversation History");
@@ -482,7 +482,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("No game documentation is currently available");
@@ -501,14 +501,14 @@ public class RagPromptAssemblyServiceTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>());
         var service = CreateService();
 
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("No game documentation is currently available");
@@ -523,14 +523,14 @@ public class RagPromptAssemblyServiceTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new HttpRequestException("Connection refused"));
         var service = CreateService();
 
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert - graceful degradation, no exception thrown
         result.SystemPrompt.Should().Contain("No game documentation is currently available");
@@ -566,7 +566,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pieces move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — FTS-only RRF scores are below threshold, so no results regardless of reranker
         result.Citations.Should().BeEmpty();
@@ -597,7 +597,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "stratega", "Chess", gameState, "What should I do?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("Current Game State");
@@ -622,7 +622,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "arbitro", "Catan", null, "Is this legal?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("arbitro");
@@ -741,7 +741,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert - embedding called for original + 2 expansions = 3 times
         _embeddingMock.Verify(e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()), Times.Exactly(3));
@@ -767,7 +767,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "How do pawns move?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert - should still work with original query only
         _embeddingMock.Verify(e => e.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -792,7 +792,7 @@ public class RagPromptAssemblyServiceTests
         _textSearchMock
             .Setup(t => t.FullTextSearchAsync(
                 It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(),
-                It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<TextChunkMatch>
             {
                 new(doc1Id, "Same chunk text", 0, 1, 0.90f),
@@ -815,7 +815,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "Question",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — Duplicate RRF entries boost doc1:0 score above threshold (~0.97),
         // while doc1:1 with single entry stays below threshold (~0.48).
@@ -834,7 +834,7 @@ public class RagPromptAssemblyServiceTests
         var service = CreateService();
 
         var act = () => service.AssemblePromptAsync(
-            null!, "Chess", null, "Question", TestGameId, null, null, "it", CancellationToken.None);
+            null!, "Chess", null, "Question", TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("agentTypology");
     }
@@ -845,7 +845,7 @@ public class RagPromptAssemblyServiceTests
         var service = CreateService();
 
         var act = () => service.AssemblePromptAsync(
-            "tutor", null!, null, "Question", TestGameId, null, null, "it", CancellationToken.None);
+            "tutor", null!, null, "Question", TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("gameTitle");
     }
@@ -856,7 +856,7 @@ public class RagPromptAssemblyServiceTests
         var service = CreateService();
 
         var act = () => service.AssemblePromptAsync(
-            "tutor", "Chess", null, null!, TestGameId, null, null, "it", CancellationToken.None);
+            "tutor", "Chess", null, null!, TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("userQuestion");
     }
@@ -867,7 +867,7 @@ public class RagPromptAssemblyServiceTests
         var service = CreateService();
 
         var act = () => service.AssemblePromptAsync(
-            "tutor", "Chess", null, "Question", TestGameId, null, null, null!, CancellationToken.None);
+            "tutor", "Chess", null, "Question", TestGameId, null, null, null!, PdfViewer.PublicOnly, CancellationToken.None);
 
         await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("agentLanguage");
     }
@@ -1012,7 +1012,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Chess", null, "A question about rules",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert - should have a reasonable token estimate (roughly length/4)
         result.EstimatedTokens.Should().BeGreaterThan(0);
@@ -1104,12 +1104,12 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Catan", null, "How do cities work?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — FTS is called for the base game ID
         _textSearchMock.Verify(t => t.FullTextSearchAsync(
             TestGameId, It.IsAny<string>(), It.IsAny<int>(),
-            It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+            It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()), Times.AtLeastOnce);
     }
 
     [Fact]
@@ -1129,7 +1129,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "arbitro", "Catan", null, "Is this legal?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().Contain("Expansion Priority");
@@ -1149,7 +1149,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "arbitro", "Catan", null, "Is this legal?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert
         result.SystemPrompt.Should().NotContain("Expansion Priority");
@@ -1172,7 +1172,7 @@ public class RagPromptAssemblyServiceTests
         // Act
         var result = await service.AssemblePromptAsync(
             "tutor", "Catan", null, "Question?",
-            TestGameId, null, null, "it", CancellationToken.None);
+            TestGameId, null, null, "it", PdfViewer.PublicOnly, CancellationToken.None);
 
         // Assert — After legacy vector removal, FTS-only RRF scores are below threshold
         result.Citations.Should().BeEmpty();
@@ -1247,7 +1247,7 @@ public class RagPromptAssemblyServiceTests
             Times.Never,
             "AssembleFromContextAsync must not call embedding service");
         _textSearchMock.Verify(
-            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()),
+            t => t.FullTextSearchAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "AssembleFromContextAsync must not call text search service");
     }

@@ -347,7 +347,7 @@ test.describe('Admin PDF Embedding Journey', () => {
   // `/agents/{id}` and the `agent-info-tab-chat` tab, both deleted with the
   // user-facing agents section (#4141). What it actually asserted - a grounded
   // answer carrying a page citation - is worth keeping, but it belongs on the
-  // game-scoped chat (`/library/{gameId}?tab=aiChat`); re-pointing the selectors
+  // game-scoped chat (`/library/{gameId}/agent`, #5315); re-pointing the selectors
   // here would have produced a spec that cannot pass, dressed up as one that can.
 
   test('Full journey: BGG wizard → PDF upload → queue', async ({ page }) => {

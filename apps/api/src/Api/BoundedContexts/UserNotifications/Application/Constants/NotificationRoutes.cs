@@ -21,8 +21,8 @@ internal static class NotificationRoutes
     //   - `/library/games/...` is not a Next route at all (the real one is `/library/[gameId]`),
     //     so every notification carrying this link sent the user to a 404;
     //   - and the `/agent` leg named the per-game agent, a concept this issue retires.
-    // The destination is now the game's AI chat tab, which is where asking actually happens
-    // (the legacy `/library/{id}/agent` page is a 307 redirect to exactly this).
+    // The destination was the game's AI chat tab. Since #5315 the game page has no tabs: it sends this address to
+    // `/library/{id}/agent`, the chat of the game, so the links already sent keep working. The value stays as it is.
     public const string LibraryGameChatTemplate = "/library/{id}?tab=aiChat";
     public const string PrivateToolkitTemplate = "/library/private/{id}/toolkit";
     // Issue #4244: the page of a private game. `/library/{id}` resolves catalogue games only.
@@ -38,12 +38,12 @@ internal static class NotificationRoutes
     public const string GameTemplate = "/games/{id}";
 
     // ── Static routes (no parameter) ──
-    public const string Dashboard = "/dashboard";
     public const string AccountSuspended = "/account/suspended";
     public const string Contributions = "/contributions";
     public const string ContributionsPending = "/contributions/requests?status=pending";
     public const string AdminKnowledgeBaseQueue = "/admin/knowledge-base/queue";
     public const string AdminMechanicExtractorDashboard = "/admin/knowledge-base/mechanic-extractor/dashboard";
+    public const string AdminContactMessages = "/admin/users/contact-messages"; // #5266
     public const string UserBadges = "/users/me/badges";
     public const string SettingsSubscription = "/settings/subscription";
     public const string AdminAgentsUsage = "/admin/agents/usage";

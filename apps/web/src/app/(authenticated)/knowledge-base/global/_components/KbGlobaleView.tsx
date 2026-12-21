@@ -52,7 +52,7 @@ import { useKbAskStream } from '@/hooks/useKbAskStream';
 import type { UserKbDocDto } from '@/lib/api/schemas/kb-docs.schemas';
 import type { GlobalKbSearchFilters, SearchMode } from '@/lib/api/schemas/kb-globale.schemas';
 import { citedPage } from '@/lib/citations/citedPage';
-import type { KbDoc } from '@/lib/library/hybrid-hub.mappers';
+import type { KbDoc } from '@/lib/library/kb-doc';
 
 // ---------------------------------------------------------------------------
 // Lazy-loaded Phase 2 components (ssr: false — react-pdf requires browser env)

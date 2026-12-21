@@ -21,7 +21,7 @@ interface MetricCardProps {
 function MetricCard({ title, children }: MetricCardProps) {
   return (
     <div className="rounded-2xl border border-border/60 dark:border-zinc-700/40 bg-card/70 dark:bg-zinc-800/50 backdrop-blur-md p-6">
-      <h3 className="font-quicksand text-base font-semibold text-foreground">{title}</h3>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
       <div className="mt-3 space-y-2">{children}</div>
     </div>
   );
@@ -83,7 +83,7 @@ export function AiUsageTab() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">
             Analitiche Utilizzo AI
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">

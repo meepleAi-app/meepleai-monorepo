@@ -85,6 +85,12 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
     public DateTimeOffset? Reminder24hSentAt { get; private set; }
 
     /// <summary>
+    /// #4706: when the organizer last sent this invitation again by hand. Null when it was never sent again; the
+    /// wait between two sends runs from here, or from <see cref="CreatedAt"/>.
+    /// </summary>
+    public DateTimeOffset? LastResentAt { get; private set; }
+
+    /// <summary>
     /// The row version PostgreSQL keeps in its <c>xmin</c> system column (#4744, ADR-060), as the aggregate was read.
     /// It travels through the mapper so that the <c>UPDATE</c> says <c>WHERE xmin = @read</c>: a write that overlaps
     /// another is refused instead of silently undoing it. <c>0</c> for an invitation never persisted.
@@ -111,7 +117,8 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
         DateTimeOffset? cancellationNoticeSentAt = null,
         string? unsubscribeKey = null,
         DateTimeOffset? reminder24hSentAt = null,
-        uint xmin = 0) : base(id)
+        uint xmin = 0,
+        DateTimeOffset? lastResentAt = null) : base(id)
     {
         Token = token;
         GameNightId = gameNightId;
@@ -128,6 +135,7 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
         UnsubscribeKey = unsubscribeKey;
         Reminder24hSentAt = reminder24hSentAt;
         Xmin = xmin;
+        LastResentAt = lastResentAt;
     }
 
     /// <summary>
@@ -205,7 +213,8 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
         DateTimeOffset? cancellationNoticeSentAt = null,
         string? unsubscribeKey = null,
         DateTimeOffset? reminder24hSentAt = null,
-        uint xmin = 0)
+        uint xmin = 0,
+        DateTimeOffset? lastResentAt = null)
     {
         return new GameNightInvitation(
             id: id,
@@ -223,7 +232,8 @@ internal sealed class GameNightInvitation : AggregateRoot<Guid>
             cancellationNoticeSentAt: cancellationNoticeSentAt,
             unsubscribeKey: unsubscribeKey,
             reminder24hSentAt: reminder24hSentAt,
-            xmin: xmin);
+            xmin: xmin,
+            lastResentAt: lastResentAt);
     }
 
     /// <summary>

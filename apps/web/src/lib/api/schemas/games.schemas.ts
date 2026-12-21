@@ -112,7 +112,9 @@ export type ScorePlayerDto = z.infer<typeof ScorePlayerDtoSchema>;
 
 export const GameSessionDtoSchema = z.object({
   id: z.string().uuid(),
-  gameId: GameIdString,
+  // #5315: null when the session is played on a private game (GameSession.PrivateGameId), and in
+  // history when that private game was deleted. One non-nullable row rejected the whole response.
+  gameId: GameIdString.nullable(),
   status: z.string().min(1),
   startedAt: z.string().datetime({ offset: true }),
   completedAt: z.string().datetime({ offset: true }).nullable(),
@@ -538,20 +540,3 @@ export const PagedReviewsResultSchema = z.object({
 });
 
 export type PagedReviewsResult = z.infer<typeof PagedReviewsResultSchema>;
-
-// ========== Contributors (#2036) ==========
-
-/**
- * Issue #2036 — Contributor strip avatar entry.
- * BE handler: <c>GetGameContributorsQueryHandler</c>.
- * The endpoint returns up to N registered users with at least one finalized
- * session for the game, ordered by descending session count.
- */
-export const SessionContributorDtoSchema = z.object({
-  userId: z.string().uuid(),
-  displayName: z.string(),
-  initials: z.string().min(1).max(2),
-  sessionCount: z.number().int().nonnegative(),
-});
-
-export type SessionContributorDto = z.infer<typeof SessionContributorDtoSchema>;

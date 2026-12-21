@@ -250,7 +250,7 @@ public class MeepleAiDbContext : DbContext
     public DbSet<AgentTestResultEntity> AgentTestResults => Set<AgentTestResultEntity>(); // ISSUE-3379: Agent test results persistence
     public DbSet<RagUserConfigEntity> RagUserConfigs => Set<RagUserConfigEntity>(); // ISSUE-5311: Per-user RAG configuration persistence
     public DbSet<BoundedContexts.KnowledgeBase.Domain.Entities.AdminRagStrategy> AdminRagStrategies => Set<BoundedContexts.KnowledgeBase.Domain.Entities.AdminRagStrategy>(); // ISSUE-5314: Admin strategy CRUD
-    public DbSet<ArbitroValidationFeedbackEntity> ArbitroValidationFeedbacks => Set<ArbitroValidationFeedbackEntity>(); // ISSUE-4328: Arbitro beta testing feedback
+    public DbSet<ArbitroValidationFeedbackEntity> ArbitroValidationFeedbacks => Set<ArbitroValidationFeedbackEntity>(); // ISSUE-4328: Arbitro beta testing feedback. No reader or writer since #4403; mapping and table leave in the contract step (#4173)
     public DbSet<DecisoreMoveFeedbackEntity> DecisoreMoveFeedbacks => Set<DecisoreMoveFeedbackEntity>(); // ISSUE-4335: Decisore beta testing feedback
     public DbSet<InsightFeedbackEntity> InsightFeedbacks => Set<InsightFeedbackEntity>(); // ISSUE-4124: AI Insights feedback for accuracy tracking
     public DbSet<ConversationMemoryEntity> ConversationMemories => Set<ConversationMemoryEntity>(); // ISSUE-3493: Temporal RAG

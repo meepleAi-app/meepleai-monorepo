@@ -123,6 +123,8 @@ jobs:
       #
       # 220 = i 221 casi della run 32016660866 meno `TutorToArbitroWorkflow_CompleteSequence_Succeeds`,
       # rimosso perché interrogava `/api/v1/agents/tutor/query`, rotta che non esiste.
+      # 219 = i 227 casi della run 50736177459 (main-dev, 2026-12-21) meno gli 8 di
+      # `ArbitroAgentE2ETests`, ritirati con l'arbitro delle mosse (#4403).
       #
       # ⚠️ In locale la stessa selezione ne esegue 219 (ora 218): due test entrano in selezione solo
       # in CI e la differenza non è ancora spiegata. Il pavimento è tarato sul numero di CI, che è
@@ -132,7 +134,7 @@ jobs:
         working-directory: apps/api
         run: |
           set -euo pipefail
-          FLOOR=220
+          FLOOR=219
           trx=$(ls TestResults/*.trx 2>/dev/null | head -1 || true)
           if [ -z "$trx" ]; then
             echo "::error::Nessun .trx prodotto: la sessione di test non ha riportato nulla."

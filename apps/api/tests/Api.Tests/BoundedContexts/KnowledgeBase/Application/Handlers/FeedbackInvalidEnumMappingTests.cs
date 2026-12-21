@@ -15,56 +15,11 @@ using Xunit;
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Handlers;
 
 /// <summary>
-/// Issue #3174 - the arbitro/decisore feedback handlers threw InvalidOperationException on an
+/// Issue #3174 - the decisore feedback handler threw InvalidOperationException on an
 /// invalid enum value supplied by the client, which the middleware maps to 500 instead of 400.
-/// These tests assert the handlers surface BadRequestException (400) for invalid enum input.
+/// These tests assert the handler surfaces BadRequestException (400) for invalid enum input.
+/// The arbitro twin left with the move arbiter it belonged to (#4403).
 /// </summary>
-[Trait("Category", TestCategories.Unit)]
-[Trait("BoundedContext", "KnowledgeBase")]
-public class SubmitValidationFeedbackInvalidEnumTests
-{
-    private static GameSession ActiveSession() => new(
-        id: Guid.NewGuid(),
-        gameId: Guid.NewGuid(),
-        players: new List<SessionPlayer> { new("Player 1", 1, "Red") },
-        createdByUserId: Guid.NewGuid());
-
-    [Fact]
-    public async Task Handle_InvalidAccuracy_ThrowsBadRequestException()
-    {
-        var gameSessionId = Guid.NewGuid();
-        var mockFeedbackRepo = new Mock<IArbitroValidationFeedbackRepository>();
-        var mockSessionRepo = new Mock<IGameSessionRepository>();
-        var mockUow = new Mock<IUnitOfWork>();
-        var mockLogger = new Mock<ILogger<SubmitValidationFeedbackCommandHandler>>();
-
-        mockSessionRepo
-            .Setup(r => r.GetByIdAsync(gameSessionId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ActiveSession());
-        mockFeedbackRepo
-            .Setup(r => r.GetByValidationIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((ArbitroValidationFeedback?)null);
-
-        var handler = new SubmitValidationFeedbackCommandHandler(
-            mockFeedbackRepo.Object, mockSessionRepo.Object, mockUow.Object, mockLogger.Object, TimeProvider.System);
-
-        var command = new SubmitValidationFeedbackCommand
-        {
-            ValidationId = Guid.NewGuid(),
-            GameSessionId = gameSessionId,
-            UserId = Guid.NewGuid(),
-            Rating = 5,
-            Accuracy = "not-a-valid-enum",
-            AiDecision = "approved",
-            AiConfidence = 0.9,
-            HadConflicts = false,
-        };
-
-        var act = () => handler.Handle(command, CancellationToken.None);
-        await act.Should().ThrowAsync<BadRequestException>().WithMessage("*accuracy*");
-    }
-}
-
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
 public class SubmitDecisoreMoveFeedbackInvalidEnumTests

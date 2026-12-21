@@ -67,7 +67,6 @@ internal static class GameManagementServiceExtensions
         services.AddScoped<RuleSpecVersioningDomainService>();
         services.AddScoped<RuleAtomParsingDomainService>();
         services.AddScoped<RuleSpecDiffDomainService>();
-        services.AddScoped<MoveValidationDomainService>();
 
         // Issue #2055: Register collaborative editing services
         services.AddScoped<IEditorLockService, EditorLockService>();

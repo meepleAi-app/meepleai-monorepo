@@ -1013,7 +1013,6 @@ v1Api.MapAnalyticsEndpoints();         // Dashboard statistics & metrics
 v1Api.MapActivityTimelineEndpoints();  // Issue #4315: Activity timeline with page-based pagination
 v1Api.MapLlmAnalyticsEndpoints();      // ISSUE-1725: LLM cost optimization analytics
 v1Api.MapAdminAgentMetricsEndpoints(); // Issue #3382: Agent Metrics Dashboard
-v1Api.MapArbitroAdminEndpoints();      // Issue #4328: Arbitro beta testing admin tools
 v1Api.MapAdminPdfMetricsEndpoints();   // Issue #4212: PDF processing metrics
 v1Api.MapAdminKbQualityEndpoints();    // Issue #1675: Per-doc KB quality evaluations
 v1Api.MapAdminPdfStorageEndpoints();   // PDF Storage Management Hub: Storage health
@@ -1088,7 +1087,6 @@ v1Api.MapPromptManagementEndpoints();  // Prompt templates & evaluation
 // AI extended
 v1Api.MapAiModelAdminEndpoints();      // AI model management (Issue #2567)
 v1Api.MapAgentProfileAdminEndpoints(); // #4169 (ADR-095 6c): admin agent page — draft, publish, rollback
-v1Api.MapArbitroAgentEndpoints(); // Issue #3759: Arbitro agent endpoints (Rules Arbitration Engine)
 v1Api.MapAgentSessionEndpoints(); // Issue #3184 (AGT-010): Agent session lifecycle endpoints
 v1Api.MapGroup("/admin/ab-tests").MapAdminAbTestEndpoints(); // Issue #5497: A/B Test backend API endpoints
 v1Api.MapGroup("/admin/test-results").MapAdminTestResultEndpoints(); // Issue #3379: Agent test results history & persistence

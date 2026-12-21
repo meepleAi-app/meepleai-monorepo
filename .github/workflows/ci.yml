@@ -922,10 +922,9 @@ jobs:
       # Build step removed (2026-05-25 Build-Once refactor) — backend binaries
       # are downloaded from the upstream `build-backend` job artifact above.
 
-      # Esclusioni per nome (#3102), le stesse di dev-async.yml (lo controlla
-      # infra/scripts/tests/integration-shard-matrix.bats). Dove gira ciascun test escluso:
-      # - ArbitroAgent: oggi è ArbitroAgentE2ETests, Category=E2E. La selezione
-      #   Category=Integration lo esclude già; gira in backend-e2e-tests.yml.
+      # Esclusioni per nome (#3102): nessuna, come in dev-async.yml (lo controlla
+      # infra/scripts/tests/integration-shard-matrix.bats). L'ultima, `ArbitroAgent`, è uscita con
+      # l'arbitro delle mosse (#4403): non escludeva più niente, perché quei test erano Category=E2E.
       # Due gruppi di test erano esclusi qui con la motivazione di #3102 («conflitto con i service
       # container»), e non giravano da nessuna parte: backend-e2e-tests.yml esegue solo Category=E2E.
       # Ora girano negli shard come gli altri Category=Integration, su un database proprio anche con
@@ -984,7 +983,7 @@ jobs:
           # is a runtime profiler attached to the dotnet test process.
           dotnet-coverage collect \
             "dotnet test tests/Api.Tests/Api.Tests.csproj \
-              --filter \"Category=Integration&FullyQualifiedName!~ArbitroAgent${{ matrix.shard.filter_extra }}\" \
+              --filter \"Category=Integration${{ matrix.shard.filter_extra }}\" \
               --settings tests/Api.Tests/integration.runsettings \
               --logger \"console;verbosity=minimal\" \
               --no-build \

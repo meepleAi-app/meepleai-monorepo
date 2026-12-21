@@ -182,7 +182,6 @@ aggregati e zero comandi è tipicamente un'area appena abbozzata, non una featur
 | `ChatHistoryConfigEndpoints.cs` | 2 |
 | `BudgetEndpoints.cs` | 2 |
 | `BggEndpoints.cs` | 2 |
-| `ArbitroAgentEndpoints.cs` | 2 |
 | `AdminServiceCallEndpoints.cs` | 2 |
 | `AdminLlmConfigEndpoints.cs` | 2 |
 | `AdminKBSettingsEndpoints.cs` | 2 |
@@ -190,7 +189,6 @@ aggregati e zero comandi è tipicamente un'area appena abbozzata, non una featur
 | `AdminDockerEndpoints.cs` | 2 |
 | `AdminBulkImportEndpoints.cs` | 2 |
 | `AdminBudgetEndpoints.cs` | 2 |
-| `AdminAgentMetricsEndpoints.cs` | 2 |
 | `AdminAgentAnalyticsEndpoints.cs` | 2 |
 | `AchievementEndpoints.cs` | 2 |
 | `WaitlistEndpoints.cs` | 1 |
@@ -208,7 +206,6 @@ aggregati e zero comandi è tipicamente un'area appena abbozzata, non una featur
 | `BggAttemptBeaconEndpoints.cs` | 1 |
 | `BatchJobLogsEndpoints.cs` | 1 |
 | `AuditEndpoints.cs` | 1 |
-| `ArbitroAdminEndpoints.cs` | 1 |
 | `AgentTypologiesEndpoints.cs` | 1 |
 | `AgentPlaygroundEndpoints.cs` | 1 |
 | `AdminSeedingEndpoints.cs` | 1 |
@@ -224,6 +221,7 @@ aggregati e zero comandi è tipicamente un'area appena abbozzata, non una featur
 | `AdminDebugChatEndpoints.cs` | 1 |
 | `AdminCircuitBreakerEndpoints.cs` | 1 |
 | `AdminAgentTestEndpoints.cs` | 1 |
+| `AdminAgentMetricsEndpoints.cs` | 1 |
 | `ActivityTimelineEndpoints.cs` | 1 |
 | `ActivityFeedEndpoints.cs` | 1 |
 

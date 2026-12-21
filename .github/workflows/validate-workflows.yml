@@ -2,14 +2,14 @@ name: Validate Workflows
 
 # Q2 2026 Security Review (#186) P1.2: GitHub Actions supply chain hardening.
 # Fails the PR if any third-party action is referenced without SHA pinning.
-# Policy: docs/security/github-actions-pinning.md
+# Policy: docs/for-developers/security/github-actions-pinning.md
 
 on:
   pull_request:
     paths:
       - '.github/workflows/**'
       - '.github/actions/**'
-      - 'docs/security/github-actions-pinning.md'
+      - 'docs/for-developers/security/github-actions-pinning.md'
   workflow_dispatch:
 
 permissions:
@@ -31,7 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           # Allow-list: GitHub-owned (actions/*, github/*), own-org (meepleAi-app/*),
-          # local actions (./.github/actions/*) — see docs/security/github-actions-pinning.md
+          # local actions (./.github/actions/*) — see docs/for-developers/security/github-actions-pinning.md
           unpinned=$(grep -rEh "^\s*-?\s*uses: " .github/workflows/*.yml | \
             grep -E "@v?[0-9]" | \
             grep -vE "@[a-f0-9]{40}" | \
@@ -39,7 +39,7 @@ jobs:
             grep -v "uses: \./" || true)
 
           if [ -n "$unpinned" ]; then
-            echo "::error::Found unpinned third-party action(s) — must be SHA-pinned per docs/security/github-actions-pinning.md"
+            echo "::error::Found unpinned third-party action(s) — must be SHA-pinned per docs/for-developers/security/github-actions-pinning.md"
             echo ""
             echo "Unpinned references:"
             echo "$unpinned" | sed 's/^/  /'

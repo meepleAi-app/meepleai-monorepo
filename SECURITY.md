@@ -85,7 +85,7 @@ We conduct **quarterly security reviews** to proactively maintain our security p
 ### Process
 **Automated reminder issues** are created quarterly via GitHub Actions (see `.github/workflows/security-review.yml`).
 
-**Review template**: [docs/security/security-review-template.md](./docs/security/security-review-template.md)
+**Review template**: [docs/for-developers/security/security-review-template.md](./docs/for-developers/security/security-review-template.md)
 
 **Responsibilities**:
 - **Security Team/Lead**: Coordinate review, triage findings
@@ -93,7 +93,7 @@ We conduct **quarterly security reviews** to proactively maintain our security p
 - **DevOps Team**: Infrastructure and monitoring validation
 
 ### Deliverables
-- **Quarterly Report**: `docs/security/YYYY-QN-security-review.md` (from template)
+- **Quarterly Report**: `docs/for-developers/security/YYYY-QN-security-review.md` (from template)
 - **GitHub Issues**: Created for all actionable findings
 - **Metrics Tracking**: MTTR, vulnerability backlog, false positive rate
 
@@ -115,7 +115,7 @@ For comprehensive security information, including:
 - Pre-commit hook setup
 - Security checklist for developers
 
-**See**: [docs/security/](./docs/security/) directory
+**See**: [docs/for-developers/security/](./docs/for-developers/security/) directory
 
 ## Security Features in MeepleAI
 
@@ -185,7 +185,7 @@ No security vulnerabilities have been publicly disclosed yet. We'll maintain a l
 ## Additional Resources
 
 - [CONTRIBUTING.md](./CONTRIBUTING.md) - Contribution guidelines
-- [docs/security/](./docs/security/) - Detailed security procedures and references
+- [docs/for-developers/security/](./docs/for-developers/security/) - Detailed security procedures and references
 - `docs/observability.md` - Monitoring and logging (pending restoration)
 - [GitHub Security Advisories](https://github.com/meepleAi-app/meepleai-monorepo/security/advisories)
 

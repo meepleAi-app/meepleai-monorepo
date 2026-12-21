@@ -84,7 +84,7 @@
 # These files require security-aware review
 /.github/workflows/security-scan.yml    @meepleAi-app
 /SECURITY.md                            @meepleAi-app
-/docs/security/                         @meepleAi-app
+/docs/for-developers/security/          @meepleAi-app
 
 # ============================================
 # Documentation

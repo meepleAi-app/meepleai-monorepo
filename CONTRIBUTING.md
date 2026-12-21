@@ -278,7 +278,7 @@ Full SLOs and requirements: [`docs/for-developers/workflows/snapshot-seed-workfl
 
 - [`SECURITY.md`](./SECURITY.md) — security policy + responsible disclosure
 - [`CLAUDE.md`](./CLAUDE.md) — full developer guide (architecture, code standards, troubleshooting)
-- [`docs/security/`](./docs/security/) — security documentation tree
+- [`docs/for-developers/security/`](./docs/for-developers/security/) — security documentation tree
 - [`docs/development/`](./docs/development/) — development guides
 
 Questions? Open an issue or check existing discussions.

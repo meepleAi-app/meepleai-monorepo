@@ -137,7 +137,7 @@ Tests cover:
 
 ## Documentation
 
-See: `docs/security/frontend-security-best-practices.md`
+See: `docs/for-developers/security/frontend-security-best-practices.md`
 
 ---
 

@@ -11,6 +11,10 @@
  * `flows/library-home-and-nav.spec.ts` and `flows/library-to-live-game.spec.ts` cover that. The numbering of
  * the scenarios that remain is kept, so the comments that cite «Scenario N» still point at the right one.
  *
+ * Scenario 2 («KB not ready: game item is disabled in picker») moved, it did not die: its subject,
+ * `GamePickerItem`, is alive inside `GamePickerDialog` («Aggiungi partita» in the night detail). It is now
+ * the vitest `src/components/session/__tests__/GamePickerItem.test.tsx`, on the real component.
+ *
  * Mock boundary: HTTP layer only. Zustand stores, Zod validators, router, and
  * Playwright route matchers all run for real.
  *

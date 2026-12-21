@@ -3,7 +3,7 @@
  *
  * Covers: /api/v1/games/* routes
  * - List games, get game details
- * - Delete games (create and update went in #3954: the backend has no such routes)
+ * (create, update and delete went in #3954: the backend has no such routes)
  * - Game rules and specifications
  */
 
@@ -48,27 +48,6 @@ export const gamesHandlers = [
         'X-Correlation-Id': `test-correlation-${Date.now()}`,
       },
     });
-  }),
-
-  // DELETE /api/v1/games/:id - Delete game
-  http.delete(`${API_BASE}/api/v1/games/:id`, ({ params }) => {
-    const { id } = params;
-    const gameIndex = games.findIndex(g => g.id === id);
-
-    if (gameIndex === -1) {
-      return HttpResponse.json({ error: 'Game not found' }, { status: 404 });
-    }
-
-    games.splice(gameIndex, 1);
-
-    return HttpResponse.json(
-      { success: true },
-      {
-        headers: {
-          'X-Correlation-Id': `test-correlation-${Date.now()}`,
-        },
-      }
-    );
   }),
 
   // GET /api/v1/games/:id/rules - Get game rules

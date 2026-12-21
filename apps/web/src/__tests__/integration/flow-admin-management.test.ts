@@ -3,7 +3,8 @@
  *
  * Tests admin-specific flows:
  * 1. Admin logs in (gets Admin role)
- * 2. Creates a game in the catalog
+ * 2. (Creating, updating and deleting a catalog game went in #3954: the backend has no
+ *    POST/PUT/DELETE on /api/v1/games, so those cases only exercised the MSW fakes.)
  * 3. Manages users (list, view)
  * 4. Checks dashboard metrics
  * 5. Manages library items
@@ -37,76 +38,6 @@ describe('Flow: Admin Management', () => {
     const loginData = await loginRes.json();
     expect(loginData.user.role).toBe('Admin');
     expect(loginData.user.email).toBe('admin@meepleai.dev');
-  });
-
-  it('should create a game and verify it appears in catalog', async () => {
-    // Admin login
-    await fetch(`${API_BASE}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@meepleai.dev', password: 'admin123' }),
-    });
-
-    // Create game
-    const createRes = await fetch(`${API_BASE}/api/v1/games`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Pandemic Legacy' }),
-    });
-    expect(createRes.status).toBe(201);
-    const newGame = await createRes.json();
-    expect(newGame.title).toBe('Pandemic Legacy');
-    expect(newGame.id).toBeDefined();
-
-    // Verify game appears in catalog
-    const gamesRes = await fetch(`${API_BASE}/api/v1/games`);
-    const games = await gamesRes.json();
-    const found = games.find((g: any) => g.title === 'Pandemic Legacy');
-    expect(found).toBeDefined();
-    expect(found.id).toBe(newGame.id);
-  });
-
-  it('should update game details', async () => {
-    // Get existing game
-    const gamesRes = await fetch(`${API_BASE}/api/v1/games`);
-    const games = await gamesRes.json();
-    const game = games[0];
-
-    // Update title
-    const updateRes = await fetch(`${API_BASE}/api/v1/games/${game.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Chess - Updated Edition' }),
-    });
-    expect(updateRes.ok).toBe(true);
-    const updated = await updateRes.json();
-    expect(updated.title).toBe('Chess - Updated Edition');
-    expect(updated.updatedAt).toBeDefined();
-
-    // Verify update persists
-    const detailRes = await fetch(`${API_BASE}/api/v1/games/${game.id}`);
-    const detail = await detailRes.json();
-    expect(detail.title).toBe('Chess - Updated Edition');
-  });
-
-  it('should delete a game from catalog', async () => {
-    // Create a game to delete
-    const createRes = await fetch(`${API_BASE}/api/v1/games`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Game To Delete' }),
-    });
-    const game = await createRes.json();
-
-    // Delete it
-    const deleteRes = await fetch(`${API_BASE}/api/v1/games/${game.id}`, {
-      method: 'DELETE',
-    });
-    expect(deleteRes.ok).toBe(true);
-
-    // Verify 404
-    const getRes = await fetch(`${API_BASE}/api/v1/games/${game.id}`);
-    expect(getRes.status).toBe(404);
   });
 
   it('should manage library: add, update status, log play, remove', async () => {

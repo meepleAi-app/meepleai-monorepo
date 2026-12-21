@@ -56,6 +56,7 @@ aggregator_script() {
       r && /^[[:space:]]*$/            { print ""; next }
       r                                { exit }
     ' | sed \
+        -e 's/\${{ needs\.changes\.result }}/$T_CHANGES/' \
         -e 's/\${{ needs\.frontend-static\.result }}/$T_STATIC/' \
         -e 's/\${{ needs\.frontend-tests\.result }}/$T_TESTS/' \
         -e 's/\${{ needs\.changes\.outputs\.frontend }}/$T_FRONTEND/' \
@@ -66,12 +67,12 @@ aggregator_script() {
 # Esegue lo script come lo esegue GitHub (bash -eo pipefail), con un `gh` che fallisce: il
 # rapporto degli shard è informativo e il verdetto non deve dipenderne.
 run_aggregator() {
-    local static=$1 tests=$2 frontend=$3 mockups=$4 event=${5:-pull_request}
+    local static=$1 tests=$2 frontend=$3 mockups=$4 event=${5:-pull_request} changes=${6:-success}
     mkdir -p "$BATS_TEST_TMPDIR/bin"
     printf '#!/usr/bin/env bash\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/gh"
     chmod +x "$BATS_TEST_TMPDIR/bin/gh"
     aggregator_script > "$BATS_TEST_TMPDIR/aggregator.sh"
-    run env T_STATIC="$static" T_TESTS="$tests" T_FRONTEND="$frontend" T_MOCKUPS="$mockups" \
+    run env T_CHANGES="$changes" T_STATIC="$static" T_TESTS="$tests" T_FRONTEND="$frontend" T_MOCKUPS="$mockups" \
         T_EVENT="$event" BUDGET_MINUTES=15 PATH="$BATS_TEST_TMPDIR/bin:$PATH" \
         bash -eo pipefail "$BATS_TEST_TMPDIR/aggregator.sh"
 }
@@ -131,6 +132,20 @@ run_aggregator() {
 @test "aggregatore: PR del front-end con frontend-static rosso → rosso" {
     run_aggregator failure success true false
     [ "$status" -eq 1 ]
+}
+
+# #5451: se `changes` fallisce i suoi output sono vuoti, cioè «nessun cambio del front-end», e i job a
+# monte risultano saltati. Prima l'aggregatore usciva 0 proprio su quel ramo, senza che niente fosse girato.
+@test "aggregatore: changes fallito → rosso, anche se a monte risulta tutto saltato" {
+    run_aggregator skipped skipped '' '' pull_request failure
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"changes did not succeed (result=failure)"* ]]
+}
+
+@test "aggregatore: changes annullato → rosso, con il messaggio di changes" {
+    run_aggregator skipped skipped '' '' pull_request cancelled
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"changes did not succeed (result=cancelled)"* ]]
 }
 
 @test "aggregatore: PR del front-end tutta verde → verde, anche se il rapporto degli shard manca" {

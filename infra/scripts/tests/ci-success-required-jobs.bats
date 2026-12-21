@@ -155,3 +155,61 @@ defined_jobs() { awk '/^jobs:/ { p = 1; next } p && /^  [A-Za-z0-9_-]+:[[:space:
     run grep -q 'node-version:' <<< "$block"
     [ "$status" -eq 1 ]
 }
+
+# Lo script del passo «Check Status» di ci-success. Ogni `${{ needs.<job>.result }}` diventa
+# l'esito passato come `job=esito`, e quelli non passati valgono `skipped`, cioè ciò che produce un
+# filtro di percorso che esclude un'area.
+check_status_script() {
+    local script kv j r
+    script=$(job_block ci-success | awk '
+      /- name: Check Status/   { s = 1; next }
+      s && /^        run: \|/  { r = 1; next }
+      r && /^          /       { sub(/^          /, ""); print; next }
+      r && /^[[:space:]]*$/    { print ""; next }
+      r                        { exit }
+    ')
+    for kv in "$@"; do
+        j=${kv%%=*}; r=${kv#*=}
+        script=$(printf '%s\n' "$script" | sed "s/\${{ needs\.$j\.result }}/$r/g")
+    done
+    printf '%s\n' "$script" | sed -E 's/\$\{\{ needs\.[A-Za-z0-9_-]+\.result \}\}/skipped/g'
+}
+
+run_check_status() {
+    check_status_script "$@" > "$BATS_TEST_TMPDIR/check-status.sh"
+    run bash -eo pipefail "$BATS_TEST_TMPDIR/check-status.sh"
+}
+
+@test "lo script di Check Status si estrae intero, senza espressioni rimaste" {
+    run check_status_script changes=success
+    [ "$status" -eq 0 ]
+    [[ "$output" == *'echo "✅ CI Passed"'* ]]
+    [[ "$output" != *'${{'* ]]
+}
+
+# #5451: ogni job a valle dipende da `changes` e ha un `if:` sui suoi output. Se `changes` fallisce
+# risultano tutti `skipped`, che i cicli accettano: prima CI Success era verde senza che nessun gate
+# fosse girato.
+@test "ci-success: changes fallito → rosso, anche se tutto il resto risulta saltato" {
+    needs_of ci-success | grep -qx changes
+    run_check_status changes=failure
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"changes=failure"* ]]
+}
+
+@test "ci-success: changes annullato → rosso" {
+    run_check_status changes=cancelled
+    [ "$status" -eq 1 ]
+}
+
+@test "ci-success: changes verde e tutto il resto saltato dai filtri → verde" {
+    run_check_status changes=success
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"CI Passed"* ]]
+}
+
+@test "ci-success: changes verde e un richiesto rosso → rosso (lo script letto è quello vero)" {
+    run_check_status changes=success frontend-lint=failure
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"frontend-lint=failure"* ]]
+}

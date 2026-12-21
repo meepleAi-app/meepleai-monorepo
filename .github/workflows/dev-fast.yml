@@ -416,6 +416,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUDGET_MINUTES: *frontend-tests-budget
         run: |
+          # #5451: if `changes` failed its outputs are empty, which reads as "no frontend changes"
+          # below and would pass with nothing run. The filters are unknown: fail instead.
+          CHANGES="${{ needs.changes.result }}"
+          if [[ "$CHANGES" != "success" ]]; then
+            echo "changes did not succeed (result=$CHANGES): paths unknown, no upstream skip can be trusted"
+            exit 1
+          fi
           STATIC="${{ needs.frontend-static.result }}"
           TESTS="${{ needs.frontend-tests.result }}"
           FRONTEND_CHANGED="${{ needs.changes.outputs.frontend }}"

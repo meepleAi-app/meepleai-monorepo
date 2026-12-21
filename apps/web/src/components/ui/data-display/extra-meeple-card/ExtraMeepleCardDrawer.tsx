@@ -11,11 +11,13 @@
  *
  * Routing:
  *   game        → GameDrawerContent    (GameExtraMeepleCard)
- *   chat        → ChatDrawerContent    (ChatExtraMeepleCard — Issue #5027)
  *   kb          → KbDrawerContent      (KbExtraMeepleCard — Issue #5028)
  *   agent       → no content of its own: falls to «Tipo entità non supportato»
  *                 (the game chat lives at /library/[gameId]/agent — #5367)
- *   others      → their own *DrawerContent (player, session, event, toolkit, tool, …)
+ *   chat, player, event, tool → «Tipo entità non supportato» too (#3954): their content
+ *                 loaded from routes the backend does not have, and no page opens the
+ *                 drawer on them
+ *   others      → their own *DrawerContent (session, gameNightEvent, toolkit, links)
  */
 
 import React from 'react';
@@ -42,18 +44,11 @@ import { cn } from '@/lib/utils';
 
 import { DrawerLoadingSkeleton, DrawerErrorState } from './drawer-states';
 import { DRAWER_TEST_IDS } from './drawer-test-ids';
-import { EventDrawerContent } from './entities/EventDrawerContent';
 import { GameNightEventDrawerContent } from './entities/GameNightEventDrawerContent';
-import { PlayerDrawerContent } from './entities/PlayerDrawerContent';
 import { SessionDrawerContent } from './entities/SessionDrawerContent';
-import { ToolDrawerContent } from './entities/ToolDrawerContent';
 import { ToolkitDrawerContent } from './entities/ToolkitDrawerContent';
-import {
-  GameExtraMeepleCard,
-  ChatExtraMeepleCard,
-  KbExtraMeepleCard,
-} from './EntityExtraMeepleCard';
-import { useGameDetail, useChatDetail, useKbDetail } from './hooks';
+import { GameExtraMeepleCard, KbExtraMeepleCard } from './EntityExtraMeepleCard';
+import { useGameDetail, useKbDetail } from './hooks';
 import { RelatedEntitiesSection } from '../entity-link/related-entities-section';
 
 import type { LinkEntityType } from '../entity-link/entity-link-types';
@@ -242,24 +237,16 @@ function DrawerEntityRouter({
   switch (entityType) {
     case 'game':
       return <GameDrawerContent entityId={entityId} />;
-    case 'chat':
-      return <ChatDrawerContent entityId={entityId} />;
     case 'kb':
       return <KbDrawerContent entityId={entityId} />;
     case 'links':
       return <LinksDrawerContent entityType={linkEntityType ?? 'Game'} entityId={entityId} />;
-    case 'player':
-      return <PlayerDrawerContent entityId={entityId} />;
     case 'session':
       return <SessionDrawerContent entityId={entityId} initialTabId={activeTabId ?? undefined} />;
-    case 'event':
-      return <EventDrawerContent entityId={entityId} />;
     case 'gameNightEvent':
       return <GameNightEventDrawerContent entityId={entityId} />;
     case 'toolkit':
       return <ToolkitDrawerContent entityId={entityId} />;
-    case 'tool':
-      return <ToolDrawerContent entityId={entityId} />;
     default:
       return <DrawerErrorState error="Tipo entità non supportato" />;
   }
@@ -293,21 +280,6 @@ function GameDrawerContent({ entityId }: { entityId: string }) {
 
   return (
     <GameExtraMeepleCard
-      data={data}
-      className="w-full rounded-none border-0 shadow-none bg-transparent"
-    />
-  );
-}
-
-function ChatDrawerContent({ entityId }: { entityId: string }) {
-  const { data, loading, error, retry } = useChatDetail(entityId);
-
-  if (loading) return <DrawerLoadingSkeleton />;
-  if (error) return <DrawerErrorState error={error} onRetry={retry} />;
-  if (!data) return <DrawerLoadingSkeleton />;
-
-  return (
-    <ChatExtraMeepleCard
       data={data}
       className="w-full rounded-none border-0 shadow-none bg-transparent"
     />

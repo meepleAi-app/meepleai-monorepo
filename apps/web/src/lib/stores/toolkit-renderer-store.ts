@@ -1,15 +1,19 @@
 /**
  * Toolkit Renderer Store — #2376 G5c.
  *
- * Zustand store managing parsed widget state + single-expanded accordion FSM
- * + optimistic config updates with backend PATCH + rollback on failure.
+ * Zustand store managing parsed widget state + single-expanded accordion FSM.
+ *
+ * No config write path (#3954): the optimistic `updateWidgetConfig` sent
+ * `PATCH /api/v1/toolkits/widgets/{id}`, a route the backend does not have, and it never
+ * ran — no page calls `hydrate`, so the widgets stay empty. Persisting a widget's config
+ * needs a backend route first.
  *
  * @see docs/superpowers/specs/2026-06-16-issue-2376-g5c-toolkit-renderer-design.md §4.2
  */
 
 import { create } from 'zustand';
 
-import type { ParsedWidget, WidgetConfigByType, WidgetType } from '@/lib/session-live/widget-state';
+import type { ParsedWidget, WidgetType } from '@/lib/session-live/widget-state';
 import { parseWidgetConfig } from '@/lib/session-live/widget-state';
 
 interface BackendToolkitWidget {
@@ -29,14 +33,10 @@ interface State {
   openWidgetId: string | null;
   hydrate: (toolkit: BackendToolkitDashboard) => void;
   setOpenWidget: (id: string | null) => void;
-  updateWidgetConfig: <T extends WidgetType>(
-    widgetId: string,
-    nextConfig: WidgetConfigByType[T]
-  ) => Promise<void>;
   reset: () => void;
 }
 
-export const useToolkitRendererStore = create<State>()((set, get) => ({
+export const useToolkitRendererStore = create<State>()(set => ({
   widgets: [],
   openWidgetId: null,
 
@@ -52,31 +52,6 @@ export const useToolkitRendererStore = create<State>()((set, get) => ({
   },
 
   setOpenWidget: id => set({ openWidgetId: id }),
-
-  updateWidgetConfig: async (widgetId, nextConfig) => {
-    const prev = get().widgets;
-    // Optimistic update
-    set({
-      widgets: prev.map(w =>
-        w.id === widgetId ? ({ ...w, config: nextConfig } as ParsedWidget) : w
-      ),
-    });
-
-    try {
-      const res = await fetch(`/api/v1/toolkits/widgets/${widgetId}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ configJson: JSON.stringify(nextConfig) }),
-      });
-      if (!res.ok) {
-        throw new Error(`PATCH failed: ${res.status}`);
-      }
-    } catch (err) {
-      console.warn('[useToolkitRendererStore] PATCH failed, rolling back:', err);
-      set({ widgets: prev });
-    }
-  },
 
   reset: () => set({ widgets: [], openWidgetId: null }),
 }));

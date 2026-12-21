@@ -120,7 +120,7 @@ Per un gioco nella libreria la pagina del gioco è `/library/[gameId]` (#5315): 
 | LIB-07 | togliere un gioco dalla libreria, modificare le note, assegnare etichette, fare azioni in blocco | — | 👻 | C'è `BulkActionBar` (`components/library`), ma nessuna pagina lo monta. `RemoveGameDialog`, `EditNotesModal` e `LabelSelector`, che nessuna pagina montava, sono stati tolti in #5367. |
 | LIB-08 | creare, modificare o revocare un link di condivisione della propria libreria | — | 👻 | `ShareLibraryModal` è montato solo nella sua story. Di conseguenza nessuna UI crea il token. |
 | LIB-09 | vedere una libreria condivisa da altri | `/library/shared/[token]` | ✅ | Pagina pubblica. Nessuna UI crea i link (LIB-08). |
-| LIB-10 | gestire le collezioni | — | 👻 | `useCollections` (`useCollectionStatus`, `useAddToCollection`, `useRemoveFromCollection`) non ha consumatori. |
+| LIB-10 | gestire le collezioni | — | ⛔ | `useCollections`, `useBulkCollectionActions` e `collectionsClient`, che nessuna pagina usava e che chiamavano `/api/v1/library/collections/*` (il backend registra `/collections/*`), sono stati tolti in #3954. |
 
 Non risultano UI utente per valutare o recensire giochi, né per i suggerimenti di gioco.
 

@@ -1047,10 +1047,11 @@ export function SessionLiveView(): ReactElement {
   // ── G5c #2376: Zustand toolkit renderer store ─────────────────────────────
   // Store starts empty; real hydration via useQuery(['toolkit', sessionId]) is a
   // follow-up PR that wires GET /api/v1/toolkits/{toolkitId}/widgets.
+  // No `onWidgetConfigChange` below (#3954): the backend has no route for a widget's config,
+  // so a change has nowhere to go until one exists.
   const toolkitWidgets = useToolkitRendererStore(s => s.widgets);
   const toolkitOpenId = useToolkitRendererStore(s => s.openWidgetId);
   const setToolkitOpen = useToolkitRendererStore(s => s.setOpenWidget);
-  const updateToolkitConfig = useToolkitRendererStore(s => s.updateWidgetConfig);
 
   // Map active session players for ScoreTracker widget
   const toolkitPlayers = useMemo(
@@ -1222,7 +1223,6 @@ export function SessionLiveView(): ReactElement {
             widgets={toolkitWidgets}
             openWidgetId={toolkitOpenId}
             onOpenWidgetChange={setToolkitOpen}
-            onWidgetConfigChange={(id, cfg) => void updateToolkitConfig(id, cfg)}
             players={toolkitPlayers}
             labels={toolkitRendererLabels}
           />
@@ -1283,7 +1283,6 @@ export function SessionLiveView(): ReactElement {
     toolkitWidgets,
     toolkitOpenId,
     setToolkitOpen,
-    updateToolkitConfig,
     toolkitPlayers,
     toolkitRendererLabels,
     noteEntries,
@@ -1436,7 +1435,6 @@ export function SessionLiveView(): ReactElement {
           widgets={toolkitWidgets}
           openWidgetId={toolkitOpenId}
           onOpenWidgetChange={setToolkitOpen}
-          onWidgetConfigChange={(id, cfg) => void updateToolkitConfig(id, cfg)}
           players={toolkitPlayers}
           labels={toolkitRendererLabels}
         />

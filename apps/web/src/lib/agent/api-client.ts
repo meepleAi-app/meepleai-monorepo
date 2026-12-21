@@ -54,30 +54,6 @@ export class AgentApiClient {
   }
 
   /**
-   * Update agent typology during session
-   * Issue #3252 (BACK-AGT-001)
-   */
-  async updateTypology(
-    gameSessionId: string,
-    agentSessionId: string,
-    newagentDefinitionId: string
-  ): Promise<void> {
-    const response = await fetch(
-      `${API_BASE}/api/v1/game-sessions/${gameSessionId}/agent/typology`,
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ agentSessionId, newagentDefinitionId }),
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error(`Failed to update typology: ${response.statusText}`);
-    }
-  }
-
-  /**
    * End agent session
    */
   async endSession(gameSessionId: string, agentSessionId: string): Promise<void> {

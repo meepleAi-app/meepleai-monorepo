@@ -1,6 +1,10 @@
 /**
  * #4618: `PATCH /game-sessions/{id}/agent/config` rispondeva 204 e non salvava niente: la rotta è tolta.
  * `agentApi` non ha più un modo di chiamarla.
+ *
+ * #3954: `updateTypology` chiamava `PATCH /game-sessions/{id}/agent/typology`, che il backend non
+ * registra (la rotta della definizione è `/agent/definition`). Lo segnala il gate delle rotte
+ * (`scripts/audit/client-routes.gate.test.ts`), quindi qui non serve un controllo.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -13,7 +17,7 @@ describe('agentApi', () => {
   });
 
   it('still has the calls that exist on the backend', () => {
-    expect(typeof agentApi.updateTypology).toBe('function');
+    expect(typeof agentApi.launchSession).toBe('function');
     expect(typeof agentApi.endSession).toBe('function');
   });
 });

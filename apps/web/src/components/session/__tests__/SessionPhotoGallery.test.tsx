@@ -174,12 +174,13 @@ describe('SessionPhotoGallery', () => {
     expect(deleteButtons.length).toBe(2);
   });
 
-  it('shows delete button for all photos when isHost', () => {
+  // #5485 (E3): whoever created the session deletes any photo; the Host role does not count.
+  it('shows delete button for all photos when the current user created the session', () => {
     render(
       <SessionPhotoGallery
         {...defaultProps}
         currentPlayerId="player-456"
-        isHost
+        isSessionCreator
         onDelete={vi.fn()}
       />
     );

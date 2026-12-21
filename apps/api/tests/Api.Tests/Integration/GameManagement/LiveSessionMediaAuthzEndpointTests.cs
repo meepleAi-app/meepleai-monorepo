@@ -95,8 +95,16 @@ public sealed class LiveSessionMediaAuthzHostFixture(SharedTestcontainersFixture
 /// </list>
 /// </para>
 /// <para>
-/// Ogni caso negativo viola una sola regola: il resto della richiesta è valido, ed è la stessa richiesta che nel caso
-/// positivo passa. Ogni rifiuto controlla anche che la partita non sia cambiata.
+/// Ogni caso negativo viola una sola regola, salvo le eccezioni qui sotto: il resto della richiesta è valido, ed è la
+/// stessa richiesta che nel caso positivo passa. Ogni rifiuto su una partita che esiste controlla anche che la partita
+/// non sia cambiata.
+/// </para>
+/// <para>
+/// Le eccezioni sono volute. Su upload e DELETE chi non partecipa non è né il titolare del posto né l'autore della foto,
+/// quindi lì <c>NonParticipant_Gets403_AndTheSessionIsUntouched</c> viola due regole: prova «403, e niente scritto», non
+/// il filtro. Su quelle due rotte il filtro lo provano <c>NonParticipant_LearnsNothingAboutSeatsOrPhotos</c>, con un
+/// posto e una foto che non esistono, e per la DELETE anche <c>Delete_ByARemovedAuthor_Gets403</c>, che viola solo il
+/// filtro. <c>UnknownSession_Gets404</c> usa una partita che non esiste, per provare che il 404 viene prima del 403.
 /// </para>
 /// </summary>
 [Collection("Integration-GroupC")]
@@ -145,15 +153,17 @@ public sealed class LiveSessionMediaAuthzEndpointTests : IClassFixture<LiveSessi
     [InlineData("delete")]
     public async Task NonParticipant_LearnsNothingAboutSeatsOrPhotos(string route)
     {
-        // On these two routes the handler refuses an outsider too, but only after looking up the seat or the photo:
-        // without the filter an id that does not exist answers 404, and one that does answers 403.
+        // Su queste due rotte anche il gestore rifiuta chi non partecipa, ma solo dopo aver cercato il posto o la foto:
+        // senza il filtro un id che non esiste risponde 404, e uno che esiste 403.
         var table = await CreateTableAsync();
         var (outsider, outsiderToken) = await CreateUserClientAsync();
+        var before = await CountRowsAsync(table.SessionId);
 
         var response = await outsider.SendAsync(
             BuildRequest(route, table, outsiderToken, uploadForSeat: Guid.NewGuid(), attachment: Guid.NewGuid()));
 
-        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{route}: the answer must not depend on what exists");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{route}: la risposta non deve dipendere da cosa esiste");
+        (await CountRowsAsync(table.SessionId)).Should().Be(before);
     }
 
     [Theory(DisplayName = "A linked player who is not the creator reads attachments and snapshots")]
@@ -310,7 +320,28 @@ public sealed class LiveSessionMediaAuthzEndpointTests : IClassFixture<LiveSessi
         (await AttachmentStillThereAsync(table.PlayerAttachment)).Should().BeFalse();
     }
 
+    [Fact(DisplayName = "A player removed from the session can no longer delete the photo they uploaded")]
+    public async Task Delete_ByARemovedAuthor_Gets403()
+    {
+        // Per il gestore B resta l'autore: il suo posto c'è ancora, solo inattivo. Lo ferma il filtro dei partecipanti,
+        // ed è l'unica regola che questo caso viola.
+        var table = await CreateTableAsync();
+        await RemovePlayerAsync(table.SessionId, table.PlayerSeat);
+
+        var response = await table.PlayerClient.SendAsync(
+            BuildRequest("delete", table, table.PlayerToken, attachment: table.PlayerAttachment));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden, "B non partecipa più alla partita");
+        (await AttachmentStillThereAsync(table.PlayerAttachment)).Should().BeTrue();
+    }
+
     // ── Helpers ───────────────────────────────────────────────────────────────────
+
+    private async Task RemovePlayerAsync(Guid sessionId, Guid seat)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new RemovePlayerFromLiveSessionCommand(sessionId, seat));
+    }
 
     /// <summary>
     /// Una partita avviata con tre posti: il creatore (primo, quindi Host), B collegato a un account, e un ospite.

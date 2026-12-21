@@ -289,15 +289,7 @@ public sealed class EgressHttpClientPinArchitectureTests
 
     private static string LocateApiSrc()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-
-        // In a git worktree `.git` is a file, not a directory: accepting both stops the climb at the right root.
-        while (dir is not null
-            && !Directory.Exists(Path.Combine(dir.FullName, ".git"))
-            && !File.Exists(Path.Combine(dir.FullName, ".git")))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("the test binary must live inside the meepleai-monorepo repo");
         var apiSrc = Path.Combine(dir!.FullName, "apps", "api", "src", "Api");

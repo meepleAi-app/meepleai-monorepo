@@ -6,6 +6,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.SystemConfiguration.Domain.Entities;
 using Api.BoundedContexts.SystemConfiguration.Domain.Repositories;
 using Api.Configuration;
+using Api.Tests.Architecture;
 using Api.Services;
 using Api.Services.LlmClients;
 using Api.Tests.Constants;
@@ -245,11 +246,7 @@ public sealed class OllamaChatModelConfigurationTests
 
     private static string FindRepositoryRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, ".git")))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("i test devono girare dentro il repository");
         return dir!.FullName;

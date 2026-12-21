@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Api.Tests.Architecture;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Xunit;
@@ -98,11 +99,7 @@ public class VersionDriftPreventionTests
         // Walk upwards from the test binary's directory to the repo root,
         // then descend into apps/api/src/Api. The path resolves identically
         // whether the test runs from the IDE or `dotnet test`.
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, ".git")))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("the test binary must live inside the meepleai-monorepo repo");
         var apiSrc = Path.Combine(dir!.FullName, "apps", "api", "src", "Api");

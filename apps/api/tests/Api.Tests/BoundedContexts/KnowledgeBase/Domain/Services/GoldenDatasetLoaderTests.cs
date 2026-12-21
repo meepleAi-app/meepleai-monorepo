@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
 using Api.Tests.Constants;
+using Api.Tests.Architecture;
 
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Domain.Services;
 
@@ -422,7 +423,7 @@ public class GoldenDatasetLoaderTests
     {
         // Start from current directory and walk up to find .git
         var currentDir = Directory.GetCurrentDirectory();
-        var repoRoot = FindRepositoryRoot(currentDir);
+        var repoRoot = SourceScanner.FindRepoRoot(currentDir)?.FullName;
 
         if (repoRoot != null)
         {
@@ -444,30 +445,6 @@ public class GoldenDatasetLoaderTests
 
         throw new InvalidOperationException(
             $"Could not find golden_dataset.json searching up from: {currentDir}");
-    }
-
-    /// <summary>
-    /// Find repository root by looking for .git directory
-    /// </summary>
-    private static string? FindRepositoryRoot(string startPath)
-    {
-        var current = new DirectoryInfo(startPath);
-
-        // Walk up maximum 10 levels to prevent infinite loops
-        int maxLevels = 10;
-        int level = 0;
-
-        while (current != null && level < maxLevels)
-        {
-            var gitPath = Path.Combine(current.FullName, ".git");
-            if (Directory.Exists(gitPath))
-                return current.FullName;
-
-            current = current.Parent;
-            level++;
-        }
-
-        return null;
     }
 
     [Fact]

@@ -119,13 +119,7 @@ public sealed class WireMockWarmStartArchitectureTests
     /// </summary>
     private static string LocateTestsRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null
-               && !Directory.Exists(Path.Combine(dir.FullName, ".git"))
-               && !File.Exists(Path.Combine(dir.FullName, ".git")))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("il binario dei test deve stare dentro il repo meepleai-monorepo");
         var testsRoot = Path.Combine(dir!.FullName, "apps", "api", "tests", "Api.Tests");

@@ -103,19 +103,7 @@ public sealed class WebPushClientOnlyOnThePinnedClientArchitectureTests
 
     private static string LocateApiSrc()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-
-        // In a git worktree `.git` is a file, not a directory: accepting both stops the climb at the right root.
-        while (dir is not null)
-        {
-            var git = Path.Combine(dir.FullName, ".git");
-            if (Directory.Exists(git) || File.Exists(git))
-            {
-                break;
-            }
-
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("the tests run inside the repository");
         var src = Path.Combine(dir!.FullName, "apps", "api", "src", "Api");

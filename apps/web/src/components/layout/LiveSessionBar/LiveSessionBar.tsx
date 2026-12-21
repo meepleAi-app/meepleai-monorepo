@@ -3,6 +3,7 @@
 /**
  * #5464 (tappa 4 di #5297): la barra della partita in corso. Sta in cima a ogni pagina della shell, nel flusso (non
  * sopra il contenuto), con il gioco, da quanto è in corso e «Riprendi»: «Wingspan · In corso da 45 min · 3 giocatori».
+ * Sul telefono (sotto `sm`) la riga di stato è una sola e senza i giocatori, come nel telaio del telefono del mockup.
  * Mockup approvato: `admin-mockups/design_files/page-library-home-and-nav.html`, state-03-live-bar.
  *
  * Legge il server (`GET /api/v1/live-sessions/in-progress`), non uno store del client: c'è anche dopo un ricaricamento
@@ -82,7 +83,10 @@ export function LiveSessionBar(): JSX.Element | null {
         </span>
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate font-extrabold text-foreground">{title}</span>
-          <span className="block text-xs font-bold text-muted-foreground">
+          {/* Una riga sola: sul telefono (390 px) «In pausa da 1 h 10 min · 3 giocatori» andava a capo, e spezzava
+              «3 / giocatori». Come nel telaio del telefono del mockup, i giocatori stanno solo da `sm` in su (con il
+              loro « · »), e la riga, se non ci sta, finisce con i puntini. */}
+          <span className="block truncate text-xs font-bold text-muted-foreground">
             {paused ? (
               <span
                 aria-hidden="true"
@@ -94,7 +98,10 @@ export function LiveSessionBar(): JSX.Element | null {
                 className="mr-1 inline-block size-2 rounded-full bg-destructive align-[1px] ring-[3px] ring-destructive/20"
               />
             )}
-            {`${liveSessionBarLabel(session, new Date(nowMs))} · ${playersLabel(session.playerCount)}`}
+            {liveSessionBarLabel(session, new Date(nowMs))}
+            <span data-slot="live-session-bar-players" className="hidden sm:inline">
+              {` · ${playersLabel(session.playerCount)}`}
+            </span>
           </span>
         </span>
         <Link

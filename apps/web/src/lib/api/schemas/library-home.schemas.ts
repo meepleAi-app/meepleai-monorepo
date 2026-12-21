@@ -4,7 +4,9 @@
  * Un elemento per gioco dell'utente, del catalogo e privato: `gameId` è l'id del catalogo oppure, con `isPrivate`, quello
  * del gioco privato (le due pagine sono `/library/{id}` e `/library/private/{id}`). `rulesReady` ha lo stesso criterio
  * della fascia della pagina del gioco; `lastCompletedAt` è l'ultima partita completata («Ultima partita»), `inProgress`
- * una partita iniziata e non finita.
+ * una partita **non finita**: il server conta ogni stato prima di `Completed`, anche `Created` e `Setup`
+ * (`LiveSessionStatusSets.Unfinished`), come la fascia «Riprendi» della pagina del gioco. Non è «iniziata»: la barra
+ * della partita in corso (`in-progress-live-session.schemas`) vuole `InProgress` e `Paused`, la carta no.
  *
  * Le date arrivano da System.Text.Json: `2026-12-02T20:15:00Z`, con un offset, o senza (un `DateTime` di tipo non
  * specificato). Il client non le valida con `.datetime()`, che rifiuterebbe una delle forme e spegnerebbe la home per un

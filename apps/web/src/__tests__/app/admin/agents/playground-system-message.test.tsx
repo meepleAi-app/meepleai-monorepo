@@ -310,7 +310,7 @@ describe('the model override (#5460)', () => {
     expect(sentBodies()[0]).not.toHaveProperty('providerOverride');
   });
 
-  it('offers only the providers its models route to', async () => {
+  it('with the fallback list, offers only the providers its models route to', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -323,6 +323,47 @@ describe('the model override (#5460)', () => {
       'OpenRouter',
       'Ollama',
     ]);
+  });
+
+  it('choosing «Agent default» clears the model, so the agent’s own model answers', async () => {
+    act(() =>
+      usePlaygroundStore.setState({
+        providerFilter: 'OpenRouter',
+        modelOverride: 'openai/gpt-4o-mini',
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+    await user.click(await screen.findByRole('option', { name: 'Agent default' }));
+
+    expect(usePlaygroundStore.getState()).toMatchObject({
+      providerFilter: null,
+      modelOverride: null,
+    });
+    expect(screen.queryByText('Override active')).not.toBeInTheDocument();
+  });
+
+  it('choosing a provider that does not list the model clears it', async () => {
+    act(() =>
+      usePlaygroundStore.setState({
+        providerFilter: 'OpenRouter',
+        modelOverride: 'openai/gpt-4o-mini',
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+    await user.click(await screen.findByRole('option', { name: 'Ollama' }));
+
+    expect(usePlaygroundStore.getState()).toMatchObject({
+      providerFilter: 'Ollama',
+      modelOverride: null,
+    });
   });
 
   it('drops from the configuration’s list the models no client serves, and their empty group', async () => {

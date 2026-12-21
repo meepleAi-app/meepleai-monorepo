@@ -21,7 +21,6 @@ import {
   FALLBACK_PROVIDER_MODELS,
   routableModelGroups,
 } from '@/components/playground/model-override';
-import type { ModelGroups } from '@/components/playground/model-override';
 import { chatFailure } from '@/components/playground/playground-errors';
 import { RagContextViewer } from '@/components/playground/RagContextViewer';
 import { runMessages } from '@/components/playground/scenario-form';
@@ -118,7 +117,7 @@ export default function AgentPlaygroundPage() {
 
   // #5460: only the models a client serves, from the configuration's list or the fallback; the provider filters them.
   const PROVIDER_MODELS = routableModelGroups(
-    parseConfigValue<ModelGroups>(modelsConfig, 'provider_models') ?? FALLBACK_PROVIDER_MODELS
+    parseConfigValue<unknown>(modelsConfig, 'provider_models') ?? FALLBACK_PROVIDER_MODELS
   );
 
   const STRATEGY_OPTIONS =
@@ -487,6 +486,7 @@ export default function AgentPlaygroundPage() {
             <p className="text-xs text-muted-foreground">
               Override the agent&apos;s model for this request. The provider only filters the list:
               the model decides which one answers. Leave empty to use the agent&apos;s model.
+              Multi-Model asks its own models and ignores the override (#5478).
             </p>
           </div>
         )}

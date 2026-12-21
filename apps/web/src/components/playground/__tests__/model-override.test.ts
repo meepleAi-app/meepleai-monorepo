@@ -1,10 +1,11 @@
 /**
  * #5460 — the models the playground offers as an override.
  *
- * The request carries no provider: the backend picks the client from the model id (`SupportsModel` of the three
- * `ILlmClient`s). A model with «/» goes to OpenRouter, one starting with «deepseek-» to DeepSeek, any other to Ollama,
- * unless it is a bare cloud id no client serves (`LlmModelRouting.IsUnroutableBareCloudId`). So the group a model is
- * listed under must be the one that serves it, and a bare cloud id must not be offered at all.
+ * The request carries no provider: the backend picks the client from the model id (`SupportsModel` of
+ * `OpenRouterLlmClient`, `DeepSeekLlmClient` and `OllamaLlmClient`). A model with «/» goes to OpenRouter, one starting
+ * with «deepseek-» to DeepSeek, any other to Ollama, unless it is a bare cloud id no client serves
+ * (`LlmModelRouting.IsUnroutableBareCloudId`). So the fallback lists each model under the provider that serves it, and
+ * a bare cloud id is not offered at all.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -51,6 +52,25 @@ describe('routableModelGroups', () => {
     expect(routableModelGroups(fromConfiguration)).toEqual({
       OpenRouter: [{ value: 'openai/gpt-4o', label: 'GPT-4o' }],
       Ollama: [{ value: 'llama3:8b', label: 'Llama 3 8B' }],
+    });
+  });
+
+  it.each([
+    ['an array of models', [{ value: 'openai/gpt-4o', label: 'GPT-4o' }]],
+    ['a string', 'openai/gpt-4o'],
+    ['null', null],
+  ])('gives no groups, without throwing, for a configuration that is %s', (_shape, value) => {
+    expect(routableModelGroups(value)).toEqual({});
+  });
+
+  it('skips a group that is not a list, and an entry with no id', () => {
+    const fromConfiguration = {
+      OpenRouter: [null, { label: 'No id' }, { value: 'openai/gpt-4o', label: 'GPT-4o' }],
+      Ollama: 'llama3:8b',
+    };
+
+    expect(routableModelGroups(fromConfiguration)).toEqual({
+      OpenRouter: [{ value: 'openai/gpt-4o', label: 'GPT-4o' }],
     });
   });
 });

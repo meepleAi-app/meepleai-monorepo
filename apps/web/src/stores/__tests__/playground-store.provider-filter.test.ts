@@ -19,8 +19,8 @@ beforeEach(() => {
 });
 
 describe('chooseProviderFilter', () => {
-  it('with no provider, clears the model too', () => {
-    act(() => usePlaygroundStore.getState().chooseProviderFilter(null, []));
+  it('with no provider, clears the model too, even from a list that has it', () => {
+    act(() => usePlaygroundStore.getState().chooseProviderFilter(null, ['openai/gpt-4o-mini']));
 
     expect(usePlaygroundStore.getState()).toMatchObject({
       providerFilter: null,

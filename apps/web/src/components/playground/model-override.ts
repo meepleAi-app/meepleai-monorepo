@@ -1,10 +1,10 @@
 /**
- * #5460 — the models the playground offers as an override, grouped by the provider that serves them.
+ * #5460 — the models the playground offers as an override.
  *
  * The request carries no provider: the backend picks the LLM client from the model id (a «/» goes to OpenRouter,
- * «deepseek-» to DeepSeek, the rest to Ollama). The provider of the panel only filters this list. A bare cloud id
- * (`claude-…`, `gpt-4…`) reaches no client, so it is never offered, whether the list is this one or the
- * configuration's.
+ * «deepseek-» to DeepSeek, the rest to Ollama). The provider of the panel only filters the list. The fallback list
+ * files each model under the provider that serves it; a list from the configuration keeps its own groups. A bare
+ * cloud id (`claude-…`, `gpt-4…`) reaches no client, so it is never offered, whichever list it comes from.
  */
 import { isRoutableModelId } from '@/lib/llm-model-routing';
 
@@ -54,11 +54,25 @@ export const FALLBACK_PROVIDER_MODELS: ModelGroups = {
   ],
 };
 
-/** The groups with only the models a client can serve; a group left with none is dropped. */
-export function routableModelGroups(groups: ModelGroups): ModelGroups {
+/**
+ * The groups with only the models a client can serve; a group left with none is dropped.
+ *
+ * The configuration's value is parsed JSON nobody checks, and the page reads it on every render: a value of another
+ * shape (an array of models, a group that is not a list, an entry with no id) is skipped, not thrown.
+ */
+export function routableModelGroups(groups: unknown): ModelGroups {
   const routable: ModelGroups = {};
+  if (typeof groups !== 'object' || groups === null || Array.isArray(groups)) return routable;
   for (const [provider, models] of Object.entries(groups)) {
-    const served = models.filter(model => isRoutableModelId(model.value));
+    if (!Array.isArray(models)) continue;
+    const served = models.filter(
+      (model): model is ModelOption =>
+        typeof model === 'object' &&
+        model !== null &&
+        typeof (model as ModelOption).value === 'string' &&
+        typeof (model as ModelOption).label === 'string' &&
+        isRoutableModelId((model as ModelOption).value)
+    );
     if (served.length > 0) routable[provider] = served;
   }
   return routable;

@@ -25,6 +25,7 @@ const LABELS: PlayerRosterLiveProps['labels'] = {
   roleSpectator: 'Spettatore',
   rolePlayer: 'Giocatore',
   roleHost: 'Host',
+  awaitingConfirmationLabel: 'in attesa di conferma',
   addPlayerLabel: '+ Aggiungi giocatore',
 };
 
@@ -87,5 +88,34 @@ describe('PlayerRosterLive — onAddPlayer (#2505)', () => {
       />
     );
     expect(document.querySelector('[data-slot="player-roster-add"]')).toBeNull();
+  });
+});
+
+// #5368: a seat proposed to an account stays a guest until the account accepts, and the table says so.
+describe('PlayerRosterLive — a seat awaiting confirmation (#5368)', () => {
+  it('badges the seat whose account has not answered, and only that one', () => {
+    render(
+      <PlayerRosterLive
+        players={[
+          ...BASE_PLAYERS,
+          {
+            id: 'p3',
+            name: 'Luca',
+            role: 'Player',
+            score: 0,
+            isOnline: true,
+            awaitingConfirmation: true,
+          },
+        ]}
+        viewerId="p1"
+        viewerRole="Host"
+        labels={LABELS}
+      />
+    );
+
+    const badges = document.querySelectorAll('[data-slot="player-roster-awaiting-confirmation"]');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveTextContent('in attesa di conferma');
+    expect(badges[0].closest('[data-player-id]')).toHaveAttribute('data-player-id', 'p3');
   });
 });

@@ -10,6 +10,7 @@
  *   - Registered mode: search, select user, submit passes userId
  *   - onClose called on success (via mutation callback)
  *   - 409 error with "name" → shows errorDuplicateName
+ *   - 409 seat_proposal_declined → shows errorProposalDeclined (#5368)
  *   - Cancel button calls onClose
  *   - ESC key calls onClose
  */
@@ -72,6 +73,8 @@ const LABELS: AddPlayerDialogLabels = {
   searchUserPlaceholder: 'Cerca per nome…',
   confirmCta: 'Aggiungi',
   cancelCta: 'Annulla',
+  awaitingConfirmationHint: 'Gli chiediamo di confermare.',
+  errorProposalDeclined: 'Ha già rifiutato.',
   errorNoColorAvailable: 'Nessun colore disponibile.',
   errorDuplicateName: 'Nome duplicato.',
   errorColorTaken: 'Colore preso.',
@@ -247,6 +250,11 @@ describe('AddPlayerDialog (#2505)', () => {
     await waitFor(() => expect(screen.getByText('Giulia')).toBeInTheDocument());
     fireEvent.click(screen.getByText('Giulia'));
 
+    // #5368: the host is told the account is asked, not seated, before confirming.
+    expect(
+      document.querySelector('[data-slot="add-player-awaiting-confirmation"]')
+    ).toHaveTextContent('Gli chiediamo di confermare.');
+
     // Submit
     fireEvent.click(screen.getByText('Aggiungi'));
 
@@ -259,6 +267,23 @@ describe('AddPlayerDialog (#2505)', () => {
       }),
       expect.any(Object)
     );
+  });
+
+  it('guest mode: says nothing about a confirmation, since nobody is asked (#5368)', () => {
+    render(
+      <AddPlayerDialog
+        sessionId={SESSION_ID}
+        players={[]}
+        open={true}
+        onClose={vi.fn()}
+        labels={LABELS}
+      />,
+      { wrapper: makeWrapper(new QueryClient()) }
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Es. Marco'), { target: { value: 'Marco' } });
+
+    expect(document.querySelector('[data-slot="add-player-awaiting-confirmation"]')).toBeNull();
   });
 
   // #5150: a seat takes 50 characters, a profile name up to 128. Sent whole, the server refuses it.
@@ -371,5 +396,39 @@ describe('AddPlayerDialog (#2505)', () => {
     fireEvent.click(screen.getByText('Aggiungi'));
 
     await waitFor(() => expect(screen.getByText('Nome duplicato.')).toBeInTheDocument());
+  });
+
+  // #5368: the server refuses to propose a seat again to an account that declined one in this game.
+  it('shows errorProposalDeclined on the 409 seat_proposal_declined, not the generic error', async () => {
+    const { ApiError } = await import('@/lib/api/core/errors');
+    mutateMock.mockImplementation((_req, { onError }) =>
+      onError?.(
+        new ApiError({
+          message: 'This account already declined a seat in this session',
+          statusCode: 409,
+          code: 'seat_proposal_declined',
+        })
+      )
+    );
+
+    const qc = new QueryClient();
+    render(
+      <AddPlayerDialog
+        sessionId={SESSION_ID}
+        players={[]}
+        open={true}
+        onClose={vi.fn()}
+        labels={LABELS}
+      />,
+      { wrapper: makeWrapper(qc) }
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('Es. Marco'), {
+      target: { value: 'Marco' },
+    });
+    fireEvent.click(screen.getByText('Aggiungi'));
+
+    await waitFor(() => expect(screen.getByText('Ha già rifiutato.')).toBeInTheDocument());
+    expect(screen.queryByText('Errore generico.')).not.toBeInTheDocument();
   });
 });

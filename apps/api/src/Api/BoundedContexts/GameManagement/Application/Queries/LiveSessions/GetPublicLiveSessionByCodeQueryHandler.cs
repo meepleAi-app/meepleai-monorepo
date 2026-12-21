@@ -48,6 +48,8 @@ internal sealed class GetPublicLiveSessionByCodeQueryHandler
         // judged by shape; so does the seat of a deleted user, whose UserId is set to null. A seat taken away from the
         // table is not shown: the page reads the game being played, and the web app drops those seats already. Nobody
         // else leaves the scoreboard: only an unfit name becomes neutral.
+        // #5368: a seat proposed to an account that has not answered shows a neutral label, not the host's text: the host
+        // usually writes the profile name of the person proposed. The table (IsAuthorizedParticipant) keeps the label.
         var seats = session.Players.Where(p => p.IsActive).ToList();
         var accounts = await LinkedAccounts
             .ReadAsync(_db, seats.Select(p => p.UserId), cancellationToken)
@@ -56,7 +58,9 @@ internal sealed class GetPublicLiveSessionByCodeQueryHandler
         var players = seats
             .Select(p => new PublicLiveSessionPlayerDto(
                 p.Id,
-                PlayerDisplayNames.ForPublicSeat(p.DisplayName, p.UserId, accounts, PlayerDisplayNames.Player),
+                p.AwaitsConfirmation
+                    ? PlayerDisplayNames.AwaitingConfirmation
+                    : PlayerDisplayNames.ForPublicSeat(p.DisplayName, p.UserId, accounts, PlayerDisplayNames.Player),
                 p.Color,
                 p.TotalScore,
                 p.CurrentRank,

@@ -260,6 +260,47 @@ public sealed class GameNightSharedSummaryEndpointsTests
         mvp.GetProperty("wins").GetInt32().Should().Be(1, "the wins of the others are not his, and two guests are two players");
     }
 
+    /// <summary>
+    /// #5368: a seat added at the live table of a night joins the tracking session as a guest under the host's label, and
+    /// the host usually labels it with the profile name of the person proposed. Until that person answers, the shared
+    /// summary shows a neutral label; a plain guest with the same name keeps it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [Trait("Issue", "5368")]
+    public async Task SharedSummary_does_not_name_a_seat_waiting_for_the_answer_of_the_account_it_is_proposed_to(bool proposed)
+    {
+        const string label = "Marta Rossi";
+        string shareToken;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var anna = AddUser(db, AnnaAddress, "Anna");
+            var marta = AddUser(db, MartaAddress, label);
+            var gameId = AddGame(db, anna);
+            var trackingId = AddGameInProgress(db, gameId, anna, ("Anna", anna, null), (label, null, proposed ? marta : null));
+            shareToken = AddSharedNightInProgress(db, anna, gameId, trackingId);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var response = await _client.GetAsync($"/api/v1/game-nights/shared/{shareToken}/summary", Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        var names = JsonDocument.Parse(body).RootElement.GetProperty("games").EnumerateArray().Single()
+            .GetProperty("topPlayers").EnumerateArray().Select(p => p.GetProperty("playerName").GetString()).ToList();
+        if (proposed)
+        {
+            body.Should().NotContain(label, "the account proposed has not agreed to sit");
+            names.Should().BeEquivalentTo("Anna", "in attesa di conferma");
+        }
+        else
+        {
+            names.Should().BeEquivalentTo(new[] { "Anna", label }, "a guest keeps the name the host gave it");
+        }
+    }
+
     [Fact]
     public async Task ParticipantSummary_keeps_the_seat_names_as_the_players_of_the_night_know_them()
     {
@@ -374,6 +415,105 @@ public sealed class GameNightSharedSummaryEndpointsTests
         }
         db.GameNightEvents.Add(night);
         return (eventId, shareToken);
+    }
+
+    /// <summary>
+    /// #5368: a game of the night still being played. A tracking session with its participants, unranked, and the live game
+    /// that hangs off it, with the same seats; a seat with <c>ProposedTo</c> waits for that account's answer, and is a guest
+    /// in the tracking session until then. Returns the id of the tracking session.
+    /// </summary>
+    private static Guid AddGameInProgress(
+        MeepleAiDbContext db, Guid gameId, Guid ownerId, params (string Name, Guid? UserId, Guid? ProposedTo)[] seats)
+    {
+        var session = new SessionEntity
+        {
+            Id = Guid.NewGuid(),
+            UserId = ownerId,
+            GameId = gameId,
+            SessionCode = "GNL" + Guid.NewGuid().ToString("N")[..3].ToUpperInvariant(),
+            SessionType = "Standard",
+            Status = "Active",
+            SessionDate = DateTime.UtcNow,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = ownerId,
+        };
+        var live = new LiveGameSessionEntity
+        {
+            Id = Guid.NewGuid(),
+            SessionCode = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant(),
+            GameId = gameId,
+            GameName = "Brass",
+            CreatedByUserId = ownerId,
+            Status = 2, // InProgress
+            CreatedAt = DateTime.UtcNow.AddHours(-1),
+            StartedAt = DateTime.UtcNow.AddHours(-1),
+            UpdatedAt = DateTime.UtcNow,
+            ScoringConfigJson = """{"enabledDimensions":["points"],"dimensionUnits":{"points":"pts"}}""",
+            TrackingSessionId = session.Id,
+        };
+        var colors = new[] { "Red", "Blue", "Green", "Yellow" };
+        for (var i = 0; i < seats.Length; i++)
+        {
+            session.Participants.Add(new ParticipantEntity
+            {
+                Id = Guid.NewGuid(),
+                SessionId = session.Id,
+                UserId = seats[i].UserId,
+                DisplayName = seats[i].Name,
+                IsOwner = seats[i].UserId == ownerId,
+                JoinOrder = i + 1,
+                CreatedAt = DateTime.UtcNow,
+            });
+            live.Players.Add(new SessionPlayerEntity
+            {
+                Id = Guid.NewGuid(),
+                LiveGameSessionId = live.Id,
+                UserId = seats[i].UserId,
+                ProposedUserId = seats[i].ProposedTo,
+                ProposedAt = seats[i].ProposedTo is null ? null : DateTime.UtcNow,
+                DisplayName = seats[i].Name,
+                Color = colors[i],
+                Role = i == 0 ? "Host" : "Player",
+                JoinedAt = DateTime.UtcNow,
+                IsActive = true,
+            });
+        }
+        db.SessionTrackingSessions.Add(session);
+        db.LiveGameSessions.Add(live);
+        return session.Id;
+    }
+
+    /// <summary>A shared night with one game, <paramref name="trackingId"/>, still being played; returns its token.</summary>
+    private static string AddSharedNightInProgress(MeepleAiDbContext db, Guid organizerId, Guid gameId, Guid trackingId)
+    {
+        var eventId = Guid.NewGuid();
+        var shareToken = $"share{Guid.NewGuid():N}";
+        var night = new GameNightEventEntity
+        {
+            Id = eventId,
+            OrganizerId = organizerId,
+            Title = "Serata in corso",
+            ScheduledAt = DateTimeOffset.UtcNow.AddHours(-2),
+            GameIdsJson = JsonSerializer.Serialize(new List<Guid> { gameId }),
+            Status = "InProgress",
+            ShareToken = shareToken,
+            IsShared = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow,
+        };
+        night.Sessions.Add(new GameNightSessionEntity
+        {
+            Id = Guid.NewGuid(),
+            GameNightEventId = eventId,
+            SessionId = trackingId,
+            GameId = gameId,
+            GameTitle = "Brass",
+            PlayOrder = 1,
+            Status = "InProgress",
+            StartedAt = DateTimeOffset.UtcNow.AddHours(-1),
+        });
+        db.GameNightEvents.Add(night);
+        return shareToken;
     }
 
     private static Guid AddGame(MeepleAiDbContext db, Guid createdBy)

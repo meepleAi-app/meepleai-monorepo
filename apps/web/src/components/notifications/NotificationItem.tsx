@@ -23,6 +23,7 @@ import {
   XCircle,
   FileCheck,
   Link as LinkIcon,
+  UserPlus,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
@@ -32,6 +33,8 @@ import { logger } from '@/lib/logger';
 import { isSafeRelativeLink } from '@/lib/url-safety';
 import { cn } from '@/lib/utils';
 import { useNotificationStore } from '@/stores/notification/store';
+
+import { SeatProposalActions, seatProposalSessionId } from './SeatProposalActions';
 
 export interface NotificationItemProps {
   notification: NotificationDto;
@@ -77,7 +80,11 @@ export function NotificationItem({ notification }: NotificationItemProps) {
   // Check if KB indexing complete notification (Issue #4947)
   const isKbReady = notification.type === 'document_ready';
 
-  return (
+  // #5368: a seat proposed at a live game is answered from here. The answer buttons sit outside the card's button,
+  // since a button cannot hold another.
+  const seatProposal = seatProposalSessionId(notification) != null;
+
+  const card = (
     <button
       onClick={handleClick}
       className={cn(
@@ -140,6 +147,22 @@ export function NotificationItem({ notification }: NotificationItemProps) {
       </div>
     </button>
   );
+
+  if (!seatProposal) return card;
+
+  return (
+    <div>
+      {card}
+      <div className="px-3 pb-3 pl-11">
+        <SeatProposalActions
+          notification={notification}
+          onAnswered={() => {
+            if (!notification.isRead) void markAsRead(notification.id);
+          }}
+        />
+      </div>
+    </div>
+  );
 }
 
 // ============================================================================
@@ -175,6 +198,8 @@ function getTypeIcon(type: string): React.ComponentType<{ className?: string }> 
       return XCircle;
     case 'agent_ready':
       return Bot;
+    case 'live_session_seat_proposed':
+      return UserPlus;
     case 'game_night_invitation':
     case 'game_night_rsvp_received':
     case 'game_night_cancelled':

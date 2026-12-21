@@ -162,6 +162,15 @@ export interface LiveSessionsClient {
   /** Remove a player from the session */
   removePlayer(sessionId: string, playerId: string): Promise<void>;
 
+  /**
+   * #5368: the caller accepts the seat proposed to them in this game: the seat becomes theirs, with their profile name.
+   * 404 when there is nothing to accept any more, 409 when the game is over.
+   */
+  acceptSeatProposal(sessionId: string): Promise<void>;
+
+  /** #5368: the caller declines the seat proposed to them in this game, which stays a guest. 404 when it is gone. */
+  declineSeatProposal(sessionId: string): Promise<void>;
+
   /** Update player turn order */
   updateTurnOrder(sessionId: string, request: UpdateTurnOrderRequest): Promise<void>;
 
@@ -463,6 +472,26 @@ export function createLiveSessionsClient({
     async removePlayer(sessionId, playerId) {
       await httpClient.delete(
         `${BASE}/${encodeURIComponent(sessionId)}/players/${encodeURIComponent(playerId)}`
+      );
+    },
+
+    // #5368: never retried. A second send of an answer that went through finds no proposal and answers 404, which the
+    // user would read as a failure.
+    async acceptSeatProposal(sessionId) {
+      await httpClient.post(
+        `${BASE}/${encodeURIComponent(sessionId)}/seat-proposal/accept`,
+        undefined,
+        undefined,
+        { retry: { skipRetry: true } }
+      );
+    },
+
+    async declineSeatProposal(sessionId) {
+      await httpClient.post(
+        `${BASE}/${encodeURIComponent(sessionId)}/seat-proposal/decline`,
+        undefined,
+        undefined,
+        { retry: { skipRetry: true } }
       );
     },
 

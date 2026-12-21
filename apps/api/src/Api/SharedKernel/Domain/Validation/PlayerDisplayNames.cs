@@ -27,6 +27,13 @@ internal static class PlayerDisplayNames
     /// <summary>The organizer of a night, with no usable name.</summary>
     public const string Organizer = "Organizzatore";
 
+    /// <summary>
+    /// #5368: a seat proposed to an account that has not answered yet, as a public page shows it. The name on that seat is
+    /// the host's text, and the host usually writes the profile name of the person proposed: shown to whoever holds the
+    /// code, it named an account that never agreed to be seated.
+    /// </summary>
+    public const string AwaitingConfirmation = "in attesa di conferma";
+
     /// <summary>The name to show other players for a user with <paramref name="email"/>; <paramref name="fallback"/> when there is none.</summary>
     public static string ForOthers(string? displayName, string? email, string fallback)
     {

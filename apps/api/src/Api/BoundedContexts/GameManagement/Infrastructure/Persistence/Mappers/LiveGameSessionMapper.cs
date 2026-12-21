@@ -82,6 +82,9 @@ internal static class LiveGameSessionMapper
                 Id = player.Id,
                 LiveGameSessionId = domain.Id,
                 UserId = player.UserId,
+                ProposedUserId = player.ProposedUserId, // #5368
+                ProposedAt = player.ProposedAt,
+                DeclinedByUserId = player.DeclinedByUserId,
                 DisplayName = player.DisplayName,
                 Color = player.Color.ToString(),
                 Role = player.Role.ToString(),
@@ -211,6 +214,9 @@ internal static class LiveGameSessionMapper
             domainPlayer.UpdateScore(entityPlayer.TotalScore, entityPlayer.CurrentRank);
             if (entityPlayer.TeamId.HasValue) domainPlayer.AssignToTeam(entityPlayer.TeamId.Value);
             if (!entityPlayer.IsActive) domainPlayer.Deactivate();
+            // #5368: after Deactivate, which drops a proposal (an inactive seat never keeps one).
+            domainPlayer.RestoreProposal(
+                entityPlayer.ProposedUserId, entityPlayer.ProposedAt, entityPlayer.DeclinedByUserId);
         }
 
         var teams = entity.Teams.Select(t => new LiveSessionTeam(

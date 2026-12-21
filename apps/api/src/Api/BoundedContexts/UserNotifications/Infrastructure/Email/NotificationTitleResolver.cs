@@ -27,6 +27,7 @@ internal static class NotificationTitleResolver
         if (type == NotificationType.GameNightRsvpReceived) return "RSVP ricevuto";
         if (type == NotificationType.GameNightReminder) return "Promemoria Serata";
         if (type == NotificationType.GameNightCancelled) return "Serata annullata";
+        if (type == NotificationType.LiveSessionSeatProposed) return "Ti hanno proposto un posto";
         if (type == NotificationType.AgentReady) return "Agente pronto";
         if (type == NotificationType.AgentCreationFailed) return "Creazione agent fallita";
         if (type == NotificationType.LoanReminder) return "Promemoria prestito";

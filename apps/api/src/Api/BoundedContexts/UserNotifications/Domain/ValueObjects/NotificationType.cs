@@ -89,6 +89,9 @@ internal sealed class NotificationType : ValueObject
     public static readonly NotificationType GameNightReminder = new("game_night_reminder");
     public static readonly NotificationType GameNightCancelled = new("game_night_cancelled");
 
+    // #5368: a seat of a live game was proposed to the recipient, who accepts or declines it. In-app only.
+    public static readonly NotificationType LiveSessionSeatProposed = new("live_session_seat_proposed");
+
     // GDPR Art. 17: Account deletion confirmation
     public static readonly NotificationType GdprAccountDeleted = new("gdpr_account_deleted");
 
@@ -171,6 +174,7 @@ internal sealed class NotificationType : ValueObject
             "game_night_rsvp_received" => GameNightRsvpReceived,
             "game_night_reminder" => GameNightReminder,
             "game_night_cancelled" => GameNightCancelled,
+            "live_session_seat_proposed" => LiveSessionSeatProposed,
             "admin_access_request_created" => AdminAccessRequestCreated,
             "admin_manual_notification" => AdminManualNotification,
             "admin_pdf_processing_started" => AdminPdfProcessingStarted,

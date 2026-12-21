@@ -38,6 +38,13 @@ export interface AddPlayerDialogLabels {
   readonly searchUserPlaceholder: string;
   readonly confirmCta: string;
   readonly cancelCta: string;
+  /**
+   * #5368: under a registered user once chosen. The seat is proposed to that account, and stays a guest with that
+   * name until the account accepts.
+   */
+  readonly awaitingConfirmationHint: string;
+  /** #5368: the account already declined a seat in this game, and the server refuses to propose it again (409). */
+  readonly errorProposalDeclined: string;
   readonly errorNoColorAvailable: string;
   readonly errorDuplicateName: string;
   readonly errorColorTaken: string;
@@ -56,6 +63,9 @@ export interface AddPlayerDialogProps {
   readonly onClose: () => void;
   readonly labels: AddPlayerDialogLabels;
 }
+
+/** #5368: the code of the 409 for a seat proposed again to an account that declined one in this game. */
+const SEAT_PROPOSAL_DECLINED_CODE = 'seat_proposal_declined';
 
 // ─── Focus trap helper ────────────────────────────────────────────────────────
 
@@ -181,7 +191,9 @@ export function AddPlayerDialog({
             onClose();
           },
           onError: err => {
-            if (err instanceof ApiError && err.statusCode === 409) {
+            if (err instanceof ApiError && err.code === SEAT_PROPOSAL_DECLINED_CODE) {
+              setErrorMessage(labels.errorProposalDeclined);
+            } else if (err instanceof ApiError && err.statusCode === 409) {
               const msg = err.message.toLowerCase();
               if (msg.includes('name')) {
                 setErrorMessage(labels.errorDuplicateName);
@@ -339,12 +351,21 @@ export function AddPlayerDialog({
 
               {/* Selected user display */}
               {selectedUserId != null && displayName && (
-                <p
-                  className="mt-1 text-sm text-muted-foreground"
-                  data-slot="add-player-selected-user"
-                >
-                  {displayName}
-                </p>
+                <>
+                  <p
+                    className="mt-1 text-sm text-muted-foreground"
+                    data-slot="add-player-selected-user"
+                  >
+                    {displayName}
+                  </p>
+                  {/* #5368: the account is asked, not seated: say so before the host confirms. */}
+                  <p
+                    className="mt-1 text-xs text-muted-foreground"
+                    data-slot="add-player-awaiting-confirmation"
+                  >
+                    {labels.awaitingConfirmationHint}
+                  </p>
+                </>
               )}
 
               {/* Search results dropdown */}

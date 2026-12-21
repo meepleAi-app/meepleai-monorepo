@@ -42,6 +42,8 @@ internal static class GameNightSummaryPublicSeats
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
+        var awaiting = await AwaitingConfirmationAsync(db, sessionIds, cancellationToken).ConfigureAwait(false);
+
         return rows
             .Select(r => new Seat(
                 r.Id,
@@ -49,19 +51,54 @@ internal static class GameNightSummaryPublicSeats
                 r.DisplayName,
                 r.FinalRank,
                 r.UserId,
-                r.HasAccount ? new PlayerDisplayNames.LinkedAccount(r.AccountName, r.AccountEmail) : null))
+                r.HasAccount ? new PlayerDisplayNames.LinkedAccount(r.AccountName, r.AccountEmail) : null,
+                r.UserId is null && awaiting.Contains((r.SessionId, r.DisplayName))))
             .ToList();
     }
 
     /// <summary>
+    /// #5368: the guests of these tracking sessions whose live seat is proposed to an account that has not answered, by
+    /// tracking session and name. A seat added at the live table of a night joins the tracking session as a guest under
+    /// the same name (<c>AddPlayerToLiveSessionCommandHandler</c>), and acceptance finds it again by that name
+    /// (<c>LinkGuestParticipantCommand</c>): the same match tells which guest is still waiting.
+    /// </summary>
+    private static async Task<HashSet<(Guid SessionId, string DisplayName)>> AwaitingConfirmationAsync(
+        MeepleAiDbContext db, IReadOnlyCollection<Guid> sessionIds, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from live in db.LiveGameSessions.AsNoTracking()
+                where live.TrackingSessionId != null && sessionIds.Contains(live.TrackingSessionId.Value)
+                from seat in live.Players
+                where seat.IsActive && seat.ProposedUserId != null
+                select new { SessionId = live.TrackingSessionId!.Value, seat.DisplayName })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return rows.Select(r => (r.SessionId, r.DisplayName)).ToHashSet();
+    }
+
+    /// <summary>
     /// A seat; <paramref name="UserId"/> is null for a guest, and <paramref name="Account"/> is the account it is linked
-    /// to, null for a guest and for an account that is gone.
+    /// to, null for a guest and for an account that is gone. <paramref name="AwaitsConfirmation"/>: a guest whose live
+    /// seat is proposed to an account that has not answered (#5368).
     /// </summary>
     internal sealed record Seat(
-        Guid Id, Guid SessionId, string DisplayName, int? FinalRank, Guid? UserId, PlayerDisplayNames.LinkedAccount? Account)
+        Guid Id,
+        Guid SessionId,
+        string DisplayName,
+        int? FinalRank,
+        Guid? UserId,
+        PlayerDisplayNames.LinkedAccount? Account,
+        bool AwaitsConfirmation = false)
     {
-        /// <summary>The seat's name fit for anyone to read; <paramref name="fallback"/> when there is none.</summary>
+        /// <summary>
+        /// The seat's name fit for anyone to read; <paramref name="fallback"/> when there is none. A seat awaiting
+        /// confirmation shows <see cref="PlayerDisplayNames.AwaitingConfirmation"/>: its name is the host's text, usually
+        /// the profile name of the person proposed (#5368).
+        /// </summary>
         public string PublicName(string fallback) =>
-            PlayerDisplayNames.ForPublicSeat(DisplayName, UserId, Account, fallback);
+            AwaitsConfirmation
+                ? PlayerDisplayNames.AwaitingConfirmation
+                : PlayerDisplayNames.ForPublicSeat(DisplayName, UserId, Account, fallback);
     }
 }

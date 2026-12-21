@@ -184,11 +184,12 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
         live.GameId.Should().Be(gameId);
         live.PrivateGameId.Should().BeNull();
         live.ScoringConfig.EnabledDimensions.Should().Equal("Punti");
-        live.Players.Where(p => p.IsActive).Select(p => (p.UserId, p.DisplayName, p.Role)).Should().BeEquivalentTo(new[]
+        // #5368: Giulia's account is proposed the seat, and until she accepts the seat is a guest with that name.
+        live.Players.Where(p => p.IsActive).Select(p => (p.UserId, p.ProposedUserId, p.DisplayName, p.Role)).Should().BeEquivalentTo(new[]
         {
-            ((Guid?)userId, "Aaron", PlayerRole.Host),
-            ((Guid?)companionId, "Giulia", PlayerRole.Player),
-            ((Guid?)null, "Marta", PlayerRole.Player),
+            ((Guid?)userId, (Guid?)null, "Aaron", PlayerRole.Host),
+            ((Guid?)null, (Guid?)companionId, "Giulia", PlayerRole.Player),
+            ((Guid?)null, (Guid?)null, "Marta", PlayerRole.Player),
         });
 
         live.TrackingSessionId.Should().NotBeNull("un gioco del catalogo ha il companion di tracciamento (ADR-083)");

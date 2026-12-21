@@ -111,7 +111,8 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
         // 3. Check Email channel
         try
         {
-            if (!inQuietHours && (preferences == null || IsEmailEnabledForType(preferences, message.Type)))
+            if (!inQuietHours && !IsInAppOnly(message.Type)
+                && (preferences == null || IsEmailEnabledForType(preferences, message.Type)))
             {
                 var emailItem = NotificationQueueItem.Create(
                     channelType: NotificationChannelType.Email,
@@ -137,7 +138,8 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
         // 4. Check Slack DM channel
         try
         {
-            if (!inQuietHours && preferences is { SlackEnabled: true } && IsSlackEnabledForType(preferences, message.Type))
+            if (!inQuietHours && !IsInAppOnly(message.Type)
+                && preferences is { SlackEnabled: true } && IsSlackEnabledForType(preferences, message.Type))
             {
                 var slackConnection = await _slackConnectionRepository.GetActiveByUserIdAsync(message.RecipientUserId, ct).ConfigureAwait(false);
                 if (slackConnection is { IsActive: true })
@@ -306,6 +308,7 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
         if (type == NotificationType.GameNightRsvpReceived) return "RSVP ricevuto";
         if (type == NotificationType.GameNightReminder) return "Promemoria Serata";
         if (type == NotificationType.GameNightCancelled) return "Serata annullata";
+        if (type == NotificationType.LiveSessionSeatProposed) return "Ti hanno proposto un posto";
         if (type == NotificationType.AgentReady) return "Agente pronto";
         if (type == NotificationType.AgentCreationFailed) return "Creazione agent fallita";
         if (type == NotificationType.LoanReminder) return "Promemoria prestito";
@@ -336,6 +339,14 @@ internal sealed class NotificationDispatcher : INotificationDispatcher
 
         return "Notifica MeepleAI";
     }
+
+    /// <summary>
+    /// #5368: types that never leave the app, whatever the preferences, also when the recipient has none. A seat proposal
+    /// carries the name of a live game, which is free text of whoever proposes, and until #5447 anyone can propose a seat to
+    /// any account: by email or Slack it would be a channel to write to strangers. In-app, the recipient reads it where
+    /// they answer it.
+    /// </summary>
+    private static bool IsInAppOnly(NotificationType type) => type == NotificationType.LiveSessionSeatProposed;
 
     /// <summary>
     /// Checks if email delivery is enabled for a given notification type based on user preferences.

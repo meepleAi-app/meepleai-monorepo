@@ -77,6 +77,17 @@ describe('composeSessionLiveState — initial DTO → base state', () => {
     expect(alice?.isOnline).toBe(true);
   });
 
+  // #5368: a seat proposed to an account is a guest until the account accepts; the roster has to know.
+  it('carries a seat awaiting confirmation, and adds nothing to the others', () => {
+    const state = composeSessionLiveState(
+      { ...BASE_SESSION, players: [PLAYER_ALICE, { ...PLAYER_BOB, awaitingConfirmation: true }] },
+      []
+    );
+
+    expect(state.players.find(p => p.id === 'p-bob')?.awaitingConfirmation).toBe(true);
+    expect(state.players.find(p => p.id === 'p-alice')).not.toHaveProperty('awaitingConfirmation');
+  });
+
   it('maps status InProgress', () => {
     const state = composeSessionLiveState(BASE_SESSION, []);
     expect(state.status).toBe('InProgress');

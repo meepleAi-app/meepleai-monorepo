@@ -7032,6 +7032,10 @@ namespace Api.Infrastructure.Migrations
                         .HasDefaultValue(0)
                         .HasColumnName("current_rank");
 
+                    b.Property<Guid?>("DeclinedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("declined_by_user_id");
+
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -7051,6 +7055,14 @@ namespace Api.Infrastructure.Migrations
                     b.Property<Guid>("LiveGameSessionId")
                         .HasColumnType("uuid")
                         .HasColumnName("live_game_session_id");
+
+                    b.Property<DateTime?>("ProposedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proposed_at");
+
+                    b.Property<Guid?>("ProposedUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("proposed_user_id");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -7074,8 +7086,16 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DeclinedByUserId")
+                        .HasDatabaseName("ix_session_players_declined_by_user_id")
+                        .HasFilter("declined_by_user_id IS NOT NULL");
+
                     b.HasIndex("LiveGameSessionId")
                         .HasDatabaseName("ix_session_players_session_id");
+
+                    b.HasIndex("ProposedUserId")
+                        .HasDatabaseName("ix_session_players_proposed_user_id")
+                        .HasFilter("proposed_user_id IS NOT NULL");
 
                     b.HasIndex("TeamId");
 
@@ -17607,11 +17627,21 @@ namespace Api.Infrastructure.Migrations
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.SessionPlayerEntity", b =>
                 {
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("DeclinedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.LiveGameSessionEntity", "LiveGameSession")
                         .WithMany("Players")
                         .HasForeignKey("LiveGameSessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ProposedUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Api.Infrastructure.Entities.GameManagement.SessionTeamEntity", "Team")
                         .WithMany("Players")

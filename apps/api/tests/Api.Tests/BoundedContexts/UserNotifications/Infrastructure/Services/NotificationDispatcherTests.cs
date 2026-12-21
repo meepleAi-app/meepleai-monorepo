@@ -421,6 +421,7 @@ public class NotificationDispatcherTests
     [InlineData("badge_earned", "Badge ottenuto")]
     [InlineData("share_request_created", "Nuova Share Request")]
     [InlineData("game_night_invitation", "Invito Serata")]
+    [InlineData("live_session_seat_proposed", "Ti hanno proposto un posto")] // #5368
     public async Task DispatchAsync_UsesFriendlyTitleNotTypeName(string typeValue, string expectedTitleFragment)
     {
         // Arrange
@@ -793,5 +794,44 @@ public class NotificationDispatcherTests
             .Select(a => a.DerivedType);
 
         declared.Should().BeEquivalentTo(PayloadTexts.Select(row => row.Data.Item1.GetType()));
+    }
+
+    /// <summary>
+    /// #5368: a seat proposal carries the name of a live game, free text of whoever proposes, and until #5447 anyone can
+    /// propose to any account: it never leaves the app, not by email (also with no preferences, which otherwise default
+    /// to email) nor by Slack DM.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DispatchAsync_SeatProposal_StaysInApp_WhateverThePreferences(bool withPreferences)
+    {
+        var userId = Guid.NewGuid();
+        if (withPreferences)
+        {
+            _prefsRepoMock.Setup(r => r.GetByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new NotificationPreferences(userId));
+            _slackConnRepoMock.Setup(r => r.GetActiveByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(SlackConnection.Create(userId, "U01ABC", "T01ABC", "TestWorkspace", "xoxb-token", "D01ABC"));
+        }
+
+        var message = CreateMessage(
+            type: NotificationType.LiveSessionSeatProposed,
+            recipientUserId: userId,
+            payload: new GenericPayload("Ti hanno proposto un posto", "Anna ti ha proposto un posto nella partita «Catan»."));
+
+        await CreateSut().DispatchAsync(message);
+
+        _notificationRepoMock.Verify(
+            r => r.AddAndCommitAsync(
+                It.Is<Notification>(n => n.UserId == userId && n.Type == NotificationType.LiveSessionSeatProposed),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _queueRepoMock.Verify(
+            r => r.AddRangeAsync(
+                It.Is<IEnumerable<NotificationQueueItem>>(items => items.Any(i =>
+                    i.ChannelType == NotificationChannelType.Email || i.ChannelType == NotificationChannelType.SlackUser)),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 }

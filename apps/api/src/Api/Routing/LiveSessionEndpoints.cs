@@ -107,8 +107,31 @@ internal static class LiveSessionEndpoints
             .Produces(400)
             .Produces(403) // #4398: only the session host adds players
             .Produces(404)
+            .Produces(422) // #5368: a userId with no account that can be proposed: "player_not_found"
             .WithTags("LiveSessions")
-            .WithSummary("Add a player to the session");
+            .WithSummary("Add a player to the session")
+            .WithDescription("#5368: a userId other than the caller's is a proposal: the seat is a guest with the given name until that account accepts (POST /live-sessions/{sessionId}/seat-proposal/accept). The caller's own userId is linked at once.");
+
+        // #5368: the account a seat was proposed to answers. Only the authenticated caller, never an id of the request: the
+        // caller is not a participant yet, so there is no participant filter, and the handler finds the seat proposed to them.
+        group.MapPost("/live-sessions/{sessionId}/seat-proposal/accept", HandleAcceptSeatProposal)
+            .RequireAuthenticatedUser()
+            .Produces(204)
+            .Produces(401)
+            .Produces(404) // no seat of this game is proposed to the caller
+            .Produces(409) // the game is completed: the seat stays a guest
+            .WithTags("LiveSessions")
+            .WithSummary("Accept the seat proposed to the caller")
+            .WithDescription("#5368: links the seat proposed to the caller to their account, with the name of their profile written by the server (a name already taken becomes «Name (2)»).");
+
+        group.MapPost("/live-sessions/{sessionId}/seat-proposal/decline", HandleDeclineSeatProposal)
+            .RequireAuthenticatedUser()
+            .Produces(204)
+            .Produces(401)
+            .Produces(404) // no seat of this game is proposed to the caller (already answered, removed, or the game closed)
+            .WithTags("LiveSessions")
+            .WithSummary("Decline the seat proposed to the caller")
+            .WithDescription("#5368: drops the proposal; the seat stays a guest with its name.");
 
         group.MapDelete("/live-sessions/{sessionId}/players/{playerId}", HandleRemovePlayer)
             .RequireAuthenticatedUser()
@@ -575,6 +598,32 @@ internal static class LiveSessionEndpoints
 
         var playerId = await mediator.Send(command, cancellationToken).ConfigureAwait(false);
         return Results.Created($"/api/v1/live-sessions/{sessionId}/players/{playerId}", playerId);
+    }
+
+    /// <summary>#5368: the caller accepts the seat proposed to them; the caller comes from the principal.</summary>
+    private static async Task<IResult> HandleAcceptSeatProposal(
+        Guid sessionId,
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        await mediator.Send(
+            new AcceptLiveSeatProposalCommand(sessionId, httpContext.User.GetUserId()),
+            cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
+    }
+
+    /// <summary>#5368: the caller declines the seat proposed to them; the caller comes from the principal.</summary>
+    private static async Task<IResult> HandleDeclineSeatProposal(
+        Guid sessionId,
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        await mediator.Send(
+            new DeclineLiveSeatProposalCommand(sessionId, httpContext.User.GetUserId()),
+            cancellationToken).ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> HandleRemovePlayer(

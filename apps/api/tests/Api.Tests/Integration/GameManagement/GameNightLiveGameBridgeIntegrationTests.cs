@@ -1015,7 +1015,7 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
 
     /// <summary>
     /// #5190 — the same for an account added at the table: they join the record with their account, so they can win.
-    /// A spectator does not play, and stays out of it.
+    /// A spectator does not play, and stays out of it. #5368: once the account has accepted the seat.
     /// </summary>
     [Fact(DisplayName = "An account added from the live joins the tracking session; a spectator does not")]
     [Trait("Issue", "5190")]
@@ -1037,6 +1037,13 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
             liveId, "Arriva Tardi", PlayerColor.Yellow, UserId: latecomer, RequestedByUserId: organizer));
         await SendAsync(new AddPlayerToLiveSessionCommand(
             liveId, "Guarda Soltanto", PlayerColor.Purple, UserId: watcher, Role: PlayerRole.Spectator, RequestedByUserId: organizer));
+
+        // #5368: from the table another account is a proposal, so it joins the record as a guest until it accepts; then
+        // that participant is the account's, under the seat's name.
+        (await TrackingParticipantsAsync(started.SessionId)).Should().NotContain(p => p.UserId == latecomer)
+            .And.ContainSingle(p => p.UserId == null && p.DisplayName == "Arriva Tardi");
+        await SendAsync(new AcceptLiveSeatProposalCommand(liveId, latecomer));
+        await SendAsync(new AcceptLiveSeatProposalCommand(liveId, watcher));
 
         var participants = await TrackingParticipantsAsync(started.SessionId);
         participants.Should().ContainSingle(p => p.UserId == latecomer).Which.DisplayName.Should().Be("Arriva Tardi");

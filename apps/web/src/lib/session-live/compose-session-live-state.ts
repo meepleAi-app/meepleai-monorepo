@@ -56,6 +56,11 @@ export interface LivePlayerState {
   readonly role: 'Spectator' | 'Player' | 'Host';
   readonly score: number;
   readonly isOnline: boolean;
+  /**
+   * #5368: the seat was proposed to an account that has not answered; until then it is a guest. Present only when
+   * true, so a state built without it compares equal to the one built before the flag existed.
+   */
+  readonly awaitingConfirmation?: true;
 }
 
 export interface LiveLogEntry {
@@ -103,6 +108,7 @@ export interface InitialSessionData {
     readonly score?: number;
     readonly isActive?: boolean;
     readonly isOnline?: boolean;
+    readonly awaitingConfirmation?: boolean;
   }>;
   // Fixture-compatible extras
   readonly currentTurn?: number;
@@ -150,6 +156,7 @@ function toBaseState(initial: InitialSessionData): SessionLiveState {
     role: toRole(p.role),
     score: p.totalScore ?? p.score ?? 0,
     isOnline: p.isOnline ?? p.isActive ?? true,
+    ...(p.awaitingConfirmation === true ? { awaitingConfirmation: true as const } : {}),
   }));
 
   return {

@@ -122,6 +122,8 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
     /// the session creator, OR an active linked player. Guest players (UserId == null) never match,
     /// and a removed/deactivated player (IsActive == false) loses access (#2561).
     /// Single source of truth for live-session participant authorization. Issue #2573.
+    /// #5368: a seat proposed to an account that has not accepted yet does not match either: the proposal lives in
+    /// <see cref="LiveSessionPlayer.ProposedUserId"/>, never in <see cref="LiveSessionPlayer.UserId"/>.
     /// </summary>
     public bool IsAuthorizedParticipant(Guid userId)
     {
@@ -323,7 +325,7 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         if (_players.Count(p => p.IsActive) >= MaxPlayers)
             throw new DomainException($"Cannot add more than {MaxPlayers} players to a session");
 
-        if (userId.HasValue && _players.Any(p => p.UserId == userId && p.IsActive))
+        if (userId.HasValue && _players.Any(p => p.IsActive && (p.UserId == userId || p.ProposedUserId == userId)))
             throw new DomainException($"User {userId} is already an active player in this session");
 
         var normalizedName = displayName.Trim().ToLowerInvariant();
@@ -352,6 +354,103 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         UpdatedAt = now;
 
         AddDomainEvent(new LiveSessionPlayerAddedEvent(Id, playerId, userId, displayName, assignedRole));
+
+        return player;
+    }
+
+    // === Seat proposals (#5368) ===
+
+    /// <summary>
+    /// #5368: il codice del 409 di una proposta rifatta a chi l'ha già rifiutata nella stessa partita. Ogni proposta è
+    /// una notifica: senza questo, il rifiuto non fermava nulla.
+    /// </summary>
+    public const string SeatProposalDeclinedErrorCode = "seat_proposal_declined";
+
+    /// <summary>
+    /// #5368: aggiunge un posto da ospite, col solo <paramref name="displayName"/>, e lo propone all'account
+    /// <paramref name="proposedUserId"/>. Finché l'account non accetta il posto non è suo: <see cref="LiveSessionPlayer.UserId"/>
+    /// resta <c>null</c>, quindi niente accesso, niente <c>PlayRecord</c> alla chiusura, niente partecipante del
+    /// tracciamento e niente nome del profilo. Chi crea la partita collega sé stesso con <see cref="AddPlayer"/>, senza
+    /// proposta.
+    /// </summary>
+    public LiveSessionPlayer AddProposedPlayer(
+        Guid proposedUserId,
+        string displayName,
+        PlayerColor color,
+        TimeProvider? timeProvider = null,
+        PlayerRole? role = null,
+        string? avatarUrl = null)
+    {
+        if (proposedUserId == Guid.Empty)
+            throw new ValidationException("Proposed user ID cannot be empty");
+
+        if (CreatedByUserId == proposedUserId)
+            throw new DomainException("The creator of the session takes a seat without a proposal");
+
+        if (_players.Any(p => p.IsActive && (p.UserId == proposedUserId || p.ProposedUserId == proposedUserId)))
+            throw new DomainException($"User {proposedUserId} is already an active player in this session");
+
+        // Ogni posto, anche quelli tolti dal tavolo: togliere il posto rifiutato non cancella il rifiuto.
+        if (_players.Any(p => p.DeclinedByUserId == proposedUserId))
+            throw new ConflictException(
+                SeatProposalDeclinedErrorCode, "This account already declined a seat in this session");
+
+        var player = AddPlayer(null, displayName, color, timeProvider, role, avatarUrl);
+        player.Propose(proposedUserId, UpdatedAt);
+
+        AddDomainEvent(new LiveSessionSeatProposedEvent(Id, player.Id, proposedUserId, CreatedByUserId, GameName));
+
+        return player;
+    }
+
+    /// <summary>
+    /// #5368: il posto attivo proposto a <paramref name="userId"/>, o <c>null</c>. Un account ha al più una proposta per
+    /// partita (<see cref="AddProposedPlayer"/> lo rifiuta altrimenti).
+    /// </summary>
+    public LiveSessionPlayer? SeatProposedTo(Guid userId) =>
+        userId == Guid.Empty ? null : _players.FirstOrDefault(p => p.IsActive && p.ProposedUserId == userId);
+
+    /// <summary>
+    /// #5368: <paramref name="userId"/> accetta il posto che gli è stato proposto. Il posto si collega al suo account e
+    /// prende <paramref name="displayName"/>, il nome del profilo, che il chiamante ha già reso unico al tavolo. Una
+    /// partita chiusa non si accetta più (409): la chiusura ha lasciato il posto da ospite.
+    /// </summary>
+    public LiveSessionPlayer AcceptSeatProposal(Guid userId, string displayName, TimeProvider? timeProvider = null)
+    {
+        if (Status == LiveSessionStatus.Completed)
+            throw StatusConflict("Cannot accept a seat of a completed session");
+
+        var player = SeatProposedTo(userId)
+            ?? throw new NotFoundException("LiveSessionSeatProposal", Id.ToString());
+
+        if (_players.Any(p => p.IsActive && p.UserId == userId))
+            throw new ConflictException($"User {userId} is already seated in this session");
+
+        var normalizedName = (displayName ?? string.Empty).Trim().ToLowerInvariant();
+        if (_players.Any(p => p.IsActive && p.Id != player.Id
+                && string.Equals(p.DisplayName.Trim().ToLowerInvariant(), normalizedName, StringComparison.Ordinal)))
+            throw new DomainException($"Player with display name '{displayName}' already exists in this session");
+
+        player.AcceptProposal(displayName!);
+
+        UpdatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        AddDomainEvent(new LiveSessionSeatLinkedEvent(Id, player.Id, userId, player.DisplayName));
+
+        return player;
+    }
+
+    /// <summary>
+    /// #5368: <paramref name="userId"/> rifiuta il posto che gli è stato proposto, che resta un ospite col suo nome. La
+    /// partita ricorda il rifiuto: una nuova proposta alla stessa persona è un 409 (<see cref="SeatProposalDeclinedErrorCode"/>).
+    /// Nessuna proposta per lui (già rifiutata, posto tolto, partita chiusa): 404.
+    /// </summary>
+    public LiveSessionPlayer DeclineSeatProposal(Guid userId, TimeProvider? timeProvider = null)
+    {
+        var player = SeatProposedTo(userId)
+            ?? throw new NotFoundException("LiveSessionSeatProposal", Id.ToString());
+
+        player.DeclineProposal();
+        UpdatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
         return player;
     }
@@ -559,6 +658,13 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         Status = LiveSessionStatus.Completed;
         CompletedAt = now;
         UpdatedAt = now;
+
+        // #5368: una proposta senza risposta cade con la chiusura, e il posto resta un ospite per sempre: il PlayRecord
+        // qui sotto lo registra col solo nome, perché il suo UserId è null.
+        foreach (var proposed in _players.Where(p => p.AwaitsConfirmation))
+        {
+            proposed.ClearProposal();
+        }
 
         var playerSnapshots = _players
             .Where(p => p.IsActive && p.Role != PlayerRole.Spectator)

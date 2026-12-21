@@ -350,6 +350,7 @@ const MESSAGES: Record<string, string> = {
   'pages.sessionLive.roster.cancelCta': 'Annulla',
   'pages.sessionLive.roster.errorNoColorAvailable': 'Nessun colore disponibile.',
   'pages.sessionLive.roster.errorDuplicateName': 'Nome duplicato.',
+  'pages.sessionLive.roster.errorProposalDeclined': 'Ha già rifiutato.',
   'pages.sessionLive.roster.errorColorTaken': 'Colore preso.',
   'pages.sessionLive.roster.errorGeneric': 'Errore generico.',
   'pages.sessionLive.scoring.title': 'Punteggi',

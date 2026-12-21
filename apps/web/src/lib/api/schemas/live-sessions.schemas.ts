@@ -79,6 +79,9 @@ export const LiveSessionPlayerDtoSchema = z.object({
   currentRank: z.number().int(),
   joinedAt: z.string(),
   isActive: z.boolean(),
+  // #5368: the seat was proposed to an account that has not answered yet; until then it is a guest (userId null).
+  // Optional: an older API, and the fixtures that predate it, leave it out, which means «no».
+  awaitingConfirmation: z.boolean().optional(),
 });
 
 export type LiveSessionPlayerDto = z.infer<typeof LiveSessionPlayerDtoSchema>;

@@ -19,6 +19,8 @@ export interface LivePlayerEntry {
   readonly role: ParticipantRole;
   readonly score: number;
   readonly isOnline: boolean;
+  /** #5368: proposed to an account that has not answered yet; the seat is a guest until then. */
+  readonly awaitingConfirmation?: boolean;
 }
 
 // ─── Labels ───────────────────────────────────────────────────────────────────
@@ -34,6 +36,8 @@ export interface PlayerRosterLiveLabels {
   readonly roleSpectator: string;
   readonly rolePlayer: string;
   readonly roleHost: string;
+  /** #5368: badge on a seat whose account has not accepted it yet. */
+  readonly awaitingConfirmationLabel: string;
   /** Host-only "Add player" CTA label. Required when onAddPlayer is provided. */
   readonly addPlayerLabel?: string;
 }
@@ -128,6 +132,14 @@ export function PlayerRosterLive({
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {roleLabel(player.role, labels)}
                 </span>
+                {player.awaitingConfirmation === true && (
+                  <span
+                    data-slot="player-roster-awaiting-confirmation"
+                    className="shrink-0 rounded border border-border px-1 text-xs text-muted-foreground"
+                  >
+                    {labels.awaitingConfirmationLabel}
+                  </span>
+                )}
               </div>
 
               {/* Right: score + kick */}

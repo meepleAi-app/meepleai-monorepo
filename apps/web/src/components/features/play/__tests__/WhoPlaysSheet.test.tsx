@@ -191,6 +191,22 @@ describe('WhoPlaysSheet — chi siede (#5315)', () => {
     expect(seatedNames()).toEqual(['Tu']);
   });
 
+  // #5368: a companion with an account is asked to confirm; a guest is not, and the host is not asked.
+  it('a companion with an account sits awaiting confirmation; a guest and the host do not', async () => {
+    renderSheet();
+    await startButton();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Marco/, pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: /Giulia/, pressed: false }));
+    await addGuest('Paolo');
+
+    const [host, marco, giulia, paolo] = within(table()).getAllByRole('listitem');
+    expect(marco).toHaveTextContent('in attesa di conferma');
+    for (const row of [host!, giulia!, paolo!]) {
+      expect(within(row).queryByTestId('who-plays-awaiting-confirmation')).toBeNull();
+    }
+  });
+
   it('a guest without an account sits by name, marked as a guest', async () => {
     renderSheet();
     await startButton();

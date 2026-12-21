@@ -40,9 +40,13 @@ vi.mock('@/lib/api/context', () => ({
   useApiClient: () => ({ sharedGames: { search: vi.fn().mockResolvedValue({ items: [] }) } }),
 }));
 
+// The configuration is absent unless a test gives the page a list of models (#5460).
+const adminConfig = vi.hoisted(() => ({ providerModels: null as unknown }));
+
 vi.mock('@/hooks/useAdminConfig', () => ({
   useAdminConfig: () => ({ data: undefined }),
-  parseConfigValue: () => null,
+  parseConfigValue: (_config: unknown, key: string) =>
+    key === 'provider_models' ? adminConfig.providerModels : null,
 }));
 
 // The chat, the panels and the scenario list stand in as buttons: what is under test is the body the page sends.
@@ -160,6 +164,7 @@ beforeEach(() => {
       providerFilter: null,
     });
   });
+  adminConfig.providerModels = null;
   fetchMock.mockReset();
   fetchMock.mockResolvedValue({ ok: true, body: null });
   vi.stubGlobal('fetch', fetchMock);
@@ -318,5 +323,20 @@ describe('the model override (#5460)', () => {
       'OpenRouter',
       'Ollama',
     ]);
+  });
+
+  it('drops from the configuration’s list the models no client serves, and their empty group', async () => {
+    adminConfig.providerModels = {
+      OpenRouter: [{ value: 'openai/gpt-4o', label: 'GPT-4o' }],
+      Anthropic: [{ value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' }],
+    };
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+
+    const options = await screen.findAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual(['Agent default', 'OpenRouter']);
   });
 });

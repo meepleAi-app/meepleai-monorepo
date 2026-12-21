@@ -1,5 +1,6 @@
 using Api.BoundedContexts.Administration.Application.Queries.Testing;
 using Api.Extensions;
+using Api.Filters;
 using MediatR;
 
 namespace Api.Routing;
@@ -8,13 +9,21 @@ namespace Api.Routing;
 /// Testing metrics endpoints for admin dashboard (Issue #2139)
 /// Provides real-time testing metrics from Lighthouse, Playwright, and Prometheus
 /// </summary>
+/// <remarks>
+/// #3954: registered under <c>/admin/testing</c>, where the admin client calls them
+/// (<c>adminMonitorClient</c>) and where the other admin routes live. They used to be under
+/// <c>/testing</c>, so the dashboard got a 404 from all three.
+/// </remarks>
 internal static class TestingMetricsEndpoints
 {
     public static RouteGroupBuilder MapTestingMetricsEndpoints(this RouteGroupBuilder group)
     {
-        MapGetAccessibilityMetricsEndpoint(group);
-        MapGetPerformanceMetricsEndpoint(group);
-        MapGetE2EMetricsEndpoint(group);
+        var testingGroup = group.MapGroup("/admin/testing")
+            .AddEndpointFilter<RequireAdminSessionFilter>();
+
+        MapGetAccessibilityMetricsEndpoint(testingGroup);
+        MapGetPerformanceMetricsEndpoint(testingGroup);
+        MapGetE2EMetricsEndpoint(testingGroup);
 
         return group;
     }
@@ -22,7 +31,7 @@ internal static class TestingMetricsEndpoints
     private static void MapGetAccessibilityMetricsEndpoint(RouteGroupBuilder group)
     {
         // GET /api/v1/admin/testing/accessibility
-        group.MapGet("/testing/accessibility", async (
+        group.MapGet("/accessibility", async (
             HttpContext context,
             IMediator mediator,
             ILogger<Program> logger,
@@ -69,7 +78,7 @@ internal static class TestingMetricsEndpoints
     private static void MapGetPerformanceMetricsEndpoint(RouteGroupBuilder group)
     {
         // GET /api/v1/admin/testing/performance
-        group.MapGet("/testing/performance", async (
+        group.MapGet("/performance", async (
             HttpContext context,
             IMediator mediator,
             ILogger<Program> logger,
@@ -129,7 +138,7 @@ internal static class TestingMetricsEndpoints
     private static void MapGetE2EMetricsEndpoint(RouteGroupBuilder group)
     {
         // GET /api/v1/admin/testing/e2e
-        group.MapGet("/testing/e2e", async (
+        group.MapGet("/e2e", async (
             HttpContext context,
             IMediator mediator,
             ILogger<Program> logger,

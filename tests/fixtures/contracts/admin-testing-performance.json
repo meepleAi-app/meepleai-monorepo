@@ -1,0 +1,11 @@
+{
+  "lighthouseScore": 0,
+  "coreWebVitals": { "lcp": 0, "fid": 0, "cls": 0 },
+  "budgetStatus": {
+    "js": { "current": 245, "budget": 300, "unit": "KB" },
+    "css": { "current": 48, "budget": 75, "unit": "KB" },
+    "images": { "current": 890, "budget": 1024, "unit": "KB" }
+  },
+  "slowestPages": [{ "page": "/admin/testing", "loadTime": 2.1 }],
+  "lastRun": "2026-01-01T00:00:00.0000000Z"
+}

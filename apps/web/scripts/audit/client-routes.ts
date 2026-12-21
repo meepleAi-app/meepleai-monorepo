@@ -7,29 +7,34 @@
  *     `POST /games/{id}/sessions` con il solo `GET` registrato, e un confronto per percorso non lo
  *     vede, perché il percorso c'è.
  *
+ * Si leggono le chiamate a `/api/v…` dei client (`.get/.post/.put/.patch/.delete`) e quelle dirette:
+ * `fetch` (il verbo dalle opzioni, GET se mancano), `new EventSource` (GET) e `XMLHttpRequest.open`.
+ * Una base davanti al percorso (`${getApiBase()}`, `http://host`) si toglie. I percorsi `/api/…` non
+ * versionati sono rotte di Next, non del backend, e non si leggono.
+ *
+ * Il confronto segue l'instradamento di ASP.NET quando il client interpola un id: un parametro del
+ * backend vale per un segmento del client che ne soddisfi il vincolo (`cost-tracking` non è un
+ * `{id:guid}`), e un parametro del client vale solo per un parametro del backend (l'id che interpola
+ * non vale mai il letterale `code` di `/game-sessions/code/{code}`).
+ *
  * L'estrattore è statico (regex e uno scanner di commenti e stringhe, non un parser), quindi sbaglia in
  * ENTRAMBI i versi. Falsi negativi (un difetto che il confronto non vede):
  *   - si leggono solo le chiamate il cui primo argomento è un letterale INTERO (`'/a/' + id + '/b'` non
  *     lo è), o un identificatore che è una costante con valore letterale (`const URL = '/api/…'`, anche
- *     composta da altre costanti): `httpClient.get(builder(x))`, le costanti importate da un altro file,
- *     gli oggetti di rotte (`ENDPOINTS.users`) e le `fetch()` dirette non si vedono;
+ *     composta da altre costanti): `httpClient.get(builder(x))`, le costanti importate da un altro file
+ *     e gli oggetti di rotte (`ENDPOINTS.users`) non si vedono;
+ *   - di una `fetch` con le opzioni in una variabile, con uno spread o con un `method` che non è un
+ *     letterale non si legge il verbo, e la chiamata non si confronta;
  *   - una costante di file (livello più alto) dichiarata più volte con valori diversi è ambigua e non si
  *     legge; una locale vale nel blocco che la dichiara (vince la dichiarazione più vicina, ancora aperta
  *     alla chiamata), come il `const url = …` ripetuto in ogni metodo di un client;
- *   - un parametro vale per qualunque segmento dall'altra parte, anche per un segmento letterale.
+ *   - un vincolo diverso da `:guid`, `:int` e `:long` non si applica: il parametro vale per qualunque
+ *     segmento.
  * Falsi positivi (un rilievo che non è un difetto):
- *   - le rotte registrate da un metodo che riceve un SOTTOGRUPPO già prefissato
- *     (`DocumentCollectionEndpoints`, `RagExecutionAdminEndpoints`) perdono il prefisso: `extractApiEndpoints`
- *     compone i prefissi per variabile dentro il file, non attraverso le chiamate fra metodi. Quelle
- *     rotte risultano `/api/v1/{id}/…` e le chiamate vere ai loro percorsi risultano sconosciute. Qui si
- *     scartano le rotte con un parametro come primo segmento (nessuna rotta vera comincia così: sono
- *     sempre un prefisso perso), che altrimenti assorbirebbero qualunque chiamata; le chiamate a
- *     quei percorsi restano nel baseline come falsi positivi noti;
  *   - un parametro di funzione omonimo di una costante di file si legge come la costante: l'estrattore
  *     non conosce i parametri (`function f(url)` accanto a un `const url` di file);
- *   - le rotte registrate in catena senza una variabile di gruppo
- *     (`group.MapGroup("/x").WithTags(…).MapPost("/clear", …)`, come in `AdminKBSettingsEndpoints` e
- *     `AdminLlmConfigEndpoints`) non si vedono, e le chiamate ai loro percorsi risultano sconosciute;
+ *   - un segmento interpolato con un valore letterale fisso (`${'games'}`) è un parametro, quindi non
+ *     combacia con il letterale del backend;
  *   - le rotte vengono da `Routing/**` e `BoundedContexts/**` (`Routing`); chi registra altrove non c'è.
  */
 
@@ -183,6 +188,51 @@ function readLiteral(code: string, start: number): { parts: Part[]; end: number 
   return null;
 }
 
+/**
+ * L'inizializzatore che comincia in `start` è un ternario i cui due rami sono letterali che valgono una
+ * query string (`?…`) o niente: `gameId ? `?gameId=${gameId}` : ''`. L'espressione finisce al `;`.
+ */
+function isQueryOnly(code: string, start: number): boolean {
+  let depth = 0;
+  let question = -1;
+  let colon = -1;
+  let end = -1;
+  for (let j = start; j < Math.min(code.length, start + 400); j++) {
+    const ch = code[j];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const literal = readLiteral(code, j);
+      if (!literal) return false;
+      j = literal.end - 1;
+    } else if ('([{'.includes(ch)) {
+      depth++;
+    } else if (')]}'.includes(ch)) {
+      if (depth === 0) return false;
+      depth--;
+    } else if (depth === 0 && ch === ';') {
+      end = j;
+      break;
+    } else if (depth === 0 && ch === '?' && (code[j + 1] === '?' || code[j + 1] === '.')) {
+      j++; // `??` e `?.` non sono il ternario
+    } else if (depth === 0 && ch === '?' && question === -1) {
+      question = j;
+    } else if (depth === 0 && ch === ':' && question !== -1 && colon === -1) {
+      colon = j;
+    }
+  }
+  if (question === -1 || colon === -1 || end === -1) return false;
+
+  const queryLiteral = (from: number, to: number): boolean => {
+    const branch = code.slice(from, to);
+    const offset = branch.search(/\S/);
+    if (offset === -1) return false;
+    const literal = readLiteral(code, from + offset);
+    if (!literal || code.slice(literal.end, to).trim() !== '') return false;
+    const first = literal.parts[0];
+    return literal.parts.length === 0 || ('text' in first && first.text.startsWith('?'));
+  };
+  return queryLiteral(question + 1, colon) && queryLiteral(colon + 1, end);
+}
+
 /** Un'assegnazione `const NAME = <letterale>` e il blocco in cui vale. */
 type Declaration = {
   name: string;
@@ -255,6 +305,20 @@ function makeLookup(code: string): Lookup {
     declarations.push({ name: m[1], index, depth, end, parts: literal.parts });
   }
 
+  // Una costante che non è un letterale ma vale soltanto una query string o niente
+  // (`const params = id ? `?gameId=${id}` : ''`): conta come `?`, cioè la fine del percorso.
+  for (const m of code.matchAll(CONST_DECL)) {
+    const index = m.index ?? 0;
+    if (readLiteral(code, index + m[0].length) || !isQueryOnly(code, index + m[0].length)) continue;
+    const depth = depths[index];
+    let end = Number.POSITIVE_INFINITY;
+    if (depth > 0) {
+      end = index;
+      while (end < code.length && depths[end] >= depth) end++;
+    }
+    declarations.push({ name: m[1], index, depth, end, parts: [{ text: '?' }] });
+  }
+
   const cache = new Map<Declaration, string>();
   const visiting = new Set<Declaration>();
 
@@ -280,24 +344,39 @@ function makeLookup(code: string): Lookup {
   return lookup;
 }
 
-/** Percorso di una chiamata: senza query string, con il suffisso interpolato attaccato all'ultimo segmento tolto. */
+/**
+ * Percorso di una chiamata: senza la base davanti a `/api/` (`${getApiBase()}`, `http://host`), senza query
+ * string, con il suffisso interpolato attaccato all'ultimo segmento tolto.
+ */
 function normalizeClientPath(raw: string): string {
   const segments = raw
+    .replace(/^(?:\{\}|https?:\/\/[^/]+)(?=\/api\/)/, '')
     .split('?')[0]
     .split('/')
-    // `diary{}` è il percorso con in coda una query string interpolata: il segmento è `diary`.
-    .map(segment => (segment === '{}' ? segment : segment.replace(/\{\}/g, '')));
+    // `diary{}` è il percorso con in coda una query string interpolata: il segmento è `diary`. Un
+    // segmento fatto solo di interpolazioni (`${id}${qs}`) è invece un parametro.
+    .map(segment => (/^(?:\{\})+$/.test(segment) ? '{}' : segment.replace(/\{\}/g, '')));
   return segments.join('/').replace(/\/+$/, '');
 }
+
+/**
+ * Solo i percorsi versionati sono del backend: `/api/logs` e `/api/metrics/…` sono rotte di Next
+ * (`app/api/**\/route.ts`), che sotto `/api/v1` ha soltanto il proxy verso il backend.
+ */
+const BACKEND_PATH = /^\/api\/v\d+(?:\/|$)/;
 
 const ENDS_ARGUMENT = /^\s*[,)]/;
 
 /**
- * Il primo argomento di una chiamata, se è leggibile: un letterale INTERO, o una costante con valore
+ * L'argomento che comincia in `from`, se è leggibile: un letterale INTERO, o una costante con valore
  * letterale. `'/api/x/' + id + '/y'` non è `/api/x/`: il letterale deve finire con una virgola o una
- * parentesi, altrimenti la chiamata si legge come «non letterale».
+ * parentesi, altrimenti la chiamata si legge come «non letterale». `end` è subito dopo l'argomento.
  */
-function firstArgument(code: string, from: number, lookup: Lookup): string | null {
+function readArgument(
+  code: string,
+  from: number,
+  lookup: Lookup
+): { value: string; end: number } | null {
   let i = from;
   while (/\s/.test(code[i] ?? '')) i++;
   const resolve: Resolve = name => lookup(name, from);
@@ -305,7 +384,7 @@ function firstArgument(code: string, from: number, lookup: Lookup): string | nul
   const literal = readLiteral(code, i);
   if (literal) {
     return ENDS_ARGUMENT.test(code.slice(literal.end, literal.end + 200))
-      ? evaluate(literal.parts, resolve)
+      ? { value: evaluate(literal.parts, resolve), end: literal.end }
       : null;
   }
 
@@ -316,35 +395,132 @@ function firstArgument(code: string, from: number, lookup: Lookup): string | nul
   ) {
     return null;
   }
-  return resolve(identifier);
+  const value = resolve(identifier);
+  return value === null ? null : { value, end: i + identifier.length };
 }
 
-/** Chiamate `.get/.post/.put/.patch/.delete` con un percorso `/api/...` leggibile dal sorgente. */
+const VERBS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+
+/** Il testo di primo livello di un oggetto letterale: gli oggetti, gli array e le chiamate annidate no. */
+function topLevelText(code: string, from: number, to: number): string {
+  let depth = 0;
+  let out = '';
+  for (let j = from; j < to; j++) {
+    const ch = code[j];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const literal = readLiteral(code, j);
+      const end = literal ? literal.end : j + 1;
+      if (depth === 0) out += code.slice(j, end);
+      j = end - 1;
+    } else if ('([{'.includes(ch)) {
+      depth++;
+    } else if (')]}'.includes(ch)) {
+      depth--;
+    } else if (depth === 0) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+/**
+ * Il verbo di una `fetch`, dalle opzioni che seguono il percorso (che finisce in `afterPath`): GET senza
+ * opzioni o senza `method`; `null` se non si legge (opzioni in una variabile, uno spread, un `method` che
+ * non è un letterale).
+ */
+function fetchMethod(code: string, afterPath: number): string | null {
+  let i = afterPath;
+  while (/\s/.test(code[i] ?? '')) i++;
+  if (code[i] === ')') return 'GET';
+  if (code[i] !== ',') return null;
+  i++;
+  while (/\s/.test(code[i] ?? '')) i++;
+  if (code[i] === ')') return 'GET';
+  if (code[i] !== '{') return null;
+  const close = matchingBrace(code, i + 1);
+  if (close === -1) return null;
+
+  const options = topLevelText(code, i + 1, close);
+  if (options.includes('...')) return null;
+  const key = /(?:^|[\s,])method\b\s*(:\s*)?/.exec(options);
+  if (!key) return 'GET';
+  if (!key[1]) return null;
+  const literal = readLiteral(options, key.index + key[0].length);
+  if (!literal || literal.parts.some(part => 'expr' in part)) return null;
+  const verb = literal.parts
+    .map(part => ('text' in part ? part.text : ''))
+    .join('')
+    .toUpperCase();
+  return VERBS.has(verb) ? verb : null;
+}
+
+const FETCH_OPEN = /(?<![\w$.])(?:(?:window|globalThis|self)\s*\.\s*)?fetch\s*\(/g;
+const EVENT_SOURCE_OPEN = /\bnew\s+EventSource\s*\(/g;
+const XHR_OPEN = /\.open\s*\(\s*(['"])(GET|POST|PUT|PATCH|DELETE)\1\s*,/g;
+
+/**
+ * Chiamate con un percorso `/api/v…` leggibile dal sorgente: `.get/.post/.put/.patch/.delete` di un
+ * client, e le chiamate dirette che non passano da un client — `fetch` (il verbo dalle opzioni),
+ * `new EventSource` (GET) e `XMLHttpRequest.open`.
+ */
 export function extractClientCalls(source: string, file: string): ClientCall[] {
   const code = stripComments(source);
   const lookup = makeLookup(code);
-  const calls: ClientCall[] = [];
+  const found: { index: number; method: string; raw: string }[] = [];
 
   for (const m of code.matchAll(CALL_OPEN)) {
     const index = m.index ?? 0;
-    const raw = firstArgument(code, index + m[0].length, lookup);
-    if (raw === null) continue;
-    const normalized = normalizeClientPath(raw);
-    if (!normalized.startsWith('/api/')) continue;
-    calls.push({
-      method: m[1].toUpperCase(),
-      path: normalized,
+    const arg = readArgument(code, index + m[0].length, lookup);
+    if (arg) found.push({ index, method: m[1].toUpperCase(), raw: arg.value });
+  }
+  for (const m of code.matchAll(FETCH_OPEN)) {
+    const index = m.index ?? 0;
+    const arg = readArgument(code, index + m[0].length, lookup);
+    const method = arg && fetchMethod(code, arg.end);
+    if (arg && method) found.push({ index, method, raw: arg.value });
+  }
+  for (const m of code.matchAll(EVENT_SOURCE_OPEN)) {
+    const index = m.index ?? 0;
+    const arg = readArgument(code, index + m[0].length, lookup);
+    if (arg) found.push({ index, method: 'GET', raw: arg.value });
+  }
+  for (const m of code.matchAll(XHR_OPEN)) {
+    const index = m.index ?? 0;
+    const arg = readArgument(code, index + m[0].length, lookup);
+    if (arg) found.push({ index, method: m[2], raw: arg.value });
+  }
+
+  return found
+    .sort((a, b) => a.index - b.index)
+    .map(({ index, method, raw }) => ({ index, method, path: normalizeClientPath(raw) }))
+    .filter(call => BACKEND_PATH.test(call.path))
+    .map(({ index, method, path }) => ({
+      method,
+      path,
       file,
       line: code.slice(0, index).split('\n').length,
-    });
-  }
-  return calls;
+    }));
 }
 
 const isParam = (segment: string): boolean => segment.startsWith('{');
 const isCatchAll = (segment: string): boolean => /^\{\*+\w*\}$/.test(segment);
 
-/** I segmenti combaciano uno a uno; un parametro, da una parte o dall'altra, vale per qualunque segmento. */
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Un segmento letterale del client soddisfa il vincolo del parametro (`{id:guid}`, `{n:int}`). */
+function satisfiesConstraint(literal: string, param: string): boolean {
+  if (param.endsWith(':guid}')) return GUID.test(literal);
+  if (param.endsWith(':int}') || param.endsWith(':long}')) return /^-?\d+$/.test(literal);
+  return true;
+}
+
+/**
+ * I segmenti combaciano uno a uno, come li instrada ASP.NET quando il client interpola un id:
+ *   - un parametro del backend vale per qualunque segmento del client che ne soddisfi il vincolo
+ *     (`cost-tracking` non è un `{id:guid}`, e quella chiamata risponde 404);
+ *   - un parametro del client vale solo per un parametro del backend: il valore che interpola è un id,
+ *     e non vale mai il letterale `code` di `/game-sessions/code/{code}`.
+ */
 function pathsMatch(clientPath: string, endpointPath: string): boolean {
   const client = clientPath.split('/').filter(Boolean);
   const endpoint = endpointPath.split('/').filter(Boolean);
@@ -352,18 +528,15 @@ function pathsMatch(clientPath: string, endpointPath: string): boolean {
   for (let i = 0; i < endpoint.length; i++) {
     if (isCatchAll(endpoint[i])) return client.length > i;
     if (i >= client.length) return false;
-    if (isParam(endpoint[i]) || isParam(client[i])) continue;
+    if (isParam(endpoint[i])) {
+      if (!isParam(client[i]) && !satisfiesConstraint(client[i], endpoint[i])) return false;
+      continue;
+    }
+    if (isParam(client[i])) return false;
     if (endpoint[i].toLowerCase() !== client[i].toLowerCase()) return false;
   }
   return client.length === endpoint.length;
 }
-
-/**
- * Una rotta `/api/v1/{x}/…` è sempre un prefisso perso (nessuna rotta vera comincia con un parametro):
- * tenerla farebbe assorbire al suo jolly qualunque chiamata con quella forma.
- */
-const isLostPrefixRoute = (endpoint: EndpointEntry): boolean =>
-  /^\/api\/v\d+\/\{/.test(endpoint.path);
 
 /** Chiave stabile di un rilievo: verbo e percorso, senza file né riga (che si spostano). */
 export const mismatchKey = (m: Pick<Mismatch, 'method' | 'path'>): string =>
@@ -374,14 +547,13 @@ export function compareCallsToEndpoints(
   calls: readonly ClientCall[],
   endpoints: readonly EndpointEntry[]
 ): Mismatch[] {
-  const usable = endpoints.filter(e => !isLostPrefixRoute(e));
   const found = new Map<string, Mismatch>();
 
   for (const call of calls) {
     const key = mismatchKey(call);
     if (found.has(key)) continue;
 
-    const samePath = usable.filter(e => pathsMatch(call.path, e.path));
+    const samePath = endpoints.filter(e => pathsMatch(call.path, e.path));
     if (samePath.some(e => e.method === call.method)) continue;
 
     found.set(key, {
@@ -396,7 +568,9 @@ export function compareCallsToEndpoints(
   return [...found.values()];
 }
 
-/** Chiamate di tutti i client sotto `clientDir`, esclusi i test. */
+const SKIPPED_DIRS = new Set(['__tests__', '__mocks__', 'test-utils', 'node_modules']);
+
+/** Chiamate di tutti i file sotto `clientDir`, esclusi i test, le storie e i loro doppi. */
 export function extractClientCallsFromDir(clientDir: string, repoRelativeTo: string): ClientCall[] {
   const calls: ClientCall[] = [];
 
@@ -404,7 +578,7 @@ export function extractClientCallsFromDir(clientDir: string, repoRelativeTo: str
     for (const name of readdirSync(dir).sort()) {
       const full = path.join(dir, name);
       if (statSync(full).isDirectory()) {
-        if (name === '__tests__' || name === 'node_modules') continue;
+        if (SKIPPED_DIRS.has(name)) continue;
         walk(full);
         continue;
       }

@@ -322,14 +322,17 @@ describe('clear', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  // #3954: the hook did `POST …/whiteboard/clear`, which the backend never registered, and this test pinned it.
+  // The backend clears with `DELETE /live-sessions/{sessionId}/whiteboard` (WhiteboardEndpoints, "Clear the
+  // whiteboard"): the button answered 404 and the board stayed as it was.
   it('calls clear endpoint', async () => {
     const { result } = await renderAndLoad();
     await act(async () => {
       await result.current.clear();
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      `${API_BASE}/api/v1/live-sessions/${SESSION_ID}/whiteboard/clear`,
-      expect.objectContaining({ method: 'POST' })
+      `${API_BASE}/api/v1/live-sessions/${SESSION_ID}/whiteboard`,
+      expect.objectContaining({ method: 'DELETE' })
     );
   });
 

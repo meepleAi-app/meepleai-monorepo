@@ -114,6 +114,11 @@ public sealed class EndpointContractTests : IClassFixture<RouteContractTestFacto
 
         // Plan limits for /pricing (public, no auth — #4387)
         yield return ["GET", "/api/v1/tiers"];
+
+        // Testing metrics for the admin dashboard (#3954: moved from /testing, where the client never called them)
+        yield return ["GET", "/api/v1/admin/testing/accessibility"];
+        yield return ["GET", "/api/v1/admin/testing/performance"];
+        yield return ["GET", "/api/v1/admin/testing/e2e"];
     }
 
     // -----------------------------------------------------------------------
@@ -184,6 +189,9 @@ public sealed class EndpointContractTests : IClassFixture<RouteContractTestFacto
         yield return ["POST", "/api/v1/agents/arbitro/feedback", "#4403 (ADR-098) — move-arbiter beta feedback: wrote a row for any session id, with no ownership check"];
         yield return ["POST", "/api/v1/admin/agents/arbitro/generate-faq", "#4403 (ADR-098) — conflict FAQ generated from move-arbiter feedback"];
         yield return ["GET", "/api/v1/admin/agents/metrics/arbitro/beta", "#4403 (ADR-098) — move-arbiter beta metrics; GET /admin/agents/metrics stays"];
+        yield return ["GET", "/api/v1/testing/accessibility", "#3954 — moved under /admin/testing, where the admin client calls it"];
+        yield return ["GET", "/api/v1/testing/performance", "#3954 — moved under /admin/testing, where the admin client calls it"];
+        yield return ["GET", "/api/v1/testing/e2e", "#3954 — moved under /admin/testing, where the admin client calls it"];
     }
 
     [Theory]

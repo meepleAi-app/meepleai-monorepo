@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Models;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
@@ -328,10 +329,72 @@ public sealed class HybridLlmServicePiiRedactionTests
         _calls.Should().ContainSingle().Which.User.Should().Be(UserRedacted);
     }
 
+    /// <summary>
+    /// #5471 C1: se il detector lancia, per esempio con una <see cref="RegexMatchTimeoutException"/> su un testo
+    /// lungo, la chiamata si ferma lì. Nessuno trasforma il guasto nel testo originale, e il tetto di spesa non
+    /// viene prenotato, perché la rimozione precede <c>AdmitAsync</c>. È il comportamento di oggi: qui si fissa.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(AllPaths))]
+    public async Task ADetectorThatThrows_NeverLetsTheTextReachOpenRouter(string path)
+    {
+        var timeout = new RegexMatchTimeoutException(UserWithEmail, "email", TimeSpan.FromSeconds(1));
+        var detector = new Mock<IPiiDetector>(MockBehavior.Strict);
+        detector.Setup(d => d.ScanAndRedact(It.IsAny<string>())).Throws(timeout);
+
+        var thrown = await Record.ExceptionAsync(() => Paths[path](CreateSut(detector.Object), OpenRouterModel, CleanSystem, UserWithEmail));
+
+        thrown.Should().BeSameAs(timeout, "the call fails closed with the detector's own error, not with a text that went out");
+        detector.Verify(d => d.ScanAndRedact(It.IsAny<string>()), Times.AtLeastOnce(), "the call has to reach the detector, or this proves nothing");
+        _calls.Should().BeEmpty("no text may reach a provider when the redaction failed");
+        _gate.Verify(g => g.AdmitAsync(It.IsAny<LlmBudgetRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// #5471 C2: la rimozione non si spegne dalla configurazione. Nessuno legge <c>Gdpr:PiiDetection</c>, e così deve
+    /// restare: un <c>Bind</c> renderebbe la tutela spegnibile con una variabile d'ambiente. Le due forme sono quella
+    /// di <c>Program.cs</c>, senza configurazione, e quella dei test, che la passano.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheGdprSection_DoesNotSwitchOffTheRedaction(bool registrationReceivesTheConfiguration)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>(StringComparer.Ordinal)
+            {
+                ["Gdpr:PiiDetection:Enabled"] = "false",
+                ["Gdpr:PiiDetection:DetectEmails"] = "false",
+                ["Gdpr:PiiDetection:DetectPhones"] = "false",
+                ["Gdpr:PiiDetection:DetectFiscalCodes"] = "false",
+                ["Gdpr:PiiDetection:DetectCreditCards"] = "false",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        if (registrationReceivesTheConfiguration)
+        {
+            services.AddKnowledgeBaseServices(configuration);
+        }
+        else
+        {
+            services.AddKnowledgeBaseServices();
+        }
+
+        using var provider = services.BuildServiceProvider();
+        var detector = provider.GetRequiredService<IPiiDetector>();
+
+        detector.ScanAndRedact(UserWithEmail).Should().Be(UserRedacted);
+    }
+
     private HybridLlmService CreateSut() =>
+        CreateSut(new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance));
+
+    private HybridLlmService CreateSut(IPiiDetector piiDetector) =>
         new([_openRouter.Object, _local.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
             NullLogger<HybridLlmService>.Instance,
-            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
+            piiDetector: piiDetector,
             budgetGate: _gate.Object);
 
     private void RouteTo(Mock<ILlmClient> client, string provider, string model) =>

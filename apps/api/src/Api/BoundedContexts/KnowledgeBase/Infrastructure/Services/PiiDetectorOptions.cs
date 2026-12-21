@@ -1,13 +1,17 @@
 namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 
 /// <summary>
-/// Configuration for PII detection behavior.
-/// Issue #5510: Configurable PII detection types and enable/disable.
+/// Le categorie che <see cref="PiiDetector"/> cerca. Nascono con <c>bdf3a30f42</c> («#5510» in una numerazione
+/// precedente delle issue).
+/// <para>
+/// #5471: la rimozione dei dati personali <b>non si configura</b>. Queste opzioni non sono legate a nessuna
+/// sezione: in produzione valgono i valori qui sotto, tutti accesi. Restano come punto d'ingresso per i test del
+/// detector. Legarle a una sezione, per esempio con <c>Bind</c>, renderebbe la tutela spegnibile da una variabile
+/// d'ambiente: lo impedisce <c>HybridLlmServicePiiRedactionTests.TheGdprSection_DoesNotSwitchOffTheRedaction</c>.
+/// </para>
 /// </summary>
 public sealed class PiiDetectorOptions
 {
-    public const string SectionName = "Gdpr:PiiDetection";
-
     /// <summary>
     /// Master toggle for PII detection. Default: true.
     /// </summary>

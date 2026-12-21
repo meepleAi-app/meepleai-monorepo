@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   BookOpen,
@@ -20,8 +20,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { AchievementsGrid } from '@/components/profile/AchievementsGrid';
 import { ActivityFeed } from '@/components/profile/ActivityFeed';
-import { AvatarUpload } from '@/components/profile/AvatarUpload';
 import { EditProfileSheet } from '@/components/profile/EditProfileSheet';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/data-display/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-display/card';
 import { Alert, AlertDescription } from '@/components/ui/feedback/alert';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
@@ -325,9 +325,18 @@ function ActivityTab(): React.ReactElement {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
+/** Up to two initials, for the avatar shown when the profile has no image. */
+function initialsOf(name: string): string {
+  return name
+    .split(' ')
+    .map(part => part.charAt(0))
+    .join('')
+    .toUpperCase()
+    .slice(0, 2);
+}
+
 export function ProfilePageContent(): React.JSX.Element {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -380,31 +389,20 @@ export function ProfilePageContent(): React.JSX.Element {
   const displayName = profile?.displayName ?? user?.displayName ?? user?.email ?? 'Player';
   const avatarUrl = profile?.avatarUrl ?? null;
 
-  async function handleAvatarUpload(file: File, previewUrl: string): Promise<void> {
-    // Optimistic update immediato con blob URL
-    queryClient.setQueryData([...userKeys.current(), 'profile'], (prev: typeof profile) =>
-      prev ? { ...prev, avatarUrl: previewUrl } : prev
-    );
-    const result = await api.auth.uploadAvatar(file);
-    if (result?.avatarUrl) {
-      queryClient.setQueryData([...userKeys.current(), 'profile'], (prev: typeof profile) =>
-        prev ? { ...prev, avatarUrl: result.avatarUrl } : prev
-      );
-    }
-    await queryClient.invalidateQueries({ queryKey: userKeys.all });
-  }
-
   return (
     <div className="min-h-screen bg-background py-8 px-4">
       <div className="container mx-auto max-w-3xl">
         {/* Profile Header */}
         <div className="flex items-center gap-4 mb-8 p-6 rounded-2xl bg-card/70 backdrop-blur-md border border-border/50 shadow-sm">
-          <AvatarUpload
-            currentAvatarUrl={avatarUrl}
-            displayName={displayName}
-            onUpload={handleAvatarUpload}
-            size={64}
-          />
+          {/* A static avatar: the backend has no upload route, so the upload control is gone
+              (#3954). The real upload is #5514. Decorative, because the h1 next to it already
+              names the user. */}
+          <Avatar className="h-16 w-16" aria-hidden="true" data-testid="profile-avatar">
+            <AvatarImage src={avatarUrl ?? undefined} alt="" />
+            <AvatarFallback className="text-2xl bg-orange-100 text-orange-600">
+              {initialsOf(displayName)}
+            </AvatarFallback>
+          </Avatar>
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-bold truncate">{displayName}</h1>
             {user?.email && <p className="text-sm text-muted-foreground truncate">{user.email}</p>}

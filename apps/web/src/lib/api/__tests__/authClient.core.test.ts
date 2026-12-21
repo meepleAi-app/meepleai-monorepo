@@ -1,24 +1,15 @@
 /**
- * AuthClient - Core Auth & API Keys Tests (Issue #2309)
+ * AuthClient - Core Auth Tests (Issue #2309)
  *
  * Coverage gap: 45.60% → 90%+
- * Tests: login, register, logout, getMe, API keys management
+ * Tests: login, register, logout, getMe, password reset
  */
 
 import { createAuthClient, type LoginRequest, type RegisterRequest } from '../clients/authClient';
 import type { HttpClient } from '../core/httpClient';
-import type { AuthUser, ApiKeyDto, CreateApiKeyRequest } from '../schemas';
+import type { AuthUser } from '../schemas';
 
-// Mock dependencies
-const mockSetStoredApiKey = vi.fn();
-const mockClearStoredApiKey = vi.fn();
-
-vi.mock('../core/apiKeyStore', () => ({
-  setStoredApiKey: (key: string) => mockSetStoredApiKey(key),
-  clearStoredApiKey: () => mockClearStoredApiKey(),
-}));
-
-describe('AuthClient - Core Auth & API Keys (Issue #2309)', () => {
+describe('AuthClient - Core Auth (Issue #2309)', () => {
   let mockHttpClient: Mocked<HttpClient>;
   let authClient: ReturnType<typeof createAuthClient>;
 

@@ -11,7 +11,7 @@
  *      `Top Agenti` / `Tendenze`. Questo test è stato riscritto contro quella.
  *
  *   2. `/admin/analytics/chat` e `/admin/analytics/pdf` non esistono: `/admin/analytics` è
- *      una pagina unica a tab — `overview · ai-usage · audit · reports · api-keys` — senza
+ *      una pagina unica a tab — `overview · ai-usage · audit · reports` — senza
  *      una tab chat né una pdf. I due test sono stati ELIMINATI, non saltati, perché oltre
  *      alla rotta assente **non asserivano nulla**: il corpo era
  *      `await expect(page).toHaveURL(/\/admin\/analytics\/pdf/)` subito dopo aver navigato

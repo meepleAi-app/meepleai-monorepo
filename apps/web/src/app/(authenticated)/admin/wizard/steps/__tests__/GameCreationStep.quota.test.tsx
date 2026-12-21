@@ -29,13 +29,7 @@ vi.mock('@/lib/api', () => ({
 // Mounted as the two real pages mount it (`UserWizardClient`): the user wizard, with «Salta PDF».
 function renderUserStep(onComplete = vi.fn()) {
   render(
-    <GameCreationStep
-      mode="user"
-      allowSkipPdf
-      onSkipPdf={vi.fn()}
-      onComplete={onComplete}
-      onBack={vi.fn()}
-    />
+    <GameCreationStep allowSkipPdf onSkipPdf={vi.fn()} onComplete={onComplete} onBack={vi.fn()} />
   );
   fireEvent.change(screen.getByLabelText(/Nome del Gioco/), { target: { value: 'Catan' } });
   fireEvent.click(screen.getByRole('button', { name: /Crea e Continua/ }));

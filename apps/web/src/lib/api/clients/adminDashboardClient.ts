@@ -41,11 +41,6 @@ export const adminDashboardClient = {
   getAIModels: () => httpClient.get<any>('/api/v1/admin/agents/models'),
 
   /**
-   * Get vector collections (#4655)
-   */
-  getVectorCollections: () => httpClient.get<any>('/api/v1/admin/kb/vector-collections'),
-
-  /**
    * Get processing queue (#4655)
    */
   getProcessingQueue: () => httpClient.get<any>('/api/v1/admin/kb/processing-queue'),

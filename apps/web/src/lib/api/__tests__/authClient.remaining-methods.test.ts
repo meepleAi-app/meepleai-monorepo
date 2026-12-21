@@ -2,18 +2,12 @@
  * AuthClient - Remaining Methods Tests (Issue #2309)
  *
  * Coverage gap: 58.24% → 90%
- * Tests: Sessions, Profile, Preferences, API Keys CRUD
+ * Tests: Sessions, Profile, Preferences, User search
  */
 
 import { createAuthClient } from '../clients/authClient';
 import type { HttpClient } from '../core/httpClient';
-import type {
-  UserSessionInfo,
-  UserProfile,
-  UserPreferences,
-  ApiKeyDto,
-  CreateApiKeyRequest,
-} from '../schemas';
+import type { UserSessionInfo, UserProfile, UserPreferences } from '../schemas';
 
 describe('AuthClient - Remaining Methods (Issue #2309)', () => {
   let mockHttpClient: Mocked<HttpClient>;
@@ -301,51 +295,7 @@ describe('AuthClient - Remaining Methods (Issue #2309)', () => {
     });
   });
 
-  // ========== API Keys & User Operations ==========
-  describe('listApiKeys', () => {
-    it('should list API keys', async () => {
-      const mockKeys: ApiKeyDto[] = [
-        {
-          id: 'key-1',
-          name: 'Key 1',
-          keyPrefix: 'mpl_',
-          scopes: [],
-          createdAt: '2024-01-01',
-          expiresAt: null,
-          lastUsedAt: null,
-          isActive: true,
-        },
-      ];
-
-      mockHttpClient.get.mockResolvedValueOnce({ apiKeys: mockKeys });
-
-      const result = await authClient.listApiKeys();
-
-      expect(result.apiKeys).toHaveLength(1);
-    });
-  });
-
-  describe('getApiKey', () => {
-    it('should get API key by ID', async () => {
-      const mockKey: ApiKeyDto = {
-        id: 'key-1',
-        name: 'My Key',
-        keyPrefix: 'mpl_',
-        scopes: [],
-        createdAt: '2024-01-01',
-        expiresAt: null,
-        lastUsedAt: null,
-        isActive: true,
-      };
-
-      mockHttpClient.get.mockResolvedValueOnce(mockKey);
-
-      const result = await authClient.getApiKey('key-1');
-
-      expect(result).toEqual(mockKey);
-    });
-  });
-
+  // ========== User Operations ==========
   describe('searchUsers', () => {
     it('should search users', async () => {
       mockHttpClient.get.mockResolvedValueOnce([

@@ -131,21 +131,6 @@ export const DiceRollHistoryDtoSchema = z.object({
 
 export type DiceRollHistoryDto = z.infer<typeof DiceRollHistoryDtoSchema>;
 
-export const CoinFlipResultDtoSchema = z.object({
-  result: z.enum(['Heads', 'Tails']),
-  flippedAt: z.string().optional(),
-});
-
-export type CoinFlipResultDto = z.infer<typeof CoinFlipResultDtoSchema>;
-
-export const WheelSpinResultDtoSchema = z.object({
-  selectedIndex: z.number().int(),
-  selectedValue: z.string(),
-  spunAt: z.string().optional(),
-});
-
-export type WheelSpinResultDto = z.infer<typeof WheelSpinResultDtoSchema>;
-
 // ========== Card Deck ==========
 
 export const CardDtoSchema = z.object({
@@ -264,12 +249,6 @@ export const SendChatMessageCommandSchema = z.object({
 });
 
 export type SendChatMessageCommand = z.infer<typeof SendChatMessageCommandSchema>;
-
-export const AskAgentCommandSchema = z.object({
-  content: z.string().min(1),
-});
-
-export type AskAgentCommand = z.infer<typeof AskAgentCommandSchema>;
 
 export const FinalizeSessionCommandSchema = z.object({
   ranks: z.record(z.string(), z.number().int()).optional(),

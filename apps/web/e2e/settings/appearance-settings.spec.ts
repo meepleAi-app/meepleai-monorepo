@@ -5,7 +5,7 @@
  * The theme preference lives in the settings hub, section `preferences`
  * (`/settings/preferences`). There is no `appearance` section: the ids in
  * `settings-sections.ts` are profile · security · ai-consent · notifications ·
- * preferences · api-keys · services, and `/settings/[section]` degrades an
+ * preferences · services, and `/settings/[section]` degrades an
  * unknown id to `DEFAULT_SECTION` (`profile`) instead of 404-ing. So the old
  * `/settings/appearance` address rendered the *Profile* panel, and the loose
  * text assertions this file used to carry were satisfied by the sub-nav row

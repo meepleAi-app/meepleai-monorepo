@@ -23,7 +23,6 @@ export * from './shareRequestsClient'; // ISSUE-2743
 export * from './adminShareRequestsClient'; // ISSUE-2745
 export * from './gameContributorsClient'; // ISSUE-2746
 export * from './badgesClient'; // ISSUE-2747
-export * from './rateLimitsClient'; // ISSUE-2750
 export * from './emailVerificationClient'; // ISSUE-3076
 export * from './testResultsClient'; // ISSUE-3379
 export * from './tierStrategyClient'; // ISSUE-3440
@@ -56,7 +55,6 @@ export * from './infrastructureClient'; // AI Infrastructure Dashboard
 export * from './kbDocsClient'; // Issue #1592 Phase 2b — cross-game per-user KB docs listing
 export * from './kbQualityClient'; // Issue #1675 — Per-doc KB quality evaluations
 export * from './activityClient'; // Issue #1593 Phase 3b — cross-entity activity feed
-export * from './toolkit'; // Default Game Toolkit — session events & dice presets
 export * from './sessionSnapshotsClient'; // Session Vision AI — snapshot CRUD
 export * from './agentSessionsClient'; // Issue #3375 — session-based agent lifecycle (launch/config/end)
 export * from '../session-flow'; // Session Flow v2.1 — typed client + DTOs

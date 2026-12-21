@@ -518,11 +518,6 @@ const nextConfig = {
         destination: '/admin/analytics?tab=reports',
         permanent: true,
       },
-      {
-        source: '/admin/api-keys',
-        destination: '/admin/analytics?tab=api-keys',
-        permanent: true,
-      },
 
       // Admin Config hub (/admin/config)
       {

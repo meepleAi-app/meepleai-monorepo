@@ -30,19 +30,6 @@ export const ContributionTypeSchema = z.enum([
 
 export type ContributionType = z.infer<typeof ContributionTypeSchema>;
 
-// Rate Limit Status DTO
-export const RateLimitStatusDtoSchema = z.object({
-  currentPendingCount: z.number().int().nonnegative(),
-  maxPendingAllowed: z.number().int().positive(),
-  currentMonthlyCount: z.number().int().nonnegative(),
-  maxMonthlyAllowed: z.number().int().positive(),
-  isInCooldown: z.boolean(),
-  cooldownEndsAt: z.string().datetime({ offset: true }).nullable(),
-  monthResetAt: z.string().datetime({ offset: true }),
-});
-
-export type RateLimitStatusDto = z.infer<typeof RateLimitStatusDtoSchema>;
-
 // User Share Request DTO
 export const UserShareRequestDtoSchema = z.object({
   id: z.string().uuid(),

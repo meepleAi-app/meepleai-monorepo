@@ -29,7 +29,6 @@ import { StatePreviewProvider } from '@/components/ui/state-preview';
 import { useGlobalKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useSessionCheck } from '@/hooks/useSessionCheck';
 import { api } from '@/lib/api';
-import { hydrateApiKey } from '@/lib/api/core/apiKeyStore';
 import { createErrorContext } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 
@@ -76,19 +75,6 @@ function AppContent({ children }: { children: ReactNode }) {
           // Silently fail if axe-core fails to load
         });
     }
-  }, []);
-
-  // Hydrate API key from sessionStorage on app startup
-  // This restores the encrypted API key into memory after page reload
-  useEffect(() => {
-    hydrateApiKey().catch(error => {
-      // Log error but don't block app startup
-      logger.error(
-        'Failed to hydrate API key on startup',
-        error instanceof Error ? error : new Error(String(error)),
-        createErrorContext('AppProviders', 'hydrateApiKey', { operation: 'hydrate_api_key' })
-      );
-    });
   }, []);
 
   // Global keyboard shortcuts

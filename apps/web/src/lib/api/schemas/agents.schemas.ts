@@ -47,47 +47,6 @@ export const AgentDtoSchema = z.object({
 export type AgentDto = z.infer<typeof AgentDtoSchema>;
 
 /**
- * Agent Response DTO Schema
- * Matches AgentResponseDto from backend
- */
-export const AgentResponseDtoSchema = z.object({
-  invocationId: z.string().uuid(),
-  agentId: z.string().uuid(),
-  agentName: z.string(),
-  query: z.string(),
-  response: z.string(),
-  confidence: z.number(),
-  resultCount: z.number().int().nonnegative(),
-  processingTimeMs: z.number().int().nonnegative(),
-  timestamp: z.string().datetime({ offset: true }),
-  searchResults: z.array(
-    z.object({
-      documentId: z.string().uuid(),
-      gameId: GameIdString,
-      snippet: z.string(),
-      score: z.number(),
-      pageNumber: z.number().int().nullable(),
-      metadata: z.record(z.string(), z.any()).nullable(),
-    })
-  ),
-  metadata: z.record(z.string(), z.any()).nullable(),
-});
-
-export type AgentResponseDto = z.infer<typeof AgentResponseDtoSchema>;
-
-/**
- * Invoke Agent Request Schema
- * Matches InvokeAgentRequest from backend
- */
-export const InvokeAgentRequestSchema = z.object({
-  query: z.string().min(1, 'Query is required'),
-  gameId: GameIdString.optional(),
-  chatThreadId: z.string().uuid().optional(),
-});
-
-export type InvokeAgentRequest = z.infer<typeof InvokeAgentRequestSchema>;
-
-/**
  * Get All Agents Response Schema
  */
 export const GetAllAgentsResponseSchema = z.object({
@@ -97,52 +56,6 @@ export const GetAllAgentsResponseSchema = z.object({
 });
 
 export type GetAllAgentsResponse = z.infer<typeof GetAllAgentsResponseSchema>;
-
-/**
- * Create Agent Request Schema
- */
-export const CreateAgentRequestSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  type: z.string().min(1, 'Type is required'),
-  strategyName: z.string().min(1, 'Strategy name is required'),
-  strategyParameters: z.record(z.string(), z.any()).optional(),
-  isActive: z.boolean().optional(),
-});
-
-export type CreateAgentRequest = z.infer<typeof CreateAgentRequestSchema>;
-
-/**
- * Configure Agent Request Schema
- */
-export const ConfigureAgentRequestSchema = z.object({
-  strategyName: z.string().min(1, 'Strategy name is required'),
-  strategyParameters: z.record(z.string(), z.any()).optional(),
-});
-
-export type ConfigureAgentRequest = z.infer<typeof ConfigureAgentRequestSchema>;
-
-/**
- * Configure Agent Response Schema
- */
-export const ConfigureAgentResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string().optional(),
-  errorCode: z.string().optional(),
-});
-
-export type ConfigureAgentResponse = z.infer<typeof ConfigureAgentResponseSchema>;
-
-/**
- * Chess Analysis Schema (Issue #1977)
- * Matches ChessAnalysis from backend Contracts
- */
-export const ChessAnalysisSchema = z.object({
-  fenPosition: z.string().nullable(),
-  evaluationSummary: z.string().nullable(),
-  keyConsiderations: z.array(z.string()),
-});
-
-export type ChessAnalysis = z.infer<typeof ChessAnalysisSchema>;
 
 /**
  * Snippet Schema (Issue #1977)
@@ -158,24 +71,6 @@ export const SnippetSchema = z.object({
 });
 
 export type Snippet = z.infer<typeof SnippetSchema>;
-
-/**
- * Chess Agent Response Schema (Issue #1977)
- * Matches ChessAgentResponse from backend Contracts
- */
-export const ChessAgentResponseSchema = z.object({
-  answer: z.string(),
-  analysis: ChessAnalysisSchema.nullable(),
-  suggestedMoves: z.array(z.string()),
-  sources: z.array(SnippetSchema),
-  promptTokens: z.number().int().nonnegative(),
-  completionTokens: z.number().int().nonnegative(),
-  totalTokens: z.number().int().nonnegative(),
-  confidence: z.number().nullable(),
-  metadata: z.record(z.string(), z.string()).nullable(),
-});
-
-export type ChessAgentResponse = z.infer<typeof ChessAgentResponseSchema>;
 
 // ========== Agent Documents (Issue #2399) ==========
 
@@ -196,43 +91,6 @@ export const SelectedDocumentDtoSchema = z.object({
 });
 
 export type SelectedDocumentDto = z.infer<typeof SelectedDocumentDtoSchema>;
-
-/**
- * Agent Documents DTO Schema
- * Matches AgentDocumentsDto from backend
- * Issue #2399: Knowledge Base Document Selection
- */
-export const AgentDocumentsDtoSchema = z.object({
-  agentId: z.string().uuid(),
-  documents: z.array(SelectedDocumentDtoSchema),
-});
-
-export type AgentDocumentsDto = z.infer<typeof AgentDocumentsDtoSchema>;
-
-/**
- * Update Agent Documents Request Schema
- * Issue #2399: Knowledge Base Document Selection
- */
-export const UpdateAgentDocumentsRequestSchema = z.object({
-  documentIds: z.array(z.string().uuid()).max(50),
-});
-
-export type UpdateAgentDocumentsRequest = z.infer<typeof UpdateAgentDocumentsRequestSchema>;
-
-/**
- * Update Agent Documents Response Schema
- * Matches UpdateAgentDocumentsResult from backend
- * Issue #2399: Knowledge Base Document Selection
- */
-export const UpdateAgentDocumentsResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string(),
-  agentId: z.string().uuid(),
-  documentCount: z.number().int().nonnegative(),
-  errorCode: z.string().nullable().optional(),
-});
-
-export type UpdateAgentDocumentsResponse = z.infer<typeof UpdateAgentDocumentsResponseSchema>;
 
 // ========== Issue #4126: Chat API Schemas ==========
 

@@ -11,7 +11,6 @@ import type {
   CreateShareRequestCommand,
   CreateShareRequestResponse,
   PaginatedShareRequestsResponse,
-  RateLimitStatusDto,
   UserShareRequestDto,
 } from '@/lib/api';
 import type { GetUserShareRequestsParams } from '@/lib/api/clients/shareRequestsClient';
@@ -64,23 +63,6 @@ export function useShareRequest(
     },
     enabled: enabled && !!id,
     staleTime: 30 * 1000, // 30 seconds
-  });
-}
-
-/**
- * Get current rate limit status for the user
- */
-export function useRateLimitStatus(
-  enabled: boolean = true
-): UseQueryResult<RateLimitStatusDto, Error> {
-  return useQuery({
-    queryKey: shareRequestsKeys.rateLimit(),
-    queryFn: async (): Promise<RateLimitStatusDto> => {
-      return api.shareRequests.getRateLimitStatus();
-    },
-    enabled,
-    staleTime: 10 * 1000, // 10 seconds (fresher for rate limit checks)
-    refetchInterval: 30 * 1000, // Auto-refetch every 30 seconds
   });
 }
 

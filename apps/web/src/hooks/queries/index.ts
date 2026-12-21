@@ -17,7 +17,6 @@ export {
   useDashboardData,
   useDashboardAnalytics,
   useDashboardActivity,
-  useAppUsageStats,
   adminKeys,
 } from './useDashboardData';
 
@@ -42,13 +41,6 @@ export {
   libraryKeys,
 } from './useLibrary';
 
-// Agent Documents queries and mutations (Issue #2399)
-export {
-  useAgentDocuments,
-  useUpdateAgentDocuments,
-  agentDocumentsKeys,
-} from './useAgentDocuments';
-
 // Shared Games Catalog queries (Issue #2518)
 export {
   useSharedGames,
@@ -69,15 +61,7 @@ export {
 } from './useAgentTypologies';
 
 // AI Models Management queries and mutations (Issue #2521)
-export {
-  useAiModels,
-  useAiModel,
-  useCostTracking,
-  useUpdateModelConfig,
-  useSetPrimaryModel,
-  useTestModel,
-  aiModelsKeys,
-} from './useAiModels';
+export { useAiModels, useAiModel, useSetPrimaryModel, aiModelsKeys } from './useAiModels';
 
 // Active Sessions queries and mutations (Issue #2617)
 export {
@@ -93,13 +77,10 @@ export {
 export {
   useShareRequests,
   useShareRequest,
-  useRateLimitStatus,
   useCreateShareRequest,
   useProposePrivateGame,
   shareRequestsKeys,
 } from './useShareRequests';
-
-export { useCanShareGame, type CanShareGameResult } from './useCanShareGame';
 
 // Admin Share Requests queries and mutations (Issue #2745)
 export {

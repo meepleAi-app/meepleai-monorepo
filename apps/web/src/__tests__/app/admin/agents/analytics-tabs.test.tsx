@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
@@ -21,13 +21,11 @@ const mockMetrics = {
   usageOverTime: [],
 };
 
-vi.stubGlobal(
-  'fetch',
-  vi.fn().mockResolvedValue({
-    ok: true,
-    json: () => Promise.resolve(mockMetrics),
-  })
-);
+const fetchMock = vi.fn().mockResolvedValue({
+  ok: true,
+  json: () => Promise.resolve(mockMetrics),
+});
+vi.stubGlobal('fetch', fetchMock);
 
 // Mock chart components to avoid canvas/resize-observer deps in tests
 vi.mock('@/components/admin/agents/UsageChart', () => ({
@@ -38,18 +36,8 @@ vi.mock('@/components/admin/agents/CostBreakdownChart', () => ({
   CostBreakdownChart: () => <div data-testid="cost-chart" />,
 }));
 
-vi.mock('@/components/admin/agents/TopAgentsTable', () => ({
-  TopAgentsTable: () => <div data-testid="top-agents-table" />,
-}));
-
 vi.mock('@/components/admin/agents/MetricsKpiCards', () => ({
   MetricsKpiCards: () => <div data-testid="kpi-cards" />,
-}));
-
-// Mock the legacy metrics client type import source
-vi.mock('@/app/(authenticated)/admin/agents/metrics/client', () => ({
-  AgentMetrics: {},
-  TopAgent: {},
 }));
 
 function Wrapper({ children }: { children: React.ReactNode }) {
@@ -65,5 +53,21 @@ describe('Analytics Tabs', () => {
     expect(screen.getByRole('tab', { name: /panoramica/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /top agenti/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /tendenze/i })).toBeInTheDocument();
+  });
+
+  it('reads the metrics but not the agent ranking, which the backend does not expose (#3954)', async () => {
+    fetchMock.mockClear();
+    const { default: AnalyticsPage } =
+      await import('@/app/admin/(dashboard)/agents/analytics/page');
+    render(<AnalyticsPage />, { wrapper: Wrapper });
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/admin/agents/metrics?'),
+        expect.anything()
+      );
+    });
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls.filter(url => url.includes('/metrics/top'))).toEqual([]);
   });
 });

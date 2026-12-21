@@ -26,7 +26,6 @@ import { CostBreakdownChart } from '@/components/admin/agents/CostBreakdownChart
 import { MetricsKpiCards } from '@/components/admin/agents/MetricsKpiCards';
 import { TestChatInterface } from '@/components/admin/agents/TestChatInterface';
 import { TestMetricsDisplay } from '@/components/admin/agents/TestMetricsDisplay';
-import { TopAgentsTable } from '@/components/admin/agents/TopAgentsTable';
 import { UsageChart } from '@/components/admin/agents/UsageChart';
 import { AiModelsTable } from '@/components/admin/AiModelsTable';
 import { AlertRuleForm } from '@/components/admin/alert-rules/AlertRuleForm';
@@ -408,7 +407,6 @@ export const COMPONENT_MAP: Record<string, AnyComponent> = {
   'agent-mode-selector': AgentModeSelector,
   'test-chat-interface': TestChatInterface,
   'test-metrics-display': TestMetricsDisplay,
-  'top-agents-table': TopAgentsTable,
   'comparison-panel': ComparisonPanel,
   'phase-model-configuration': PhaseModelConfiguration,
 

@@ -6,7 +6,6 @@
 
 import { z } from 'zod';
 import { HttpClient, getApiBase } from '../core/httpClient';
-import { setStoredApiKey, clearStoredApiKey } from '../core/apiKeyStore';
 import { UnauthorizedError, NotFoundError, SchemaValidationError } from '../core/errors';
 import {
   setupTestEnvironment,
@@ -141,25 +140,6 @@ describe('HttpClient - HTTP Methods', () => {
       );
 
       await expect(setup.client.get('/api/v1/test', schema)).rejects.toThrow(SchemaValidationError);
-    });
-
-    it('should include Authorization header when an API key is stored', async () => {
-      await setStoredApiKey('mpl_test_demo');
-
-      setup.mockFetch.mockResolvedValueOnce(createSuccessResponse({ ok: true }));
-
-      await setup.client.get('/api/v1/test');
-
-      expect(setup.mockFetch).toHaveBeenCalledWith(
-        'http://localhost:8080/api/v1/test',
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Authorization: 'ApiKey mpl_test_demo',
-          }),
-        })
-      );
-
-      clearStoredApiKey();
     });
 
     it('should throw error for non-401 failures', async () => {

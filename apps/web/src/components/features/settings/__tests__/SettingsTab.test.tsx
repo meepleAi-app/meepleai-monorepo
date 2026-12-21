@@ -19,9 +19,6 @@ vi.mock('../sections/ProfileSection', () => ({
 vi.mock('../sections/PreferencesSection', () => ({
   PreferencesSection: () => <div data-testid="sec-preferences" />,
 }));
-vi.mock('../sections/ApiKeysSection', () => ({
-  ApiKeysSection: () => <div data-testid="sec-api-keys" />,
-}));
 vi.mock('../sections/AiConsentSection', () => ({
   AiConsentSection: () => <div data-testid="sec-ai-consent" />,
 }));

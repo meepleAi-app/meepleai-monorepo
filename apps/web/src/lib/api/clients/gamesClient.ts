@@ -78,28 +78,6 @@ export interface GameFilters {
 }
 
 /**
- * Admin Wizard: Create game request with optional image URLs
- * Issue #2373: Added sharedGameId for catalog integration
- * Issue #3372: Added pdfId for linking PDF during game creation
- */
-export interface CreateGameRequest {
-  title: string;
-  publisher?: string | null;
-  yearPublished?: number | null;
-  minPlayers?: number | null;
-  maxPlayers?: number | null;
-  minPlayTimeMinutes?: number | null;
-  maxPlayTimeMinutes?: number | null;
-  iconUrl?: string | null;
-  imageUrl?: string | null;
-  bggId?: number | null;
-  /** Issue #2373: Link to SharedGameCatalog entry for enriched data */
-  sharedGameId?: string | null;
-  /** Issue #3372: Link PDF to game during creation */
-  pdfId?: string | null;
-}
-
-/**
  * Games API client with Zod validation
  */
 export function createGamesClient({ httpClient }: CreateGamesClientParams) {
@@ -210,82 +188,9 @@ export function createGamesClient({ httpClient }: CreateGamesClientParams) {
       return response ?? [];
     },
 
-    /**
-     * Create new game
-     * POST /api/v1/games
-     * Admin Wizard: Extended to support iconUrl and imageUrl
-     */
-    async create(
-      request: CreateGameRequest | string
-    ): Promise<{ id: string; title: string; createdAt: string }> {
-      // Support both legacy (string) and new (object) signatures
-      const payload = typeof request === 'string' ? { title: request } : request;
-      return httpClient.post<{ id: string; title: string; createdAt: string }>(
-        '/api/v1/games',
-        payload
-      );
-    },
-
-    /**
-     * Update existing game
-     * PUT /api/v1/games/{id}
-     * Issue #2255: Extended to support iconUrl and imageUrl updates
-     */
-    async update(id: string, updates: Partial<CreateGameRequest>): Promise<Game> {
-      return httpClient.put<Game>(`/api/v1/games/${encodeURIComponent(id)}`, updates, GameSchema);
-    },
-
-    /**
-     * Upload game image (icon or cover)
-     * POST /api/v1/games/upload-image
-     * Issue #2255: File upload implementation for game creation wizard
-     *
-     * @param file File object to upload (PNG, JPEG, WebP, SVG)
-     * @param gameId Game ID for storage organization
-     * @param imageType Type of image ('icon' for thumbnails, 'image' for covers)
-     * @returns Upload result with file URL and metadata
-     */
-    async uploadImage(
-      file: File,
-      gameId: string,
-      imageType: 'icon' | 'image'
-    ): Promise<{
-      success: boolean;
-      fileId?: string;
-      fileUrl?: string;
-      fileSizeBytes?: number;
-      error?: string;
-    }> {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('gameId', gameId);
-      formData.append('imageType', imageType);
-
-      // Use native fetch for FormData (httpClient doesn't support multipart)
-      const baseUrl = httpClient['baseUrl'] || 'http://localhost:8080';
-      const response = await fetch(`${baseUrl}/api/v1/games/upload-image`, {
-        method: 'POST',
-        credentials: 'include', // Send cookies for authentication
-        body: formData,
-        // Don't set Content-Type - browser sets it automatically with boundary for multipart
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ message: 'Upload failed' }));
-        return {
-          success: false,
-          error: errorData.message || `Upload failed with status ${response.status}`,
-        };
-      }
-
-      const data = await response.json();
-      return {
-        success: data.success,
-        fileId: data.fileId,
-        fileUrl: data.fileUrl,
-        fileSizeBytes: data.fileSizeBytes,
-      };
-    },
+    // #3954: `create` (POST /api/v1/games), `update` (PUT /api/v1/games/{id}) and `uploadImage`
+    // (/games/upload-image) are gone. Only the admin branch of the game creation wizard called them,
+    // and nothing reached it; the first two routes the backend does not expose.
 
     // ========== RuleSpec Management ==========
 

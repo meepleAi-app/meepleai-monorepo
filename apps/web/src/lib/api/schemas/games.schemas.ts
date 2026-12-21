@@ -194,10 +194,6 @@ export const BggSearchResponseSchema = z.object({
 
 export type BggSearchResponse = z.infer<typeof BggSearchResponseSchema>;
 
-export const BatchThumbnailsResponseSchema = z.record(z.string(), z.string().url().nullable());
-
-export type BatchThumbnailsResponse = z.infer<typeof BatchThumbnailsResponseSchema>;
-
 export const BggGameDetailsSchema = z.object({
   bggId: z.number().int().positive(),
   name: z.string().min(1),

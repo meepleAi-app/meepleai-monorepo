@@ -10,7 +10,9 @@
  * Stage axis (settings.jsx MENU + sections, Desktop only Phase C-1; Mobile
  * PhoneShell DEFERRED a Phase 4):
  *   section: 'profile' | 'security' | 'preferences' | 'notifications' |
- *            'api-keys' | 'ai-consent' | 'services'
+ *            'ai-consent' | 'services'
+ *   The mockup also draws an API keys panel: it has no frame here since #3954,
+ *   which removed that section with the backend feature it called.
  *   state: 'default' | 'loading' | 'error'
  *
  * Mockup section id `account` maps to canonical `security` (see axis-discovery.md).
@@ -44,22 +46,14 @@ const meta: Meta<typeof SettingsTabWrapper> = {
     docs: {
       description: {
         component:
-          'Pixel-faithful matrix di settings.jsx stage frames (Desktop hub + 7 section frames). Renders SettingsTab con SettingsSubNav + active section. Mobile PhoneShell frames DEFERRED Phase 4. Mockup section id `account` mapped to canonical `security`.',
+          'Pixel-faithful matrix di settings.jsx stage frames (Desktop hub + section frames). Renders SettingsTab con SettingsSubNav + active section. Mobile PhoneShell frames DEFERRED Phase 4. Mockup section id `account` mapped to canonical `security`.',
       },
     },
   },
   argTypes: {
     initialSection: {
       control: 'select',
-      options: [
-        'profile',
-        'security',
-        'preferences',
-        'ai-consent',
-        'api-keys',
-        'notifications',
-        'services',
-      ],
+      options: ['profile', 'security', 'preferences', 'ai-consent', 'notifications', 'services'],
       description: 'Initial active section. SettingsTab is controlled; wrapper holds local state.',
     },
   },
@@ -94,12 +88,6 @@ export const Frame02_SecuritySection: Story = {
 export const Frame03_PreferencesSection: Story = {
   name: '03 · Desktop · Preferences (theme + lingua + timezone)',
   args: { initialSection: 'preferences' },
-  parameters: { msw: { handlers: mswForSettingsState('default') } },
-};
-
-export const Frame04_ApiKeysSection: Story = {
-  name: '04 · Desktop · API Keys (3 active + create new)',
-  args: { initialSection: 'api-keys' },
   parameters: { msw: { handlers: mswForSettingsState('default') } },
 };
 

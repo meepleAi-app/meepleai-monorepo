@@ -241,49 +241,6 @@ export class AuthHelper {
       });
     });
 
-    // Mock API keys endpoint
-    await this.page.route(`${apiBase}/api/v1/auth/api-keys**`, async route => {
-      if (route.request().method() === 'DELETE') {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true }),
-        });
-      } else if (route.request().method() === 'POST') {
-        await route.fulfill({
-          status: 201,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            id: 'key-1',
-            name: 'Test Key',
-            key: 'meeple_test_key_123',
-            createdAt: new Date().toISOString(),
-          }),
-        });
-      } else {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([
-            {
-              id: 'key-1',
-              name: 'Production Key',
-              lastUsedAt: new Date().toISOString(),
-              createdAt: new Date().toISOString(),
-              usage: { calls: 100 },
-            },
-            {
-              id: 'key-2',
-              name: 'Development Key',
-              lastUsedAt: new Date().toISOString(),
-              createdAt: new Date().toISOString(),
-              usage: { calls: 50 },
-            },
-          ]),
-        });
-      }
-    });
-
     // Mock chat/threads endpoint
     await this.page.route(`${apiBase}/api/v1/chat/threads**`, async route => {
       await route.fulfill({

@@ -48,7 +48,7 @@ export interface FeedbackButtonsProps {
  * <FeedbackButtons
  *   value={message.feedback}
  *   onFeedbackChange={async (feedback, comment) => {
- *     await api.agents.submitFeedback({ ... });
+ *     await saveFeedback(message.id, feedback, comment);
  *   }}
  *   showCommentOnNegative
  * />

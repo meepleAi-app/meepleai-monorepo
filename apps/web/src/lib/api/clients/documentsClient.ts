@@ -7,8 +7,11 @@
  * - Create collections with initial documents
  * - List collections for a game
  * - Add documents to existing collections
- * - Reorder documents within collections
- * - Delete collections and documents
+ * - Remove documents from collections
+ *
+ * #3954: `updateCollection`, `deleteCollection`, `listDocuments` and `reorderDocument` went. Their
+ * routes do not exist on the backend, and only their own tests called them. A collection's
+ * documents arrive inside `DocumentCollection.documents`.
  */
 
 import { z } from 'zod';
@@ -18,8 +21,6 @@ import {
   type DocumentCollection,
   type CollectionDocument,
   type AddDocumentToCollectionRequest,
-  type ReorderDocumentRequest,
-  type UpdateDocumentCollectionRequest,
   documentCollectionSchema,
   collectionDocumentSchema,
 } from '../schemas/documents.schemas';
@@ -66,37 +67,6 @@ export interface DocumentsClient {
   getCollection(gameId: string, collectionId: string): Promise<DocumentCollection>;
 
   /**
-   * Update collection metadata
-   *
-   * @param gameId - The game ID
-   * @param collectionId - The collection ID
-   * @param request - Update request
-   * @returns Updated document collection
-   */
-  updateCollection(
-    gameId: string,
-    collectionId: string,
-    request: UpdateDocumentCollectionRequest
-  ): Promise<DocumentCollection>;
-
-  /**
-   * Delete a collection
-   *
-   * @param gameId - The game ID
-   * @param collectionId - The collection ID
-   */
-  deleteCollection(gameId: string, collectionId: string): Promise<void>;
-
-  /**
-   * List documents in a collection
-   *
-   * @param gameId - The game ID
-   * @param collectionId - The collection ID
-   * @returns Array of documents in the collection
-   */
-  listDocuments(gameId: string, collectionId: string): Promise<CollectionDocument[]>;
-
-  /**
    * Add a document to a collection
    *
    * @param gameId - The game ID
@@ -109,21 +79,6 @@ export interface DocumentsClient {
     collectionId: string,
     request: AddDocumentToCollectionRequest
   ): Promise<CollectionDocument>;
-
-  /**
-   * Reorder a document within a collection
-   *
-   * @param gameId - The game ID
-   * @param collectionId - The collection ID
-   * @param documentId - The document ID
-   * @param request - Reorder request
-   */
-  reorderDocument(
-    gameId: string,
-    collectionId: string,
-    documentId: string,
-    request: ReorderDocumentRequest
-  ): Promise<void>;
 
   /**
    * Remove a document from a collection
@@ -191,38 +146,12 @@ export function createDocumentsClient({ httpClient }: { httpClient: HttpClient }
       return documentCollectionSchema.parse(response);
     },
 
-    async updateCollection(gameId, collectionId, request) {
-      const response = await httpClient.put<DocumentCollection>(
-        `/api/v1/games/${gameId}/document-collections/${collectionId}`,
-        request
-      );
-      return documentCollectionSchema.parse(response);
-    },
-
-    async deleteCollection(gameId, collectionId) {
-      await httpClient.delete(`/api/v1/games/${gameId}/document-collections/${collectionId}`);
-    },
-
-    async listDocuments(gameId, collectionId) {
-      const response = await httpClient.get<CollectionDocument[]>(
-        `/api/v1/games/${gameId}/document-collections/${collectionId}/documents`
-      );
-      return z.array(collectionDocumentSchema).parse(response);
-    },
-
     async addDocument(gameId, collectionId, request) {
       const response = await httpClient.post<CollectionDocument>(
         `/api/v1/games/${gameId}/document-collections/${collectionId}/documents`,
         request
       );
       return collectionDocumentSchema.parse(response);
-    },
-
-    async reorderDocument(gameId, collectionId, documentId, request) {
-      await httpClient.put(
-        `/api/v1/games/${gameId}/document-collections/${collectionId}/documents/${documentId}/reorder`,
-        request
-      );
     },
 
     async removeDocument(gameId, collectionId, documentId) {

@@ -72,20 +72,3 @@ export const addDocumentToCollectionRequestSchema = z.object({
   sortOrder: z.number().int().min(0).optional(),
 });
 export type AddDocumentToCollectionRequest = z.infer<typeof addDocumentToCollectionRequestSchema>;
-
-/**
- * Reorder document request
- */
-export const reorderDocumentRequestSchema = z.object({
-  newSortOrder: z.number().int().min(0),
-});
-export type ReorderDocumentRequest = z.infer<typeof reorderDocumentRequestSchema>;
-
-/**
- * Update collection request
- */
-export const updateDocumentCollectionRequestSchema = z.object({
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().max(1000).optional().nullable(),
-});
-export type UpdateDocumentCollectionRequest = z.infer<typeof updateDocumentCollectionRequestSchema>;

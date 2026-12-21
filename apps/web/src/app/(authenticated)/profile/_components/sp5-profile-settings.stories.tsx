@@ -100,15 +100,7 @@ const meta: Meta<typeof SettingsPageContent> = {
   argTypes: {
     activeSection: {
       control: 'select',
-      options: [
-        'profile',
-        'security',
-        'ai-consent',
-        'notifications',
-        'preferences',
-        'api-keys',
-        'services',
-      ],
+      options: ['profile', 'security', 'ai-consent', 'notifications', 'preferences', 'services'],
       description:
         'Section the hub renders. `/settings` passes DEFAULT_SECTION, `/settings/[section]` passes the validated route segment.',
     },

@@ -14,7 +14,6 @@ import {
   AiMetricsTrendResponseSchema,
   DashboardStatsSchema,
   GetUserActivityResultSchema,
-  AppUsageStatsSchema,
   RecentActivityDtoSchema,
   PdfAnalyticsDtoSchema,
   ChatAnalyticsDtoSchema,
@@ -27,7 +26,6 @@ import {
   type DashboardStats,
   type GetUserActivityResult,
   type RecentActivityDto,
-  type AppUsageStats,
   type PdfAnalyticsDto,
   type ChatAnalyticsDto,
   type ModelPerformanceDto,
@@ -250,13 +248,8 @@ export function createAdminAnalyticsClient(http: HttpClient) {
 
     // ========== OpenRouter Usage (Issues #5078-#5083) ==========
 
-    async getUsageStats(params?: { period?: '7d' | '30d' | '90d' }): Promise<AppUsageStats | null> {
-      const queryParams = new URLSearchParams();
-      if (params?.period) queryParams.set('period', params.period);
-
-      const query = queryParams.toString();
-      return http.get(`/api/v1/admin/usage-stats${query ? `?${query}` : ''}`, AppUsageStatsSchema);
-    },
+    // #3954: no `getUsageStats` (`/admin/usage-stats`): the backend has no such route, and its
+    // only hook had no screen. The nearest data is `GET /admin/business/usage`.
 
     async getUsageTimeline(period: '24h' | '7d' | '30d'): Promise<UsageTimelineDto | null> {
       return http.get(

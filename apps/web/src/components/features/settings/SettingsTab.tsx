@@ -8,7 +8,6 @@ import { NotificationPreferences } from '@/components/notifications/Notification
 import { api } from '@/lib/api';
 
 import { AiConsentSection } from './sections/AiConsentSection';
-import { ApiKeysSection } from './sections/ApiKeysSection';
 import { PreferencesSection } from './sections/PreferencesSection';
 import { ProfileSection } from './sections/ProfileSection';
 import { SectionPlaceholder } from './sections/SectionPlaceholder';
@@ -43,8 +42,6 @@ export function SettingsTab({ activeSection, onChangeSection }: Props): React.JS
           <ProfileSection />
         ) : activeSection === 'preferences' ? (
           <PreferencesSection />
-        ) : activeSection === 'api-keys' ? (
-          <ApiKeysSection />
         ) : activeSection === 'ai-consent' ? (
           <AiConsentSection />
         ) : activeSection === 'notifications' ? (

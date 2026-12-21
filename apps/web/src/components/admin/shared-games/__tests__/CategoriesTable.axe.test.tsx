@@ -4,7 +4,7 @@
  * This is the EntityTableView entity="game" table (Issue #4862), distinct from
  * the bespoke `categories-table.tsx` admin CRUD table. It is pure props-based
  * (no fetch / router / providers), so it mounts directly — mirroring the
- * sibling axe precedents (TopAgentsTable.axe, entity-table-view). Guards the
+ * sibling axe precedent (entity-table-view). Guards the
  * restored entity="game" per-entity coloring (row border + badge) across
  * multiple rows on this admin consumer surface.
  */

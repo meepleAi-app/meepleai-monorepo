@@ -25,9 +25,6 @@ const mocks = vi.hoisted(() => ({
     pageSize: 10000,
   }),
   exportAuditLogs: vi.fn().mockResolvedValue(new Blob(['csv'], { type: 'text/csv' })),
-  getApiKeysWithStats: vi
-    .fn()
-    .mockResolvedValue({ keys: [], count: 0, filters: { includeRevoked: false } }),
 }));
 
 vi.mock('@/lib/api', () => ({
@@ -35,18 +32,17 @@ vi.mock('@/lib/api', () => ({
     admin: {
       getAllUsers: mocks.getAllUsers,
       exportAuditLogs: mocks.exportAuditLogs,
-      getApiKeysWithStats: mocks.getApiKeysWithStats,
     },
   },
 }));
 vi.mock('@/hooks/useToast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
 
 describe('BulkExportTab', () => {
-  it('mostra 3 card di export', () => {
+  it('mostra le card di export di utenti e audit log, non quella delle API key (#3954)', () => {
     render(<BulkExportTab />);
     expect(screen.getByText('Users')).toBeInTheDocument();
     expect(screen.getByText('Audit Log')).toBeInTheDocument();
-    expect(screen.getByText('API Keys')).toBeInTheDocument();
+    expect(screen.queryByText('API Keys')).not.toBeInTheDocument();
   });
 
   it('i bottoni Download non sono disabled', () => {

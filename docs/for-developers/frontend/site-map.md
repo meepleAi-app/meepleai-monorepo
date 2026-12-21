@@ -1021,7 +1021,7 @@ _Route-group: `(authenticated)`_
 - **Library Stats (OverviewTab)**: isLoading→6 Skeleton; error→Alert; altrimenti 6 StatTile (fallback `?? 0` per ownedCount/wishlistCount/privatePdfs/inPrestitoCount) — `apps/web/src/app/(authenticated)/profile/_components/ProfilePageContent.tsx`
 - **Ultime partite (OverviewTab)**: sessionsLoading→3 Skeleton; `sessions.length===0`→messaggio "Nessuna partita ancora" + link `/sessions`; altrimenti lista (max 3) — `apps/web/src/app/(authenticated)/profile/_components/ProfilePageContent.tsx`
 - **Header profilo**: email solo se `user.email`; badge ruolo solo se `user.role`; displayName da `profile.displayName ?? user.displayName ?? user.email ?? 'Player'` — `apps/web/src/app/(authenticated)/profile/_components/ProfilePageContent.tsx`
-- **SettingsTab dispatch sezione**: `def.placeholder` (solo notifications, services)→SectionPlaceholder; altrimenti SecuritySection/ProfileSection/PreferencesSection/ApiKeysSection/AiConsentSection per `activeSection`; fallback a `DEFAULT_SECTION (profile)` via useEffect se `?section=` invalido — `apps/web/src/components/features/settings/SettingsTab.tsx`
+- **SettingsTab dispatch sezione**: `def.placeholder` (solo notifications, services)→SectionPlaceholder; altrimenti SecuritySection/ProfileSection/PreferencesSection/AiConsentSection per `activeSection` (la sezione chiavi API è stata tolta in #3954); fallback a `DEFAULT_SECTION (profile)` via useEffect se `?section=` invalido — `apps/web/src/components/features/settings/SettingsTab.tsx`
 - **SettingsSubNav indicatore 2FA**: `twoFactorEnabled = api.auth.getTwoFactorStatus().isEnabled ?? false`, passato a SettingsSubNav per evidenziare stato sicurezza — `apps/web/src/components/features/settings/SettingsTab.tsx`
 - **AchievementsTab**: rimosso link self-referencing a `/profile/achievements` (#2202); mostra sottotitolo + AchievementsGrid direttamente — `apps/web/src/app/(authenticated)/profile/_components/ProfilePageContent.tsx`
 
@@ -1066,9 +1066,9 @@ _Route-group: `(authenticated)`_
 | CatalogPagination | `apps/web/src/components/catalog/CatalogPagination.tsx` | Controlli paginazione (20/pagina) |
 | Drawer | `apps/web/src/components/ui/drawer/index.tsx` | Slide-over dettaglio (notifiche/detail) |
 | ProfilePageContent | `apps/web/src/app/(authenticated)/profile/_components/ProfilePageContent.tsx` | Orchestratore profilo: TabBar 4 tab, header avatar/edit, dispatch tab, sync `?tab/?section` |
-| SettingsTab | `apps/web/src/components/features/settings/SettingsTab.tsx` | Sub-router impostazioni: SettingsSubNav + 5 sezioni reali + 2 placeholder |
-| SettingsSubNav | `apps/web/src/components/features/settings/SettingsSubNav.tsx` | Nav laterale 7 sezioni impostazioni (`?section=`) |
-| AvatarUpload | `apps/web/src/components/profile/AvatarUpload.tsx` | Upload avatar con optimistic update (blob URL) |
+| SettingsTab | `apps/web/src/components/features/settings/SettingsTab.tsx` | Sub-router impostazioni: SettingsSubNav + sezioni reali + placeholder |
+| SettingsSubNav | `apps/web/src/components/features/settings/SettingsSubNav.tsx` | Nav laterale delle sezioni impostazioni (`?section=`) |
+| AvatarUpload | `apps/web/src/components/profile/AvatarUpload.tsx` | Upload avatar con optimistic update (blob URL). Non montato da #3954: `/profile` mostra un avatar statico (immagine o iniziali), il caricamento è #5514 |
 | EditProfileSheet | `apps/web/src/components/profile/EditProfileSheet.tsx` | Sheet modifica display name |
 | AchievementsGrid | `apps/web/src/components/profile/AchievementsGrid.tsx` | Griglia achievement (filtro stato, progresso, rarità); riusata da tab e route dedicata |
 | ActivityFeed | `apps/web/src/components/profile/ActivityFeed.tsx` | Feed attività (tab activity) |
@@ -2741,7 +2741,7 @@ _Route-group: `admin` · 10 pagine_
 - **`/admin/overview/activity`** — nessun edge nel body (raggiunta/lasciata via AdminSidebar, group A 'Activity Feed')
 - **`/admin/overview/system`** — nessun edge nel body (via AdminSidebar, group A 'System Health')
 - **`/admin/analytics`**
-  - `-> /admin/analytics?tab=overview|ai-usage|audit|reports|api-keys` (AdminHubTabBar Link)
+  - `-> /admin/analytics?tab=overview|ai-usage|audit|reports` (AdminHubTabBar Link)
   - `-> /admin/analytics?tab=<saved>` (AdminTabPersistence `router.replace` da localStorage `admin-tab-analytics`; solo se no `?tab` && saved≠default 'overview')
 - **`/admin/business`**
   - `-> /admin/business?range=7d|30d|90d|1y` (range `<select>` onChange → `router.replace`)
@@ -2797,12 +2797,11 @@ _Route-group: `admin` · 10 pagine_
 - **API Metrics (24h)**: solo se `infraData.prometheusMetrics` presente; 4 card (Requests/Avg Latency/Error Rate/LLM Cost); Error Rate red se >0.05, amber se >0.01, else green — `apps/web/src/app/admin/(dashboard)/overview/system/page.tsx`
 
 ##### `/admin/analytics`
-- **Active tab**: `tab = (await searchParams).tab ?? 'overview'`; switch → overview | ai-usage | audit | reports | api-keys (default null) — `apps/web/src/app/admin/(dashboard)/analytics/page.tsx`
+- **Active tab**: `tab = (await searchParams).tab ?? 'overview'`; switch → overview | ai-usage | audit | reports (default null) — `apps/web/src/app/admin/(dashboard)/analytics/page.tsx`
 - **OverviewTab**: isError → banner amber 'Errore nel caricamento delle statistiche.' + Riprova; quickStats grid 2/4-col solo se `!isLoading && stats`; loading → 4 pulse; ChartsSection sempre — `apps/web/src/app/admin/(dashboard)/analytics/OverviewTab.tsx`
 - **AiUsageTab**: toggle periodo 7/30/90 (attivo `variant='default'`) + refresh; `animate-pulse` full-page mentre loading; banner error solo se tutte e tre le fetch (pdf/chat/model) tornano null; 3 MetricCard con fallback `?? 0` — `apps/web/src/app/admin/(dashboard)/analytics/AiUsageTab.tsx`
 - **AuditLogTab**: bare re-export di `../monitor/operations/AuditTab` (filtri + date range + paginazione + export JSON/CSV) — `apps/web/src/app/admin/(dashboard)/analytics/AuditLogTab.tsx`
 - **ReportsTab**: sempre `EmptyFeatureState('Generazione Report', #920)` — `apps/web/src/app/admin/(dashboard)/analytics/ReportsTab.tsx`
-- **ApiKeysTab**: loading pulse; header '{n} key(s) registered'; tabella con riga vuota 'No API keys found' (colSpan 5); 'Export CSV' disabled se `keys.length===0` → download Blob `api-keys-<date>.csv` — `apps/web/src/app/admin/(dashboard)/analytics/ApiKeysTab.tsx`
 - **AdminTabPersistence**: render null; con `?tab` → `localStorage.setItem('admin-tab-analytics', tab)`; senza `?tab` && saved && saved≠'overview' → `router.replace('/admin/analytics?tab=<saved>')` — `apps/web/src/components/admin/layout/AdminTabPersistence.tsx`
 
 ##### `/admin/business`
@@ -2860,11 +2859,10 @@ _Route-group: `admin` · 10 pagine_
 | InviteUserDialog | `apps/web/src/components/admin/invitations/InviteUserDialog.tsx` | Modal 'Invita Utente' |
 | ActivityLogPage | `apps/web/src/app/admin/(dashboard)/overview/activity/page.tsx` | Timeline placeholder (no backend); filtri typeFilter/dateRange locali |
 | SystemHealthPage | `apps/web/src/app/admin/(dashboard)/overview/system/page.tsx` | Infra reale via `adminClient.getInfrastructureDetails()` (#4629) |
-| AdminAnalyticsPage | `apps/web/src/app/admin/(dashboard)/analytics/page.tsx` | Hub server async, dispatcher 5-tab (default 'overview') |
+| AdminAnalyticsPage | `apps/web/src/app/admin/(dashboard)/analytics/page.tsx` | Hub server async, dispatcher delle schede (default 'overview') |
 | OverviewTab | `apps/web/src/app/admin/(dashboard)/analytics/OverviewTab.tsx` | Quick stats + ChartsSection |
 | AiUsageTab | `apps/web/src/app/admin/(dashboard)/analytics/AiUsageTab.tsx` | Metriche PDF/chat/model, toggle 7/30/90 |
 | AuditLogTab | `apps/web/src/app/admin/(dashboard)/analytics/AuditLogTab.tsx` | Re-export di Operations AuditTab |
-| ApiKeysTab | `apps/web/src/app/admin/(dashboard)/analytics/ApiKeysTab.tsx` | Tabella API keys + export CSV |
 | ChartsSection | `apps/web/src/components/admin/charts/ChartsSection.tsx` | Grafici usage (in OverviewTab) |
 | BudgetPage | `apps/web/src/app/admin/(dashboard)/business/page.tsx` | «Costs»: hero (range + Usage + link AI → Budget) + widget; range in URL. #4169: via AppBudget |
 | CostKpiStrip | `apps/web/src/components/admin/business/CostKpiStrip.tsx` | 4 KPI (`useCostBreakdown('30d')` + `useLlmSystemConfig`) |
@@ -3004,11 +3002,11 @@ _Route-group: `admin` · 12 pagine_
 ##### `/admin/agents/analytics`
 - Tabs default: `defaultTab` da `?tab=` (overview|top-agents|trends); default 'overview'. **NON validato**: `?tab` invalido apre tab body vuoto — `admin/(dashboard)/agents/analytics/page.tsx`
 - Date-range toggle (7d/30d/90d): styling attivo quando `dateRange===range`; ricalcola startDate/endDate via useMemo (subDays) — `admin/(dashboard)/agents/analytics/page.tsx`
-- Refresh button: icona RefreshCw → `handleRefresh` (refetchMetrics + refetchTopAgents) — `admin/(dashboard)/agents/analytics/page.tsx`
+- Refresh button: icona RefreshCw → `handleRefresh` (refetchMetrics) — `admin/(dashboard)/agents/analytics/page.tsx`
 - EmptyFeatureState (404): mostrato quando `is404(metricsError)`; sibling sopra i Tabs (grafici mostrano 'Nessun dato' con metrics undefined) — `admin/(dashboard)/agents/analytics/page.tsx`
-- Error card + Riprova: mostrato quando `!is404(metricsError) && (metricsError || topAgentsError)` — `admin/(dashboard)/agents/analytics/page.tsx`
+- Error card + Riprova: mostrato quando `!is404(metricsError) && metricsError` — `admin/(dashboard)/agents/analytics/page.tsx`
 - Overview tab — UsageChart / CostBreakdownChart: `metricsLoading` → Skeleton; `metrics.usageOverTime` presente → UsageChart else 'Nessun dato disponibile'; `metrics.costBreakdown` presente → CostBreakdownChart else placeholder — `admin/(dashboard)/agents/analytics/page.tsx`
-- Top Agents tab — TopAgentsTable + Select sortBy: `topAgentsLoading` → Skeleton; `topAgents.length>0` → TopAgentsTable else 'Nessun agente trovato'; Select sortBy (invocations/cost/confidence) rifetcha — `admin/(dashboard)/agents/analytics/page.tsx`
+- Top Agents tab — contiene solo la card Top Queries: la tabella degli agenti e il selettore d'ordinamento sono stati tolti in #3954, perché leggevano `GET /admin/agents/metrics/top`, che il backend non espone — `admin/(dashboard)/agents/analytics/page.tsx`
 - Top Queries card: mostrato solo quando `metrics.topQueries?.length>0` — `admin/(dashboard)/agents/analytics/page.tsx`
 - Trends tab: sempre EmptyFeatureState 'Trends in arrivo' (placeholder) — `admin/(dashboard)/agents/analytics/page.tsx`
 - MetricsKpiCards: renderizzato sempre nell'Overview con `isLoading` (non gated dal 404) — `admin/(dashboard)/agents/analytics/page.tsx`
@@ -3077,7 +3075,6 @@ _Route-group: `admin` · 12 pagine_
 | ChatHistoryFilters / ChatHistoryTable | `apps/web/src/components/admin/agents/chat-history-{filters,table}.tsx` | Filtri + tabella log chat (Suspense) |
 | MetricsKpiCards | `apps/web/src/components/admin/agents/MetricsKpiCards.tsx` | KPI metriche agenti (analytics) |
 | UsageChart / CostBreakdownChart | `apps/web/src/components/admin/agents/{UsageChart,CostBreakdownChart}.tsx` | Utilizzo nel tempo / costi per modello |
-| TopAgentsTable | `apps/web/src/components/admin/agents/TopAgentsTable.tsx` | Tabella top agenti ordinabile |
 | InfrastructureDashboard | `apps/web/src/components/admin/infrastructure/InfrastructureDashboard.tsx` | Orchestratore: ServiceGrid + PipelineTest + ServiceDetailPanel + RestartModal |
 | ServiceGrid / ServiceCard | `apps/web/src/components/admin/infrastructure/{ServiceGrid,ServiceCard}.tsx` | Griglia + card servizio (uptime/latency/err24h) con azioni gated superadmin |
 | ServiceDetailPanel | `apps/web/src/components/admin/infrastructure/ServiceDetailPanel.tsx` | Pannello dettaglio inline: tab dipendenze + tab config form |

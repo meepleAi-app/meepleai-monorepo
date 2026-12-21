@@ -5,7 +5,6 @@
  * - getUserShareRequests: Get paginated list of user's share requests
  * - getShareRequestById: Get a specific share request
  * - createShareRequest: Create a new share request
- * - getRateLimitStatus: Get current rate limit status
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -243,70 +242,6 @@ describe('ShareRequestsClient - Issue #3026', () => {
           contributionType: 'NewGame',
         })
       ).rejects.toThrow('Rate limit exceeded');
-    });
-  });
-
-  describe('getRateLimitStatus', () => {
-    it('should get current rate limit status', async () => {
-      const mockStatus = {
-        currentCount: 2,
-        maxAllowed: 5,
-        resetDate: '2024-02-01T00:00:00Z',
-        remainingRequests: 3,
-        isLimited: false,
-      };
-      vi.mocked(mockHttpClient.get).mockResolvedValue(mockStatus);
-
-      const client = createShareRequestsClient({ httpClient: mockHttpClient });
-      const result = await client.getRateLimitStatus();
-
-      expect(result).toEqual(mockStatus);
-      expect(mockHttpClient.get).toHaveBeenCalledWith(
-        '/api/v1/share-requests/rate-limit',
-        expect.any(Object)
-      );
-    });
-
-    it('should handle user at rate limit', async () => {
-      const mockStatus = {
-        currentCount: 5,
-        maxAllowed: 5,
-        resetDate: '2024-02-01T00:00:00Z',
-        remainingRequests: 0,
-        isLimited: true,
-      };
-      vi.mocked(mockHttpClient.get).mockResolvedValue(mockStatus);
-
-      const client = createShareRequestsClient({ httpClient: mockHttpClient });
-      const result = await client.getRateLimitStatus();
-
-      expect(result.isLimited).toBe(true);
-      expect(result.remainingRequests).toBe(0);
-    });
-
-    it('should handle premium user with higher limits', async () => {
-      const mockStatus = {
-        currentCount: 8,
-        maxAllowed: 20,
-        resetDate: '2024-02-01T00:00:00Z',
-        remainingRequests: 12,
-        isLimited: false,
-        userTier: 'Premium',
-      };
-      vi.mocked(mockHttpClient.get).mockResolvedValue(mockStatus);
-
-      const client = createShareRequestsClient({ httpClient: mockHttpClient });
-      const result = await client.getRateLimitStatus();
-
-      expect(result.maxAllowed).toBe(20);
-    });
-
-    it('should throw error when status fetch fails', async () => {
-      vi.mocked(mockHttpClient.get).mockResolvedValue(null);
-
-      const client = createShareRequestsClient({ httpClient: mockHttpClient });
-
-      await expect(client.getRateLimitStatus()).rejects.toThrow('Failed to get rate limit status');
     });
   });
 

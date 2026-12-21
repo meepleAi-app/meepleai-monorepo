@@ -86,18 +86,6 @@ export type {
 
 export { BadgeTier, getTierIcon, getCelebratoryTitle, getTierOrder, getTierClass } from './badges';
 
-// Rate Limit Configuration Types (Issue #2750)
-export type {
-  UserTier,
-  CooldownDuration,
-  RateLimitConfigDto,
-  RateLimitOverrideDto,
-  UpdateTierConfigRequest,
-  CreateOverrideRequest,
-  RateLimitConfigListDto,
-  RateLimitOverrideListDto,
-} from '@/lib/api/schemas/rate-limits.schemas';
-
 // Layout System Types (Issue #3286 - Phase 1)
 export type {
   LayoutContext,

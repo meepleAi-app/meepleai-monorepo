@@ -16,12 +16,10 @@ import {
   CreatePromptVersionResponseSchema,
   PagedResultSchema,
   AuditLogListResultSchema,
-  PublishGameResponseSchema,
   BulkImportFromJsonResultSchema,
   EmailTemplateDtoSchema,
   GetEmailTemplatesResponseSchema,
   type CreatePromptRequest,
-  type UpdatePromptRequest,
   type PromptTemplate,
   type ActivateVersionResponse,
   type PromptVersion,
@@ -30,8 +28,6 @@ import {
   type CreatePromptVersionResponse,
   type PagedResult,
   type AuditLogListResult,
-  type ApprovalStatus,
-  type PublishGameResponse,
   type BulkImportFromJsonResult,
   type EmailTemplateDto,
   type CreateEmailTemplateInput,
@@ -159,14 +155,8 @@ export function createAdminContentClient(http: HttpClient) {
       return response.template;
     },
 
-    async updatePrompt(promptId: string, updates: UpdatePromptRequest): Promise<PromptTemplate> {
-      const response = await http.put(
-        `/api/v1/admin/prompts/${promptId}`,
-        updates,
-        PromptResponseSchema
-      );
-      return response.template;
-    },
+    // #3954: no `updatePrompt` (`PUT /admin/prompts/{id}`): the backend changes a prompt by
+    // creating a version, `createPromptVersion` below.
 
     async activatePromptVersion(
       promptId: string,
@@ -290,13 +280,8 @@ export function createAdminContentClient(http: HttpClient) {
       return response as SharedGameDocumentsResult;
     },
 
-    async publishGameToSharedLibrary(gameId: string, status: ApprovalStatus) {
-      return http.put<PublishGameResponse>(
-        `/api/v1/games/${gameId}/publish`,
-        { status },
-        PublishGameResponseSchema
-      );
-    },
+    // #3954: `publishGameToSharedLibrary` (`PUT /games/{id}/publish`) went with the unmounted
+    // wizard step that called it. The backend has no such route.
 
     async extractGameMetadata(filePath: string) {
       return http.post<{

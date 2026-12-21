@@ -3,7 +3,7 @@
  *
  * Issue #2521: Admin AI Models Management Dashboard
  *
- * Provides caching, polling, and mutations for AI model configuration and cost tracking.
+ * Provides caching, polling, and mutations for AI model configuration.
  */
 
 import {
@@ -14,16 +14,7 @@ import {
   UseMutationResult,
 } from '@tanstack/react-query';
 
-import {
-  api,
-  type AiModelDto,
-  type PagedAiModels,
-  type ConfigureModelRequest,
-  type SetPrimaryModelRequest,
-  type CostTrackingDto,
-  type TestModelRequest,
-  type TestModelResponse,
-} from '@/lib/api';
+import { api, type AiModelDto, type PagedAiModels, type SetPrimaryModelRequest } from '@/lib/api';
 
 /**
  * Query key factory for AI models queries
@@ -34,7 +25,6 @@ export const aiModelsKeys = {
   list: (params?: { status?: string; page?: number; pageSize?: number }) =>
     [...aiModelsKeys.lists(), { params }] as const,
   detail: (modelId: string) => [...aiModelsKeys.all, 'detail', modelId] as const,
-  costTracking: () => [...aiModelsKeys.all, 'costTracking'] as const,
 };
 
 /**
@@ -100,85 +90,6 @@ export function useAiModel(
 }
 
 /**
- * Hook to fetch cost tracking data
- *
- * Features:
- * - Auto-refresh every 30 seconds for real-time monitoring
- * - Budget alerts based on percentage thresholds
- *
- * @param enabled - Whether to run the query (default: true)
- * @returns UseQueryResult with cost tracking data
- */
-export function useCostTracking(enabled: boolean = true): UseQueryResult<CostTrackingDto, Error> {
-  return useQuery({
-    queryKey: aiModelsKeys.costTracking(),
-    queryFn: async () => {
-      return api.admin.getCostTracking();
-    },
-    enabled,
-    // Refresh every 30 seconds for real-time cost monitoring
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
-    refetchOnWindowFocus: true,
-    staleTime: 30_000,
-  });
-}
-
-/**
- * Hook to update AI model configuration
- *
- * Features:
- * - Optimistic updates for immediate UI feedback
- * - Automatic cache invalidation
- * - Rollback on error
- *
- * @returns UseMutationResult for updating model configuration
- */
-export function useUpdateModelConfig(): UseMutationResult<
-  AiModelDto,
-  Error,
-  { modelId: string; request: ConfigureModelRequest },
-  { previousModel: AiModelDto | undefined }
-> {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ modelId, request }) => {
-      return api.admin.updateModelConfig(modelId, request);
-    },
-
-    // Optimistic update
-    onMutate: async ({ modelId, request }) => {
-      await queryClient.cancelQueries({ queryKey: aiModelsKeys.detail(modelId) });
-
-      const previousModel = queryClient.getQueryData<AiModelDto>(aiModelsKeys.detail(modelId));
-
-      queryClient.setQueryData<AiModelDto>(aiModelsKeys.detail(modelId), old => {
-        if (!old) return old;
-        return {
-          ...old,
-          ...request,
-          updatedAt: new Date().toISOString(),
-        };
-      });
-
-      return { previousModel };
-    },
-
-    onError: (_error, { modelId }, context) => {
-      if (context?.previousModel) {
-        queryClient.setQueryData(aiModelsKeys.detail(modelId), context.previousModel);
-      }
-    },
-
-    onSettled: (_data, _error, { modelId }) => {
-      queryClient.invalidateQueries({ queryKey: aiModelsKeys.detail(modelId) });
-      queryClient.invalidateQueries({ queryKey: aiModelsKeys.lists() });
-    },
-  });
-}
-
-/**
  * Hook to set primary AI model
  *
  * Features:
@@ -239,23 +150,6 @@ export function useSetPrimaryModel(): UseMutationResult<
 
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: aiModelsKeys.lists() });
-    },
-  });
-}
-
-/**
- * Hook to test AI model with sample prompt
- *
- * @returns UseMutationResult for testing model
- */
-export function useTestModel(): UseMutationResult<
-  TestModelResponse,
-  Error,
-  { modelId: string; request: TestModelRequest }
-> {
-  return useMutation({
-    mutationFn: async ({ modelId, request }) => {
-      return api.admin.testModel(modelId, request);
     },
   });
 }

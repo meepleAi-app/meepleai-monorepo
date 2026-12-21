@@ -5,18 +5,17 @@
  * Issue #5051 — Admin Analytics Migration
  *
  * Canonical entry for all analytics admin pages.
- * Tabs: overview · ai-usage · audit · reports · api-keys
+ * Tabs: overview · ai-usage · audit · reports
  */
 
 import { Suspense } from 'react';
 
-import { BarChart3, BrainCircuit, ScrollText, FileBarChart, Key } from 'lucide-react';
+import { BarChart3, BrainCircuit, ScrollText, FileBarChart } from 'lucide-react';
 
 import { AdminHubTabBar, type HubTab } from '@/components/admin/layout/AdminHubTabBar';
 import { AdminTabPersistence } from '@/components/admin/layout/AdminTabPersistence';
 
 import { AiUsageTab } from './AiUsageTab';
-import { ApiKeysTab } from './ApiKeysTab';
 import { AuditLogTab } from './AuditLogTab';
 import { OverviewTab } from './OverviewTab';
 import { ReportsTab } from './ReportsTab';
@@ -35,7 +34,6 @@ const TABS: readonly HubTab[] = [
   },
   { id: 'audit', label: 'Audit Log', href: '/admin/analytics?tab=audit', icon: <ScrollText /> },
   { id: 'reports', label: 'Reports', href: '/admin/analytics?tab=reports', icon: <FileBarChart /> },
-  { id: 'api-keys', label: 'API Keys', href: '/admin/analytics?tab=api-keys', icon: <Key /> },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -77,12 +75,6 @@ function renderTabContent(tab: TabId) {
       return (
         <Suspense fallback={<TabSkeleton />}>
           <ReportsTab />
-        </Suspense>
-      );
-    case 'api-keys':
-      return (
-        <Suspense fallback={<TabSkeleton />}>
-          <ApiKeysTab />
         </Suspense>
       );
     default:

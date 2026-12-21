@@ -8,8 +8,6 @@
 import {
   AiModelDtoSchema,
   PagedAiModelsSchema,
-  CostTrackingDtoSchema,
-  TestModelResponseSchema,
   LlmSystemConfigDtoSchema,
   LlmBudgetUsageSchema,
   AbTestSessionDtoSchema,
@@ -21,12 +19,8 @@ import {
   type SaveAgentProfileDraftRequest,
   type AiModelDto,
   type PagedAiModels,
-  type ConfigureModelRequest,
   type SetPrimaryModelRequest,
   type UpdateModelPricingRequest,
-  type CostTrackingDto,
-  type TestModelRequest,
-  type TestModelResponse,
   type LlmSystemConfigDto,
   type UpdateLlmSystemConfigRequest,
   type LlmBudgetUsage,
@@ -251,18 +245,6 @@ export function createAdminAiClient(http: HttpClient) {
       return result;
     },
 
-    async updateModelConfig(modelId: string, request: ConfigureModelRequest): Promise<AiModelDto> {
-      const result = await http.put(
-        `/api/v1/admin/ai-models/${encodeURIComponent(modelId)}/configure`,
-        request,
-        AiModelDtoSchema
-      );
-      if (!result) {
-        throw new Error('Failed to update model configuration');
-      }
-      return result;
-    },
-
     /**
      * #4169: rende il modello il predefinito del suo provider (gli altri modelli dello stesso provider
      * smettono di esserlo). Prima chiamava `POST /ai-models/set-primary`, una rotta inesistente.
@@ -304,26 +286,6 @@ export function createAdminAiClient(http: HttpClient) {
       );
       if (!result) {
         throw new Error('Failed to toggle the model');
-      }
-      return result;
-    },
-
-    async testModel(modelId: string, request: TestModelRequest): Promise<TestModelResponse> {
-      const result = await http.post(
-        `/api/v1/admin/ai-models/${encodeURIComponent(modelId)}/test`,
-        request,
-        TestModelResponseSchema
-      );
-      if (!result) {
-        throw new Error('Failed to test model');
-      }
-      return result;
-    },
-
-    async getCostTracking(): Promise<CostTrackingDto> {
-      const result = await http.get('/api/v1/admin/ai-models/cost-tracking', CostTrackingDtoSchema);
-      if (!result) {
-        throw new Error('Failed to fetch cost tracking data');
       }
       return result;
     },
@@ -828,50 +790,6 @@ export function createAdminAiClient(http: HttpClient) {
       return result;
     },
 
-    // ========== RAG Query Testing (Playground) ==========
-
-    async testRagQuery(params: {
-      query: string;
-      strategy?: string;
-      model?: string;
-      temperature?: number;
-      topK?: number;
-      gameScope?: string;
-    }): Promise<{
-      answer: string;
-      strategy: string;
-      metrics: { latencyMs: number; tokens: number; cost: number; confidence: number };
-      chunks: { id: string; text: string; score: number }[];
-    }> {
-      const response = await http.post('/api/v1/agents/chat/ask', {
-        Question: params.query,
-        Strategy: params.strategy,
-        TopK: params.topK ?? 5,
-        GameId: params.gameScope || undefined,
-        Language: 'auto',
-      });
-      const res = response as Record<string, unknown>;
-      const tokenUsage = res.tokenUsage as Record<string, number> | undefined;
-      const costBreakdown = res.costBreakdown as Record<string, number> | undefined;
-      const retrievedChunks = res.retrievedChunks as
-        { id?: string; text?: string; score?: number }[] | undefined;
-      return {
-        answer: (res.answer as string) ?? '[Nessuna risposta]',
-        strategy: (res.strategy as string) ?? params.strategy ?? 'HybridRAG',
-        metrics: {
-          latencyMs: (res.latencyMs as number) ?? 0,
-          tokens: tokenUsage?.totalTokens ?? 0,
-          cost: costBreakdown?.totalCost ?? 0,
-          confidence: (res.confidence as number) ?? 0,
-        },
-        chunks: (retrievedChunks ?? []).map((c, i) => ({
-          id: c.id ?? String(i),
-          text: c.text ?? '',
-          score: c.score ?? 0,
-        })),
-      };
-    },
-
     // ========== Caching ==========
 
     async clearCache(): Promise<void> {
@@ -888,21 +806,6 @@ export function createAdminAiClient(http: HttpClient) {
     async getAgentMetrics(startDate: string, endDate: string) {
       const params = new URLSearchParams({ startDate, endDate });
       return http.get(`/api/v1/admin/agents/metrics?${params}`);
-    },
-
-    async getTopAgents(params: {
-      limit: number;
-      sortBy: string;
-      startDate: string;
-      endDate: string;
-    }) {
-      const qs = new URLSearchParams({
-        limit: params.limit.toString(),
-        sortBy: params.sortBy,
-        startDate: params.startDate,
-        endDate: params.endDate,
-      });
-      return http.get(`/api/v1/admin/agents/metrics/top?${qs}`);
     },
   };
 }

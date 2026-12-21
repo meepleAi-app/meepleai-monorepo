@@ -7,7 +7,6 @@
 
 import { z } from 'zod';
 
-import { getStoredApiKeySync } from './apiKeyStore';
 import {
   canExecute as canExecuteCircuit,
   recordSuccess as recordCircuitSuccess,
@@ -136,7 +135,7 @@ export class HttpClient {
       'GET',
       `${this.baseUrl}${path}`,
       undefined,
-      this.getAuthContext(),
+      undefined, // auth context: the session cookie is the only credential
       this.getCacheKeyOptions(options)
     );
 
@@ -296,7 +295,7 @@ export class HttpClient {
       'POST',
       `${this.baseUrl}${path}`,
       body,
-      this.getAuthContext(),
+      undefined, // auth context: the session cookie is the only credential
       this.getCacheKeyOptions(options)
     );
 
@@ -446,7 +445,7 @@ export class HttpClient {
       'PUT',
       `${this.baseUrl}${path}`,
       body,
-      this.getAuthContext(),
+      undefined, // auth context: the session cookie is the only credential
       this.getCacheKeyOptions(options)
     );
 
@@ -599,7 +598,7 @@ export class HttpClient {
       'PATCH',
       `${this.baseUrl}${path}`,
       body,
-      this.getAuthContext(),
+      undefined, // auth context: the session cookie is the only credential
       this.getCacheKeyOptions(options)
     );
 
@@ -793,7 +792,7 @@ export class HttpClient {
       cacheMethod,
       `${this.baseUrl}${path}`,
       undefined,
-      this.getAuthContext(),
+      undefined, // auth context: the session cookie is the only credential
       this.getCacheKeyOptions(options)
     );
 
@@ -1017,11 +1016,6 @@ export class HttpClient {
   private getHeaders(): HeadersInit {
     const headers: HeadersInit = {};
 
-    const apiKey = getStoredApiKeySync();
-    if (apiKey) {
-      headers['Authorization'] = `ApiKey ${apiKey}`;
-    }
-
     // Correlation ID for distributed tracing (browser or test mock)
     if (typeof sessionStorage !== 'undefined' && typeof crypto !== 'undefined') {
       let correlationId = sessionStorage.getItem('correlation_id');
@@ -1033,14 +1027,6 @@ export class HttpClient {
     }
 
     return headers;
-  }
-
-  /**
-   * Get authentication context for cache key generation
-   */
-  private getAuthContext(): string | undefined {
-    const apiKey = getStoredApiKeySync();
-    return apiKey ? `apikey:${apiKey}` : undefined;
   }
 
   /**

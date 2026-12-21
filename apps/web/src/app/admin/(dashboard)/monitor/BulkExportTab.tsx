@@ -2,14 +2,14 @@
 
 import { useState } from 'react';
 
-import { Download, Key, Loader2, ScrollText, Users } from 'lucide-react';
+import { Download, Loader2, ScrollText, Users } from 'lucide-react';
 
 import { Button } from '@/components/ui/primitives/button';
 import { useToast } from '@/hooks/useToast';
 import { api } from '@/lib/api';
 
 interface ExportCard {
-  id: 'users' | 'audit-log' | 'api-keys';
+  id: 'users' | 'audit-log';
   title: string;
   description: string;
   format: string;
@@ -30,13 +30,6 @@ const EXPORTS: ExportCard[] = [
     description: 'Export audit trail entries',
     format: 'CSV',
     icon: ScrollText,
-  },
-  {
-    id: 'api-keys',
-    title: 'API Keys',
-    description: 'Export API key inventory',
-    format: 'CSV',
-    icon: Key,
   },
 ];
 
@@ -128,36 +121,9 @@ export function BulkExportTab() {
     }
   };
 
-  const handleExportApiKeys = async () => {
-    setItemLoading('api-keys', true);
-    try {
-      const result = await api.admin.getApiKeysWithStats();
-      const headers = ['Name', 'Prefix', 'Created', 'LastUsed', 'TotalRequests', 'Requests30d'];
-      const rows = result.keys.map(k => [
-        k.apiKey.keyName,
-        k.apiKey.keyPrefix,
-        new Date(k.apiKey.createdAt).toLocaleDateString(),
-        k.apiKey.lastUsedAt ? new Date(k.apiKey.lastUsedAt).toLocaleDateString() : 'Never',
-        k.usageStats.totalUsageCount,
-        k.usageStats.usageCountLast30Days,
-      ]);
-      const csv = arrayToCsv(headers, rows);
-      triggerDownload(
-        new Blob([csv], { type: 'text/csv' }),
-        `api-keys-${new Date().toISOString().slice(0, 10)}.csv`
-      );
-      toast({ title: `${result.keys.length} API keys exported` });
-    } catch {
-      toast({ title: 'API keys export failed', variant: 'destructive' });
-    } finally {
-      setItemLoading('api-keys', false);
-    }
-  };
-
   const handlersMap: Record<ExportCard['id'], () => Promise<void>> = {
     users: handleExportUsers,
     'audit-log': handleExportAuditLog,
-    'api-keys': handleExportApiKeys,
   };
 
   return (

@@ -1,9 +1,9 @@
-import { User, Shield, FileCheck, Bell, Settings as Cog, Key, Link2 } from 'lucide-react';
+import { User, Shield, FileCheck, Bell, Settings as Cog, Link2 } from 'lucide-react';
 
 import type { LucideIcon } from 'lucide-react';
 
 export type SettingsSectionId =
-  'profile' | 'security' | 'ai-consent' | 'notifications' | 'preferences' | 'api-keys' | 'services';
+  'profile' | 'security' | 'ai-consent' | 'notifications' | 'preferences' | 'services';
 
 export interface SettingsSectionDef {
   id: SettingsSectionId;
@@ -56,13 +56,6 @@ export const SETTINGS_SECTIONS: SettingsSectionDef[] = [
     subtitle: 'Theme, lingua',
     entity: 'entity-tool',
     icon: Cog,
-  },
-  {
-    id: 'api-keys',
-    label: 'API keys',
-    subtitle: 'Token per integrazioni',
-    entity: 'entity-agent',
-    icon: Key,
   },
   {
     id: 'services',

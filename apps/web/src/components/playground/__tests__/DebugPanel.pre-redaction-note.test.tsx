@@ -2,6 +2,9 @@
  * #5462 — the debug panel shows the text as the playground composed it. On its way to OpenRouter the gateway replaces
  * emails, phone numbers, tax codes and card-like numbers, so where the panel shows text that goes to the model, it says
  * that the model may receive something else.
+ *
+ * #5471 — the note names what `PiiDetector` replaces, IBANs and VAT numbers included, and says that names and
+ * addresses pass: redacted does not mean anonymous.
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +15,7 @@ import type { ApiTrace } from '@/lib/agent/playground-sse-parser';
 import { DebugPanelAgentConfig } from '../DebugPanelAgentConfig';
 import { DebugPanelDataFlow } from '../DebugPanelDataFlow';
 import { DebugPanelNetwork } from '../DebugPanelNetwork';
+import { PreRedactionNote } from '../PreRedactionNote';
 
 const NOTE = /before personal-data redaction/i;
 
@@ -80,5 +84,35 @@ describe('the debug panel says its text is shown before personal-data redaction'
     );
 
     expect(screen.getByText(NOTE)).toBeInTheDocument();
+  });
+});
+
+describe('the note says what is replaced and what is not (#5471)', () => {
+  it('names every category the gateway replaces', () => {
+    render(<PreRedactionNote />);
+    const note = screen.getByText(NOTE).textContent ?? '';
+
+    for (const category of [
+      /emails/,
+      /phone numbers/,
+      /tax codes/,
+      /VAT numbers/,
+      /IBANs/,
+      /card numbers/,
+    ]) {
+      expect(note).toMatch(category);
+    }
+  });
+
+  it('says that names and addresses pass unchanged', () => {
+    render(<PreRedactionNote />);
+
+    expect(screen.getByText(NOTE).textContent).toMatch(/names and addresses .*pass unchanged/i);
+  });
+
+  it('no longer limits the phones to those starting with + or 0, now that mobiles need no prefix', () => {
+    render(<PreRedactionNote />);
+
+    expect(screen.getByText(NOTE).textContent).not.toMatch(/starting with \+ or 0/);
   });
 });

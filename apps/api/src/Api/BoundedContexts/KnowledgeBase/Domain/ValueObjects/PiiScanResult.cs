@@ -46,5 +46,11 @@ public enum PiiType
     Email,
     Phone,
     ItalianFiscalCode,
-    CreditCard
+    CreditCard,
+
+    /// <summary>#5471: an IBAN that passes the mod 97, compact or spaced.</summary>
+    Iban,
+
+    /// <summary>#5471: an Italian VAT number (partita IVA) with a valid check digit, «IT» in front optional.</summary>
+    VatNumber
 }

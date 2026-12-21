@@ -14,6 +14,12 @@ namespace Api.Tests.Unit.KnowledgeBase.Services;
 /// Unit tests for PiiDetector — GDPR PII detection and redaction.
 /// Issue #5510: Tests email, phone, fiscal code, and credit card detection
 /// with Italian-specific test cases.
+/// <para>
+/// #5471: a card-shaped number counts only if it passes the Luhn check and starts with a digit card networks use
+/// (2-6); IBANs (mod 97) and Italian VAT numbers (check digit) are recognised; Italian mobiles need no prefix, a
+/// prefix may be 00, landlines may use dots; an ISBN is not a phone; the email pattern has bounded quantifiers, so a
+/// long run without spaces no longer hits the regex timeout. The numbers below were recomputed, not copied.
+/// </para>
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -356,6 +362,271 @@ public class PiiDetectorTests
         match.StartIndex.Should().Be(7); // "Email: " is 7 chars
         match.OriginalValue.Should().Be("mario@test.com");
         match.Length.Should().Be("mario@test.com".Length);
+    }
+
+    #endregion
+
+    #region #5471 — card numbers: Luhn and first digit
+
+    [Theory]
+    [InlineData("4111 1111 1111 1112")]
+    [InlineData("4111-1111-1111-1112")]
+    [InlineData("4111111111111112")]
+    public void Scan_ACardShapedNumberFailingTheLuhnCheck_IsNotRedacted(string number)
+    {
+        // The valid 4111 1111 1111 1111 with its last digit changed: the shape of a card, not its check digit.
+        var result = _detector.Scan($"Order number {number} shipped");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("9000000000001")]
+    [InlineData("8000000000000003")]
+    [InlineData("1000000000000008")]
+    [InlineData("7000000000000005")]
+    public void Scan_ALuhnValidNumberStartingWithADigitNoCardUses_IsNotRedacted(string number)
+    {
+        // Each passes the Luhn check (recomputed): only the first digit, outside 2-6, rules it out.
+        var result = _detector.Scan($"Timestamp {number} logged");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("378282246310005")]
+    [InlineData("4222222222222")]
+    [InlineData("2221000000000009")]
+    [InlineData("6011111111111117")]
+    [InlineData("4111 1111 1111 1111")]
+    [InlineData("5500-0000-0000-0004")]
+    public void Scan_AValidCardNumber_StaysRedacted(string number)
+    {
+        var result = _detector.Scan($"Card: {number} thanks");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == number);
+    }
+
+    [Fact]
+    public void Scan_AnAmexNumberInItsOwnGrouping_IsRedactedWhole()
+    {
+        var result = _detector.Scan("Amex 3782 822463 10005 please");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == "3782 822463 10005");
+    }
+
+    [Fact]
+    public void ScanAndRedact_AfterARejectedCandidate_TheSearchStartsAgainRightAfterItsStart()
+    {
+        // "1234 4111 1111 1111" is the first candidate and fails (first digit 1); the card starts inside it.
+        var redacted = _detector.ScanAndRedact("rif 1234 4111 1111 1111 1111");
+
+        redacted.Should().Be("rif 1234 [REDACTED_CREDIT_CARD]");
+    }
+
+    #endregion
+
+    #region #5471 — phone numbers
+
+    [Theory]
+    [InlineData("347 1234567")]
+    [InlineData("3471234567")]
+    [InlineData("347.1234567")]
+    [InlineData("347-1234567")]
+    [InlineData("347 123 4567")]
+    [InlineData("347 1234 567")]
+    public void Scan_AnItalianMobileWithoutPrefix_IsRedacted(string number)
+    {
+        var result = _detector.Scan($"Chiamami al {number} stasera");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == number);
+    }
+
+    [Theory]
+    [InlineData("300 400 500")]
+    [InlineData("320\n450\n600")]
+    [InlineData("350.000.000")]
+    public void Scan_TheNumbersOfARulesTable_AreNotPhones(string row)
+    {
+        var result = _detector.Scan($"Punti: {row}");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("0039 347 1234567")]
+    [InlineData("0039 06 1234 5678")]
+    public void Scan_ANumberWithThe00Prefix_IsRedactedWhole(string number)
+    {
+        var result = _detector.Scan($"Tel {number} grazie");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == number);
+    }
+
+    [Theory]
+    [InlineData("06.6789.1234")]
+    [InlineData("02.1234.5678")]
+    public void Scan_ALandlineWithDots_IsRedacted(string number)
+    {
+        var result = _detector.Scan($"Ufficio {number} orari");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == number);
+    }
+
+    [Theory]
+    [InlineData("ISBN 0306406152")]
+    [InlineData("ISBN-10: 0306406152")]
+    [InlineData("isbn 0306406152")]
+    public void Scan_AnIsbn10_IsNotAPhone(string text)
+    {
+        var result = _detector.Scan($"Regolamento, {text}, seconda edizione");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Scan_TheSameDigitsWithoutAnIsbnLabel_AreAPhone()
+    {
+        // 030 is Brescia's area code: without the label, 0306406152 is a landline, and it stays redacted.
+        var result = _detector.Scan("Tel. 0306406152 dopo le 18");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == "0306406152");
+    }
+
+    #endregion
+
+    #region #5471 — Italian VAT numbers
+
+    [Theory]
+    [InlineData("P.IVA 12345678903 srl", "12345678903")]
+    [InlineData("Fattura a IT12345678903 entro", "IT12345678903")]
+    [InlineData("partita iva 01234567897 ok", "01234567897")]
+    public void Scan_AnItalianVatNumber_IsRedacted(string text, string vat)
+    {
+        // The third starts with 0, the shape of a landline too: the VAT number is scanned first.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.VatNumber && m.OriginalValue == vat);
+    }
+
+    [Fact]
+    public void Scan_AVatNumberWithTheWrongCheckDigit_IsNotRedacted()
+    {
+        // 12345678903 is valid; with 4 as the check digit it is not.
+        var result = _detector.Scan("P.IVA 12345678904 srl");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    #endregion
+
+    #region #5471 — IBAN
+
+    [Fact]
+    public void Scan_ACompactIban_IsRedacted()
+    {
+        var result = _detector.Scan("IBAN IT60X0542811101000000123456 intestato");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == "IT60X0542811101000000123456");
+    }
+
+    [Fact]
+    public void Scan_ASpacedIban_IsOneMatch_NotTheCardInsideIt()
+    {
+        // The middle of this IBAN, 4111 1111 1111 1111, is a valid card number: the IBAN must win.
+        const string iban = "IT42 X054 4111 1111 1111 1111 456";
+
+        var result = _detector.Scan($"Bonifico su {iban} entro venerdì");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == iban);
+    }
+
+    [Theory]
+    [InlineData("IT60X0542811101000000123456", " GRAZIE")]
+    [InlineData("BE68 5390 0754 7034", " CIAO")]
+    [InlineData("DE89 3704 0044 0532 0130 00", " DANKE SCHON")]
+    public void ScanAndRedact_AnIbanFollowedByAnUppercaseWord_KeepsTheWord(string iban, string word)
+    {
+        var redacted = _detector.ScanAndRedact($"IBAN {iban}{word}");
+
+        redacted.Should().Be($"IBAN [REDACTED_IBAN]{word}");
+    }
+
+    [Fact]
+    public void ScanAndRedact_ALowercaseIban_IsRedacted_AndTheNextWordKept()
+    {
+        var redacted = _detector.ScanAndRedact("iban it60x0542811101000000123456 grazie mille");
+
+        redacted.Should().Be("iban [REDACTED_IBAN] grazie mille");
+    }
+
+    [Fact]
+    public void Scan_AnIbanWithTheWrongCheckDigits_IsNotRedacted()
+    {
+        // IT60X0542811101000000123456 is valid; with 61 as check digits it is not.
+        var result = _detector.Scan("IBAN IT61X0542811101000000123456 intestato");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    #endregion
+
+    #region #5471 — inventory and regex timeout
+
+    // One input per PiiType, each matched as that type alone.
+    private static readonly Dictionary<PiiType, string> s_oneSamplePerType = new()
+    {
+        [PiiType.Email] = "mario@test.com",
+        [PiiType.Phone] = "+39 333 1234567",
+        [PiiType.ItalianFiscalCode] = "RSSMRA85T10H501Z",
+        [PiiType.CreditCard] = "4111 1111 1111 1111",
+        [PiiType.Iban] = "IT60X0542811101000000123456",
+        [PiiType.VatNumber] = "12345678903",
+    };
+
+    [Fact]
+    public void EveryPiiType_HasAPlaceholderOfItsOwn()
+    {
+        s_oneSamplePerType.Keys.Should().BeEquivalentTo(Enum.GetValues<PiiType>(),
+            "a new PiiType needs a sample here, and a placeholder in the detector");
+
+        var placeholders = s_oneSamplePerType.ToDictionary(
+            pair => pair.Key,
+            pair =>
+            {
+                _detector.Scan($"<< {pair.Value} >>").Matches.Should().ContainSingle()
+                    .Which.Type.Should().Be(pair.Key);
+                var redacted = _detector.ScanAndRedact($"<< {pair.Value} >>");
+                return redacted["<< ".Length..^" >>".Length];
+            });
+
+        placeholders.Values.Should().OnlyContain(p => p.Length > 0 && p.StartsWith('[') && p.EndsWith(']'));
+        placeholders.Values.Should().OnlyHaveUniqueItems();
+    }
+
+    // #5471 R10: step 0 (#5511) measured the email pattern quadratic on runs without spaces; today a.a.a… and
+    // a@a-a-… of 300k characters exceed the 1000 ms regex timeout. Bounded quantifiers keep it linear: about
+    // 25 ms at that length in Release, so the margin is wide.
+    [Theory]
+    [InlineData("a.", "")]
+    [InlineData("a-", "a@")]
+    [InlineData("a.", "a@")]
+    public void Scan_ALongRunWithoutSpaces_EndsWellWithinTheRegexTimeout(string unit, string prefix)
+    {
+        var text = prefix + string.Concat(Enumerable.Repeat(unit, 150_000));
+
+        var scan = () => _detector.Scan(text);
+
+        scan.Should().NotThrow().Which.ContainsPii.Should().BeFalse();
     }
 
     #endregion

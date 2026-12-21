@@ -404,12 +404,12 @@ Ogni route validata richiede compilazione **Self-attestation block** in fondo al
 - Audit P4 cross-cutting: [`2026-06-05-asse-d-p4-cross-cutting-audit.md`](../audits/2026-06-05-asse-d-p4-cross-cutting-audit.md)
 - v2 migration matrix: [`v2-migration-matrix.md`](../frontend/v2-migration-matrix.md)
 - Fixtures auth (FE pre-existing): [`apps/web/e2e/_helpers/seedAuthSession.ts`](../../../apps/web/e2e/_helpers/seedAuthSession.ts)
-- 4 skeleton asse-b/d/dashboard:
-  - [`asse-b-drawer-stack-flow.spec.ts`](../../../apps/web/e2e/asse-b-drawer-stack-flow.spec.ts)
+- Skeleton asse-b/d/dashboard:
+  - `asse-b-drawer-stack-flow.spec.ts`: rimossa da #5486 (tappa 4 di #5297) insieme alla dashboard. Il suo caso T2.4 continua in [`cascade-drawer-empty-stack.spec.ts`](../../../apps/web/e2e/cascade-drawer-empty-stack.spec.ts)
   - [`asse-d-p1-polymorphic-scoring.spec.ts`](../../../apps/web/e2e/asse-d-p1-polymorphic-scoring.spec.ts)
   - [`asse-d-p2-games-discover-hub.spec.ts`](../../../apps/web/e2e/asse-d-p2-games-discover-hub.spec.ts)
   - [`asse-d-p3-onboarding-wizard.spec.ts`](../../../apps/web/e2e/asse-d-p3-onboarding-wizard.spec.ts)
-  - [`dashboard-priority-flow.spec.ts`](../../../apps/web/e2e/dashboard-priority-flow.spec.ts)
+  - `dashboard-priority-flow.spec.ts`: rimossa da #5486, perché `/dashboard` ora rimanda a `/library`
 
 ---
 

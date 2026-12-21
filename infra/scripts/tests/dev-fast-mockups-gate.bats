@@ -142,9 +142,10 @@ run_aggregator() {
     [[ "$output" == *"changes did not succeed (result=failure)"* ]]
 }
 
-@test "aggregatore: changes annullato → rosso, anche su workflow_dispatch" {
-    run_aggregator skipped skipped '' '' workflow_dispatch cancelled
+@test "aggregatore: changes annullato → rosso, con il messaggio di changes" {
+    run_aggregator skipped skipped '' '' pull_request cancelled
     [ "$status" -eq 1 ]
+    [[ "$output" == *"changes did not succeed (result=cancelled)"* ]]
 }
 
 @test "aggregatore: PR del front-end tutta verde → verde, anche se il rapporto degli shard manca" {

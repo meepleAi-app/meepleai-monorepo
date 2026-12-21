@@ -138,7 +138,7 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
       await loginPage.login(env.admin.email, env.admin.password);
 
       await adminPage.waitForURL(
-        url => url.pathname.includes('/admin') || url.pathname.includes('/dashboard'),
+        url => url.pathname.includes('/admin') || url.pathname.includes('/library'),
         { timeout: 15_000 }
       );
     });

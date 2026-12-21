@@ -25,7 +25,6 @@ import { matchesRoutePrefix } from './route-matching';
 export const PROTECTED_ROUTES = [
   '/admin',
   '/chat',
-  '/dashboard',
   '/discover',
   '/editor',
   '/game-nights',
@@ -34,6 +33,7 @@ export const PROTECTED_ROUTES = [
   '/hub',
   '/knowledge-base',
   '/library',
+  '/me',
   '/notifications',
   '/onboarding',
   '/pipeline-builder',

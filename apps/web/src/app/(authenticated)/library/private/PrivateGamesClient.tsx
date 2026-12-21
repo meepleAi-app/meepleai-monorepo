@@ -80,6 +80,7 @@ import type {
   PrivateGameDto,
   GetPrivateGamesParams,
 } from '@/lib/api/schemas/private-games.schemas';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 import { logger } from '@/lib/logger';
 
 type SortByOption = 'title' | 'createdAt' | 'updatedAt';
@@ -93,6 +94,10 @@ export default function PrivateGamesClient() {
   // (`refetchOnMount: false`). After an edit or a deletion that read goes, so the page reads the game again.
   const forgetGamePage = (id: string) =>
     queryClient.removeQueries({ queryKey: libraryKeys.privateGame(id) });
+  // #5464: la home «I miei giochi» elenca anche i giochi privati e tiene l'elenco in cache; al ritorno lo rilegge
+  // solo se è segnato da rileggere (`refetchOnMount: true`). Dopo una modifica o una cancellazione va segnato,
+  // altrimenti mostra il vecchio titolo o un link morto.
+  const refreshLibraryHome = () => invalidateLibraryHome(queryClient);
 
   // Data state
   const [games, setGames] = useState<PrivateGameDto[]>([]);
@@ -198,6 +203,7 @@ export default function PrivateGamesClient() {
         description: data.description ?? null,
       });
       forgetGamePage(selectedGame.id);
+      void refreshLibraryHome();
       setEditDialogOpen(false);
       setSelectedGame(null);
       await loadGames();
@@ -222,6 +228,7 @@ export default function PrivateGamesClient() {
     try {
       await api.library.deletePrivateGame(selectedGame.id);
       forgetGamePage(selectedGame.id);
+      void refreshLibraryHome();
       setDeleteDialogOpen(false);
       setSelectedGame(null);
       await loadGames();

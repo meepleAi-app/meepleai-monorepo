@@ -204,7 +204,7 @@ internal class GetKnowledgeBaseStatusQueryHandler : IQueryHandler<GetKnowledgeBa
     /// The stored state as the domain reads it (<c>PdfDocumentRepository</c>); a value it does not know counts as still
     /// in progress, which keeps a client waiting rather than telling it the game is ready.
     /// </summary>
-    private static PdfProcessingState ParseState(string? state) =>
+    internal static PdfProcessingState ParseState(string? state) =>
         !string.IsNullOrWhiteSpace(state) && Enum.TryParse<PdfProcessingState>(state, ignoreCase: true, out var parsed)
             ? parsed
             : PdfProcessingState.Pending;

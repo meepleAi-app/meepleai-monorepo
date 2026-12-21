@@ -32,7 +32,7 @@ async function loginAsAdmin(page: Page): Promise<void> {
   await page.fill('input[name="email"]', 'admin@meepleai.dev');
   await page.fill('input[name="password"]', process.env.ADMIN_PASSWORD || 'pVKOMQNK0tFNgGlX');
   await page.click('button[type="submit"]');
-  await page.waitForURL(/admin|dashboard|pipeline/, { timeout: 15000 });
+  await page.waitForURL(/admin|library|pipeline/, { timeout: 15000 });
 }
 
 async function navigateToPipelineBuilder(page: Page): Promise<void> {

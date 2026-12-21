@@ -62,7 +62,7 @@ test.describe('Admin-User Onboarding Flow @flow @critical @slow', () => {
 
     await test.step('Verify admin dashboard', async () => {
       await adminPage.waitForURL(
-        url => url.pathname.includes('/admin') || url.pathname.includes('/dashboard'),
+        url => url.pathname.includes('/admin') || url.pathname.includes('/library'),
         { timeout: 15_000 }
       );
 

@@ -35,7 +35,6 @@ const GOLDEN_ROUTE_VALUES = [
   '/admin/mechanic-analyses/{id}/review',
   '/game-nights/{id}',
   '/games/{id}',
-  '/dashboard',
   '/account/suspended',
   '/contributions',
   '/contributions/requests?status=pending',

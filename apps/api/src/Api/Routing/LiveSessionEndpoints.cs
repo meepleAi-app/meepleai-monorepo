@@ -322,6 +322,17 @@ internal static class LiveSessionEndpoints
             .WithSummary("Get the caller's unfinished and last completed game on a game")
             .WithDescription("For the game page: the most recent unfinished live session (for «Riprendi», with playerCount: the seated players, without spectators or removed players) and the last completed one (date, duration, and players in seat order, without spectators or removed players, each with userId — null for a guest — and isWinner, true only for the sole player in first place) on a catalog game (gameId) or on the caller's private game (privateGameId), exactly one of the two. Counts only the sessions the caller created: a game created by someone else is not the caller's even if they sit in it with their account (decision of 2026-12-13). A player with an account has their profile name as other players see it (never the account's e-mail address nor a name shaped like one, at most 50 characters), the seat label when the profile has no usable one. Issue #5315.");
 
+        // #5464: la barra «in corso» in cima a ogni pagina. Letterale, come game-summary: sta prima delle rotte con
+        // {sessionId}.
+        group.MapGet("/live-sessions/in-progress", HandleGetInProgressLiveSession)
+            .RequireAuthenticatedUser()
+            .Produces<InProgressLiveSessionDto>(200)
+            .Produces(204)  // no game in progress
+            .Produces(401)
+            .WithTags("LiveSessions")
+            .WithSummary("Get the live session the caller is playing")
+            .WithDescription("For the bar at the top of every page: the live session the caller created that has started and is not finished (InProgress or Paused, with a start time), the most recently touched if there are several, with its status, startedAt, pausedAt (null while playing), playerCount (the seated players, without spectators or removed players) and its game (id, isPrivate, title, tint, coverUrl; a name-only session, a deleted game or a private game that is not the caller's has id null, the session's own name, the house tint and no cover). 204 when there is none. A session still in Created or Setup does not count: it has no start to show. Counts only the sessions the caller created, like game-summary (decision of 2026-12-13). Issue #5464.");
+
         group.MapGet("/live-sessions/recent-companions", HandleGetRecentCompanions)
             .RequireAuthenticatedUser()
             .Produces<IReadOnlyList<RecentCompanionDto>>(200)
@@ -864,6 +875,17 @@ internal static class LiveSessionEndpoints
             .Send(new GetGamePlaySummaryQuery(userId, gameId, privateGameId), cancellationToken)
             .ConfigureAwait(false);
         return Results.Ok(result);
+    }
+
+    /// <summary>GET /api/v1/live-sessions/in-progress — #5464. 204 se il chiamante non ha una partita iniziata.</summary>
+    private static async Task<IResult> HandleGetInProgressLiveSession(
+        [FromServices] IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var userId = httpContext.User.GetUserId();
+        var result = await mediator.Send(new GetInProgressLiveSessionQuery(userId), cancellationToken).ConfigureAwait(false);
+        return result is null ? Results.NoContent() : Results.Ok(result);
     }
 
     /// <summary>GET /api/v1/live-sessions/recent-companions — #5315.</summary>

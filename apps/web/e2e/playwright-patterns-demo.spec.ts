@@ -161,16 +161,12 @@ test.describe('Playwright Patterns Demo', () => {
    */
   test('Pattern 6: API Authentication', async ({ page }) => {
     // Authenticate via API (fast, reliable)
-    const authenticated = await authenticateViaAPI(
-      page,
-      'test@example.com',
-      'password'
-    );
+    const authenticated = await authenticateViaAPI(page, 'test@example.com', 'password');
     expect(authenticated).toBe(true);
 
     // Navigate to protected page
-    await page.goto('/dashboard');
-    await expect(page).toHaveURL(/\/dashboard/);
+    await page.goto('/library');
+    await expect(page).toHaveURL(/\/library/);
   });
 
   /**
@@ -261,7 +257,7 @@ test.describe('Playwright Patterns Demo', () => {
   test('Pattern 10: Cookie Sync', async ({ page, context }) => {
     // Login via API
     await authenticateViaAPI(page, 'test@example.com', 'password');
-    await page.goto('/dashboard');
+    await page.goto('/library');
 
     // Logout via API
     await page.request.post('/api/auth/logout');

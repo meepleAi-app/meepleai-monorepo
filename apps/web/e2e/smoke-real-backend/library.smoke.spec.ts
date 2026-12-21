@@ -23,12 +23,18 @@ test.describe('SMOKE — /library real backend round-trip', () => {
     });
   });
 
-  test('frontend /library renders without kind="error"', async ({ page, request }) => {
+  test('frontend /library home renders without the error state', async ({ page, request }) => {
     const { cookieHeader } = await smokeLogin(request);
     await applySessionToPage(page, cookieHeader);
     await page.goto('/library', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-slot="library-hub-v2"]', { timeout: 30_000 });
-    const errorState = await page.locator('[data-state="error"]').count();
+    await page.waitForSelector('[data-slot="library-home"]', { timeout: 30_000 });
+    // The home shows its loading state (`role="status" aria-busy`) while GET /api/v1/library/home is in
+    // flight, then either the grid, the empty state or, on failure, `role="alert"` (#5464).
+    await page.waitForSelector('[role="status"][aria-busy="true"]', {
+      state: 'detached',
+      timeout: 30_000,
+    });
+    const errorState = await page.locator('[data-slot="library-home"] [role="alert"]').count();
     expect(errorState).toBe(0);
   });
 });

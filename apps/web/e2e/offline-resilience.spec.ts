@@ -10,50 +10,31 @@
  * whatever the language of the interface (#5403). If `OfflineIndicator` moves to the catalogue, this spec changes in
  * the same PR.
  *
- * The backend is a fake in `page.route`: the user, a library with one game, 404 for anything else.
+ * The backend is a fake in `page.route`: the user, the home of the library (`GET /api/v1/library/home`) with one game,
+ * no live game, 404 for anything else.
  */
 
 import { expect, test, type Page, type Route } from '@playwright/test';
 
-import { seedAuthSession } from './_helpers/seedAuthSession';
+import {
+  libraryHomeBody,
+  seedAuthSession,
+  type LibraryHomeFixtureGame,
+} from './_helpers/seedAuthSession';
 import { seedCookieConsent } from './_helpers/seedCookieConsent';
 
 test.use({ serviceWorkers: 'block' });
 
 const USER_ID = '5a4b3c2d-1e0f-4a9b-8c7d-6e5f4a3b2c1d';
-const NOW = '2026-12-20T12:00:00Z';
 
-/** `UserLibraryEntryDto` of the one game in the library. */
-const CHESS = {
-  id: '6b5c4d3e-2f1a-4b0c-9d8e-7f6a5b4c3d2e',
-  userId: USER_ID,
+/** The one game of the library, as `GET /api/v1/library/home` returns it. */
+const CHESS: LibraryHomeFixtureGame = {
   gameId: '7c6d5e4f-3a2b-4c1d-8e9f-0a1b2c3d4e5f',
-  gameTitle: 'Chess',
-  gamePublisher: null,
-  gameYearPublished: 1475,
-  gameIconUrl: null,
-  gameImageUrl: null,
-  coverUrl: null,
-  addedAt: NOW,
-  notes: null,
-  isFavorite: false,
-  currentState: 'Owned',
-  stateChangedAt: null,
-  stateNotes: null,
-  hasKb: false,
-  kbCardCount: 0,
-  kbIndexedCount: 0,
-  kbProcessingCount: 0,
-  ownershipDeclaredAt: NOW,
-  hasRagAccess: false,
-  agentIsOwned: false,
+  isPrivate: false,
+  title: 'Chess',
+  tint: 'Bosco',
   minPlayers: 2,
   maxPlayers: 2,
-  playingTimeMinutes: 60,
-  complexityRating: null,
-  averageRating: null,
-  timesPlayed: 0,
-  lastPlayed: null,
 };
 
 async function serve(route: Route): Promise<void> {
@@ -76,16 +57,12 @@ async function serve(route: Route): Promise<void> {
       expiresAt: '2099-01-01T00:00:00Z',
     });
   }
-  if (request.method() === 'GET' && path === '/api/v1/library') {
-    return json(200, {
-      items: [CHESS],
-      page: 1,
-      pageSize: 50,
-      totalCount: 1,
-      totalPages: 1,
-      hasNextPage: false,
-      hasPreviousPage: false,
-    });
+  if (request.method() === 'GET' && path === '/api/v1/library/home') {
+    return json(200, libraryHomeBody([CHESS]));
+  }
+  // No game in progress: the bar of the live game polls this on every page.
+  if (request.method() === 'GET' && path === '/api/v1/live-sessions/in-progress') {
+    return route.fulfill({ status: 204 });
   }
   return json(404, { error: 'not_found' });
 }

@@ -38,7 +38,6 @@ internal static class NotificationRoutes
     public const string GameTemplate = "/games/{id}";
 
     // ── Static routes (no parameter) ──
-    public const string Dashboard = "/dashboard";
     public const string AccountSuspended = "/account/suspended";
     public const string Contributions = "/contributions";
     public const string ContributionsPending = "/contributions/requests?status=pending";

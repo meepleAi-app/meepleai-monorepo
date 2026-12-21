@@ -97,7 +97,7 @@ export function AdminSideDrawer({ open, onClose }: AdminSideDrawerProps) {
         <div className="flex-1 overflow-y-auto px-3 py-3">
           {/* Back to app */}
           <Link
-            href="/dashboard"
+            href="/library"
             onClick={onClose}
             className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors mb-2"
             style={{ color: 'hsl(var(--c-kb-text))' }}

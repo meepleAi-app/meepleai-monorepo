@@ -30,7 +30,6 @@ export const NotificationRoutes = {
   gameNightTemplate: '/game-nights/{id}',
   gameTemplate: '/games/{id}',
   // Static routes (no parameter)
-  dashboard: '/dashboard',
   accountSuspended: '/account/suspended',
   contributions: '/contributions',
   contributionsPending: '/contributions/requests?status=pending',

@@ -51,7 +51,7 @@ async function loginAsAdmin(page: Page) {
   await page.fill('input[name="email"], input[type="email"]', ADMIN_EMAIL);
   await page.fill('input[name="password"], input[type="password"]', ADMIN_PASSWORD);
   await page.click('button[type="submit"]');
-  await page.waitForURL(/admin|dashboard|board-game-ai/, { timeout: 15000 });
+  await page.waitForURL(/admin|library|board-game-ai/, { timeout: 15000 });
 }
 
 /**
@@ -87,19 +87,15 @@ async function dragBlockToCanvas(
   });
 
   // Verify block appears on canvas
-  await expect(
-    page.locator(`[data-testid="canvas-node-${blockType}"]`)
-  ).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(`[data-testid="canvas-node-${blockType}"]`)).toBeVisible({
+    timeout: 5000,
+  });
 }
 
 /**
  * Connect two blocks on canvas
  */
-async function connectBlocks(
-  page: Page,
-  sourceBlock: string,
-  targetBlock: string
-) {
+async function connectBlocks(page: Page, sourceBlock: string, targetBlock: string) {
   const sourceHandle = page.locator(
     `[data-testid="canvas-node-${sourceBlock}"] [data-testid="source-handle"]`
   );
@@ -110,9 +106,9 @@ async function connectBlocks(
   await sourceHandle.dragTo(targetHandle);
 
   // Verify edge exists
-  await expect(
-    page.locator(`[data-testid="edge-${sourceBlock}-${targetBlock}"]`)
-  ).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(`[data-testid="edge-${sourceBlock}-${targetBlock}"]`)).toBeVisible({
+    timeout: 5000,
+  });
 }
 
 /**
@@ -139,15 +135,11 @@ test.describe('RAG Visual Strategy Builder', () => {
   // ===========================================================================
 
   test.describe('Page Loading', () => {
-    test('should load strategy builder page with all components', async ({
-      page,
-    }) => {
+    test('should load strategy builder page with all components', async ({ page }) => {
       await goToStrategyBuilder(page);
 
       // Verify page title
-      await expect(page.locator('[data-testid="page-title"]')).toHaveText(
-        'RAG Strategy Builder'
-      );
+      await expect(page.locator('[data-testid="page-title"]')).toHaveText('RAG Strategy Builder');
 
       // Verify main components are visible
       await expect(page.locator('[data-testid="block-palette"]')).toBeVisible();
@@ -160,9 +152,7 @@ test.describe('RAG Visual Strategy Builder', () => {
 
       // Check each category exists
       for (const category of Object.keys(BLOCK_CATEGORIES)) {
-        await expect(
-          page.locator(`[data-testid="palette-category-${category}"]`)
-        ).toBeVisible();
+        await expect(page.locator(`[data-testid="palette-category-${category}"]`)).toBeVisible();
       }
     });
 
@@ -183,26 +173,20 @@ test.describe('RAG Visual Strategy Builder', () => {
       await goToStrategyBuilder(page);
 
       // Categories should be visible by default
-      const retrievalCategory = page.locator(
-        '[data-testid="palette-category-retrieval"]'
-      );
+      const retrievalCategory = page.locator('[data-testid="palette-category-retrieval"]');
       await expect(retrievalCategory).toBeVisible();
 
       // Click to collapse
       await page.click('[data-testid="palette-category-retrieval-toggle"]');
 
       // Blocks should be hidden
-      await expect(
-        page.locator('[data-testid="palette-block-vector-search"]')
-      ).not.toBeVisible();
+      await expect(page.locator('[data-testid="palette-block-vector-search"]')).not.toBeVisible();
 
       // Click to expand
       await page.click('[data-testid="palette-category-retrieval-toggle"]');
 
       // Blocks should be visible again
-      await expect(
-        page.locator('[data-testid="palette-block-vector-search"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="palette-block-vector-search"]')).toBeVisible();
     });
 
     test('should filter blocks with search', async ({ page }) => {
@@ -212,22 +196,16 @@ test.describe('RAG Visual Strategy Builder', () => {
       await page.fill('[data-testid="palette-search"]', 'vector');
 
       // Only matching blocks should be visible
-      await expect(
-        page.locator('[data-testid="palette-block-vector-search"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="palette-block-vector-search"]')).toBeVisible();
 
       // Non-matching blocks should be hidden
-      await expect(
-        page.locator('[data-testid="palette-block-keyword-search"]')
-      ).not.toBeVisible();
+      await expect(page.locator('[data-testid="palette-block-keyword-search"]')).not.toBeVisible();
 
       // Clear search
       await page.fill('[data-testid="palette-search"]', '');
 
       // All blocks should be visible again
-      await expect(
-        page.locator('[data-testid="palette-block-keyword-search"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="palette-block-keyword-search"]')).toBeVisible();
     });
 
     test('should show block tooltip with description', async ({ page }) => {
@@ -254,9 +232,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       await dragBlockToCanvas(page, 'vector-search', 400, 200);
 
       // Verify block exists on canvas
-      await expect(
-        page.locator('[data-testid="canvas-node-vector-search"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="canvas-node-vector-search"]')).toBeVisible();
     });
 
     test('should drag multiple blocks to canvas', async ({ page }) => {
@@ -272,15 +248,11 @@ test.describe('RAG Visual Strategy Builder', () => {
       await dragBlockToCanvas(page, 'crag-evaluator', 600, 200);
 
       // All blocks should be visible
-      await expect(
-        page.locator('[data-testid="canvas-node-vector-search"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="canvas-node-vector-search"]')).toBeVisible();
       await expect(
         page.locator('[data-testid="canvas-node-cross-encoder-reranking"]')
       ).toBeVisible();
-      await expect(
-        page.locator('[data-testid="canvas-node-crag-evaluator"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="canvas-node-crag-evaluator"]')).toBeVisible();
     });
 
     test('should allow repositioning blocks on canvas', async ({ page }) => {
@@ -352,16 +324,12 @@ test.describe('RAG Visual Strategy Builder', () => {
       await connectBlocks(page, 'vector-search', 'cross-encoder-reranking');
 
       // Click on edge to select, then delete
-      await page.click(
-        '[data-testid="edge-vector-search-cross-encoder-reranking"]'
-      );
+      await page.click('[data-testid="edge-vector-search-cross-encoder-reranking"]');
       await page.keyboard.press('Delete');
 
       // Edge should be removed
       await expect(
-        page.locator(
-          '[data-testid="edge-vector-search-cross-encoder-reranking"]'
-        )
+        page.locator('[data-testid="edge-vector-search-cross-encoder-reranking"]')
       ).not.toBeVisible({ timeout: 2000 });
     });
   });
@@ -378,9 +346,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       await openBlockConfig(page, 'vector-search');
 
       // Config panel should show block name
-      await expect(page.locator('[data-testid="config-block-name"]')).toHaveText(
-        /Vector Search/i
-      );
+      await expect(page.locator('[data-testid="config-block-name"]')).toHaveText(/Vector Search/i);
     });
 
     test('should display block parameters in config panel', async ({ page }) => {
@@ -391,14 +357,10 @@ test.describe('RAG Visual Strategy Builder', () => {
 
       // Should show common parameters
       await expect(page.locator('[data-testid="param-topK"]')).toBeVisible();
-      await expect(
-        page.locator('[data-testid="param-similarityThreshold"]')
-      ).toBeVisible();
+      await expect(page.locator('[data-testid="param-similarityThreshold"]')).toBeVisible();
     });
 
-    test('should update block config when changing parameters', async ({
-      page,
-    }) => {
+    test('should update block config when changing parameters', async ({ page }) => {
       await goToStrategyBuilder(page);
 
       await dragBlockToCanvas(page, 'vector-search', 400, 300);
@@ -424,9 +386,7 @@ test.describe('RAG Visual Strategy Builder', () => {
 
       await page.click('[data-testid="config-close-button"]');
 
-      await expect(
-        page.locator('[data-testid="block-config-panel"]')
-      ).not.toBeVisible();
+      await expect(page.locator('[data-testid="block-config-panel"]')).not.toBeVisible();
     });
   });
 
@@ -435,15 +395,13 @@ test.describe('RAG Visual Strategy Builder', () => {
   // ===========================================================================
 
   test.describe('Pipeline Validation', () => {
-    test('should show validation errors for empty pipeline', async ({
-      page,
-    }) => {
+    test('should show validation errors for empty pipeline', async ({ page }) => {
       await goToStrategyBuilder(page);
 
       // Empty pipeline should show error
-      await expect(
-        page.locator('[data-testid="validation-panel"]')
-      ).toContainText(/No blocks|Add blocks/i);
+      await expect(page.locator('[data-testid="validation-panel"]')).toContainText(
+        /No blocks|Add blocks/i
+      );
     });
 
     test('should validate pipeline with orphan blocks', async ({ page }) => {
@@ -454,9 +412,9 @@ test.describe('RAG Visual Strategy Builder', () => {
       await dragBlockToCanvas(page, 'crag-evaluator', 500, 200);
 
       // Should show warning about disconnected blocks
-      await expect(
-        page.locator('[data-testid="validation-panel"]')
-      ).toContainText(/disconnected|orphan|not connected/i);
+      await expect(page.locator('[data-testid="validation-panel"]')).toContainText(
+        /disconnected|orphan|not connected/i
+      );
     });
 
     test('should show valid status for correct pipeline', async ({ page }) => {
@@ -471,9 +429,9 @@ test.describe('RAG Visual Strategy Builder', () => {
       await connectBlocks(page, 'cross-encoder-reranking', 'crag-evaluator');
 
       // Should show valid status
-      await expect(
-        page.locator('[data-testid="validation-panel"]')
-      ).toContainText(/valid|ready|ok/i);
+      await expect(page.locator('[data-testid="validation-panel"]')).toContainText(
+        /valid|ready|ok/i
+      );
     });
   });
 
@@ -510,9 +468,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       await expect(page.locator('text=saved')).toBeVisible({ timeout: 5000 });
     });
 
-    test('should open test panel when clicking test button', async ({
-      page,
-    }) => {
+    test('should open test panel when clicking test button', async ({ page }) => {
       await goToStrategyBuilder(page);
 
       // Add a block to enable test button
@@ -572,9 +528,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       expect(download.suggestedFilename()).toMatch(/rag-strategies.*\.json$/);
     });
 
-    test('should show error when exporting empty strategies', async ({
-      page,
-    }) => {
+    test('should show error when exporting empty strategies', async ({ page }) => {
       await goToStrategyBuilder(page);
 
       // Don't save any strategy
@@ -604,9 +558,7 @@ test.describe('RAG Visual Strategy Builder', () => {
         await page.click('[data-testid="template-simple-faq"]');
 
         // Pipeline should have blocks
-        await expect(
-          page.locator('[data-testid^="canvas-node-"]').first()
-        ).toBeVisible();
+        await expect(page.locator('[data-testid^="canvas-node-"]').first()).toBeVisible();
       }
     });
   });
@@ -645,9 +597,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       await page.keyboard.press('Delete');
 
       // Block should be removed
-      await expect(
-        page.locator('[data-testid="canvas-node-vector-search"]')
-      ).not.toBeVisible();
+      await expect(page.locator('[data-testid="canvas-node-vector-search"]')).not.toBeVisible();
     });
   });
 
@@ -667,9 +617,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       await page.click('[data-testid="reset-button"]');
 
       // Canvas should be empty
-      await expect(
-        page.locator('[data-testid^="canvas-node-"]')
-      ).not.toBeVisible();
+      await expect(page.locator('[data-testid^="canvas-node-"]')).not.toBeVisible();
     });
   });
 });

@@ -3061,21 +3061,6 @@ export const COMPONENT_REGISTRY: ComponentEntry[] = [
     tags: ['redesign', 'shell', 'layout', 'container'],
     mockProps: {},
   },
-
-  // ─── Desktop UX Redesign — Page Containers ────────────────────────────────
-
-  {
-    id: 'dashboard-client',
-    name: 'DashboardClient',
-    importPath: '@/app/(authenticated)/dashboard/DashboardClient',
-    category: 'Layout',
-    areas: ['shared'],
-    tier: 'static',
-    description:
-      'Gaming Hub dashboard container. Composes GreetingRow + HeroLiveSession + KpiStrip + ContinueCarousel + ChatRecentCards + FriendsRow.',
-    tags: ['redesign', 'dashboard', 'container', 'page'],
-    mockProps: {},
-  },
 ];
 
 // ─── Helper Functions ───────────────────────────────────────────────────────

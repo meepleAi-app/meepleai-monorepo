@@ -18,7 +18,7 @@ const VIEWPORTS = [
 ];
 
 const PAGES = [
-  { slug: 'dashboard',          url: '/dashboard' },
+  { slug: 'library',            url: '/library' },
   { slug: 'agents',             url: '/agents' },
   { slug: 'play-records',       url: '/play-records' },
   { slug: 'play-records-stats', url: '/play-records?tab=stats' },

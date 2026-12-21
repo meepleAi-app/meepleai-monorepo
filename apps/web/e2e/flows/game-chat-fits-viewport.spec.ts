@@ -2,7 +2,9 @@
  * #5406: la chat del gioco sta nella finestra del telefono. La pagina si dava da sé un'altezza,
  * `calc(100dvh - 8rem)`, cioè le due barre dell'app; ma sopra la pagina ci sono anche i banner (verifica dell'email,
  * sessione, stato) e sotto la mano contestuale di una partita in corso aggiungeva uno spaziatore da 64 px. Con una
- * partita in pausa il documento scorreva, e il campo della domanda finiva sotto la barra in basso.
+ * partita in pausa il documento scorreva, e il campo della domanda finiva sotto la barra in basso. Dal #5464 la mano non
+ * c'è più: la partita in corso è la barra sotto le barre in alto, un'altra fascia sopra `main` che la chat deve
+ * contare da sé, e il caso della partita in pausa la prova.
  *
  * Ora la shell ha una modalità «riempi» per le rotte della chat (`fillsViewport`): la radice è alta quanto la finestra,
  * `main` è un flex che non cresce oltre, e la chat ne prende il posto che resta. Si misura nel browser, perché jsdom
@@ -12,7 +14,7 @@
  * `--size-mobile-nav-height`.
  *
  * Si arriva dalla pagina del gioco toccando «Chiedi alle regole», come fa chi la usa. Ogni caso del telefono asserisce
- * prima la condizione che promette (la mano della partita, il banner, nessuno dei due): se il finto smettesse di
+ * prima la condizione che promette (la barra della partita, il banner, nessuno dei due): se il finto smettesse di
  * produrla, il caso diventerebbe in silenzio quello senza partita. La chat appena aperta è più bassa della finestra,
  * quindi c'è anche una conversazione più alta: deve scorrere dentro la chat, col campo sempre sopra la barra. Sul
  * desktop si misura anche uno stato della rotta (gioco non trovato, lettura fallita): dentro `main` a colonna flex
@@ -61,8 +63,8 @@ async function expectDocumentFits(page: Page, where: string): Promise<void> {
   expect(await page.evaluate(() => window.scrollY), `${where}: scrollY`).toBe(0);
 }
 
-/** La mano della partita in corso, fissa in fondo al telefono. */
-const handNav = (page: Page) => page.getByRole('navigation', { name: 'Azioni partita' });
+/** #5464: la barra della partita in corso, sotto le barre in alto: sulla pagina del gioco non c'è, sulla chat sì. */
+const liveBar = (page: Page) => page.getByRole('complementary', { name: 'Partita in corso' });
 const emailBanner = (page: Page) => page.getByTestId('email-verification-banner');
 
 const PHONE_CASES: ReadonlyArray<{
@@ -72,17 +74,18 @@ const PHONE_CASES: ReadonlyArray<{
   readonly expectCase: (page: Page) => Promise<void>;
 }> = [
   {
-    name: 'a paused game (the contextual hand at the bottom)',
+    name: 'a paused game (the bar of the game in progress under the top bar)',
     options: { currentSession: 'paused' },
     expectCase: async page => {
-      await expect(handNav(page)).toBeVisible();
+      await expect(liveBar(page)).toBeVisible();
+      await expect(liveBar(page)).toContainText('In pausa da');
     },
   },
   {
     name: 'no game in progress',
     options: {},
     expectCase: async page => {
-      await expect(handNav(page)).toHaveCount(0);
+      await expect(liveBar(page)).toHaveCount(0);
       await expect(emailBanner(page)).toHaveCount(0);
     },
   },
@@ -184,13 +187,50 @@ test.describe('the game chat fits the phone (#5406)', () => {
     });
   }
 
+  // #5464: «Riprendi» è un bersaglio da 44 px (WCAG 2.5.5) con la pillola da 36 px del mockup, e la barra non cresce per
+  // questo: i margini negativi del link riprendono i 4 px sopra e sotto. jsdom non fa layout, e il test di classi di
+  // `LiveSessionBar.test.tsx` fissa il contratto; qui si misura nel browser.
+  test('«Riprendi» is a 44 px target inside a pill of 36 px, within the bar', async ({
+    page,
+    chatBackend,
+  }) => {
+    await chatBackend({ currentSession: 'paused' });
+    await openChatFromTheGamePage(page);
+    await expect(liveBar(page)).toBeVisible();
+
+    const link = liveBar(page).getByRole('link', { name: /Riprendi/ });
+    const pill = link.locator('[data-slot="live-session-bar-resume-pill"]');
+    const bar = await box(page, liveBar(page));
+    const target = await box(page, link);
+    const pillBox = await box(page, pill);
+
+    expect(target.height, 'the link is at least 44 px tall').toBeGreaterThanOrEqual(44);
+    expect(target.width, 'the link is at least 44 px wide').toBeGreaterThanOrEqual(44);
+    expect(pillBox.height, 'the pill keeps the 36 px of the mockup').toBeLessThan(40);
+    expect(target.y, 'the target stays inside the bar, top').toBeGreaterThanOrEqual(bar.y - 0.5);
+    expect(target.y + target.height, 'the target stays inside the bar, bottom').toBeLessThanOrEqual(
+      bar.y + bar.height + 0.5
+    );
+    // The edges of the 44 px box, outside the pill, are still the link: a tap there goes through.
+    for (const y of [target.y + 1, target.y + target.height - 1]) {
+      const hit = await link.evaluate(
+        (el, [px, py]) => {
+          const at = document.elementFromPoint(px, py);
+          return at !== null && el.contains(at);
+        },
+        [target.x + target.width / 2, y] as const
+      );
+      expect(hit, `a tap at y ${Math.round(y)} lands on «Riprendi»`).toBe(true);
+    }
+  });
+
   test('with a conversation taller than the window, it scrolls inside the chat', async ({
     page,
     chatBackend,
   }, testInfo: TestInfo) => {
     await chatBackend({ currentSession: 'paused' });
     await openChatFromTheGamePage(page);
-    await expect(handNav(page)).toBeVisible();
+    await expect(liveBar(page)).toBeVisible();
 
     let asked = 0;
     for (const question of LONG_CONVERSATION) {
@@ -243,18 +283,18 @@ test.describe('the game chat fits the desktop window (#5406)', () => {
   }) => {
     await chatBackend({ currentSession: 'paused' });
     await openChatFromTheGamePage(page);
-    // The paused game reached the shell: its hand is mounted, and hidden from `md` up, where it takes no room.
-    const hiddenHand = page.getByRole('navigation', {
-      name: 'Azioni partita',
-      includeHidden: true,
-    });
-    await expect(hiddenHand).toBeAttached();
-    await expect(hiddenHand).toBeHidden();
+    // The paused game reached the shell (#5464): its bar is under the top bar, in the flow, on the desktop too.
+    await expect(liveBar(page)).toBeVisible();
 
     await expectDocumentFits(page, 'desktop');
     const topBar = await box(page, page.getByTestId('app-top-bar'));
+    const bar = await box(page, liveBar(page));
     const back = await box(page, page.getByRole('link', { name: `Torna a ${GAME.title}` }));
-    expect(back.y).toBeGreaterThanOrEqual(topBar.y + topBar.height - 0.5);
+    expect(bar.y, 'the bar of the game in progress is below the top bar').toBeGreaterThanOrEqual(
+      topBar.y + topBar.height - 0.5
+    );
+    // The chat header starts under the bar: the page does not subtract the bar itself, the flex does.
+    expect(back.y).toBeGreaterThanOrEqual(bar.y + bar.height - 0.5);
     // No bottom bar on the desktop: the chat reaches the bottom of the window.
     const chat = await box(page, page.getByTestId('game-chat'));
     const innerHeight = await page.evaluate(() => window.innerHeight);

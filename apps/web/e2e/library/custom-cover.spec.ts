@@ -37,6 +37,7 @@
 
 import { test, expect } from '@playwright/test';
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from '../_helpers/seedAuthSession';
 import { setupMockAuth } from '../fixtures/auth';
 
 const API_BASE =
@@ -153,6 +154,14 @@ test.describe('L3 Custom Cover Upload — happy path (#1824)', () => {
     await page.route(`${API_BASE}/api/v1/library**`, async route => {
       const method = route.request().method();
       const url = route.request().url();
+
+      // #5464: `/library` reads `GET /api/v1/library/home`, which this glob also catches: it gets its own shape.
+      if (isLibraryHomeRequest(url)) {
+        await fulfillLibraryHome(route, [
+          { gameId: GAME_ID, isPrivate: false, title: MOCK_LIBRARY_ENTRY.gameTitle },
+        ]);
+        return;
+      }
 
       if (method === 'GET' && !url.includes('/wishlist') && !url.includes('/sessions')) {
         await route.fulfill({

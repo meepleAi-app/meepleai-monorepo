@@ -10,6 +10,7 @@
  * @see docs/08-user-flows/user-role/03-library-management.md
  */
 
+import { fulfillLibraryHome, isLibraryHomeRequest } from '../../_helpers/seedAuthSession';
 import { test } from '../../fixtures';
 import { AuthHelper, USER_FIXTURES } from '../../pages';
 import {
@@ -72,6 +73,18 @@ test.describe('Library Management Flow - Visual Documentation', () => {
 
     // Mock library endpoint
     await page.route(`${API_BASE}/api/v1/library**`, async route => {
+      // #5464: `/library` reads `GET /api/v1/library/home`, which this glob also catches: it gets its own shape.
+      if (isLibraryHomeRequest(route.request().url())) {
+        await fulfillLibraryHome(
+          route,
+          MOCK_LIBRARY.map(entry => ({
+            gameId: entry.gameId,
+            isPrivate: false,
+            title: entry.game.title,
+          }))
+        );
+        return;
+      }
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,

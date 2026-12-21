@@ -4,15 +4,14 @@
  * (`GamePlaySummaryDto.lastCompleted`, decisione 5 del piano): il giorno e la durata (da un minuto in su), i giocatori
  * in ordine di posto, chi ha vinto. L'utente è «Tu», riconosciuto dal suo id: due giocatori possono avere lo stesso nome.
  *
- * Il giorno si scrive nel fuso del browser, con l'anno solo se non è quello corrente.
+ * Il giorno si scrive nel fuso del browser, con l'anno solo se non è quello corrente (`formatPlayedOn`, la stessa
+ * fonte del sottotitolo «Giocati di recente» della libreria).
  */
 
 import type { JSX } from 'react';
 
-import { format, isSameYear } from 'date-fns';
-import { it } from 'date-fns/locale';
-
 import type { GamePlayCompletedSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
+import { formatPlayedOn } from '@/lib/games/played-on';
 
 import {
   GamePageSection,
@@ -38,10 +37,7 @@ const SHORTEST_DURATION_MINUTES = 1;
 
 /** «Mercoledì 2 dicembre · 55 min», o «Venerdì 28 novembre 2025» per un altro anno e senza durata. */
 function whenLabel(game: GamePlayCompletedSessionDto): string {
-  const date = new Date(game.completedAt);
-  const day = format(date, isSameYear(date, new Date()) ? 'EEEE d MMMM' : 'EEEE d MMMM yyyy', {
-    locale: it,
-  });
+  const day = formatPlayedOn(new Date(game.completedAt), new Date());
   const capitalized = day.charAt(0).toUpperCase() + day.slice(1);
   return game.durationMinutes != null && game.durationMinutes >= SHORTEST_DURATION_MINUTES
     ? `${capitalized} · ${game.durationMinutes} min`

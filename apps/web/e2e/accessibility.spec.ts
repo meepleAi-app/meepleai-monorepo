@@ -424,14 +424,6 @@ test.describe('Accessibility - Authenticated Pages', () => {
   // Note: These tests require authentication setup
   // They are marked with @authenticated tag for conditional execution
 
-  test.skip('Dashboard (/dashboard) - requires auth @a11y @authenticated', async ({ page }) => {
-    // TODO: Implement after auth setup is added
-    await gotoChecked(page, '/dashboard');
-
-    const results = await createAxeBuilder(page).analyze();
-    expect(results.violations, formatViolations(results.violations)).toEqual([]);
-  });
-
   test.skip('Library (/library) - requires auth @a11y @authenticated', async ({ page }) => {
     // TODO: Implement after auth setup is added
     await gotoChecked(page, '/library');

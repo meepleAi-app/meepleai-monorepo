@@ -24,11 +24,12 @@ one that composes the canonical card — **never** a standalone renderer.
 | `/shared-games` | shared tile | game | `MeepleCardGame` | grid |
 | `/games?tab=discover`, `/games?tab=catalog`, `/games?tab=trending` | `SharedGame` | game | `MeepleGameCatalogCard` | grid · featured · hero |
 | `/games` catalog (legacy Game API), dashboard recent | `Game` | game | `MeepleGameCard` | grid · compact |
-| `/library?tab=games` (owned) | `UserLibraryEntry` | game | `MeepleUserLibraryCard` | grid |
-| `/library?tab=games`, dashboard, home feed | `UserLibraryEntry` | game | `MeepleLibraryGameCard` | grid · compact · list |
-| `/agents`, `/library?tab=agents`, `/hub/agents` | `AgentDto` / `AgentSummary` | agent | `MeepleAgentCard` | grid |
-| `/library?tab=kb`, game detail KB list | `PdfDocumentDto` | kb | `MeepleKbCard` | grid |
-| `/library?tab=sessions`, sessions grid | `GameSessionDto` | session | `MeepleSessionCard` | grid |
+| `/library` (home, `LibraryHome`) | `LibraryHomeGame` (`GET /api/v1/library/home`) | game | `LibraryHomeGrid` | grid |
+| none — no route renders it since #5464 (was `/library?tab=games`, the tabbed hub is gone) | `UserLibraryEntry` | game | `MeepleUserLibraryCard` | grid |
+| none — no route renders it since #5464 (was `/library?tab=games`, the dashboard and the home feed; the home is `LibraryHomeGrid`) | `UserLibraryEntry` | game | `MeepleLibraryGameCard` | grid · compact · list |
+| none — no route renders it (`/agents` was retired in #4138, `/library?tab=agents` with the hub in #5464) | `AgentDto` / `AgentSummary` | agent | `MeepleAgentCard` | grid |
+| none — no route renders it since #5464 (was `/library?tab=kb`, the tabbed hub is gone) | `PdfDocumentDto` | kb | `MeepleKbCard` | grid |
+| none — no route renders it since #5464 (was `/library?tab=sessions`, the tabbed hub is gone) | `GameSessionDto` | session | `MeepleSessionCard` | grid |
 | session participant lists | `SessionPlayer` | player | `MeeplePlayerCard` | compact |
 | `/library/wishlist` | `WishlistItemDto` | game | `MeepleWishlistCard` | list |
 | game toolbox list (epic #412, not yet route-wired) | `ToolboxDto` | toolkit | `ToolboxKitCard` | grid |

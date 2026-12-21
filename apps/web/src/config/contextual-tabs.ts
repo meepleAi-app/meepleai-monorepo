@@ -20,10 +20,6 @@ export const CONTEXTUAL_TABS: Record<string, ContextualTab[]> = {
   ],
   // Issue #4138: the Thread/Agenti pair is gone with the /agents section. A
   // single remaining tab is not a tab bar, so /chat has no contextual tabs.
-  '/dashboard': [
-    { label: 'Overview', href: '/dashboard' },
-    { label: 'Attivita recente', href: '/dashboard?tab=activity' },
-  ],
   // #3938: these were inert — nothing navigated to `/settings`, so
   // `getTabsForPathname` was never called with it. They also used `?tab=` and
   // named sections (`account`) that do not exist. The hub is addressed by

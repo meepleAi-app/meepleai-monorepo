@@ -13,7 +13,7 @@
  * first attempt was to register the breadcrumb + 4 tabs via `useMiniNavConfig`,
  * but visual smoke showed that the page already rendered the game title as a
  * big hero and its own tab nav, so the MiniNavSlot strip was duplicating
- * navigation. Same pattern as `/library` (LibraryHub): the page owns its title
+ * navigation. Same pattern as `/library` (LibraryHome): the page owns its title
  * — the layout no longer consumes MiniNavSlot. Since #5315 the page is the game
  * page (`GamePage`): its band carries the title, and there are no tabs.
  *

@@ -199,77 +199,93 @@ export async function mockAuthEndpoints(
 }
 
 /**
- * Mocks the four "sibling" data sources that the `/library` hybrid hub
- * (`useHybridHubItems`) fans out to besides the games source (Issue #3289).
- *
- * **Why this is needed** (root cause):
- *   `useHybridHubItems` computes `isLoading` as the OR of 5 query sources
- *   (games / sessions / chat / agents / kb). The a11y specs use `?fixture=default`
- *   (or `?state=…`) which short-circuits ONLY the games source (`useLibrary`)
- *   client-side. The other 4 sources always issue REAL network calls:
- *     - `useActiveSessions(20)`      → GET /api/v1/sessions/active
- *     - `useMyConversations()`       → GET /api/v1/chat-threads/conversations
- *     - `useAgents({scope})`         → GET /api/v1/agents?scope=my-library
- *     - `useUserKbDocs()`            → GET /api/v1/kb-docs
- *   In the visual-test prod build there is no backend; those 4 requests hang
- *   through TanStack retry backoff, so `isLoading` never settles, the hub FSM
- *   stays stuck in 'loading', `LibraryHybridGrid` never mounts, and the specs
- *   time out waiting for the first `[data-slot="library-grid-card"]`.
- *
- * **Schema-valid EMPTY payloads are mandatory**: a 200 that fails the source's
- * Zod schema throws a `SchemaValidationError` in `httpClient.validateResponse`
- * → TanStack retries → the query stays pending past the 5s timeout → still red.
- * Each payload below therefore includes every required field (empty arrays +
- * `total`/`page`/`pageSize`), matching the exact response envelope each fetcher
- * validates. Note `page`/`pageSize` MUST be positive integers, and the chat
- * source counts with `totalCount`, not `total` (`ConversationListSchema`).
- *
- * Host-agnostic regexes (no `^` anchor, `(\?.*)?$` tail) match both the relative
- * URLs the browser `httpClient` issues (proxied via localhost:3000) and any
- * absolute `:8080` form, tolerant of trailing query strings — same pattern as
- * `mockAuthEndpoints`. Non-GET methods fall through via `route.continue()`.
- *
- * Call AFTER `mockAuthEndpoints` and BEFORE the first `page.goto`.
+ * A game as `GET /api/v1/library/home` returns it (`LibraryHomeGameSchema`): the user's catalog games and
+ * private games, in one list (#5464, stage 4 of #5297).
  */
-export async function mockLibraryHubSiblingSources(page: Page): Promise<void> {
-  const fulfillGet = (body: unknown) => async (route: Route) => {
+export interface LibraryHomeFixtureGame {
+  readonly gameId: string;
+  readonly isPrivate: boolean;
+  readonly title: string;
+  readonly tint?: string;
+  readonly coverUrl?: string | null;
+  readonly minPlayers?: number | null;
+  readonly maxPlayers?: number | null;
+  readonly rulesReady?: boolean;
+  readonly lastCompletedAt?: string | null;
+  readonly inProgress?: boolean;
+}
+
+/** The URL of `GET /api/v1/library/home` on any host, with or without a query string. */
+export const LIBRARY_HOME_URL = /\/api\/v1\/library\/home(\?.*)?$/;
+
+/** The body of `GET /api/v1/library/home`, every field filled in with what a game with nothing special has. */
+export function libraryHomeBody(games: readonly LibraryHomeFixtureGame[]): {
+  games: LibraryHomeFixtureGame[];
+} {
+  return {
+    games: games.map(game => ({
+      tint: 'Terracotta',
+      coverUrl: null,
+      minPlayers: null,
+      maxPlayers: null,
+      rulesReady: false,
+      lastCompletedAt: null,
+      inProgress: false,
+      ...game,
+    })),
+  };
+}
+
+/**
+ * True for `GET`/any request to `/api/v1/library/home`, with or without a query string and on any host.
+ *
+ * A spec that mocks the old library list with a catch-all glob (`/api/v1/library**`, `/api/v1/library/*`)
+ * also catches this URL, and answers it with the list's shape: the home fails its Zod schema and shows the
+ * error state. The handler asks this first and answers the home with `libraryHomeBody` (or `route.fallback()`).
+ */
+export function isLibraryHomeRequest(url: string): boolean {
+  return LIBRARY_HOME_URL.test(url);
+}
+
+/** Answers a request to the home with `games` (see `isLibraryHomeRequest`). */
+export async function fulfillLibraryHome(
+  route: Route,
+  games: readonly LibraryHomeFixtureGame[]
+): Promise<void> {
+  await route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(libraryHomeBody(games)),
+  });
+}
+
+/**
+ * Mocks `GET /api/v1/library/home`, the one request the `/library` home («I miei giochi») makes.
+ *
+ * The a11y specs run against a production build with no backend at `:8080`, so without this mock the home
+ * stays in its loading state and then in its error state: it has no `?fixture=` hatch (the hub it replaced
+ * did, and fanned out to four more sources, hence the old `mockLibraryHubSiblingSources`).
+ *
+ * The body must satisfy `LibraryHomeResponseSchema`: a 200 that fails the Zod schema throws a
+ * `SchemaValidationError`, TanStack retries it, and the home shows its error state instead of the grid. So
+ * every field is filled in, with the defaults a game that has nothing special would have.
+ *
+ * The host-agnostic regex matches the relative URL the browser `httpClient` issues (proxied via
+ * localhost:3000) and any absolute `:8080` form, with or without a query string. Non-GET methods fall
+ * through via `route.continue()`. Call AFTER `mockAuthEndpoints` and BEFORE the first `page.goto`.
+ *
+ * It is a context route, and a page route wins over a context route: a spec that also has a catch-all page
+ * route for `/api/v1/library**` must hand the home over with `route.fallback()` (or answer it itself).
+ */
+export async function mockLibraryHome(
+  page: Page,
+  games: readonly LibraryHomeFixtureGame[]
+): Promise<void> {
+  await page.context().route(LIBRARY_HOME_URL, async (route: Route) => {
     if (route.request().method() === 'GET') {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(body),
-      });
+      await fulfillLibraryHome(route, games);
       return;
     }
     await route.continue();
-  };
-
-  // sessions — PaginatedSessionsResponse { sessions, total, page(>0), pageSize(>0) }
-  await page
-    .context()
-    .route(
-      /\/api\/v1\/sessions\/active(\?.*)?$/,
-      fulfillGet({ sessions: [], total: 0, page: 1, pageSize: 20 })
-    );
-
-  // chat — ConversationList { items, totalCount, page(>0), pageSize(>0) } (#5367)
-  await page
-    .context()
-    .route(
-      /\/api\/v1\/chat-threads\/conversations(\?.*)?$/,
-      fulfillGet({ items: [], totalCount: 0, page: 1, pageSize: 50 })
-    );
-
-  // agents — GetAllAgentsResponse { success, agents, count }
-  await page
-    .context()
-    .route(/\/api\/v1\/agents(\?.*)?$/, fulfillGet({ success: true, agents: [], count: 0 }));
-
-  // kb — KbDocsListResponse (STRICT) { items, total, page(>0), pageSize(>0) }
-  await page
-    .context()
-    .route(
-      /\/api\/v1\/kb-docs(\?.*)?$/,
-      fulfillGet({ items: [], total: 0, page: 1, pageSize: 20 })
-    );
+  });
 }

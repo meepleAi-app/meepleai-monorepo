@@ -1,6 +1,8 @@
 # `/library` Phase 0.5 Hybrid Hub Contract — library-hybrid-hub (Issue #1585)
 
-> **Status**: Phase 0.5 contract (doc-only). No implementation in this PR.
+> **Status**: ⛔ **RETIRED by [#5464](https://github.com/meepleAi-app/meepleai-monorepo/issues/5464)** (stage 4 of #5297). The six-tab hybrid hub described below (`LibraryHub`, `LibraryTabs`, `LibraryHybridGrid`, `CrossEntityFilters`, `RecentActivityRail`, the bulk selection and the advanced filters drawer) no longer exists. `/library` is the home «I miei giochi»: `LibraryHome` (`apps/web/src/components/features/library-home/`) shows search, three filters (Tutti · Regole pronte · Giocati di recente) and one grid of the user's catalog and private games, from a single `GET /api/v1/library/home`. Mockup: `admin-mockups/design_files/page-library-home-and-nav.html`. The text below is kept as history of the decision, not as a contract to build.
+>
+> **Status (original)**: Phase 0.5 contract (doc-only). No implementation in this PR.
 > **Parent**: #1585. **Prior art**: #574 / PR #638 (Wave B.3, deliberately reduced scope).
 > **Pattern**: mirrors #1482 (kb-globale) Phase 0.5 contract discipline.
 

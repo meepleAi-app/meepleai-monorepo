@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
@@ -11,6 +12,7 @@ using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
 using FluentAssertions;
+using MediatR;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -464,6 +466,102 @@ public sealed class GamePlaySummaryQueryTests : IClassFixture<GamePlaySummaryHos
 
         summary.Active.Should().BeNull();
         summary.LastCompleted.Should().BeNull();
+    }
+
+    [Fact(DisplayName = "Attività di gioco: per ogni gioco dice quel che dice il riepilogo del gioco (#5464)")]
+    [Trait("Issue", "5464")]
+    public async Task PlayActivity_AgreesWithTheGameSummary_ForEveryGameTheCallerCreated()
+    {
+        var (callerId, _) = await CreateCallerAsync();
+        var otherId = await SeedUserAsync("Sara");
+        var gameA = await SeedSharedGameAsync();
+        var gameB = await SeedSharedGameAsync();
+        var gameD = await SeedSharedGameAsync();
+        var gameE = await SeedSharedGameAsync();
+        var privateGameC = await SeedPrivateGameAsync(callerId);
+
+        // A: due completate, a t1 e a t2 > t1, create in ordine inverso a quello di completamento.
+        var t1 = DaysAgo(5).AddHours(1);
+        var t2 = DaysAgo(2).AddHours(1);
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(2))
+        {
+            GameId = gameA,
+            StartedAt = DaysAgo(2),
+            CompletedAt = t2,
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(5))
+        {
+            GameId = gameA,
+            StartedAt = DaysAgo(5),
+            CompletedAt = t1,
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        // B: una in pausa.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Paused, HoursAgo(6))
+        {
+            GameId = gameB,
+            StartedAt = HoursAgo(6),
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        // C: un gioco privato, una completata.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(3))
+        {
+            PrivateGameId = privateGameC,
+            StartedAt = DaysAgo(3),
+            CompletedAt = DaysAgo(3).AddHours(1),
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        // E: una ancora in Setup, non finita anche lei.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Setup, HoursAgo(2))
+        {
+            GameId = gameE,
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        // Una partita a nome libero: senza gioco, non è di nessuna riga.
+        await SeedLiveSessionAsync(new LiveSeed(callerId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddHours(1),
+            Seats = [new Seat(callerId, "Aaron")],
+        });
+        // D: la partita l'ha creata un altro, e il chiamante ci siede col suo account.
+        await SeedLiveSessionAsync(new LiveSeed(otherId, LiveSessionStatus.Completed, DaysAgo(1))
+        {
+            GameId = gameD,
+            StartedAt = DaysAgo(1),
+            CompletedAt = DaysAgo(1).AddHours(1),
+            Seats = [new Seat(otherId, "Sara", Role: PlayerRole.Host), new Seat(callerId, "Aaron")],
+        });
+
+        using var scope = _factory.Services.CreateScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+        var rows = await mediator.Send(new GetMyPlayActivityByGameQuery(callerId), Ct);
+
+        rows.Should().NotContain(row => row.GameId == null && row.PrivateGameId == null,
+            "le partite a nome libero non hanno un gioco: nessuna riga");
+        rows.Should().OnlyContain(row => (row.GameId == null) != (row.PrivateGameId == null),
+            "esattamente uno fra il gioco del catalogo e il gioco privato");
+        rows.Should().NotContain(row => row.GameId == gameD,
+            "D l'ha creata un altro: il chiamante ci siede, ma non è sua");
+        rows.Should().HaveCount(4, "A, B, C ed E: una riga per gioco");
+
+        foreach (var (gameId, privateGameId) in new (Guid?, Guid?)[]
+                 { (gameA, null), (gameB, null), (null, privateGameC), (gameE, null) })
+        {
+            var row = rows.Single(r => r.GameId == gameId && r.PrivateGameId == privateGameId);
+            var summary = await mediator.Send(new GetGamePlaySummaryQuery(callerId, gameId, privateGameId), Ct);
+
+            Assert.Equal(summary.LastCompleted?.CompletedAt, row.LastCompletedAt);
+            Assert.Equal(summary.Active is not null, row.HasUnfinished);
+        }
+
+        rows.Single(r => r.GameId == gameA).LastCompletedAt.Should().Be(t2,
+            "«Giocati di recente» ordina per l'ultima partita completata, non per la prima");
+        rows.Single(r => r.GameId == gameA).HasUnfinished.Should().BeFalse();
+        rows.Single(r => r.GameId == gameB).HasUnfinished.Should().BeTrue("una partita in pausa non è finita");
+        rows.Single(r => r.GameId == gameE).HasUnfinished.Should().BeTrue("Setup sta prima di InProgress: non è finita");
     }
 
     // ── Contratto HTTP (letto come lo leggerà il frontend) ─────────────────────────

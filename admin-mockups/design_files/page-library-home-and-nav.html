@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="it" data-theme="light">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MeepleAI — La libreria come home, la navigazione a tre sezioni e la partita in corso (tappa 4, #5464)</title>
+<!--
+  Mockup: page-library-home-and-nav
+  Scope:  tappa 4 di #5297 («si parte dal gioco»), issue #5464. La navigazione a tre sezioni Giochi · Serate · Tu (barra
+          in basso sul telefono, AppTopBar su desktop), la libreria come home (/library: griglia delle copertine, ricerca,
+          filtri rapidi, segno «regole pronte»), la pagina «Tu», e la barra della partita in corso su ogni schermata.
+  Spec:   docs/for-developers/specs/2026-12-09-ui-si-parte-dal-gioco-design.md § «Navigazione», § «Libreria (la home)»;
+          decisioni dell'utente del 2026-12-20 nella issue #5464.
+  Stati:  state-01-default        — la libreria con una partita in corso (telefono chiaro e scuro; desktop)
+          state-02-filters        — «Regole pronte», «Giocati di recente», e una ricerca senza risultati
+          state-03-live-bar       — la barra della partita: in corso, in pausa, gioco privato; su un'altra sezione;
+                                    dove non compare
+          state-04-tu             — la pagina «Tu» (telefono chiaro; telefono scuro con i ruoli editor e admin; desktop)
+          state-05-desktop-menus  — desktop: «Altro» aperto e il menu dell'avatar aperto
+          state-06-empty          — la libreria vuota (telefono; desktop)
+          state-07-loading        — la libreria mentre si carica
+          state-08-error          — la libreria che non si carica
+  Regole: tre sezioni, le stesse etichette su telefono e desktop. Il menu ☰ del telefono non c'è più. Il colore del gioco
+          sta solo nelle copertine (un gioco senza copertina usa la sua tinta: un gioco privato è Terracotta) e
+          nell'accento piccolo della barra della partita (miniatura e «Riprendi»); il resto usa i token del tema.
+          Bersagli di almeno 44 px. Le copertine sono sfumature di prova. Testi d'esempio: persone inventate.
+  Libreria: un tocco sulla copertina apre /library/[gameId] (per un gioco privato /library/private/[id]). Nella griglia
+          ci sono anche i giochi privati. Il pallino verde in alto a destra della copertina compare quando la fascia della
+          pagina del gioco direbbe «Regole pronte» (stesso criterio); gli altri stati delle regole non hanno un segno
+          nella griglia. «Giocati di recente» elenca i giochi con una partita dell'utente, dalla più recente: la stessa
+          fonte di «Ultima partita» nella pagina del gioco (le partite create dall'utente). «+ Aggiungi un gioco» apre
+          l'aggiunta di oggi (?action=add, ricerca nel catalogo).
+  Partita: la barra mostra la partita in corso o in pausa più recente fra quelle create dall'utente (decisione del
+          2026-12-13 per «Riprendi»), letta dal server: c'è anche dopo un ricaricamento. «Riprendi» apre
+          /sessions/{id}/live. Non compare sulla pagina live (rotta immersiva) né sulla pagina del gioco di quella
+          partita, che ha già la sua «Partita in corso». Sostituisce LiveSessionPill, lo slot «Live» della barra in basso,
+          BackToSessionFAB e la mano della partita (ContextualHandBottomBar, #5440).
+  Tu:     in cima Le tue conversazioni (/chat), Partite (/sessions), Giocatori (/players), Notifiche (/notifications),
+          Impostazioni (/settings); sotto «Altro» Catalogo (/games), Storico partite (/play-records), Wishlist
+          (/library/wishlist), Librogame (/gamebook), Toolkit (/toolkit), più Editor (/editor) e Admin (/admin) per ruolo;
+          in fondo Esci. Su desktop «Altro» e il menu dell'avatar portano alle stesse voci. /dashboard porta alla libreria.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="tokens.css"/>
+
+<style>
+  body { background: var(--bg); color: var(--text); font-family: var(--f-body); margin: 0; }
+  .stage-top { position: relative; top: 0; z-index: var(--z-sticky); background: var(--glass-bg); border-bottom: 1px solid var(--border); padding: var(--s-4) var(--s-6); display: flex; align-items: center; gap: var(--s-4); }
+  .stage-top h1 { font-size: var(--fs-lg); font-weight: 800; margin: 0; }
+  .stage-top .spacer { flex: 1; }
+  .stage-top .ref { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-muted); }
+  .stage { padding: var(--s-7) var(--s-6); max-width: 1500px; margin: 0 auto; }
+  .state-section { margin-bottom: var(--s-10); }
+  .state-section .label { display: inline-block; padding: var(--s-1) var(--s-3); background: hsl(var(--c-game) / 0.12); color: hsl(var(--c-game)); border-radius: var(--r-pill); font-family: var(--f-mono); font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: var(--s-2); }
+  .state-section h2 { font-size: var(--fs-2xl); font-weight: 800; margin: 0 0 var(--s-2); }
+  .state-section .desc { color: var(--text-sec); margin: 0 0 var(--s-6); font-size: var(--fs-md); max-width: 820px; }
+  .row { display: flex; flex-wrap: wrap; gap: var(--s-7); align-items: flex-start; }
+  .caption { font-family: var(--f-mono); font-size: var(--fs-xs); color: var(--text-muted); margin-bottom: var(--s-2); }
+  .dark-wrap { background: var(--bg); color: var(--text); padding: var(--s-4); border-radius: var(--r-xl); }
+
+  /* Telefono (390 × 844, ridotto) */
+  .phone { width: 320px; height: 680px; border: 7px solid #1d1a17; border-radius: 30px; overflow: hidden; background: var(--bg); color: var(--text); box-shadow: var(--shadow-md); position: relative; }
+  .phone .page { height: 100%; overflow: hidden; background: var(--bg); padding-bottom: 72px; box-sizing: border-box; }
+  .mtop { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-1); }
+  .mtop h3 { margin: 0; font-size: var(--fs-xl); font-weight: 800; }
+  .mtop .spacer { flex: 1; }
+  .bell { position: relative; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .bell .badge { position: absolute; top: 4px; right: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: hsl(var(--c-danger)); color: #fff; font-size: 10px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+
+  /* La barra in basso: tre schede */
+  .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 64px; display: flex; border-top: 1px solid var(--border); background: var(--bg-card); }
+  .tab { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: var(--fs-xs); font-weight: 700; color: var(--text-sec); position: relative; }
+  .tab .ic { font-size: 19px; line-height: 1; }
+  .tab.on { color: hsl(var(--c-game)); font-weight: 800; }
+  .tab.on::before { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: hsl(var(--c-game)); }
+
+  /* La barra della partita in corso */
+  .livebar { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-2) var(--s-4) 0; padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); min-height: 44px; border-radius: var(--r-lg); border: 1px solid hsl(var(--c-session) / .45); background: hsl(var(--c-session) / .07); font-size: var(--fs-sm); }
+  .livebar .mini { width: 30px; height: 30px; border-radius: var(--r-md); background: var(--cover, var(--tint-bg)); border: 2px solid var(--tint-bg); display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+  .livebar .grow { flex: 1; min-width: 0; line-height: 1.25; }
+  .livebar .grow b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .livebar .muted { color: var(--text-sec); font-size: var(--fs-xs); font-weight: 700; }
+  .live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--c-danger)); box-shadow: 0 0 0 3px hsl(var(--c-danger) / .2); margin-right: 4px; vertical-align: 1px; }
+  .pause-dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; border: 2px solid var(--text-sec); box-sizing: border-box; margin-right: 4px; vertical-align: 0; }
+  .pill-btn { display: inline-flex; align-items: center; gap: 4px; padding: 8px var(--s-3); min-height: 36px; box-sizing: border-box; border-radius: var(--r-pill); font-weight: 800; font-size: var(--fs-xs); border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text); white-space: nowrap; }
+  .pill-btn.tint { background: var(--tint-cta-bg); color: var(--tint-cta-fg); border-color: transparent; }
+
+  /* Ricerca e filtri */
+  .search { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-3) var(--s-4) 0; padding: 0 var(--s-3); min-height: 44px; border-radius: var(--r-lg); border: 1px solid var(--border-strong); background: var(--bg-card); color: var(--text-muted); font-size: var(--fs-sm); }
+  .search.filled { color: var(--text); }
+  .search .x { margin-left: auto; color: var(--text-sec); font-weight: 800; }
+  .chips { display: flex; gap: 6px; margin: var(--s-2) var(--s-4) 0; overflow-x: auto; scrollbar-width: none; }
+  .fchip { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--bg-card); font-size: var(--fs-xs); font-weight: 800; color: var(--text); white-space: nowrap; flex-shrink: 0; }
+  .fchip.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+  /* La griglia delle copertine */
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); margin: var(--s-3) var(--s-4) 0; }
+  .gcard { min-width: 0; }
+  .gcover { position: relative; aspect-ratio: 1 / 1; border-radius: var(--r-lg); background: var(--cover, var(--tint-bg)); display: flex; align-items: center; justify-content: center; font-size: 34px; box-shadow: var(--shadow-xs); }
+  .gcover.nocover { color: var(--tint-fg); font-weight: 800; }
+  .rdot { position: absolute; top: 7px; right: 7px; width: 13px; height: 13px; border-radius: 50%; background: #4caf6a; border: 2px solid #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  .gt { font-weight: 800; font-size: var(--fs-sm); margin-top: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gm { font-size: var(--fs-xs); color: var(--text-sec); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { display: inline-block; padding: 0 6px; border-radius: var(--r-pill); background: var(--bg-muted); color: var(--text-sec); font-size: 10px; font-weight: 800; margin-left: 4px; vertical-align: 1px; }
+  .add { display: flex; align-items: center; justify-content: center; gap: var(--s-2); margin: var(--s-3) var(--s-4) 0; min-height: 48px; border-radius: var(--r-lg); border: 1.5px dashed var(--border-strong); font-weight: 800; font-size: var(--fs-sm); color: var(--text); }
+  .fchip .rdot { position: static; width: 10px; height: 10px; margin-right: 6px; border-width: 1.5px; box-shadow: none; }
+  .legend { display: flex; align-items: center; gap: 6px; margin: var(--s-2) var(--s-4) 0; font-size: var(--fs-xs); color: var(--text-sec); font-weight: 700; }
+  .legend .rdot { position: static; width: 10px; height: 10px; }
+
+  /* Vuoto, caricamento, errore */
+  .empty { text-align: center; padding: var(--s-7) var(--s-5) 0; }
+  .empty .ill { width: 88px; height: 88px; margin: 0 auto; border-radius: 50%; background: var(--bg-muted); display: flex; align-items: center; justify-content: center; font-size: 38px; }
+  .empty h4 { margin: var(--s-4) 0 var(--s-1); font-size: var(--fs-lg); font-weight: 800; }
+  .empty p { margin: 0; color: var(--text-sec); font-size: var(--fs-sm); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; border-radius: var(--r-xl); font-weight: 800; font-size: var(--fs-sm); margin: var(--s-4) var(--s-4) 0; }
+  .btn.primary { background: hsl(var(--c-game)); color: #fff; }
+  .btn.secondary { background: var(--bg-card); color: var(--text); border: 1px solid var(--border-strong); }
+  .sk { background: var(--bg-muted); border-radius: var(--r-md); }
+  .note { display: flex; gap: var(--s-2); align-items: flex-start; padding: var(--s-3); border-radius: var(--r-lg); font-size: var(--fs-sm); margin: var(--s-3) var(--s-4) 0; border: 1px solid var(--border-strong); background: var(--bg-card); }
+  .note b { display: block; }
+  .note.warn { background: hsl(var(--c-warning) / .12); border-color: hsl(var(--c-warning) / .5); }
+  .link { color: hsl(var(--c-game)); font-weight: 800; text-decoration: none; }
+
+  /* La pagina «Tu» */
+  .me { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-3) var(--s-4) 0; }
+  .av { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; background: #8a4b2a; flex-shrink: 0; }
+  .me b { display: block; font-size: var(--fs-md); }
+  .me .muted { color: var(--text-sec); font-size: var(--fs-xs); font-weight: 700; }
+  .list { margin: var(--s-3) var(--s-4) 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; }
+  .lrow { display: flex; align-items: center; gap: var(--s-3); min-height: 46px; padding: 0 var(--s-3); font-size: var(--fs-sm); font-weight: 700; }
+  .lrow + .lrow { border-top: 1px solid var(--border-light); }
+  .lrow .ic { width: 22px; text-align: center; }
+  .lrow .grow { flex: 1; }
+  .lrow .count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); background: hsl(var(--c-danger)); color: #fff; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+  .lrow .chev { color: var(--text-muted); font-weight: 800; }
+  .lrow.danger { color: hsl(var(--c-danger)); }
+  .glabel { margin: var(--s-4) var(--s-4) 0; font-size: var(--fs-xs); font-weight: 800; color: var(--text-sec); text-transform: uppercase; letter-spacing: .05em; }
+
+  /* Desktop */
+  .desk { width: 1200px; height: 720px; border: 1px solid var(--border-strong); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-md); background: var(--bg); color: var(--text); position: relative; }
+  .desk .nav { display: flex; align-items: center; gap: var(--s-5); height: 56px; padding: 0 var(--s-6); border-bottom: 1px solid var(--border); background: var(--bg-card); font-weight: 700; font-size: var(--fs-sm); }
+  .desk .nav .brand { font-weight: 800; }
+  .desk .nav .item { display: flex; align-items: center; height: 56px; color: var(--text-sec); position: relative; }
+  .desk .nav .item.on { color: hsl(var(--c-game)); font-weight: 800; }
+  .desk .nav .item.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; border-radius: 3px 3px 0 0; background: hsl(var(--c-game)); }
+  .desk .nav .spacer { flex: 1; }
+  .desk .nav .sp { display: flex; align-items: center; gap: var(--s-2); min-width: 220px; min-height: 36px; padding: 0 var(--s-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); color: var(--text-muted); font-weight: 600; }
+  .desk .nav .sp kbd { margin-left: auto; font-family: var(--f-mono); font-size: 11px; color: var(--text-muted); }
+  .desk .nav .avatar { display: flex; align-items: center; gap: var(--s-2); }
+  .desk .nav .avatar .av { width: 32px; height: 32px; font-size: var(--fs-xs); }
+  .desk .livebar { margin: var(--s-3) var(--s-7) 0; }
+  .desk .head { display: flex; align-items: center; gap: var(--s-4); margin: var(--s-5) var(--s-7) 0; }
+  .desk .head h3 { margin: 0; font-size: var(--fs-3xl); font-weight: 800; }
+  .desk .head .spacer { flex: 1; }
+  .desk .head .btn { margin: 0; padding: 0 var(--s-5); }
+  .desk .tools { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-4) var(--s-7) 0; }
+  .desk .tools .search { margin: 0; width: 340px; }
+  .desk .tools .chips { margin: 0; }
+  .desk .grid { grid-template-columns: repeat(6, 1fr); gap: var(--s-5); margin: var(--s-5) var(--s-7) 0; }
+  .desk .gcover { font-size: 44px; }
+  .desk .legend { margin: var(--s-4) var(--s-7) 0; }
+  .menu { position: absolute; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: var(--s-1) 0; min-width: 230px; z-index: 3; }
+  .menu .lrow { min-height: 40px; }
+  .menu .sep { height: 1px; background: var(--border-light); margin: var(--s-1) 0; }
+  .menu .mlabel { padding: var(--s-2) var(--s-3) var(--s-1); font-size: var(--fs-xs); font-weight: 800; color: var(--text-sec); text-transform: uppercase; letter-spacing: .05em; }
+  .desk .tuwrap { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-6); margin: var(--s-5) var(--s-7) 0; }
+  .desk .tuwrap .list, .desk .tuwrap .glabel { margin-left: 0; margin-right: 0; }
+  .desk .tuwrap .glabel { margin-top: 0; margin-bottom: var(--s-2); }
+  .desk .tuwrap .list { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<div class="stage-top">
+  <h1>La libreria come home, la navigazione e la partita in corso</h1>
+  <span class="spacer"></span>
+  <span class="ref">tappa 4 · #5464 · epic #5297</span>
+</div>
+
+<main class="stage">
+
+  <!-- ═════════════════ STATO 1 ═════════════════ -->
+  <section class="state-section" id="state-01-default">
+    <span class="label">state-01-default</span>
+    <h2>La libreria è la home</h2>
+    <p class="desc">Dopo il login si arriva qui, e qui porta la scheda «Giochi». In alto la partita in corso, se c'è; poi la ricerca, i tre filtri rapidi e la griglia delle copertine, compresi i giochi privati. Il pallino verde vuol dire «regole pronte», con lo stesso criterio della fascia della pagina del gioco. Un tocco sulla copertina apre la pagina del gioco. In basso tre schede: niente menu ☰, niente «Altro». Su desktop le stesse tre sezioni stanno nella barra in alto.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro · con una partita in corso</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell" aria-label="Notifiche, 2 nuove">🔔<span class="badge">2</span></span></div>
+          <div class="livebar" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);"><span class="mini">🏭</span><span class="grow"><b>Brass: Birmingham</b><span class="muted"><span class="live-dot"></span>In corso da 45 min</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+          <div class="search">🔍 Cerca un gioco</div>
+          <div class="chips"><span class="fchip on">Tutti</span><span class="fchip"><span class="rdot"></span>Regole pronte</span><span class="fchip">Giocati di recente</span></div>
+          <div class="grid">
+            <div class="gcard"><div class="gcover" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);">🐦<span class="rdot" title="Regole pronte"></span></div><div class="gt">Wingspan</div><div class="gm">1–5 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);">🏭<span class="rdot" title="Regole pronte"></span></div><div class="gt">Brass: Birmingham</div><div class="gm">2–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#2a9aa2,#0f5e63);">🔷</div><div class="gt">Azul</div><div class="gm">2–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover nocover" data-tint="Terracotta">🐉</div><div class="gt">Draghi di casa<span class="tag">privato</span></div><div class="gm">2–6 giocatori</div></div>
+          </div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · scuro · senza partita in corso</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell" aria-label="Notifiche">🔔</span></div>
+          <div class="search">🔍 Cerca un gioco</div>
+          <div class="chips"><span class="fchip on">Tutti</span><span class="fchip"><span class="rdot"></span>Regole pronte</span><span class="fchip">Giocati di recente</span></div>
+          <div class="grid">
+            <div class="gcard"><div class="gcover" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);">🐦<span class="rdot" title="Regole pronte"></span></div><div class="gt">Wingspan</div><div class="gm">1–5 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);">🏭<span class="rdot" title="Regole pronte"></span></div><div class="gt">Brass: Birmingham</div><div class="gm">2–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#2a9aa2,#0f5e63);">🔷</div><div class="gt">Azul</div><div class="gm">2–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover nocover" data-tint="Terracotta">🐉</div><div class="gt">Draghi di casa<span class="tag">privato</span></div><div class="gm">2–6 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Viola" style="--cover: linear-gradient(135deg,#8a5bb8,#4b2a6b);">🌋<span class="rdot" title="Regole pronte"></span></div><div class="gt">Spirit Island</div><div class="gm">1–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Sabbia" style="--cover: linear-gradient(135deg,#f4e4c0,#d9c39a);">🦊</div><div class="gt">Cascadia</div><div class="gm">1–4 giocatori</div></div>
+          </div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="caption" style="margin-top: var(--s-7);">desktop · chiaro · 1280 · le tre sezioni nella barra in alto, la partita in corso sotto</div>
+    <div class="desk">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="item on">Giochi</span><span class="item">Serate</span><span class="item">Tu</span><span class="item">Altro ▾</span><span class="spacer"></span><span class="sp">🔍 Cerca… <kbd>Ctrl K</kbd></span><span class="avatar"><span class="av">LR</span>▾</span></div>
+      <div class="livebar" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);"><span class="mini">🏭</span><span class="grow"><b>Brass: Birmingham</b><span class="muted"><span class="live-dot"></span>In corso da 45 min · 3 giocatori</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+      <div class="head"><h3>I miei giochi</h3><span class="spacer"></span><span class="btn secondary">+ Aggiungi un gioco</span></div>
+      <div class="tools"><div class="search">🔍 Cerca un gioco</div><div class="chips"><span class="fchip on">Tutti</span><span class="fchip"><span class="rdot"></span>Regole pronte</span><span class="fchip">Giocati di recente</span></div></div>
+      <div class="grid">
+        <div class="gcard"><div class="gcover" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);">🐦<span class="rdot" title="Regole pronte"></span></div><div class="gt">Wingspan</div><div class="gm">1–5 giocatori</div></div>
+        <div class="gcard"><div class="gcover" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);">🏭<span class="rdot" title="Regole pronte"></span></div><div class="gt">Brass: Birmingham</div><div class="gm">2–4 giocatori</div></div>
+        <div class="gcard"><div class="gcover" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#2a9aa2,#0f5e63);">🔷</div><div class="gt">Azul</div><div class="gm">2–4 giocatori</div></div>
+        <div class="gcard"><div class="gcover nocover" data-tint="Terracotta">🐉</div><div class="gt">Draghi di casa<span class="tag">privato</span></div><div class="gm">2–6 giocatori</div></div>
+        <div class="gcard"><div class="gcover" data-tint="Viola" style="--cover: linear-gradient(135deg,#8a5bb8,#4b2a6b);">🌋<span class="rdot" title="Regole pronte"></span></div><div class="gt">Spirit Island</div><div class="gm">1–4 giocatori</div></div>
+        <div class="gcard"><div class="gcover" data-tint="Sabbia" style="--cover: linear-gradient(135deg,#f4e4c0,#d9c39a);">🦊</div><div class="gt">Cascadia</div><div class="gm">1–4 giocatori</div></div>
+        <div class="gcard"><div class="gcover" data-tint="Bordeaux" style="--cover: linear-gradient(135deg,#a8455a,#6b1f2f);">🏰<span class="rdot" title="Regole pronte"></span></div><div class="gt">Carcassonne</div><div class="gm">2–5 giocatori</div></div>
+        <div class="gcard"><div class="gcover" data-tint="Grafite" style="--cover: linear-gradient(135deg,#5a5f66,#33363b);">🦁</div><div class="gt">Ark Nova</div><div class="gm">1–4 giocatori</div></div>
+      </div>
+          </div>
+  </section>
+
+  <!-- ═════════════════ STATO 2 ═════════════════ -->
+  <section class="state-section" id="state-02-filters">
+    <span class="label">state-02-filters</span>
+    <h2>Filtri e ricerca</h2>
+    <p class="desc">Un filtro alla volta. «Regole pronte» tiene i giochi col pallino. «Giocati di recente» tiene i giochi con una tua partita, dal più recente, e sotto il titolo dice quando: è la stessa fonte di «Ultima partita» nella pagina del gioco. La ricerca cerca nel titolo e vale con qualunque filtro; senza risultati lo dice e offre il catalogo.</p>
+    <div class="row">
+      <div>
+        <div class="caption">«Regole pronte»</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+          <div class="search">🔍 Cerca un gioco</div>
+          <div class="chips"><span class="fchip">Tutti</span><span class="fchip on"><span class="rdot"></span>Regole pronte</span><span class="fchip">Giocati di recente</span></div>
+          <div class="grid">
+            <div class="gcard"><div class="gcover" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);">🐦<span class="rdot"></span></div><div class="gt">Wingspan</div><div class="gm">1–5 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);">🏭<span class="rdot"></span></div><div class="gt">Brass: Birmingham</div><div class="gm">2–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Viola" style="--cover: linear-gradient(135deg,#8a5bb8,#4b2a6b);">🌋<span class="rdot"></span></div><div class="gt">Spirit Island</div><div class="gm">1–4 giocatori</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Bordeaux" style="--cover: linear-gradient(135deg,#a8455a,#6b1f2f);">🏰<span class="rdot"></span></div><div class="gt">Carcassonne</div><div class="gm">2–5 giocatori</div></div>
+          </div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">«Giocati di recente»</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+          <div class="search">🔍 Cerca un gioco</div>
+          <div class="chips"><span class="fchip">Tutti</span><span class="fchip"><span class="rdot"></span>Regole pronte</span><span class="fchip on">Giocati di recente</span></div>
+          <div class="grid">
+            <div class="gcard"><div class="gcover" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);">🏭<span class="rdot"></span></div><div class="gt">Brass: Birmingham</div><div class="gm">in corso</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);">🐦<span class="rdot"></span></div><div class="gt">Wingspan</div><div class="gm">martedì 2 dicembre</div></div>
+            <div class="gcard"><div class="gcover nocover" data-tint="Terracotta">🐉</div><div class="gt">Draghi di casa<span class="tag">privato</span></div><div class="gm">28 novembre</div></div>
+            <div class="gcard"><div class="gcover" data-tint="Petrolio" style="--cover: linear-gradient(135deg,#2a9aa2,#0f5e63);">🔷</div><div class="gt">Azul</div><div class="gm">15 ottobre</div></div>
+          </div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">ricerca senza risultati</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+          <div class="search filled">🔍 terraforming<span class="x" aria-label="Cancella la ricerca">✕</span></div>
+          <div class="chips"><span class="fchip on">Tutti</span><span class="fchip"><span class="rdot"></span>Regole pronte</span><span class="fchip">Giocati di recente</span></div>
+          <div class="empty"><div class="ill">🔍</div><h4>Nessun gioco trovato</h4><p>Nella tua libreria non c'è un gioco che si chiama «terraforming».</p></div>
+          <div class="btn secondary">Cercalo nel catalogo</div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 3 ═════════════════ -->
+  <section class="state-section" id="state-03-live-bar">
+    <span class="label">state-03-live-bar</span>
+    <h2>La barra della partita in corso</h2>
+    <p class="desc">Sta in alto su ogni schermata della shell, come la canzone in ascolto: gioco, da quanto è in corso, «Riprendi». Mostra la partita più recente fra quelle che hai creato tu, in corso o in pausa. La legge il server, quindi c'è anche dopo un ricaricamento o su un altro dispositivo. Non compare sulla pagina live, né sulla pagina del gioco di quella partita, che ha già la sua «Partita in corso». Prende il posto della pillola della barra in alto, dello slot «Live», del bottone «torna alla sessione» e della mano della partita (#5440).</p>
+    <div class="row">
+      <div>
+        <div class="caption">in corso · in pausa · gioco privato</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>Varianti</h3></div>
+          <div class="livebar" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);"><span class="mini">🏭</span><span class="grow"><b>Brass: Birmingham</b><span class="muted"><span class="live-dot"></span>In corso da 45 min</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+          <div class="livebar" data-tint="Bosco" style="--cover: linear-gradient(135deg,#6fa35b,#2f5a3f);"><span class="mini">🐦</span><span class="grow"><b>Wingspan</b><span class="muted"><span class="pause-dot"></span>In pausa da 2 ore</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+          <div class="livebar" data-tint="Terracotta"><span class="mini">🐉</span><span class="grow"><b>Draghi di casa</b><span class="muted"><span class="live-dot"></span>In corso da 1 h 10 min</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+          <div class="livebar" data-tint="Sabbia" style="--cover: linear-gradient(135deg,#f4e4c0,#d9c39a);"><span class="mini">🦊</span><span class="grow"><b>Un titolo molto lungo che non ci sta tutto</b><span class="muted"><span class="live-dot"></span>In corso da 3 min</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+          <div class="note"><span>ℹ️</span><span><b>La durata</b>Si conta dall'inizio della partita. Il testo «in pausa da» usa l'ora della pausa.</span></div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">su un'altra sezione: Serate</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>Serate</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+          <div class="livebar" data-tint="Notte" style="--cover: linear-gradient(135deg,#3f7ab8,#1f3a5f);"><span class="mini">🏭</span><span class="grow"><b>Brass: Birmingham</b><span class="muted"><span class="live-dot"></span>In corso da 45 min</span></span><span class="pill-btn tint">▶ Riprendi</span></div>
+          <div class="note"><span>📅</span><span><b>La pagina delle serate di oggi</b>In questa tappa la scheda «Serate» apre l'elenco delle serate com'è oggi. La rifà la tappa 5.</span></div>
+          <div class="tabbar"><span class="tab"><span class="ic">🎲</span>Giochi</span><span class="tab on"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 4 ═════════════════ -->
+  <section class="state-section" id="state-04-tu">
+    <span class="label">state-04-tu</span>
+    <h2>Tu</h2>
+    <p class="desc">Tutto ciò che non è un gioco né una serata. In cima le voci di tutti i giorni; sotto «Altro» quelle rare, e per chi ha il ruolo l'editor e l'amministrazione. Il numero sulle notifiche è quello delle non lette. La stessa pagina su desktop, su due colonne.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>Tu</h3></div>
+          <div class="me"><span class="av">LR</span><span><b>Luca Rinaldi</b><span class="muted">luca@example.com</span></span></div>
+          <div class="list">
+            <div class="lrow"><span class="ic">💬</span><span class="grow">Le tue conversazioni</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🎲</span><span class="grow">Partite</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">👥</span><span class="grow">Giocatori</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🔔</span><span class="grow">Notifiche</span><span class="count">2</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">⚙️</span><span class="grow">Impostazioni</span><span class="chev">›</span></div>
+          </div>
+          <div class="glabel">Altro</div>
+          <div class="list">
+            <div class="lrow"><span class="ic">🌍</span><span class="grow">Catalogo</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🗒️</span><span class="grow">Storico partite</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">⭐</span><span class="grow">Wishlist</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">📖</span><span class="grow">Librogame</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🧰</span><span class="grow">Toolkit</span><span class="chev">›</span></div>
+          </div>
+          <div class="tabbar"><span class="tab"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab on"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+
+      <div>
+        <div class="caption">telefono · scuro · con i ruoli editor e admin, scorsa in fondo</div>
+        <div class="dark-wrap" data-theme="dark">
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>Tu</h3></div>
+          <div class="glabel" style="margin-top: var(--s-2);">Altro</div>
+          <div class="list">
+            <div class="lrow"><span class="ic">🌍</span><span class="grow">Catalogo</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🗒️</span><span class="grow">Storico partite</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">⭐</span><span class="grow">Wishlist</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">📖</span><span class="grow">Librogame</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🧰</span><span class="grow">Toolkit</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">✏️</span><span class="grow">Editor delle regole</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🛡️</span><span class="grow">Amministrazione</span><span class="chev">›</span></div>
+          </div>
+          <div class="list">
+            <div class="lrow"><span class="ic">🌓</span><span class="grow">Tema</span><span class="muted" style="color: var(--text-sec); font-size: var(--fs-xs);">Scuro ›</span></div>
+            <div class="lrow danger"><span class="ic">↩</span><span class="grow">Esci</span></div>
+          </div>
+          <div class="tabbar"><span class="tab"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab on"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="caption" style="margin-top: var(--s-7);">desktop · chiaro · 1280</div>
+    <div class="desk" style="height: 600px;">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="item">Giochi</span><span class="item">Serate</span><span class="item on">Tu</span><span class="item">Altro ▾</span><span class="spacer"></span><span class="sp">🔍 Cerca… <kbd>Ctrl K</kbd></span><span class="avatar"><span class="av">LR</span>▾</span></div>
+      <div class="me" style="margin: var(--s-6) var(--s-7) 0;"><span class="av" style="width: 64px; height: 64px; font-size: var(--fs-lg);">LR</span><span><b style="font-size: var(--fs-2xl);">Luca Rinaldi</b><span class="muted">luca@example.com</span></span></div>
+      <div class="tuwrap">
+        <div>
+          <div class="list">
+            <div class="lrow"><span class="ic">💬</span><span class="grow">Le tue conversazioni</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🎲</span><span class="grow">Partite</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">👥</span><span class="grow">Giocatori</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🔔</span><span class="grow">Notifiche</span><span class="count">2</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">⚙️</span><span class="grow">Impostazioni</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🌓</span><span class="grow">Tema</span><span style="color: var(--text-sec); font-size: var(--fs-xs); font-weight: 700;">Chiaro ›</span></div>
+            <div class="lrow danger"><span class="ic">↩</span><span class="grow">Esci</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="glabel">Altro</div>
+          <div class="list">
+            <div class="lrow"><span class="ic">🌍</span><span class="grow">Catalogo</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🗒️</span><span class="grow">Storico partite</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">⭐</span><span class="grow">Wishlist</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">📖</span><span class="grow">Librogame</span><span class="chev">›</span></div>
+            <div class="lrow"><span class="ic">🧰</span><span class="grow">Toolkit</span><span class="chev">›</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 5 ═════════════════ -->
+  <section class="state-section" id="state-05-desktop-menus">
+    <span class="label">state-05-desktop-menus</span>
+    <h2>Desktop: «Altro» e il menu dell'avatar</h2>
+    <p class="desc">Su desktop le voci rare restano a un clic dalla barra in alto: «Altro» ha le voci di «Altro» della pagina «Tu», il menu dell'avatar ha quelle personali, il tema e l'uscita. Sono gli stessi indirizzi della pagina «Tu», da un'unica configurazione.</p>
+    <div class="desk" style="height: 470px;">
+      <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="item on">Giochi</span><span class="item">Serate</span><span class="item">Tu</span><span class="item" style="color: var(--text);">Altro ▴</span><span class="spacer"></span><span class="sp">🔍 Cerca… <kbd>Ctrl K</kbd></span><span class="avatar"><span class="av">LR</span>▴</span></div>
+      <div class="head"><h3>I miei giochi</h3></div>
+      <div class="menu" style="left: 318px; top: 60px;">
+        <div class="lrow"><span class="ic">🌍</span><span class="grow">Catalogo</span></div>
+        <div class="lrow"><span class="ic">🗒️</span><span class="grow">Storico partite</span></div>
+        <div class="lrow"><span class="ic">⭐</span><span class="grow">Wishlist</span></div>
+        <div class="lrow"><span class="ic">📖</span><span class="grow">Librogame</span></div>
+        <div class="lrow"><span class="ic">🧰</span><span class="grow">Toolkit</span></div>
+        <div class="sep"></div>
+        <div class="lrow"><span class="ic">✏️</span><span class="grow">Editor delle regole</span></div>
+        <div class="lrow"><span class="ic">🛡️</span><span class="grow">Amministrazione</span></div>
+      </div>
+      <div class="menu" style="right: 20px; top: 60px;">
+        <div class="mlabel">Luca Rinaldi</div>
+        <div class="lrow"><span class="ic">💬</span><span class="grow">Le tue conversazioni</span></div>
+        <div class="lrow"><span class="ic">🎲</span><span class="grow">Partite</span></div>
+        <div class="lrow"><span class="ic">👥</span><span class="grow">Giocatori</span></div>
+        <div class="lrow"><span class="ic">🔔</span><span class="grow">Notifiche</span><span class="count">2</span></div>
+        <div class="lrow"><span class="ic">⚙️</span><span class="grow">Impostazioni</span></div>
+        <div class="sep"></div>
+        <div class="lrow"><span class="ic">🌓</span><span class="grow">Tema scuro</span></div>
+        <div class="lrow danger"><span class="ic">↩</span><span class="grow">Esci</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 6 ═════════════════ -->
+  <section class="state-section" id="state-06-empty">
+    <span class="label">state-06-empty</span>
+    <h2>La libreria vuota</h2>
+    <p class="desc">Il primo accesso, o una libreria svuotata. Niente filtri né ricerca, che non servirebbero: un invito ad aggiungere il primo gioco, dal catalogo o come gioco privato.</p>
+    <div class="row">
+      <div>
+        <div class="caption">telefono · chiaro</div>
+        <div class="phone"><div class="page">
+          <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+          <div class="empty"><div class="ill">📚</div><h4>La tua libreria è vuota</h4><p>Aggiungi i giochi che hai: potrai fare domande sulle regole e avviare una partita con un tocco.</p></div>
+          <div class="btn primary">+ Aggiungi un gioco</div>
+          <div class="btn secondary">Sfoglia il catalogo</div>
+          <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+        </div></div>
+      </div>
+      <div>
+        <div class="caption">desktop · chiaro</div>
+        <div class="desk" style="width: 760px; height: 460px;">
+          <div class="nav"><span class="brand">🎲 MeepleAI</span><span class="item on">Giochi</span><span class="item">Serate</span><span class="item">Tu</span><span class="item">Altro ▾</span><span class="spacer"></span><span class="avatar"><span class="av">LR</span>▾</span></div>
+          <div class="empty" style="padding-top: var(--s-9);"><div class="ill">📚</div><h4>La tua libreria è vuota</h4><p>Aggiungi i giochi che hai: potrai fare domande sulle regole e avviare una partita con un tocco.</p>
+            <div style="display: flex; justify-content: center; gap: var(--s-3);"><span class="btn primary" style="margin: var(--s-4) 0 0; padding: 0 var(--s-5);">+ Aggiungi un gioco</span><span class="btn secondary" style="margin: var(--s-4) 0 0; padding: 0 var(--s-5);">Sfoglia il catalogo</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════ STATO 7 ═════════════════ -->
+  <section class="state-section" id="state-07-loading">
+    <span class="label">state-07-loading</span>
+    <h2>Mentre si carica</h2>
+    <p class="desc">La forma della griglia, senza testo. La barra in basso c'è subito: non aspetta né la libreria né l'utente.</p>
+    <div class="phone"><div class="page" aria-busy="true">
+      <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+      <div class="sk" style="height: 44px; margin: var(--s-3) var(--s-4) 0; border-radius: var(--r-lg);"></div>
+      <div style="display: flex; gap: var(--s-2); margin: var(--s-2) var(--s-4) 0;"><span class="sk" style="width: 64px; height: 36px; border-radius: var(--r-pill);"></span><span class="sk" style="width: 112px; height: 36px; border-radius: var(--r-pill);"></span><span class="sk" style="width: 96px; height: 36px; border-radius: var(--r-pill);"></span></div>
+      <div class="grid">
+        <div><div class="sk" style="aspect-ratio: 1 / 1; border-radius: var(--r-lg);"></div><div class="sk" style="height: 12px; width: 70%; margin-top: var(--s-2);"></div></div>
+        <div><div class="sk" style="aspect-ratio: 1 / 1; border-radius: var(--r-lg);"></div><div class="sk" style="height: 12px; width: 55%; margin-top: var(--s-2);"></div></div>
+        <div><div class="sk" style="aspect-ratio: 1 / 1; border-radius: var(--r-lg);"></div><div class="sk" style="height: 12px; width: 62%; margin-top: var(--s-2);"></div></div>
+        <div><div class="sk" style="aspect-ratio: 1 / 1; border-radius: var(--r-lg);"></div><div class="sk" style="height: 12px; width: 48%; margin-top: var(--s-2);"></div></div>
+      </div>
+      <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+    </div></div>
+  </section>
+
+  <!-- ═════════════════ STATO 8 ═════════════════ -->
+  <section class="state-section" id="state-08-error">
+    <span class="label">state-08-error</span>
+    <h2>Quando la libreria non si carica</h2>
+    <p class="desc">Il server non risponde o risponde con un errore. Lo dice e offre di riprovare; la navigazione resta. Se a non caricarsi è solo la barra della partita, la barra non compare e la pagina va avanti: non c'è un messaggio d'errore per lei.</p>
+    <div class="phone"><div class="page">
+      <div class="mtop"><h3>I miei giochi</h3><span class="spacer"></span><span class="bell">🔔</span></div>
+      <div class="note warn" role="alert"><span>⚠️</span><span><b>Non riesco a caricare la tua libreria</b>Controlla la connessione e riprova.</span></div>
+      <div class="btn secondary">Riprova</div>
+      <div class="tabbar"><span class="tab on"><span class="ic">🎲</span>Giochi</span><span class="tab"><span class="ic">📅</span>Serate</span><span class="tab"><span class="ic">👤</span>Tu</span></div>
+    </div></div>
+  </section>
+
+</main>
+</body>
+</html>

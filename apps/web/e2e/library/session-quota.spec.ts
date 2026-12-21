@@ -7,6 +7,11 @@
  * - Session quota bar visualization
  * - Quota warning thresholds
  * - Upgrade prompts at quota limits
+ *
+ * There is no «Quota in Dashboard» block any more (#5464): it opened `/library` expecting a session-quota widget
+ * and clicked a link to `/sessions` that nothing renders. The home «I miei giochi» shows no quota, and no component
+ * consumes `useSessionQuota` (`git grep -n "useSessionQuota" -- src`, outside tests and the hook's own file). The
+ * second test passed for nothing: its click sat behind an `if (await link.isVisible())`.
  */
 
 import { test, expect } from '../fixtures';
@@ -220,32 +225,6 @@ test.describe('LIB-07: Session Quota Display', () => {
       // Should NOT show upgrade button
       const upgradeButton = page.getByRole('button', { name: /upgrade/i });
       await expect(upgradeButton).not.toBeVisible();
-    });
-  });
-
-  test.describe('Quota in Dashboard', () => {
-    test('should display session quota widget in dashboard', async ({ page }) => {
-      await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 1 });
-
-      await page.goto('/dashboard');
-      await page.waitForLoadState('networkidle');
-
-      // Should show quota somewhere in dashboard
-      await expect(page.getByText(/session|quota/i).first()).toBeVisible();
-    });
-
-    test('should navigate to sessions page from quota widget', async ({ page }) => {
-      await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 1 });
-
-      await page.goto('/dashboard');
-      await page.waitForLoadState('networkidle');
-
-      // Click on sessions quota widget/link
-      const sessionsLink = page.getByRole('link', { name: /session|view.*all/i });
-      if (await sessionsLink.isVisible()) {
-        await sessionsLink.click();
-        await expect(page).toHaveURL(/sessions/);
-      }
     });
   });
 

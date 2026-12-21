@@ -3,10 +3,17 @@
  * Issue #3082 - P0 Critical
  *
  * Tests quota exceeded error handling:
- * - Library full - cannot add game
  * - Session limit reached - cannot create session
- * - Quota exceeded modal/message display
- * - Removal options (no plan is offered: #5286, #5397)
+ *
+ * #5464: the «Library Quota», «Modal Interactions» and «Tier-specific Behavior» tests are gone. All four opened
+ * `/library` and acted `if` a button named «add … library» was visible. At the merge-base of the stage
+ * (`ab79487535`) that button existed — the «Add a new game to your library» CTA of `LibraryHeroDesktop`; the home
+ * «I miei giochi» has a link «+ Aggiungi un gioco» instead, so the button is not on the page and the four passed
+ * without exercising anything. The «5/5» readout and the «remove / manage library» button went in the same way
+ * (earlier in this stage). The home shows no quota.
+ *
+ * What remains opens `/sessions`, which this stage did not touch, and is gated the same way (`if` the create
+ * button is visible): kept as it was, not counted as coverage.
  */
 
 import { test, expect } from '../fixtures';
@@ -210,67 +217,6 @@ async function setupQuotaExceededMocks(
 }
 
 test.describe('ERR-14: Quota Exceeded Actions', () => {
-  test.describe('Library Quota', () => {
-    test('should show quota exceeded modal when library is full', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Try to add a game to library
-      const addButton = page
-        .getByRole('button', { name: /add.*library|add.*to.*collection/i })
-        .first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Should show quota exceeded message
-        await expect(page.getByText(/quota.*exceeded|library.*full|limit.*reached/i)).toBeVisible();
-      }
-    });
-
-    test('should offer remove game option when library full', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Should show option to remove games or manage library
-      await expect(
-        page
-          .getByRole('button', { name: /remove|delete/i })
-          .first()
-          .or(page.getByText(/remove.*game|manage.*library/i))
-      ).toBeVisible();
-    });
-
-    test('should show current usage in quota modal', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Should show current/max usage
-        await expect(page.getByText(/5.*\/.*5|5.*of.*5|full/i)).toBeVisible();
-      }
-    });
-  });
-
   test.describe('Session Quota', () => {
     test('should show quota exceeded when session limit reached', async ({ page }) => {
       await setupQuotaExceededMocks(page, {
@@ -317,122 +263,6 @@ test.describe('ERR-14: Quota Exceeded Actions', () => {
             .or(page.getByRole('button', { name: /end|close/i }))
         ).toBeVisible();
       }
-    });
-  });
-
-  test.describe('Modal Interactions', () => {
-    test('should close quota modal on dismiss', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Free',
-        libraryFull: true,
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Wait for modal
-        await expect(page.getByText(/quota.*exceeded|library.*full/i)).toBeVisible();
-
-        // Find close/dismiss button
-        const closeButton = page.getByRole('button', { name: /close|cancel|dismiss|ok|got.*it/i });
-        if (await closeButton.isVisible()) {
-          await closeButton.click();
-
-          // Modal should be dismissed
-          await expect(page.getByText(/quota.*exceeded|library.*full/i)).not.toBeVisible();
-        }
-      }
-    });
-  });
-
-  test.describe('Tier-specific Behavior', () => {
-    test('should not show quota exceeded for Premium users', async ({ page }) => {
-      await setupQuotaExceededMocks(page, {
-        tier: 'Premium',
-        libraryFull: false, // Premium has unlimited
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      const addButton = page.getByRole('button', { name: /add.*library/i }).first();
-
-      if (await addButton.isVisible()) {
-        await addButton.click();
-
-        // Should NOT show quota exceeded for Premium
-        await expect(page.getByText(/quota.*exceeded/i)).not.toBeVisible({ timeout: 2000 });
-      }
-    });
-  });
-
-  test.describe('Recovery Actions', () => {
-    test('should update quota after removing item', async ({ page }) => {
-      let libraryCount = 5;
-
-      // Setup dynamic library count
-      await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            user: { id: 'test', email: 'test@example.com', tier: 'Free' },
-            expiresAt: new Date(Date.now() + 3600000).toISOString(),
-          }),
-        });
-      });
-
-      await page.route(`${API_BASE}/api/v1/library**`, async route => {
-        const method = route.request().method();
-        if (method === 'DELETE') {
-          libraryCount--;
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({ message: 'Removed' }),
-          });
-        } else {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify(
-              Array.from({ length: libraryCount }, (_, i) => ({
-                id: `game-${i}`,
-                title: `Game ${i}`,
-              }))
-            ),
-          });
-        }
-      });
-
-      await page.route(`${API_BASE}/api/v1/users/me/quota`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            library: { current: libraryCount, max: 5, unlimited: false },
-          }),
-        });
-      });
-
-      await page.route(`${API_BASE}/api/v1/games**`, async route => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify([]),
-        });
-      });
-
-      await page.goto('/library');
-      await page.waitForLoadState('networkidle');
-
-      // Initially at 5/5
-      await expect(page.getByText(/5.*\/.*5|5.*of.*5/i)).toBeVisible();
     });
   });
 });

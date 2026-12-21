@@ -18,7 +18,7 @@
  * - Admin dashboard header
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
@@ -34,7 +34,14 @@ export interface ThemeToggleProps {
   className?: string;
 }
 
-export function ThemeToggle({ showLabel = false, size = 'md', className }: ThemeToggleProps) {
+/**
+ * The binary light/dark switch, without any markup: the one place that reads and sets the theme.
+ *
+ * `ThemeToggle` renders it as a button; the avatar menu renders it as a menu item, so the keyboard
+ * reaches it (a button nested in a menu item is invalid, and Radix keeps Tab and the arrow keys on
+ * the items). Both toggle through here, so there is one source of truth for the theme.
+ */
+export function useThemeToggle() {
   const { theme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
@@ -42,6 +49,26 @@ export function ThemeToggle({ showLabel = false, size = 'md', className }: Theme
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  const isDark = theme === 'dark';
+
+  const toggle = useCallback(() => {
+    setTheme(isDark ? 'light' : 'dark');
+  }, [isDark, setTheme]);
+
+  return {
+    mounted,
+    isDark,
+    toggle,
+    /** What the control does: the accessible name of whatever renders it. */
+    actionLabel: isDark ? 'Attiva tema chiaro' : 'Attiva tema scuro',
+    /** The theme it switches to, as a short word. */
+    nextLabel: isDark ? 'Chiaro' : 'Scuro',
+  };
+}
+
+export function ThemeToggle({ showLabel = false, size = 'md', className }: ThemeToggleProps) {
+  const { mounted, isDark, toggle, actionLabel, nextLabel } = useThemeToggle();
 
   if (!mounted) {
     // Return placeholder button during SSR to prevent layout shift
@@ -59,19 +86,13 @@ export function ThemeToggle({ showLabel = false, size = 'md', className }: Theme
     );
   }
 
-  const isDark = theme === 'dark';
-
-  const toggleTheme = () => {
-    setTheme(isDark ? 'light' : 'dark');
-  };
-
   return (
     <Button
       variant="ghost"
       size={size === 'sm' ? 'sm' : size === 'lg' ? 'lg' : 'icon'}
-      onClick={toggleTheme}
+      onClick={toggle}
       className={className}
-      aria-label={isDark ? 'Attiva tema chiaro' : 'Attiva tema scuro'}
+      aria-label={actionLabel}
       title={isDark ? 'Tema Chiaro' : 'Tema Scuro'}
     >
       {isDark ? (
@@ -79,11 +100,7 @@ export function ThemeToggle({ showLabel = false, size = 'md', className }: Theme
       ) : (
         <Moon className="h-5 w-5 text-foreground" />
       )}
-      {showLabel && (
-        <span className="ml-2 text-sm font-medium">
-          {isDark ? 'Chiaro' : 'Scuro'}
-        </span>
-      )}
+      {showLabel && <span className="ml-2 text-sm font-medium">{nextLabel}</span>}
     </Button>
   );
 }

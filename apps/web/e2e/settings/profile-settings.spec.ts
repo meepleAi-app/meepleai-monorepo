@@ -85,7 +85,7 @@ interface MockUserProfile {
  * The SettingsSubNav row of the section currently rendered by the hub.
  *
  * Scoped to the sub-nav landmark on purpose: `aria-current="page"` is also used by
- * AppTopBar / SideDrawer / MiniNavSlot, so an unscoped `[aria-current="page"]`
+ * AppTopBar / MobileBottomBar / MiniNavSlot, so an unscoped `[aria-current="page"]`
  * would be a strict-mode violation.
  */
 function activeSubNavRow(page: Page) {

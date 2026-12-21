@@ -46,6 +46,7 @@ import {
   QUESTION,
   questionField,
 } from '../_helpers/gameChatSpecKit';
+import { hideNextDevIndicator } from '../_helpers/hideNextDevIndicator';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -62,6 +63,13 @@ type Theme = (typeof THEMES)[number];
 const CATALOG = FAKE_CATALOG_GAME;
 
 test.use({ serviceWorkers: 'block' });
+
+// Sotto `next dev` il portale dell'indicatore di sviluppo copre l'angolo in basso a sinistra e intercetta i clic:
+// «Annulla» dei fogli di rinomina e cancellazione, sul telefono, andava in timeout. Sotto `next start` (la CI)
+// non esiste.
+test.beforeEach(async ({ page }) => {
+  await hideNextDevIndicator(page);
+});
 
 /** Il tema della pagina, scritto prima della navigazione: le pagine che si aprono dopo nascono già in quel tema. */
 async function useTheme(page: Page, theme: Theme): Promise<void> {

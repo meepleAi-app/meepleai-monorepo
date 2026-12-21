@@ -292,7 +292,7 @@ test.describe('Admin Wizard - Complete Flow', () => {
       console.log('✅ Wizard completed');
 
       // Verify redirect
-      await page.waitForURL(/\/(games|dashboard|admin)/, { timeout: 10000 });
+      await page.waitForURL(/\/(games|library|admin)/, { timeout: 10000 });
       console.log(`   Redirected to: ${page.url()}`);
     }
   });

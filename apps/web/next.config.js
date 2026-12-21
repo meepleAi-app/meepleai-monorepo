@@ -162,9 +162,18 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', '@radix-ui/react-icons', 'date-fns', 'lodash'],
   },
 
-  // Permanent redirects
+  // Permanent redirects (all but the first, which is deliberately not)
   async redirects() {
     return [
+      // ── Issue #5464 (stage 4 of #5297): the home is the library ───────────
+      // `/dashboard` had no role left once the logo and the «Giochi» section pointed to `/library`,
+      // and its page tree is gone. The address survives as a redirect for bookmarks and for links
+      // already sent (the BE used to put it in the «account reactivated» notification).
+      // 307 on purpose: a 308 stays in the browser cache and cannot be undone, and the day
+      // `/dashboard` means something again nobody should have to clear their cache for it.
+      // `src/__tests__/architecture/dashboard-retired.test.ts` binds this entry.
+      { source: '/dashboard', destination: '/library', permanent: false },
+
       // ── Issue #5039: Consolidate User Routes ──────────────────────────────
       // Library sub-routes → the game page (#5315: no tabs any more; the chat has its own address)
       {

@@ -37,7 +37,6 @@ type Site =
   | { readonly dead: string; readonly unusedWhen: RegExp };
 
 const D4 = 'GameSessionDto.liveSessionId — la live correlata (D4)';
-const LIVE_STORE = 'useLiveSessionStore, valorizzato dalla pagina live';
 const DRAWER =
   'liveSessionId della GameSession che il cassetto carica da GET /api/v1/sessions/{id} (D4)';
 
@@ -51,8 +50,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/dashboard/session-hero.tsx': [{ live: D4 }],
   'components/features/play/PlayPanel.tsx': [{ live: D4 }],
   'components/library/SessionDrawerSheet.tsx': [{ live: D4 }],
-  'components/session/BackToSessionFAB.tsx': [{ live: D4 }],
-  'lib/library/hybrid-hub.mappers.ts': [{ live: D4 }],
   'lib/game-nights/liveGameHref.ts': [
     {
       live: 'GameNightSessionDto.liveSessionId e StartGameNightSessionResult.liveSessionId, la live creata con la partita della serata (#4752)',
@@ -67,14 +64,18 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   'components/dashboard/SessionPanel.tsx': [
     { live: 'store di sessione, che legge api.liveSessions' },
   ],
-  'components/layout/AppNav/LiveSessionPill.tsx': [{ live: LIVE_STORE }],
-  'components/layout/AppNav/MobileBottomBar.tsx': [{ live: LIVE_STORE }, { live: LIVE_STORE }],
   // #5315: il foglio «Chi gioca?», che crea e avvia la live in una richiesta sola.
   'components/features/play/WhoPlaysSheet.tsx': [{ live: 'api.liveSessions.createSession' }],
   // #5315: «Riprendi» della pagina del gioco.
   'components/features/game-page/GamePageSections/ActiveGameSection.tsx': [
     {
       live: 'GamePlaySummaryDto.active.id, letto da live_game_sessions (GET /api/v1/live-sessions/game-summary)',
+    },
+  ],
+  // #5464: la barra della partita in corso, in cima a ogni pagina della shell.
+  'components/layout/LiveSessionBar/LiveSessionBar.tsx': [
+    {
+      live: 'InProgressLiveSessionDto.id, la partita in corso creata dal chiamante (GET /api/v1/live-sessions/in-progress, #5464)',
     },
   ],
   'components/session/ScoreboardPage.tsx': [
@@ -88,9 +89,6 @@ const PRODUCERS: Readonly<Record<string, readonly Site[]>> = {
   ],
 
   // ── codice che nessuno monta ──
-  'app/(authenticated)/dashboard/_components/sections/SessionsTimeline.tsx': [
-    { dead: 'nessuno lo monta', unusedWhen: mountOf('SessionsTimeline') },
-  ],
   'components/dashboard/incomplete-session-hero.tsx': [
     { dead: 'nessuno lo monta', unusedWhen: mountOf('IncompleteSessionHero') },
   ],

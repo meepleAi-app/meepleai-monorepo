@@ -21,6 +21,7 @@ import { Input } from '@/components/ui/primitives/input';
 import { Label } from '@/components/ui/primitives/label';
 import { api } from '@/lib/api';
 import { isPrivateGameQuotaError, PRIVATE_GAMES_FULL_MESSAGE } from '@/lib/library/add-game-errors';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 
 interface GameCreationStepProps {
   pdfId?: string | null; // Optional for user wizard (Issue #4)
@@ -139,6 +140,8 @@ export function GameCreationStep({
           maxPlayers: 99,
         });
         gameId = result.id;
+        // La home «I miei giochi» (#5464) legge l'elenco in cache: il gioco privato nuovo deve comparirci.
+        void invalidateLibraryHome();
       } else {
         // ── Admin wizard: create shared game via /api/v1/games ──────────────────
         const result = await api.games.create({

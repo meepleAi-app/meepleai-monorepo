@@ -177,7 +177,7 @@ Each route is classified by **Tier** (S/M/L) which gates implementation strategy
 |-------|------|---------------|-----------|--------|
 | `/games?tab=library` | **S** | `sp4-games-index.html` | useLibraryGames single hook, 5-state lineare | ✅ done (B.1, PR #635) |
 | `/agents` | **S** | `sp4-agents-index.html` | useAgentList single hook, grid pattern | ritirata (#4138, `18677f594f`); era ✅ done (B.2, PR #637) |
-| `/library` | **S** | `sp4-library-desktop.html` | useLibrary single hook, hybrid grid | ✅ done (B.3, PR #638) |
+| `/library` | **S** | `sp4-library-desktop.html` (hub ritirato, #5464) → `page-library-home-and-nav.html` | useLibrary single hook, hybrid grid; dal #5464 è la home «I miei giochi» (`LibraryHome`, un solo `GET /api/v1/library/home`) | hub ritirato (#5464); era ✅ done (B.3, PR #638) |
 | `/players` | **S** | `sp4-players-index.html` | usePlayerStatistics single hook, games-as-players grid (Wave 4 D1) — v1 carryover anti-pattern preserved | ✅ done (Wave 4 D1, PR #717) |
 | `/games/[id]` | **L** | `sp4-game-detail.html` | useGame + useAgents/Faqs/KbDocs by gameId — Phase 0.5 contract enforced | ✅ done (Wave C.1, PR #702) — `contracts/games-id-hooks.md` (TBD) |
 | `/agents/[id]` | **L** | `sp4-agent-detail.html` | useAgent + chat history + KB docs cross-resource (2-step chain agent.gameId) | ritirata (#4138, `18677f594f`); era ✅ done (Wave C.2, PR #711) |
@@ -217,13 +217,15 @@ the PR review.
 > **Routing decision (#1521)**: `/games` was a multi-tab hub (library/catalog/kb). The `sp4-games-index` mockup IS the **library** view, and `/library` (LibraryHub) is the canonical route for it. `/games` now **redirects to `/library`** (mirrors #1480 `/hub/toolkits` → `/toolkits`); the multi-tab orchestrator `GamesLibraryView` + `AdvancedFiltersDrawer` stub were removed.
 >
 > **#1566 update (2026-05-27)**: 3 of the 5 components were wired into the `games` tab of `LibraryHub` (reachable by clicking the "Giochi" tab) — `GamesFiltersInline` + `GamesResultsGrid` + `GamesEmptyState`. `GamesHero` and `GamesRecentRail` remain **shelf-ready**: `GamesHero` is superseded by the cross-entity `LibraryHeroDesktop` (#1618) in the multi-tab hub, and `GamesRecentRail` belongs to the game-night flow G3 (not `sp4-games-index`) — both deferred per [spec §7](../../superpowers/specs/2026-05-27-1566-library-games-tab-wireup-design.md#7-out-of-scope-tracked-separately).
+>
+> **#5464 update**: the tabbed `LibraryHub` is gone, and with it the `games` tab and the three components wired into it. `/library` is now the home «I miei giochi» (`LibraryHome`: search, three filters, one grid of the user's catalog and private games); the mockup is `page-library-home-and-nav.html`, and the old hub contract is [`contracts/library-hybrid-hub.md`](contracts/library-hybrid-hub.md), retired.
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
 | `sp4-games-index.jsx` | `GamesHero` | `apps/web/src/components/features/games/GamesHero.tsx` | `/library` (shelf-ready; #1566 deferred §7) | shelf-ready | #635 | T A M V | — |
-| `sp4-games-index.jsx` | `GamesFiltersInline` | `apps/web/src/components/features/games/GamesFiltersInline.tsx` | `/library?tab=games` | done | #1566 | T A V | — |
-| `sp4-games-index.jsx` | `GamesResultsGrid` | `apps/web/src/components/features/games/GamesResultsGrid.tsx` | `/library?tab=games` | done | #1566 | T A V | — |
-| `sp4-games-index.jsx` | `GamesEmptyState` | `apps/web/src/components/features/games/GamesEmptyState.tsx` | `/library?tab=games` | done | #1566 | T A V | — |
+| `sp4-games-index.jsx` | `GamesFiltersInline` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library?tab=games` | removed | #1566, #5464 | — | — |
+| `sp4-games-index.jsx` | `GamesResultsGrid` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library?tab=games` | removed | #1566, #5464 | — | — |
+| `sp4-games-index.jsx` | `GamesEmptyState` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library?tab=games` | removed | #1566, #5464 | — | — |
 | (extension G3) | `GamesRecentRail` | `apps/web/src/components/features/games/GamesRecentRail.tsx` | `/library` (shelf-ready; #1566 deferred §7) | shelf-ready | #907 | T A V | — |
 
 ### Game detail — `/games/[id]` — 8 components — **Tier L** ⚠️ Phase 0.5 required
@@ -275,15 +277,15 @@ the PR review.
 | `sp4-agent-detail.jsx` | `AgentSettingsForm` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
 | `sp4-agent-detail.jsx` | `AgentDangerZone` | — (rimossi da #4138 con la sezione agenti lato utente) | `/agents/[id]` | removed | #711, #4141 | — | #1381 |
 
-### Library — `/library` — 5 components — **Tier S**
+### Library — `/library` — 5 components — **Tier S** — hub ritirato (#5464)
 
 | Mockup | Component | Path | Route | Status | PR | AC | audit_pr |
 |--------|-----------|------|-------|--------|----|----|----------|
-| `sp4-library-desktop.jsx` | `LibraryHeroDesktop` | `apps/web/src/components/features/library/LibraryHeroDesktop.tsx` | `/library` | done | #574 | T A M V | #1397 |
-| `sp4-library-desktop.jsx` | `LibraryTabs` | `apps/web/src/components/features/library/LibraryTabs.tsx` | `/library` | done | #574 | T A M V | #1397 |
-| `sp4-library-desktop.jsx` | `LibraryHybridGrid` | `apps/web/src/components/features/library/LibraryHybridGrid.tsx` | `/library` | done | #574 | T A V | #1397 |
-| `sp4-library-desktop.jsx` | `BulkSelectionBar` | `apps/web/src/components/features/library/BulkSelectionBar.tsx` | `/library` | done | #574 | T A M V | #1397 |
-| `sp4-library-desktop.jsx` | `RecentActivityRail` | `apps/web/src/components/features/library/RecentActivityRail.tsx` | `/library` | done | #574 | T A V | #1397 |
+| `sp4-library-desktop.jsx` | `LibraryHeroDesktop` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `LibraryTabs` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `LibraryHybridGrid` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `BulkSelectionBar` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
+| `sp4-library-desktop.jsx` | `RecentActivityRail` | — (rimossi da #5464 con l'hub a schede della libreria) | `/library` | removed | #574, #5464 | — | #1397 |
 
 ## Wave 2 — 16 components
 
@@ -709,7 +711,8 @@ instead.
 | Route | Mockup | Note |
 |-------|--------|------|
 | `/onboarding` · `/setup` | `onboarding.html` | — |
-| `/dashboard` | `sp4-dashboard.html` | Mockup canonical (forward-design Pre-Stage-3, closes #491); FE stubs pending |
+| `/dashboard` | `sp4-dashboard.html` | ritirata (#5464): la route è un redirect 307 → `/library`, la home è la libreria; il mockup `sp4-dashboard.html` non è più in `design_files/` |
+| `/me` | `page-library-home-and-nav.html` | «Tu» (#5464): terza sezione della navigazione, voci di tutti i giorni, «Altro», tema e «Esci» (`state-04-tu`) |
 | `/discover` | `sp4-discover.html` | Tier L, pending |
 | `/profile` · `/profile/achievements` | `sp4-player-detail.html` ↻ + `sp5-profile-settings.html` [partial] | `/profile?tab=settings` coperto da sp5; self-view + achievements via sp4-player-detail reuse |
 | `/settings` (+ `/ai-consent`, `/api-keys`, `/notifications`, `/preferences`, `/profile`, `/security`, `/services`) | `settings.html` | Shell unica per 7 sub-route |
@@ -720,7 +723,7 @@ instead.
 
 | Route | Mockup | Note |
 |-------|--------|------|
-| `/library` | `sp4-library-desktop.html` + `sp4-library-mobile.html` | Tier S done (PR #574/635/638); mobile variant SP8 brief 2026-05-30 (IA semplificata 3 tab + overflow Più=Agents/KB) |
+| `/library` | `page-library-home-and-nav.html` (dal #5464; prima `sp4-library-desktop.html` + `sp4-library-mobile.html`) | home «I miei giochi»: l'hub a schede (PR #574/635/638, SP8 mobile) è ritirato |
 | `/library/wishlist` | `sp4-library-wishlist.html` [done] | B16 #1491 · Standalone (Option B vs A variant) · Card grid responsive + priority filter multi-select (Alta/Media/Bassa) + AddToWishlistDialog (game combo + radiogroup + target price + notes), 8 stati |
 | `/library/playlists` · `/[id]` · `/shared/[token]` | n/a | route INESISTENTI nel codebase (false-positive audit 2026-05-12, confermato 2026-05-22) — rimosso dal scope |
 | `/library/private` · `/add` · `/[id]` | `sp4-add-game-pdf-dedup.html` + `sp4-upload-wizard-extended.html` [partial] | — |
@@ -740,7 +743,7 @@ instead.
 
 | Route | Mockup | Note |
 |-------|--------|------|
-| `/games` | `sp4-games-index.html` | redirect → `/library` (#1521); mockup = library view. #1566 wired 3/5 components into the `/library` games tab (Filters+Grid+EmptyState); GamesHero+GamesRecentRail deferred (§7) |
+| `/games` | `sp4-games-index.html` | redirect → `/library` (#1521); mockup = library view. #1566 wired 3/5 components into the `/library` games tab (Filters+Grid+EmptyState), removed with the hub by #5464; GamesHero+GamesRecentRail deferred (§7) |
 | `/games/[id]` | `sp4-game-detail.html` | Tier L done (PR #702) |
 | `/games/[id]/faqs` | `sp3-faq-enhanced.html` ↻ | Reuse |
 | `/games/[id]/reviews` · `/strategies` · `/rules` | — | gap (sub-tab) |

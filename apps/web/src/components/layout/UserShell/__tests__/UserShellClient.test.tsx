@@ -1,11 +1,10 @@
 /**
- * UserShellClient tests — #3146 Slice 2 review fix.
+ * UserShellClient tests — #3146 Slice 2 review fix, redone for #5464.
  *
- * Immersive routes replace the global navbar chrome with an in-session layout.
- * MobileBottomBar + DesktopShell already honour isImmersiveRoute; this asserts
- * the OTHER global fixed bottom-surface components (BackToSessionFAB, the
- * ContextualHandBottomBar) are suppressed too, so an immersive view (e.g. the
- * GameNight live hub with its own tab-nav) is the sole bottom surface.
+ * The shell used to mount two fixed bottom surfaces of its own (the «back to the game» button and the contextual hand)
+ * and had to suppress them on the immersive routes. Both are gone: the game in progress is the bar `DesktopShell`
+ * mounts under the top bars, which hides itself on the immersive routes (its own tests). What is left to hold here is
+ * the shape of the shell: the status banner and the page inside `DesktopShell`, and nothing beside it.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -13,44 +12,33 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { UserShellClient } from '../UserShellClient';
 
-let mockPathname = '/dashboard';
-vi.mock('next/navigation', () => ({
-  usePathname: () => mockPathname,
-}));
-
 vi.mock('../DesktopShell', () => ({
-  DesktopShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DesktopShell: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="desktop-shell">{children}</div>
+  ),
 }));
-vi.mock('@/components/features/status-banner', () => ({ StatusBanner: () => null }));
+vi.mock('@/components/features/status-banner', () => ({
+  StatusBanner: () => <div data-testid="status-banner" />,
+}));
 vi.mock('@/components/dashboard', () => ({
   DashboardEngineProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock('@/components/session/BackToSessionFAB', () => ({
-  BackToSessionFAB: () => <div data-testid="back-to-session-fab" />,
-}));
-vi.mock('@/components/layout/ContextualHand', () => ({
-  ContextualHandBottomBar: () => <div data-testid="contextual-hand-bottom-bar" />,
-}));
 
-describe('UserShellClient — global bottom chrome gating', () => {
-  it('renders FAB + contextual-hand on a normal (non-immersive) route', () => {
-    mockPathname = '/dashboard';
+describe('UserShellClient', () => {
+  it('renders the status banner, then the page, inside the shell', () => {
     render(<UserShellClient>content</UserShellClient>);
-    expect(screen.getByTestId('back-to-session-fab')).toBeInTheDocument();
-    expect(screen.getByTestId('contextual-hand-bottom-bar')).toBeInTheDocument();
+
+    const shell = screen.getByTestId('desktop-shell');
+    expect(shell).toContainElement(screen.getByTestId('status-banner'));
+    expect(shell).toHaveTextContent('content');
+    // The banner comes first: the page sits under it.
+    expect(shell.firstElementChild).toBe(screen.getByTestId('status-banner'));
   });
 
-  it('suppresses FAB + contextual-hand on the GameNight live hub (immersive)', () => {
-    mockPathname = '/game-nights/night-1/live';
-    render(<UserShellClient>content</UserShellClient>);
-    expect(screen.queryByTestId('back-to-session-fab')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contextual-hand-bottom-bar')).not.toBeInTheDocument();
-  });
+  it('mounts nothing beside the shell, so nothing floats over the page (#5464)', () => {
+    const { container } = render(<UserShellClient>content</UserShellClient>);
 
-  it('suppresses them on the session live view (immersive) too', () => {
-    mockPathname = '/sessions/abc/live';
-    render(<UserShellClient>content</UserShellClient>);
-    expect(screen.queryByTestId('back-to-session-fab')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contextual-hand-bottom-bar')).not.toBeInTheDocument();
+    expect(container.children).toHaveLength(1);
+    expect(container.firstElementChild).toBe(screen.getByTestId('desktop-shell'));
   });
 });

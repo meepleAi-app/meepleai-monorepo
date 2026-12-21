@@ -5,24 +5,34 @@ vi.mock('@/components/layout/AppNav/AppTopBar', () => ({
   AppTopBar: () => <div data-testid="app-top-bar" />,
 }));
 
+// The stub shows what the shell hands to the bar: since #5464 a user's phone has no ☰ and no drawer to open.
 vi.mock('@/components/layout/AppNav/MobileTopBar', () => ({
-  MobileTopBar: () => <div data-testid="mobile-top-bar" />,
+  MobileTopBar: ({
+    adminMode,
+    onHamburgerClick,
+  }: {
+    adminMode?: boolean;
+    onHamburgerClick?: () => void;
+  }) => (
+    <div
+      data-testid="mobile-top-bar"
+      data-admin-mode={String(Boolean(adminMode))}
+      data-has-hamburger-handler={String(typeof onHamburgerClick === 'function')}
+    />
+  ),
 }));
 
 vi.mock('@/components/layout/AppNav/MobileBottomBar', () => ({
   MobileBottomBar: () => <div data-testid="mobile-bottom-bar" />,
 }));
 
-vi.mock('@/components/layout/SideDrawer/SideDrawer', () => ({
-  SideDrawer: () => null,
+// #5464: the bar of the game in progress decides by itself where it shows (its own tests); the shell only places it.
+vi.mock('@/components/layout/LiveSessionBar', () => ({
+  LiveSessionBar: () => <div data-testid="live-session-bar" />,
 }));
 
-// #1977 (audit follow-up of umbrella #1974, finding F18): MainSidebar mount
-// was removed from DesktopShell to dedupe primary navigation with the
-// AppTopBar. The component is no longer imported by the shell, so no stub
-// is needed here. #2158 (Fix #4): the orphan `MainSidebar/` and the unused
-// `main-nav/` module (MAIN_NAV_ITEMS + MainNavList) were deleted; the mobile
-// drawer uses `SideDrawerItems` (useNavigationItems → UNIFIED_NAV_ITEMS).
+// #5464: the phone's hamburger drawer (`SideDrawer`) is gone: the bottom bar holds the three sections
+// and the «Tu» page holds the rest. The shell mounts no drawer, so there is nothing to stub.
 
 vi.mock('@/components/layout/UserShell/SessionBanner', () => ({
   SessionBanner: () => null,
@@ -60,6 +70,38 @@ describe('DesktopShell', () => {
     expect(screen.getByTestId('app-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('mobile-top-bar')).toBeInTheDocument();
     expect(screen.getByTestId('content')).toBeInTheDocument();
+  });
+
+  it('mounts the bar of the game in progress right after the top bars, in the flow and before the page (#5464)', () => {
+    render(
+      <DesktopShell>
+        <div data-testid="content">hello</div>
+      </DesktopShell>
+    );
+    const bar = screen.getByTestId('live-session-bar');
+    const mobileTopBar = screen.getByTestId('mobile-top-bar');
+    const main = screen.getByRole('main');
+
+    // Right under the phone's top bar, above the mini-nav and the banners, and outside `main`: not over the content.
+    expect(mobileTopBar.nextElementSibling).toBe(bar);
+    expect(main).not.toContainElement(bar);
+    expect(bar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The bar is a flex item of the shell column: no fixed or sticky wrapper around it.
+    expect(bar.parentElement).toBe(mobileTopBar.parentElement);
+  });
+
+  it('mounts no drawer and hands the mobile top bar no hamburger (#5464)', () => {
+    render(
+      <DesktopShell>
+        <div>child</div>
+      </DesktopShell>
+    );
+    const topBar = screen.getByTestId('mobile-top-bar');
+    // No ☰ for a user: the handler would open a drawer the shell no longer has, and `adminMode` is the admin shell's.
+    expect(topBar).toHaveAttribute('data-has-hamburger-handler', 'false');
+    expect(topBar).toHaveAttribute('data-admin-mode', 'false');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('drawer-overlay')).toBeNull();
   });
 
   it('renders the mobile bottom bar', () => {

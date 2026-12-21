@@ -121,6 +121,9 @@ const meta: Meta<typeof LibraryContent> = {
   component: LibraryContent,
   parameters: {
     layout: 'fullscreen',
+    // I quattro stati canonici del mockup, uno per storia (09–11 e 14 default, 13 empty, 16 loading, 17 error):
+    // li legge `pnpm lint:storybook-states` dal `story_path` della fidelity.
+    canonicalStates: ['default', 'empty', 'loading', 'error'],
     docs: {
       description: {
         component:

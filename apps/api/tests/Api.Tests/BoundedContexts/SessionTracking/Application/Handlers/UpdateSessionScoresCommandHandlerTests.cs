@@ -68,7 +68,7 @@ public class UpdateSessionScoresCommandHandlerTests
             .ReturnsAsync(session);
 
         var json = $$"""{"scores":[{"playerId":"{{PlayerA}}","points":42},{"playerId":"{{PlayerB}}","points":15}]}""";
-        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Points, json, session.UserId);
+        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Points, json, session.UserId!.Value);
 
         var result = await _handler.Handle(cmd, CancellationToken.None);
 
@@ -90,7 +90,7 @@ public class UpdateSessionScoresCommandHandlerTests
             .ReturnsAsync(session);
 
         var json = $$"""{"scores":[{"playerId":"{{PlayerA}}","points":50},{"playerId":"{{PlayerB}}","points":50}]}""";
-        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Points, json, session.UserId);
+        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Points, json, session.UserId!.Value);
 
         var result = await _handler.Handle(cmd, CancellationToken.None);
 
@@ -106,7 +106,7 @@ public class UpdateSessionScoresCommandHandlerTests
             .ReturnsAsync(session);
 
         var json = $$"""{"results":[{"playerId":"{{PlayerA}}","isWinner":true},{"playerId":"{{PlayerB}}","isWinner":false}]}""";
-        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.BinaryWin, json, session.UserId);
+        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.BinaryWin, json, session.UserId!.Value);
 
         var result = await _handler.Handle(cmd, CancellationToken.None);
 
@@ -125,7 +125,7 @@ public class UpdateSessionScoresCommandHandlerTests
             .ReturnsAsync(session);
 
         var json = $$"""{"results":[{"playerId":"{{PlayerA}}","isWinner":true},{"playerId":"{{PlayerB}}","isWinner":true}]}""";
-        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.BinaryWin, json, session.UserId);
+        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.BinaryWin, json, session.UserId!.Value);
 
         var result = await _handler.Handle(cmd, CancellationToken.None);
 
@@ -141,7 +141,7 @@ public class UpdateSessionScoresCommandHandlerTests
             .ReturnsAsync(session);
 
         var json = $$"""{"completedByPlayer":[{"playerId":"{{PlayerA}}","objectives":["A","B","C"]},{"playerId":"{{PlayerB}}","objectives":["A"]}]}""";
-        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Objectives, json, session.UserId);
+        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Objectives, json, session.UserId!.Value);
 
         var result = await _handler.Handle(cmd, CancellationToken.None);
 
@@ -160,7 +160,7 @@ public class UpdateSessionScoresCommandHandlerTests
             .ReturnsAsync(session);
 
         var json = $$"""{"positions":[{"playerId":"{{PlayerA}}","position":1},{"playerId":"{{PlayerB}}","position":2}]}""";
-        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Ranking, json, session.UserId);
+        var cmd = new UpdateSessionScoresCommand(session.Id, ScoreType.Ranking, json, session.UserId!.Value);
 
         var result = await _handler.Handle(cmd, CancellationToken.None);
 
@@ -263,7 +263,7 @@ public class UpdateSessionScoresCommandHandlerTests
                 .Setup(r => r.GetByIdAsync(session.Id, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(session);
 
-            var cmd = new UpdateSessionScoresCommand(session.Id, type, json, session.UserId);
+            var cmd = new UpdateSessionScoresCommand(session.Id, type, json, session.UserId!.Value);
             var result = await _handler.Handle(cmd, CancellationToken.None);
 
             result.ScoringType.Should().Be(type, $"round-trip for {type} should echo ScoringType");

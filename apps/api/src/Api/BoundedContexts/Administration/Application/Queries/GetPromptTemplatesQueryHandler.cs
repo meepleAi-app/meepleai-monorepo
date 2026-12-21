@@ -50,8 +50,8 @@ internal class GetPromptTemplatesQueryHandler
                 Name = t.Name,
                 Description = t.Description,
                 Category = t.Category,
-                CreatedByUserId = t.CreatedByUserId.ToString(),
-                CreatedByEmail = t.CreatedBy.Email,
+                CreatedByUserId = t.CreatedByUserId.HasValue ? t.CreatedByUserId.Value.ToString() : null,
+                CreatedByEmail = t.CreatedBy != null ? t.CreatedBy.Email : null,
                 CreatedAt = t.CreatedAt,
                 VersionCount = t.Versions.Count,
                 ActiveVersionNumber = t.Versions

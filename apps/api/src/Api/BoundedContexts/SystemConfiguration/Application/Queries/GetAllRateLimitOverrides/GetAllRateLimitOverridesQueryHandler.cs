@@ -67,7 +67,12 @@ internal sealed class GetAllRateLimitOverridesQueryHandler
         }
 
         // Batch-fetch admin info for all unique admin IDs
-        var adminIds = pagedOverrides.Select(o => o.CreatedByAdminId).Distinct().ToList();
+        // #5369: null quando l'account dell'admin è stato cancellato.
+        var adminIds = pagedOverrides
+            .Where(o => o.CreatedByAdminId.HasValue)
+            .Select(o => o.CreatedByAdminId!.Value)
+            .Distinct()
+            .ToList();
         var adminProfiles = await _userProfileReadService.GetByIdsAsync(adminIds, cancellationToken).ConfigureAwait(false);
         var adminDictionary = adminProfiles.ToDictionary(u => u.Id);
 
@@ -83,7 +88,7 @@ internal sealed class GetAllRateLimitOverridesQueryHandler
             var userEmail = user?.Email ?? "[deleted@unknown.com]";
             var sysTier = MapUserTier(user);
 
-            adminDictionary.TryGetValue(o.CreatedByAdminId, out var admin);
+            var admin = o.CreatedByAdminId is { } adminId ? adminDictionary.GetValueOrDefault(adminId) : null;
 
             dtos.Add(new RateLimitOverrideListDto
             {

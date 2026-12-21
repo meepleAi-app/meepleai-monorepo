@@ -33,7 +33,8 @@ public sealed class MechanicRecalcJob : AggregateRoot<Guid>
 
     // === Identity / trigger ===
 
-    public Guid TriggeredByUserId { get; private set; }
+    /// <summary>L'admin che ha avviato il job. <c>null</c> quando il suo account è stato cancellato (#5369).</summary>
+    public Guid? TriggeredByUserId { get; private set; }
 
     // === Progress counters ===
 
@@ -111,7 +112,7 @@ public sealed class MechanicRecalcJob : AggregateRoot<Guid>
     public static MechanicRecalcJob Reconstitute(
         Guid id,
         RecalcJobStatus status,
-        Guid triggeredByUserId,
+        Guid? triggeredByUserId,
         int total,
         int processed,
         int failed,

@@ -49,7 +49,10 @@ internal sealed class GetUserRateLimitStatusQueryHandler
             if (userOverride != null)
             {
                 // Get admin name for override
-                var admin = await _userProfileReadService.GetByIdAsync(userOverride.CreatedByAdminId, cancellationToken).ConfigureAwait(false);
+                // #5369: nessun admin da cercare se il suo account è stato cancellato.
+                var admin = userOverride.CreatedByAdminId is { } adminId
+                    ? await _userProfileReadService.GetByIdAsync(adminId, cancellationToken).ConfigureAwait(false)
+                    : null;
 
                 overrideDto = new UserRateLimitOverrideDto
                 {

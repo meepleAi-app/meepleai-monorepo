@@ -85,4 +85,4 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
 /// reads it at all (#5289), and whether it has a searchable index already (#5288).
 /// </summary>
 internal sealed record PdfReadinessFacts(
-    bool IsPublic, Guid UploadedByUserId, PdfProcessingState State, bool IsActiveForRag = true, bool HasSearchableIndex = false);
+    bool IsPublic, Guid? UploadedByUserId, PdfProcessingState State, bool IsActiveForRag = true, bool HasSearchableIndex = false);

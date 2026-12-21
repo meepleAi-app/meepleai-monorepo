@@ -96,7 +96,7 @@ export const PlayRecordDtoSchema = z.object({
   status: PlayRecordStatusSchema,
   players: z.array(SessionPlayerSchema),
   scoringConfig: SessionScoringConfigSchema,
-  createdByUserId: z.string().uuid(),
+  createdByUserId: z.string().uuid().nullable(), // #5369: null when the creator's account was deleted
   visibility: PlayRecordVisibilitySchema,
   startTime: z.string().nullable(),
   endTime: z.string().nullable(),

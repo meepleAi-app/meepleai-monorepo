@@ -18,7 +18,11 @@ internal sealed class PlayRecord : AggregateRoot<Guid>
     public string GameName { get; private set; }
 
     // Ownership & Permissions
-    public Guid CreatedByUserId { get; private set; }
+    /// <summary>
+    /// Chi ha creato la partita registrata. <c>null</c> quando il suo account è stato cancellato (#5369): la partita
+    /// resta ai giocatori, e un <c>null</c> non è il creatore di nessuno.
+    /// </summary>
+    public Guid? CreatedByUserId { get; private set; }
     public PlayRecordVisibility Visibility { get; private set; }
     public Guid? GroupId { get; private set; }
 
@@ -220,7 +224,7 @@ internal sealed class PlayRecord : AggregateRoot<Guid>
         Guid id,
         Guid? gameId,
         string gameName,
-        Guid createdByUserId,
+        Guid? createdByUserId,
         PlayRecordVisibility visibility,
         Guid? groupId,
         DateTime sessionDate,

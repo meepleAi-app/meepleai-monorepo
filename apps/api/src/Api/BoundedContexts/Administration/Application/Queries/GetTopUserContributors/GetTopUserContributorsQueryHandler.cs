@@ -112,8 +112,9 @@ internal sealed class GetTopUserContributorsQueryHandler
         // as a read-only projection per §4.3.6 V1 strategy.
         var uploadCounts = await _context.PdfDocuments
             .AsNoTracking()
-            .Where(p => p.UploadedByUserId != Guid.Empty)
-            .GroupBy(p => p.UploadedByUserId)
+            // #5369: un PDF rimasto senza uploader non conta per nessuno.
+            .Where(p => p.UploadedByUserId != null && p.UploadedByUserId != Guid.Empty)
+            .GroupBy(p => p.UploadedByUserId!.Value)
             .Select(g => new { UserId = g.Key, Count = g.Count() })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);

@@ -14,7 +14,7 @@ internal record LiveSessionDto(
     Guid? GameId,
     string GameName,
     string GameSlug,
-    Guid CreatedByUserId,
+    Guid? CreatedByUserId, // #5369: null quando l'account del creatore è stato cancellato
     LiveSessionStatus Status,
     PlayRecordVisibility Visibility,
     Guid? GroupId,

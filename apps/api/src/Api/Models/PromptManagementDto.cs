@@ -31,7 +31,7 @@ internal class PromptTemplateDto
     /// <summary>
     /// ID of the user who created this template.
     /// </summary>
-    required public string CreatedByUserId { get; init; }
+    required public string? CreatedByUserId { get; init; } // #5369: null quando l'account dell'autore è stato cancellato
 
     /// <summary>
     /// Email of the user who created this template.
@@ -97,7 +97,7 @@ internal class PromptVersionDto
     /// <summary>
     /// ID of the user who created this version.
     /// </summary>
-    required public string CreatedByUserId { get; init; }
+    required public string? CreatedByUserId { get; init; } // #5369: null quando l'account dell'autore è stato cancellato
 
     /// <summary>
     /// Email of the user who created this version.
@@ -168,7 +168,7 @@ internal class PromptAuditLogDto
     /// <summary>
     /// ID of the user who performed the action.
     /// </summary>
-    required public string ChangedByUserId { get; init; }
+    required public string? ChangedByUserId { get; init; } // #5369: null quando l'account dell'autore è stato cancellato
 
     /// <summary>
     /// Email of the user who performed the action.

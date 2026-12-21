@@ -42,9 +42,10 @@ internal sealed class KbDocIndexedEvent : DomainEventBase
 
     /// <summary>
     /// The user who uploaded the document. Reflected to <c>domain_event_logs.user_id</c>.
-    /// Sourced from <c>PdfDocument.UploadedByUserId</c>.
+    /// Sourced from <c>PdfDocument.UploadedByUserId</c>. #5369: <c>null</c> quando l'account di chi l'ha caricato è stato
+    /// cancellato.
     /// </summary>
-    public Guid UserId { get; }
+    public Guid? UserId { get; }
 
     /// <summary>
     /// The PDF file name (e.g. "catan-rulebook.pdf"). Primary rail title — available
@@ -80,7 +81,7 @@ internal sealed class KbDocIndexedEvent : DomainEventBase
     /// <param name="pageCount">Page count if available (<c>PdfDocument.PageCount</c>).</param>
     public KbDocIndexedEvent(
         Guid aggregateId,
-        Guid userId,
+        Guid? userId,
         string fileName,
         Guid? gameId,
         string? gameName,

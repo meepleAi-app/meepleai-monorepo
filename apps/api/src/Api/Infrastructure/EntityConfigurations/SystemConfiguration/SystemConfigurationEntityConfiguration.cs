@@ -24,7 +24,7 @@ internal class SystemConfigurationEntityConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.PreviousValue);
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.UpdatedAt).IsRequired();
-        builder.Property(e => e.CreatedByUserId).IsRequired().HasMaxLength(64);
+        builder.Property(e => e.CreatedByUserId).IsRequired(false).HasMaxLength(64); // #5369: l'account dell'autore si può cancellare
         builder.Property(e => e.UpdatedByUserId).HasMaxLength(64);
         builder.Property(e => e.LastToggledAt);
 
@@ -33,15 +33,16 @@ internal class SystemConfigurationEntityConfiguration : IEntityTypeConfiguration
         builder.Property(e => e.BootstrapAdminCreatedAt);
 
         // Relationships
+        // #5369: SET NULL — la configurazione resta, senza l'admin che l'ha scritta.
         builder.HasOne(e => e.CreatedBy)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasOne(e => e.UpdatedBy)
             .WithMany()
             .HasForeignKey(e => e.UpdatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         // Indexes for performance
         builder.HasIndex(e => new { e.Key, e.Environment }).IsUnique();

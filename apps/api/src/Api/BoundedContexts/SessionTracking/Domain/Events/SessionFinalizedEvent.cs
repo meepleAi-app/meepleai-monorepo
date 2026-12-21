@@ -25,9 +25,10 @@ public record SessionFinalizedEvent : IDomainEvent
     public Guid SessionId { get; init; }
 
     /// <summary>
-    /// User who owns the session (mapper reads this for the UserId column). BE-3 #1590.
+    /// User who owns the session (mapper reads this for the UserId column). BE-3 #1590. #5369: <c>null</c> quando
+    /// l'account del proprietario è stato cancellato.
     /// </summary>
-    public Guid UserId { get; init; }
+    public Guid? UserId { get; init; }
 
     /// <summary>
     /// Game reference. BE-3 #1590.

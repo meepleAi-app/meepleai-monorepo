@@ -35,10 +35,11 @@ internal class InvitationTokenEntityConfiguration : IEntityTypeConfiguration<Inv
             .HasFilter("pending_user_id IS NOT NULL");
 
         // Relationships — FK to users table
+        // #5369: CASCADE — l'invito se ne va con l'account che l'ha mandato.
         builder.HasOne(e => e.InvitedByUser)
             .WithMany()
             .HasForeignKey(e => e.InvitedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(e => e.AcceptedByUser)
             .WithMany()

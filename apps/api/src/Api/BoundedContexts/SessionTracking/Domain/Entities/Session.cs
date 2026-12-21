@@ -48,9 +48,10 @@ public class Session : IDomainEventSource
     public Guid Id { get; private set; }
 
     /// <summary>
-    /// User who created the session (owner).
+    /// User who created the session (owner). <c>null</c> quando il suo account è stato cancellato (#5369): la
+    /// sessione resta ai partecipanti, e un <c>null</c> non è il proprietario di nessuno.
     /// </summary>
-    public Guid UserId { get; private set; }
+    public Guid? UserId { get; private set; }
 
     /// <summary>
     /// Game reference. Required for all sessions (BR: min 1 game per session).

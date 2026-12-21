@@ -80,11 +80,15 @@ internal sealed class EnsureCompanionCommandHandler : ICommandHandler<EnsureComp
         if (session.GameId == null)
             return null;
 
+        // #5369: il compagno è intestato al creatore; se il suo account è stato cancellato non c'è a chi intestarlo.
+        if (session.CreatedByUserId is not { } creatorId)
+            return null;
+
         // Create the companion (add-only — no SaveChanges inside), its owner under the creator's name at the table
         // (#4780).
-        var creatorsSeat = session.Players.FirstOrDefault(p => p.UserId == session.CreatedByUserId);
+        var creatorsSeat = session.Players.FirstOrDefault(p => p.UserId == creatorId);
         var companionId = await _companionSessionService
-            .CreateCompanionAsync(session.CreatedByUserId, session.GameId.Value, creatorsSeat?.DisplayName, cancellationToken)
+            .CreateCompanionAsync(creatorId, session.GameId.Value, creatorsSeat?.DisplayName, cancellationToken)
             .ConfigureAwait(false);
 
         session.SetTrackingSessionId(companionId);

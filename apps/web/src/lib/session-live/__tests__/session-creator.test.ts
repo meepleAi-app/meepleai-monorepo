@@ -24,4 +24,12 @@ describe('isSessionCreator (#4763)', () => {
   it('does not treat an empty creator id as matching an empty user id', () => {
     expect(isSessionCreator({ createdByUserId: '' }, '')).toBe(false);
   });
+
+  // #5369: a session whose creator deleted the account has no creator, so nobody controls it.
+  it.each(['user-creator', null, undefined, ''])(
+    'is false for a session whose creator deleted the account (user %s)',
+    userId => {
+      expect(isSessionCreator({ createdByUserId: null }, userId)).toBe(false);
+    }
+  );
 });

@@ -95,9 +95,10 @@ internal sealed class CatalogSyncRunEntityConfiguration : IEntityTypeConfigurati
             .HasFilter("status = 1"); // 1 = Running
 
         // === FK to users (nullable — cron-triggered runs have no user) ===
+        // #5369: SET NULL — l'esecuzione resta nello storico, senza l'admin che l'ha avviata.
         builder.HasOne(r => r.TriggeredByUser)
             .WithMany()
             .HasForeignKey(r => r.TriggeredByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

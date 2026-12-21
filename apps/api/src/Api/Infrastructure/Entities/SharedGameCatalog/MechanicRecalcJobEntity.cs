@@ -18,7 +18,7 @@ public class MechanicRecalcJobEntity
     /// </summary>
     public RecalcJobStatus Status { get; set; }
 
-    public Guid TriggeredByUserId { get; set; }
+    public Guid? TriggeredByUserId { get; set; } // #5369: NULL quando l'account dell'admin è stato cancellato
 
     public int Total { get; set; }
     public int Processed { get; set; }
@@ -37,5 +37,5 @@ public class MechanicRecalcJobEntity
     public DateTimeOffset? HeartbeatAt { get; set; }
 
     // === Navigation ===
-    public UserEntity TriggeredByUser { get; set; } = default!;
+    public UserEntity? TriggeredByUser { get; set; }
 }

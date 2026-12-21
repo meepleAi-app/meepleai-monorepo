@@ -40,9 +40,10 @@ internal static class PdfVisibility
     /// expression so the two cannot drift; a test compares them on every combination.
     /// </summary>
     /// <param name="isPublic">The PDF's <c>IsPublic</c>.</param>
-    /// <param name="uploadedByUserId">The PDF's <c>UploadedByUserId</c>.</param>
+    /// <param name="uploadedByUserId">The PDF's <c>UploadedByUserId</c>. #5369: <c>null</c> quando l'account di chi l'ha
+    /// caricato è stato cancellato, e allora non è l'uploader di nessuno.</param>
     /// <param name="viewer">Who is asking; <see cref="PdfViewer.PublicOnly"/> when nobody is.</param>
-    public static bool IsVisibleTo(bool isPublic, Guid uploadedByUserId, PdfViewer viewer)
+    public static bool IsVisibleTo(bool isPublic, Guid? uploadedByUserId, PdfViewer viewer)
     {
         ArgumentNullException.ThrowIfNull(viewer);
         return isPublic || (viewer.UserId is { } userId && uploadedByUserId == userId);
@@ -215,4 +216,4 @@ internal static class PdfVisibility
 /// <param name="UploadedByUserId">The PDF's <c>UploadedByUserId</c>.</param>
 /// <param name="SharedGameId">The PDF's catalog game, if any.</param>
 /// <param name="PrivateGameId">The PDF's private game, if any.</param>
-internal sealed record PdfFileFacts(bool IsPublic, Guid UploadedByUserId, Guid? SharedGameId, Guid? PrivateGameId);
+internal sealed record PdfFileFacts(bool IsPublic, Guid? UploadedByUserId, Guid? SharedGameId, Guid? PrivateGameId);

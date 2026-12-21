@@ -12,5 +12,9 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Commands;
 /// Versione pipeline da applicare. <c>null</c> = usa la versione storica del documento se
 /// presente, altrimenti <c>IndexerVersionRegistry.Current.Version</c>.
 /// </param>
+/// <param name="RequestedByUserId">
+/// #5369: chi chiede il reindex. Il job va a chi ha caricato il PDF, e a chi lo chiede quando il PDF è rimasto senza
+/// uploader perché il suo account è stato cancellato.
+/// </param>
 [AuditableAction("DocumentReindex", "Document", Level = 2)]
-internal sealed record ReindexDocumentCommand(Guid PdfId, string? IndexerVersion = null) : ICommand;
+internal sealed record ReindexDocumentCommand(Guid PdfId, string? IndexerVersion = null, Guid? RequestedByUserId = null) : ICommand;

@@ -16,7 +16,7 @@ public sealed class UserRateLimitOverride : AggregateRoot<Guid>
     private TimeSpan? _cooldownAfterRejection;
     private DateTime? _expiresAt;
     private string _reason;
-    private readonly Guid _createdByAdminId;
+    private readonly Guid? _createdByAdminId;
     private readonly DateTime _createdAt;
     private DateTime _updatedAt;
 
@@ -55,9 +55,10 @@ public sealed class UserRateLimitOverride : AggregateRoot<Guid>
     public string Reason => _reason;
 
     /// <summary>
-    /// The admin who created this override.
+    /// The admin who created this override. <c>null</c> quando il suo account è stato cancellato (#5369): l'override
+    /// resta all'utente a cui si applica.
     /// </summary>
-    public Guid CreatedByAdminId => _createdByAdminId;
+    public Guid? CreatedByAdminId => _createdByAdminId;
 
     /// <summary>
     /// When this override was created.
@@ -99,7 +100,7 @@ public sealed class UserRateLimitOverride : AggregateRoot<Guid>
         TimeSpan? cooldownAfterRejection,
         DateTime? expiresAt,
         string reason,
-        Guid createdByAdminId,
+        Guid? createdByAdminId,
         DateTime createdAt,
         DateTime updatedAt) : base(id)
     {

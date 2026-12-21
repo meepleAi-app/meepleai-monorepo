@@ -19,6 +19,6 @@ internal sealed record GetPdfProgressQuery(
 /// </summary>
 internal record PdfProgressResult(
     Guid Id,
-    Guid UploadedByUserId,
+    Guid? UploadedByUserId, // #5369: null quando l'account di chi l'ha caricato è stato cancellato
     ProcessingProgress Progress
 );

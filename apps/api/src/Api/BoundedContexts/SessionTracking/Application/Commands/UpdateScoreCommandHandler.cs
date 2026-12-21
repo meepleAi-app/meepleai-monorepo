@@ -58,7 +58,8 @@ public class UpdateScoreCommandHandler : IRequestHandler<UpdateScoreCommand, Upd
             request.SessionId,
             request.ParticipantId,
             request.ScoreValue,
-            session.UserId, // createdBy
+            // createdBy: il proprietario; #5369: chi scrive il punteggio, se l'account del proprietario è stato cancellato.
+            session.UserId ?? request.RequestedBy,
             request.RoundNumber,
             request.Category
         );

@@ -81,9 +81,10 @@ internal sealed class ShareLinkEntityConfiguration : IEntityTypeConfiguration<Sh
             .HasForeignKey(sl => sl.ThreadId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        // #5369: CASCADE — il link condivide la chat privata di chi l'ha creato: se ne va con l'account.
         builder.HasOne(sl => sl.Creator)
             .WithMany()
             .HasForeignKey(sl => sl.CreatorId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

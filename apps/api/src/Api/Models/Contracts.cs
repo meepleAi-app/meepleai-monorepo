@@ -760,7 +760,7 @@ internal record RuleCommentDto(
     string? LineContext,
     Guid? ParentCommentId,
     string CommentText,
-    string UserId,
+    string? UserId, // #5369: null quando l'account dell'autore è stato cancellato
     string UserDisplayName,
     bool IsResolved,
     string? ResolvedByUserId,

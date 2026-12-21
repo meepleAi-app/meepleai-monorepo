@@ -29,10 +29,15 @@ internal sealed class AutoSaveSessionCommandHandler(
         if (session is null || session.Status != SessionStatus.Active)
             return; // Session ended or not found — skip silently
 
+        // #5369: il checkpoint è intestato al proprietario; se il suo account è stato cancellato non c'è a chi
+        // intestarlo, e il salvataggio automatico (un segnaposto vuoto) si salta.
+        if (session.UserId is not { } ownerId)
+            return;
+
         var checkpoint = SessionCheckpoint.Create(
             command.SessionId,
             $"Auto-save {DateTime.UtcNow:HH:mm}",
-            session.UserId,
+            ownerId,
             "{}",
             0);
 

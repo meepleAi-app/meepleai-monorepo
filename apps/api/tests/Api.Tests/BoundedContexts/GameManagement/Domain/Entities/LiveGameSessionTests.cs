@@ -93,7 +93,7 @@ public class LiveGameSessionTests
         session.DomainEvents.First().Should().BeOfType<LiveSessionCreatedEvent>();
         var evt = (LiveSessionCreatedEvent)session.DomainEvents.First();
         evt.SessionId.Should().Be(session.Id);
-        evt.CreatedByUserId.Should().Be(session.CreatedByUserId);
+        evt.CreatedByUserId.Should().Be(session.CreatedByUserId!.Value);
         evt.GameName.Should().Be("Catan");
     }
 

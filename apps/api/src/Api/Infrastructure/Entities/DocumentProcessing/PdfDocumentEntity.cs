@@ -26,7 +26,7 @@ public class PdfDocumentEntity
     public long FileSizeBytes { get; set; }
     public string ContentType { get; set; } = "application/pdf";
     // DDD-PHASE2: Converted to Guid for domain alignment
-    public Guid UploadedByUserId { get; set; }
+    public Guid? UploadedByUserId { get; set; } // #5369: NULL quando l'account di chi l'ha caricato è stato cancellato
     public DateTime UploadedAt { get; set; } = DateTime.UtcNow;
     public string? Metadata { get; set; } // JSON metadata
 
@@ -169,7 +169,7 @@ public class PdfDocumentEntity
             : JsonSerializer.Serialize(value);
     }
 
-    public UserEntity UploadedBy { get; set; } = default!;
+    public UserEntity? UploadedBy { get; set; }
 
     // Issue #2051: Navigation to collection
     public DocumentCollectionEntity? Collection { get; set; }

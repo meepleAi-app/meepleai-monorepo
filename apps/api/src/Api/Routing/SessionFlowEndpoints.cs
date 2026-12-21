@@ -306,15 +306,16 @@ internal static class SessionFlowEndpoints
                 return Results.Unauthorized();
             }
 
-            var sessionOwnerId = await db.SessionTrackingSessions
+            // #5369: il proprietario può mancare (account cancellato): la sessione c'è, e il suo diario non è di nessuno.
+            var session = await db.SessionTrackingSessions
                 .AsNoTracking()
                 .Where(s => s.Id == sessionId)
-                .Select(s => (Guid?)s.UserId)
+                .Select(s => new { s.UserId })
                 .FirstOrDefaultAsync(ct)
                 .ConfigureAwait(false);
 
-            if (sessionOwnerId is null) return Results.NotFound();
-            if (sessionOwnerId.Value != userId) return Results.Forbid();
+            if (session is null) return Results.NotFound();
+            if (session.UserId != userId) return Results.Forbid();
 
             httpContext.Response.ContentType = "text/event-stream";
             httpContext.Response.Headers.CacheControl = "no-cache";

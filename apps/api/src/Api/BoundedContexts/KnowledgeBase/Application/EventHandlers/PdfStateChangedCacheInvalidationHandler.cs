@@ -48,8 +48,13 @@ internal sealed class PdfStateChangedCacheInvalidationHandler
     {
         ArgumentNullException.ThrowIfNull(notification);
 
-        await _cache.RemoveByTagAsync($"user:{notification.UploadedByUserId}", cancellationToken)
-            .ConfigureAwait(false);
+        // #5369: un PDF rimasto senza uploader non sta nell'elenco di nessuno.
+        if (notification.UploadedByUserId is { } uploader)
+        {
+            await _cache.RemoveByTagAsync($"user:{uploader}", cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         await _cache.RemoveByTagAsync("user-docs", cancellationToken)
             .ConfigureAwait(false);
 

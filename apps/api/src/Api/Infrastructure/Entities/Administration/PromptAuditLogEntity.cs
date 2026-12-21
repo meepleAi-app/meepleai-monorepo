@@ -34,7 +34,7 @@ public class PromptAuditLogEntity
     /// ID of the user who performed the action.
     /// </summary>
     // DDD-PHASE2: Converted to Guid for domain alignment
-    required public Guid ChangedByUserId { get; set; }
+    required public Guid? ChangedByUserId { get; set; } // #5369: NULL quando l'account dell'autore è stato cancellato
 
     /// <summary>
     /// Timestamp when the action was performed.
@@ -61,5 +61,5 @@ public class PromptAuditLogEntity
     /// <summary>
     /// The user who performed the action.
     /// </summary>
-    required public UserEntity ChangedBy { get; set; }
+    required public UserEntity? ChangedBy { get; set; }
 }

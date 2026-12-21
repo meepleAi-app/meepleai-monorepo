@@ -110,11 +110,11 @@ internal sealed class PhotoBatchUploadEntityConfiguration
         // not a column that should be persisted.
         builder.Ignore(b => b.DomainEvents);
 
-        // FK to users table (restrict delete so user deletion is explicit)
+        // FK to users table. #5369: CASCADE — l'upload è privato: se ne va con l'account.
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(b => b.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         // One-to-many: PhotoBatchUpload has many PhotoBatchPages
         builder.HasMany(b => b.Pages)

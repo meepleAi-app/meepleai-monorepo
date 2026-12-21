@@ -15,7 +15,7 @@ internal class PromptVersionEntityConfiguration : IEntityTypeConfiguration<Promp
         builder.Property(e => e.VersionNumber).IsRequired();
         builder.Property(e => e.Content).IsRequired();
         builder.Property(e => e.IsActive).IsRequired();
-        builder.Property(e => e.CreatedByUserId).IsRequired().HasMaxLength(64);
+        builder.Property(e => e.CreatedByUserId).IsRequired(false).HasMaxLength(64); // #5369: l'account dell'autore si può cancellare
         builder.Property(e => e.CreatedAt).IsRequired();
         builder.Property(e => e.Metadata).HasMaxLength(4096);
         builder.HasOne(e => e.Template)
@@ -25,7 +25,7 @@ internal class PromptVersionEntityConfiguration : IEntityTypeConfiguration<Promp
         builder.HasOne(e => e.CreatedBy)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
         builder.HasIndex(e => new { e.TemplateId, e.VersionNumber }).IsUnique();
         builder.HasIndex(e => new { e.TemplateId, e.IsActive });
         builder.HasIndex(e => e.CreatedAt);

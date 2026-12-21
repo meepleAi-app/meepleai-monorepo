@@ -57,9 +57,10 @@ internal sealed class LiveGameSessionEntityConfiguration : IEntityTypeConfigurat
         builder.Property(e => e.ToolkitId)
             .HasColumnName("toolkit_id");
 
+        // #5369: nullable — l'account di chi l'ha creata si può cancellare, e la partita resta ai giocatori.
         builder.Property(e => e.CreatedByUserId)
             .HasColumnName("created_by_user_id")
-            .IsRequired();
+            .IsRequired(false);
 
         builder.Property(e => e.Visibility)
             .HasColumnName("visibility")
@@ -222,10 +223,11 @@ internal sealed class LiveGameSessionEntityConfiguration : IEntityTypeConfigurat
             .HasForeignKey(e => e.PrivateGameId)
             .OnDelete(DeleteBehavior.SetNull);
 
+        // #5369: SET NULL — la partita resta ai giocatori, senza chi l'ha creata.
         builder.HasOne(e => e.CreatedByUser)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasMany(e => e.Players)
             .WithOne(p => p.LiveGameSession)

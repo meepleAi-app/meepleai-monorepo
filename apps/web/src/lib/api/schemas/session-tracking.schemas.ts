@@ -50,7 +50,7 @@ export type PlayerNoteDto = z.infer<typeof PlayerNoteDtoSchema>;
 
 export const SessionDtoSchema = z.object({
   id: z.string().uuid(),
-  userId: z.string().uuid(),
+  userId: z.string().uuid().nullable(), // #5369: null when the owner's account was deleted
   gameId: GameIdString.nullable(),
   sessionCode: z.string(),
   sessionType: z.string(),

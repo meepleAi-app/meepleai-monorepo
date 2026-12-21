@@ -2,6 +2,7 @@ using Api.BoundedContexts.Authentication.Application.Commands;
 using Api.BoundedContexts.Authentication.Application.Queries;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
+using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -41,6 +42,41 @@ public class DeleteOwnAccountCommandHandlerTests
             _mockMediator.Object,
             _mockUnitOfWork.Object,
             _mockLogger.Object);
+    }
+
+    [Fact]
+    public async Task Handle_DeletesTheUsersPdfs_BeforeTheUserRow()
+    {
+        // #5369: i PDF passano dalla cancellazione canonica prima della riga dell'utente; dopo, la chiave esterna li
+        // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato.
+        var userId = Guid.NewGuid();
+        var user = new UserBuilder().WithId(userId).Build();
+        _mockUserRepository
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+        _mockSessionRepository
+            .Setup(r => r.GetActiveSessionsByUserIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Session>().AsReadOnly());
+        _mockMediator
+            .Setup(m => m.Send(It.IsAny<DeleteUserLlmDataCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeleteUserLlmDataResult(0, 0, true, DateTime.UtcNow));
+
+        var order = new List<string>();
+        _mockMediator
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("pdfs"))
+            .ReturnsAsync(new DepartingUserPdfs([], []));
+        _mockUserRepository
+            .Setup(r => r.DeleteAsync(user, It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("user"))
+            .Returns(Task.CompletedTask);
+
+        await _handler.Handle(new DeleteOwnAccountCommand(userId), CancellationToken.None);
+
+        _mockMediator.Verify(
+            m => m.Send(It.Is<DeleteDepartingUserPdfsCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("pdfs", "user");
     }
 
     [Fact]
@@ -118,6 +154,10 @@ public class DeleteOwnAccountCommandHandlerTests
         await act.Should().ThrowAsync<ConflictException>();
 
         _mockUserRepository.Verify(r => r.DeleteAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
+        // #5369: una cancellazione rifiutata non tocca i PDF.
+        _mockMediator.Verify(
+            m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]

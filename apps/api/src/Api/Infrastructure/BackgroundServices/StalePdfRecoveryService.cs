@@ -256,7 +256,7 @@ internal sealed class StalePdfRecoveryService : BackgroundService
     {
         public Guid Id { get; init; }
         public string FilePath { get; init; } = default!;
-        public Guid UploadedByUserId { get; init; }
+        public Guid? UploadedByUserId { get; init; } // #5369: null quando l'account di chi l'ha caricato è stato cancellato
         public string OriginalStatus { get; init; } = default!;
         public DateTime UploadedAt { get; init; }
     }

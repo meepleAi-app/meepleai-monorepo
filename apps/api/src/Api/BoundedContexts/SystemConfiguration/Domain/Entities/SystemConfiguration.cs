@@ -23,7 +23,9 @@ public sealed class SystemConfiguration : AggregateRoot<Guid>
     public string? PreviousValue { get; private set; }
     public DateTime CreatedAt { get; private set; }
     public DateTime UpdatedAt { get; private set; }
-    public Guid CreatedByUserId { get; private set; }
+
+    /// <summary>L'admin che ha creato la configurazione. <c>null</c> quando il suo account è stato cancellato (#5369).</summary>
+    public Guid? CreatedByUserId { get; private set; }
     public Guid? UpdatedByUserId { get; private set; }
     public DateTime? LastToggledAt { get; private set; }
 
@@ -101,7 +103,7 @@ public sealed class SystemConfiguration : AggregateRoot<Guid>
         string? previousValue,
         DateTime createdAt,
         DateTime updatedAt,
-        Guid createdByUserId,
+        Guid? createdByUserId,
         Guid? updatedByUserId,
         DateTime? lastToggledAt) => new()
         {

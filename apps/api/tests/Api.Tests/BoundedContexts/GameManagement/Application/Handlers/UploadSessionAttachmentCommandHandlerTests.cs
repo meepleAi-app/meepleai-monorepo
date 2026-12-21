@@ -63,7 +63,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(0);
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId!.Value);
         var result = await _sut.Handle(command, CancellationToken.None);
 
         result.SessionId.Should().Be(sessionId);
@@ -83,7 +83,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(0);
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId!.Value);
         await _sut.Handle(command, CancellationToken.None);
 
         _attachmentRepoMock.Verify(
@@ -106,7 +106,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(0);
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId!.Value);
         var result = await _sut.Handle(command, CancellationToken.None);
 
         result.Should().NotBeNull();
@@ -138,7 +138,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
         SetupSessionRepo(sessionId, session);
 
-        var command = CreateCommand(sessionId, session.Players[0].Id, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, session.Players[0].Id, session.CreatedByUserId!.Value);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -154,7 +154,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
         SetupSessionRepo(sessionId, session);
 
-        var command = CreateCommand(sessionId, Guid.NewGuid(), session.CreatedByUserId);
+        var command = CreateCommand(sessionId, Guid.NewGuid(), session.CreatedByUserId!.Value);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -174,7 +174,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
 
         SetupSessionRepo(sessionId, session);
 
-        var command = CreateCommand(sessionId, unknownPlayerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, unknownPlayerId, session.CreatedByUserId!.Value);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -233,7 +233,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupUploadSuccess();
 
         var act = () => _sut.Handle(
-            CreateCommand(sessionId, otherSeat.Id, session.CreatedByUserId), CancellationToken.None);
+            CreateCommand(sessionId, otherSeat.Id, session.CreatedByUserId!.Value), CancellationToken.None);
 
         await act.Should().ThrowAsync<AccessDeniedException>("the seat belongs to its player, creator or not");
         VerifyNothingStored();
@@ -289,7 +289,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupSessionRepo(sessionId, session);
         SetupAttachmentCount(5); // Max is 5
 
-        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId!.Value);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);
@@ -307,7 +307,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
         SetupAttachmentCount(4); // Below max of 5
         SetupUploadSuccess();
 
-        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId!.Value);
         var result = await _sut.Handle(command, CancellationToken.None);
 
         result.Should().NotBeNull();
@@ -334,7 +334,7 @@ public sealed class UploadSessionAttachmentCommandHandlerTests : IDisposable
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SessionAttachmentUploadResult(false, null, null, 0, "S3 down"));
 
-        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId);
+        var command = CreateCommand(sessionId, playerId, session.CreatedByUserId!.Value);
 
         var act =
             () => _sut.Handle(command, CancellationToken.None);

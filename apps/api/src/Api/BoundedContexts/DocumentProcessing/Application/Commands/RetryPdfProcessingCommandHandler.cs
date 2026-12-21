@@ -73,8 +73,10 @@ internal sealed class RetryPdfProcessingCommandHandler
             // will reprocess the now-Pending document — mirror ReindexDocumentCommandHandler.
             try
             {
+                // #5369: il job è di chi ha caricato il PDF, o di chi chiede il retry (un admin: il controllo qui sopra
+                // lascia passare solo lui) se il PDF è rimasto senza uploader.
                 await _mediator.Send(
-                    new EnqueuePdfCommand(pdf.Id, pdf.UploadedByUserId, Priority: 0),
+                    new EnqueuePdfCommand(pdf.Id, pdf.UploadedByUserId ?? command.UserId, Priority: 0),
                     cancellationToken).ConfigureAwait(false);
             }
             catch (ConflictException ex)

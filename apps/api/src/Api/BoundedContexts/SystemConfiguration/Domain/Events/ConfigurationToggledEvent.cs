@@ -11,13 +11,14 @@ internal sealed class ConfigurationToggledEvent : DomainEventBase
     public Guid ConfigurationId { get; }
     public ConfigKey Key { get; }
     public bool IsActive { get; }
-    public Guid ToggledByUserId { get; }
+    /// <summary>#5369: <c>null</c> quando l'account di chi l'ha modificata per ultimo è stato cancellato.</summary>
+    public Guid? ToggledByUserId { get; }
 
     public ConfigurationToggledEvent(
         Guid configurationId,
         ConfigKey key,
         bool isActive,
-        Guid toggledByUserId)
+        Guid? toggledByUserId)
     {
         ConfigurationId = configurationId;
         Key = key;

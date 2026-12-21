@@ -16,7 +16,7 @@ internal class PdfDocumentEntityConfiguration : IEntityTypeConfiguration<PdfDocu
         builder.Property(e => e.FilePath).IsRequired().HasMaxLength(1024);
         builder.Property(e => e.FileSizeBytes).IsRequired();
         builder.Property(e => e.ContentType).IsRequired().HasMaxLength(128);
-        builder.Property(e => e.UploadedByUserId).IsRequired().HasMaxLength(64);
+        builder.Property(e => e.UploadedByUserId).IsRequired(false).HasMaxLength(64); // #5369: l'account di chi l'ha caricato si può cancellare
         builder.Property(e => e.UploadedAt).IsRequired();
         builder.Property(e => e.Metadata).HasMaxLength(2048);
         // Issue #4215: New granular state tracking (enum stored as string)
@@ -75,10 +75,12 @@ internal class PdfDocumentEntityConfiguration : IEntityTypeConfiguration<PdfDocu
         builder.HasIndex(e => new { e.SharedGameId, e.UploadedAt })
             .HasDatabaseName("ix_pdf_documents_shared_game_id_uploaded_at");
 
+        // #5369: SET NULL. Prima di cancellare un account, la cancellazione toglie i PDF dell'utente che nessun altro
+        // usa (DeleteDepartingUserPdfsCommand); i PDF del catalogo che un altro utente usa restano, senza uploader.
         builder.HasOne(e => e.UploadedBy)
             .WithMany()
             .HasForeignKey(e => e.UploadedByUserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
 
         // AI-14: Hybrid search - PostgreSQL GENERATED stored tsvector column
         // Computed from "ExtractedText" + "FileName" via migration AddSearchVectorColumns. Ignored by EF Core since it's DB-managed.

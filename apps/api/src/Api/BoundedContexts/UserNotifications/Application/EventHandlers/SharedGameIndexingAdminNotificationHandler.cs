@@ -40,6 +40,10 @@ internal sealed class SharedGameIndexingAdminNotificationHandler
         if (evt.GameId == Guid.Empty)
             return;
 
+        // #5369: l'account di chi l'ha caricato è stato cancellato e il PDF è rimasto agli altri: nessuno da avvisare.
+        if (evt.UploadedByUserId is not { } recipient)
+            return;
+
         // Check if this GameId belongs to a SharedGame
         var sharedGame = await _sharedGameRepository.GetByIdAsync(evt.GameId, cancellationToken)
             .ConfigureAwait(false);
@@ -54,7 +58,7 @@ internal sealed class SharedGameIndexingAdminNotificationHandler
         await _dispatcher.DispatchAsync(new NotificationMessage
         {
             Type = NotificationType.DocumentReady,
-            RecipientUserId = evt.UploadedByUserId,
+            RecipientUserId = recipient,
             Payload = new PdfProcessingPayload(
                 evt.PdfDocumentId,
                 evt.FileName,

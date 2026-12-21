@@ -70,10 +70,11 @@ public class ParticipantConfiguration : IEntityTypeConfiguration<ParticipantEnti
             .HasForeignKey(p => p.SessionId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        // Foreign key to users table (nullable)
+        // Foreign key to users table (nullable). #5369: SET NULL — il posto resta nella sessione degli altri, senza
+        // l'account che se n'è andato.
         builder.HasOne<UserEntity>()
             .WithMany()
             .HasForeignKey(p => p.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -34,6 +34,8 @@ internal class PdfNotificationEventHandler :
     public async Task Handle(PdfStateChangedEvent evt, CancellationToken cancellationToken)
     {
         if (evt.NewState != PdfProcessingState.Ready) return;
+        // #5369: l'account di chi l'ha caricato è stato cancellato e il PDF è rimasto agli altri: nessuno da avvisare.
+        if (evt.UploadedByUserId is not { } recipient) return;
 
         var pdfDoc = await _pdfRepo.GetByIdAsync(evt.PdfDocumentId, cancellationToken).ConfigureAwait(false);
         if (pdfDoc == null)
@@ -45,7 +47,7 @@ internal class PdfNotificationEventHandler :
         await _dispatcher.DispatchAsync(new NotificationMessage
         {
             Type = NotificationType.DocumentReady,
-            RecipientUserId = evt.UploadedByUserId,
+            RecipientUserId = recipient,
             Payload = new PdfProcessingPayload(
                 evt.PdfDocumentId,
                 pdfDoc.FileName.Value,
@@ -68,6 +70,9 @@ internal class PdfNotificationEventHandler :
             return;
         }
 
+        // #5369: l'account di chi l'ha caricato è stato cancellato e il PDF è rimasto agli altri: nessuno da avvisare.
+        if (evt.UploadedByUserId is not { } recipient) return;
+
         var pdfDoc = await _pdfRepo.GetByIdAsync(evt.PdfDocumentId, cancellationToken).ConfigureAwait(false);
         if (pdfDoc == null)
         {
@@ -78,7 +83,7 @@ internal class PdfNotificationEventHandler :
         await _dispatcher.DispatchAsync(new NotificationMessage
         {
             Type = NotificationType.DocumentProcessingFailed,
-            RecipientUserId = evt.UploadedByUserId,
+            RecipientUserId = recipient,
             Payload = new PdfProcessingPayload(
                 evt.PdfDocumentId,
                 pdfDoc.FileName.Value,
@@ -93,6 +98,9 @@ internal class PdfNotificationEventHandler :
 
     public async Task Handle(PdfRetryInitiatedEvent evt, CancellationToken cancellationToken)
     {
+        // #5369: l'account di chi l'ha caricato è stato cancellato e il PDF è rimasto agli altri: nessuno da avvisare.
+        if (evt.UploadedByUserId is not { } recipient) return;
+
         var pdfDoc = await _pdfRepo.GetByIdAsync(evt.PdfDocumentId, cancellationToken).ConfigureAwait(false);
         if (pdfDoc == null)
         {
@@ -103,7 +111,7 @@ internal class PdfNotificationEventHandler :
         await _dispatcher.DispatchAsync(new NotificationMessage
         {
             Type = NotificationType.DocumentReady,
-            RecipientUserId = evt.UploadedByUserId,
+            RecipientUserId = recipient,
             Payload = new PdfProcessingPayload(
                 evt.PdfDocumentId,
                 pdfDoc.FileName.Value,

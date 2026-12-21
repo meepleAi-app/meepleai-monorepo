@@ -38,8 +38,8 @@ internal class GetActivePromptVersionQueryHandler : IQueryHandler<GetActivePromp
             ChangeNotes = version.ChangeNotes,
             IsActive = version.IsActive,
             CreatedAt = version.CreatedAt,
-            CreatedByUserId = version.CreatedByUserId.ToString(),
-            CreatedByEmail = version.CreatedBy.Email,
+            CreatedByUserId = version.CreatedByUserId.HasValue ? version.CreatedByUserId.Value.ToString() : null,
+            CreatedByEmail = version.CreatedBy != null ? version.CreatedBy.Email : null,
             ActivatedAt = version.ActivatedAt,
             ActivatedByUserId = version.ActivatedByUserId?.ToString(),
             ActivationReason = version.ActivationReason

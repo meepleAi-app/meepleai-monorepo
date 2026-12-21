@@ -79,7 +79,7 @@ internal class CreatePromptVersionCommandHandler : ICommandHandler<CreatePromptV
             VersionNumber = version.VersionNumber,
             Content = version.Content,
             IsActive = version.IsActive,
-            CreatedByUserId = version.CreatedByUserId.ToString(),
+            CreatedByUserId = version.CreatedByUserId.HasValue ? version.CreatedByUserId.Value.ToString() : null,
             CreatedByEmail = user.Email,
             CreatedAt = version.CreatedAt,
             Metadata = version.Metadata

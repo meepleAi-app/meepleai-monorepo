@@ -22,7 +22,7 @@ internal static class RuleCommentMapper
             LineContext: entity.LineContext,
             ParentCommentId: entity.ParentCommentId,
             CommentText: entity.CommentText,
-            UserId: entity.UserId.ToString(),
+            UserId: entity.UserId?.ToString(),
             UserDisplayName: entity.User?.DisplayName ?? "Unknown",
             IsResolved: entity.IsResolved,
             ResolvedByUserId: entity.ResolvedByUserId?.ToString(),

@@ -249,6 +249,7 @@ internal sealed class GetAppUsageStatsQueryHandler : IRequestHandler<GetAppUsage
 
         // FirstPDF: users who uploaded at least one PDF
         var usersWithPdfs = await _dbContext.PdfDocuments
+            .Where(p => p.UploadedByUserId != null) // #5369: un PDF senza uploader non è di nessuno
             .Select(p => p.UploadedByUserId)
             .Distinct()
             .CountAsync(cancellationToken)

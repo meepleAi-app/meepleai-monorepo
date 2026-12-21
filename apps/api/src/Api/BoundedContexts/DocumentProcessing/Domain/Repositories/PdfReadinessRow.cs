@@ -17,7 +17,7 @@ namespace Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 internal sealed record PdfReadinessRow(
     Guid Id,
     bool IsPublic,
-    Guid UploadedByUserId,
+    Guid? UploadedByUserId,
     PdfProcessingState State,
     bool IsActiveForRag,
     bool HasSearchableIndex);

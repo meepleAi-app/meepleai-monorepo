@@ -1,9 +1,11 @@
 using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
+using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Guards;
 using Api.SharedKernel.Infrastructure.Persistence;
+using MediatR;
 
 namespace Api.BoundedContexts.Administration.Application.Commands;
 
@@ -15,13 +17,16 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
 {
     private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IMediator _mediator;
 
     public DeleteUserCommandHandler(
         IUserRepository userRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IMediator mediator)
     {
         _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
     }
 
     public async Task Handle(DeleteUserCommand command, CancellationToken cancellationToken)
@@ -53,7 +58,13 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
                 throw new DomainException("Cannot delete the last admin user");
         }
 
-        // Delete user
+        // #5369: i suoi PDF, dalla cancellazione canonica; restano, senza uploader, quelli del catalogo che un altro utente
+        // usa (DeleteDepartingUserPdfsCommandHandler). Il comando è [AtomicAudit]: tutto sta nella sua transazione, e i
+        // file si cancellano dopo il commit.
+        await _mediator.Send(new DeleteDepartingUserPdfsCommand(userId), cancellationToken).ConfigureAwait(false);
+
+        // Delete user. #5369: every foreign key to users is CASCADE or SET NULL (gate:
+        // UserForeignKeyDeleteBehaviorArchitectureTests).
         await _userRepository.DeleteAsync(user, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }

@@ -53,7 +53,7 @@ internal sealed class SeedTestSessionCommandHandler
         // EXCLUSIVELY from the tracking Session (session_tracking_sessions: started_at != null &&
         // finalized_at == null), NOT the link Status. A fixture seeded IsLive:true must therefore ALSO
         // materialize a live tracking Session, otherwise the live view silently renders isLive:false —
-        // an untruthful fixture. The tracking Session carries Restrict FKs on user_id (users) and
+        // an untruthful fixture. The tracking Session carries FKs on user_id (users) and
         // game_id (shared_games), so seed a minimal SharedGame (TestRunId-stamped for cleanup scope) and
         // reuse the night's organizer as the session user. The link's GameId is aligned to that
         // SharedGame so link and tracking Session agree. The non-live (IsLive:false) path is unchanged:

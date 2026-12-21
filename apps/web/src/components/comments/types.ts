@@ -5,7 +5,7 @@
 
 export interface RuleSpecComment {
   id: string;
-  userId: string;
+  userId: string | null; // #5369: null when the author's account was deleted
   userDisplayName: string;
   commentText: string;
   atomId: string | null;

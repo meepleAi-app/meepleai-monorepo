@@ -2,9 +2,11 @@ using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Administration.Application.Queries;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
+using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.Authentication.TestHelpers;
+using MediatR;
 using Moq;
 using Xunit;
 using FluentAssertions;
@@ -22,15 +24,75 @@ public class DeleteUserCommandHandlerTests
 {
     private readonly Mock<IUserRepository> _userRepositoryMock;
     private readonly Mock<IUnitOfWork> _unitOfWorkMock;
+    private readonly Mock<IMediator> _mediatorMock;
     private readonly DeleteUserCommandHandler _handler;
 
     public DeleteUserCommandHandlerTests()
     {
         _userRepositoryMock = new Mock<IUserRepository>();
         _unitOfWorkMock = new Mock<IUnitOfWork>();
+        _mediatorMock = new Mock<IMediator>();
+        _mediatorMock
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DepartingUserPdfs([], []));
         _handler = new DeleteUserCommandHandler(
             _userRepositoryMock.Object,
-            _unitOfWorkMock.Object);
+            _unitOfWorkMock.Object,
+            _mediatorMock.Object);
+    }
+
+    [Fact]
+    public async Task Handle_DeletesTheUsersPdfs_BeforeTheUserRow()
+    {
+        // #5369: i PDF passano dalla cancellazione canonica prima della riga dell'utente; dopo, la chiave esterna li
+        // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato.
+        var userId = Guid.NewGuid();
+        var user = new UserBuilder().WithId(userId).WithEmail("leaving@example.com").Build();
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var order = new List<string>();
+        _mediatorMock
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("pdfs"))
+            .ReturnsAsync(new DepartingUserPdfs([], []));
+        _userRepositoryMock
+            .Setup(r => r.DeleteAsync(user, It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("user"))
+            .Returns(Task.CompletedTask);
+
+        await _handler.Handle(
+            new DeleteUserCommand(UserId: userId.ToString(), RequestingUserId: Guid.NewGuid().ToString()),
+            TestContext.Current.CancellationToken);
+
+        _mediatorMock.Verify(
+            m => m.Send(It.Is<DeleteDepartingUserPdfsCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("pdfs", "user");
+    }
+
+    [Fact]
+    public async Task Handle_RefusedDeletion_LeavesThePdfsAlone()
+    {
+        // #5369: il controllo dell'ultimo admin viene prima: una cancellazione rifiutata non tocca i PDF.
+        var userId = Guid.NewGuid();
+        var lastAdmin = new UserBuilder().WithId(userId).WithEmail("last@example.com").AsAdmin().Build();
+        _userRepositoryMock
+            .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(lastAdmin);
+        _userRepositoryMock
+            .Setup(r => r.CountAdminsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+
+        var act = () => _handler.Handle(
+            new DeleteUserCommand(UserId: userId.ToString(), RequestingUserId: Guid.NewGuid().ToString()),
+            TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<DomainException>();
+        _mediatorMock.Verify(
+            m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
     [Fact]
     public async Task Handle_RegularUser_DeletesSuccessfully()

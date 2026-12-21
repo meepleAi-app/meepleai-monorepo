@@ -15,9 +15,10 @@ internal sealed record GetPdfOwnershipQuery(
 /// <summary>
 /// Result containing PDF ownership and status.
 /// </summary>
+/// <remarks>#5369: <c>UploadedByUserId</c> è <c>null</c> quando l'account di chi l'ha caricato è stato cancellato.</remarks>
 internal record PdfOwnershipResult(
     Guid Id,
-    Guid UploadedByUserId,
+    Guid? UploadedByUserId,
     Guid GameId,
     string ProcessingState
 );

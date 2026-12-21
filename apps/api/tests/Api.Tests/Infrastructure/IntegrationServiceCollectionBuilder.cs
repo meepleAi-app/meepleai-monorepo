@@ -179,6 +179,16 @@ internal static class IntegrationServiceCollectionBuilder
             Mock.Of<Api.BoundedContexts.UserLibrary.Domain.Repositories.IPrivateGameRepository>());
         services.AddScoped(_ =>
             Mock.Of<Api.BoundedContexts.KnowledgeBase.Domain.Repositories.IAgentDefinitionRepository>());
+        // #5369: DeleteUserCommand e la cancellazione del proprio account inviano DeleteDepartingUserPdfsCommand, che
+        // cancella i PDF dell'utente per la strada canonica (KbDocumentDeletion) e ne chiede le dipendenze. Senza, il
+        // gestore non si costruisce e ogni cancellazione di un utente in questi container fallisce. Chi deve vedere gli
+        // embedding cancellati registra dopo questa chiamata la propria implementazione, che prevale.
+        services.AddScoped(_ =>
+            Mock.Of<Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.IVectorStoreAdapter>());
+        services.AddScoped(_ =>
+            Mock.Of<Api.Services.IAiResponseCacheService>());
+        services.AddScoped(_ =>
+            Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.ISemanticResponseCache>());
         // ITierEnforcementService — must be fully set up to avoid NullRef in UploadPdfCommandHandler.
         // Bare Mock.Of<>() returns false for CanPerformAsync, null for GetUsageAsync → NullRef at handler line 97.
         var tierMock = new Mock<ITierEnforcementService>();

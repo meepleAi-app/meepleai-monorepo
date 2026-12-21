@@ -24,7 +24,7 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Queries.MechanicVali
 internal sealed record RecalcJobStatusDto(
     Guid Id,
     RecalcJobStatus Status,
-    Guid TriggeredByUserId,
+    Guid? TriggeredByUserId, // #5369: null quando l'account dell'admin è stato cancellato
     int Total,
     int Processed,
     int Failed,

@@ -11,8 +11,9 @@ using Xunit;
 namespace Api.Tests.Integration.DocumentProcessing;
 
 /// <summary>
-/// Integration tests for DocumentCollection user FK restriction.
-/// Tests DeleteBehavior.Restrict for CreatedBy user reference.
+/// Integration tests for the DocumentCollection → user foreign key.
+/// The key was RESTRICT, hence the class name; since #5369 it is CASCADE: a collection is its creator's own data,
+/// and goes with the account.
 /// </summary>
 [Trait("Category", TestCategories.Integration)]
 [Collection("Integration-GroupA")]
@@ -41,12 +42,8 @@ public class DocumentCollectionUserRestrictionTests : IAsyncLifetime
         await _fixture.DropIsolatedDatabaseAsync(_databaseName);
     }
 
-    /// <summary>
-    /// Issue #2708: EF Core may throw InvalidOperationException instead of DbUpdateException
-    /// when tracked entities have FK constraint violations detected in the change tracker.
-    /// </summary>
     [Fact]
-    public async Task DeleteUser_WithCreatedDocumentCollections_ThrowsFKConstraintException()
+    public async Task DeleteUser_WithCreatedDocumentCollections_DeletesThemWithTheAccount()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -71,30 +68,23 @@ public class DocumentCollectionUserRestrictionTests : IAsyncLifetime
         _dbContext.DocumentCollections.Add(collection);
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Act & Assert - FK Restrict prevents user deletion
-        // Issue #2708: EF Core may throw either DbUpdateException (from database) or
-        // InvalidOperationException (from change tracker at Remove() or SaveChangesAsync())
-        Exception? exception = null;
-        try
-        {
-            _dbContext.Users.Remove(user);
-            await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
-        catch (Exception ex)
-        {
-            exception = ex;
-        }
+        // #5369: la regola si misura nel database, non nel tracker di EF: si stacca tutto e si cancella la riga.
+        _dbContext.ChangeTracker.Clear();
+        await _dbContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == userId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
-        exception.Should().NotBeNull();
-        (exception is DbUpdateException or InvalidOperationException).Should().BeTrue($"Expected DbUpdateException or InvalidOperationException but got {exception.GetType().Name}: {exception.Message}");
+        // Assert - the collection goes with its creator, the game stays
+        (await _dbContext.DocumentCollections.AsNoTracking()
+            .AnyAsync(c => c.Id == collectionId, TestContext.Current.CancellationToken))
+            .Should().BeFalse();
+        (await _dbContext.SharedGames.IgnoreQueryFilters().AsNoTracking()
+            .AnyAsync(g => g.Id == gameId, TestContext.Current.CancellationToken))
+            .Should().BeTrue();
     }
 
-    /// <summary>
-    /// Issue #2708: EF Core may throw InvalidOperationException instead of DbUpdateException
-    /// when tracked entities have FK constraint violations detected in the change tracker.
-    /// </summary>
     [Fact]
-    public async Task DeleteUser_WithMultipleCreatedCollections_ThrowsFKConstraintException()
+    public async Task DeleteUser_WithMultipleCreatedCollections_DeletesAllOfThem()
     {
         // Arrange
         var userId = Guid.NewGuid();
@@ -115,22 +105,16 @@ public class DocumentCollectionUserRestrictionTests : IAsyncLifetime
         _dbContext.DocumentCollections.AddRange(collection1, collection2, collection3);
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 
-        // Act & Assert - FK Restrict prevents deletion even with multiple collections
-        // Issue #2708: EF Core may throw either DbUpdateException (from database) or
-        // InvalidOperationException (from change tracker at Remove() or SaveChangesAsync())
-        Exception? exception = null;
-        try
-        {
-            _dbContext.Users.Remove(user);
-            await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
-        }
-        catch (Exception ex)
-        {
-            exception = ex;
-        }
+        // #5369: la regola si misura nel database, non nel tracker di EF: si stacca tutto e si cancella la riga.
+        _dbContext.ChangeTracker.Clear();
+        await _dbContext.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == userId)
+            .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
 
-        exception.Should().NotBeNull();
-        (exception is DbUpdateException or InvalidOperationException).Should().BeTrue($"Expected DbUpdateException or InvalidOperationException but got {exception.GetType().Name}: {exception.Message}");
+        // Assert
+        (await _dbContext.DocumentCollections.AsNoTracking()
+            .CountAsync(c => c.CreatedByUserId == userId, TestContext.Current.CancellationToken))
+            .Should().Be(0);
     }
 
     [Fact]

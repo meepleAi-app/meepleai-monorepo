@@ -83,7 +83,7 @@ internal class CreatePromptTemplateCommandHandler : ICommandHandler<CreatePrompt
             Name = template.Name,
             Description = template.Description,
             Category = template.Category,
-            CreatedByUserId = template.CreatedByUserId.ToString(),
+            CreatedByUserId = template.CreatedByUserId.HasValue ? template.CreatedByUserId.Value.ToString() : null,
             CreatedByEmail = user.Email,
             CreatedAt = template.CreatedAt,
             VersionCount = 1,

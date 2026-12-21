@@ -35,7 +35,7 @@ namespace Api.BoundedContexts.SharedGameCatalog.Domain.Events;
 /// </remarks>
 public sealed record MechanicMetricsRecalculatedEvent(
     Guid JobId,
-    Guid TriggeredByUserId,
+    Guid? TriggeredByUserId, // #5369: null quando l'account dell'admin è stato cancellato
     RecalcJobStatus Status,
     int Processed,
     int Failed,

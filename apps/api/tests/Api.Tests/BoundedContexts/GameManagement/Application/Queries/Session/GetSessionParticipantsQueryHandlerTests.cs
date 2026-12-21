@@ -139,7 +139,7 @@ public sealed class GetSessionParticipantsQueryHandlerTests : IDisposable
                 Seat(sessionId, viewer, isActive: false);
                 break;
             case "the creator of another game":
-                viewer = _db.LiveGameSessions.Local.Single(s => s.Id == other).CreatedByUserId;
+                viewer = _db.LiveGameSessions.Local.Single(s => s.Id == other).CreatedByUserId!.Value;
                 break;
             case "an account seated at another game":
                 Seat(other, viewer, isActive: true);

@@ -30,9 +30,10 @@ internal sealed class PdfStateChangedEvent : DomainEventBase
     public PdfProcessingState NewState { get; }
 
     /// <summary>
-    /// Gets the user who uploaded the document (for notification routing).
+    /// Gets the user who uploaded the document (for notification routing). #5369: <c>null</c> quando il suo account è
+    /// stato cancellato, e allora non c'è nessuno da avvisare.
     /// </summary>
-    public Guid UploadedByUserId { get; }
+    public Guid? UploadedByUserId { get; }
 
     /// <summary>
     /// Mirror of <see cref="PdfDocumentId"/> following the convention required by
@@ -52,7 +53,7 @@ internal sealed class PdfStateChangedEvent : DomainEventBase
     /// keeps the SSE payload schema clean (<c>uploadedByUserId</c> remains canonical).
     /// </summary>
     [JsonIgnore]
-    public Guid UserId => UploadedByUserId;
+    public Guid? UserId => UploadedByUserId;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfStateChangedEvent"/> class.
@@ -65,7 +66,7 @@ internal sealed class PdfStateChangedEvent : DomainEventBase
         Guid pdfDocumentId,
         PdfProcessingState previousState,
         PdfProcessingState newState,
-        Guid uploadedByUserId)
+        Guid? uploadedByUserId)
     {
         PdfDocumentId = pdfDocumentId;
         PreviousState = previousState;

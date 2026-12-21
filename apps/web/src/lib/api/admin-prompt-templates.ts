@@ -20,7 +20,7 @@ export interface PromptTemplateDto {
   name: string;
   description: string | null;
   category: string | null;
-  createdByUserId: string;
+  createdByUserId: string | null; // #5369: null when the author's account was deleted
   createdByEmail: string | null;
   createdAt: string;
   versionCount: number;

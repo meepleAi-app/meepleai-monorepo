@@ -47,8 +47,8 @@ internal class GetPromptVersionsQueryHandler : IQueryHandler<GetPromptVersionsQu
                 VersionNumber = v.VersionNumber,
                 Content = v.Content,
                 IsActive = v.IsActive,
-                CreatedByUserId = v.CreatedByUserId.ToString(),
-                CreatedByEmail = v.CreatedBy.Email,
+                CreatedByUserId = v.CreatedByUserId.HasValue ? v.CreatedByUserId.Value.ToString() : null,
+                CreatedByEmail = v.CreatedBy != null ? v.CreatedBy.Email : null,
                 CreatedAt = v.CreatedAt,
                 Metadata = v.Metadata
             })

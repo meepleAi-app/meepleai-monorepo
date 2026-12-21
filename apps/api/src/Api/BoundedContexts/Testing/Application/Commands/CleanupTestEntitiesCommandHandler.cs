@@ -22,7 +22,7 @@ namespace Api.BoundedContexts.Testing.Application.Commands;
 /// UserLibraryEntries → SharedGames → Users.
 /// UserGameSession must be deleted BEFORE UserLibraryEntries (FK child).
 /// Live tracking Sessions must be deleted before their game_night_sessions join source AND before
-/// SharedGames + Users (session_tracking_sessions has Restrict FKs on game_id + user_id).
+/// SharedGames + Users (session_tracking_sessions has a Restrict FK on game_id; user_id is SET NULL since #5369).
 /// UserLibraryEntry must be deleted before SharedGame (FK constraint);
 /// SharedGame must be deleted before User (FK CreatedBy).
 /// </summary>
@@ -108,8 +108,9 @@ internal sealed class CleanupTestEntitiesCommandHandler
         // isLive:true under D4. That row has no TestRunId column of its own, so scope it via the seeded
         // game_night_sessions links (which DO carry TestRunId). It MUST be deleted BEFORE the
         // game_night_sessions delete (the join source) AND before the users + shared_games deletes,
-        // because session_tracking_sessions has Restrict FKs on user_id → users and game_id →
-        // shared_games. Non-live fixtures seed no tracking Session, so this is a no-op for them.
+        // because session_tracking_sessions has a Restrict FK on game_id → shared_games (user_id → users
+        // is SET NULL since #5369, and would leave the row behind without a user). Non-live fixtures
+        // seed no tracking Session, so this is a no-op for them.
         var seededTrackedSessionIds = _db.GameNightSessions
             .Where(s => s.TestRunId == request.TestRunId)
             .Select(s => s.SessionId);
@@ -122,8 +123,8 @@ internal sealed class CleanupTestEntitiesCommandHandler
         // da un `afterEach`, cioe' nel punto meno diagnosticabile possibile.
         //
         // Si aggiunge quindi lo scope DIRETTO: le tracking session del gioco seminato e quelle
-        // dell'utente seminato — gli unici due FK RESTRICT che questa tabella ha verso entita'
-        // che la pulizia cancella.
+        // dell'utente seminato: il FK RESTRICT verso il gioco, e quello verso l'utente, che dalla
+        // #5369 e' SET NULL e lascerebbe la riga senza utente.
         var seededGameIds = _db.SharedGames
             .Where(g => g.TestRunId == request.TestRunId)
             .Select(g => g.Id);
@@ -135,7 +136,7 @@ internal sealed class CleanupTestEntitiesCommandHandler
             .Where(ts =>
                 seededTrackedSessionIds.Contains(ts.Id)
                 || (ts.GameId != null && seededGameIds.Contains(ts.GameId.Value))
-                || seededUserIds.Contains(ts.UserId))
+                || (ts.UserId != null && seededUserIds.Contains(ts.UserId.Value)))
             .ExecuteDeleteAsync(cancellationToken)
             .ConfigureAwait(false);
 

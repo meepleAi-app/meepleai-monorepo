@@ -63,9 +63,14 @@ describe('routableModelGroups', () => {
     expect(routableModelGroups(value)).toEqual({});
   });
 
-  it('skips a group that is not a list, and an entry with no id', () => {
+  it('skips a group that is not a list, and an entry with no id or one that is not text', () => {
     const fromConfiguration = {
-      OpenRouter: [null, { label: 'No id' }, { value: 'openai/gpt-4o', label: 'GPT-4o' }],
+      OpenRouter: [
+        null,
+        { label: 'No id' },
+        { value: 42, label: 'A number' },
+        { value: 'openai/gpt-4o', label: 'GPT-4o' },
+      ],
       Ollama: 'llama3:8b',
     };
 

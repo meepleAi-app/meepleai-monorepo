@@ -71,7 +71,7 @@ export function ComparisonView({ agentId }: { agentId: string }) {
   const [question, setQuestion] = useState('');
   const [results, setResults] = useState<StrategyResult[]>(STRATEGIES.map(emptyResult));
   const [isRunning, setIsRunning] = useState(false);
-  const { systemMessage, currentGameId, modelOverride, providerOverride } = usePlaygroundStore();
+  const { systemMessage, currentGameId, modelOverride } = usePlaygroundStore();
 
   const runComparison = useCallback(async () => {
     if (!agentId) {
@@ -107,7 +107,6 @@ export function ComparisonView({ agentId }: { agentId: string }) {
               gameId: currentGameId,
               strategy,
               modelOverride,
-              providerOverride,
             })
           ),
         });
@@ -186,7 +185,7 @@ export function ComparisonView({ agentId }: { agentId: string }) {
 
     await Promise.allSettled(promises);
     setIsRunning(false);
-  }, [agentId, question, systemMessage, currentGameId, modelOverride, providerOverride]);
+  }, [agentId, question, systemMessage, currentGameId, modelOverride]);
 
   const handleExport = () => {
     const data = {

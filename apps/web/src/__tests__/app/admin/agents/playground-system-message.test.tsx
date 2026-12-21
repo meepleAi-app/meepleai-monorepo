@@ -5,6 +5,9 @@
  * system message into the panel and sent the request from the same closure, so it sent the previous render's value
  * (none on the first run, the last scenario's on the next). The user chose that a run sends the scenario's own system
  * message, or none, and leaves the panel alone. These read the body the page hands to fetch.
+ *
+ * #5460 — the request had a provider the API accepted and never read, and the badge said «Override active» for it. The
+ * provider is now a filter of the list of models, the badge is the model's, and the body carries no provider.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -37,9 +40,13 @@ vi.mock('@/lib/api/context', () => ({
   useApiClient: () => ({ sharedGames: { search: vi.fn().mockResolvedValue({ items: [] }) } }),
 }));
 
+// The configuration is absent unless a test gives the page a list of models (#5460).
+const adminConfig = vi.hoisted(() => ({ providerModels: null as unknown }));
+
 vi.mock('@/hooks/useAdminConfig', () => ({
   useAdminConfig: () => ({ data: undefined }),
-  parseConfigValue: () => null,
+  parseConfigValue: (_config: unknown, key: string) =>
+    key === 'provider_models' ? adminConfig.providerModels : null,
 }));
 
 // The chat, the panels and the scenario list stand in as buttons: what is under test is the body the page sends.
@@ -153,8 +160,11 @@ beforeEach(() => {
       systemMessage: '',
       currentGameId: null,
       strategy: 'SingleModel',
+      modelOverride: null,
+      providerFilter: null,
     });
   });
+  adminConfig.providerModels = null;
   fetchMock.mockReset();
   fetchMock.mockResolvedValue({ ok: true, body: null });
   vi.stubGlobal('fetch', fetchMock);
@@ -266,5 +276,108 @@ describe('the panel’s system message', () => {
     await user.click(screen.getByRole('button', { name: 'send from the chat' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(sentBodies()[0]).not.toHaveProperty('systemMessage');
+  });
+});
+
+describe('the model override (#5460)', () => {
+  it('a provider without a model shows no «Override active»', () => {
+    act(() => usePlaygroundStore.setState({ providerFilter: 'OpenRouter', modelOverride: null }));
+    renderPage();
+
+    expect(screen.queryByText('Override active')).not.toBeInTheDocument();
+  });
+
+  it('a model override shows «Override active»', () => {
+    act(() => usePlaygroundStore.setState({ modelOverride: 'openai/gpt-4o-mini' }));
+    renderPage();
+
+    expect(screen.getByText('Override active')).toBeInTheDocument();
+  });
+
+  it('the chat sends the model override, and no provider', async () => {
+    const user = await renderWithAgent();
+    act(() =>
+      usePlaygroundStore.setState({
+        providerFilter: 'OpenRouter',
+        modelOverride: 'openai/gpt-4o-mini',
+      })
+    );
+
+    await user.click(screen.getByRole('button', { name: 'send from the chat' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(sentBodies()[0]).toMatchObject({ modelOverride: 'openai/gpt-4o-mini' });
+    expect(sentBodies()[0]).not.toHaveProperty('providerOverride');
+  });
+
+  it('with the fallback list, offers only the providers its models route to', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+
+    const options = await screen.findAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual([
+      'Agent default',
+      'OpenRouter',
+      'Ollama',
+    ]);
+  });
+
+  it('choosing «Agent default» clears the model, so the agent’s own model answers', async () => {
+    act(() =>
+      usePlaygroundStore.setState({
+        providerFilter: 'OpenRouter',
+        modelOverride: 'openai/gpt-4o-mini',
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+    await user.click(await screen.findByRole('option', { name: 'Agent default' }));
+
+    expect(usePlaygroundStore.getState()).toMatchObject({
+      providerFilter: null,
+      modelOverride: null,
+    });
+    expect(screen.queryByText('Override active')).not.toBeInTheDocument();
+  });
+
+  it('choosing a provider that does not list the model clears it', async () => {
+    act(() =>
+      usePlaygroundStore.setState({
+        providerFilter: 'OpenRouter',
+        modelOverride: 'openai/gpt-4o-mini',
+      })
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+    await user.click(await screen.findByRole('option', { name: 'Ollama' }));
+
+    expect(usePlaygroundStore.getState()).toMatchObject({
+      providerFilter: 'Ollama',
+      modelOverride: null,
+    });
+  });
+
+  it('drops from the configuration’s list the models no client serves, and their empty group', async () => {
+    adminConfig.providerModels = {
+      OpenRouter: [{ value: 'openai/gpt-4o', label: 'GPT-4o' }],
+      Anthropic: [{ value: 'claude-3-opus-20240229', label: 'Claude 3 Opus' }],
+    };
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: /advanced options/i }));
+    await user.click(screen.getByRole('combobox', { name: 'Provider' }));
+
+    const options = await screen.findAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual(['Agent default', 'OpenRouter']);
   });
 });

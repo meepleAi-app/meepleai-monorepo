@@ -51,6 +51,7 @@ public sealed class PlaygroundChatSystemMessageHostFixture(SharedTestcontainersF
 [Trait("Dependency", "PostgreSQL")]
 [Trait("BoundedContext", "KnowledgeBase")]
 [Trait("Issue", "5423")]
+[Trait("Issue", "5460")]
 public sealed class PlaygroundChatSystemMessageEndpointTests
     : IClassFixture<PlaygroundChatSystemMessageHostFixture>, IAsyncLifetime
 {
@@ -130,6 +131,20 @@ public sealed class PlaygroundChatSystemMessageEndpointTests
     {
         var body = Contract("playground-chat.json");
         body["query"] = "the field an old client sent in place of message";
+
+        using var response = await SendAsync(body);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        _hostFixture.Llm.LastSystemPrompt.Should().BeNull();
+    }
+
+    // #5460: the request had a provider field the handler never read. It is gone, and the panel no longer sends it; a
+    // client that still does is refused like any unknown field, instead of being answered by the agent's usual provider.
+    [Fact]
+    public async Task AProviderOverride_Returns400_AndNothingReachesTheModel()
+    {
+        var body = Contract("playground-chat.json");
+        body["providerOverride"] = "Ollama";
 
         using var response = await SendAsync(body);
 

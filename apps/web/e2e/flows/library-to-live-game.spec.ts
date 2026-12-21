@@ -1,9 +1,8 @@
 /**
  * #5315 (tappa 2 di #5297, decisione 14 del piano): dalla libreria alla partita, sul telefono. La copertina del gioco
  * apre la pagina del gioco, «Gioca adesso» il foglio «Chi gioca?», e «Inizia la partita» crea, fa sedere e avvia la
- * partita in una richiesta sola, poi porta alla pagina live. Due percorsi: un gioco del catalogo dalla libreria, e un
- * gioco privato senza PDF dalla lista dei giochi privati (la libreria del catalogo non li elenca:
- * `GetUserLibraryQueryHandler`).
+ * partita in una richiesta sola, poi porta alla pagina live. Due percorsi, tutti e due dalla libreria (`/library`, la home
+ * «I miei giochi», che dal #5464 elenca anche i giochi privati): un gioco del catalogo, e un gioco privato senza PDF.
  *
  * I link vecchi portano allo stesso avvio (Review Focus del piano, «Link vecchi»): `/sessions/new?gameId=` apre la pagina
  * del gioco con il foglio aperto, anche per un gioco privato (tre pagine: `/sessions/new`, `/library/[id]`,
@@ -89,8 +88,8 @@ interface FakeBackendOptions {
   /** The catalog game is in the library of the user (default). Out of it, the library answers 404 for it. */
   readonly inLibrary?: boolean;
   /**
-   * Other catalog games in the library, added after Catan, so that the library lists them first and Catan's card is
-   * reached by scrolling the list. Never opened: no route of the fake serves their pages.
+   * Other catalog games in the library, whose titles sort before Catan's, so that the library lists them first and
+   * Catan's card is reached by scrolling the list. Never opened: no route of the fake serves their pages.
    */
   readonly otherGames?: number;
 }
@@ -272,8 +271,8 @@ class FakeBackend {
     if (at('GET', '/api/v1/status-banner') || at('GET', '/api/v1/sessions/current')) {
       return route.fulfill({ status: 204 });
     }
-    // #5464: the bar of the game in progress, on top of every page of the shell. The pages under test are the game page and
-    // the live page (immersive), where it renders nothing whatever the answer: «nothing in progress», 204.
+    // #5464: the bar of the game in progress, on top of every page of the shell. The user has none until the test starts one,
+    // and the live page it opens is immersive (no bar): «nothing in progress», 204.
     if (at('GET', '/api/v1/live-sessions/in-progress')) {
       return route.fulfill({ status: 204 });
     }
@@ -285,10 +284,6 @@ class FakeBackend {
         pageSize: Number(url.searchParams.get('limit') ?? 1),
       });
     }
-    if (at('GET', '/api/v1/chat-threads/conversations')) {
-      // The chat source of the library hub (#5367): no conversation. `ConversationList`, as `useMyConversations` reads it.
-      return json(200, { items: [], totalCount: 0, page: 1, pageSize: 50 });
-    }
 
     // No game books (the libro-game view, and the counters of `useLibraryGameDetail`); the endpoints answer [] for a
     // user without them. Asked at `http://localhost:8080`, not at the page's origin.
@@ -296,30 +291,12 @@ class FakeBackend {
       return json(200, []);
     }
 
-    if (this.scenario === 'catalog') {
-      // ── The library: one catalog game, Catan, or nothing; nothing in its other sources ──
-      if (at('GET', '/api/v1/library')) {
-        const items = [
-          ...Array.from({ length: this.otherGames }, (_, index) => this.otherLibraryEntry(index)),
-          ...(this.inLibrary ? [this.libraryEntry()] : []),
-        ];
-        return json(200, {
-          items,
-          page: 1,
-          pageSize: 50,
-          totalCount: items.length,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        });
-      }
-      if (at('GET', '/api/v1/kb-docs')) {
-        return json(200, { items: [], total: 0, page: 1, pageSize: 20 });
-      }
-      if (at('GET', '/api/v1/activity')) {
-        return json(200, { success: true, items: [], count: 0 });
-      }
+    // ── The library, `/library` (#5464): the games of the scenario, the catalog ones and the private ones in one list ──
+    if (at('GET', '/api/v1/library/home')) {
+      return json(200, { games: this.homeGames() });
+    }
 
+    if (this.scenario === 'catalog') {
       // ── The page of the game ──
       if (at('GET', `/api/v1/library/games/${GAME_ID}`)) {
         // Out of the library, the server answers 404 (`GetGameDetailQueryHandler`, no entry).
@@ -339,18 +316,7 @@ class FakeBackend {
         return json(404, { error: 'no memory yet' });
       }
     } else {
-      // ── The private games of the user, and the page of the one of the test ──
-      if (at('GET', '/api/v1/private-games')) {
-        return json(200, {
-          items: [this.privateGame()],
-          page: 1,
-          pageSize: 12,
-          totalCount: 1,
-          totalPages: 1,
-          hasNextPage: false,
-          hasPreviousPage: false,
-        });
-      }
+      // ── The page of the private game of the test ──
       if (at('GET', `/api/v1/private-games/${PRIVATE_GAME_ID}`)) {
         return json(200, this.privateGame());
       }
@@ -451,59 +417,49 @@ class FakeBackend {
     return url.searchParams.get(param) === this.gameId() && url.searchParams.size === 1;
   }
 
-  /** `UserLibraryEntryDto` of Catan, in the list of the library. */
-  private libraryEntry() {
-    return {
-      id: LIBRARY_ENTRY_ID,
-      userId: USER_ID,
-      gameId: GAME_ID,
-      gameTitle: 'Catan',
-      gamePublisher: 'Kosmos',
-      gameYearPublished: 1995,
-      gameIconUrl: null,
-      gameImageUrl: null,
+  /**
+   * `LibraryHomeGame` (`GET /library/home`) of the scenario. The catalog one: Catan if it is in the library, after
+   * `otherGames` games whose titles sort before it (the home lists by title, so that Catan's card is reached by
+   * scrolling the list). The private one: the game of the user, which the list now has.
+   */
+  private homeGames() {
+    const game = (
+      gameId: string,
+      isPrivate: boolean,
+      title: string,
+      tint: 'Bosco' | 'Terracotta',
+      minPlayers: number,
+      maxPlayers: number,
+      rulesReady: boolean
+    ) => ({
+      gameId,
+      isPrivate,
+      title,
+      tint,
       coverUrl: null,
-      addedAt: NOW,
-      notes: null,
-      isFavorite: false,
-      currentState: 'Owned',
-      stateChangedAt: null,
-      stateNotes: null,
-      hasKb: true,
-      kbCardCount: 1,
-      kbIndexedCount: 1,
-      kbProcessingCount: 0,
-      ownershipDeclaredAt: NOW,
-      hasRagAccess: true,
-      agentIsOwned: true,
-      minPlayers: 3,
-      maxPlayers: 4,
-      playingTimeMinutes: 90,
-      complexityRating: null,
-      averageRating: null,
-      timesPlayed: 0,
-      lastPlayed: null,
-    };
-  }
-
-  /** Another catalog game of the library (`otherGames`), added `index + 1` minutes after Catan. */
-  private otherLibraryEntry(index: number) {
-    const n = String(index + 1).padStart(12, '0');
-    return {
-      ...this.libraryEntry(),
-      id: `7c6b5a4d-3e2f-4a1b-8c9d-${n}`,
-      gameId: `8d7c6b5a-4e3f-4b2a-9c8d-${n}`,
-      gameTitle: `Gioco ${index + 1}`,
-      gamePublisher: null,
-      gameYearPublished: null,
-      addedAt: new Date(Date.parse(NOW) + (index + 1) * 60_000).toISOString(),
-      hasKb: false,
-      kbCardCount: 0,
-      kbIndexedCount: 0,
-      ownershipDeclaredAt: null,
-      hasRagAccess: false,
-      agentIsOwned: false,
-    };
+      minPlayers,
+      maxPlayers,
+      rulesReady,
+      lastCompletedAt: null,
+      inProgress: false,
+    });
+    if (this.scenario === 'private') {
+      return [game(PRIVATE_GAME_ID, true, 'Tombola di famiglia', 'Terracotta', 2, 10, false)];
+    }
+    return [
+      ...Array.from({ length: this.otherGames }, (_, index) =>
+        game(
+          `8d7c6b5a-4e3f-4b2a-9c8d-${String(index + 1).padStart(12, '0')}`,
+          false,
+          `Alfa ${index + 1}`,
+          'Bosco',
+          3,
+          4,
+          false
+        )
+      ),
+      ...(this.inLibrary ? [game(GAME_ID, false, 'Catan', 'Bosco', 3, 4, true)] : []),
+    ];
   }
 
   /** `GameDetailDto` (`GET /library/games/{id}`): Catan is in the library. */
@@ -772,9 +728,12 @@ test.describe('from the library to a started game, on the phone (#5315)', () => 
   }) => {
     const backend = fakeBackend('private');
     await backend.install(page);
-    await page.goto('/library/private');
+    await page.goto('/library');
 
-    const card = page.getByTestId('games-grid').getByText('Tombola di famiglia');
+    // The home lists the private games with the catalog ones (#5464): the card is the same, and leads to the private page.
+    const card = page.locator('[data-slot="library-grid-card"]', {
+      hasText: 'Tombola di famiglia',
+    });
     await expect(card).toBeVisible();
     const paths = recordPaths(page);
     await card.click();

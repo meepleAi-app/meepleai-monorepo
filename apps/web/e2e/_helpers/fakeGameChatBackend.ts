@@ -2,10 +2,15 @@
  * Il finto backend della chat del gioco (#5367, tappa 3 di #5297, compito D15). Lo usano il percorso sul telefono
  * (`flows/library-to-rules-question.spec.ts`) e la chat di `journeys/pre-game.spec.ts`.
  *
- * Tiene in memoria l'utente, un gioco nella sua libreria (del catalogo, Porto Ventoso, o privato, La tana dei draghi),
+ * Tiene in memoria l'utente, due giochi nella sua libreria (uno del catalogo, Porto Ventoso, e uno privato, La tana dei
+ * draghi: quello di cui parla il test è `privateGame`, e l'altro c'è perché la home, «I miei giochi», ne abbia due),
  * il manuale del gioco e le sue conversazioni. Risponde a ogni richiesta a `/api/v1/`, qualunque sia l'host, e le
  * registra col loro corpo (`requests`). Una richiesta che nessuna rotta serve riceve 404, così nessuna arriva a
  * un'API vera, e resta da parte: `assertEveryRequestServed` la fa fallire, dallo smontaggio del fixture dello spec.
+ *
+ * La partita in corso (#5464): il finto ne tiene al più una, del gioco del test, e la barra «Partita in corso» la legge da
+ * `GET /live-sessions/in-progress` (204 senza). `startGame()` la avvia e `endGame()` la chiude; con la partita avviata il
+ * finto serve anche la pagina live che «Riprendi» apre (`/sessions/{id}/live`).
  *
  * Come il server (D1, D2, D5):
  * - il primo invio crea il thread (`POST /chat-threads`), e lo stream gli chiede con quel `chatId`;
@@ -58,17 +63,21 @@ export interface FakeGameChatOptions {
   /** `forbidden`: il download del manuale (`GET /pdfs/{id}/download`) risponde 403. */
   readonly manualPage?: 'ok' | 'forbidden';
   /**
-   * #5406, #5464: `paused`, una partita in pausa di questo gioco (`GET /live-sessions/in-progress` risponde 200), che
-   * monta la barra della partita in corso sotto le barre in alto. La barra non c'è sulla pagina del gioco della partita,
-   * ma c'è sulla chat (`/library/{id}/agent`). Il default è `none`, 204.
+   * #5406, #5464: una partita di questo gioco già avviata (`GET /live-sessions/in-progress` risponde 200), che monta la
+   * barra della partita in corso sotto le barre in alto: `paused`, in pausa dal 19 dicembre; `playing`, in corso da 45
+   * minuti (come `startGame()`). La barra non c'è sulla pagina del gioco della partita, ma c'è sulla chat
+   * (`/library/{id}/agent`). Il default è `none`, 204.
    */
-  readonly currentSession?: 'none' | 'paused';
+  readonly currentSession?: 'none' | 'paused' | 'playing';
   /** #5406: `false` mostra il banner della verifica dell'email sopra la pagina. Il default è `true`. */
   readonly emailVerified?: boolean;
 }
 
 const USER_ID = 'd15a0000-0000-4111-8111-000000000001';
 const LIBRARY_ENTRY_ID = 'd15a0000-0000-4111-8111-000000000002';
+
+/** L'id della partita che il finto tiene (#5464): quello di `/sessions/{id}/live`, e che «Riprendi» apre. */
+export const FAKE_LIVE_SESSION_ID = 'd15a0000-0000-4111-8111-0000000000f1';
 
 /** Il gioco del catalogo, nella libreria dell'utente, col suo regolamento. La risposta rimanda a p. 2. */
 export const FAKE_CATALOG_GAME = {
@@ -163,8 +172,20 @@ interface QaStreamBody {
   readonly continuationToken?: string;
 }
 
+/** La partita in corso del finto (#5464): una sola, del gioco del test. */
+interface FakeLiveSession {
+  readonly status: 'InProgress' | 'Paused';
+  readonly startedAt: string;
+  readonly pausedAt: string | null;
+}
+
+/** I giocatori seduti alla partita del finto: la barra dice «3 giocatori». */
+const LIVE_PLAYER_NAMES = ['Giulia', 'Marco', 'Luca'] as const;
+
 /** Una risposta del finto. */
 interface Reply {
+  /** Non si risponde: la richiesta resta aperta, come lo stream della partita. */
+  readonly hold?: true;
   readonly status: number;
   /** Il corpo in JSON; senza, `body`. */
   readonly json?: unknown;
@@ -175,6 +196,8 @@ interface Reply {
 const json = (status: number, payload: unknown): Reply => ({ status, json: payload });
 const NOT_FOUND: Reply = json(404, { error: 'not found' });
 const NO_CONTENT: Reply = { status: 204 };
+/** Lo stream della partita: nessun evento, e resta aperto (vedi `FakeGameChatBackend.live`). */
+const HELD_OPEN: Reply = { hold: true, status: 200 };
 
 export class FakeGameChatBackend {
   private readonly recorded: RecordedRequest[] = [];
@@ -189,8 +212,9 @@ export class FakeGameChatBackend {
   private readonly privateGame: boolean;
   private readonly stream: FakeStreamScenario;
   private readonly manualPage: NonNullable<FakeGameChatOptions['manualPage']>;
-  private readonly currentSession: NonNullable<FakeGameChatOptions['currentSession']>;
   private readonly emailVerified: boolean;
+  /** La partita in corso (#5464): `null` finché nessuna è avviata, e dopo `endGame()`. */
+  private session: FakeLiveSession | null;
 
   /** Quando riparte la quota dello scenario `quota`: fra due ore, al minuto. */
   readonly quotaResetsAt: Date;
@@ -203,8 +227,8 @@ export class FakeGameChatBackend {
     this.privateGame = options.privateGame ?? false;
     this.stream = options.stream ?? 'answer';
     this.manualPage = options.manualPage ?? 'ok';
-    this.currentSession = options.currentSession ?? 'none';
     this.emailVerified = options.emailVerified ?? true;
+    this.session = startedSession(options.currentSession ?? 'none');
     const inTwoHours = Date.now() + 2 * 60 * 60 * 1000;
     this.quotaResetsAt = new Date(inTwoHours - (inTwoHours % 60_000));
   }
@@ -218,7 +242,24 @@ export class FakeGameChatBackend {
     // Il banner dei cookie copre il fondo della pagina, dove sta il campo della domanda.
     await seedCookieConsent(this.page);
     await seedAuthSession(this.page);
+    // La pagina live della partita apre il suo hub SignalR sull'host dell'API (`getHubBase()`, un indirizzo assoluto, non
+    // sotto /api/v1): rifiutato qui, così il browser non arriva mai a un'API vera, e la pagina va avanti senza.
+    await this.page.context().route('**/hubs/**', route => route.abort('failed'));
     await this.page.context().route('**/api/v1/**', route => this.handle(route));
+  }
+
+  /**
+   * #5464: avvia la partita del gioco del test, in corso da 45 minuti, con tre giocatori. Da qui `GET
+   * /live-sessions/in-progress` la dà (la barra «Partita in corso»), e il finto serve la pagina live che «Riprendi» apre.
+   * Va prima che la pagina chieda: una pagina già aperta se ne accorge alla prossima lettura.
+   */
+  startGame(): void {
+    this.session = startedSession('playing');
+  }
+
+  /** #5464: chiude la partita. `GET /live-sessions/in-progress` risponde 204, e la pagina live non c'è più. */
+  endGame(): void {
+    this.session = null;
   }
 
   /** Le richieste arrivate con quel metodo e un percorso (senza la query) che `path` riconosce, in ordine. */
@@ -268,11 +309,16 @@ export class FakeGameChatBackend {
     this.lastRequestAt = Date.now();
 
     const reply =
-      this.shell(method, url) ?? this.gameRoutes(method, url) ?? this.chat(method, url, body);
+      this.shell(method, url) ??
+      this.gameRoutes(method, url) ??
+      this.live(method, url) ??
+      this.chat(method, url, body);
     if (reply === undefined) {
       this.unserved.push(`${method} ${url.pathname}${url.search}`);
       return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
     }
+    // Non si risponde: la richiesta resta aperta, e finisce con la pagina.
+    if (reply.hold) return;
     if (reply.json !== undefined) {
       return route.fulfill({
         status: reply.status,
@@ -315,21 +361,21 @@ export class FakeGameChatBackend {
         remainingMinutes: 60,
       });
     }
-    // #5464: la barra della partita in corso, in cima a ogni pagina della shell. Una partita in pausa di questo gioco, o
-    // nessuna (204).
+    // #5464: la barra della partita in corso, in cima a ogni pagina della shell. La partita del finto, avviata e non
+    // chiusa, o nessuna (204). `InProgressLiveSessionDto`: il gioco è quello del test, con la sua tinta.
     if (at('GET', '/api/v1/live-sessions/in-progress')) {
-      if (this.currentSession !== 'paused') return NO_CONTENT;
+      if (this.session === null) return NO_CONTENT;
       return json(200, {
-        id: 'd15a0000-0000-4111-8111-0000000000f1',
-        status: 'Paused',
-        startedAt: '2026-12-19T20:00:00Z',
-        pausedAt: '2026-12-19T20:30:00Z',
-        playerCount: 3,
+        id: FAKE_LIVE_SESSION_ID,
+        status: this.session.status,
+        startedAt: this.session.startedAt,
+        pausedAt: this.session.pausedAt,
+        playerCount: LIVE_PLAYER_NAMES.length,
         game: {
           id: this.game.id,
           isPrivate: this.privateGame,
           title: this.game.title,
-          tint: 'Terracotta',
+          tint: this.tintOf(this.game.id),
           coverUrl: null,
         },
       });
@@ -350,24 +396,9 @@ export class FakeGameChatBackend {
     if (at('GET', '/api/v1/gamebooks') || at('GET', '/api/v1/gamebook/books')) {
       return json(200, []);
     }
-    // La libreria: il gioco del catalogo, o niente; niente nelle altre fonti dell'hub.
-    if (at('GET', '/api/v1/library')) {
-      const items = this.privateGame ? [] : [libraryEntry()];
-      return json(200, {
-        items,
-        page: 1,
-        pageSize: 50,
-        totalCount: items.length,
-        totalPages: 1,
-        hasNextPage: false,
-        hasPreviousPage: false,
-      });
-    }
-    if (at('GET', '/api/v1/kb-docs')) {
-      return json(200, { items: [], total: 0, page: 1, pageSize: 20 });
-    }
-    if (at('GET', '/api/v1/activity')) {
-      return json(200, { success: true, items: [], count: 0 });
+    // #5464: la home, «I miei giochi»: la sola richiesta che `/library` fa. Un elemento per gioco dell'utente.
+    if (at('GET', '/api/v1/library/home')) {
+      return json(200, { games: this.homeGames() });
     }
     return undefined;
   }
@@ -402,6 +433,36 @@ export class FakeGameChatBackend {
       return json(200, { active: null, lastCompleted: null });
     }
     return undefined;
+  }
+
+  /**
+   * La pagina live della partita avviata (`/sessions/{id}/live`), che «Riprendi» apre: la partita, il diario, l'assistente
+   * e lo stream degli eventi. Senza partita (mai avviata, o chiusa) nessuna di queste rotte c'è, come sul server.
+   */
+  private live(method: string, url: URL): Reply | undefined {
+    if (method !== 'GET' || this.session === null) return undefined;
+    const base = `/api/v1/live-sessions/${FAKE_LIVE_SESSION_ID}`;
+    switch (url.pathname) {
+      case base:
+        return json(200, this.liveSessionDto(this.session));
+      case `${base}/diary`:
+        return json(200, []);
+      case `${base}/assistant`:
+        // `SessionAssistantPanelDto` di una partita appena avviata: ancora niente di detto. `rulesLoaded` è null per un
+        // gioco privato.
+        return json(200, {
+          availability: { enabled: true, code: null },
+          messages: [],
+          proposals: [],
+          rulesLoaded: this.privateGame ? null : true,
+        });
+      case `${base}/stream`:
+        // Nessun evento, e lo stream resta aperto: un corpo risposto lo chiude, e `useSessionStream` lo riapre un secondo
+        // dopo, qualunque sia `retry:`, finché la pagina vive.
+        return HELD_OPEN;
+      default:
+        return undefined;
+    }
   }
 
   /** Le conversazioni, lo stream e la pagina del manuale. */
@@ -636,6 +697,78 @@ export class FakeGameChatBackend {
     return url.searchParams.get(param) === this.game.id && url.searchParams.size === 1;
   }
 
+  /** La tinta di un gioco del finto: quella che il server manda con la copertina, e senza copertina la sua tinta. */
+  private tintOf(gameId: string): 'Bosco' | 'Terracotta' {
+    return gameId === FAKE_PRIVATE_GAME.id ? 'Terracotta' : 'Bosco';
+  }
+
+  /**
+   * `LibraryHomeGame` dei due giochi del finto (`GET /library/home`), quello del test per primo. Solo il gioco del test ha le
+   * regole come dice `rules`: l'altro non le ha pronte, così «Regole pronte» ha qualcosa da lasciare fuori. La partita
+   * avviata, se c'è, è del gioco del test.
+   */
+  private homeGames() {
+    const other = this.privateGame ? FAKE_CATALOG_GAME : FAKE_PRIVATE_GAME;
+    return [this.game, other].map(game => {
+      const underTest = game.id === this.game.id;
+      return {
+        gameId: game.id,
+        isPrivate: game.id === FAKE_PRIVATE_GAME.id,
+        title: game.title,
+        tint: this.tintOf(game.id),
+        coverUrl: null,
+        minPlayers: 2,
+        maxPlayers: game.id === FAKE_PRIVATE_GAME.id ? 5 : 4,
+        rulesReady: underTest && this.rules === 'ready',
+        lastCompletedAt: null,
+        inProgress: underTest && this.session !== null,
+      };
+    });
+  }
+
+  /** `LiveSessionDto` (`GET /live-sessions/{id}`) della partita del finto, con i suoi tre giocatori. */
+  private liveSessionDto(session: FakeLiveSession) {
+    const players = LIVE_PLAYER_NAMES.map((displayName, index) => ({
+      id: `d15a0000-0000-4111-8111-3${String(index + 1).padStart(11, '0')}`,
+      userId: index === 0 ? USER_ID : null,
+      displayName,
+      avatarUrl: null,
+      color: ['Red', 'Blue', 'Green'][index],
+      role: index === 0 ? 'Host' : 'Player',
+      teamId: null,
+      totalScore: 0,
+      currentRank: index + 1,
+      joinedAt: session.startedAt,
+      isActive: true,
+    }));
+    return {
+      id: FAKE_LIVE_SESSION_ID,
+      sessionCode: 'ABC123',
+      // Un gioco privato non è mai `gameId`, la colonna dei giochi del catalogo.
+      gameId: this.privateGame ? null : this.game.id,
+      gameName: this.game.title,
+      gameSlug: 'gioco',
+      createdByUserId: USER_ID,
+      status: session.status,
+      visibility: 'Private',
+      groupId: null,
+      createdAt: session.startedAt,
+      startedAt: session.startedAt,
+      pausedAt: session.pausedAt,
+      completedAt: null,
+      updatedAt: session.startedAt,
+      lastSavedAt: null,
+      currentTurnIndex: 0,
+      currentTurnPlayerId: players[0].id,
+      agentMode: 'None',
+      notes: null,
+      players,
+      teams: [],
+      roundScores: [],
+      scoringConfig: { enabledDimensions: ['Punti'], dimensionUnits: { Punti: 'pts' } },
+    };
+  }
+
   /** `GET /knowledge-base/{id}/status`, letto come lo legge `kbReadiness` (#5280). */
   private rulesStatus() {
     switch (this.rules) {
@@ -702,6 +835,31 @@ export class FakeGameChatBackend {
   }
 }
 
+/**
+ * La partita del finto: `none` nessuna; `playing` in corso da 45 minuti; `paused` in pausa, avviata il 19 dicembre e
+ * ferma da mezz'ora dopo (una data fissa: la barra dice «In pausa da…»).
+ */
+function startedSession(
+  kind: NonNullable<FakeGameChatOptions['currentSession']>
+): FakeLiveSession | null {
+  switch (kind) {
+    case 'none':
+      return null;
+    case 'paused':
+      return {
+        status: 'Paused',
+        startedAt: '2026-12-19T20:00:00Z',
+        pausedAt: '2026-12-19T20:30:00Z',
+      };
+    case 'playing':
+      return {
+        status: 'InProgress',
+        startedAt: new Date(Date.now() - 45 * 60_000).toISOString(),
+        pausedAt: null,
+      };
+  }
+}
+
 /** Da quando il thread è fermo: l'ultimo messaggio, o la creazione. */
 function lastActivity(thread: FakeThread): string {
   return thread.messages.at(-1)?.timestamp ?? thread.createdAt;
@@ -723,41 +881,6 @@ function sse(events: ReadonlyArray<{ readonly type: number; readonly data: unkno
     status: 200,
     contentType: 'text/event-stream',
     body: events.map(event => `data: ${JSON.stringify({ ...event, timestamp })}\n\n`).join(''),
-  };
-}
-
-/** `UserLibraryEntryDto` di Porto Ventoso, nella lista della libreria. */
-function libraryEntry() {
-  return {
-    id: LIBRARY_ENTRY_ID,
-    userId: USER_ID,
-    gameId: FAKE_CATALOG_GAME.id,
-    gameTitle: FAKE_CATALOG_GAME.title,
-    gamePublisher: 'Edizioni del Faro',
-    gameYearPublished: 2024,
-    gameIconUrl: null,
-    gameImageUrl: null,
-    coverUrl: null,
-    addedAt: '2026-12-01T18:00:00Z',
-    notes: null,
-    isFavorite: false,
-    currentState: 'Owned',
-    stateChangedAt: null,
-    stateNotes: null,
-    hasKb: true,
-    kbCardCount: 1,
-    kbIndexedCount: 1,
-    kbProcessingCount: 0,
-    ownershipDeclaredAt: '2026-12-01T18:00:00Z',
-    hasRagAccess: true,
-    agentIsOwned: true,
-    minPlayers: 2,
-    maxPlayers: 4,
-    playingTimeMinutes: 45,
-    complexityRating: null,
-    averageRating: null,
-    timesPlayed: 0,
-    lastPlayed: null,
   };
 }
 
@@ -930,6 +1053,21 @@ async function settleScreen(page: Page): Promise<void> {
  * registrazione della PWA fallisce e lo scrive con `console.error`.
  */
 const HIDE_DEV_INDICATOR = 'nextjs-portal { display: none !important; }';
+
+/**
+ * Sotto `next dev` l'indicatore (`<nextjs-portal>`) sta in basso a sinistra, sopra la scheda «Giochi» della barra in basso,
+ * e intercetta i tocchi: Playwright aspetta che sia libera, e non lo diventa. Sotto `next start` (CI) non c'è. Lo spec che
+ * tocca la barra in basso lo nasconde in ogni pagina che apre.
+ */
+export async function hideNextDevIndicator(page: Page): Promise<void> {
+  await page.addInitScript(css => {
+    document.addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style');
+      style.textContent = css;
+      document.head.append(style);
+    });
+  }, HIDE_DEV_INDICATOR);
+}
 
 /**
  * Le schermate di ciò che la pagina mostra ora, per la PR (D-16): a 390×844 e a 1280×860, in chiaro e in scuro,

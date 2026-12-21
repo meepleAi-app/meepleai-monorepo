@@ -41,6 +41,7 @@
 
 import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 
+import { HIDE_DEV_INDICATOR } from './hideNextDevIndicator';
 import { seedAuthSession } from './seedAuthSession';
 import { seedCookieConsent } from './seedCookieConsent';
 
@@ -1046,27 +1047,6 @@ async function settleScreen(page: Page): Promise<void> {
       )
   );
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
-}
-
-/**
- * L'indicatore di `next dev` non è della pagina. Con il service worker bloccato segna sempre un problema: la
- * registrazione della PWA fallisce e lo scrive con `console.error`.
- */
-const HIDE_DEV_INDICATOR = 'nextjs-portal { display: none !important; }';
-
-/**
- * Sotto `next dev` l'indicatore (`<nextjs-portal>`) sta in basso a sinistra, sopra la scheda «Giochi» della barra in basso,
- * e intercetta i tocchi: Playwright aspetta che sia libera, e non lo diventa. Sotto `next start` (CI) non c'è. Lo spec che
- * tocca la barra in basso lo nasconde in ogni pagina che apre.
- */
-export async function hideNextDevIndicator(page: Page): Promise<void> {
-  await page.addInitScript(css => {
-    document.addEventListener('DOMContentLoaded', () => {
-      const style = document.createElement('style');
-      style.textContent = css;
-      document.head.append(style);
-    });
-  }, HIDE_DEV_INDICATOR);
 }
 
 /**

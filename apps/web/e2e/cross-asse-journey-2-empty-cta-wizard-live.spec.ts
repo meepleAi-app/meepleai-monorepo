@@ -56,7 +56,7 @@ import { cleanupTestEntities, newTestRunId, seedLibraryGame } from './_helpers/s
  *
  * **CI gate**: non-blocking on main-dev (DEC-C-4). Blocking on main-staging.
  */
-test.describe('Cross-Asse Journey #2 — Empty CTA → wizard 4-step → live opt-in', () => {
+test.describe('Cross-Asse Journey #2 — wizard 4-step → publish → live opt-in', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Chromium-only for speed');
 
   let testRunId: string;

@@ -36,7 +36,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
 
-import { FAKE_CATALOG_GAME, hideNextDevIndicator } from '../_helpers/fakeGameChatBackend';
+import { FAKE_CATALOG_GAME } from '../_helpers/fakeGameChatBackend';
 import {
   ask,
   askAndWait,
@@ -46,6 +46,7 @@ import {
   QUESTION,
   questionField,
 } from '../_helpers/gameChatSpecKit';
+import { hideNextDevIndicator } from '../_helpers/hideNextDevIndicator';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 

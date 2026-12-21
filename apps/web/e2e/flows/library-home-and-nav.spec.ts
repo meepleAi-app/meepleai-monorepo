@@ -25,9 +25,9 @@ import {
   FAKE_CATALOG_GAME,
   FAKE_LIVE_SESSION_ID,
   FAKE_PRIVATE_GAME,
-  hideNextDevIndicator,
 } from '../_helpers/fakeGameChatBackend';
 import { chatBackendTest as test, expectSettled } from '../_helpers/gameChatSpecKit';
+import { hideNextDevIndicator } from '../_helpers/hideNextDevIndicator';
 
 test.use({ serviceWorkers: 'block', locale: 'it-IT' });
 // Il telefono: una sola esecuzione, sul progetto mobile-chrome (390×844). Gli altri progetti lo saltano.

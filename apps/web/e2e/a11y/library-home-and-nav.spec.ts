@@ -128,7 +128,9 @@ test.describe('La home e la navigazione — accessibility @a11y', () => {
         await useTheme(page, theme);
         await page.goto('/me');
         await expect(page.getByRole('heading', { level: 1, name: 'Tu' })).toBeVisible();
-        await expect(page.getByTestId('nav-me-chat')).toBeVisible();
+        await expect(
+          page.getByTestId('me-daily').getByRole('link', { name: 'Le tue conversazioni' })
+        ).toBeVisible();
 
         await expectNoViolations(page, theme, `/me, ${screen.name}`);
       });

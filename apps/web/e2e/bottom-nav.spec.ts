@@ -14,7 +14,7 @@
  */
 import { test, expect, type Route } from '@playwright/test';
 
-import { hideNextDevIndicator } from './_helpers/fakeGameChatBackend';
+import { hideNextDevIndicator } from './_helpers/hideNextDevIndicator';
 import { mockAuthEndpoints, mockLibraryHome, seedAuthSession } from './_helpers/seedAuthSession';
 import { seedCookieConsent } from './_helpers/seedCookieConsent';
 

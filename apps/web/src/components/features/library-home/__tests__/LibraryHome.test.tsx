@@ -561,7 +561,8 @@ describe('LibraryHome — gli altri stati', () => {
 
 describe('LibraryHome — il ritorno sulla pagina', () => {
   // `invalidateQueries` rilegge solo le query con un osservatore montato, e il default dell'app è
-  // `refetchOnMount: false`: chi torna su `/library` dopo una scrittura fatta altrove vedeva l'elenco in cache.
+  // `refetchOnMount: false` (la home lo porta a `true`): senza, chi torna su `/library` dopo una scrittura fatta
+  // altrove vedeva l'elenco in cache.
   // Il client è `makeQueryClient()`, cioè i default dell'app; fra le due visite la pagina è smontata.
   const withoutPrivateGame = () => ({
     games: rawLibrary().games.filter(game => game.gameId !== PRIVATE_ID),

@@ -293,8 +293,8 @@ describe('AddExpansionSheet', () => {
     expect(mockSearch).toHaveBeenCalledTimes(1); // Still only the initial call
   });
 
-  // #5464: la home «I miei giochi» elenca anche i giochi privati e non si rilegge al ritorno sulla pagina
-  // (`refetchOnMount: false`): l'espansione creata deve segnarla da rileggere, una creazione rifiutata no.
+  // #5464: la home «I miei giochi» elenca anche i giochi privati e al ritorno sulla pagina si rilegge solo se è
+  // segnata da rileggere (`refetchOnMount: true`): l'espansione creata deve segnarla, una creazione rifiutata no.
   describe('home della libreria (#5464)', () => {
     const homeIsInvalidated = () =>
       getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;

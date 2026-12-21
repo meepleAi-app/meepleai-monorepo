@@ -446,8 +446,8 @@ describe('addGameWizardStore', () => {
     });
   });
 
-  // #5464: la home «I miei giochi» (`/library`) legge l'elenco in cache e non lo rilegge al ritorno sulla pagina
-  // (`refetchOnMount: false`). Il gioco aggiunto dal wizard deve segnarla da rileggere; uno rifiutato no.
+  // #5464: la home «I miei giochi» (`/library`) tiene l'elenco in cache e al ritorno sulla pagina lo rilegge solo se è
+  // segnato da rileggere (`refetchOnMount: true`). Il gioco aggiunto dal wizard deve segnarla; uno rifiutato no.
   describe('home della libreria (#5464)', () => {
     const homeIsInvalidated = () =>
       getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;

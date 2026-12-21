@@ -183,8 +183,8 @@ describe('FirstGameStep', () => {
     expect(onGameAdded).not.toHaveBeenCalled();
   });
 
-  // #5464: la home «I miei giochi» (`/library`) legge l'elenco in cache e non lo rilegge al ritorno sulla pagina
-  // (`refetchOnMount: false`): il primo gioco aggiunto deve segnarla da rileggere, un'aggiunta rifiutata no.
+  // #5464: la home «I miei giochi» (`/library`) tiene l'elenco in cache e al ritorno sulla pagina lo rilegge solo se è
+  // segnato da rileggere (`refetchOnMount: true`): il primo gioco aggiunto deve segnarla, un'aggiunta rifiutata no.
   describe('library home (#5464)', () => {
     const homeIsInvalidated = () =>
       getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;

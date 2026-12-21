@@ -4,8 +4,9 @@
 /**
  * La home «I miei giochi» (#5464, tappa 4 di #5297) e le scritture che la cambiano.
  *
- * `/library` legge `GET /api/v1/library/home` con `refetchOnMount: false` (il default dell'app): se una scrittura
- * non rinnova la chiave, la pagina mostra l'elenco in cache — con un link morto per un gioco privato cancellato.
+ * `/library` legge `GET /api/v1/library/home` e al ritorno sulla pagina rilegge solo una voce segnata da rileggere o
+ * scaduta (`refetchOnMount: true`, provato in `LibraryHome.test`): se una scrittura non la segna, la pagina mostra
+ * l'elenco in cache — con un link morto per un gioco privato cancellato.
  * Le mutazioni della libreria invalidavano sotto-chiavi strette (`lists()`, `stats()`, `gameStatus()`…) e nessuna
  * è un prefisso di `['library', 'home']`. Qui: ognuna, a scrittura riuscita, segna la home come da rileggere; a
  * scrittura fallita no. Si semina la chiave su un `makeQueryClient()` (i default dell'app) e si legge

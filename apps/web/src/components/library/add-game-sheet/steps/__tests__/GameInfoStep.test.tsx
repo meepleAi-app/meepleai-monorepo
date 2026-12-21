@@ -297,8 +297,8 @@ describe('GameInfoStep', () => {
   });
 
   // --- La home «I miei giochi» (#5464) ---
-  // `/library` legge l'elenco in cache e non lo rilegge al ritorno sulla pagina (`refetchOnMount: false`):
-  // un gioco aggiunto o cambiato qui deve segnarla da rileggere, una scrittura rifiutata no.
+  // `/library` tiene l'elenco in cache e al ritorno sulla pagina lo rilegge solo se è segnato da rileggere
+  // (`refetchOnMount: true`): un gioco aggiunto o cambiato qui deve segnarla, una scrittura rifiutata no.
 
   describe('home della libreria (#5464)', () => {
     const homeIsInvalidated = () =>

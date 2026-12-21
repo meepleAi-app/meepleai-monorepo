@@ -373,8 +373,9 @@ describe('PrivateGamesClient and the page of the game (#5315, review of C4)', ()
 });
 
 describe('PrivateGamesClient and the library home (#5464)', () => {
-  // `/library` lists the private games too and keeps its read in the cache (`refetchOnMount: false`): after an
-  // edit or a deletion that read goes stale (the old title, or a link to a game that is gone).
+  // `/library` lists the private games too and keeps its read in the cache; on return it reads again only if the
+  // entry is marked (`refetchOnMount: true`). After an edit or a deletion it must be marked, or the page shows the old
+  // title, or a link to a game that is gone.
   function withTheHomeRead(): QueryClient {
     const queryClient = makeQueryClient();
     queryClient.setQueryData(libraryHomeKey, { games: [] });

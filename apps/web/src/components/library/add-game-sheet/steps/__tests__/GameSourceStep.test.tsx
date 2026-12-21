@@ -129,8 +129,8 @@ describe('GameSourceStep', () => {
     expect(screen.getByText('Selezionato')).toBeInTheDocument();
   });
 
-  // #5464: la home «I miei giochi» elenca anche i giochi privati e non si rilegge al ritorno sulla pagina
-  // (`refetchOnMount: false`): il gioco personalizzato creato qui deve segnarla da rileggere, uno rifiutato no.
+  // #5464: la home «I miei giochi» elenca anche i giochi privati e al ritorno sulla pagina si rilegge solo se è
+  // segnata da rileggere (`refetchOnMount: true`): il gioco personalizzato creato qui deve segnarla, uno rifiutato no.
   describe('home della libreria (#5464)', () => {
     const homeIsInvalidated = () =>
       getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;

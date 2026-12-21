@@ -287,6 +287,14 @@ jobs:
       - name: BGG user-side copy gate (#5394)
         run: pnpm lint:bgg-mockups:gate
 
+      # Issue #5360 (con #5450) — la copertura delle annotazioni @mockup. In `ci.yml` gira solo alla
+      # promozione, e intanto il denominatore era salito da 3 a 7 senza che una PR verso `main-dev` lo
+      # vedesse: le tappe dell'interfaccia mappavano pagine nuove in MOCKUPS_INDEX.md. La soglia vive in
+      # un solo posto, lo script `mockup-annotations:gate` di `apps/web/package.json`, che chiama anche
+      # `ci.yml`. Una PR che tocca solo MOCKUPS_INDEX.md avvia questo job col filtro `mockups`.
+      - name: Mockup annotation coverage gate (#5360)
+        run: pnpm mockup-annotations:gate
+
       # Ventuno spec Playwright vivevano fuori da ogni `testDir` dichiarato: non skippate, non
       # rosse, ASSENTI — e nessun conteggio lo rivelava, perche' «N file raccolti» non dice quanti
       # file esistono. Dieci erano sotto `tests/e2e/` dal 2025-11-30; le altre undici le ha trovate

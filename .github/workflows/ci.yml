@@ -280,7 +280,12 @@ jobs:
       - name: pnpm settings gate (#3891)
         run: node scripts/check-pnpm-settings-location.mjs
 
+      # #5450: i gate qui sotto hanno ciascuno `if: !cancelled() && setup riuscito`. Senza, il primo
+      # rosso del job faceva saltare tutti quelli dopo: DS-17-1, rosso da #4048, ne nascondeva sette, e
+      # cinque non girano in nessun altro workflow. Se fallisce il setup, invece, saltano tutti senza
+      # un rosso per gate. `ci-frontend-lint-independent-gates.bats` lo richiede a ogni gate nuovo.
       - name: Setup Frontend
+        id: setup-frontend
         uses: ./.github/actions/setup-frontend
         with:
           pnpm-version: '10'
@@ -288,12 +293,14 @@ jobs:
           frozen-lockfile: 'true'
 
       - name: Lint
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint
         # Note: package.json lint script has --max-warnings=15 for security false positives
 
       # Issue #4533 — i test delle regole ESLint locali. Il gate che conta e' in dev-fast.yml (PR
       # verso main-dev); qui copre le PR che arrivano a main/main-staging senza passare da main-dev.
       - name: ESLint local rules tests (#4533)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm test:eslint-rules
 
       # DS-17 Phase 1 (mockup state naming, #2071): hard gate on the
@@ -301,6 +308,7 @@ jobs:
       # over admin-mockups/**/*.{html,jsx} only) — runs before the heavier
       # token/annotation/BGG scans below.
       - name: Mockup state-variant naming gate (#2071)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:mockup-state-naming
 
       # DS-2 (token canonicalization, 2026-05-12):
@@ -309,6 +317,7 @@ jobs:
       # prioritization in DS-3 and subsequent migration PRs (DS-4..DS-11).
       # Switched to blocking (`--max-warnings 0`) in DS-12.
       - name: Token vocabulary inventory (non-blocking)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:tokens
         continue-on-error: true
 
@@ -341,6 +350,7 @@ jobs:
       # uscire 1. Il comando che dà il valore corrente:
       #   cd apps/web && pnpm lint:tokens:mockups
       - name: Mockup legacy token guard (DS-17-2)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:tokens:mockups --strict --max-baseline 0
         # Note: script resolves REPO_ROOT from __dirname; runs from apps/web (job default) but scans admin-mockups/**.
 
@@ -365,7 +375,8 @@ jobs:
       # Spec: docs/superpowers/specs/2026-06-09-mockup-to-app-drift-spec-panel-review.md
       # Sub-issues: #2069 (pilot) + #2084 (sweep) · Umbrella: #2063
       - name: Mockup annotation coverage gate (DS-17-1)
-        run: pnpm mockup-annotations:audit --denominator mappable --threshold 80
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
+        run: pnpm mockup-annotations:gate
         # Note: script resolves REPO_ROOT from __dirname; runs from apps/web (job default).
 
       # DEC-A5 (umbrella #2342): blocking gate — each page-mock story must
@@ -380,6 +391,7 @@ jobs:
       # lint failure in this same job). Tolerated as 1 gap; ratchet back to 0 once a
       # SessionLiveView story lands.
       - name: Storybook canonical-states coverage gate (DEC-A5 / #2342)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:storybook-states --strict --max-baseline 1
 
       - name: Upload storybook-states report
@@ -405,10 +417,12 @@ jobs:
       # whole repo (REPO_ROOT resolved from __dirname) regardless of job cwd.
       # ADR: docs/for-claude/architecture/adr/adr-077-designer-signoff-ci-gate.md
       - name: Designer signoff + fidelity gate (ADR-077 / #2997)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:fidelity
 
       # Issue #2123 — BGG ToS compliance gate
       - name: BGG ToS compliance gate (#2123)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:bgg
 
       # Issue #4058 — react-pdf/pdfjs-dist fuori dal grafo valutato dal render server.
@@ -418,12 +432,14 @@ jobs:
       # CATENA, perche' l'anello da correggere e' quasi sempre intermedio (due delle cinque
       # catene di #4058 passavano da un barrel che ri-esporta un consumatore).
       - name: SSR/PDF boundary gate (#4058)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:ssr-pdf
 
       # Issue #3498 — impedisce che gli assert R2-strict sulle cover tornino `test.fixme`.
       # Lo script esisteva dal #3536 ma non era agganciato ad alcun job: il gate che il commento
       # in cover-l4.spec.ts prometteva non è mai girato.
       - name: Cover R2-strict fixme gate (#3498)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:no-cover-fixme
 
       # ADR-075 short-term (#2383 brainstorm 2026-06-16):
@@ -434,6 +450,7 @@ jobs:
       # mismatch when it does. Long-term: replaced by JSON single-source-of-truth
       # codegen step (tracked separately).
       - name: Cross-language constants drift (ADR-075)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: bash scripts/lint-cross-lang-constants.sh
         working-directory: ${{ github.workspace }}
 
@@ -473,6 +490,7 @@ jobs:
       # OGNI pulizia. Il comando che dà il valore corrente:
       #   cd apps/web && pnpm lint:bgg-mockups
       - name: BGG mockup + FE copy gate (#2151)
+        if: ${{ !cancelled() && steps.setup-frontend.outcome == 'success' }}
         run: pnpm lint:bgg-mockups:gate
 
       - name: Upload BGG mockup violations report

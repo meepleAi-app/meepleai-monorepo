@@ -2,7 +2,7 @@
  * Barrel re-exports for `/sessions/[id]` summary lib (Wave D.3).
  *
  * Consumed by:
- *   - 11 feature components in `apps/web/src/components/features/session-summary/` (Task 2)
+ *   - the feature components in `apps/web/src/components/features/session-summary/` (Task 2)
  *   - Orchestrator `SessionSummaryView.tsx` (Task 3)
  *   - E2E specs in `apps/web/e2e/` (Task 4)
  */

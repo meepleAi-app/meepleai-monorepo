@@ -39,7 +39,7 @@
  * Gate A (ICU plural): all label strings resolved here via `useTranslation().t()`
  *   with `valuesOrDefault`. Pure components receive pre-resolved strings.
  *
- * Gate C (MeepleCard fit): all 11 feature components DIVERGE per Task 2 audit.
+ * Gate C (MeepleCard fit): every feature component DIVERGES per Task 2 audit.
  *
  * Pattern blueprint: Wave D.2 SessionLiveView orchestrator (read+write+lazy).
  * D.3 differs in: brownfield FORK

@@ -15,14 +15,13 @@
   },
   "dependencies": {
     "@octokit/rest": "^21.0.2",
-    "js-yaml": "^4.3.1"
+    "js-yaml": "^4.3.2"
   },
   "devDependencies": {
-    "vitest": "^3.2.6"
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
-      "vite": ">=7.3.5",
       "postcss": ">=8.5.18"
     }
   }

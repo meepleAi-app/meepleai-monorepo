@@ -391,13 +391,16 @@ export function createSharedGamesClient({ httpClient }: CreateSharedGamesClientP
     },
 
     /**
-     * Publish a draft game (ADMIN/EDITOR)
-     * Makes the game publicly visible.
+     * Publish a draft game directly, Draft → Published (ADMIN)
+     * Makes the game publicly visible. The backend refuses any other status with a 400:
+     * a game awaiting approval goes through `approvePublication`.
+     *
+     * #3954: this used to call `…/publish`, which the backend never registered (404).
      *
      * @param id - Game UUID
      */
     async publish(id: string): Promise<void> {
-      await httpClient.post(`/api/v1/admin/shared-games/${id}/publish`, {});
+      await httpClient.post(`/api/v1/admin/shared-games/${id}/quick-publish`, {});
     },
 
     /**

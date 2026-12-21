@@ -309,6 +309,138 @@ describe('parseRoutingFile', () => {
   });
 });
 
+// #3954: falsi positivi del gate `client-routes`, tutti di questa forma. Il prefisso di un gruppo si
+// leggeva per nome di variabile in tutto il file, quindi il parametro `group` di un metodo privato era
+// sempre il gruppo radice: `MapCompareEndpoint(execGroup)` registrava `POST /api/v1/compare` invece di
+// `POST /api/v1/admin/rag-executions/compare`.
+describe('parseRoutingFile — gruppi passati fra metodi', () => {
+  const keys = (source: string): string[] =>
+    parseRoutingFile(source, 'f.cs', '/api/v1').map(e => `${e.method} ${e.path}`);
+
+  it('segue un sottogruppo passato come argomento, attraverso più metodi', () => {
+    // La forma di DocumentCollectionEndpoints.
+    const source = `
+      public static RouteGroupBuilder MapDocs(this RouteGroupBuilder group)
+      {
+          MapScoped(group);
+          return group;
+      }
+
+      private static void MapScoped(RouteGroupBuilder group)
+      {
+          var games = group.MapGroup("/games/{gameId:guid}/docs").RequireAuthenticatedUser();
+          MapCreate(games);
+      }
+
+      private static void MapCreate(RouteGroupBuilder group)
+      {
+          group.MapPost("", H);
+          group.MapGet("/{id:guid}", H);
+      }
+    `;
+    const found = parseRoutingFile(source, 'f.cs', '/api/v1');
+
+    expect(found.map(e => `${e.method} ${e.path}`)).toEqual([
+      'POST /api/v1/games/{gameId:guid}/docs',
+      'GET /api/v1/games/{gameId:guid}/docs/{id:guid}',
+    ]);
+    expect(found.map(e => e.auth)).toEqual(['authenticated', 'authenticated']);
+  });
+
+  it('il parametro omonimo di un altro metodo è un altro gruppo', () => {
+    // La forma di RagPipelineAdminEndpoints: il metodo chiamato dichiara un sottogruppo del suo parametro.
+    const source = `
+      public static RouteGroupBuilder MapRag(this RouteGroupBuilder group)
+      {
+          var ragGroup = group.MapGroup("/admin/rag-pipeline");
+          MapStrategies(ragGroup);
+          group.MapGet("/health", H);
+          return group;
+      }
+
+      private static void MapStrategies(RouteGroupBuilder group)
+      {
+          var strategies = group.MapGroup("/strategies");
+          strategies.MapGet("/", H);
+      }
+    `;
+    expect(keys(source)).toEqual([
+      'GET /api/v1/health',
+      'GET /api/v1/admin/rag-pipeline/strategies/',
+    ]);
+  });
+
+  it('un metodo chiamato con due gruppi registra le sue rotte sotto entrambi', () => {
+    const source = `
+      public static void MapBoth(this IEndpointRouteBuilder app)
+      {
+          var a = app.MapGroup("/a");
+          var b = app.MapGroup("/b");
+          MapShared(a);
+          MapShared(b);
+      }
+
+      private static void MapShared(RouteGroupBuilder group)
+      {
+          group.MapGet("/x", H);
+      }
+    `;
+    expect(keys(source)).toEqual(['GET /api/v1/a/x', 'GET /api/v1/b/x']);
+  });
+
+  it('una stringa interpolata con virgolette o una graffa fra apici non sposta i confini dei metodi', () => {
+    // `$"…{string.Join(", ", x)}…"`, come in AdminUserTierEndpoints, e un `'{'` chiudevano il metodo
+    // in anticipo: le rotte dopo la stringa sarebbero uscite dal suo contesto.
+    const source = `
+      public static RouteGroupBuilder MapX(this RouteGroupBuilder group)
+      {
+          var sub = group.MapGroup("/sub");
+          MapInner(sub);
+          return group;
+      }
+
+      private static void MapInner(RouteGroupBuilder group)
+      {
+          var message = $"Valid: {string.Join(", ", Tiers)} }}";
+          var brace = '}';
+          group.MapGet("/after", H);
+      }
+    `;
+    expect(keys(source)).toEqual(['GET /api/v1/sub/after']);
+  });
+});
+
+// #3954: `AdminKBSettingsEndpoints` e `AdminLlmConfigEndpoints` registrano una rotta in catena, senza
+// una variabile di gruppo. La regex voleva un identificatore subito prima di `.MapPost`, quindi la rotta
+// non esisteva per l'estrattore e le chiamate dei client risultavano sconosciute.
+describe('parseRoutingFile — registrazioni in catena', () => {
+  it('legge la rotta, il prefisso dei gruppi della catena e il loro filtro', () => {
+    const source = `
+      public static RouteGroupBuilder MapKb(this RouteGroupBuilder group)
+      {
+          group.MapGroup("/admin/kb/cache")
+              .WithTags("Admin", "KnowledgeBase", "Cache")
+              .AddEndpointFilter<RequireAdminSessionFilter>()
+              .MapPost("/clear", ClearKBCache);
+          return group;
+      }
+    `;
+    expect(parseRoutingFile(source, 'f.cs', '/api/v1')).toMatchObject([
+      { method: 'POST', path: '/api/v1/admin/kb/cache/clear', auth: 'admin' },
+    ]);
+  });
+
+  it('compone più gruppi della stessa catena sopra un gruppo con nome', () => {
+    const source = `
+      var root = app.MapGroup("/admin");
+      root.MapGroup("/llm").MapGroup("/budget").RequireAuthorization("AdminOnlyPolicy").MapGet("/usage", H);
+    `;
+    expect(parseRoutingFile(source, 'f.cs', '/api/v1')).toMatchObject([
+      { method: 'GET', path: '/api/v1/admin/llm/budget/usage', auth: 'admin' },
+    ]);
+  });
+});
+
 describe('extractApiEndpoints — radici da leggere', () => {
   // #4752 (revisione): oltre a Routing/ ci sono rotte vere in BoundedContexts/*/Routing (KbQuality,
   // GameManagement). Con la sola radice Routing risultavano «sconosciute» chiamate a rotte che esistono.

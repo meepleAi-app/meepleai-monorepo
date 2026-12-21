@@ -1,19 +1,156 @@
 {
-  "_comment": "Chiamate dei client che il confronto non riesce ad abbinare a una rotta, al momento in cui il gate e nato. Sono CANDIDATI, non diagnosi: molte sono difetti veri (vedi #3954), altre sono falsi positivi dell estrattore (rotte registrate da un metodo che riceve un sottogruppo gia prefissato, come DocumentCollectionEndpoints). Ogni voce va triata; il gate vieta voci NUOVE e voci che non servono piu. Per togliere una voce: correggi il client o la rotta e cancella la riga.",
-  "wrongVerb": [
-    "POST /api/v1/admin/rag-executions/compare"
-  ],
+  "_comment": "Chiamate del frontend che il confronto non abbina a una rotta del backend, ciascuna con il motivo per cui resta (call, reason, e la issue che la chiude). Il gate vieta voci NUOVE e voci che non servono piu. Per togliere una voce: correggi il client o la rotta e cancella la riga. I falsi positivi dell'estrattore sono stati corretti con #3954: una voce che lo e va corretta nell'estrattore, non aggiunta qui.",
+  "wrongVerb": [],
   "unknownPath": [
-    "DELETE /api/v1/games/{}/document-collections/{}/documents/{}",
-    "GET /api/v1/admin/llm/budget/usage",
-    "GET /api/v1/admin/testing/accessibility",
-    "GET /api/v1/admin/testing/e2e",
-    "GET /api/v1/admin/testing/performance",
-    "GET /api/v1/games/{}/document-collections",
-    "GET /api/v1/games/{}/document-collections/{}",
-    "GET /api/v1/toolbox-templates/{}",
-    "POST /api/v1/admin/kb/cache/clear",
-    "POST /api/v1/games/{}/document-collections",
-    "POST /api/v1/games/{}/document-collections/{}/documents"
+    {
+      "call": "DELETE /api/v1/library/collections/{}/{}",
+      "reason": "Il backend registra /collections/{entityType}/{entityId:guid}, senza /library (Routing/UserLibrary/UserLibraryCollectionEndpoints.cs). Codice morto: collectionsClient lo chiamano solo hooks/queries/useCollections.ts e hooks/useBulkCollectionActions.ts, che nessuno importa. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "DELETE /api/v1/library/collections/{}/bulk-remove",
+      "reason": "Come le altre library/collections: la rotta e /collections/{entityType}/bulk-remove. Codice morto (hooks/useBulkCollectionActions.ts non ha importatori). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/admin/agent-typologies/{}/cost-estimate",
+      "reason": "Nessuna rotta. Codice morto: hooks/useCostEstimate.ts non ha importatori. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/admin/ai-models/export",
+      "reason": "Nessuna rotta: prima combaciava con GET /admin/ai-models/{id:guid}, che export non soddisfa. Codice morto: exportUsageReport lo chiama solo components/admin/ExportUsageButton.tsx, che nessuno importa. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/admin/financial-ledger/dashboard",
+      "reason": "Nessuna rotta: prima combaciava con GET /admin/financial-ledger/{id:guid}. Codice morto: getLedgerDashboard (adminAnalyticsClient) non ha chiamanti. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/admin/prompts/{}/versions/{}",
+      "reason": "Nessuna rotta: prima combaciava con GET /admin/prompts/evaluations/{evaluationId}/report, il cui segmento letterale non e un id. Codice morto: getPromptVersion (adminContentClient) non ha chiamanti. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/chat/threads/{}",
+      "reason": "Nessuna rotta: le chat stanno sotto /chat-threads. use-chat-detail.ts lo usa solo il drawer extra-meeple-card (ExtraMeepleCardDrawer), che nessuna pagina apre con entita chat. Codice morto: lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/chat/threads/{}/messages",
+      "reason": "Come chat/threads/{}: stesso hook del drawer extra-meeple-card, che nessuna pagina apre con entita chat. Codice morto: lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/documents/game/{}/status",
+      "reason": "Nessuna rotta. Codice morto: components/session/KbProcessingBanner.tsx non ha importatori. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/documents/{}/extraction-status",
+      "reason": "Nessuna rotta. Codice morto: pollExtractionStatus (lib/utils/extraction.ts) non ha importatori. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/events/{}",
+      "reason": "Nessuna rotta. use-event-detail.ts lo usa solo il drawer extra-meeple-card, che nessuna pagina apre con entita event. Codice morto: lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/library/collections/{}/{}/status",
+      "reason": "Come le altre library/collections: la rotta e /collections/{entityType}/{entityId:guid}/status. Codice morto (hooks/queries/useCollections.ts non ha importatori). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/players/{}",
+      "reason": "Nessuna rotta. use-player-detail.ts lo usa solo il drawer extra-meeple-card, che nessuna pagina apre con entita player. Codice morto: lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/sessions/{}/events/stream",
+      "reason": "Nessuna rotta. Codice morto: useSessionSSE lo usa solo components/session/LiveSessionLayout.tsx, che nessuno importa (l'export del barrel non ha consumatori). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/toolboxes/{}/events",
+      "reason": "Nessuna rotta: prima combaciava con GET /toolboxes/by-game/{gameId:guid}, ma il client interpola l'id di una toolbox. Codice morto: hooks/useToolboxSync.ts non ha importatori. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/tools/{}",
+      "reason": "Nessuna rotta. use-tool-detail.ts lo usa solo il drawer extra-meeple-card, che nessuna pagina apre con entita tool. Codice morto: lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "GET /api/v1/gamebook/{}/photos/{}/status",
+      "reason": "Pagina viva /gamebook/upload (usePhotoBatchStatus). Il backend registra le foto per campagna (/gamebook/campaigns/{campaignId:guid}/photos...) e non ha una rotta di stato; il client le indirizza per gioco. La decisione sul modello e in #5519.",
+      "issue": "#5519"
+    },
+    {
+      "call": "PATCH /api/v1/game-sessions/{}/agent/typology",
+      "reason": "Nessuna rotta. Codice morto: useSwitchTypology e solo riesportato da hooks/queries/index.ts, senza consumatori. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "PATCH /api/v1/toolkits/widgets/{}",
+      "reason": "Nessuna rotta. updateWidgetConfig (lib/stores/toolkit-renderer-store.ts) e collegato a /sessions/[id]/live tramite ToolkitRenderer, ma non parte: i widget li carica solo hydrate, che nessuna pagina chiama. Se si collega hydrate, la chiamata diventa viva e risponde 404. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "POST /api/v1/agents/chat/ask",
+      "reason": "La chat di prova dell'agente (hooks/queries/useAgentTesting.ts) fa una fetch diretta a una rotta che non esiste.",
+      "issue": "#5516"
+    },
+    {
+      "call": "POST /api/v1/documents/finalize-upload",
+      "reason": "Nessuna rotta. Codice morto: uploadChunks (lib/utils/upload.ts) non ha importatori; il caricamento a pezzi in uso e /ingest/pdf/chunked/* (pdfClient). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "POST /api/v1/documents/upload-chunk",
+      "reason": "Come documents/finalize-upload: stesso uploadChunks senza importatori. Codice morto: lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "POST /api/v1/gamebook/{}/photos",
+      "reason": "Pagina viva /gamebook/upload (usePhotoBatchUpload, il pulsante di caricamento). Il backend registra POST /gamebook/campaigns/{campaignId:guid}/photos; il client manda le foto per gioco. La decisione sul modello e in #5519.",
+      "issue": "#5519"
+    },
+    {
+      "call": "POST /api/v1/library/collections/{}/bulk-add",
+      "reason": "Come le altre library/collections: la rotta e /collections/{entityType}/bulk-add. Codice morto (hooks/useBulkCollectionActions.ts non ha importatori). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "POST /api/v1/library/collections/{}/bulk-associated-data",
+      "reason": "Come le altre library/collections: la rotta e /collections/{entityType}/bulk-associated-data. Codice morto (hooks/useBulkCollectionActions.ts non ha importatori). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "POST /api/v1/library/collections/{}/{}",
+      "reason": "Come le altre library/collections: la rotta e /collections/{entityType}/{entityId:guid}. Codice morto (hooks/queries/useCollections.ts non ha importatori). Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "POST /api/v1/live-sessions/{}/guest/join",
+      "reason": "Pagina viva /join/[token] (GuestJoinView, il modulo di ingresso). Il backend non ha un ingresso da ospite: POST /live-sessions/join e POST /game-sessions/invite/{inviteToken}/join sono per utenti autenticati, e anche GET /live-sessions/code/{code} che la pagina legge per prima lo e. La decisione sull'ingresso da ospite e in #5520.",
+      "issue": "#5520"
+    },
+    {
+      "call": "POST /api/v1/live-sessions/{}/guest/validate",
+      "reason": "Come live-sessions/{}/guest/join: la riconnessione di un ospite in /join/[token], senza rotta. Stessa decisione, in #5520.",
+      "issue": "#5520"
+    },
+    {
+      "call": "POST /api/v1/sessions/{}/events",
+      "reason": "Nessuna rotta (gli eventi sono sotto /game-sessions/{sessionId:guid}/events). Codice morto: components/session/ActivityFeedInputBar.tsx lo usa solo MobileSessionLayout.tsx, che nessuno importa. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    },
+    {
+      "call": "PUT /api/v1/library/games/{}/state",
+      "reason": "Nessuna rotta. Codice morto: useUpdateGameState di lib/domain-hooks/useGameDetail.ts non ha importatori; quello in uso e l'omonimo di hooks/queries/useLibrary.ts, che chiama una rotta esistente. Lo toglie la PR 3 di #3954.",
+      "issue": "#3954"
+    }
   ]
 }

@@ -74,6 +74,13 @@ function formatPlaytime(minutes: number | null | undefined): string {
   return `${minutes}m`;
 }
 
+/** The notice for the games a bulk publish left out (#3954: only drafts can be published). */
+function skippedNotDraftsMessage(skipped: number): string {
+  return skipped === 1
+    ? '1 gioco saltato: non era una bozza'
+    : `${skipped} giochi saltati: non erano bozze`;
+}
+
 const STATUS_LABELS: Record<GameStatus, string> = {
   Draft: 'Bozza',
   PendingApproval: 'In Attesa',
@@ -109,23 +116,31 @@ function AdminGameCard({
     { label: formatPlaytime(game.playingTimeMinutes) },
   ];
 
-  const actions = [
-    {
-      icon: '✏️',
-      label: 'Modifica',
-      onClick: () => router.push(`/admin/shared-games/${game.id}`),
-    },
+  // #3954: «Pubblica» is quick-publish, which the domain allows only from Draft. A game awaiting
+  // approval is approved in PendingApprovalsWidget / EditorApprovalQueue; an archived one has no
+  // way back to Published.
+  const statusAction =
     game.status === 'Published'
       ? {
           icon: '📦',
           label: 'Archivia',
           onClick: () => onArchive(game.id),
         }
-      : {
-          icon: '📤',
-          label: 'Pubblica',
-          onClick: () => onPublish(game.id),
-        },
+      : game.status === 'Draft'
+        ? {
+            icon: '📤',
+            label: 'Pubblica',
+            onClick: () => onPublish(game.id),
+          }
+        : null;
+
+  const actions = [
+    {
+      icon: '✏️',
+      label: 'Modifica',
+      onClick: () => router.push(`/admin/shared-games/${game.id}`),
+    },
+    ...(statusAction ? [statusAction] : []),
     {
       icon: '🗑️',
       label: 'Elimina',
@@ -267,6 +282,7 @@ export function GameCatalogGrid({
   const publishMutation = useMutation({
     mutationFn: (id: string) => api.sharedGames.publish(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sharedGamesKeys.lists() }),
+    onError: () => toast.error('Errore nella pubblicazione'),
   });
 
   const archiveMutation = useMutation({
@@ -291,15 +307,18 @@ export function GameCatalogGrid({
   } | null>(null);
 
   // Bulk action mutations (proper lifecycle, isPending, error handling)
+  // #3954: only drafts can be published; handleBulkPublish passes the drafts of the selection and
+  // counts the games it left out.
   const bulkPublishMutation = useMutation({
-    mutationFn: (ids: string[]) =>
+    mutationFn: ({ ids }: { ids: string[]; skipped: number }) =>
       Promise.all(ids.map(id => api.sharedGames.publish(id).catch(() => id))),
-    onSuccess: (results, ids) => {
+    onSuccess: (results, { ids, skipped }) => {
       const failed = results.filter(r => typeof r === 'string');
       queryClient.invalidateQueries({ queryKey: sharedGamesKeys.lists() });
       setSelectedIds(new Set());
       toast.success(`${ids.length - failed.length} giochi pubblicati`);
       if (failed.length > 0) toast.error(`${failed.length} pubblicazioni fallite`);
+      if (skipped > 0) toast.warning(skippedNotDraftsMessage(skipped));
     },
     onError: () => toast.error('Errore nella pubblicazione'),
   });
@@ -334,8 +353,15 @@ export function GameCatalogGrid({
     bulkPublishMutation.isPending || bulkArchiveMutation.isPending || bulkDeleteMutation.isPending;
 
   const handleBulkPublish = useCallback(() => {
-    bulkPublishMutation.mutate([...selectedIds]);
-  }, [selectedIds, bulkPublishMutation]);
+    // The selection is reset on every page and filter change, so its games are all in `games`.
+    const drafts = games.filter(g => selectedIds.has(g.id) && g.status === 'Draft').map(g => g.id);
+    const skipped = selectedIds.size - drafts.length;
+    if (drafts.length === 0) {
+      toast.warning(skippedNotDraftsMessage(skipped));
+      return;
+    }
+    bulkPublishMutation.mutate({ ids: drafts, skipped });
+  }, [games, selectedIds, bulkPublishMutation]);
 
   const handleBulkArchive = useCallback(() => {
     setConfirmAction({ type: 'archive', ids: [...selectedIds] });
@@ -433,7 +459,9 @@ export function GameCatalogGrid({
             </div>
           </div>
           <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md rounded-lg p-4 border border-border/50 dark:border-zinc-700/50">
-            <div className="text-sm text-muted-foreground dark:text-muted-foreground">Pubblicati</div>
+            <div className="text-sm text-muted-foreground dark:text-muted-foreground">
+              Pubblicati
+            </div>
             <div className="text-2xl font-bold text-green-600 dark:text-green-400">
               {isLoading ? '—' : published}
             </div>

@@ -239,14 +239,16 @@ describe('SharedGamesClient - Issue #3026', () => {
     });
 
     describe('publish', () => {
-      it('should publish a draft game', async () => {
+      // #3954: the client used to call `…/publish`, which the backend never registered (404). An admin
+      // publishes a draft with `quick-publish` (Draft → Published, 204 without a body).
+      it('publishes a draft through quick-publish', async () => {
         vi.mocked(mockHttpClient.post).mockResolvedValue(undefined);
 
         const client = createSharedGamesClient({ httpClient: mockHttpClient });
         await client.publish('game-123');
 
         expect(mockHttpClient.post).toHaveBeenCalledWith(
-          '/api/v1/admin/shared-games/game-123/publish',
+          '/api/v1/admin/shared-games/game-123/quick-publish',
           {}
         );
       });

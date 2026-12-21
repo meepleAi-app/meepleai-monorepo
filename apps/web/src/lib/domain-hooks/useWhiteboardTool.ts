@@ -15,7 +15,7 @@
  * - GET  /api/v1/live-sessions/{sessionId}/whiteboard
  * - POST /api/v1/live-sessions/{sessionId}/whiteboard/strokes
  * - PUT  /api/v1/live-sessions/{sessionId}/whiteboard/structured
- * - POST /api/v1/live-sessions/{sessionId}/whiteboard/clear
+ * - DELETE /api/v1/live-sessions/{sessionId}/whiteboard (clear)
  *
  * @example
  * ```typescript
@@ -186,8 +186,9 @@ export function useWhiteboardTool({
     setIsPending(true);
     setError(null);
     try {
-      const res = await fetch(`${baseUrl}/api/v1/live-sessions/${sessionId}/whiteboard/clear`, {
-        method: 'POST',
+      // #3954: the backend clears with DELETE on the whiteboard itself; `POST …/whiteboard/clear` was a 404.
+      const res = await fetch(`${baseUrl}/api/v1/live-sessions/${sessionId}/whiteboard`, {
+        method: 'DELETE',
         credentials: 'include',
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);

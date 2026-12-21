@@ -1,0 +1,12 @@
+{
+  "coverage": 0,
+  "passRate": 0,
+  "flakyRate": 0,
+  "totalTests": 0,
+  "executionTime": 0,
+  "criticalJourneys": [
+    { "name": "User Login Flow", "status": "pass", "duration": 12.3 },
+    { "name": "PDF Upload", "status": "pass", "duration": 24.7 }
+  ],
+  "lastRun": "2026-01-01T00:00:00.0000000Z"
+}

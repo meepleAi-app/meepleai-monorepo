@@ -1,0 +1,8 @@
+{
+  "lighthouseScore": 0,
+  "axeViolations": 0,
+  "wcagCompliance": { "levelA": 0, "levelAA": 0, "levelAAA": 0 },
+  "testedPages": 12,
+  "criticalIssues": [],
+  "lastRun": "2026-01-01T00:00:00.0000000Z"
+}

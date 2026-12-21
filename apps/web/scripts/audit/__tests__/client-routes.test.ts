@@ -269,11 +269,131 @@ describe('extractClientCalls', () => {
     expect(extractClientCalls(source, 'x.ts')).toEqual([]);
   });
 
+  // #3954: `toolboxClient.getTemplates` fa `${TEMPLATES_BASE}/${params}`, con `params` uguale a
+  // `?gameId=…` o a `''`. L'interpolazione si leggeva come un parametro di percorso, e la chiamata a
+  // `GET /toolbox-templates/` risultava `GET /toolbox-templates/{}`, che non esiste.
+  it('una costante che vale solo una query string, o niente, non è un segmento del percorso', () => {
+    const source = [
+      "const TEMPLATES_BASE = '/api/v1/toolbox-templates';",
+      'async function getTemplates(gameId) {',
+      "  const params = gameId ? `?gameId=${encodeURIComponent(gameId)}` : '';",
+      '  return httpClient.get(`${TEMPLATES_BASE}/${params}`);',
+      '}',
+    ].join('\n');
+
+    expect(extractClientCalls(source, 'x.ts').map(c => c.path)).toEqual([
+      '/api/v1/toolbox-templates',
+    ]);
+  });
+
+  it('una costante che può valere un segmento resta un parametro', () => {
+    const source = [
+      'function f(flag) {',
+      "  const kind = flag ? 'games' : '?all';",
+      '  return httpClient.get(`/api/v1/things/${kind}`);',
+      '}',
+    ].join('\n');
+
+    expect(extractClientCalls(source, 'x.ts').map(c => c.path)).toEqual(['/api/v1/things/{}']);
+  });
+
+  // #3954: `${sessionId}${qs ? … : ''}` è un segmento fatto solo di interpolazioni. Togliere i `{}`
+  // attaccati a un segmento lo cancellava, e la chiamata perdeva l'id.
+  it('un segmento fatto solo di interpolazioni resta un parametro', () => {
+    const source =
+      "await httpClient.get(`/api/v1/session-events/by-session/${sessionId}${qs ? `?${qs}` : ''}`);";
+
+    expect(extractClientCalls(source, 'x.ts').map(c => c.path)).toEqual([
+      '/api/v1/session-events/by-session/{}',
+    ]);
+  });
+
   it('riporta la riga della chiamata', () => {
     const source = ['// intestazione', '', 'await httpClient.put(`/api/v1/a/${id}`, body);'].join(
       '\n'
     );
     expect(extractClientCalls(source, 'x.ts')[0].line).toBe(3);
+  });
+
+  it('legge solo i percorsi versionati dell’API: le rotte di Next non sono del backend', () => {
+    // `app/api/logs/route.ts` e `app/api/metrics/…` sono di Next. Il backend è solo sotto `/api/v1`,
+    // dove Next ha soltanto il proxy `app/api/v1/[...path]`.
+    const source = ["await fetch('/api/logs');", "await http.get('/api/metrics/x');"].join('\n');
+    expect(extractClientCalls(source, 'x.ts')).toEqual([]);
+  });
+});
+
+// #5516 e #3954: la chat di prova dell'agente fa `fetch('/api/v1/agents/chat/ask')`, una rotta che non
+// esiste, e il gate non la vedeva perché leggeva solo `.get/.post/…`. Lo stesso valeva per il caricamento
+// dell'avatar e per la classifica degli agenti, entrambi tolti con la prima PR di #3954.
+describe('extractClientCalls — chiamate dirette', () => {
+  const keys = (source: string): string[] =>
+    extractClientCalls(source, 'x.ts').map(c => `${c.method} ${c.path}`);
+
+  it('legge una fetch con la base dell’API in testa e il verbo nelle opzioni', () => {
+    const source = [
+      'const res = await fetch(`${getApiBase()}/api/v1/agents/chat/ask`, {',
+      "  method: 'POST',",
+      "  headers: { 'Content-Type': 'application/json' },",
+      '  body: JSON.stringify(body),',
+      '});',
+    ].join('\n');
+
+    expect(keys(source)).toEqual(['POST /api/v1/agents/chat/ask']);
+  });
+
+  it('una fetch senza opzioni, o senza verbo nelle opzioni, è un GET', () => {
+    const source = [
+      "await fetch('/api/v1/shared-games/categories');",
+      "await fetch(`/api/v1/games/${id}/pdfs`, { credentials: 'include' });",
+      "await window.fetch('http://localhost:8080/api/v1/health');",
+    ].join('\n');
+
+    expect(keys(source)).toEqual([
+      'GET /api/v1/shared-games/categories',
+      'GET /api/v1/games/{}/pdfs',
+      'GET /api/v1/health',
+    ]);
+  });
+
+  it('una fetch con un verbo che non si legge non si indovina', () => {
+    const source = [
+      "await fetch('/api/v1/a', init);",
+      "await fetch('/api/v1/b', { ...init, credentials: 'include' });",
+      "await fetch('/api/v1/c', { method, body });",
+      "await fetch('/api/v1/d', { method: verb });",
+    ].join('\n');
+
+    expect(keys(source)).toEqual([]);
+  });
+
+  it('il verbo è quello delle opzioni della fetch, non di un oggetto annidato', () => {
+    const source = "await fetch('/api/v1/a', { headers: { method: 'DELETE' }, method: 'PUT' });";
+    expect(keys(source)).toEqual(['PUT /api/v1/a']);
+  });
+
+  it('legge un EventSource come un GET', () => {
+    const source =
+      'const es = new EventSource(`${apiBase}/api/v1/notifications/stream`, { withCredentials: true });';
+    expect(keys(source)).toEqual(['GET /api/v1/notifications/stream']);
+  });
+
+  it('legge un XMLHttpRequest dal verbo e dal percorso di open', () => {
+    const source = [
+      "xhr.open('POST', '/api/v1/ingest/pdf');",
+      'xhr.open("PUT", `/api/v1/live-sessions/${id}/attachments`, true);',
+      "xhr.open('POST', uploadUrl);",
+    ].join('\n');
+
+    expect(keys(source)).toEqual([
+      'POST /api/v1/ingest/pdf',
+      'PUT /api/v1/live-sessions/{}/attachments',
+    ]);
+  });
+
+  it('una fetch nei commenti non è una chiamata', () => {
+    const source = "// await fetch('/api/v1/old', { method: 'POST' });";
+    expect(keys(source)).toEqual([]);
   });
 });
 
@@ -341,14 +461,34 @@ describe('compareCallsToEndpoints', () => {
     expect(compareCallsToEndpoints([call('GET', '/api/v1/files/a/b/c')], catchAll)).toEqual([]);
   });
 
-  // #4752 (revisione): le rotte registrate da un metodo che riceve un sottogruppo già prefissato
-  // (`DocumentCollectionEndpoints`, `RagExecutionAdminEndpoints`) perdono il prefisso e diventano
-  // `/api/v1/{id}/replay`: un jolly che assorbiva `POST /api/v1/qualunque-cosa/replay`.
-  it('una rotta con un parametro come primo segmento (prefisso perso) non assorbe chiamate', () => {
-    const phantom = [endpoint('POST', '/api/v1/{executionId:guid}/replay')];
+  // #3954: falsi negativi. `GET /admin/ai-models/cost-tracking` combaciava con `GET
+  // /admin/ai-models/{id:guid}`: ASP.NET non la instrada, perché `cost-tracking` non è un guid, e il
+  // backend rispondeva 404.
+  it('un segmento letterale del client non combacia con un parametro vincolato a :guid o :int', () => {
+    const constrained = [
+      endpoint('GET', '/api/v1/admin/ai-models/{id:guid}'),
+      endpoint('GET', '/api/v1/bgg/games/{bggId:int}'),
+    ];
+    const calls = [
+      call('GET', '/api/v1/admin/ai-models/cost-tracking'),
+      call('GET', '/api/v1/bgg/games/catan'),
+      call('GET', '/api/v1/admin/ai-models/0f8fad5b-d9cb-469f-a165-70867728950e'),
+      call('GET', '/api/v1/bgg/games/13'),
+      call('GET', '/api/v1/bgg/games/{}'),
+    ];
+
+    expect(compareCallsToEndpoints(calls, constrained).map(mismatchKey)).toEqual([
+      'GET /api/v1/admin/ai-models/cost-tracking',
+      'GET /api/v1/bgg/games/catan',
+    ]);
+  });
+
+  // #3954: `GET /game-sessions/{}/notes` combaciava con `GET /game-sessions/code/{code}`. Il client
+  // interpola un id di sessione, che non vale mai `code`.
+  it('un parametro del client non combacia con un segmento letterale del backend', () => {
     const [mismatch] = compareCallsToEndpoints(
-      [call('POST', '/api/v1/nonexistent-thing/replay')],
-      phantom
+      [call('GET', '/api/v1/game-sessions/{}/notes')],
+      [endpoint('GET', '/api/v1/game-sessions/code/{code}')]
     );
     expect(mismatch).toMatchObject({ kind: 'unknown-path' });
   });

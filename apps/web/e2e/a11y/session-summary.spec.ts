@@ -4,7 +4,6 @@
  * Combines (Phase 0.5 contract §15.3 + AC11):
  *   - axe-core WCAG 2.1 AA scan: default state (full layout)
  *   - axe-core WCAG 2.1 AA scan: tied state (podium variant + hero tied banner)
- *   - axe-core WCAG 2.1 AA scan: empty-photos state (Cell 6 partial)
  *   - axe-core WCAG 2.1 AA scan: empty-achievements state (Cell 6 partial)
  *   - axe-core WCAG 2.1 AA scan: filtered diary state (?diary=score)
  *   - axe-core WCAG 2.1 AA scan: dark ShareCard preview state (?theme=dark)
@@ -65,7 +64,7 @@ import { seedCookieConsent } from '../_helpers/seedCookieConsent';
 // only swaps the inner preview surface (hardcoded `#0f0c1e` bg, fully
 // isolated). The toggle radio group + the page shell stay in light theme.
 //
-// Other tests in this file (default / tied / empty-photos / empty-achievements
+// Other tests in this file (default / tied / empty-achievements
 // / diary-filter / reduced-motion / tied-aria / diary-keyboard) do not depend
 // on `colorScheme: 'dark'`; they were already verified AA-clean on light
 // theme by the DS-15/DS-16 token sweep (CLAUDE.md § A11y CI restore COMPLETE
@@ -153,19 +152,6 @@ test.describe('Session summary — accessibility @a11y', () => {
       .analyze();
 
     logViolations('tied', results.violations);
-    expect(results.violations).toEqual([]);
-  });
-
-  test('axe-core: no WCAG 2.1 AA violations on empty-photos partial state', async ({ page }) => {
-    await gotoSummary(page, '?fixture=empty-photos');
-    await expect(page.locator('[data-slot="photos-gallery"]')).toBeVisible();
-
-    const results = await new AxeBuilder({ page })
-      .withTags(WCAG_TAGS)
-      .exclude('#webpack-dev-server-client-overlay')
-      .analyze();
-
-    logViolations('empty-photos', results.violations);
     expect(results.violations).toEqual([]);
   });
 

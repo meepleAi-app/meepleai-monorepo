@@ -1,7 +1,7 @@
 /**
  * SessionSummaryView — Wave D.3 Tier M-L orchestrator (Issue #756).
  *
- * Composes 4 hook queries + visual-fixture URL override + URL state SSOT
+ * Composes the live-session query + visual-fixture URL override + URL state SSOT
  * (?diary= ?theme= ?fixture=) and renders the post-game summary 6-cell FSM
  * (loading | error | not-found | not-completed | default | partial).
  *
@@ -16,10 +16,11 @@
  *   1. useLiveSession(sessionId)              — parent, LiveSessionDto; adapted at the
  *      boundary into the SessionDetailsDto shape the components speak, with the real
  *      totals and per-round scores from RoundScores (ADR-089 §1)
- *   2. Vision snapshots: empty, not fetched (#5485). Those routes look up a SessionTracking
- *      session, which the live id is not, and only its owner or participants may read them: the
- *      call could only answer 404, which would put the whole summary in the error shell. Whether
- *      the gallery stays at all is #5489
+ *   2. Vision snapshots: not fetched, and no gallery or «Snap» counter (#5485). Those routes look
+ *      up a SessionTracking session, which the live id is not, and only its owner or participants
+ *      may read them: the call could only answer 404, which would put the whole summary in the
+ *      error shell. On real data it never returned anything. Repairing or retiring the feature is
+ *      #5489
  *   3. Diary: empty. The SessionTracking diary does not exist for a live session id, and the
  *      live diary (text notes) is not something the timeline can show yet
  *   4. Achievements: no backend → empty on real data (fixtures only under ?fixture=)
@@ -29,7 +30,7 @@
  * URL state SSOT (contract §6, no useState mirror):
  *   ?diary=all|score|event|chat|photo  — DiaryFilter (default 'all')
  *   ?theme=light|dark                  — ShareCardTheme preview (default 'light')
- *   ?fixture=default|tied|abandoned|solo|empty-achievements|empty-photos
+ *   ?fixture=default|tied|abandoned|solo|empty-achievements
  *                                      — visual fixture override gated by
  *                                        STATE_OVERRIDE_ENABLED (foundation
  *                                        helper). Allows E2E specs to render
@@ -41,7 +42,7 @@
  * Gate C (MeepleCard fit): all 11 feature components DIVERGE per Task 2 audit.
  *
  * Pattern blueprint: Wave D.2 SessionLiveView orchestrator (read+write+lazy).
- * D.3 differs in: 4-hook compose (vs 1-hook D.2 Foundation), brownfield FORK
+ * D.3 differs in: brownfield FORK
  * status redirect, ?fixture= override (vs ?state= D.2), achievements stub.
  *
  * @see docs/frontend/contracts/sessions-id-summary-hooks.md §1 §2 §3 §6
@@ -61,7 +62,6 @@ import {
   AchievementsCarousel,
   ChatHighlights,
   ConnectionBar,
-  PhotosGallery,
   PlayAgainCta,
   ScoringBreakdownTable,
   SessionDiaryTimeline,
@@ -75,7 +75,6 @@ import {
   type DiaryFilter,
   type DiaryTurnGroup,
   type KpiEntry,
-  type PhotosGalleryLabels,
   type PlayAgainCtaLabels,
   type ScoringBreakdownTableLabels,
   type SessionDiaryTimelineLabels,
@@ -86,7 +85,6 @@ import {
 } from '@/components/features/session-summary';
 import { useLiveSession } from '@/hooks/queries/useLiveSession';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { SessionSnapshotDto } from '@/lib/api/clients/sessionSnapshotsClient';
 import type { GameSessionDto } from '@/lib/api/schemas/games.schemas';
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 import type { ParticipantDto, SessionDetailsDto } from '@/lib/api/schemas/session-tracking.schemas';
@@ -130,8 +128,6 @@ function parseShareTheme(raw: string | null): ShareCardTheme {
 const NO_ACHIEVEMENTS: readonly AchievementDto[] = [];
 const NO_DIARY: readonly DiaryEntryDto[] = [];
 const NO_DIARY_QUERY = { isPending: false, isError: false, error: null, data: NO_DIARY };
-const NO_SNAPSHOTS: readonly SessionSnapshotDto[] = [];
-const NO_SNAPSHOTS_QUERY = { isPending: false, isError: false, error: null, data: NO_SNAPSHOTS };
 
 // ─── LiveSessionDto → SessionDetailsDto-like adapter (#4156) ───────────────
 
@@ -461,16 +457,14 @@ export function SessionSummaryView({
       if (!['Completed', 'Abandoned'].includes(status)) {
         return { kind: 'not-completed', status, sessionId: fixture.session.id };
       }
-      const missing: ('diary' | 'snapshots' | 'achievements' | 'chat')[] = [];
+      const missing: ('diary' | 'achievements' | 'chat')[] = [];
       if (fixture.diary.length === 0) missing.push('diary');
-      if (fixture.snapshots.length === 0) missing.push('snapshots');
       if (fixture.achievements.length === 0) missing.push('achievements');
       if (missing.length > 0) {
         return {
           kind: 'partial',
           session: fixture.session,
           diary: fixture.diary,
-          snapshots: fixture.snapshots,
           achievements: fixture.achievements,
           missing,
         };
@@ -479,7 +473,6 @@ export function SessionSummaryView({
         kind: 'default',
         session: fixture.session,
         diary: fixture.diary,
-        snapshots: fixture.snapshots,
         achievements: fixture.achievements,
       };
     }
@@ -496,11 +489,6 @@ export function SessionSummaryView({
       // mostrare: finché non lo sa, il diario resta vuoto invece di interrogare l'aggregato
       // sbagliato.
       diaryQuery: NO_DIARY_QUERY,
-      // #5485: le istantanee di visione stanno su una sessione di SessionTracking, non sulla live
-      // di questa rotta, e dal 2/2 le legge solo chi siede a quel tavolo: con l'id della live la
-      // lettura risponde 404 e manderebbe in errore l'intero riepilogo. Sui dati reali non ha mai
-      // restituito niente, quindi la galleria resta vuota come prima. Che resti o no è #5489.
-      snapshotsQuery: NO_SNAPSHOTS_QUERY,
       achievementsQuery: {
         // Stub — never pending/errored; data always available.
         isPending: false,
@@ -727,16 +715,6 @@ export function SessionSummaryView({
     [t]
   );
 
-  const photosLabels: PhotosGalleryLabels = useMemo(
-    () => ({
-      title: t('pages.sessionSummary.photos.title'),
-      emptyTitle: t('pages.sessionSummary.photos.empty'),
-      emptyDescription: t('pages.sessionSummary.photos.empty'),
-      photoAltFallback: t('pages.sessionSummary.photos.viewLarger'),
-    }),
-    [t]
-  );
-
   const chatLabels: ChatHighlightsLabels = useMemo(
     () => ({
       title: t('pages.sessionSummary.chatHighlights.title'),
@@ -835,7 +813,6 @@ export function SessionSummaryView({
       { entity: 'event', emoji: '📜', label: 'Eventi', count: fsmCell.diary.length },
       { entity: 'agent', emoji: '🤖', label: 'Agente', count: achievements.length },
       { entity: 'chat', emoji: '💬', label: 'Chat', count: 0 },
-      { entity: 'session', emoji: '🎯', label: 'Snap', count: fsmCell.snapshots.length },
     ];
   }, [fsmCell, achievements.length]);
 
@@ -954,10 +931,6 @@ export function SessionSummaryView({
             onToggleTurn={toggleTurn}
             labels={diaryLabels}
           />
-        </div>
-
-        <div className="mt-6">
-          <PhotosGallery snapshots={fsmCell.snapshots} labels={photosLabels} />
         </div>
 
         <div className="mt-6">

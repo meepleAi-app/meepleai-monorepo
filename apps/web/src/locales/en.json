@@ -4213,11 +4213,6 @@
         "expand": "Expand turn {turn}",
         "collapse": "Collapse turn {turn}"
       },
-      "photos": {
-        "title": "Session photos",
-        "empty": "No photos in this session",
-        "viewLarger": "Open photo"
-      },
       "chatHighlights": {
         "title": "Chat highlights",
         "empty": "No highlights captured"

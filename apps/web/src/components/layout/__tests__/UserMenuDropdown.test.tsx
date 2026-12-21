@@ -147,6 +147,43 @@ describe('UserMenuDropdown — il menu dell’avatar (#5464)', () => {
     expect((await screen.findByTestId('notifications-menu-item')).textContent).toBe('Notifiche9+');
   });
 
+  // La riga «Tema» dice il tema di adesso, come /me (#5464, ruling 20), e il suo nome dice cosa fa un clic. Mostrava
+  // invece il tema a cui passa, in italiano fisso: «Scuro» in un tema chiaro si legge come «il tema è scuro».
+  describe('il valore della riga «Tema»', () => {
+    const value = (menu: HTMLElement) => within(menu).getByTestId('theme-menu-value');
+
+    it('con il tema chiaro dice «Chiaro», e il nome della voce offre «scuro»', async () => {
+      const { menu } = await openMenu();
+
+      expect(value(menu).textContent).toBe('Chiaro');
+      expect(within(menu).getByTestId('theme-menu-item')).toHaveAttribute(
+        'aria-label',
+        'Attiva tema scuro'
+      );
+    });
+
+    it('con il tema scuro dice «Scuro», e il nome della voce offre «chiaro»', async () => {
+      window.localStorage.setItem('theme', 'dark');
+      const { menu } = await openMenu();
+
+      await waitFor(() => expect(value(menu).textContent).toBe('Scuro'));
+      expect(within(menu).getByTestId('theme-menu-item')).toHaveAttribute(
+        'aria-label',
+        'Attiva tema chiaro'
+      );
+    });
+
+    it('un clic cambia il tema e il valore lo segue, con il menu aperto', async () => {
+      const { user, menu } = await openMenu();
+
+      await user.click(within(menu).getByTestId('theme-menu-item'));
+
+      await waitFor(() => expect(document.documentElement).toHaveClass('dark'));
+      await waitFor(() => expect(value(menu).textContent).toBe('Scuro'));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+  });
+
   describe('il tema, da tastiera', () => {
     async function openByKeyboard() {
       const user = userEvent.setup();

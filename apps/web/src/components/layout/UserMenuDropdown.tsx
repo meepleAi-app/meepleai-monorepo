@@ -150,7 +150,14 @@ export function UserMenuDropdown({ variant = 'icon' }: UserMenuDropdownProps = {
             {theme.isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             <span>{t('navigation.me.theme')}</span>
           </span>
-          <span className="text-xs text-muted-foreground">{theme.nextLabel}</span>
+          {/* The theme as it is now, from i18n, like the «Tema» row of /me (#5464, ruling 20): «Scuro» in a light
+              theme read as «the theme is dark». The item's name says what a click does («Attiva tema scuro»).
+              Before mount the theme is not known: no value. */}
+          {theme.mounted ? (
+            <span data-testid="theme-menu-value" className="text-xs text-muted-foreground">
+              {theme.isDark ? t('navigation.me.themeDark') : t('navigation.me.themeLight')}
+            </span>
+          ) : null}
         </DropdownMenuItem>
 
         <DropdownMenuSeparator />

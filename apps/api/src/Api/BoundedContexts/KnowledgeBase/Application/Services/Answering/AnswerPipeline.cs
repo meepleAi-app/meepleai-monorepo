@@ -12,6 +12,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Helpers;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.Observability;
 using Api.Services;
@@ -22,6 +23,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 
@@ -35,7 +37,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <list type="number">
 /// <item>accesso (possesso dichiarato, KB pubblica, gioco privato): <see cref="IAnswerPreconditions"/>;</item>
 /// <item>quota del piano, prima della cache: anche una risposta servita dalla cache è una domanda
-/// (<see cref="IAnswerPreconditions"/>, consegna 5g-b). Si conta a risposta consegnata;</item>
+/// (<see cref="IAnswerPreconditions"/>, consegna 5g-b). Si conta a risposta consegnata. Non la
+/// leggono né la contano la prova di una bozza (#4169) e la continuazione di una risposta tagliata
+/// (#4389);</item>
 /// <item>recupero nella lingua di chi chiede;</item>
 /// <item>reranking, se il profilo lo vuole;</item>
 /// <item>prompt dalla versione pubblicata;</item>
@@ -43,6 +47,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <item>copyright: tier per citazione;</item>
 /// <item>registro: metriche, cache, costo con la versione del profilo.</item>
 /// </list>
+/// #5367: a risposta completa, prima del Complete, la domanda e la risposta si salvano nel thread della chat del gioco
+/// nominato dalla richiesta (<see cref="IChatAnswerRecorder"/>), con i riferimenti al manuale, che il Complete porta in
+/// ogni caso.
 /// La usa <c>StreamQa</c>. <c>AskQuestion</c> e la ricerca fra giochi (<see cref="CrossGameAnswerFlow"/>)
 /// hanno ancora il loro percorso, ma eseguono i passi 1 e 2 nello stesso punto,
 /// <see cref="IAnswerPreconditions"/> (consegne 5g-a e 5g-b). Il contratto
@@ -66,6 +73,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     private readonly IMechanicCardProvider _mechanicCardProvider;
     private readonly IFeatureFlagService _featureFlags;
     private readonly ICitedPageTrust _pageTrust;
+    private readonly IContinuationTokenStore _continuations;
+    private readonly IChatAnswerRecorder _answerRecorder;
     private readonly ILogger<AnswerPipeline> _logger;
     private readonly TimeProvider _timeProvider;
 
@@ -86,6 +95,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         IMechanicCardProvider mechanicCardProvider,
         IFeatureFlagService featureFlags,
         ICitedPageTrust pageTrust,
+        IContinuationTokenStore continuations,
+        IChatAnswerRecorder answerRecorder,
         ILogger<AnswerPipeline> logger,
         TimeProvider? timeProvider = null)
     {
@@ -105,6 +116,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         _mechanicCardProvider = mechanicCardProvider ?? throw new ArgumentNullException(nameof(mechanicCardProvider));
         _featureFlags = featureFlags ?? throw new ArgumentNullException(nameof(featureFlags));
         _pageTrust = pageTrust ?? throw new ArgumentNullException(nameof(pageTrust));
+        _continuations = continuations ?? throw new ArgumentNullException(nameof(continuations));
+        _answerRecorder = answerRecorder ?? throw new ArgumentNullException(nameof(answerRecorder));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _timeProvider = timeProvider ?? TimeProvider.System;
     }
@@ -113,6 +126,20 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         AnswerRequest query,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        // #5367: la domanda nel thread porta l'istante in cui è stata fatta, non quello in cui la risposta è finita.
+        var askedAt = _timeProvider.GetUtcNow().UtcDateTime;
+
+        // #4389 (decisione 5): una continuazione risponde alla domanda della risposta tagliata, letta
+        // dal gettone. Vale per la validazione, la lingua, la cache, il recupero e il prompt: il client
+        // la manda vuota, e con la domanda vuota la lingua la decideva l'interfaccia e il recupero
+        // cercava «».
+        // #5399: anche il thread, da cui vengono cronologia e intento e in cui si salva: quello della risposta tagliata,
+        // non il chatId della richiesta. Un gettone senza thread vuol dire nessuna cronologia e intento auto, come la
+        // prima metà.
+        if (query.Continuation is { } continuation)
+        {
+            query = query with { Query = continuation.OriginalQuery, ThreadId = continuation.ThreadId };
+        }
 
         // Bug B5: streaming QA must enforce per-game RAG access before any retrieval/LLM work
         // (mirror AskQuestionQueryHandler). Without this, any authenticated user could stream-QA
@@ -130,7 +157,13 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // Passo 2 di D3: la quota del piano. Prima della cache, perché anche una risposta servita
         // dalla cache è una domanda; non lancia, perché lo stream lo dice con un evento.
         // #4169 (6c-3): una prova della bozza non è una domanda dell'admin, e non conta.
-        var quota = query.Trial is null
+        // #4389 (fase 3, decisione d di #4168): nemmeno una continuazione. Per l'utente è la stessa
+        // risposta, tagliata da noi, e la sua domanda è già stata contata; non la ferma una quota
+        // finita dopo. Si può perché il gettone è del server, legato a chi chiede e al gioco, e si
+        // spende una volta (fase 2). Restano il possesso qui sopra, il tetto globale del gateway e il
+        // limite delle risposte aperte (#4388), sulla rotta. Questa quota è quella che registrano
+        // alla consegna tutti e due i percorsi, la cache e il modello.
+        var quota = query.Trial is null && query.Continuation is null
             ? await _preconditions.CheckQuotaAsync(query.UserId, cancellationToken).ConfigureAwait(false)
             : new AnswerQuota(query.UserId, 0, 0, Exceeded: false, Counts: false);
         if (quota.Exceeded)
@@ -139,17 +172,14 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             yield break;
         }
 
-        // Issue #1445: Use centralized query validation
-        // Skip query validation for continuation requests (query may be empty)
-        if (string.IsNullOrWhiteSpace(query.ContinuationContext))
+        // Issue #1445: Use centralized query validation. #4389: a continuation is validated too — its
+        // question is the original one, never empty.
+        var queryError = QueryValidator.ValidateQuery(query.Query);
+        if (queryError != null)
         {
-            var queryError = QueryValidator.ValidateQuery(query.Query);
-            if (queryError != null)
-            {
-                yield return CreateEvent(StreamingEventType.Error,
-                    new StreamingError(queryError, "INVALID_QUERY"));
-                yield break;
-            }
+            yield return CreateEvent(StreamingEventType.Error,
+                new StreamingError(queryError, "INVALID_QUERY"));
+            yield break;
         }
 
         // Passo 0 di D2: la versione pubblicata, letta una volta. Quella che si usa è quella che si registra.
@@ -183,13 +213,20 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // goes into the key: the cache is shared by every user, and an answer shaped by one
         // conversation must not be served to a question asked in another, or in none.
         var thread = await LoadChatThreadContextAsync(
-            query.ThreadId, query.GameId, query.UserId, cancellationToken).ConfigureAwait(false);
+            query.ThreadId, query.GameId, query.UserId, query.Continuation?.AnswerMessageId, cancellationToken)
+            .ConfigureAwait(false);
         var chatHistoryContext = thread.History;
 
         var cacheKey = QaCacheKey(query, profile, language.Language, chatHistoryContext, thread.Intent);
         // #4169 (6c-3): una bozza cambia contenuto tenendo lo stesso id, quindi la sua prova non legge
         // né scrive la cache: una risposta salvata sotto quell'id sarebbe di un contenuto vecchio.
-        var skipCache = injectClaims || query.Trial is not null;
+        // #5247: nemmeno una continuazione: il suo seguito si raccorda con la parte mostrata (ContinuationJoiner),
+        // e uno servito dalla cache perderebbe la sostituzione della riga incompleta.
+        // #5281: an asker with PDFs of their own on the game that are not public may get an answer built on them, which
+        // the cache shared by the game must not keep, nor may a cached answer built without them hide them from the asker.
+        var ownNonPublicPdfs = Guid.TryParse(query.GameId, out var cacheGameId)
+            && await _pdfDocumentRepository.HasOwnNonPublicPdfsAsync(cacheGameId, query.UserId, cancellationToken).ConfigureAwait(false);
+        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null || ownNonPublicPdfs;
         var cachedResponse = skipCache
             ? null
             : await _cache.GetAsync<QaResponse>(cacheKey, cancellationToken).ConfigureAwait(false);
@@ -219,6 +256,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             // #3850: le voci scritte prima della correzione portano la rinuncia in inglese.
             var cachedAnswer = RulebookRefusal.Localize(cachedResponse.answer, language.Language);
             var words = cachedAnswer.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            // #5367: il testo che il client compone dai token, quello che si salva.
+            var replayed = string.Join(' ', words);
             for (int i = 0; i < words.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -236,6 +275,16 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             // di leggere a Complete la sua risposta l'ha avuta.
             await _preconditions.RecordAnswerDeliveredAsync(quota, cancellationToken).ConfigureAwait(false);
 
+            // #5367: dalla cache non c'è InlineCitation, quindi i riferimenti vengono dai passaggi serviti. La quota
+            // si conta anche se il client se n'è andato all'ultima parola, ma il salvataggio guarda l'annullamento:
+            // lo scambio che il client ha tolto dallo schermo con «Ferma» non si salva.
+            var cachedReferences = await ReferencesForAsync(
+                replayed, [], servedSnippets, query, cancellationToken).ConfigureAwait(false);
+            // Una continuazione non passa mai dalla cache, quindi qui non c'è raccordo.
+            var recordedFromCache = await RecordInThreadAsync(
+                query, askedAt, replayed, joiner: null, cachedReferences, profile.VersionId, language.Language,
+                cancellationToken).ConfigureAwait(false);
+
             // Emit complete
             yield return CreateEvent(StreamingEventType.Complete,
                 new StreamingComplete(
@@ -247,14 +296,18 @@ internal sealed class AnswerPipeline : IAnswerPipeline
                     // La chiave della cache contiene versione e lingua: la risposta servita e' di queste.
                     ProfileVersionId: profile.VersionId,
                     Language: language.Language,
-                    GroundingStatus: AnswerGrounding.WireOf(cachedAnswer, cachedResponse.snippets.Count)));
+                    GroundingStatus: AnswerGrounding.WireOf(cachedAnswer, cachedResponse.snippets.Count))
+                {
+                    AnswerMessageId = recordedFromCache?.AnswerMessageId,
+                    References = WireOf(recordedFromCache?.References ?? cachedReferences),
+                });
 
             yield break;
         }
 
         // Stream fresh QA response
         await foreach (var evt in AskStreamInternalAsync(
-            query, profile, language.Language, verifiedBlock, thread, cacheKey, quota, cancellationToken).ConfigureAwait(false))
+            query, askedAt, profile, language.Language, verifiedBlock, thread, cacheKey, quota, ownNonPublicPdfs, cancellationToken).ConfigureAwait(false))
         {
             yield return evt;
         }
@@ -262,17 +315,21 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
     private async IAsyncEnumerable<RagStreamingEvent> AskStreamInternalAsync(
         AnswerRequest query,
+        DateTime askedAt,
         PublishedAgentProfile profile,
         string language,
         VerifiedRulesBlock verifiedBlock,
         ChatThreadContext thread,
         string cacheKey,
         AnswerQuota quota,
+        bool ownNonPublicPdfs,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         var injectClaims = !verifiedBlock.IsEmpty;
         // #4169 (6c-3): né le risposte con le regole iniettate né le prove della bozza vanno in cache.
-        var skipCache = injectClaims || query.Trial is not null;
+        // #5247: nemmeno una continuazione: il suo seguito si raccorda con la parte mostrata (ContinuationJoiner),
+        // e uno servito dalla cache perderebbe la sostituzione della riga incompleta.
+        var skipCache = injectClaims || query.Trial is not null || query.Continuation is not null || ownNonPublicPdfs;
         var startTime = _timeProvider.GetUtcNow();
 
         // Step 0: Check if documents are still being processed
@@ -281,7 +338,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // #4243: the client names documents by vector document id (GameDocumentDto.Id), the retrieval
         // filters by PDF id. Translated once, here, for the readiness check and for both arms.
         var pdfFilter = await ResolvePdfFilterAsync(gameGuid, query.DocumentIds, cancellationToken).ConfigureAwait(false);
-        var readiness = await CheckDocumentsReadyAsync(gameGuid, pdfFilter, cancellationToken).ConfigureAwait(false);
+        // #5281: the readiness counts the PDFs the retrieval reads for this asker, the public ones and theirs.
+        var readiness = await CheckDocumentsReadyAsync(gameGuid, pdfFilter, PdfViewer.Of(query.UserId), cancellationToken).ConfigureAwait(false);
         if (!readiness.CanAnswer)
         {
             _logger.LogInformation(
@@ -318,6 +376,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // R1 (spec §7.4): claim citations (PdfId/PdfPage + verbatim Quote) ride the same citation channel,
         // emitted for display but NOT fed to the LLM context (the prompt uses the reformulated Claim via
         // verifiedBlock, never the Quote — §7.2 copyright). Claim snippets carry no regions (not Full-gated).
+        // #5367 (D5): the Quote travels in the snippet text only inside the server; QaStreamWire.ForClient
+        // drops it from the Citations event of the chat, as it drops the text of every passage.
         var claimSnippets = injectClaims ? BuildClaimSnippets(verifiedBlock) : new List<Snippet>();
         var allSnippets = claimSnippets.Count == 0 ? ragSnippets : ragSnippets.Concat(claimSnippets).ToList();
 
@@ -332,13 +392,18 @@ internal sealed class AnswerPipeline : IAnswerPipeline
 
         var (systemPrompt, userPrompt) = BuildLlmPrompts(
             profile.Content, language, query.Query, ragSnippets, thread.History,
-            query.ResponseStyle, query.ContinuationContext, verifiedBlock, thread.Intent);
+            query.ResponseStyle, query.Continuation?.PartialAnswer, verifiedBlock, thread.Intent, query.ReferencesAttached);
 
         // Step 4: Stream tokens from LLM.
         // #3850: la rinuncia esce nella lingua della risposta. Il localizzatore trattiene solo ciò che
         // potrebbe ancora diventare la frase inglese; il suo Delivered è il testo che l'utente legge,
         // e quello si salva. tokenCount resta il conteggio dei pezzi del modello.
         var answerText = new RefusalStreamLocalizer(language);
+        // #5247: il seguito di «Continua» passa anche dal raccordo, dopo il localizzatore. Il suo Delivered è il
+        // testo che si accoda, dopo l'eventuale sostituzione della riga incompleta.
+        var joiner = query.Continuation is { } continuationOfThis
+            ? new ContinuationJoiner(continuationOfThis.PartialAnswer)
+            : null;
         var tokenCount = 0;
         LlmUsage? llmUsage = null;
         LlmCost? llmCost = null;
@@ -363,9 +428,10 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             // #4166 (ADR-095 D6): il gateway non ha fatto partire la chiamata (tetto di spesa, quota,
             // modello fuori catalogo). L'utente riceve il motivo invece di una risposta vuota, e
             // nulla finisce nella cache.
-            // #3850: anche su AI_STREAM_INTERRUPTED si esce senza Complete() del localizzatore, e ciò
-            // che tratteneva non esce. Va bene: il trattenuto è sempre un inizio della frase inglese
-            // della rinuncia, e una risposta interrotta la chat non la salva.
+            // #3850: anche su AI_STREAM_INTERRUPTED si esce senza Complete() del localizzatore né del
+            // raccordo, e ciò che trattenevano non esce. Va bene: il localizzatore trattiene sempre un
+            // inizio della frase inglese della rinuncia, il raccordo (#5247) solo testo che ripete la
+            // riga già a schermo, e una risposta interrotta la chat non la salva.
             if (chunk.ErrorCode is not null)
             {
                 yield return CreateEvent(StreamingEventType.Error,
@@ -395,27 +461,31 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             {
                 tokenCount++;
                 var visible = answerText.Push(chunk.Content);
-                if (visible.Length > 0)
+                foreach (var streamed in Joined(joiner, visible))
                 {
-                    yield return CreateEvent(StreamingEventType.Token, new StreamingToken(visible));
+                    yield return streamed;
                 }
             }
         }
 
         var heldBack = answerText.Complete();
-        if (heldBack.Length > 0)
+        foreach (var streamed in Joined(joiner, heldBack, streamEnded: true))
         {
-            yield return CreateEvent(StreamingEventType.Token, new StreamingToken(heldBack));
+            yield return streamed;
         }
 
-        var delivered = answerText.Delivered;
+        var delivered = joiner?.Delivered ?? answerText.Delivered;
         var answer = delivered.Trim();
+        var truncated = string.Equals(llmFinishReason, "length", StringComparison.Ordinal);
 
         // Step 5: Calculate quality metrics, cache response, emit completion.
         // R1: never cache a claim-injected answer (the (game,query) key carries no card fingerprint, §6.2).
+        // #5245: nor an answer cut short by length. The key does not carry the user, so the next asker read the
+        // first half from the cache for a day, with no «Continua»: the token is issued only on this path. Each
+        // asker now gets the model's answer and, if it is cut again, a token of their own.
         var overallConfidence = await CalculateAndCacheResponseAsync(
             answer, ragSnippets, domainResults, confidence,
-            tokenCount, cacheKey, llmUsage, llmCost, skipCache, cancellationToken).ConfigureAwait(false);
+            tokenCount, cacheKey, llmUsage, llmCost, skipCache || truncated, cancellationToken).ConfigureAwait(false);
 
         // La risposta è stata consegnata per intero: si conta. Un rifiuto del gateway o
         // un'interruzione a metà escono prima di qui, e non contano. Nemmeno una risposta vuota, né
@@ -425,24 +495,49 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             await _preconditions.RecordAnswerDeliveredAsync(quota, cancellationToken).ConfigureAwait(false);
         }
 
+        // Inline citation matches (over RAG + claim citations, so [Vk] claim markers can match too).
+        // Le posizioni sono sul testo che il client ha ricevuto. #5367: calcolate prima del Complete, perché ne
+        // vengono i riferimenti che il Complete porta e che si salvano (D3); l'evento esce dopo, come prima.
+        var inlineCitations = _citationMatcher.Match(delivered, allSnippets);
+        var references = await ReferencesForAsync(
+            answer, inlineCitations, allSnippets, query, cancellationToken).ConfigureAwait(false);
+        var recorded = await RecordInThreadAsync(
+            query, askedAt, answer, joiner, references, profile.VersionId, language, cancellationToken)
+            .ConfigureAwait(false);
+
+        // #5367: il Complete porta i riferimenti salvati. Per una continuazione sono quelli della risposta intera, che
+        // il client mette al posto di quella tagliata: i suoi, poi i nuovi.
         yield return CreateEvent(StreamingEventType.Complete,
             new StreamingComplete(0, 0, tokenCount, tokenCount, overallConfidence.Value,
                 ProfileVersionId: profile.VersionId,
                 Language: language,
-                GroundingStatus: AnswerGrounding.WireOf(answer, allSnippets.Count)));
+                GroundingStatus: AnswerGrounding.WireOf(answer, allSnippets.Count))
+            {
+                AnswerMessageId = recorded?.AnswerMessageId,
+                References = WireOf(recorded?.References ?? references),
+            });
 
-        // Emit inline citation matches (over RAG + claim citations, so [Vk] claim markers can match too).
-        // Le posizioni sono sul testo che il client ha ricevuto.
-        var inlineCitations = _citationMatcher.Match(delivered, allSnippets);
         if (inlineCitations.Count > 0)
             yield return CreateEvent(StreamingEventType.InlineCitation, new StreamingInlineCitations(inlineCitations));
 
-        // Emit continuation token if response was truncated
-        if (string.Equals(llmFinishReason, "length", StringComparison.Ordinal))
+        // #4389: «Continua» per una risposta tagliata per lunghezza. Il gettone è un id opaco; ciò che
+        // serve a proseguire resta sul server, legato a chi ha chiesto e al gioco. Non c'è gettone per
+        // una risposta vuota (non c'è niente da proseguire), né per una risposta che è già una
+        // continuazione: una sola per risposta, o «Continua» diventerebbe generazione senza limite.
+        // Se Redis non risponde l'id non c'è, e la risposta esce senza «Continua» (decisione 2).
+        // #5367: se la risposta tagliata si è salvata, il gettone porta il suo messaggio: la continuazione lo prolunga.
+        if (truncated
+            && answer.Length > 0
+            && query.Continuation is null)
         {
-            var continuationToken = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(
-                System.Text.Json.JsonSerializer.Serialize(new { gameId = query.GameId, originalQuery = query.Query, partialAnswer = delivered, threadId = query.ThreadId })));
-            yield return CreateEvent(StreamingEventType.ContinuationAvailable, new StreamingContinuation(continuationToken, "max_tokens_reached"));
+            var continuationToken = await _continuations.IssueAsync(
+                new ContinuationGrant(
+                    query.UserId, gameGuid, query.ThreadId, query.Query, delivered, recorded?.AnswerMessageId),
+                cancellationToken).ConfigureAwait(false);
+            if (continuationToken is not null)
+            {
+                yield return CreateEvent(StreamingEventType.ContinuationAvailable, new StreamingContinuation(continuationToken, "max_tokens_reached"));
+            }
         }
 
         // Record metrics
@@ -453,6 +548,117 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         MeepleAiMetrics.ConfidenceScore.Record(overallConfidence.Value,
             new System.Diagnostics.TagList { { "game.id", query.GameId }, { "operation", "qa-stream" } });
     }
+
+    /// <summary>
+    /// #5367 (D2, D3): i riferimenti al manuale di una risposta. Si chiede al repository quali dei PDF nominati dalle
+    /// corrispondenze in linea e dai passaggi esistono e chi chiede può leggere (<see cref="PdfVisibility.VisibleTo"/>):
+    /// un id che non è un PDF, come quello del documento vettoriale su cui ricade una citazione, cade qui. Poi la regola
+    /// di <see cref="AnswerReferences.Select"/>. #5398: del PDF si leggono solo gli id, non la riga intera.
+    /// </summary>
+    /// <returns>
+    /// I riferimenti. Se la lettura dei PDF fallisce, un elenco vuoto: si legge dopo l'ultimo token, con la risposta già
+    /// letta e la quota già contata, e come per il registro un guasto qui non deve diventare un errore dello stream, che
+    /// toglierebbe la risposta dallo schermo. Si registra come errore, e la risposta esce senza riferimenti e si salva
+    /// lo stesso (<see cref="RecordInThreadAsync"/>): il thread tiene ciò che l'utente ha visto, e una risposta non
+    /// salvata mancherebbe alla domanda successiva dello stesso thread. L'annullamento risale.
+    /// </returns>
+    private async Task<IReadOnlyList<AnswerReference>> ReferencesForAsync(
+        string answer,
+        IReadOnlyList<InlineCitationMatch> inline,
+        IReadOnlyList<Snippet> passages,
+        AnswerRequest query,
+        CancellationToken cancellationToken)
+    {
+        var candidates = AnswerReferences.CandidatePdfIds(inline, passages);
+        var readable = new HashSet<Guid>();
+        if (candidates.Count > 0)
+        {
+            var viewer = PdfViewer.Of(query.UserId);
+            try
+            {
+                readable.UnionWith(await _pdfDocumentRepository
+                    .FindIdsVisibleToAsync(candidates, viewer, cancellationToken).ConfigureAwait(false));
+            }
+#pragma warning disable CA1031 // Do not catch general exception types
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // The thread where the answer is saved: for «Continua» the token's, which StreamAsync put in the query.
+                _logger.LogError(
+                    ex,
+                    "The manual references of the answer to user {UserId} in game {GameId}, thread {ThreadId}, could not be read ({PdfCount} PDFs named): the answer goes out without them",
+                    query.UserId, query.GameId, query.ThreadId, candidates.Count);
+                return [];
+            }
+#pragma warning restore CA1031
+        }
+
+        return AnswerReferences.Select(answer, inline, passages, readable);
+    }
+
+    /// <summary>
+    /// #5367 (D1): salva nel thread, se c'è da salvare: una risposta non vuota che il client sta ancora leggendo. I
+    /// <paramref name="references"/> sono quelli che l'utente ha visto, anche nessuno quando non si sono potuti leggere
+    /// (vedi <see cref="ReferencesForAsync"/>): la risposta si salva lo stesso. Una domanda va in fondo al thread
+    /// nominato dalla richiesta. Il seguito di «Continua» prolunga invece la risposta che il gettone nomina, nel thread
+    /// del gettone, con il testo intero che il client ha a schermo (<see cref="ContinuationJoiner.Whole"/>): il
+    /// <c>chatId</c> della richiesta non conta, e il gettone di una risposta che non si è salvata non scrive niente. Se
+    /// il thread può ricevere ciò che si salva lo decide il registro, che lo rilegge; null quando non salva. Il
+    /// raccordo (<c>joiner</c>) c'è solo per «Continua».
+    /// </summary>
+    private async Task<RecordedAnswer?> RecordInThreadAsync(
+        AnswerRequest query,
+        DateTime askedAt,
+        string answer,
+        ContinuationJoiner? joiner,
+        IReadOnlyList<AnswerReference> references,
+        Guid profileVersionId,
+        string language,
+        CancellationToken cancellationToken)
+    {
+        if (answer.Length == 0
+            || cancellationToken.IsCancellationRequested
+            || !Guid.TryParse(query.GameId, out var gameId))
+        {
+            return null;
+        }
+
+        if (query.Continuation is not null)
+        {
+            // Una continuazione passa sempre dal raccordo: non la serve mai la cache.
+            return query.Continuation is { ThreadId: { } continuedThreadId, AnswerMessageId: { } answerMessageId }
+                ? await _answerRecorder.RecordContinuationAsync(
+                    new ContinuationToRecord(
+                        continuedThreadId, query.UserId, gameId, answerMessageId, joiner!.Whole, references),
+                    cancellationToken).ConfigureAwait(false)
+                : null;
+        }
+
+        if (query.ThreadId is not { } threadId)
+        {
+            return null;
+        }
+
+        return await _answerRecorder.RecordAnswerAsync(
+            new ChatAnswerToRecord(
+                threadId,
+                query.UserId,
+                gameId,
+                query.Query,
+                askedAt,
+                answer,
+                _timeProvider.GetUtcNow().UtcDateTime,
+                references,
+                profileVersionId,
+                language),
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// #5367: i riferimenti come li porta il Complete, che in questo percorso porta sempre <c>references</c>, anche
+    /// vuoto.
+    /// </summary>
+    private static List<StreamingAnswerReference> WireOf(IReadOnlyList<AnswerReference> references) =>
+        references.Select(reference => new StreamingAnswerReference(reference.PdfId, reference.Page)).ToList();
 
     /// <summary>
     /// Performs vector search and builds citations from results.
@@ -470,7 +676,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         // Passi 3, 4 e 7: recupero, reranking e tier delle citazioni (#4410, E1). Un filtro per documenti
         // che non nomina nessun documento del gioco (#4243) non trova niente.
         var passages = await _passageSearch.SearchAsync(
-            new AnswerRetrievalRequest(Guid.Parse(gameId), queryText, pdfDocumentIds),
+            // #5281: the public PDFs and the asker's.
+            new AnswerRetrievalRequest(Guid.Parse(gameId), queryText, PdfViewer.Of(userId), pdfDocumentIds),
             profile, language, userId, cancellationToken).ConfigureAwait(false);
         if (passages.IsEmpty)
         {
@@ -508,9 +715,10 @@ internal sealed class AnswerPipeline : IAnswerPipeline
                 // Verbatim text is preserved for ALL tiers on purpose: this SAME snippets list grounds
                 // the LLM prompt (BuildLlmPromptsAsync) and feeds the inline-citation matcher, so
                 // redacting it here would starve the model of retrieved context. Only the NEW SP-C
-                // region-grounding surface is Full-gated. (The pre-existing verbatim-text-to-FE
-                // behavior is intentionally unchanged; closing that #447 gap needs a separate
-                // LLM-prompt/FE-citation source split — out of SP-C scope.)
+                // region-grounding surface is Full-gated. #5367 (D5): the text does not reach the client of
+                // the chat either: QaStreamWire.ForClient drops it from the Citations event of
+                // /agents/qa/stream, the last step before serializing, so the pipeline keeps feeding the
+                // prompt, the matcher, the follow-ups and the admin log with it.
                 c.SnippetPreview,
                 $"PDF:{c.DocumentId}",
                 withoutAPage.Contains(c.DocumentId) ? null : c.PageNumber,
@@ -556,9 +764,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         source.StartsWith("PDF:", StringComparison.Ordinal) ? source["PDF:".Length..] : source;
 
     /// <summary>
-    /// What the pipeline takes from the chat thread named by the request: the history for the prompt and, since
-    /// #4404, the intent of the answer. Both come from the same thread and both obey the same rule — it must be
-    /// the asker's own, on the same game (#4242) — so a thread that is not theirs shapes nothing.
+    /// What the pipeline takes from the chat thread of the question (for «Continua», the token's, #5399): the history
+    /// for the prompt and, since #4404, the intent of the answer. Both come from the same thread and both obey the same
+    /// rule — it must be the asker's own, on the same game (#4242) — so a thread that is not theirs shapes nothing.
     /// </summary>
     /// <param name="History">The history to put in the prompt, or empty.</param>
     /// <param name="Intent">One of <see cref="AnswerIntent.All"/>; <c>auto</c> when there is no usable thread.</param>
@@ -568,12 +776,16 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     /// <summary>
-    /// Loads chat thread context if ThreadId provided.
+    /// Loads chat thread context if ThreadId provided. #5399: for «Continua», <c>historyBefore</c> is the answer being
+    /// continued, and the history stops before its question, as the first half saw it
+    /// (<see cref="ChatContextDomainService.BuildChatHistoryContext(Domain.Entities.ChatThread, Guid?)"/>); null for a
+    /// question.
     /// </summary>
     private async Task<ChatThreadContext> LoadChatThreadContextAsync(
         Guid? threadId,
         string gameId,
         Guid userId,
+        Guid? historyBefore,
         CancellationToken cancellationToken)
     {
         if (!threadId.HasValue)
@@ -608,7 +820,7 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             _logger.LogInformation(
                 "Including chat history from thread {ThreadId}: {MessageCount} messages",
                 threadId.Value, thread.MessageCount);
-            return new ChatThreadContext(_chatContextService.BuildChatHistoryContext(thread), intent);
+            return new ChatThreadContext(_chatContextService.BuildChatHistoryContext(thread, historyBefore), intent);
         }
 
         return new ChatThreadContext(string.Empty, intent);
@@ -627,7 +839,8 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         string? responseStyle,
         string? continuationContext,
         VerifiedRulesBlock verifiedBlock,
-        string intent)
+        string intent,
+        bool referencesAttached)
     {
         var context = string.Join("\n\n", snippets.Select(s =>
             // #4819: said outright when the page is not known: a passage without any marker would read as part of
@@ -644,9 +857,11 @@ internal sealed class AnswerPipeline : IAnswerPipeline
         }
 
         // La chat ha sempre uno stile: senza una scelta dell'utente, sintetico.
+        // #5408: la chat del gioco mostra i riferimenti al manuale a parte (#5367, D3) e lo dice con il flag: il testo
+        // non scrive segni di pagina, qualunque sia lo stile del profilo. Senza il flag decide il profilo.
         var prompt = AnswerPromptBuilder.Build(
             profile, language, context, queryText, responseStyle ?? "concise", continuationContext, hasVerifiedRules,
-            intent: intent);
+            intent: intent, referencesAttached: referencesAttached);
 
         // Enrich with chat history if available
         var userPrompt = !string.IsNullOrWhiteSpace(chatHistoryContext)
@@ -778,15 +993,12 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     }
 
     private async Task<DocumentReadiness> CheckDocumentsReadyAsync(
-        Guid gameId, List<Guid>? pdfDocumentIds, CancellationToken ct)
+        Guid gameId, List<Guid>? pdfDocumentIds, PdfViewer viewer, CancellationToken ct)
     {
         // #4244: the PDFs of the game, shared or private. Before, only the shared catalogue was
         // looked at, so for a private game this guard passed whatever the state of its PDFs.
-        var documents = pdfDocumentIds is null
-            ? await _pdfDocumentRepository.FindPdfsOfGameAfterAccessCheckAsync(gameId, ct).ConfigureAwait(false)
-            : await _pdfDocumentRepository.GetByIdsAsync(pdfDocumentIds, ct).ConfigureAwait(false);
-
-        return DocumentReadiness.Of(documents);
+        // #5398: only the columns the rule reads, in one query.
+        return await _pdfDocumentRepository.ReadinessOfGameAsync(gameId, pdfDocumentIds, viewer, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -820,14 +1032,16 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     ///   <item>la risposta parziale da continuare (#4279): «Continua» manda una domanda vuota, e tutte
     ///   le continuazioni di un gioco avevano la stessa chiave;</item>
     ///   <item>lo stile (#4279): cambia le istruzioni al modello.</item>
+    ///   <item>i riferimenti a parte (#5408): tolgono dalle istruzioni lo stile di citazione del profilo.</item>
     /// </list>
     /// Chi aggiunge qualcosa al prompt lo aggiunge qui. Tutto entra nell'hash, così la chiave e i tag
     /// con cui la cache invalida per gioco restano quelli di sempre.
     /// </summary>
     /// <remarks>
-    /// Una prima domanda in chat ha già una cronologia: il client salva la domanda nel thread prima
-    /// di chiedere. Due utenti che fanno la stessa prima domanda hanno quindi la stessa cronologia, e
-    /// continuano a condividere la risposta in cache.
+    /// #5367: domanda e risposta le salva nel thread il server, a risposta completa. La domanda che si sta
+    /// facendo non è quindi ancora nella cronologia, ed entra nel prompt una volta sola, come domanda. Una prima
+    /// domanda in chat ha la cronologia vuota, e condivide la chiave, cioè la risposta in cache, con la stessa domanda
+    /// fatta in un altro thread o fuori da un thread.
     /// </remarks>
     private string QaCacheKey(
         AnswerRequest query, PublishedAgentProfile profile, string language, string chatHistoryContext, string intent)
@@ -842,7 +1056,9 @@ internal sealed class AnswerPipeline : IAnswerPipeline
             $"intent:{intent}",
             $"history:{Fingerprint(chatHistoryContext)}",
             $"documents:{Fingerprint(DocumentFilterOf(query.DocumentIds))}",
-            $"continues:{Fingerprint(query.ContinuationContext)}",
+            $"continues:{Fingerprint(query.Continuation?.PartialAnswer)}",
+            // #5408: con i riferimenti a parte il testo non porta segni di pagina; senza, li porta come vuole il profilo.
+            $"refs:{(query.ReferencesAttached ? "attached" : "inline")}",
             query.Query);
 
         return _cache.GenerateQaCacheKey(query.GameId, shape);
@@ -871,6 +1087,44 @@ internal sealed class AnswerPipeline : IAnswerPipeline
     /// </summary>
     private static string Fingerprint(string? text) =>
         string.IsNullOrEmpty(text) ? "-" : CryptographyHelper.ComputeSha256Hash(text);
+
+    /// <summary>
+    /// #5247: gli eventi di un pezzo già localizzato. Senza raccordo, il pezzo com'è; con il raccordo, prima la riga
+    /// incompleta da sostituire, se il modello l'ha riscritta, poi il testo da accodare. A fine stream il raccordo
+    /// decide anche su ciò che tratteneva.
+    /// </summary>
+    private IEnumerable<RagStreamingEvent> Joined(ContinuationJoiner? joiner, string visible, bool streamEnded = false)
+    {
+        if (joiner is null)
+        {
+            if (visible.Length > 0)
+            {
+                yield return CreateEvent(StreamingEventType.Token, new StreamingToken(visible));
+            }
+
+            yield break;
+        }
+
+        var steps = new List<JoinStep> { joiner.Push(visible) };
+        if (streamEnded)
+        {
+            steps.Add(joiner.Complete());
+        }
+
+        foreach (var step in steps)
+        {
+            if (step.Replace is not null)
+            {
+                yield return CreateEvent(
+                    StreamingEventType.ContinuationReplace, new StreamingContinuationReplace(step.Replace));
+            }
+
+            if (step.Text.Length > 0)
+            {
+                yield return CreateEvent(StreamingEventType.Token, new StreamingToken(step.Text));
+            }
+        }
+    }
 
     private RagStreamingEvent CreateEvent(StreamingEventType type, object? data)
     {

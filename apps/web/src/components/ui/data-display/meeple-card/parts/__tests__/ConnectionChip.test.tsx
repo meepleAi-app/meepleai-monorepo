@@ -1,5 +1,7 @@
+import type { ReactElement } from 'react';
+
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ConnectionChip } from '../ConnectionChip';
@@ -218,5 +220,53 @@ describe('ConnectionChip', () => {
     await userEvent.click(screen.getByRole('button'));
     expect(onCreate).toHaveBeenCalledTimes(1);
     expect(onClick).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConnectionChip — a click stays with the chip (#5367)', () => {
+  // A card puts its onClick on the root (GridCard, FeaturedCard, ListCard). A click that bubbles past the chip would
+  // activate the card as well, and the card's navigation would win over the chip's.
+  function renderInClickableCard(chip: ReactElement) {
+    const onCard = vi.fn();
+    render(<div onClick={onCard}>{chip}</div>);
+    return onCard;
+  }
+
+  it('a link without a handler does not activate the card', () => {
+    const onCard = renderInClickableCard(
+      <ConnectionChip entityType="chat" href="/library/g/agent" />
+    );
+    const link = screen.getByRole('link', { name: 'Chat' });
+    // jsdom does not navigate, and Next's <Link> has no router here: the click reaches it already prevented, so the
+    // <Link> leaves it to the browser. The bubbling is what is under test.
+    link.addEventListener('click', event => event.preventDefault());
+
+    fireEvent.click(link);
+
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it('a link with a handler runs the handler and does not activate the card', async () => {
+    const onClick = vi.fn();
+    const onCard = renderInClickableCard(
+      <ConnectionChip entityType="kb" count={3} href="/kb/123" onClick={onClick} />
+    );
+
+    await userEvent.click(screen.getByRole('link'));
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it('a button runs its handler and does not activate the card', async () => {
+    const onCreate = vi.fn();
+    const onCard = renderInClickableCard(
+      <ConnectionChip entityType="kb" count={0} onCreate={onCreate} href="/kb/123" />
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Aggiungi KB' }));
+
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
   });
 });

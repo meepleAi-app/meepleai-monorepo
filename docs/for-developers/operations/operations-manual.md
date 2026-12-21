@@ -2201,6 +2201,36 @@ S3_PRESIGNED_URL_EXPIRY=3600
 S3_FORCE_PATH_STYLE=false
 ```
 
+#### Primo deploy su R2 con AWSSDK.S3 4.x (sotto condizione, #5213)
+
+> **Vale solo al primo deploy che scrive su un bucket Cloudflare R2 dopo il passaggio ad AWSSDK.S3 4.x** (#5214). Dal 2026-10-15 nessun ambiente usa R2 (#4428): finché non ne torna uno, questo passo non è un arretrato.
+
+Perché serve: con la 4.x l'unica scrittura provata è l'upload PDF (`StoreAsync`), e solo contro MinIO (gate `e2e-pdf-s3-upload`); MinIO non dice come si comporta R2. Il gate `e2e-cover-r2-strict` prova con l'SDK l'HEAD e il presign, ma la cover la mette nel bucket con `mc cp`: nessun `PutObject` delle cover passa da un gate. I test d'integrazione S3 di upload e presign, comprese le due pipeline cover, saltano per #4016, quindi nessun gate CI sostituisce questo controllo. I default dei checksum (`ClientConfig.RequestChecksumCalculation` e `ResponseChecksumValidation`, entrambi `WHEN_SUPPORTED`) sono documentati uguali in AWSSDK.Core 3.7.401.5 e 4.1.1.1, ma è la documentazione XML dei pacchetti, non un comportamento misurato.
+
+Solo `S3BlobStorageService.StoreAsync` è allineato alla validazione stretta di R2 (#2271): è l'unico `PutObject` che imposta `DisableDefaultChecksumValidation = true` e `Headers.ContentLength`. Gli altri non li impostano, per scelta: nessun cambio preventivo senza un fallimento osservato su R2 (#5213). Per questo il controllo passa da **ogni** percorso di scrittura, non dal solo upload PDF:
+
+| Percorso `PutObject` | Come esercitarlo | Come si vede un fallimento |
+|---|---|---|
+| `S3BlobStorageService.StoreAsync` | upload PDF, `POST /api/v1/ingest/pdf`; la chiave è in `pdf_documents."FilePath"` | errore all'utente e `S3 error storing file in …` nel log |
+| `S3BlobStorageService.StoreRawKeyAsync` | cover della libreria (`POST /api/v1/library/{gameId}/cover`) o cover manuale (`POST /api/v1/admin/shared-games/{id}/manual-cover`); la chiave è nella riga `Stored file in S3 (raw key): …` | warning `S3 error storing raw key …` e `false`: la cover della libreria e quella manuale lo trasformano in errore, l'assegnazione di una cover (`AssignCoverCommandHandler`) no |
+| `PdfCoverUploadPipeline` | la cover generata dal PDF del primo passo, o `POST /api/v1/admin/shared-games/{id}/pdf-cover` | nella pipeline del PDF: warning `[PdfPipeline] Cover extraction threw …`, l'elaborazione va avanti senza cover e `pdf_documents.cover_generation_status` torna `Pending` (`Failed` dopo l'ultimo tentativo). Da `pdf-cover` nessuno la cattura: l'`AmazonS3Exception` fa fallire la richiesta |
+| `BggCoverUploadPipeline` | `POST /api/v1/admin/shared-games/{id}/bgg-cover` | warning `R2 BGG cover upload failed …` con `ErrorCode`, poi l'eccezione |
+| `CoverR2UploadPipeline` | `POST /api/v1/admin/catalog/covers/enrich-batch` con un gioco che ha `WikidataQid` | warning `R2 cover upload failed …` con `ErrorCode`, poi l'eccezione |
+| `RagBackupStorageService` | `POST /api/v1/admin/rag-backup/export`, con `S3_BACKUP_BUCKET_NAME` impostato (senza, il backup resta solo locale e il passo non prova niente); scrive in **quel** bucket, sotto `rag-exports/<snapshotId>/` (per esempio `manifest.json`) | warning `S3 write failed for RAG backup … (local copy preserved)` o `Unexpected S3 write error for RAG backup …`: l'export riesce lo stesso |
+
+Dopo ogni passo:
+
+```bash
+# l'oggetto esiste alla chiave scritta (HEAD)
+mc alias set r2 "$S3_ENDPOINT" "$S3_ACCESS_KEY" "$S3_SECRET_KEY"
+mc stat "r2/$S3_BUCKET_NAME/<chiave>"            # backup RAG: "r2/$S3_BACKUP_BUCKET_NAME/<chiave>"
+
+# nessun errore S3 nel log dell'API, in particolare su checksum e streaming
+docker logs meepleai-api 2>&1 | grep -E 'AmazonS3Exception|AmazonClientException|S3 error|Unexpected error storing|upload failed|S3 write|Cover extraction threw'
+```
+
+Se un percorso diverso da `StoreAsync` fallisce sui checksum o sulla lunghezza del contenuto, allinealo a `StoreAsync` (`DisableDefaultChecksumValidation = true` e `Headers.ContentLength` esplicito) con un test, e cita nella PR il log del fallimento.
+
 #### Troubleshooting
 
 | Symptom | Diagnosis | Fix |

@@ -106,9 +106,6 @@ internal static class KnowledgeBaseServiceExtensions
         // Scoped - uses ITierStrategyAccessRepository which depends on DbContext
         services.AddScoped<ITierStrategyAccessService, TierStrategyAccessService>();
 
-        // KB Domain abstraction over GM game session state (anti-corruption layer)
-        services.AddScoped<IGameSessionStateReader, GameSessionStateReaderAdapter>();
-
         // Issue #2405: Ledger Mode Handler + State Parser
         services.AddScoped<IStateParser, NaturalLanguageStateParser>();
 
@@ -495,6 +492,12 @@ internal static class KnowledgeBaseServiceExtensions
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.CrossGameAnswerFlow>();
         services.AddScoped<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IAnswerPipeline,
             Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipeline>();
+        // #5367 (D1): il registro che salva domanda e risposta nel thread della chat del gioco, per la pipeline.
+        services.AddScoped<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IChatAnswerRecorder,
+            Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.ChatAnswerRecorder>();
+        // #4389: il gettone di «Continua», su Redis. Singleton come il multiplexer che usa.
+        services.AddSingleton<Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.IContinuationTokenStore,
+            Api.BoundedContexts.KnowledgeBase.Application.Services.Answering.RedisContinuationTokenStore>();
         services.AddScoped<AskQuestionQueryHandler>();
 
         // ISSUE-2473: Game state parsing for Player Mode AI suggestions
@@ -535,9 +538,6 @@ internal static class KnowledgeBaseServiceExtensions
         // RAG enhancements orchestrator — feature flag integration for advanced RAG features
         services.AddScoped<IRagEnhancementService, RagEnhancementService>();
 
-        // Agent Memory context builder — injects house rules, group preferences into RAG prompts
-        services.AddScoped<IAgentMemoryContextBuilder, AgentMemoryContextBuilder>();
-
         // R1 (issue #3416, ADR-088): read-time provider for approved mechanic-card claim injection into RAG.
         services.AddScoped<
             Application.Services.MechanicClaimInjection.IMechanicCardProvider,
@@ -545,9 +545,6 @@ internal static class KnowledgeBaseServiceExtensions
 
         // RAG Copyright KB Cards: per-chunk copyright tier resolution
         services.AddScoped<ICopyrightTierResolver, CopyrightTierResolver>();
-
-        // E4-3: Session query budget — Redis-backed per-session AI query tracking
-        services.AddScoped<ISessionQueryBudgetService, SessionQueryBudgetService>();
 
         // RAG Pipeline Hardening P1-2: per-query metrics logging to rag_quality_logs table
         services.AddScoped<IRagQualityTracker, RagQualityTracker>();

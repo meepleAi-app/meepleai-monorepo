@@ -31,7 +31,7 @@ export function AutoTestSummary({ results }: AutoTestSummaryProps) {
     >
       {/* Header with overall score */}
       <div className="flex items-center justify-between">
-        <h3 className="font-quicksand font-semibold text-sm">Risultati Auto-Test</h3>
+        <h3 className="font-semibold text-sm">Risultati Auto-Test</h3>
         <Badge
           variant="outline"
           className={`text-sm font-semibold px-2.5 py-0.5 ${getScoreBadgeStyle(passedCount, totalCount)}`}
@@ -42,7 +42,7 @@ export function AutoTestSummary({ results }: AutoTestSummaryProps) {
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-3 gap-3 text-xs font-nunito">
+      <div className="grid grid-cols-3 gap-3 text-xs">
         <div className="flex flex-col items-center gap-1 rounded-lg border bg-muted/50 p-2">
           <BarChart3 className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-muted-foreground">Confidenza media</span>
@@ -71,7 +71,7 @@ export function AutoTestSummary({ results }: AutoTestSummaryProps) {
         {results.map((result, i) => (
           <div
             key={i}
-            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-nunito hover:bg-muted"
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted"
           >
             {result.passed ? (
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-green-600" />
@@ -89,7 +89,7 @@ export function AutoTestSummary({ results }: AutoTestSummaryProps) {
       {/* Recommendation for failed questions */}
       {hasFailed && (
         <div
-          className="rounded-md border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs font-nunito text-amber-800"
+          className="rounded-md border border-amber-200 bg-amber-50/50 px-3 py-2 text-xs text-amber-800"
           data-testid="recommendation"
         >
           Verifica i chunk recuperati per le domande fallite

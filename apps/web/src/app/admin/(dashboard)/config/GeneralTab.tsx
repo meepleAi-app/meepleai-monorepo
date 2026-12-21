@@ -19,7 +19,7 @@ export function GeneralTab() {
       {/* Registration Mode */}
       <Card className="bg-card/70 dark:bg-zinc-900/70 backdrop-blur-md border-border/60 dark:border-zinc-700/40">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 font-quicksand">
+          <CardTitle className="flex items-center gap-2">
             <UserCogIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
             Registration Mode
           </CardTitle>

@@ -18,6 +18,8 @@ internal static class SessionAssistantServiceExtensions
         services.AddScoped<IAssistantPlayerMatcher, AssistantPlayerMatcher>();
         services.AddScoped<SessionAssistantEvaluator>();
         services.AddScoped<SessionAssistantAvailability>();
+        // #5420: la quota del piano per i turni, letta dal turno e dal pannello.
+        services.AddScoped<AssistantTurnQuota>();
         services.AddScoped<AssistantTurnRunner>();
         // #4411: cerca_regole, con l'accesso e il tier della chat sulle regole.
         services.AddScoped<IAssistantRuleSourceFactory, AssistantRuleSourceFactory>();

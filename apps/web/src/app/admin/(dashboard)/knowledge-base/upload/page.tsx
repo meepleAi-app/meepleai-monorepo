@@ -32,9 +32,7 @@ export default async function UploadProcessPage({
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Upload & Process
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Upload & Process</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Upload and process documents for the knowledge base
         </p>

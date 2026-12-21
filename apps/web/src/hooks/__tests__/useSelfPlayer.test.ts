@@ -1,10 +1,10 @@
 /**
- * useSelfPlayer — il giocatore «io» dei wizard di creazione sessione (#4750).
+ * useSelfPlayer — il giocatore «io» di chi avvia una partita (#4750, #5315).
  */
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { linkedFirst, ownUserId, selfDisplayName, useSelfPlayer } from '../useSelfPlayer';
+import { selfDisplayName, useSelfPlayer } from '../useSelfPlayer';
 
 type TestUser = { id: string; email: string; displayName?: string | null; role: string };
 const currentUser = vi.hoisted(() => ({ value: undefined as TestUser | undefined }));
@@ -37,40 +37,6 @@ describe('selfDisplayName', () => {
   it('non lascia a metà un carattere fuori dal piano base', () => {
     // 49 lettere e un'emoji: l'emoji occupa due unità, e la seconda cadrebbe oltre il limite.
     expect(selfDisplayName(`${'a'.repeat(49)}🎲${'b'.repeat(10)}`)).toBe('a'.repeat(49));
-  });
-});
-
-describe('ownUserId', () => {
-  const self = { userId: 'user-marco', displayName: 'Marco Rossi' };
-
-  it('dà il collegamento di un posto solo se è dell’utente corrente', () => {
-    expect(ownUserId('user-marco', self)).toBe('user-marco');
-  });
-
-  it('un posto collegato a un altro utente non manda nessun collegamento', () => {
-    // L'utente può cambiare dopo che il posto è stato seminato (un altro account dopo un refetch):
-    // il posto non è più suo, e non deve partire con lo userId di prima.
-    expect(ownUserId('user-anna', self)).toBeUndefined();
-  });
-
-  it('un posto senza collegamento, o senza utente noto, non ne manda', () => {
-    expect(ownUserId(undefined, self)).toBeUndefined();
-    expect(ownUserId('user-marco', null)).toBeUndefined();
-  });
-});
-
-describe('linkedFirst', () => {
-  it('mette per primo chi è collegato e tiene l’ordine degli altri', () => {
-    const players = [{ n: 'a' }, { n: 'b' }, { n: 'me', userId: 'u1' }, { n: 'c' }];
-
-    expect(linkedFirst(players).map(p => p.n)).toEqual(['me', 'a', 'b', 'c']);
-  });
-
-  it('non cambia nulla se nessuno è collegato, e non muta l’elenco ricevuto', () => {
-    const players = [{ n: 'a' }, { n: 'b' }];
-
-    expect(linkedFirst(players)).toEqual(players);
-    expect(linkedFirst(players)).not.toBe(players);
   });
 });
 

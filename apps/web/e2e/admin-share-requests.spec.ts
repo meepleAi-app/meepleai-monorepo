@@ -3,9 +3,9 @@
  * The spec it replaces was written for the screen deleted on 2026-02-23: English labels, ids that are not GUIDs, a
  * «My Reviews» popover, a timer and keyboard shortcuts the new screen does not have.
  *
- * The backend is fake and kept in memory (`FakeBackend`, the model of `chat-answer-intent.spec.ts`, #5000): it holds
- * the requests and their review lock, records every request with its query and body, and fails the spec on any
- * request to `/api/v1/` that no route serves. The assertions read the recorded requests, not only the screen.
+ * The backend is fake and kept in memory (`FakeBackend`, on the same model as `_helpers/fakeGameChatBackend.ts`,
+ * #5000): it holds the requests and their review lock, records every request with its query and body, and fails the
+ * spec on any request to `/api/v1/` that no route serves. The assertions read the recorded requests, not only the screen.
  *
  * The traps of a fake backend, from #5000: the calls are relative (`**\/api/v1/...`); the session cookie is trusted
  * only with `PLAYWRIGHT_AUTH_BYPASS=true`; the responses must pass the Zod schemas, with valid UUIDs; the PWA service

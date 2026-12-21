@@ -1,9 +1,10 @@
 import { Content } from './_content';
+import { ENCOUNTER_TITLE } from '../../../_lib/page-titles';
 
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Encounter Book | MeepleAI',
+  title: ENCOUNTER_TITLE,
 };
 
 /**

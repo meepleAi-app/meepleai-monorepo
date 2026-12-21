@@ -3,6 +3,7 @@ using System.Text.Json;
 using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.DTOs;
 using Api.BoundedContexts.GameManagement.Application.Mappers;
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -19,15 +20,18 @@ internal sealed class ApplySuggestionCommandHandler
     : IRequestHandler<ApplySuggestionCommand, GameSessionStateDto>
 {
     private readonly IGameSessionStateRepository _sessionStateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly IUnitOfWork _unitOfWork;
     private readonly ILogger<ApplySuggestionCommandHandler> _logger;
 
     public ApplySuggestionCommandHandler(
         IGameSessionStateRepository sessionStateRepository,
+        IGameSessionRepository sessionRepository,
         IUnitOfWork unitOfWork,
         ILogger<ApplySuggestionCommandHandler> logger)
     {
         _sessionStateRepository = sessionStateRepository;
+        _sessionRepository = sessionRepository;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -40,6 +44,11 @@ internal sealed class ApplySuggestionCommandHandler
             "Applying suggestion {SuggestionId} to session {SessionId}",
             request.SuggestionId,
             request.SessionId);
+
+        // #5236: only the session creator applies a suggestion (403), before the state is read.
+        // Until this fix UserId only stamped updatedBy, and anyone could rewrite anyone's state.
+        await _sessionRepository.EnsureCreatorAsync(request.SessionId, request.UserId, cancellationToken)
+            .ConfigureAwait(false);
 
         // 1. Get current game state
         var sessionState = await _sessionStateRepository
@@ -70,13 +79,19 @@ internal sealed class ApplySuggestionCommandHandler
             newState: updatedState,
             updatedBy: request.UserId.ToString());
 
-        // 6. Create snapshot after applying changes (for undo capability)
-        // Calculate turn number from existing snapshots
-        var turnNumber = sessionState.Snapshots.Count + 1;
-        sessionState.CreateSnapshot(
-            turnNumber: turnNumber,
-            description: $"Applied suggestion {request.SuggestionId}",
-            createdBy: request.UserId.ToString());
+        // 6. Create snapshot after applying changes (for undo capability).
+        // #5258: on the turn the state is at, as ledger/confirm does. Snapshots.Count + 1 collided as
+        // soon as the turns had a gap ({1, 3} → 3). A turn that already has its snapshot keeps it:
+        // a second suggestion in the same turn applies its change without a duplicate, which would
+        // be a 409 that throws the change away too.
+        var turnNumber = sessionState.GetCurrentTurn();
+        if (sessionState.GetSnapshotByTurn(turnNumber) is null)
+        {
+            sessionState.CreateSnapshot(
+                turnNumber: turnNumber,
+                description: $"Applied suggestion {request.SuggestionId}",
+                createdBy: request.UserId.ToString());
+        }
 
         // 7. Persist changes
         await _sessionStateRepository.UpdateAsync(sessionState, cancellationToken)

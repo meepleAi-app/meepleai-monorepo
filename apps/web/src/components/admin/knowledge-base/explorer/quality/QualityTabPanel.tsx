@@ -35,7 +35,7 @@ export function QualityTabPanel({
           docId={docId}
           hasOverrideCostCapPermission={hasOverrideCostCapPermission}
         />
-        <h3 className="font-quicksand text-sm font-semibold">Storico eval</h3>
+        <h3 className="text-sm font-semibold">Storico eval</h3>
         <EvaluationHistoryList docId={docId} onSelect={setSelected} />
       </section>
       <section className="col-span-7 border-l border-border">

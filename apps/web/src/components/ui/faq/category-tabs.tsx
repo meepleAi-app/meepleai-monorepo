@@ -92,7 +92,7 @@ export function CategoryTabs({
               className={clsx(
                 'inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap',
                 'px-[13px] py-2 rounded-full cursor-pointer',
-                'font-display text-[12.5px]',
+                'text-[12.5px]',
                 'transition-[background-color,border-color,color] duration-150 ease-out',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--c-game))] focus-visible:ring-offset-2',
                 isActive

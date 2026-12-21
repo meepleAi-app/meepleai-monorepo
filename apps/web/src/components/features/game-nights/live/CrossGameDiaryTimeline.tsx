@@ -211,7 +211,7 @@ function DiaryEventRow({
                   <span
                     key={player.id}
                     aria-label={`Player ${player.initials}`}
-                    className="inline-flex h-[14px] w-[14px] items-center justify-center rounded-full border-2 font-display text-[7px] font-extrabold"
+                    className="inline-flex h-[14px] w-[14px] items-center justify-center rounded-full border-2 text-[7px] font-extrabold"
                     style={{
                       background: `hsl(${player.color}, 60%, 55%)`,
                       borderColor: 'var(--bg-muted)' as string,

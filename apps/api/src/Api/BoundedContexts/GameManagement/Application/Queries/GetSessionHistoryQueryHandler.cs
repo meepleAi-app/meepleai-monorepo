@@ -7,7 +7,7 @@ using Api.SharedKernel.Application.Interfaces;
 namespace Api.BoundedContexts.GameManagement.Application.Queries;
 
 /// <summary>
-/// Handles query to get session history with filters.
+/// Handles query to get the caller's session history with filters (#5230).
 /// </summary>
 internal class GetSessionHistoryQueryHandler : IQueryHandler<GetSessionHistoryQuery, List<GameSessionDto>>
 {
@@ -35,7 +35,13 @@ internal class GetSessionHistoryQueryHandler : IQueryHandler<GetSessionHistoryQu
         if (query.Offset.HasValue && query.Offset.Value < 0)
             throw new ArgumentException("Offset must be non-negative", nameof(query));
 
+        // #5230: an empty owner would mean "no filter" downstream, which is exactly the
+        // fail-open the issue is about. Reject it here rather than querying unscoped.
+        if (query.OwnerUserId == Guid.Empty)
+            throw new ArgumentException("OwnerUserId is required", nameof(query));
+
         var sessions = await _sessionRepository.FindHistoryAsync(
+            ownerUserId: query.OwnerUserId,
             gameId: query.GameId,
             startDate: query.StartDate,
             endDate: query.EndDate,

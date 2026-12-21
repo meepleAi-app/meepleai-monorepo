@@ -117,6 +117,32 @@ describe('HubDefault (Issue #1481)', () => {
     });
   });
 
+  // #5332: the page passes onReindexAll only to who may rebuild the KB (the server says so).
+  it('renders the reindex-all CTA only when onReindexAll is given', () => {
+    const props = {
+      game: baseGame,
+      documentCount: 1,
+      coverageLevel: 'Basic' as const,
+      pdfs: basePdfs,
+      labels: baseLabels,
+      onUpload: () => {},
+      onPdfAction: () => {},
+    };
+    const { container, rerender } = render(<HubDefault {...props} />);
+    expect(
+      container.querySelector('[data-slot="kb-hub-default-reindex-cta"]')
+    ).not.toBeInTheDocument();
+
+    const onReindexAll = vi.fn();
+    rerender(<HubDefault {...props} onReindexAll={onReindexAll} />);
+    const cta = container.querySelector(
+      '[data-slot="kb-hub-default-reindex-cta"]'
+    ) as HTMLElement | null;
+    expect(cta).toBeInTheDocument();
+    if (cta) fireEvent.click(cta);
+    expect(onReindexAll).toHaveBeenCalledTimes(1);
+  });
+
   it('renders game title with " · KB" suffix and header subtitle', () => {
     render(
       <HubDefault

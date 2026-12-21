@@ -1,7 +1,10 @@
 using Api.BoundedContexts.GameManagement.Application.DTOs.GameNights;
 using Api.BoundedContexts.GameManagement.Application.Services;
+using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.Infrastructure;
+using Api.Infrastructure.Security;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
@@ -18,6 +21,15 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 /// lists and the detail gate (<see cref="GameNightInvitationQueries.AcceptedGuestSeatsAsync"/>); a night
 /// where the same person has both an RSVP row and an accepted invitation counts once.
 /// </para>
+/// <para>
+/// #5333: a night's invitees are a relation the organizer makes alone. <c>POST /game-nights</c> takes any user ids,
+/// and a draft invites them without telling them (<c>PreInvite</c>): once its hour passed, the list returned the
+/// whole address of whoever the organizer picked. So the drafts are left out, the address is masked as
+/// <c>/users/search</c> masks it (#4727; since #5374 the domain too, <see cref="DataMasking.MaskEmailForDisplay"/>),
+/// and the name goes through <see cref="PlayerDisplayNames.ForPublic"/>,
+/// falling back to the masked address. The pending invitees of a published night stay. A cancelled night counts
+/// only who accepted it: a draft can be cancelled without ever being published, and its invitees were never told.
+/// </para>
 /// </summary>
 internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, IReadOnlyList<RegularDto>>
 {
@@ -28,6 +40,10 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
     private static readonly TimeSpan RegularsWindow = TimeSpan.FromDays(365);
 
     private const string DeclinedRsvp = "Declined";
+    private const string AcceptedRsvp = nameof(RsvpStatus.Accepted);
+    private const string CancelledStatus = nameof(GameNightStatus.Cancelled);
+    // nameof, not a literal: a rename of the enum member must not bring the drafts back in silence.
+    private const string DraftStatus = nameof(GameNightStatus.Draft);
 
     private readonly MeepleAiDbContext _context;
 
@@ -57,9 +73,10 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
         var nights = await _context.GameNightEvents
             .AsNoTracking()
             .Where(gn => gn.OrganizerId == query.UserId
+                && gn.Status != DraftStatus
                 && gn.ScheduledAt > cutoff
                 && gn.ScheduledAt <= now)
-            .Select(gn => new { gn.Id, gn.ScheduledAt })
+            .Select(gn => new { gn.Id, gn.ScheduledAt, Cancelled = gn.Status == CancelledStatus })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -70,11 +87,13 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
 
         var nightIds = nights.Select(n => n.Id).ToList();
         var scheduledAtByNight = nights.ToDictionary(n => n.Id, n => n.ScheduledAt);
+        var cancelledNightIds = nights.Where(n => n.Cancelled).Select(n => n.Id).ToList();
 
         var rsvpSeats = await _context.GameNightRsvps
             .AsNoTracking()
             .Where(rsvp => nightIds.Contains(rsvp.EventId)
                 && rsvp.Status != DeclinedRsvp
+                && (rsvp.Status == AcceptedRsvp || !cancelledNightIds.Contains(rsvp.EventId))
                 && rsvp.UserId != query.UserId)
             .Select(rsvp => new { rsvp.UserId, NightId = rsvp.EventId })
             .ToListAsync(cancellationToken)
@@ -113,10 +132,11 @@ internal sealed class GetRegularsQueryHandler : IQueryHandler<GetRegularsQuery, 
             .Select(group =>
             {
                 var user = userById[group.Key];
+                var maskedEmail = DataMasking.MaskEmailForDisplay(user.Email);
                 return new RegularDto(
                     Id: user.Id,
-                    DisplayName: user.DisplayName ?? user.Email,
-                    Email: user.Email,
+                    DisplayName: PlayerDisplayNames.ForPublic(user.DisplayName, user.Email, maskedEmail),
+                    Email: maskedEmail,
                     EventCount: group.Count(),
                     LastInvitedAt: group.Max(s => scheduledAtByNight[s.NightId]));
             })

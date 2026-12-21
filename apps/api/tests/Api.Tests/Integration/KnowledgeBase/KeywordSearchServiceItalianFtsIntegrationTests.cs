@@ -2,6 +2,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -123,7 +124,7 @@ public sealed class KeywordSearchServiceItalianFtsIntegrationTests : IAsyncLifet
         var results = await service.SearchAsync(
             query: "setup",
             gameId: gameId,
-            language: "en",
+            viewer: PdfViewer.PublicOnly, language: "en",
             cancellationToken: TestCancellationToken);
 
         // Assert: the Italian setup chunk is retrieved (would return 0 under the pre-#3242 behaviour),
@@ -145,7 +146,7 @@ public sealed class KeywordSearchServiceItalianFtsIntegrationTests : IAsyncLifet
         var results = await service.SearchAsync(
             query: "preparazione",
             gameId: gameId,
-            language: "it",
+            viewer: PdfViewer.PublicOnly, language: "it",
             cancellationToken: TestCancellationToken);
 
         // Assert: matches the setup chunk, not the unrelated noise chunk.
@@ -167,7 +168,7 @@ public sealed class KeywordSearchServiceItalianFtsIntegrationTests : IAsyncLifet
         var results = await service.SearchAsync(
             query: "setup",
             gameId: gameId,
-            language: "en",
+            viewer: PdfViewer.PublicOnly, language: "en",
             cancellationToken: TestCancellationToken);
 
         // Assert: proves the match in the happy-path test is genuinely language-driven (non-vacuous).
@@ -190,7 +191,7 @@ public sealed class KeywordSearchServiceItalianFtsIntegrationTests : IAsyncLifet
         var results = await service.SearchAsync(
             query: "setup",
             gameId: gameId,
-            language: "en",
+            viewer: PdfViewer.PublicOnly, language: "en",
             cancellationToken: TestCancellationToken);
 
         results.Should().Contain(
@@ -242,6 +243,8 @@ public sealed class KeywordSearchServiceItalianFtsIntegrationTests : IAsyncLifet
         _dbContext.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = pdfId,
+            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+            IsPublic = true,
             FileName = "keyword-it-fts-test.pdf",
             FilePath = "/tmp/keyword-it-fts-test.pdf",
             FileSizeBytes = 2048,

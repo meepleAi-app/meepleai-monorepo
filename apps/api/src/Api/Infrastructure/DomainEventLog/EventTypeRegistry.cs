@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Api.BoundedContexts.Administration.Domain.Events;
 using Api.BoundedContexts.DocumentProcessing.Domain.Events;
 using Api.BoundedContexts.KnowledgeBase.Domain.Events;
@@ -27,11 +28,11 @@ namespace Api.Infrastructure.DomainEventLog;
 /// </summary>
 public static class EventTypeRegistry
 {
-    // Mutable storage exposed read-only through AliasByType. Test helpers can
-    // augment it through reflection on this field (see RegisterStubAlias in
-    // DomainEventLogPersistenceTests) to verify registry-driven behavior
-    // without polluting the production registration.
-    private static Dictionary<Type, string> _aliasByType = new()
+    // Frozen at type initialization and never changed (#5327). The registry is process-wide state
+    // that the outbox resolver, the log mapper and the stats handler all read: a test that swapped
+    // in an augmented copy made the tests running beside it fail. The field is static readonly, so
+    // a reflection write throws FieldAccessException; EventTypeRegistryTests pins both.
+    private static readonly FrozenDictionary<Type, string> _aliasByType = new Dictionary<Type, string>
     {
         // Issue #661 PR-B — UserLibrary events powering the activity feed.
         // Adding a type here makes it durably logged AND dispatched via MediatR.
@@ -99,11 +100,10 @@ public static class EventTypeRegistry
         // durably logged so the audit trail covers both budget intent (admin)
         // and budget breach (system).
         [typeof(MechanicAnalysisCostCapOverriddenEvent)] = "mechanic.analysis.cost_cap.overridden",
-    };
+    }.ToFrozenDictionary();
 
     /// <summary>
-    /// Read-only snapshot of the current registration. Tests can augment the
-    /// underlying storage via reflection; production code should never mutate.
+    /// The registration, read-only: it is fixed when the type initializes and nothing changes it.
     /// </summary>
     public static IReadOnlyDictionary<Type, string> AliasByType => _aliasByType;
 

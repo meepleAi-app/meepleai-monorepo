@@ -4,9 +4,17 @@
 
 Chromatic provides **visual regression testing** for Storybook components, enabling teams to catch unintended UI changes before they reach production.
 
-## Status: ✅ Fully Configured
+## Status: ⏸ Not active (checked 2026-12-20, #5413)
 
-All files and configurations are in place. Only the **Chromatic project token** is required to start using it.
+This page used to say «Fully Configured». It is not running:
+
+- The repository has neither the `CHROMATIC_PROJECT_TOKEN` secret nor the `HAS_CHROMATIC_TOKEN` variable (`gh secret list`, `gh variable list`).
+- So the `Visual Regression (Chromatic)` job of `.github/workflows/staging.yml` is **skipped** on every promotion. Once enabled, it stays `continue-on-error`: it reports, it does not block.
+- The `@chromatic-com/storybook` addon is installed but not registered in `.storybook/main.ts`.
+
+What does render the stories in CI is the `storybook-smoke` job of `.github/workflows/ci.yml` (#5413): it builds Storybook and runs `e2e/storybook/diagnostic.snapshot.spec.ts` and `e2e/storybook/all-stories.render.spec.ts`. It checks that stories render, not how they look.
+
+To turn Chromatic on: follow the setup below, add the secret, then set the variable `HAS_CHROMATIC_TOKEN=true`.
 
 ## Quick Setup (5 minutes)
 
@@ -47,10 +55,7 @@ pnpm chromatic
 ## What's Already Configured
 
 ### ✅ Package Installed
-```json
-// package.json
-"chromatic": "^13.3.4"
-```
+`chromatic` is in the `devDependencies` of `apps/web/package.json`.
 
 ### ✅ Scripts Available
 ```bash
@@ -66,7 +71,8 @@ pnpm chromatic:ci     # CI mode (exits after upload)
 - ✅ Compression enabled
 - ✅ External files excluded
 
-### ✅ Storybook Addon
+### ⚠️ Storybook Addon
+`@chromatic-com/storybook` is installed, but `.storybook/main.ts` does not list it in `addons`. To use it:
 ```typescript
 // .storybook/main.ts
 addons: [
@@ -75,16 +81,14 @@ addons: [
 ]
 ```
 
-### ✅ GitHub Actions Workflow
-`.github/workflows/storybook-deploy.yml`:
-- Triggers on component changes
-- Builds Storybook
-- Uploads to Chromatic
-- Posts PR comments
+### ⏸ GitHub Actions
+There is no `storybook-deploy.yml`. The only Chromatic job is `visual-regression` in `.github/workflows/staging.yml`: it runs `pnpm test:visual` on promotion, only when `vars.HAS_CHROMATIC_TOKEN == 'true'`, and with `continue-on-error`. See Status.
 
 ## How It Works
 
 ### Automatic (CI/CD)
+> The flow below is the design. Today it does not run: see Status.
+
 1. Developer creates PR with component changes
 2. GitHub Actions builds Storybook
 3. Chromatic compares screenshots with baseline

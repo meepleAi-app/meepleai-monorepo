@@ -109,7 +109,7 @@ export function HubFilters({
               aria-selected={active}
               onClick={() => onStatusChange(opt)}
               className={clsx(
-                'rounded font-bold font-[Quicksand] whitespace-nowrap transition-all',
+                'rounded font-bold whitespace-nowrap transition-all',
                 compact ? 'px-2 py-1.5 text-[11px]' : 'px-3 py-1.5 text-xs',
                 active
                   ? 'bg-card text-entity-toolkit shadow-sm'
@@ -132,7 +132,7 @@ export function HubFilters({
           aria-label={labels.sortLabel}
           value={sort}
           onChange={e => onSortChange(e.target.value as HubFiltersSort)}
-          className="rounded border border-input bg-card px-2.5 py-1.5 font-[Quicksand] text-xs font-bold text-foreground"
+          className="rounded border border-input bg-card px-2.5 py-1.5 text-xs font-bold text-foreground"
         >
           {SORT_ORDER.map(opt => (
             <option key={opt} value={opt}>

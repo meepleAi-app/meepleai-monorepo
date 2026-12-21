@@ -84,9 +84,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
   return (
     <section className="bg-card border border-border rounded-lg p-5">
       <header className="flex items-center justify-between mb-4">
-        <h3 className="font-quicksand font-bold text-foreground">
-          {t('settings.security.sessions.title')}
-        </h3>
+        <h3 className="font-bold text-foreground">{t('settings.security.sessions.title')}</h3>
         {sessionsQuery.isLoading && (
           <Loader2
             className="h-4 w-4 animate-spin text-muted-foreground"
@@ -106,7 +104,7 @@ export function ActiveSessionsCard(): React.JSX.Element {
           <li key={row.id} className="flex items-center gap-3 py-3">
             <Monitor className="h-5 w-5 text-muted-foreground shrink-0" aria-hidden />
             <div className="flex-1 min-w-0">
-              <p className="font-quicksand font-bold text-sm text-foreground">
+              <p className="font-bold text-sm text-foreground">
                 {parseDeviceLabel(row.userAgent, t)}
                 {row.isCurrent && (
                   <span className="ml-2 font-mono text-[10px] font-bold px-1.5 py-0.5 rounded-sm bg-[hsl(var(--c-success)/0.15)] text-[hsl(var(--c-success-ink))]">

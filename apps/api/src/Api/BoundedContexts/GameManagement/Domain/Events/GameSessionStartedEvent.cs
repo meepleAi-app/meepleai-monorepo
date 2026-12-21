@@ -13,9 +13,9 @@ internal sealed class GameSessionStartedEvent : DomainEventBase
     public Guid SessionId { get; }
 
     /// <summary>
-    /// Gets the ID of the game being played.
+    /// Gets the ID of the catalog game being played; null for a private game (#5315).
     /// </summary>
-    public Guid GameId { get; }
+    public Guid? GameId { get; }
 
     /// <summary>
     /// Gets when the session started.
@@ -25,7 +25,7 @@ internal sealed class GameSessionStartedEvent : DomainEventBase
     /// <summary>
     /// Initializes a new instance of the <see cref="GameSessionStartedEvent"/> class.
     /// </summary>
-    public GameSessionStartedEvent(Guid sessionId, Guid gameId, DateTime startedAt)
+    public GameSessionStartedEvent(Guid sessionId, Guid? gameId, DateTime startedAt)
     {
         SessionId = sessionId;
         GameId = gameId;

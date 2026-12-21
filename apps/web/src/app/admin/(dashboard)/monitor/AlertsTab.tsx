@@ -139,9 +139,7 @@ export function AlertsTab() {
       <AlertKpiStrip />
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-            Regole di Alert
-          </h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Regole di Alert</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Configura soglie di alert e destinazioni delle notifiche.
           </p>

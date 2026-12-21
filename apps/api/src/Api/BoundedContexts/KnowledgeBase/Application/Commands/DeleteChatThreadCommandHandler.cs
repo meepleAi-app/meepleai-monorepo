@@ -33,6 +33,9 @@ internal class DeleteChatThreadCommandHandler : ICommandHandler<DeleteChatThread
         var thread = await _threadRepository.GetByIdAsync(request.ThreadId, cancellationToken).ConfigureAwait(false);
         if (thread == null)
         {
+            // #5401: the deletion is idempotent. A thread that is not there is not an error, and the endpoint answers
+            // 204 either way: the second of two tabs that delete the same conversation gets what it asked for. This is
+            // why it returns false and does not throw a NotFoundException, as the other thread handlers do.
             return false;
         }
 

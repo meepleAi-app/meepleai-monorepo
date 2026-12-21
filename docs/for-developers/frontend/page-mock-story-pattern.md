@@ -32,11 +32,11 @@ export const FrameNN_ShortName: Story = {
 };
 ```
 
-Story `name` mirror del mockup label numerico (es. `'09 · Desktop · All · Grid 4-col + Activity rail'`)
+Story `name` mirror del mockup label numerico (es. `'09 · Default · I miei giochi'`)
 permette pixel-faithful cross-ref nel review process.
 
 Storybook slugify pattern: title `'Pages/SP4/Library / Mockup Matrix'` + story name
-`'09 · Desktop · All · Grid 4-col + Activity rail'` → URL `pages-sp4-library-mockup-matrix--frame-09-all-grid-rail`
+`'09 · Default · I miei giochi'` → URL `pages-sp4-library-mockup-matrix--frame-09-default`
 (verifica via `grep storybook-static/index.json` post-`build-storybook`).
 
 ## design_intent classification workflow (DEC-P3-1+2)

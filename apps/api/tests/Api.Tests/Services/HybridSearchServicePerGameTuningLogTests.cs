@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -59,7 +60,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         // ~130 righe a query — quindi un payload costruito e poi scartato non sarebbe gratuito.
         var (service, logger) = CreateService(debugEnabled: false);
 
-        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid);
+        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         PerGameLines(logger).Should().BeEmpty();
     }
@@ -69,7 +70,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
     {
         var (service, logger) = CreateService(debugEnabled: true);
 
-        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid);
+        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         PerGameLines(logger).Should().ContainSingle(
             "il consumatore associa una riga a un gioco: due righe romperebbero l'associazione");
@@ -82,7 +83,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         // punteggio finale, e da lì il boost non si distingue da una cosine alta.
         var (service, logger) = CreateService(debugEnabled: true);
 
-        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid);
+        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         var candidates = Candidates(PerGameLines(logger).Single());
 
@@ -103,7 +104,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         // confermerebbe se stessa: qui si pinna che venga dal risultato fuso.
         var (service, logger) = CreateService(debugEnabled: true);
 
-        var results = await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid);
+        var results = await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         var candidates = Candidates(PerGameLines(logger).Single());
         var top = results[0];
@@ -121,7 +122,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         // l'espansione per sinonimi — cioè indovinare l'input del boost che sta valutando.
         var (service, logger) = CreateService(debugEnabled: true);
 
-        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid);
+        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         var payload = JsonDocument.Parse(PerGameLines(logger).Single()).RootElement;
         var terms = payload.GetProperty("t").EnumerateArray().Select(t => t.GetString()).ToList();
@@ -137,7 +138,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         // andrebbe ri-unito al dump globale per valutare un cambiamento end-to-end.
         var (service, logger) = CreateService(debugEnabled: true, candidateLanguage: "it");
 
-        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid);
+        await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid);
 
         Candidates(PerGameLines(logger).Single())
             .Should().OnlyContain(c => c.GetProperty("l").GetString() == "it");
@@ -150,7 +151,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         // troncato al risultato non mostrerebbe mai ciò che serve capire.
         var (service, logger) = CreateService(debugEnabled: true);
 
-        var results = await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), SearchMode.Hybrid, limit: 1);
+        var results = await service.SearchAsync(QueryNamingTheGame, Guid.NewGuid(), PdfViewer.PublicOnly, SearchMode.Hybrid, limit: 1);
 
         results.Should().HaveCount(1);
         Candidates(PerGameLines(logger).Single()).Should().HaveCount(2);
@@ -197,7 +198,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
             .ReturnsAsync("english");
         keyword
             .Setup(k => k.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
 
@@ -205,7 +206,7 @@ public sealed class HybridSearchServicePerGameTuningLogTests
         vectorStore
             .Setup(v => v.SearchWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KbEntities.ScoredEmbedding>
             {
                 Scored(pdfId, chunkIndex: 388, score: 0.80544, heading: "I", language: candidateLanguage,

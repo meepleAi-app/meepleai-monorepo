@@ -52,7 +52,7 @@ export function PlayerAvatars({
           className={clsx(
             // bg-[hsl(...)] arbitrary value satisfies the colored-bg exemption
             // for text-white; the inline style overrides with the per-id hue.
-            'inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-[hsl(0_0%_50%)] font-display text-[10px] font-extrabold text-white',
+            'inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-card bg-[hsl(0_0%_50%)] text-[10px] font-extrabold text-white',
             idx > 0 && '-ml-2'
           )}
           style={{ background: `hsl(${hueFromId(player.id)} 55% 50%)` }}

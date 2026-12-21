@@ -20,7 +20,6 @@ internal record LlmSystemConfigDto(
     int DegradeThresholdPercent,
     int BackgroundQuotaPercent,
     int EvaluationQuotaPercent,
-    string FallbackChainJson,
     string Source, // "database" or "appsettings"
     DateTime? LastUpdatedAt,
     Guid? LastUpdatedByUserId);

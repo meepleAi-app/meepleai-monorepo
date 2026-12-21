@@ -16,9 +16,9 @@ export async function loginAsAdmin(page: Page): Promise<void> {
   await page.fill('input[name="email"]', process.env.ADMIN_EMAIL || 'admin@meepleai.dev');
   await page.fill('input[name="password"]', process.env.ADMIN_PASSWORD || 'pVKOMQNK0tFNgGlX');
 
-  // Submit and wait for navigation (admin redirects to /admin, not /dashboard)
+  // Submit and wait for navigation (login lands every role on /library, #5464; /admin also counts)
   await page.click('button[type="submit"]');
-  await page.waitForURL(/\/(dashboard|admin)/, { timeout: 10000 });
+  await page.waitForURL(/\/(library|admin)/, { timeout: 10000 });
 }
 
 /**
@@ -169,42 +169,6 @@ export async function verifySharedGamesSeeded(
 export async function selectGameInWizard(page: Page, gameName: string): Promise<void> {
   await page.selectOption('select[name="gameId"]', { label: gameName });
   await page.click('button:has-text("Next")');
-}
-
-/**
- * Sends a test question in the Q&A step and waits for response
- */
-export async function sendTestQuestion(
-  page: Page,
-  question: string,
-  expectedPattern?: RegExp
-): Promise<string> {
-  await page.fill('textarea[placeholder*="question"], input[placeholder*="question"]', question);
-
-  // Wait for message response
-  const messagePromise = page.waitForResponse(
-    response => response.url().includes('/api/v1/chat/messages') && response.status() === 200,
-    { timeout: 30000 }
-  );
-
-  await page.click('button:has-text("Send"), button[type="submit"]');
-  await messagePromise;
-
-  // Wait for agent response in UI
-  await page.waitForSelector('.message.agent, [data-role="agent"]', { timeout: 30000 });
-
-  const agentMessage = await page
-    .locator('.message.agent, [data-role="agent"]')
-    .last()
-    .textContent();
-
-  if (expectedPattern && agentMessage && !expectedPattern.test(agentMessage)) {
-    throw new Error(
-      `Agent response doesn't match expected pattern. Got: ${agentMessage.substring(0, 100)}...`
-    );
-  }
-
-  return agentMessage || '';
 }
 
 /**

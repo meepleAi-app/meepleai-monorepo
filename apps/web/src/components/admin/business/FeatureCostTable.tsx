@@ -125,7 +125,7 @@ export function FeatureCostTable({ range, className }: FeatureCostTableProps) {
         className={cn('overflow-hidden rounded-xl border border-border bg-card/60 p-4', className)}
         data-testid="feature-cost-table-error"
       >
-        <h3 className="font-quicksand text-sm font-bold text-foreground">Costi per feature</h3>
+        <h3 className="text-sm font-bold text-foreground">Costi per feature</h3>
         <p className="mt-2 font-mono text-[11px] text-rose-600 dark:text-rose-400">
           Errore caricamento dati: {error instanceof Error ? error.message : 'unknown'}
         </p>
@@ -140,9 +140,7 @@ export function FeatureCostTable({ range, className }: FeatureCostTableProps) {
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <h3 className="font-quicksand text-sm font-bold text-foreground">
-            Costi per feature · {range}
-          </h3>
+          <h3 className="text-sm font-bold text-foreground">Costi per feature · {range}</h3>
           <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             click su una riga per il drill provider
           </span>
@@ -211,7 +209,7 @@ export function FeatureCostTable({ range, className }: FeatureCostTableProps) {
                       )}
                     </TableCell>
                     <TableCell>
-                      <span className="font-quicksand text-sm font-bold text-foreground">
+                      <span className="text-sm font-bold text-foreground">
                         {formatFeatureName(feature.feature)}
                       </span>
                     </TableCell>

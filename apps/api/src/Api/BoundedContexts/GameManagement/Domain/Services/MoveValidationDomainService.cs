@@ -69,8 +69,11 @@ internal class MoveValidationDomainService
                 confidenceScore: 1.0);
         }
 
-        // Retrieve RuleSpec for the game
-        var ruleSpec = await GetRuleSpecAsync(session.GameId, ruleSpecVersion, cancellationToken).ConfigureAwait(false);
+        // Retrieve RuleSpec for the game. #5315: a session on a private game has no GameId, and RuleSpecs
+        // exist only for catalog games, so it takes the "no rule specification" path below.
+        var ruleSpec = session.GameId is Guid gameId
+            ? await GetRuleSpecAsync(gameId, ruleSpecVersion, cancellationToken).ConfigureAwait(false)
+            : null;
 
         if (ruleSpec == null)
         {

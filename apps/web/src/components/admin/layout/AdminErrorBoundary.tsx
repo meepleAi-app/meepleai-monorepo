@@ -50,9 +50,7 @@ export class AdminErrorBoundary extends Component<Props, State> {
               <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
             </div>
 
-            <h2 className="font-quicksand text-lg font-bold text-foreground">
-              Something went wrong
-            </h2>
+            <h2 className="text-lg font-bold text-foreground">Something went wrong</h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
               A component in this section crashed. You can try reloading it.
             </p>

@@ -52,9 +52,7 @@ export function GameDetailFaqList(props: GameDetailFaqListProps): ReactElement {
     >
       <header className="mb-3 flex items-baseline justify-between gap-2">
         <div>
-          <h3 className="font-display text-[15px] font-extrabold text-foreground">
-            {labels.title}
-          </h3>
+          <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{labels.subtitle}</p>
         </div>
         {!isEmpty ? (
@@ -62,7 +60,7 @@ export function GameDetailFaqList(props: GameDetailFaqListProps): ReactElement {
             href={viewAllHref}
             aria-label={labels.viewAllAriaLabel}
             data-slot="game-detail-faq-view-all"
-            className="rounded-md border border-border px-3 py-1 font-display text-[11px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-md border border-border px-3 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {labels.viewAll}
           </Link>
@@ -79,7 +77,7 @@ export function GameDetailFaqList(props: GameDetailFaqListProps): ReactElement {
             <li key={faq.id} className="py-3">
               <h4
                 aria-label={labels.questionAriaLabel}
-                className="font-display text-[13px] font-bold text-foreground"
+                className="text-[13px] font-bold text-foreground"
               >
                 {faq.question}
               </h4>

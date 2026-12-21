@@ -93,7 +93,7 @@ export class LibraryPage extends BasePage {
    * Uses page.request to POST multipart form data with session cookies.
    */
   async uploadPdfToGame(privateGameId: string, pdfPath: string): Promise<string> {
-    // Navigate to hub first (for screenshots and cookie context)
+    // Navigate to the page of the private game first (for screenshots and cookie context)
     await this.page.goto(`/library/private/${privateGameId}`, { waitUntil: 'networkidle' });
     await this.page.waitForTimeout(1000);
     await this.page.screenshot({
@@ -101,7 +101,7 @@ export class LibraryPage extends BasePage {
       fullPage: true,
     });
 
-    // Try UI-based upload first (click "Carica regolamento" → disclaimer → file chooser)
+    // Try UI-based upload first (click "Carica PDF" → disclaimer → file chooser)
     try {
       return await this.uploadPdfViaUI(pdfPath);
     } catch (e) {
@@ -143,7 +143,8 @@ export class LibraryPage extends BasePage {
   }
 
   /**
-   * Upload PDF via UI flow: Carica regolamento → disclaimer → file chooser.
+   * Upload PDF via UI flow, in the section «Regole e documenti» of the page of the private game (#5315):
+   * Carica PDF → disclaimer → file chooser.
    */
   private async uploadPdfViaUI(pdfPath: string): Promise<string> {
     // Register response interceptor BEFORE triggering upload
@@ -153,8 +154,10 @@ export class LibraryPage extends BasePage {
       )
       .catch(() => null);
 
-    // 1. Click "Carica regolamento"
-    const uploadBtn = this.page.getByRole('button', { name: /carica regolamento/i });
+    // 1. Click "Carica PDF"
+    const uploadBtn = this.page
+      .getByRole('region', { name: 'Regole e documenti' })
+      .getByRole('button', { name: 'Carica PDF' });
     await expect(uploadBtn.first()).toBeVisible({ timeout: 10_000 });
     await uploadBtn.first().click();
 
@@ -213,22 +216,22 @@ export class LibraryPage extends BasePage {
   }
 
   /**
-   * Wait for PDF processing to complete by polling the hub page.
-   * Uses data-completed attribute on step-pdf element.
+   * Wait for PDF processing to complete by polling the page of the private game.
+   * Uses the rules pill of its band, «Regole pronte» (#5315).
    */
   async waitForPdfProcessing(privateGameId: string, timeoutMs: number = 120_000): Promise<boolean> {
     const startTime = Date.now();
     const pollInterval = 8_000;
 
     while (Date.now() - startTime < timeoutMs) {
-      // Reload the hub page to check status
+      // Reload the page of the game to check status
       await this.page.goto(`/library/private/${privateGameId}`, { waitUntil: 'networkidle' });
       await this.page.waitForTimeout(2000);
 
-      // Check if step-pdf has data-completed="true"
-      const stepPdf = this.page.locator('[data-testid="step-pdf"][data-completed="true"]');
-      if ((await stepPdf.count()) > 0) {
-        console.log('[LibraryPage] PDF processing complete (step-pdf data-completed=true)');
+      // The band says «Regole pronte» once the rules can be asked
+      const rulesReady = this.page.getByRole('status').filter({ hasText: 'Regole pronte' });
+      if ((await rulesReady.count()) > 0) {
+        console.log('[LibraryPage] PDF processing complete (Regole pronte)');
         return true;
       }
 

@@ -55,9 +55,7 @@ export function GameDetailRulesAccordion(props: GameDetailRulesAccordionProps): 
     >
       <header className="mb-3 flex items-baseline justify-between gap-2">
         <div>
-          <h3 className="font-display text-[15px] font-extrabold text-foreground">
-            {labels.title}
-          </h3>
+          <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
           <p className="mt-0.5 text-[12px] text-muted-foreground">{labels.subtitle}</p>
         </div>
         {/* #4084: always rendered, even when sections is empty. `viewAllHref` points at
@@ -69,7 +67,7 @@ export function GameDetailRulesAccordion(props: GameDetailRulesAccordionProps): 
           href={viewAllHref}
           aria-label={labels.viewAllAriaLabel}
           data-slot="game-detail-rules-view-all"
-          className="rounded-md border border-border px-3 py-1 font-display text-[11px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-md border border-border px-3 py-1 text-[11px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {labels.viewAll}
         </Link>
@@ -89,7 +87,7 @@ export function GameDetailRulesAccordion(props: GameDetailRulesAccordionProps): 
                 open={defaultOpen.includes(section.id)}
                 className="group rounded-xl border border-border bg-background"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 font-display text-[13px] font-bold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-bold text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                   <span>{section.title}</span>
                   <span
                     aria-hidden="true"

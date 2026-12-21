@@ -32,15 +32,18 @@ internal static class SessionAssistantEndpoints
         group.MapPost("/live-sessions/{sessionId}/assistant", HandleAsk)
             .RequireAuthenticatedUser()
             .RequireLiveSessionParticipant()
+            // #5420: one turn open at a time per host. The lease lasts the whole stream.
+            .RequireRateLimiting(RateLimitingServiceExtensions.SessionAssistantTurnPolicy)
             .Produces(200, contentType: "text/event-stream")
             .Produces(400)
             .Produces(401)
-            .Produces(403)
+            .Produces(403)  // not the host · tier_limit_exceeded (the session queries of the plan, #5420)
             .Produces(404)
             .Produces(409)  // assistant_disabled · assistant_model_without_tools · session_state_invalid
+            .Produces(429)  // another turn of the same host is still open (#5420)
             .WithTags("LiveSessions")
             .WithSummary("Ask the in-game assistant (SSE)")
-            .WithDescription("Host only. Streams status, proposal, answer and done (or error) events. The assistant never writes the game: it creates proposals the host confirms.");
+            .WithDescription("Host only. Streams status, proposal, answer and done (or error) events. The assistant never writes the game: it creates proposals the host confirms. One turn at a time per host (429), counted against the session queries of the plan when admitted (403 tier_limit_exceeded past the quota).");
 
         group.MapPost("/live-sessions/{sessionId}/assistant/proposals/{proposalId}/confirm", HandleConfirm)
             .RequireAuthenticatedUser()

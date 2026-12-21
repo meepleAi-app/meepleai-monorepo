@@ -18,18 +18,29 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { ReactElement } from 'react';
+import { toast } from '@/components/layout/Toast';
+import { ApiError } from '@/lib/api/core/errors';
 import type { RuleSpec } from '@/lib/api/schemas';
+
+vi.mock('@/components/layout/Toast', () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn() },
+}));
 
 // ─── next/navigation mocks ────────────────────────────────────────────────
 
-const searchParamsState = { value: '' };
+const searchParamsState = { value: '', vista: '' };
 const routerPush = vi.fn();
+const routerReplace = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => ({
-    get: (key: string) => (key === 'state' ? searchParamsState.value || null : null),
+    get: (key: string) => {
+      if (key === 'state') return searchParamsState.value || null;
+      if (key === 'vista') return searchParamsState.vista || null;
+      return null;
+    },
   }),
-  useRouter: () => ({ push: routerPush }),
+  useRouter: () => ({ push: routerPush, replace: routerReplace }),
   usePathname: () => '/games/test-game-id',
 }));
 
@@ -40,6 +51,7 @@ type MockDetailReturn = {
   isLoading: boolean;
   isError: boolean;
   isSuccess: boolean;
+  isFetchedAfterMount?: boolean;
   refetch: Mock;
 };
 
@@ -52,6 +64,7 @@ const detailMockState: MockDetailReturn = {
 };
 
 const useLibraryGameDetailSpy = vi.fn<[string], MockDetailReturn>();
+const addToLibraryMutate = vi.fn();
 
 vi.mock('@/hooks/queries/useLibrary', () => ({
   useLibraryGameDetail: (gameId: string) => {
@@ -60,7 +73,7 @@ vi.mock('@/hooks/queries/useLibrary', () => ({
     return useLibraryGameDetailSpy(gameId);
   },
   useAddGameToLibrary: () => ({
-    mutate: vi.fn(),
+    mutate: addToLibraryMutate,
     mutateAsync: vi.fn(),
     isPending: false,
     isError: false,
@@ -281,10 +294,6 @@ const MESSAGES: Record<string, string> = {
   'pages.gameDetail.stats.leaderboardAvg': 'avg',
   'pages.gameDetail.stats.leaderboardWins': 'vittorie',
   'pages.gameDetail.stats.leaderboardEmpty': 'Nessuna classifica disponibile',
-  'pages.gameDetail.stats.communityGateTitle': 'Aggiungi alla tua libreria',
-  'pages.gameDetail.stats.communityGateDescription':
-    'Aggiungi questo gioco per sbloccare statistiche e classifica giocatori.',
-  'pages.gameDetail.stats.communityGateCta': '+ Aggiungi a libreria',
   // Issue #1464 — House rules CRUD (Info tab)
   'pages.gameDetail.houseRules.title': 'House rules',
   'pages.gameDetail.houseRules.addCta': '+ Aggiungi',
@@ -304,6 +313,8 @@ const MESSAGES: Record<string, string> = {
   'pages.gameDetail.chat.openCta': 'Apri chat',
   'pages.gameDetail.chat.userPrefix': 'Tu',
   'pages.gameDetail.chat.assistantPrefix': 'Agente',
+  'pages.gameDetail.chat.communityGateTitle': 'Chiedi alle regole',
+  'pages.gameDetail.chat.communityGateDescription': 'Le domande si fanno dalla pagina del gioco.',
   // #4155 — ownership declaration CTA
   'pages.gameDetail.ownership.message':
     "Per far consultare il manuale di {gameTitle} all'assistente, dichiara di possederne una copia.",
@@ -384,7 +395,13 @@ import { GameDetailView } from '../GameDetailView';
 
 function resetAll() {
   searchParamsState.value = '';
+  // #5315: a game in the library has its own page, `/library/[gameId]`; it sees this page with `?vista=catalogo`
+  // («Vedi nel catalogo ›»). Where the page sends the user is tested in GameDetailView.route.test.tsx.
+  searchParamsState.vista = 'catalogo';
   routerPush.mockClear();
+  routerReplace.mockClear();
+  addToLibraryMutate.mockReset();
+  vi.mocked(toast.error).mockClear();
 
   // Reset detail mock to default (loading=false, no data, no error)
   detailMockState.data = undefined;
@@ -432,10 +449,13 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
-    // Loading shell has aria-busy and aria-label
+    // Loading shell has aria-busy, and says what it waits for in a status (#5315: an aria-label on a div without a
+    // role is not announced, and ARIA forbids it there).
     const loadingEl = document.querySelector('[data-slot="game-detail-loading"]');
     expect(loadingEl).toBeInTheDocument();
     expect(loadingEl).toHaveAttribute('aria-busy', 'true');
+    expect(loadingEl).not.toHaveAttribute('aria-label');
+    expect(screen.getByRole('status')).toHaveTextContent('Caricamento gioco');
   });
 
   // ─── Cell 3: detail error → error shell, retry CTA wired ──────────────
@@ -451,7 +471,10 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
-    expect(screen.getByRole('heading', { name: /errore di caricamento/i })).toBeInTheDocument();
+    // #5315: the title of the page in this state, in its h1 (the hero's h1 is not there).
+    expect(
+      screen.getByRole('heading', { level: 1, name: /errore di caricamento/i })
+    ).toBeInTheDocument();
     const retryCta = document.querySelector('[data-slot="game-detail-error-retry"]');
     expect(retryCta).toBeInTheDocument();
 
@@ -473,7 +496,9 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
     // Not-found shell: same UI but triggered by success(null), not null gameId
-    expect(screen.getByRole('heading', { name: /gioco non trovato/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 1, name: /gioco non trovato/i })
+    ).toBeInTheDocument();
     const notFoundEl = document.querySelector('[data-slot="game-detail-not-found"]');
     expect(notFoundEl).toBeInTheDocument();
   });
@@ -634,20 +659,173 @@ describe('GameDetailView — FSM integration tests (Phase 0.5 contract)', () => 
 
   // ─── Issue #1466 — Stats tab + community gate ────────────────────────────
 
-  it('Issue #1466: community variant renders GameDetailCommunityGate inside Sessions and Stats panels', () => {
+  // #5315: a locked tab is a disabled button, which the keyboard skips too, so its panel cannot be opened. The
+  // «Aggiungi alla libreria» those panels held reached nobody: it is in the hero, and in the chat tab, which opens.
+  it('Issue #1466: community variant — Sessions and Stats are locked: they do not open, and their panels hold nothing', () => {
     detailMockState.data = makeDetail({ libraryEntryId: '' });
     detailMockState.isSuccess = true;
     useLibraryGameDetailSpy.mockReturnValue(detailMockState);
 
     renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
 
-    // Two gates rendered: one inside sessions panel, one inside stats panel.
-    const gates = document.querySelectorAll('[data-slot="game-detail-community-gate"]');
-    expect(gates).toHaveLength(2);
+    for (const key of ['sessions', 'stats']) {
+      const tab = document.querySelector<HTMLElement>(`[data-tab-key="${key}"]`);
+      expect(tab, key).toBeDisabled();
+      fireEvent.click(tab!);
+      const panelEl = document.querySelector(`[data-slot="game-detail-panel-${key}"]`);
+      expect(panelEl, key).toHaveAttribute('hidden');
+      expect(panelEl, key).toBeEmptyDOMElement();
+    }
+  });
 
-    // The non-locked content must NOT be present in those panels.
-    const sessionsPanel = document.querySelector('[data-slot="game-detail-panel-sessions"]');
-    expect(sessionsPanel?.querySelector('[data-slot="game-detail-sessions-rail"]')).toBeNull();
+  // #5315 (C5): la chat è nella pagina del gioco, che si apre a chi ha il gioco nella libreria. A chi non ce l'ha la
+  // scheda della chat offre di aggiungerlo, e la scheda resta apribile: una scheda bloccata non si apre.
+  it('#5315: community variant — the chat panel offers «Aggiungi alla libreria» instead of the chat preview', () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    const chatTab = document.querySelector('[data-tab-key="chat"]');
+    expect(chatTab).toHaveAttribute('data-locked', 'false');
+    const chatPanel = document.querySelector('[data-slot="game-detail-panel-chat"]');
+    expect(chatPanel?.querySelector('[data-slot="game-detail-community-gate"]')).not.toBeNull();
+    expect(chatPanel?.querySelector('[data-slot="game-detail-chat-tab"]')).toBeNull();
+  });
+
+  it('#5315: the gate of the chat panel adds the game to the library', () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    const chatPanel = document.querySelector('[data-slot="game-detail-panel-chat"]');
+    const cta = chatPanel?.querySelector<HTMLElement>(
+      '[data-slot="game-detail-community-gate-cta"]'
+    );
+    expect(cta).not.toBeNull();
+    fireEvent.click(cta!);
+    expect(addToLibraryMutate).toHaveBeenCalledTimes(1);
+    expect(addToLibraryMutate.mock.calls[0]?.[0]).toEqual({ gameId: VALID_GAME_ID });
+  });
+
+  it('#5315: own variant (?vista=catalogo) — the chat CTA links to the chat of the game page, not disabled', () => {
+    // kbStatus comes only from the gamebooks: for an ordinary game it is absent, and the CTA used to stay disabled.
+    detailMockState.data = makeDetail({ kbStatus: undefined });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    const cta = document.querySelector('[data-slot="game-detail-chat-tab-open-cta"]');
+    expect(cta?.tagName).toBe('A');
+    expect(cta).toHaveAttribute('href', `/library/${VALID_GAME_ID}/agent`);
+    expect(cta).not.toHaveAttribute('data-disabled');
+  });
+
+  it('#5315: after adding the game, replaces the address with the game page', () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    addToLibraryMutate.mockImplementation((_vars: unknown, options?: { onSuccess?: () => void }) =>
+      options?.onSuccess?.()
+    );
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    expect(routerReplace).toHaveBeenCalledWith(`/library/${VALID_GAME_ID}`);
+    // The catalog page of a game in the library sends the user on: it does not stay in the history.
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  // #5397 (#5286): the server's text is in English and offered a plan. The library full is recognized by its code
+  // and said in the app's words; any other refusal still shows the server's message.
+  it("#5397: the library full is said in the app's words, with no plan to buy", () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    addToLibraryMutate.mockImplementation(
+      (_vars: unknown, options?: { onError?: (error: unknown) => void }) =>
+        options?.onError?.(
+          new ApiError({
+            message:
+              'Game library limit reached (5 games for free tier). Upgrade your subscription.',
+            statusCode: 400,
+            code: 'quota_exceeded',
+          })
+        )
+    );
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      'Hai raggiunto il limite di giochi in libreria del tuo piano. Togline uno per aggiungerne un altro.'
+    );
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
+  it("#5397: another refusal of the add still shows the server's message", () => {
+    detailMockState.data = makeDetail({ libraryEntryId: '' });
+    detailMockState.isSuccess = true;
+    useLibraryGameDetailSpy.mockReturnValue(detailMockState);
+    addToLibraryMutate.mockImplementation(
+      (_vars: unknown, options?: { onError?: (error: unknown) => void }) =>
+        options?.onError?.(
+          new ApiError({ message: 'Game not found', statusCode: 404, code: 'not_found' })
+        )
+    );
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi' }));
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith('Game not found');
+  });
+
+  // #5315: two ways to see a given state of the page, both of which replace the read: they send nobody anywhere.
+  it('#5315: a state forced by ?state= sends nobody anywhere, and reads nothing again', () => {
+    searchParamsState.vista = '';
+    searchParamsState.value = 'error';
+    const refetch = vi.fn();
+    useLibraryGameDetailSpy.mockImplementation(() => ({
+      data: makeDetail(),
+      isLoading: false,
+      isError: false,
+      isSuccess: true,
+      isFetchedAfterMount: true,
+      refetch,
+    }));
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    expect(document.querySelector('[data-slot="game-detail-error"]')).toBeInTheDocument();
+    expect(routerReplace).not.toHaveBeenCalled();
+    expect(refetch).not.toHaveBeenCalled();
+  });
+
+  it('#5315: the visual-test fixture sends nobody anywhere, whatever the read says', () => {
+    searchParamsState.vista = '';
+    mockIsVisualTestBuild = true;
+    mockFixtureData = makeDetail({ gameTitle: 'Fixture Wingspan' });
+    const refetch = vi.fn();
+    useLibraryGameDetailSpy.mockImplementation(() => ({
+      data: makeDetail(),
+      isLoading: false,
+      isError: false,
+      isSuccess: true,
+      isFetchedAfterMount: true,
+      refetch,
+    }));
+
+    renderWithIntl(<GameDetailView gameId={VALID_GAME_ID} />);
+
+    expect(document.querySelector('[data-slot="game-detail-hero"]')).toBeInTheDocument();
+    expect(routerReplace).not.toHaveBeenCalled();
+    expect(refetch).not.toHaveBeenCalled();
   });
 
   it('Issue #1466: own variant exposes the Stats tab with KpiCards (no gate)', () => {

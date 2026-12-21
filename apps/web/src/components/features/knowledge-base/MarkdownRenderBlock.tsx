@@ -39,7 +39,7 @@ export function MarkdownRenderBlock({
       className={clsx(
         'prose prose-sm max-w-none',
         // Token-canonical headings + body (no hardcoded greys).
-        'prose-headings:font-display prose-headings:text-foreground',
+        'prose-headings:text-foreground',
         'prose-p:text-foreground prose-li:text-foreground',
         'prose-strong:text-foreground prose-em:text-foreground',
         'prose-code:text-foreground prose-code:bg-muted prose-code:px-1 prose-code:rounded',

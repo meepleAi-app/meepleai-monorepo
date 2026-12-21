@@ -243,6 +243,28 @@ describe('wizardReducer: toggleDecideAtGroup / toggleGame', () => {
   });
 });
 
+// #5315: «Programma per un altro giorno» of the sheet «Chi gioca?» opens the wizard with its game chosen.
+describe('wizardReducer: selectGame', () => {
+  it('adds the game after the ones already chosen and clears decideAtGroup', () => {
+    const seeded: WizardState = {
+      ...initialWizardState,
+      games: { decideAtGroup: true, selected: ['azul'] },
+    };
+    const next = wizardReducer(seeded, { type: 'selectGame', gameId: 'catan' });
+    expect(next.games.selected).toEqual(['azul', 'catan']);
+    expect(next.games.decideAtGroup).toBe(false);
+  });
+
+  it('a game already chosen stays chosen, once: selecting is not toggling', () => {
+    const seeded: WizardState = {
+      ...initialWizardState,
+      games: { decideAtGroup: false, selected: ['catan', 'azul'] },
+    };
+    const next = wizardReducer(seeded, { type: 'selectGame', gameId: 'catan' });
+    expect(next).toBe(seeded);
+  });
+});
+
 describe('wizardReducer: draft lifecycle', () => {
   it('draftSaveStart sets status to "saving"', () => {
     const next = wizardReducer(initialWizardState, { type: 'draftSaveStart' });

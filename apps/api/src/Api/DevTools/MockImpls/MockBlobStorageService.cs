@@ -140,4 +140,9 @@ internal sealed class MockBlobStorageService : IBlobStorageService
         Stream? result = _store.TryGetValue(rawKey, out var bytes) ? new MemoryStream(bytes) : null;
         return Task.FromResult(result);
     }
+
+    /// <inheritdoc />
+    /// <remarks>The in-memory store never fails: a missing key is the only <c>null</c>, as in the strict contract.</remarks>
+    public Task<Stream?> RetrieveRawKeyStrictAsync(string rawKey, CancellationToken ct = default) =>
+        RetrieveRawKeyAsync(rawKey, ct);
 }

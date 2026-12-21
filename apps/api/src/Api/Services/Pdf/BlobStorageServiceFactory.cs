@@ -90,9 +90,10 @@ internal static class BlobStorageServiceFactory
                 ForcePathStyle = options.ForcePathStyle,
                 AuthenticationRegion = options.Region,
                 // #3498: declares the endpoint's protocol for the paths that derive a URL from the
-                // config (i.e. when no ServiceURL is set). It does NOT govern the presigned URL:
-                // AWSSDK.S3 3.7.413 signs https regardless of this flag, so the scheme is realigned
-                // afterwards in S3BlobStorageService.AlignSchemeWithPresignEndpoint.
+                // config (i.e. when no ServiceURL is set). It is not relied on for the presigned URL:
+                // the AWS SDK has signed https regardless of this flag (#3498), so the scheme is
+                // realigned afterwards in S3BlobStorageService.AlignSchemeWithPresignEndpoint, which
+                // leaves a URL that is already http untouched.
                 UseHttp = UsesPlainHttp(options.PublicEndpoint)
             };
             if (!string.Equals(options.Region, "auto", StringComparison.Ordinal) && RegionEndpoint.GetBySystemName(options.Region) != null)

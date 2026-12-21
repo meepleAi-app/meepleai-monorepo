@@ -18,6 +18,7 @@ namespace Api.Tests.Integration.GameManagement;
 /// <remarks>
 /// The rows are written with SQL against the schema of the migration before, not with the EF model of today: a
 /// later migration that adds a required column would otherwise break this test for a change it is not about.
+/// They are read back through a projection of the columns the mapper needs, for the same reason (#5315).
 /// </remarks>
 [Collection("Integration-GroupA")]
 [Trait("Category", TestCategories.Integration)]
@@ -75,11 +76,44 @@ public sealed class TruncateLivePlayerNamesMigrationTests(SharedTestcontainersFi
         }
     }
 
+    // #5315: the live is read back through a projection, for the same reason it is written with SQL. These reads run
+    // at migrations older than the model, and the entity of today selects every column it maps: the first column
+    // added later (live_game_sessions.private_game_id) made the read fail with 42703 before the mapper was reached.
+    // Only the columns the mapper needs to rebuild the seats; the rest keep the entity's defaults.
     private static Api.Infrastructure.Entities.GameManagement.LiveGameSessionEntity Load(
         Api.Infrastructure.MeepleAiDbContext context, Guid liveId)
     {
         context.ChangeTracker.Clear();
-        return context.LiveGameSessions.AsNoTracking().Include(s => s.Players).Single(s => s.Id == liveId);
+        return context.LiveGameSessions.AsNoTracking()
+            .Where(s => s.Id == liveId)
+            .Select(s => new Api.Infrastructure.Entities.GameManagement.LiveGameSessionEntity
+            {
+                Id = s.Id,
+                SessionCode = s.SessionCode,
+                GameName = s.GameName,
+                CreatedByUserId = s.CreatedByUserId,
+                Visibility = s.Visibility,
+                Status = s.Status,
+                CreatedAt = s.CreatedAt,
+                UpdatedAt = s.UpdatedAt,
+                ScoringConfigJson = s.ScoringConfigJson,
+                Players = s.Players.Select(p => new Api.Infrastructure.Entities.GameManagement.SessionPlayerEntity
+                {
+                    Id = p.Id,
+                    LiveGameSessionId = p.LiveGameSessionId,
+                    UserId = p.UserId,
+                    DisplayName = p.DisplayName,
+                    AvatarUrl = p.AvatarUrl,
+                    Color = p.Color,
+                    Role = p.Role,
+                    TeamId = p.TeamId,
+                    TotalScore = p.TotalScore,
+                    CurrentRank = p.CurrentRank,
+                    JoinedAt = p.JoinedAt,
+                    IsActive = p.IsActive,
+                }).ToList(),
+            })
+            .Single();
     }
 
     private static async Task<Guid> SeedLiveAsync(

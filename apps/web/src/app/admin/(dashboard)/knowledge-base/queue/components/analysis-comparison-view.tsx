@@ -49,7 +49,7 @@ function ListDiffSection({ title, diff }: { title: string; diff: ListDiff<string
           ) : (
             <ChevronRightIcon className="h-4 w-4" />
           )}
-          <span className="font-quicksand font-semibold text-sm">{title}</span>
+          <span className="font-semibold text-sm">{title}</span>
         </div>
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {diff.added.length > 0 && <span className="text-emerald-600">+{diff.added.length}</span>}
@@ -114,7 +114,7 @@ function FaqDiffSection({ data }: { data: AnalysisComparisonDto }) {
           ) : (
             <ChevronRightIcon className="h-4 w-4" />
           )}
-          <span className="font-quicksand font-semibold text-sm">FAQs</span>
+          <span className="font-semibold text-sm">FAQs</span>
         </div>
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
           {faqDiff.added.length > 0 && (
@@ -235,7 +235,7 @@ export function AnalysisComparisonView({
         <div className="flex items-center gap-3">
           <div className="text-center">
             <p className="text-xs text-muted-foreground">Version</p>
-            <p className="font-quicksand font-bold text-lg">{data.leftVersion}</p>
+            <p className="font-bold text-lg">{data.leftVersion}</p>
             <p className="text-xs text-muted-foreground">
               {new Date(data.leftAnalyzedAt).toLocaleDateString()}
             </p>
@@ -243,7 +243,7 @@ export function AnalysisComparisonView({
           <ArrowRightIcon className="h-5 w-5 text-muted-foreground" />
           <div className="text-center">
             <p className="text-xs text-muted-foreground">Version</p>
-            <p className="font-quicksand font-bold text-lg">{data.rightVersion}</p>
+            <p className="font-bold text-lg">{data.rightVersion}</p>
             <p className="text-xs text-muted-foreground">
               {new Date(data.rightAnalyzedAt).toLocaleDateString()}
             </p>
@@ -251,10 +251,7 @@ export function AnalysisComparisonView({
         </div>
         <div className="text-right">
           <p className="text-xs text-muted-foreground">Confidence Delta</p>
-          <p
-            className={cn('font-quicksand font-bold text-lg', scoreColor)}
-            data-testid="confidence-delta"
-          >
+          <p className={cn('font-bold text-lg', scoreColor)} data-testid="confidence-delta">
             {scoreDelta > 0 ? '+' : ''}
             {(scoreDelta * 100).toFixed(1)}%
           </p>

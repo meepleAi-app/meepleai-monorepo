@@ -32,12 +32,12 @@ public sealed class NotificationRoutesTests
         "/game-nights/{id}",
         "/games/{id}",
         // static routes
-        "/dashboard",
         "/account/suspended",
         "/contributions",
         "/contributions/requests?status=pending",
         "/admin/knowledge-base/queue",
         "/admin/knowledge-base/mechanic-extractor/dashboard",
+        "/admin/users/contact-messages",
         "/users/me/badges",
         "/settings/subscription",
         "/admin/agents/usage",

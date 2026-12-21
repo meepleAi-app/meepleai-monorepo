@@ -51,8 +51,8 @@ export function DrawerError({
       data-testid={`drawer-state-error-${error.kind}`}
       className="flex-1 p-4 flex flex-col gap-3"
     >
-      {/* #4510: small text on bg-muted is `text-foreground` — `text-muted-foreground` there is
-          4.43:1 in the dark theme, below AA. */}
+      {/* #4510: small text on bg-muted is `text-foreground` — `text-muted-foreground` there was
+          4.43:1 in the dark theme, below AA, until #5396 (5.01:1 now). */}
       {keepsPartialText && partialText && (
         <div
           data-testid="drawer-error-partial-text"
@@ -76,7 +76,7 @@ export function DrawerError({
             {icons[error.kind]}
           </span>
           <div>
-            <div className="font-display font-bold text-sm text-foreground">{cfg.title}</div>
+            <div className="font-bold text-sm text-foreground">{cfg.title}</div>
             <div className="text-xs text-foreground">{cfg.body}</div>
           </div>
         </div>

@@ -98,7 +98,7 @@ export function ReportErrorDialog({
         className="max-w-md"
       >
         <DialogHeader>
-          <DialogTitle className="font-display text-lg font-extrabold text-foreground">
+          <DialogTitle className="text-lg font-extrabold text-foreground">
             Report an error
           </DialogTitle>
           <DialogDescription>

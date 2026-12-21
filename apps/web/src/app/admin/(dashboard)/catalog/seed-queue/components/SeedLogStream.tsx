@@ -72,9 +72,7 @@ export function SeedLogStream() {
       className="overflow-hidden rounded-xl border border-border bg-card"
     >
       <header className="flex items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
-        <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">
-          📡 Live stream
-        </h3>
+        <h3 className="text-[13px] font-extrabold text-foreground">📡 Live stream</h3>
         <span
           role="status"
           aria-live="polite"

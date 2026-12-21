@@ -79,7 +79,7 @@ export function SourcePanel() {
       {/* Panel Header */}
       <div className="flex items-center gap-2">
         <Gamepad2 className="h-5 w-5 text-amber-600" />
-        <h2 className="font-quicksand font-semibold text-lg">Source</h2>
+        <h2 className="font-semibold text-lg">Source</h2>
       </div>
 
       {/* Game Search */}
@@ -99,15 +99,13 @@ export function SourcePanel() {
             <Gamepad2 className="h-5 w-5 text-amber-700" />
           </div>
           <div className="flex flex-col min-w-0 flex-1">
-            <span className="font-quicksand font-semibold text-sm truncate">
-              {selectedGame.title}
-            </span>
+            <span className="font-semibold text-sm truncate">{selectedGame.title}</span>
             {selectedGame.publisher && (
-              <span className="font-nunito text-xs text-muted-foreground truncate">
+              <span className="text-xs text-muted-foreground truncate">
                 {selectedGame.publisher}
               </span>
             )}
-            <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground font-nunito">
+            <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <FileText className="h-3 w-3" />
                 {selectedGame.pdfCount} PDF
@@ -137,7 +135,7 @@ export function SourcePanel() {
       {/* Document List */}
       {selectedGame && (
         <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto">
-          <h3 className="font-quicksand font-semibold text-sm text-muted-foreground">Documenti</h3>
+          <h3 className="font-semibold text-sm text-muted-foreground">Documenti</h3>
           <DocumentList documents={documents} onReindex={handleReindex} onDelete={handleDelete} />
         </div>
       )}
@@ -146,9 +144,7 @@ export function SourcePanel() {
       {selectedGame && (
         <div className="flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-muted-foreground/25 bg-card/30 py-6 transition-colors hover:border-amber-400/50 hover:bg-amber-50/30 cursor-pointer">
           <Upload className="h-6 w-6 text-muted-foreground/50" />
-          <p className="font-nunito text-sm text-muted-foreground">
-            Trascina un PDF o clicca per caricare
-          </p>
+          <p className="text-sm text-muted-foreground">Trascina un PDF o clicca per caricare</p>
         </div>
       )}
     </div>

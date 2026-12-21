@@ -173,7 +173,7 @@ export function AnimatedUnderlineTabs<TKey extends string = string>(
             onClick={() => !isLocked && onChange(tab.key)}
             onKeyDown={e => handleKeyDown(e, tab.key)}
             className={clsx(
-              'inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap border-none bg-transparent px-3.5 py-3 font-display text-[13px] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'inline-flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap border-none bg-transparent px-3.5 py-3 text-[13px] transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               isLocked && 'cursor-not-allowed opacity-55 text-muted-foreground',
               !isLocked &&
                 (isActive

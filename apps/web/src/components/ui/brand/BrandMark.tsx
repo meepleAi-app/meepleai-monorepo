@@ -59,7 +59,7 @@ export function BrandMark({
         <span
           aria-hidden="true"
           className={cn(
-            'flex shrink-0 items-center justify-center bg-[linear-gradient(135deg,hsl(var(--c-game)),hsl(var(--c-event)))] font-quicksand font-extrabold text-white',
+            'flex shrink-0 items-center justify-center bg-[linear-gradient(135deg,hsl(var(--c-game)),hsl(var(--c-event)))] font-extrabold text-white',
             ICON_SIZE[size]
           )}
         >
@@ -67,9 +67,7 @@ export function BrandMark({
         </span>
       )}
       {showWordmark && (
-        <span className={cn('font-quicksand font-bold text-foreground', WORDMARK_SIZE[size])}>
-          {wordmarkText}
-        </span>
+        <span className={cn('font-bold text-foreground', WORDMARK_SIZE[size])}>{wordmarkText}</span>
       )}
       {adminBadge && (
         <span className="ml-1 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-destructive-text">

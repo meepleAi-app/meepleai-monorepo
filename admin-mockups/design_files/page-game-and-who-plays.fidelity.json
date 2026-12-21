@@ -1,0 +1,40 @@
+{
+  "_comment": "Tappa 2 di #5297 (#5315): pagina del gioco (catalogo e privato) con la fascia della tappa 1, e il foglio unico «Chi gioca?». Approvato dall'utente il 2026-12-10. Gli stati dello schema coprono le sezioni del mockup così: default = state-01-default, state-03-rules-locked, state-04-private, state-05-sheet e state-06-sheet-scoring-open (pagina e foglio con dati); empty = state-02-rules-missing (nessun regolamento caricato); quota-hard = state-07-sheet-quota-error (quota delle partite esaurita).",
+  "mockup": {
+    "source": "admin-mockups/design_files/page-game-and-who-plays.html",
+    "states": [
+      "default",
+      "empty",
+      "quota-hard"
+    ]
+  },
+  "acceptance": {
+    "visual_diff_max_px": 5,
+    "color_delta_e_max": 3,
+    "tokens_used": "canonical_only",
+    "legacy_token_names_forbidden": true,
+    "states_covered": [
+      "default",
+      "empty",
+      "quota-hard"
+    ],
+    "a11y_axe": "AA",
+    "a11y_violations_max": 0,
+    "responsive_breakpoints": [
+      375,
+      768,
+      1024,
+      1440
+    ],
+    "designer_approved_by": "user@meepleAi (approvato in sessione, 2026-12-10, #5315)",
+    "designer_approved_on": "2026-12-10",
+    "story_path": "",
+    "fixtures_path": "",
+    "design_intent": "current",
+    "viewports": [
+      "mobile",
+      "desktop"
+    ],
+    "obsolete_tracking_issue": ""
+  }
+}

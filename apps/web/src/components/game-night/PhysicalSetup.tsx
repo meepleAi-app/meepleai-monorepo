@@ -89,7 +89,7 @@ export function PhysicalSetup({
     return (
       <div className="space-y-4">
         <div>
-          <h2 className="text-lg font-semibold font-quicksand">Preparazione Fisica</h2>
+          <h2 className="text-lg font-semibold">Preparazione Fisica</h2>
           <p className="text-sm text-muted-foreground">Prepara il tavolo e i componenti di gioco</p>
         </div>
 
@@ -123,7 +123,7 @@ export function PhysicalSetup({
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold font-quicksand">Preparazione Fisica</h2>
+        <h2 className="text-lg font-semibold">Preparazione Fisica</h2>
         <p className="text-sm text-muted-foreground">
           Checklist di setup e risorse iniziali dal regolamento
         </p>

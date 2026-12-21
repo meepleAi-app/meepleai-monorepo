@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.Models;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -142,7 +143,7 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.GenerateEmbeddingAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<EmbeddingPurpose>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new EmbeddingResult { Success = true, Embeddings = new List<float[]> { new[] { 0.1f, 0.2f } } });
         _keywordSearchServiceMock
-            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
 
         var events = await CollectEventsAsync(query);
@@ -165,8 +166,9 @@ public partial class StreamQaQueryHandlerTests
     }
 
     /// <summary>
-    /// Review di #4494: le posizioni delle citazioni in linea e la risposta parziale del token di
+    /// Review di #4494: le posizioni delle citazioni in linea e la risposta parziale del gettone di
     /// continuazione sono sul testo che il client ha ricevuto, cioè la concatenazione dei token.
+    /// #4389: la risposta parziale non viaggia più nel gettone, sta nello store dietro di esso.
     /// </summary>
     private async Task OffsetsAndPartialAnswer_AreOnTheTextTheClientReceived(string[] tokens)
     {
@@ -193,8 +195,9 @@ public partial class StreamQaQueryHandlerTests
 
         var continuation = events.Single(e => e.Type == StreamingEventType.ContinuationAvailable)
             .Data.Should().BeOfType<StreamingContinuation>().Which;
-        var payload = System.Text.Json.JsonDocument.Parse(Convert.FromBase64String(continuation.ContinuationToken));
-        payload.RootElement.GetProperty("partialAnswer").GetString().Should().Be(received);
+        var issued = _continuations.Issued.Should().ContainSingle().Subject;
+        issued.Token.Should().Be(continuation.ContinuationToken);
+        issued.Grant.PartialAnswer.Should().Be(received);
     }
 
     [Fact]

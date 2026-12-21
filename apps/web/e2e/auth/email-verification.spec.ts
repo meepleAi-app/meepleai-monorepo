@@ -38,8 +38,12 @@ async function setupEmailVerificationMocks(
     resendAllowed?: boolean;
   } = {}
 ) {
-  const { emailVerified = false, tokenValid = true, tokenExpired = false, resendAllowed = true } =
-    options;
+  const {
+    emailVerified = false,
+    tokenValid = true,
+    tokenExpired = false,
+    resendAllowed = true,
+  } = options;
 
   const user: MockUser = {
     id: 'test-user-id',
@@ -50,7 +54,7 @@ async function setupEmailVerificationMocks(
   };
 
   // Mock auth/me endpoint
-  await page.route(`${API_BASE}/api/v1/auth/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -62,7 +66,7 @@ async function setupEmailVerificationMocks(
   });
 
   // Mock email verification endpoint
-  await page.route(`${API_BASE}/api/v1/auth/verify-email*`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/auth/verify-email*`, async route => {
     if (tokenExpired) {
       await route.fulfill({
         status: 400,
@@ -94,7 +98,7 @@ async function setupEmailVerificationMocks(
   });
 
   // Mock resend verification endpoint
-  await page.route(`${API_BASE}/api/v1/auth/resend-verification`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/auth/resend-verification`, async route => {
     if (!resendAllowed) {
       await route.fulfill({
         status: 429,
@@ -117,7 +121,7 @@ async function setupEmailVerificationMocks(
   });
 
   // Mock user profile endpoint
-  await page.route(`${API_BASE}/api/v1/users/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -243,7 +247,7 @@ test.describe('AUTH-09: Email Verification', () => {
       await page.goto('/verify-email?token=valid-token-123');
 
       // Wait for redirect to dashboard
-      await page.waitForURL(/dashboard|home/i, { timeout: 10000 });
+      await page.waitForURL(/library|home/i, { timeout: 10000 });
     });
   });
 
@@ -251,7 +255,7 @@ test.describe('AUTH-09: Email Verification', () => {
     test('should show limited access warning for unverified users', async ({ page }) => {
       await setupEmailVerificationMocks(page, { emailVerified: false });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Should show verification reminder or redirect to verification page
@@ -264,7 +268,7 @@ test.describe('AUTH-09: Email Verification', () => {
     test('should allow full access after email verification', async ({ page }) => {
       await setupEmailVerificationMocks(page, { emailVerified: true });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Should not show verification warning

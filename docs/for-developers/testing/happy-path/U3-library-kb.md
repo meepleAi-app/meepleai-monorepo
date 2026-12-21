@@ -15,7 +15,7 @@
   - **admin** (da `infra/secrets/admin.secret`) — non più richiesto per l'upload: dopo #4257 gli scenari di upload (U3-05, U3-24) li esegue `marco` dal KB hub del gioco.
 - **Marcatore dati Flow**: ogni entità creata usa `HP-TEST-2026-07-10` nel nome/titolo.
 
-> ⚠️ **Nota di scoping route** (allineata a `_coverage-map.md`): `library/[gameId]/agent` è in **U4** (chat RAG); `library/[gameId]/{toolbox,toolkit,play/**}` sono in **U7** (toolkit/gamebook play). Questo catalogo copre le 18 route U3 elencate nella matrice sotto.
+> ⚠️ **Nota di scoping route** (allineata a `_coverage-map.md`): `library/[gameId]/agent` è in **U4** (chat RAG); `library/[gameId]/{toolbox,toolkit,play/**}` sono in **U7** (toolkit/gamebook play). Questo catalogo copre le route U3 elencate nella matrice sotto.
 
 > ⚠️ **Nota ambientale — `/upload` è dismessa (#4257)**: era il wizard RuleSpec di Admin ed Editor; ora la rotta reindirizza ad `/admin/knowledge-base/upload` (solo Admin). L'upload "utente-standard" di un PDF per un gioco del catalogo avviene dal **KB hub del gioco** (`/library/[gameId]/kb` → «+ Carica PDF» → modale «Carica PDF Personalizzato»), lo stesso modale che aprono le card della libreria. Per un gioco privato resta `/library/private/add` (step PDF, campo `privateGameId`).
 
@@ -23,7 +23,7 @@
 
 ---
 
-## Matrice di copertura (18 route → scenari)
+## Matrice di copertura (route → scenari)
 
 | Route | Liv. | Scenario/i | Note |
 |-------|------|-----------|------|
@@ -31,22 +31,22 @@
 | `(authenticated)/library/wishlist` | Flow | **U3-03** (smoke list), **U3-04** (add wishlist), **U3-23** (CRUD: add→remove) | "My Wishlist" + `AddToWishlistDialog` + 🗑️ Remove card |
 | `(authenticated)/library/private` | Smoke | **U3-06**, **U3-21** (CRUD: create→edit→delete), **U3-25** (delete gioco creato da wizard) | Lista private games (`PrivateGamesClient`) — CRUD completo (✏️ Edit, 🗑️ Delete) |
 | `(authenticated)/library/private/add` | Flow | **U3-07**, **U3-21**/**U3-25** (create leg del ciclo CRUD) | Wizard 3-step (game→pdf→agent); crea private game |
-| `(authenticated)/library/private/[id]` | Smoke | **U3-08** | `PrivateGameHub` |
+| `(authenticated)/library/private/[id]` | Smoke | **U3-08** | `GamePage` del gioco privato (fascia + sezioni, #5315) |
 | `(authenticated)/library/private/[id]/toolkit/configure` | Flow | **U3-09** | `UserToolkitConfiguratorClient` |
-| `(authenticated)/library/[gameId]` | Smoke | **U3-10** | `GameDetailDesktop` 5 tab / `LibroGameDetailView` |
+| `(authenticated)/library/[gameId]` | Smoke | **U3-10** | `GamePage` (fascia + sezioni, #5315) / `LibroGameDetailView` |
 | `(authenticated)/library/[gameId]/kb` | Smoke | **U3-11**, **U3-24** (delete PDF via ActionsMenu→DeleteDialog) | `KbHubContent` — KB status + lista PDF + delete PDF (owner-scoped) |
 | `(authenticated)/private-games/[id]` | Smoke | **U3-12** | `PrivateGameDetailClient` — header + sezione PDF |
 | `(authenticated)/upload` | — | — (dismessa con #4257: redirect ad `/admin/knowledge-base/upload`) | L'upload di U3-05 e U3-24 passa dal KB hub `(authenticated)/library/[gameId]/kb` |
 | `(authenticated)/knowledge-base` | Smoke | **U3-13** | Redirect → `/library` |
 | `(authenticated)/knowledge-base/global` | Flow | **U3-14** | `KbGlobaleView` — ricerca KB globale |
 | `(authenticated)/knowledge-base/[id]` | Smoke | **U3-15** | KB detail split-view (chunks + preview) |
-| `(authenticated)/knowledge-base/[id]/pdf` | Smoke | **U3-16** | Stub "Coming Soon" → redirect a `[id]` |
+| `(authenticated)/knowledge-base/[id]/pdf` | skip: rimossa (#5367) | U3-16 (storia) | Era uno stub «Coming Soon» con redirect a `[id]`: la route non esiste più |
 | `(authenticated)/kb/[id]` | Smoke | **U3-17** | Redirect → `/knowledge-base/[id]` |
 | `(public)/library/shared/[token]` | Smoke | **U3-18** | Libreria pubblica via token (no auth) |
 | `(authenticated)/gamebook` | Smoke | **U3-19** | `GamebookIndexView` (v1 fixture stub) |
 | `(authenticated)/gamebook/upload` | Smoke | **U3-20** | `GamebookUploadView` (FSM statico, no camera/upload reale) |
 
-**Nessuna route U3 resta scoperta.** 18/18 mappate. Osservazioni sui limiti reali del codice (stub/redirect/role-gate) annotate nelle note sopra e nei singoli scenari.
+**Nessuna route U3 resta scoperta.** Tutte mappate (quella dello stub PDF, tolta in #5367, è storia). Osservazioni sui limiti reali del codice (stub/redirect/role-gate) annotate nelle note sopra e nei singoli scenari.
 
 ---
 
@@ -167,17 +167,18 @@ Scenario U3-07 [Flow]: Creo un gioco privato con il wizard 3-step (compact game 
   Utente: marco
 ```
 
-### U3-08 — Private game detail hub (smoke)
+### U3-08 — La pagina di un gioco privato (smoke)
 
 ```gherkin
-Scenario U3-08 [Smoke]: Il dettaglio di un gioco privato carica (PrivateGameHub)
+Scenario U3-08 [Smoke]: La pagina di un gioco privato carica con la fascia e le sezioni (#5315)
   Given sono loggato come marco@meepleai.test
     And ho un gioco privato (creato in U3-07 o già presente)
   When apro /library/private/{privateGameId}
-  Then vedo lo skeleton che lascia il posto al contenuto reale
-    And vedo l'header del gioco privato (titolo + metadati)
-    And vedo le sezioni/azioni del hub (es. PDF/agente/toolkit CTA)
-  Osservabile ✅: header gioco privato con titolo + sezioni hub renderizzate (GET /api/v1/private-games/{id}) · nessun errore
+  Then vedo lo skeleton che lascia il posto alla pagina del gioco
+    And vedo la fascia Terracotta con il titolo, «gioco privato» fra i metadati e i pulsanti «Gioca adesso» e «Chiedi alle regole»
+    And «Gioca adesso» apre il foglio «Chi gioca?» anche senza PDF
+    And sotto la fascia vedo le sezioni (Regole e documenti con «Carica PDF», Strumenti con «Configura il toolkit», Informazioni), senza le regole della casa
+  Osservabile ✅: h1 col titolo del gioco privato + «Gioca adesso» una sola volta a ogni larghezza (GET /api/v1/private-games/{id}) · nessun errore
   Route: (authenticated)/library/private/[id]
   Utente: marco
 ```
@@ -201,15 +202,14 @@ Scenario U3-09 [Flow]: Apro il configuratore toolkit di un gioco privato
 ### U3-10 — Apri il dettaglio di un gioco della library (smoke)
 
 ```gherkin
-Scenario U3-10 [Smoke]: Il dettaglio di un gioco owned carica con i tab
+Scenario U3-10 [Smoke]: La pagina di un gioco owned carica con la fascia e le sezioni (#5315)
   Given sono loggato come marco@meepleai.test
     And "Azul" è nella mia library seed (Owned) con PDF regole indicizzato
   When apro /library/{azulId}
-  Then vedo lo skeleton che lascia il posto al dettaglio del gioco
-    And vedo il titolo "Azul"
-    And vedo i tab del dettaglio (Info / AI Chat / Toolbox / House Rules / Partite) su desktop
-    And clicco un tab diverso da "Info" (es. "House Rules") e il contenuto cambia (URL con ?tab=)
-  Osservabile ✅: titolo "Azul" + tab del dettaglio + switch tab produce cambio contenuto e ?tab= in URL (GET /api/v1/library/games/{gameId}) · nessun errore
+  Then vedo lo skeleton che lascia il posto alla pagina del gioco
+    And vedo la fascia con il titolo "Azul", la pastiglia «Regole pronte» e i pulsanti «Gioca adesso» e «Chiedi alle regole»
+    And sotto la fascia vedo le sezioni (Ultima partita, Le tue domande, Regole e documenti, Regole della casa, Strumenti, Informazioni)
+  Osservabile ✅: h1 "Azul" + «Gioca adesso» una sola volta a ogni larghezza (GET /api/v1/library/games/{gameId}) · nessun errore
   Route: (authenticated)/library/[gameId]
   Utente: marco
 ```
@@ -290,18 +290,18 @@ Scenario U3-15 [Smoke]: Il dettaglio di un documento KB mostra chunk e anteprima
   Utente: marco
 ```
 
-### U3-16 — /knowledge-base/[id]/pdf placeholder (smoke)
+### U3-16 — /knowledge-base/[id]/pdf placeholder (smoke) — STORIA, non eseguibile: la route è stata tolta in #5367
 
 ```gherkin
-Scenario U3-16 [Smoke]: La route PDF-viewer inline è uno stub che reindirizza al dettaglio KB
+Scenario U3-16 [Smoke]: La route PDF-viewer inline è uno stub che reindirizza al dettaglio KB — STORIA, non eseguibile: la route è stata tolta in #5367
   Given sono loggato come marco@meepleai.test
     And conosco l'id di un documento KB
   When apro /knowledge-base/{docId}/pdf
   Then vedo la pagina placeholder "Coming Soon" con il messaggio di reindirizzamento
     And dopo ~2s vengo reindirizzato a /knowledge-base/{docId}
     And il dettaglio KB (split-view) carica correttamente
-  Osservabile ✅: pagina "Coming Soon" visibile → redirect a /knowledge-base/{docId} → split-view KB caricata · nessun errore. (Nota: il viewer PDF inline non è ancora implementato — happy path = redirect)
-  Route: (authenticated)/knowledge-base/[id]/pdf
+  Osservabile ✅: pagina "Coming Soon" visibile → redirect a /knowledge-base/{docId} → split-view KB caricata · nessun errore. (Nota: il viewer PDF inline non è mai stato implementato qui — happy path = redirect. La route è stata tolta in #5367: la pagina di un PDF si apre da un riferimento della chat, U4-04)
+  Route: (authenticated)/knowledge-base/[id]/pdf (rimossa)
   Utente: marco
 ```
 
@@ -374,7 +374,7 @@ Scenario U3-20 [Smoke]: La pagina di caricamento manuale gamebook carica (FSM st
 > | Entità | Create | Edit | Delete | Note sulla superficie UI reale |
 > |--------|:------:|:----:|:------:|--------------------------------|
 > | **Private game** | ✅ wizard | ✅ dialog | ✅ dialog | `PrivateGamesClient.tsx`: card action ✏️ Edit (`PUT /private-games/{id}`), 🗑️ Delete → `AlertDialog` conferma (`DELETE /private-games/{id}`, soft-delete). CRUD completo su `/library/private`. |
-> | **Library entry** | ✅ drawer | ⚠️ **assente in UI raggiungibile** | ✅ bulk-select | Remove via selezione multipla su tab "games" del `LibraryHub` → `BulkSelectionBar` "Archivia" → conferma (`DELETE /library/games/{id}`). Edit (note/preferito/stato → `PATCH /library/games/{id}`) **esiste nei componenti** (`EditNotesModal`, `FavoriteToggle`, `GameActionsModal`) ma la loro unica superficie di montaggio (`GameTableZoneTools`) è **orfana** dopo la migrazione S4 → `GameDetailDesktop` (5 tab): non raggiungibile da una route U3 primaria. Non inventato: annotato assente. |
+> | **Library entry** | ✅ drawer | ⚠️ **assente in UI raggiungibile** | ✅ bulk-select | Remove via selezione multipla su tab "games" del `LibraryHub` → `BulkSelectionBar` "Archivia" → conferma (`DELETE /library/games/{id}`). Edit (note/preferito/stato → `PATCH /library/games/{id}`) **non ha una UI raggiungibile**: resta `GameActionsModal` (`components/library`), che nessuna pagina monta. `EditNotesModal` e `FavoriteToggle`, e `GameTableZoneTools` che li montava ed era orfana dalla migrazione S4 → `GameDetailDesktop` (5 tab), sono stati tolti in #5367. Non inventato: annotato assente. |
 > | **Wishlist** | ✅ dialog | ❌ **assente in UI** | ✅ card action | `MeepleWishlistCard`: 🗑️ Remove (`DELETE /wishlist/{id}`). Edit: la card espone la prop `onUpdate` (✏️) ma `wishlist/page.tsx` **non la passa** → nessun dialog di modifica cablato. Endpoint `PUT /wishlist/{id}` esiste ma non ha superficie UI. Non inventato: annotato assente. |
 > | **KB/PDF doc** | ✅ upload | ❌ **assente in UI** | ✅ solo KB hub gioco | Delete PDF **solo** sul KB hub del gioco `/library/[gameId]/kb` → riga "Open" → `ActionsMenu` → "Delete" → `DeleteDialog` conferma (`DELETE /api/v1/pdf/{id}`, endpoint **owner-scoped**). **Assente** su: dettaglio `/knowledge-base/[id]` (`KbHeader` è stub → `null`), sezione PDF di `/private-games/[id]` (solo upload). Rename/metadata-edit di un KB doc: nessuna UI. |
 
@@ -478,12 +478,12 @@ Scenario U3-25 [Flow]: Un gioco privato creato tramite il wizard 3-step è elimi
 
 ## Auto-verifica (autore)
 
-- **Copertura route**: 18/18 route U3 di `_coverage-map.md` presenti nella matrice → almeno 1 scenario ciascuna. Nessun buco. ✅
+- **Copertura route**: ogni route U3 di `_coverage-map.md` è nella matrice → almeno 1 scenario ciascuna (quella dello stub PDF è storia: U3-16). Nessun buco. ✅
 - **Osservabili**: ogni scenario (U3-01…U3-25) dichiara `Osservabile ✅` con marker strutturali (heading, badge, griglia, redirect URL, chip stato). ✅
 - **CRUD & persistenza (spec §3.1)**: gli scenari U3-21…U3-25 aggiungono le operazioni **Delete** (finora assenti) + il **reload di verifica** dopo ogni create/edit/delete come osservabile di persistenza. Entità con ciclo coperto: **Private game** (create→edit→delete, U3-21/U3-25) · **Library entry** (add→remove, U3-22) · **Wishlist** (add→remove, U3-23) · **KB/PDF doc** (upload→delete, U3-24). Operazioni **assenti in UI raggiungibile** (annotate, non inventate): Library-entry **edit** (superficie `GameTableZoneTools` orfana post-migrazione S4); Wishlist **edit** (prop `onUpdate` non cablata in pagina); KB/PDF **edit/rename** (nessuna UI) e delete su wizard `/upload`/dettaglio `/knowledge-base/[id]`/sezione private-game PDF. ✅
 - **Solo happy path**: nessuno scenario negativo/errore/edge; gli empty-state sono ammessi come esito legittimo dove il seed potrebbe non popolare. ✅
 - **Flow vs Smoke** allineati al comportamento reale del codice (non solo alla stima della mappa):
-  - `knowledge-base/[id]/pdf` è marcata Flow nella mappa ma è uno **stub "Coming Soon"+redirect** → declassata a **Smoke (redirect)** con nota (U3-16).
+  - `knowledge-base/[id]/pdf` era marcata Flow nella mappa ma era uno **stub "Coming Soon"+redirect** (declassata a **Smoke (redirect)**): la route è stata tolta in #5367, e U3-16 resta come storia. La pagina di un PDF si apre ora da un riferimento della chat (U4-04).
   - `gamebook/upload` è marcata Flow nella mappa ma è un **FSM statico senza upload reale** → **Smoke** con nota (U3-20).
   - `knowledge-base` è redirect a `/library` → **Smoke (redirect)** (U3-13). `kb/[id]` redirect (U3-17).
 - **Dati marcati**: entità create dai Flow usano `HP-TEST-2026-07-10` (U3-07 gioco privato; wishlist/library additivi in U3-02/U3-04; toolkit HP-TEST opzionale in U3-09; cicli CRUD U3-21…U3-25 tutti su dati HP-TEST creati dallo scenario). ✅
@@ -491,4 +491,4 @@ Scenario U3-25 [Flow]: Un gioco privato creato tramite il wizard 3-step è elimi
 - **Vincoli ambientali dichiarati**: `/upload` dismessa con #4257 (U3-05/U3-24 usano `marco` sul KB hub del gioco); indicizzazione PDF lenta → `blocked-env` se eccede (U3-05/U3-24); share link pubblico come precondizione (U3-18). ✅
 - **Endpoint tracciati** (da `apps/web/src/lib/api/**`): add-library `POST /api/v1/library/games/{id}`, **remove-library** `DELETE /api/v1/library/games/{id}`; wishlist `POST /api/v1/wishlist`, **remove-wishlist** `DELETE /api/v1/wishlist/{id}`; upload `POST /api/v1/ingest/pdf`, **delete-pdf** `DELETE /api/v1/pdf/{id}` (owner, solo KB hub); private games `POST/GET /api/v1/private-games`, **edit** `PUT /api/v1/private-games/{id}`, **delete** `DELETE /api/v1/private-games/{id}` (soft); library-entry edit `PATCH /api/v1/library/games/{id}` (esiste, superficie UI orfana); KB globale `POST /api/v1/knowledge-base/search/global`; KB detail `GET /api/v1/kb-docs/{id}(+/chunks)`; shared library `GET /api/v1/library/shared/{token}`; game KB `GET /api/v1/games/{id}/knowledge-base` + `/api/v1/library/games/{id}/pdfs`. ✅
 
-**Totale U3: 25 scenari** — Flow: 11 (U3-02, U3-04, U3-05, U3-07, U3-09, U3-14, U3-21, U3-22, U3-23, U3-24, U3-25) · Smoke: 14 (U3-01, U3-03, U3-06, U3-08, U3-10, U3-11, U3-12, U3-13, U3-15, U3-16, U3-17, U3-18, U3-19, U3-20; i due hub con doppia natura U3-01/U3-03 restano smoke). Cicli CRUD con verifica di persistenza (reload): 5 (U3-21…U3-25), che coprono **Delete per 4 entità gestibili** (private game, library entry, wishlist, KB/PDF doc).
+**Scenari U3** — Flow: U3-02, U3-04, U3-05, U3-07, U3-09, U3-14, U3-21, U3-22, U3-23, U3-24, U3-25 · Smoke: U3-01, U3-03, U3-06, U3-08, U3-10, U3-11, U3-12, U3-13, U3-15, U3-17, U3-18, U3-19, U3-20 (i due hub con doppia natura U3-01/U3-03 restano smoke) · Storia, non eseguibile: U3-16 (la route è stata tolta in #5367). Cicli CRUD con verifica di persistenza (reload): 5 (U3-21…U3-25), che coprono **Delete per 4 entità gestibili** (private game, library entry, wishlist, KB/PDF doc).

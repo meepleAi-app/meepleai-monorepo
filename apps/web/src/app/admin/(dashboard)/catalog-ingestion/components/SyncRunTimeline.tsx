@@ -50,9 +50,7 @@ export function SyncRunTimeline({ onDrillDown }: SyncRunTimelineProps) {
         className="overflow-hidden rounded-xl border border-entity-event/30 bg-card"
       >
         <header className="flex items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
-          <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">
-            Sync history
-          </h3>
+          <h3 className="text-[13px] font-extrabold text-foreground">Sync history</h3>
         </header>
         <div className="flex items-center gap-3 px-4 py-6">
           <AlertCircle className="h-4 w-4 shrink-0 text-entity-event" aria-hidden />
@@ -75,9 +73,7 @@ export function SyncRunTimeline({ onDrillDown }: SyncRunTimelineProps) {
     return (
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <header className="flex items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
-          <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">
-            Sync history
-          </h3>
+          <h3 className="text-[13px] font-extrabold text-foreground">Sync history</h3>
         </header>
         <div className="px-4 py-8 text-center text-sm text-muted-foreground">
           Nessun run registrato.
@@ -89,7 +85,7 @@ export function SyncRunTimeline({ onDrillDown }: SyncRunTimelineProps) {
   return (
     <section className="overflow-hidden rounded-xl border border-border bg-card">
       <header className="flex items-center gap-2.5 border-b border-border bg-muted/30 px-3.5 py-2.5">
-        <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">
+        <h3 className="text-[13px] font-extrabold text-foreground">
           Sync history · ultime {items.length} run
         </h3>
         <span className="ml-auto font-mono text-[10px] text-muted-foreground">
@@ -120,7 +116,7 @@ export function SyncRunTimeline({ onDrillDown }: SyncRunTimelineProps) {
 
             {/* Title + meta */}
             <div>
-              <div className="font-quicksand font-bold text-foreground">{run.title}</div>
+              <div className="font-bold text-foreground">{run.title}</div>
               <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
                 {run.startedAt ? new Date(run.startedAt).toLocaleString('it-IT') : '—'}
                 {run.triggeredByUserId === null ? ' · cron' : ' · by user'}

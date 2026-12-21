@@ -1,4 +1,5 @@
 #pragma warning disable MA0002 // Dictionary without StringComparer
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
@@ -16,13 +17,16 @@ internal sealed class GetLedgerHistoryQueryHandler
     : IRequestHandler<GetLedgerHistoryQuery, LedgerHistoryDto>
 {
     private readonly IGameSessionStateRepository _sessionStateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly ILogger<GetLedgerHistoryQueryHandler> _logger;
 
     public GetLedgerHistoryQueryHandler(
         IGameSessionStateRepository sessionStateRepository,
+        IGameSessionRepository sessionRepository,
         ILogger<GetLedgerHistoryQueryHandler> logger)
     {
         _sessionStateRepository = sessionStateRepository;
+        _sessionRepository = sessionRepository;
         _logger = logger;
     }
 
@@ -36,6 +40,13 @@ internal sealed class GetLedgerHistoryQueryHandler
             "Retrieving ledger history for session {SessionId} (limit: {Limit})",
             query.SessionId,
             query.Limit);
+
+        // #5236: someone else's session is not found, with the same answer as an unknown one.
+        if (!await _sessionRepository.IsCreatorAsync(query.SessionId, query.RequesterId, cancellationToken)
+                .ConfigureAwait(false))
+        {
+            throw new NotFoundException("GameSession", query.SessionId.ToString());
+        }
 
         // Get session state
         var sessionState = await _sessionStateRepository

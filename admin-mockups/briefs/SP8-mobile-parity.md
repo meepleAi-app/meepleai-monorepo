@@ -1,5 +1,7 @@
 # SP8 Mobile Parity — Brief Claude Design: Library Mobile (1 mockup greenfield)
 
+> ⛔ **Superseded by #5464 (stage 4 of #5297)**: this brief describes the mobile variant of the six-tab library hub (`LibraryHero` + `LibraryTabs` + `LibraryHybridGrid`, a ☰ in the header), and that hub is gone. `/library` is now the home «I miei giochi», one grid for phone and desktop; the phone has no ☰ menu, its bottom bar is Giochi · Serate · Tu. The reference is `admin-mockups/design_files/page-library-home-and-nav.html`. Kept as history; not to be built.
+
 > **Preambolo obbligatorio**: leggi `admin-mockups/briefs/_common.md` prima di iniziare.
 > Questo brief introduce la **variante mobile-first** del route `/library`. Il mockup desktop `sp4-library-desktop.html` esiste (SP4, PR #574) ma è **desktop-only** (zero `@media`/`phone`/`375px`). SP8 colma il gap mobile.
 

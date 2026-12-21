@@ -276,7 +276,7 @@ export function SessionEndMock({
         Capitolo 4 · §289
       </div>
       <div
-        className="pointer-events-none absolute left-4 top-7 font-quicksand text-2xl font-bold"
+        className="pointer-events-none absolute left-4 top-7 text-2xl font-bold"
         style={{ color: 'rgba(255,255,255,0.45)' }}
         aria-hidden="true"
       >
@@ -329,7 +329,7 @@ export function SessionEndMock({
           >
             {heroConfig.tagText}
           </span>
-          <h2 className="m-0 mb-1 font-quicksand text-2xl font-bold">{heroConfig.title}</h2>
+          <h2 className="m-0 mb-1 text-2xl font-bold">{heroConfig.title}</h2>
           <p className="m-0 font-mono text-xs text-muted-foreground">{heroConfig.sub}</p>
         </div>
 
@@ -350,7 +350,7 @@ export function SessionEndMock({
                 aria-hidden="true"
               />
               <div className="flex-1">
-                <div className="font-quicksand font-bold">Pronto a riprendere</div>
+                <div className="font-bold">Pronto a riprendere</div>
                 <div className="mt-0.5 font-mono text-xs text-muted-foreground">
                   Stato salvato 23:47 · Capitolo 4 in corso
                 </div>
@@ -565,14 +565,14 @@ export function SessionEndMock({
           <button
             type="button"
             onClick={onSecondary}
-            className="rounded-md border border-border bg-card px-4 py-3 font-quicksand font-semibold text-foreground"
+            className="rounded-md border border-border bg-card px-4 py-3 font-semibold text-foreground"
           >
             {secondaryConfig}
           </button>
           <button
             type="button"
             onClick={onPrimary}
-            className="flex flex-1 items-center justify-center gap-1 rounded-md border-0 px-5 py-3 font-quicksand font-bold text-white"
+            className="flex flex-1 items-center justify-center gap-1 rounded-md border-0 px-5 py-3 font-bold text-white"
             style={{
               background: primaryConfig.bg,
               boxShadow: `0 4px 14px ${primaryConfig.bg.replace(')', ' / 0.35)')}`,

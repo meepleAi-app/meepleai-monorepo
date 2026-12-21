@@ -803,7 +803,7 @@ US-33: G33.6 (iterate prompt), G33.9 (rollback to previous version).
 > ## ⚠️ NOT COMMISSIONED 2026-07-15 — già coperto dal runtime (#1889)
 >
 > Verifica FE 2026-07-15: la funzionalità di H (chat inline user↔agente di un gioco) è **già shipped** e la route `/library/[gameId]/agent` è un **redirect 307 deliberato** verso il tab `aiChat` della game-detail unificata — la vista standalone fu ritirata di proposito (spec `docs/superpowers/specs/2026-04-09-library-to-game-epic-design.md §4.4 CR-I4`).
-> - **Runtime**: tab `aiChat` → `GameAiChatTab` → `GameChatTab` (barrel `@/components/features/game-chat/`: `ChatBubble`, `CitationChip`, `ConfidenceBadge`, `LowConfidenceDisclaimer`, `OutOfContextActions`, `SuggestedPrompts`, sidebar Tutor/Arbitro, fast-resume). Hook `useGameChat`.
+> - **Runtime** (alla verifica del 2026-07-15): tab `aiChat` → `GameAiChatTab` → `GameChatTab` (barrel `@/components/features/game-chat/`: `ChatBubble`, `CitationChip`, `ConfidenceBadge`, `LowConfidenceDisclaimer`, `OutOfContextActions`, `SuggestedPrompts`, sidebar Tutor/Arbitro, fast-resume). Hook `useGameChat`. *Storico fino a #5315: la scheda e `GameAiChatTab` non ci sono più, e `/library/[gameId]/agent` era la chat del gioco a tutta pagina (`GameChatTab`, senza la colonna laterale). Dal #5367 è la chat del gioco nuova, una per gioco (`GameChatPage` in `features/game-chat/`, mockup `page-game-chat.html`, che sostituisce `sp4-game-chat-tab.html`), e `GameChatTab` non c'è più; `?tab=aiChat` ci rimanda ancora.*
 > - **Backend**: `POST /api/v1/agents/qa/stream` (SSE, user-facing non-admin, legato a `gameId`).
 > - **Mockup di riferimento già esistente**: `admin-mockups/design_files/sp4-game-chat-tab.html`.
 >

@@ -247,9 +247,7 @@ export default function MissionControlPage() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          AI Mission Control
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">AI Mission Control</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Panoramica dell&apos;infrastruttura AI, agenti e RAG pipeline
         </p>

@@ -94,7 +94,7 @@ export function NightSummaryView({
                 <button
                   type="button"
                   onClick={onGoToList}
-                  className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-card px-3 py-2 font-display text-[12.5px] font-extrabold text-foreground cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-md border border-border-strong bg-card px-3 py-2 text-[12.5px] font-extrabold text-foreground cursor-pointer whitespace-nowrap"
                 >
                   ← Torna alla lista
                 </button>
@@ -154,7 +154,7 @@ export function NightSummaryView({
           <span className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-entity-event">
             Per-game recap
           </span>
-          <h2 className="mt-0.5 m-0 font-display text-lg font-extrabold tracking-tight text-foreground">
+          <h2 className="mt-0.5 m-0 text-lg font-extrabold tracking-tight text-foreground">
             {games.length === 1
               ? '1 gioco completato'
               : `${games.length} giochi completati · in ordine cronologico`}
@@ -184,7 +184,7 @@ export function NightSummaryView({
             <span className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-entity-event">
               Foto della serata
             </span>
-            <h2 className="mt-0.5 m-0 font-display text-lg font-extrabold tracking-tight text-foreground">
+            <h2 className="mt-0.5 m-0 text-lg font-extrabold tracking-tight text-foreground">
               {photosEmpty ? 'Gallery vuota' : `${photos.length} foto caricate`}
             </h2>
           </div>
@@ -211,7 +211,7 @@ export function NightSummaryView({
         <button
           type="button"
           onClick={onShare}
-          className="inline-flex items-center gap-1.5 rounded-md border border-entity-toolkit/30 bg-entity-toolkit/10 px-3 py-2 font-display text-[12.5px] font-extrabold text-entity-toolkit-text cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-entity-toolkit/30 bg-entity-toolkit/10 px-3 py-2 text-[12.5px] font-extrabold text-entity-toolkit-text cursor-pointer"
         >
           <span aria-hidden="true">📤</span>
           Condividi riepilogo
@@ -219,7 +219,7 @@ export function NightSummaryView({
         <button
           type="button"
           onClick={archived ? onUnarchive : onArchive}
-          className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-transparent px-3 py-2 font-display text-[12.5px] font-extrabold text-foreground cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-transparent px-3 py-2 text-[12.5px] font-extrabold text-foreground cursor-pointer"
         >
           <span aria-hidden="true">{archived ? '↺' : '✓'}</span>
           {archived ? 'Disarchivia' : 'Archivia'}
@@ -301,7 +301,7 @@ function NightSummaryHero({ night, mvp, gamesCount, mobile }: NightSummaryHeroPr
       {/* Title */}
       <h1
         className={[
-          'relative m-0 mb-1.5 font-display font-extrabold leading-tight tracking-tight text-foreground',
+          'relative m-0 mb-1.5 font-extrabold leading-tight tracking-tight text-foreground',
           mobile ? 'text-[26px]' : 'text-[36px]',
         ].join(' ')}
       >
@@ -348,7 +348,7 @@ function NightSummaryHero({ night, mvp, gamesCount, mobile }: NightSummaryHeroPr
             <span
               aria-label={`MVP avatar ${mvp.initials}`}
               className={[
-                'inline-flex items-center justify-center rounded-full border-2 font-display font-extrabold',
+                'inline-flex items-center justify-center rounded-full border-2 font-extrabold',
                 mobile ? 'h-12 w-12 text-[14px]' : 'h-[60px] w-[60px] text-[17px]',
               ].join(' ')}
               style={{
@@ -373,7 +373,7 @@ function NightSummaryHero({ night, mvp, gamesCount, mobile }: NightSummaryHeroPr
             </span>
             <h2
               className={[
-                'mt-px m-0 font-display font-extrabold leading-tight tracking-tight text-foreground',
+                'mt-px m-0 font-extrabold leading-tight tracking-tight text-foreground',
                 mobile ? 'text-[19px]' : 'text-2xl',
               ].join(' ')}
             >
@@ -416,14 +416,12 @@ function PhotoGallery({ photos, mobile, onAddFirstPhoto }: PhotoGalleryProps): J
         <span aria-hidden="true" className="text-3xl opacity-60">
           📷
         </span>
-        <span className="font-display text-sm font-extrabold text-foreground">
-          Nessuna foto ancora
-        </span>
+        <span className="text-sm font-extrabold text-foreground">Nessuna foto ancora</span>
         {onAddFirstPhoto ? (
           <button
             type="button"
             onClick={onAddFirstPhoto}
-            className="mt-1 rounded-md border-0 bg-entity-event px-3 py-2 font-display text-[12.5px] font-extrabold cursor-pointer"
+            className="mt-1 rounded-md border-0 bg-entity-event px-3 py-2 text-[12.5px] font-extrabold cursor-pointer"
             style={{ color: '#fff' }}
           >
             + Aggiungi prima foto

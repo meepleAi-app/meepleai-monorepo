@@ -83,7 +83,7 @@ export function SimpleDiceRoller({ playerId, playerName }: SimpleDiceRollerProps
           data-testid="dice-result"
           className="flex items-center gap-3 p-3 rounded-lg bg-muted/50"
         >
-          <span className="text-3xl font-bold font-quicksand tabular-nums">{lastResult.total}</span>
+          <span className="text-3xl font-bold tabular-nums">{lastResult.total}</span>
           <span className="text-sm text-muted-foreground">({lastResult.values.join(' + ')})</span>
         </div>
       )}

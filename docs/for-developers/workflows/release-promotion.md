@@ -107,7 +107,7 @@ Questi sono rossi qualunque cosa contenga la PR. Verificali uno per uno con il l
 |---|---|---|
 | `validate-source-branch` (Branch Policy) | pretende `main-dev` come unico source di `main-staging`, e il source è `release/*` | finché il workflow non ammette `release/*`; è advisory |
 | `A11y unit smoke` (Staging Gate) | lo step viene annullato dopo pochi minuti (timeout noto) | — |
-| `Frontend - Lint` | gate DS-17-1, copertura 0/3, rosso dichiarato dal commit #4048 | #4047 |
+| `Frontend - Lint` | gate DS-17-1, copertura delle annotazioni `@mockup` sotto la soglia, rosso dichiarato dal commit #4048. La misura corrente: `cd apps/web && pnpm mockup-annotations:audit --denominator mappable --threshold 80` | #4047 |
 | `CI Success`, `Backend E2E Quality Gate`, `E2E Quality Gate` | aggregati: rossi quando lo è un job a monte | — |
 
 Fino a #4996 la tabella aveva anche `Backend - Integration (DocProcessing)` di `ci.yml`: portava cinque test di DocumentProcessing rossi anche su `main-dev`, che fino a #4329 stavano nello shard `KnowledgeBase`. #4996 li ha corretti, e ora un rosso di quello shard non è per costruzione: confronta i NOMI dei falliti con lo shard `DocProcessing` del controllo, come per ogni altro.

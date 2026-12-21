@@ -3,7 +3,7 @@
  *
  * `crawl.spec.ts` apre le pagine; `wave-ui-interazioni.spec.ts` agisce su alcune; qui si
  * percorrono i **flussi**: navigare fra le sezioni, cercare nella propria libreria, cambiare
- * scheda, avviare la creazione di una serata, aprire una chat, entrare nelle impostazioni,
+ * scheda, avviare la creazione di una serata, entrare nelle impostazioni,
  * cambiare tema. Sono i gesti che compongono una sessione d'uso normale, ed erano l'unica parte
  * dell'interfaccia che nessuna suite percorreva.
  *
@@ -50,21 +50,33 @@ test.describe('Flussi — utente', () => {
 
   test('la navigazione principale raggiunge ogni sezione', async ({ page }) => {
     const fallite = osservaRete(page);
-    await page.goto('/dashboard');
+    await page.goto('/library');
 
-    // Le cinque voci di `TOP_BAR_NAV_IDS`: AppTopBar è la sorgente unica della navigazione
-    // desktop (#1977 + #2158), quindi è qui che si misura se le sezioni sono raggiungibili.
-    const voci = ['Dashboard', 'Libreria', 'Games', 'Sessioni', 'Toolkit'];
+    // Le tre sezioni di `PRIMARY_SECTIONS` (#5464): AppTopBar è la sorgente unica della
+    // navigazione desktop (#1977 + #2158), quindi è qui che si misura se le sezioni sono
+    // raggiungibili. Le altre destinazioni stanno sotto «Altro» e nel menu dell'avatar.
+    //
+    // 🔴 Le voci si cercano per **href** dentro la navigazione principale, non per nome: le etichette
+    // passano da i18n e il browser di Playwright è `en-US` («Games», «Game nights», «You»), quindi un
+    // `getByRole('link', { name: 'Giochi' })` non trovava nulla e il test moriva su un prerequisito che
+    // il prodotto soddisfaceva. Il nome italiano resta nell'esito, per chi legge il report.
+    const voci = [
+      { voce: 'Giochi', href: '/library' },
+      { voce: 'Serate', href: '/game-nights' },
+      { voce: 'Tu', href: '/me' },
+    ];
     const esiti: string[] = [];
 
-    for (const voce of voci) {
-      // Si riparte dalla dashboard a ogni voce: cliccare in sequenza misurerebbe anche l'ordine,
+    for (const { voce, href } of voci) {
+      // Si riparte da /library a ogni voce: cliccare in sequenza misurerebbe anche l'ordine,
       // che non è ciò che interessa qui.
-      await page.goto('/dashboard');
-      const link = page.getByRole('link', { name: voce, exact: true }).first();
-      await prerequisito(link, `voce di navigazione "${voce}"`);
+      await page.goto('/library');
+      const link = page
+        .getByRole('navigation', { name: 'Navigazione principale' })
+        .locator(`a[href="${href}"]`)
+        .first();
+      await prerequisito(link, `voce di navigazione "${voce}" (${href})`);
 
-      const href = await link.getAttribute('href');
       await link.click();
 
       // 🔴 `waitForLoadState('domcontentloaded')` NON attende una navigazione client-side: con
@@ -72,7 +84,8 @@ test.describe('Flussi — utente', () => {
       // ritorna subito — si legge la URL **prima** che il router abbia navigato. La prima stesura
       // di questo test faceva così e riportava che tutte e cinque le voci restavano su
       // /dashboard: un difetto inventato, con la navigazione perfettamente sana (verificato a
-      // mano: Libreria→/library, Games→/games, Sessioni→/sessions, Toolkit→/toolkit).
+      // mano, allora sulle cinque voci di prima: Libreria→/library, Games→/games,
+      // Sessioni→/sessions, Toolkit→/toolkit).
       // Si attende la URL, che è l'effetto osservabile del gesto.
       const arrivato = await page
         .waitForURL(u => new URL(u).pathname === href, { timeout: 10_000 })
@@ -93,8 +106,8 @@ test.describe('Flussi — utente', () => {
 
     const senzaTitolo = esiti.filter(e => /ATTESA-SCADUTA|nessun h1/.test(e)).length;
     registra({
-      caso: 'navigazione principale: cinque sezioni',
-      rotta: '/dashboard',
+      caso: 'navigazione principale: tre sezioni',
+      rotta: '/library',
       ruolo: 'user',
       esito: senzaTitolo === 0 && fallite.length === 0 ? 'atteso' : 'difforme',
       osservato: `${esiti.join(' · ')} · richieste fallite: ${fallite.length}${
@@ -108,8 +121,8 @@ test.describe('Flussi — utente', () => {
     await page.goto('/library');
 
     // A differenza di /games — dove la ricerca è dichiaratamente non implementata (#3848) — qui
-    // il campo è attivo: `library-search-input`, placeholder "Cerca in libreria... (premi /)".
-    const campo = page.locator('[data-slot="library-search-input"]').first();
+    // il campo è attivo: `type="search"` con nome «Cerca un gioco» (home «I miei giochi», #5464).
+    const campo = page.getByRole('searchbox', { name: 'Cerca un gioco' }).first();
     await prerequisito(campo, 'campo di ricerca della libreria');
 
     const stato = await campo.evaluate((e: HTMLInputElement) => ({
@@ -147,40 +160,35 @@ test.describe('Flussi — utente', () => {
     });
   });
 
-  test('le schede della libreria cambiano il contenuto', async ({ page }) => {
+  test('i filtri della libreria cambiano il contenuto', async ({ page }) => {
     await page.goto('/library');
-    const schede = page.locator('[data-slot="library-tab"]');
-    await prerequisito(schede.first(), 'schede della libreria');
+    // I tre filtri della home («Tutti», «Regole pronte», «Giocati di recente», #5464) sono pulsanti
+    // con `aria-pressed`: la libreria non ha più le schede della vecchia hub (`library-tab`).
+    const filtri = page.locator('[data-slot="library-home"] button[aria-pressed]');
+    await prerequisito(filtri.first(), 'filtri della libreria');
 
-    // La lingua va registrata accanto all'osservazione. Le etichette sono comparse una volta in
-    // italiano («Tutti · I miei giochi · Agenti») e una in inglese («All · My games · Agents») su
-    // due passate con la stessa configurazione: la UI rende secondo il `locale` del contesto, e
-    // Playwright usa `en-US` per default. Senza questo campo l'oscillazione si ripresenta come
-    // mistero invece che come dato.
-    const lingua = await page.evaluate(() => document.documentElement.lang || '(non dichiarata)');
-
-    const quante = await schede.count();
+    const quanti = await filtri.count();
     const osservati: string[] = [];
     let invariati = 0;
 
-    for (let i = 0; i < Math.min(quante, 4); i++) {
-      const scheda = schede.nth(i);
-      const nome = (await scheda.innerText()).replace(/\s+/g, ' ').trim().slice(0, 18);
+    for (let i = 0; i < Math.min(quanti, 4); i++) {
+      const filtro = filtri.nth(i);
+      const nome = (await filtro.innerText()).replace(/\s+/g, ' ').trim().slice(0, 18);
       const prima = await page.locator('main').first().innerText();
-      await scheda.click();
+      await filtro.click();
       await page.waitForTimeout(1200);
       const dopo = await page.locator('main').first().innerText();
       if (prima === dopo) invariati += 1;
       osservati.push(`${nome}${prima === dopo ? ' =' : ' ≠'}`);
     }
 
-    // La prima scheda è già attiva all'apertura, quindi un solo "invariato" è previsto.
+    // Il primo filtro («Tutti») è già attivo all'apertura, quindi un solo "invariato" è previsto.
     registra({
-      caso: 'schede libreria: il contenuto segue la selezione',
+      caso: 'filtri libreria: il contenuto segue la selezione',
       rotta: '/library',
       ruolo: 'user',
       esito: invariati <= 1 ? 'atteso' : 'difforme',
-      osservato: `lingua: ${lingua} · ${quante} schede · provate ${Math.min(quante, 4)}: ${osservati.join(' · ')} · invariate: ${invariati}`,
+      osservato: `${quanti} filtri · provati ${Math.min(quanti, 4)}: ${osservati.join(' · ')} · invariati: ${invariati}`,
     });
   });
 
@@ -188,7 +196,8 @@ test.describe('Flussi — utente', () => {
     // Un `h1` per pagina non è pedanteria formale: è ciò che uno screen reader annuncia per dire
     // dove si è, e l'unica struttura su cui un utente che non vede può orientarsi. Il gate axe
     // controlla l'ordine delle intestazioni, non la **presenza** di una di primo livello.
-    const rotte = ['/dashboard', '/library', '/games', '/sessions', '/toolkit', '/settings'];
+    // Le tre sezioni di `PRIMARY_SECTIONS` (#5464) più le impostazioni, che il menu dell'avatar raggiunge.
+    const rotte = ['/library', '/game-nights', '/me', '/settings'];
     const senza: string[] = [];
     const con: string[] = [];
 
@@ -302,34 +311,6 @@ test.describe('Flussi — utente', () => {
           ? ` · ⚠️ Indietro COPERTO da ${copertoDa} a ${viewport?.width}x${viewport?.height} (#4060)`
           : '') +
         ` · richieste fallite: ${fallite.length}`,
-    });
-  });
-
-  test('la chat si apre da zero', async ({ page }) => {
-    const fallite = osservaRete(page);
-    await page.goto('/chat');
-
-    const nuova = page.getByRole('button', { name: /nuova chat/i }).first();
-    await prerequisito(nuova, 'pulsante "Nuova chat"');
-
-    const urlPrima = new URL(page.url()).pathname;
-    await nuova.click();
-    await page.waitForTimeout(2000);
-    const urlDopo = new URL(page.url()).pathname;
-
-    // Un pulsante che non cambia né la URL né il contenuto è il caso che il crawler non vede:
-    // la pagina risponde 200 e il gesto non produce nulla.
-    const contenuto = await page.locator('main').first().innerText();
-    const cambiato = urlDopo !== urlPrima || /scegli|seleziona|gioco|agente/i.test(contenuto);
-
-    registra({
-      caso: 'chat: "Nuova chat" produce un effetto',
-      rotta: '/chat',
-      ruolo: 'user',
-      esito: cambiato && fallite.length === 0 ? 'atteso' : 'difforme',
-      osservato: `url: ${urlPrima} → ${urlDopo} · effetto osservabile: ${cambiato} · richieste fallite: ${fallite.length}${
-        fallite.length ? ' → ' + fallite.slice(0, 2).join(' ; ') : ''
-      }`,
     });
   });
 

@@ -110,4 +110,38 @@ public class RebuildRaptorCommandHandlerTests
         result.Should().NotBeNull();
         result.Status.Should().Be("completed");
     }
+
+    /// <summary>
+    /// #5397 (#5286: no purchase offers, anywhere): a plan without the rebuild is told so, and offered no plan.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5397")]
+    public async Task Handle_APlanWithoutTheRebuild_IsRefusedWithoutAnOffer()
+    {
+        var gameId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        await using var db = CreateInMemoryDb(nameof(Handle_APlanWithoutTheRebuild_IsRefusedWithoutAnOffer));
+
+        var tier = new Mock<ITierEnforcementService>();
+        tier
+            .Setup(t => t.CanPerformAsync(userId, TierAction.RaptorRebuild, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var ragAccess = new Mock<IRagAccessService>();
+        ragAccess
+            .Setup(s => s.CanAccessRagAsync(userId, gameId, It.IsAny<UserRole>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var handler = new RebuildRaptorCommandHandler(
+            db, tier.Object, ragAccess.Object,
+            Mock.Of<ILogger<RebuildRaptorCommandHandler>>(),
+            raptorIndexer: null);
+
+        var locked = await Assert.ThrowsAsync<TierFeatureLockedException>(() => handler.Handle(
+            new RebuildRaptorCommand(GameId: gameId, UserId: userId, UserRole: "User"),
+            TestContext.Current.CancellationToken));
+
+        locked.Message.Should().Contain("not available on your current plan");
+        locked.Message.Should().NotContainEquivalentOf("premium")
+            .And.NotContainEquivalentOf("subscription")
+            .And.NotContainEquivalentOf("upgrade");
+    }
 }

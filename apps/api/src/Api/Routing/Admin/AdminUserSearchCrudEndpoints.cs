@@ -28,7 +28,7 @@ internal static class AdminUserSearchCrudEndpoints
         .RequireRateLimiting("UsersSearch") // Issue #950 (W1-PR2): bound enumeration
         .WithName("SearchUsers")
         .WithTags("Users")
-        .WithDescription("Search users by display name; a whole email address finds that one user. The email in the result is masked (#4727). Issue #950 W1-PR2: player invite autocomplete; default limit=10, max=50, rate-limited 10 req/s per user")
+        .WithDescription("Search active users by display name; a generated name (Player- and seven hex digits) is found only written whole, and a term with an @ finds nobody (#5374). The email in the result is masked, domain included (#4727, #5374). Issue #950 W1-PR2: player invite autocomplete; default limit=10, max=50, rate-limited 10 req/s per user")
         .Produces<IEnumerable<UserSearchResultDto>>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status429TooManyRequests);
@@ -69,10 +69,10 @@ internal static class AdminUserSearchCrudEndpoints
         // can request up to 50 for richer suggestions.
         var clamped = Math.Clamp(limit ?? 10, 1, 50);
 
+        // #5333: the term is not logged: it may be somebody's name, or an address the search refuses (#5374).
         logger.LogInformation(
-            "User {UserId} searching for users with query: {Query}, limit: {Limit}",
+            "User {UserId} searching for users, limit: {Limit}",
             session!.Principal!.Subject.Id,
-            LogSanitizer.Sanitize(query),
             clamped);
 
         var searchQuery = new SearchUsersQuery(query, MaxResults: clamped);

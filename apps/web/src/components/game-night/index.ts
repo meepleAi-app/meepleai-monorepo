@@ -18,7 +18,3 @@ export { SessionChatWidget } from './SessionChatWidget';
 export type { SessionChatWidgetProps, ChatMessage } from './SessionChatWidget';
 export { SaveCompleteDialog } from './SaveCompleteDialog';
 export { ResumeSessionPanel } from './ResumeSessionPanel';
-export { GameNightWizard } from './GameNightWizard';
-export { PlayerSetupDialog } from './PlayerSetupDialog';
-export type { PlayerSetup as PlayerSetupEntry } from './PlayerSetupDialog';
-export { GameKbBadge, GameKbWarning } from './GameKbBadge';

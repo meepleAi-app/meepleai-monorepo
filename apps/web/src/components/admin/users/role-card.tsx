@@ -85,9 +85,7 @@ export function RoleCard({
           )}
         </span>
       </div>
-      <h3 className="font-quicksand text-xl font-bold text-foreground dark:text-zinc-100 mb-2">
-        {role}
-      </h3>
+      <h3 className="text-xl font-bold text-foreground dark:text-zinc-100 mb-2">{role}</h3>
       <p className="text-muted-foreground dark:text-muted-foreground text-sm">{description}</p>
     </>
   );

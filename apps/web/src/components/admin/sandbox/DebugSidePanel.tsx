@@ -49,9 +49,7 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
         data-testid="debug-panel-empty"
       >
         <Info className="h-10 w-10 opacity-30" />
-        <p className="font-nunito text-sm text-center">
-          Seleziona un messaggio per vedere i dettagli
-        </p>
+        <p className="text-sm text-center">Seleziona un messaggio per vedere i dettagli</p>
       </div>
     );
   }
@@ -65,7 +63,7 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
         <Accordion type="multiple" defaultValue={['chunks']}>
           {/* Chunk Recuperati */}
           <AccordionItem value="chunks">
-            <AccordionTrigger className="text-sm font-quicksand" data-testid="accordion-chunks">
+            <AccordionTrigger className="text-sm" data-testid="accordion-chunks">
               <span className="flex items-center gap-2">
                 <Layers className="h-4 w-4 text-amber-600" />
                 Chunk Recuperati
@@ -90,7 +88,7 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
 
           {/* Traccia Pipeline */}
           <AccordionItem value="trace">
-            <AccordionTrigger className="text-sm font-quicksand" data-testid="accordion-trace">
+            <AccordionTrigger className="text-sm" data-testid="accordion-trace">
               <span className="flex items-center gap-2">
                 <GitBranch className="h-4 w-4 text-amber-600" />
                 Traccia Pipeline
@@ -102,13 +100,13 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
                 {messageData.trace.steps.map((step, i) => (
                   <div
                     key={`${step.name}-${i}`}
-                    className="flex items-center justify-between px-2 py-1 text-xs font-nunito"
+                    className="flex items-center justify-between px-2 py-1 text-xs"
                   >
                     <span>{step.name}</span>
                     <span className="tabular-nums text-muted-foreground">{step.durationMs}ms</span>
                   </div>
                 ))}
-                <div className="border-t mt-1 pt-1 flex items-center justify-between px-2 text-xs font-nunito font-semibold">
+                <div className="border-t mt-1 pt-1 flex items-center justify-between px-2 text-xs font-semibold">
                   <span>Totale</span>
                   <span className="tabular-nums">{messageData.trace.totalDurationMs}ms</span>
                 </div>
@@ -118,7 +116,7 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
 
           {/* Waterfall Tempi */}
           <AccordionItem value="waterfall">
-            <AccordionTrigger className="text-sm font-quicksand" data-testid="accordion-waterfall">
+            <AccordionTrigger className="text-sm" data-testid="accordion-waterfall">
               <span className="flex items-center gap-2">
                 <Timer className="h-4 w-4 text-amber-600" />
                 Waterfall Tempi
@@ -126,7 +124,7 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
             </AccordionTrigger>
             <AccordionContent>
               <div
-                className="flex items-center justify-center py-6 text-xs text-muted-foreground font-nunito"
+                className="flex items-center justify-center py-6 text-xs text-muted-foreground"
                 data-testid="waterfall-placeholder"
               >
                 Waterfall chart — coming soon
@@ -138,7 +136,7 @@ export function DebugSidePanel({ messageData }: DebugSidePanelProps) {
 
       {/* Footer summary bar */}
       <div
-        className="shrink-0 border-t bg-card/50 px-3 py-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs font-nunito"
+        className="shrink-0 border-t bg-card/50 px-3 py-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs"
         data-testid="debug-footer"
       >
         <div className="flex items-center justify-between">

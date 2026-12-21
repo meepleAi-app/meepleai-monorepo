@@ -2,6 +2,7 @@ using System.Text;
 using Api.BoundedContexts.Administration.Application.Commands.ImportRagData;
 using Api.BoundedContexts.Administration.Application.DTOs;
 using Api.BoundedContexts.Administration.Application.Services;
+using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.Constants;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.KnowledgeBase;
@@ -74,7 +75,7 @@ public class ImportRagDataCommandHandlerTests
             db,
             mockStorage.Object,
             Mock.Of<IEmbeddingService>(),
-            Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+            Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         var command = new ImportRagDataCommand { SnapshotPath = "test/snapshot" };
 
@@ -164,7 +165,7 @@ public class ImportRagDataCommandHandlerTests
             db,
             mockStorage.Object,
             Mock.Of<IEmbeddingService>(),
-            Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+            Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         var command = new ImportRagDataCommand { SnapshotPath = snapshotPath };
 
@@ -192,9 +193,10 @@ public class ImportRagDataCommandHandlerTests
     {
         // Arrange
         await using var db = CreateInMemoryDb(nameof(Handle_LinksEveryImportedEmbeddingToTheChunkAtTheSameIndex));
+        var gameId = Guid.NewGuid();
         db.SharedGames.Add(new SharedGameEntity
         {
-            Id = Guid.NewGuid(),
+            Id = gameId,
             Title = "testgame",
             CreatedBy = Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow,
@@ -249,13 +251,16 @@ public class ImportRagDataCommandHandlerTests
         storage.Setup(s => s.ReadFileAsync($"{entryPath}/embeddings.parquet", It.IsAny<CancellationToken>()))
             .ReturnsAsync(embeddings);
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var kbFlag = new Mock<ICatalogKbFlagProjection>();
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), kbFlag.Object, Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         // Act
         var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = snapshotPath }, CancellationToken.None);
 
         // Assert
         result.Imported.Should().Be(1, because: string.Join("; ", result.Errors.Concat(result.Warnings)));
+        // #5280: the import publishes no indexing event, so it recomputes the catalog flag of the game it filled.
+        kbFlag.Verify(k => k.RecomputeAsync(gameId, It.IsAny<CancellationToken>()), Times.Once);
         var chunkIdByIndex = await db.TextChunks.ToDictionaryAsync(tc => tc.ChunkIndex, tc => tc.Id);
         var rows = await db.PgVectorEmbeddings.ToListAsync();
 
@@ -312,7 +317,7 @@ public class ImportRagDataCommandHandlerTests
                 new(1, 1, "Each player draws.", [0.2f, 0.3f, 0.4f, 0.1f], "test-model"),
             ]));
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         // Act
         var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = snapshotPath }, CancellationToken.None);
@@ -385,7 +390,7 @@ public class ImportRagDataCommandHandlerTests
         }
         var entryPath = EntryPathOf(documentIds[0]);
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, embeddingService, Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, embeddingService, Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
         var result = await handler.Handle(
             new ImportRagDataCommand { SnapshotPath = ReEmbedSnapshot, ReEmbed = true }, cancellationToken);
 
@@ -716,7 +721,7 @@ public class ImportRagDataCommandHandlerTests
         storage.Setup(s => s.ReadFileAsync($"{entryPath}/embeddings.parquet", It.IsAny<CancellationToken>()))
             .ReturnsAsync(await RagParquetSerializer.SerializeEmbeddingsAsync([new(0, 1, "Hello", [0.1f, 0.2f, 0.3f, 0.4f], "old-model")]));
 
-        var handler = new ImportRagDataCommandHandler(db, storage.Object, service.Object, Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, service.Object, Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
 
         var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = ReEmbedSnapshot }, CancellationToken.None);
 
@@ -726,5 +731,58 @@ public class ImportRagDataCommandHandlerTests
         service.Verify(
             e => e.GenerateEmbeddingsAsync(It.IsAny<List<string>>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    /// <summary>
+    /// #5324: an import restores a KB, it does not make a new one. The row keeps the first index the export carries;
+    /// an export written before it carried one falls back to the document's own exportedAt, the last date the content
+    /// surely existed, and not to the manifest's, which an incremental backup moves for every document.
+    /// </summary>
+    [Theory]
+    [Trait("Issue", "5324")]
+    [InlineData("\"firstIndexedAt\": \"2025-03-04T07:06:07+02:00\",", "2025-03-04T05:06:07Z")]
+    [InlineData("\"firstIndexedAt\": null,", "2026-09-01T10:00:00Z")]
+    [InlineData("", "2026-09-01T10:00:00Z")]
+    public async Task Handle_KeepsTheExportedFirstIndexDate_OrTheDocumentsExportedAt(string firstIndexedAt, string expected)
+    {
+        var db = CreateInMemoryDb(nameof(Handle_KeepsTheExportedFirstIndexDate_OrTheDocumentsExportedAt) + expected + firstIndexedAt.Length);
+        await using var _ = db;
+        db.SharedGames.Add(new SharedGameEntity { Id = Guid.NewGuid(), Title = "testgame", CreatedBy = Guid.NewGuid(), CreatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+
+        var documentId = Guid.NewGuid();
+        var entryPath = $"{ReEmbedSnapshot}/documents/{documentId}";
+        var storage = new Mock<IRagBackupStorageService>();
+        storage.Setup(s => s.ReadFileAsync($"{ReEmbedSnapshot}/manifest.json", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Encoding.UTF8.GetBytes($$"""
+                { "exportVersion": "1.0", "exportedAt": "2026-10-29T00:00:00Z", "totalDocuments": 1, "totalChunks": 1,
+                  "totalEmbeddings": 1, "embeddingModel": "old-model",
+                  "documents": [{ "pdfDocumentId": "{{documentId}}", "gameSlug": "testgame", "gameName": "Test Game",
+                                  "path": "{{entryPath}}", "chunks": 1, "embeddings": 1, "language": "en" }] }
+                """));
+        storage.Setup(s => s.ReadFileAsync($"{entryPath}/metadata.json", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Encoding.UTF8.GetBytes($$"""
+                { "exportVersion": "1.0", "exportedAt": "2026-09-01T10:00:00Z", "embeddingModel": "old-model",
+                  "embeddingDimensions": 4,
+                  "document": { {{firstIndexedAt}} "pdfDocumentId": "{{documentId}}", "gameId": null,
+                                "gameSlug": "testgame", "gameName": "Test Game", "fileName": "rules.pdf",
+                                "language": "en", "languageConfidence": null, "documentCategory": null,
+                                "versionLabel": null, "licenseType": null, "pageCount": 1, "characterCount": 5,
+                                "contentHash": null, "fileSizeBytes": null },
+                  "stats": { "totalChunks": 1, "totalEmbeddings": 1, "chunkSizeAvg": 5 } }
+                """));
+        storage.Setup(s => s.ReadFileAsync($"{entryPath}/chunks.parquet", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(await RagParquetSerializer.SerializeChunksAsync([new(0, 1, "Hello", 5)]));
+        storage.Setup(s => s.ReadFileAsync($"{entryPath}/embeddings.parquet", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(await RagParquetSerializer.SerializeEmbeddingsAsync([new(0, 1, "Hello", [0.1f, 0.2f, 0.3f, 0.4f], "old-model")]));
+
+        var handler = new ImportRagDataCommandHandler(db, storage.Object, Mock.Of<IEmbeddingService>(), Mock.Of<ICatalogKbFlagProjection>(), Mock.Of<ILogger<ImportRagDataCommandHandler>>());
+
+        var result = await handler.Handle(new ImportRagDataCommand { SnapshotPath = ReEmbedSnapshot }, CancellationToken.None);
+
+        result.Imported.Should().Be(1, because: string.Join("; ", result.Errors.Concat(result.Warnings)));
+        var row = await db.VectorDocuments.SingleAsync();
+        row.FirstIndexedAt.Should().Be(DateTimeOffset.Parse(expected, System.Globalization.CultureInfo.InvariantCulture).UtcDateTime);
+        row.IndexedAt.Should().BeAfter(row.FirstIndexedAt!.Value, "IndexedAt is the import itself, the last write of the index");
     }
 }

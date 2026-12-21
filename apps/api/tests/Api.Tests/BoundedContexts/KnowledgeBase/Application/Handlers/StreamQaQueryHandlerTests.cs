@@ -20,6 +20,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Middleware.Exceptions;
 using Api.Models;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
@@ -64,6 +65,9 @@ public partial class StreamQaQueryHandlerTests
     private readonly Mock<ICopyrightTierResolver> _copyrightTierResolverMock;
     private readonly Mock<ILogger<AnswerPipeline>> _loggerMock;
     private readonly FakeTimeProvider _fakeTimeProvider;
+    private readonly Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.InMemoryContinuationTokenStore _continuations = new();
+    // #5367: the recorder of the game chat. By default it saves nothing, like a recorder that finds no thread to save in.
+    private readonly Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.RecordingChatAnswerRecorder _answerRecorder = new();
     private readonly StreamQaQueryHandler _handler;
 
     public StreamQaQueryHandlerTests()
@@ -139,6 +143,12 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.GetByGameIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<VectorDocument>());
 
+        // #5367: the references of an answer ask which of the PDFs its passages name the asker can read. By default
+        // none of them is a PDF, as with the vector id the citations fall back to above. #5398: only their ids.
+        _pdfDocumentRepositoryMock
+            .Setup(x => x.FindIdsVisibleToAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<Guid>());
+
         _handler = new StreamQaQueryHandler(new AnswerPipeline(
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.PassageSearch(Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.Answering.AnswerPipelineTestDoubles.Retrieval(
                 _searchQueryHandler, _rerankerMock.Object, _intentClassifierMock.Object),
@@ -158,6 +168,8 @@ public partial class StreamQaQueryHandlerTests
             Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),
             Mock.Of<Api.Services.IFeatureFlagService>(),
             Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.CitedPageTrustTestDoubles.AllPagesBelieved(),
+            _continuations,
+            _answerRecorder,
             _loggerMock.Object,
             _fakeTimeProvider
         ));
@@ -172,7 +184,7 @@ public partial class StreamQaQueryHandlerTests
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(
             gameId.ToString(), "How do I win?", UserId: userId, UserRole: "User",
-            ThreadId: null, DocumentIds: null, ResponseStyle: null, ContinuationContext: null);
+            ThreadId: null, DocumentIds: null, ResponseStyle: null, Continuation: null);
 
         var denyRagAccess = new Mock<IRagAccessService>();
         denyRagAccess
@@ -207,7 +219,7 @@ public partial class StreamQaQueryHandlerTests
             "no LLM call must happen when RAG access is denied");
 
         _keywordSearchServiceMock.Verify(
-            x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()),
+            x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()),
             Times.Never,
             "no KB retrieval must happen when RAG access is denied");
 
@@ -225,7 +237,7 @@ public partial class StreamQaQueryHandlerTests
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(
             gameId.ToString(), "How do I win?", UserId: userId, UserRole: "User",
-            ThreadId: null, DocumentIds: null, ResponseStyle: null, ContinuationContext: null);
+            ThreadId: null, DocumentIds: null, ResponseStyle: null, Continuation: null);
 
         var allowRagAccess = new Mock<IRagAccessService>();
         allowRagAccess
@@ -1040,7 +1052,7 @@ public partial class StreamQaQueryHandlerTests
 
         // Should NOT call search or LLM
         _keywordSearchServiceMock.Verify(
-            x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()),
+            x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()),
             Times.Never
         );
         _llmServiceMock.Verify(
@@ -1067,7 +1079,7 @@ public partial class StreamQaQueryHandlerTests
 
         var chatHistory = "Previous conversation context";
         _chatContextServiceMock
-            .Setup(x => x.BuildChatHistoryContext(chatThread))
+            .Setup(x => x.BuildChatHistoryContext(chatThread, null))
             .Returns(chatHistory);
 
         // #4168: il prompt utente lo costruisce la pipeline; la cronologia gli si aggiunge come prima.
@@ -1090,7 +1102,8 @@ public partial class StreamQaQueryHandlerTests
         // Assert
         _chatThreadRepositoryMock.Verify(x => x.GetByIdAsync(threadId, It.IsAny<CancellationToken>()), Times.Once);
         _chatContextServiceMock.Verify(x => x.ShouldIncludeChatHistory(chatThread), Times.Once);
-        _chatContextServiceMock.Verify(x => x.BuildChatHistoryContext(chatThread), Times.Once);
+        // #5399: a question is not a continuation, and its history is the whole thread.
+        _chatContextServiceMock.Verify(x => x.BuildChatHistoryContext(chatThread, null), Times.Once);
         _chatContextServiceMock.Verify(x => x.EnrichPromptWithHistory(It.Is<string>(p => p.Contains("What about the previous rule?")), chatHistory), Times.Once);
 
         // Verify LLM was called with enriched prompt
@@ -1120,7 +1133,7 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.ShouldIncludeChatHistory(someoneElsesThread))
             .Returns(true);
         _chatContextServiceMock
-            .Setup(x => x.BuildChatHistoryContext(someoneElsesThread))
+            .Setup(x => x.BuildChatHistoryContext(someoneElsesThread, It.IsAny<Guid?>()))
             .Returns("Someone else's conversation");
 
         SetupHappyPathMocks(gameId, query.Query);
@@ -1134,7 +1147,7 @@ public partial class StreamQaQueryHandlerTests
 
         // Assert
         _chatContextServiceMock.Verify(
-            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>()),
+            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>(), It.IsAny<Guid?>()),
             Times.Never);
         _llmServiceMock.Verify(
             x => x.GenerateAnswerStreamAsync(
@@ -1178,7 +1191,9 @@ public partial class StreamQaQueryHandlerTests
         if (withHistory)
         {
             _chatContextServiceMock.Setup(x => x.ShouldIncludeChatHistory(thread)).Returns(true);
-            _chatContextServiceMock.Setup(x => x.BuildChatHistoryContext(thread)).Returns("Earlier in this chat");
+            _chatContextServiceMock
+                .Setup(x => x.BuildChatHistoryContext(thread, It.IsAny<Guid?>()))
+                .Returns("Earlier in this chat");
             _chatContextServiceMock
                 .Setup(x => x.EnrichPromptWithHistory(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns<string, string>((prompt, history) => $"{history}\n{prompt}");
@@ -1199,8 +1214,9 @@ public partial class StreamQaQueryHandlerTests
 
     /// <summary>
     /// #4998: «Continua» asks for the second half of a truncated answer with the partial answer and an empty
-    /// question. When the request names the thread, the second half keeps the thread's intent and history, like
-    /// the first: before, the web did not send the thread, and a tutor answer went on as <c>auto</c>.
+    /// question, and the second half keeps the thread's intent and history, like the first: before, a tutor answer
+    /// went on as <c>auto</c>. #5399: the thread is the one of the token, not the chatId of the request, which here
+    /// names none.
     /// </summary>
     [Fact]
     public async Task Handle_AContinuationOnATutorThread_KeepsTheTutorShapeAndTheHistory()
@@ -1209,8 +1225,10 @@ public partial class StreamQaQueryHandlerTests
         var tutorThread = CreateChatThread(Guid.NewGuid(), gameId, messageCount: 1);
         tutorThread.SwitchAgent("tutor");
         var continuation = new StreamQaQuery(
-            gameId, "", TestUserId, "User", ThreadId: tutorThread.Id,
-            ResponseStyle: "continuation", ContinuationContext: "Ogni giocatore pesca");
+            gameId, "", TestUserId, "User", ThreadId: null,
+            ResponseStyle: "continuation",
+            Continuation: new AnswerContinuation(
+                "Quante carte si pescano?", "Ogni giocatore pesca", tutorThread.Id, Guid.NewGuid()));
 
         var request = await ModelRequestOfAsync(continuation, tutorThread, withHistory: true);
 
@@ -1302,6 +1320,37 @@ public partial class StreamQaQueryHandlerTests
             .Should().Equal("intent:auto", "intent:tutor", "intent:secca");
     }
 
+    /// <summary>
+    /// #5408: only the game chat shows the references below the answer, and says so with the flag. With it the answer is
+    /// asked to write no page markers; without it the profile's citation style decides, as for the admin RAG panel. The
+    /// two answers differ, so the key keeps them apart: one served to the other would carry the wrong markers.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Handle_TheReferencesAttachedFlag_ReachesThePromptAndTheCacheKey(bool attached)
+    {
+        var gameId = Guid.NewGuid().ToString();
+        var thread = CreateChatThread(Guid.NewGuid(), gameId, messageCount: 1);
+        string? shape = null;
+        _cacheMock
+            .Setup(x => x.GenerateQaCacheKey(It.IsAny<string>(), It.IsAny<string>()))
+            .Callback<string, string>((_, s) => shape = s)
+            .Returns<string, string>((game, _) => $"{game}:refs");
+
+        var request = await ModelRequestOfAsync(
+            new StreamQaQuery(gameId, "Quante carte si pescano?", TestUserId, "User", ThreadId: thread.Id,
+                ReferencesAttached: attached),
+            thread,
+            withHistory: false);
+
+        if (attached)
+            request.SystemPrompt.Should().Contain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        else
+            request.SystemPrompt.Should().NotContain(AnswerPromptBuilder.AttachedReferencesInstruction);
+        shape.Should().NotBeNull().And.Contain(attached ? "|refs:attached|" : "|refs:inline|");
+    }
+
     [Fact]
     public async Task Handle_ThreadIdWithDifferentGame_IgnoresChatHistory()
     {
@@ -1331,7 +1380,7 @@ public partial class StreamQaQueryHandlerTests
             Times.Never
         );
         _chatContextServiceMock.Verify(
-            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>()),
+            x => x.BuildChatHistoryContext(It.IsAny<ChatThread>(), It.IsAny<Guid?>()),
             Times.Never
         );
     }
@@ -1439,7 +1488,7 @@ public partial class StreamQaQueryHandlerTests
             });
 
         _keywordSearchServiceMock
-            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>()); // Empty results
 
         // Act
@@ -1587,11 +1636,11 @@ public partial class StreamQaQueryHandlerTests
         );
 
         _embeddingRepositoryMock
-            .Setup(x => x.SearchByVectorAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchByVectorAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding> { embedding });
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync (real cosine score).
         _embeddingRepositoryMock
-            .Setup(x => x.SearchByVectorWithScoresAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchByVectorWithScoresAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ScoredEmbedding> { new ScoredEmbedding(embedding, 0.55) });
 
         // Low relevance score (0.55)
@@ -1610,7 +1659,7 @@ public partial class StreamQaQueryHandlerTests
             .Returns(new List<DomainSearchResult> { lowScoreResult });
 
         _keywordSearchServiceMock
-            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
 
         _rrfFusionServiceMock
@@ -1703,11 +1752,11 @@ public partial class StreamQaQueryHandlerTests
         )).ToList();
 
         _embeddingRepositoryMock
-            .Setup(x => x.SearchByVectorAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchByVectorAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(embeddings);
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync (real cosine score).
         _embeddingRepositoryMock
-            .Setup(x => x.SearchByVectorWithScoresAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchByVectorWithScoresAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(embeddings.Select((e, i) => new ScoredEmbedding(e, 0.95 - i * 0.03)).ToList());
 
         _vectorSearchServiceMock
@@ -1715,7 +1764,7 @@ public partial class StreamQaQueryHandlerTests
             .Returns(highQualityResults);
 
         _keywordSearchServiceMock
-            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>());
 
         _rrfFusionServiceMock
@@ -1820,7 +1869,7 @@ public partial class StreamQaQueryHandlerTests
         // Return an in-scope + an out-of-scope PdfDocumentId to prove the filter is still applied.
         _keywordSearchServiceMock
             .Setup(x => x.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<bool>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<int>(), It.IsAny<bool>(),
                 It.IsAny<List<string>?>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<KeywordSearchResult>
             {
@@ -1886,7 +1935,7 @@ public partial class StreamQaQueryHandlerTests
         _embeddingRepositoryMock.Verify(
             x => x.SearchByVectorWithScoresAsync(
                 It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(),
-                It.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.Count == 2 && ids.Contains(docId1) && ids.Contains(docId2)),
+                It.IsAny<PdfViewer>(), It.Is<IReadOnlyList<Guid>?>(ids => ids != null && ids.Count == 2 && ids.Contains(docId1) && ids.Contains(docId2)),
                 It.IsAny<CancellationToken>()),
             Times.Once);
 
@@ -2059,7 +2108,7 @@ public partial class StreamQaQueryHandlerTests
         var gameId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(gameId.ToString(), "Setup per 3 giocatori", ThreadId: null,
-            DocumentIds: null, ResponseStyle: null, ContinuationContext: null, UserId: userId, UserRole: "User");
+            DocumentIds: null, ResponseStyle: null, Continuation: null, UserId: userId, UserRole: "User");
 
         SetupHappyPathMocks(gameId.ToString(), query.Query);
         ForceEmptyRetrieval(); // the retrieval-miss case R1 targets (e.g. Catan/TM "Setup per N")
@@ -2103,7 +2152,7 @@ public partial class StreamQaQueryHandlerTests
         var gameId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var query = new StreamQaQuery(gameId.ToString(), "Setup per 3 giocatori", ThreadId: null,
-            DocumentIds: null, ResponseStyle: null, ContinuationContext: null, UserId: userId, UserRole: "User");
+            DocumentIds: null, ResponseStyle: null, Continuation: null, UserId: userId, UserRole: "User");
 
         SetupHappyPathMocks(gameId.ToString(), query.Query);
         ForceEmptyRetrieval();
@@ -2155,7 +2204,7 @@ public partial class StreamQaQueryHandlerTests
     {
         var gameId = Guid.NewGuid();
         var query = new StreamQaQuery(gameId.ToString(), "Setup per 3 giocatori", ThreadId: null,
-            DocumentIds: null, ResponseStyle: null, ContinuationContext: null, UserId: Guid.NewGuid(), UserRole: "User");
+            DocumentIds: null, ResponseStyle: null, Continuation: null, UserId: Guid.NewGuid(), UserRole: "User");
 
         SetupHappyPathMocks(gameId.ToString(), query.Query);
         ForceEmptyRetrieval();
@@ -2245,11 +2294,11 @@ public partial class StreamQaQueryHandlerTests
         );
 
         _embeddingRepositoryMock
-            .Setup(x => x.SearchByVectorAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchByVectorAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding> { embedding });
         // Issue #2712: PerformVectorSearchAsync now calls SearchByVectorWithScoresAsync (real cosine score).
         _embeddingRepositoryMock
-            .Setup(x => x.SearchByVectorWithScoresAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
+            .Setup(x => x.SearchByVectorWithScoresAsync(It.IsAny<Guid>(), It.IsAny<Vector>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ScoredEmbedding> { new ScoredEmbedding(embedding, 0.85) });
 
         // Setup vector search domain service to return results
@@ -2287,7 +2336,7 @@ public partial class StreamQaQueryHandlerTests
             .Setup(x => x.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<int>(),
+                It.IsAny<PdfViewer>(), It.IsAny<int>(),
                 It.IsAny<bool>(),
                 It.IsAny<List<string>?>(),
                 It.IsAny<string>(),
@@ -2439,6 +2488,8 @@ public partial class StreamQaQueryHandlerTests
             mechanicCardProvider ?? Mock.Of<Api.BoundedContexts.KnowledgeBase.Application.Services.MechanicClaimInjection.IMechanicCardProvider>(),
             featureFlags ?? Mock.Of<Api.Services.IFeatureFlagService>(),
             pageTrust ?? Api.Tests.BoundedContexts.KnowledgeBase.Application.Services.CitedPageTrustTestDoubles.AllPagesBelieved(),
+            _continuations,
+            _answerRecorder,
             _loggerMock.Object,
             _fakeTimeProvider));
     }

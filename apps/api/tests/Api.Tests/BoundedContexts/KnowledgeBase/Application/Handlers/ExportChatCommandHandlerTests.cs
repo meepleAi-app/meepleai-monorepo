@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using FluentAssertions;
 using Moq;
 using Xunit;
@@ -155,8 +156,13 @@ public class ExportChatCommandHandlerTests
 
     #region Thread Not Found Tests
 
+    /// <summary>
+    /// #5401 (#2568): a thread that is not there is a <see cref="NotFoundException"/>, a 404 by its type, not an
+    /// <see cref="InvalidOperationException"/> that is a 404 only while its text says «not found».
+    /// </summary>
     [Fact]
-    public async Task Handle_WithNonExistentThread_ThrowsInvalidOperationException()
+    [Trait("Issue", "5401")]
+    public async Task Handle_WithNonExistentThread_ThrowsNotFoundException()
     {
         // Arrange
         var threadId = Guid.NewGuid();
@@ -169,10 +175,10 @@ public class ExportChatCommandHandlerTests
         // Act & Assert
         Func<Task> act = async () =>
             await _handler.Handle(command, TestContext.Current.CancellationToken);
-        var ex = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var ex = (await act.Should().ThrowAsync<NotFoundException>()).Which;
 
-        ex.Message.Should().Contain(threadId.ToString());
-        ex.Message.Should().Contain("not found");
+        ex.ResourceType.Should().Be("ChatThread");
+        ex.ResourceId.Should().Be(threadId.ToString());
     }
 
     #endregion

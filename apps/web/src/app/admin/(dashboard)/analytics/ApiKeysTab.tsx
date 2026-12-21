@@ -58,9 +58,7 @@ export function ApiKeysTab() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-            API Keys
-          </h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">API Keys</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {keys.length} key{keys.length !== 1 ? 's' : ''} registered.
           </p>

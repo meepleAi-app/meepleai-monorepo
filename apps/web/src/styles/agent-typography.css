@@ -2,20 +2,16 @@
  * Agent Typography - Font System
  * Issue #3237 (FRONT-001)
  *
- * Fonts:
- * - JetBrains Mono: Code/terminal elements
- * - Chakra Petch: Headers (industrial/gaming vibe)
- * - Inter: Body text (readability)
+ * Fonts (#5305: one family for the whole app):
+ * - JetBrains Mono: Code/terminal elements (self-hosted by styles/fonts.css)
+ * - Nunito: headers and body
  */
-
-/* Google Fonts Import */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&display=swap');
 
 :root {
   /* Font Families */
-  --agent-font-mono: 'JetBrains Mono', 'Courier New', monospace;
-  --agent-font-display: 'Chakra Petch', 'Impact', sans-serif;
-  --agent-font-body: 'Inter', 'Segoe UI', sans-serif;
+  --agent-font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', 'Courier New', monospace;
+  --agent-font-display: var(--font-nunito), system-ui, sans-serif;
+  --agent-font-body: var(--font-nunito), system-ui, sans-serif;
 
   /* Font Sizes - Modular Scale (1.25 ratio) */
   --agent-text-xs: 0.75rem;    /* 12px */

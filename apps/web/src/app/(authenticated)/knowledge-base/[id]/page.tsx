@@ -116,7 +116,7 @@ export default function KnowledgeBaseDetailPage({ params }: { params: Promise<{ 
   return (
     <div className="flex min-h-screen flex-col bg-background">
       <div className="border-b border-border bg-card px-4 py-3">
-        <Button asChild variant="ghost" size="sm" className="font-nunito">
+        <Button asChild variant="ghost" size="sm">
           <Link href="/library">
             <ArrowLeft className="mr-2 h-4 w-4" /> Torna alla Libreria
           </Link>

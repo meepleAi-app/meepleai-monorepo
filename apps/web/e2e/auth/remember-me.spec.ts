@@ -205,7 +205,7 @@ test.describe('AUTH-13: Remember Me', () => {
       await loginPage.submit();
 
       // Should be logged in (redirected or success message)
-      await page.waitForURL(/dashboard|home/i, { timeout: 10000 }).catch(() => {
+      await page.waitForURL(/library|home/i, { timeout: 10000 }).catch(() => {
         // Check for success indicator instead
       });
     });
@@ -242,7 +242,7 @@ test.describe('AUTH-13: Remember Me', () => {
       await loginPage.submit();
 
       // Should be logged in
-      await page.waitForURL(/dashboard|home/i, { timeout: 10000 }).catch(() => {
+      await page.waitForURL(/library|home/i, { timeout: 10000 }).catch(() => {
         // Check for success indicator instead
       });
     });
@@ -267,7 +267,7 @@ test.describe('AUTH-13: Remember Me', () => {
         sessionAge: SESSION_DURATION.STANDARD + 3600000,
       });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Should redirect to login or show session expired message
@@ -283,7 +283,7 @@ test.describe('AUTH-13: Remember Me', () => {
         sessionAge: 23 * 60 * 60 * 1000,
       });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // May show expiration warning

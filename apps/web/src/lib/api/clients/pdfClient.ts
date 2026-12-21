@@ -2,7 +2,7 @@
  * PDF Client (FE-IMP-005)
  *
  * Modular client for DocumentProcessing bounded context.
- * Covers: PDF processing progress, cancellation, download
+ * Covers: PDF processing progress, download
  */
 
 import { z } from 'zod';
@@ -93,14 +93,6 @@ export function createPdfClient({ httpClient }: CreatePdfClientParams) {
         `/api/v1/documents/${encodeURIComponent(documentId)}/metrics`,
         PdfMetricsSchema
       );
-    },
-
-    /**
-     * Cancel ongoing PDF processing
-     * @param pdfId PDF document ID (GUID format)
-     */
-    async cancelProcessing(pdfId: string): Promise<void> {
-      return httpClient.delete(`/api/v1/pdfs/${encodeURIComponent(pdfId)}/processing`);
     },
 
     /**
@@ -417,7 +409,8 @@ export function createPdfClient({ httpClient }: CreatePdfClientParams) {
     /**
      * Get extracted text for a specific page of a PDF document
      * GET /api/v1/pdfs/{pdfId}/pages/{pageNumber}/text
-     * Used by CitationExpander for inline citation content
+     * Nothing in the app calls it today: the chat of a game shows the page rendered from the PDF
+     * (`ManualPageViewer`), never its text.
      */
     async getPageText(pdfId: string, pageNumber: number): Promise<PdfPageTextResponse | null> {
       return httpClient.get<PdfPageTextResponse>(

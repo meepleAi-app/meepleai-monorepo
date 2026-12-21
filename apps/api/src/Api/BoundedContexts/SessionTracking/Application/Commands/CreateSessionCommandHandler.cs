@@ -1,5 +1,6 @@
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
+using Api.BoundedContexts.GameManagement.Application.Queries.GameNights;
 using Api.BoundedContexts.GameManagement.Domain.Entities.GameNightEvent;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.SessionTracking.Application.Commands;
@@ -58,6 +59,14 @@ public class CreateSessionCommandHandler : ICommandHandler<CreateSessionCommand,
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        // #5315: attaching to an existing night writes on it (its game list, a draft link, its diary), so only
+        // who sits at its table may do it — first, before anything is checked or staged.
+        if (!request.SkipGameNightEnvelope && request.GameNightEventId is { } gameNightEventId)
+        {
+            await EnsureCallerSitsAtTheNightAsync(gameNightEventId, request.UserId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         // Check session quota before allowing creation
         await CheckSessionQuotaAsync(request.UserId, cancellationToken).ConfigureAwait(false);
 
@@ -66,8 +75,9 @@ public class CreateSessionCommandHandler : ICommandHandler<CreateSessionCommand,
         // depend on RAG KB readiness, so it must not 422 on a game whose KB is not indexed.
         if (!request.SkipKbReadinessGate)
         {
+            // #5281: ready for the host creating the session — the PDFs the answers of the session read (ADR-101 §9).
             var kbReadiness = await _mediator
-                .Send(new GetKbReadinessQuery(request.GameId), cancellationToken)
+                .Send(new GetKbReadinessQuery(request.GameId, PdfViewer.Of(request.UserId)), cancellationToken)
                 .ConfigureAwait(false);
 
             if (!kbReadiness.IsReady)
@@ -375,6 +385,24 @@ public class CreateSessionCommandHandler : ICommandHandler<CreateSessionCommand,
         ex.InnerException is Npgsql.PostgresException pg
         && string.Equals(pg.SqlState, Npgsql.PostgresErrorCodes.UniqueViolation, StringComparison.Ordinal)
         && string.Equals(pg.ConstraintName, GameNightSessionEntityConfiguration.PlayOrderIndexName, StringComparison.Ordinal);
+
+    /// <summary>
+    /// #5315: a draft hangs on a night only for who sits at its table — the organizer, a member with an RSVP row,
+    /// or whoever accepted an email invitation with their own account — the rule of every read of a night
+    /// (<c>GameNightParticipation</c>, #4759), asked to GameManagement through MediatR instead of copied here.
+    /// Before it, anyone who knew a night's id could fill it with games and drafts. A stranger gets the generic
+    /// 403 of the reads, which names nothing of the night; a night that does not exist stays a 404.
+    /// </summary>
+    private async Task EnsureCallerSitsAtTheNightAsync(
+        Guid gameNightEventId, Guid userId, CancellationToken cancellationToken)
+    {
+        var sitsAtTheTable = await _mediator
+            .Send(new IsGameNightParticipantQuery(gameNightEventId, userId), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!sitsAtTheTable)
+            throw new ForbiddenException("Only the organizer or an invited player can add a game to this game night.");
+    }
 
     /// <summary>
     /// Session Flow v2.1 — T4 (revised epic #3188 Slice 3).

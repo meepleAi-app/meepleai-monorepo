@@ -1,9 +1,11 @@
+using Api.BoundedContexts.SharedGameCatalog.Domain.Services;
 using System.Diagnostics;
 using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Observability;
 using Api.Services;
 using Api.Services.Pdf;
@@ -18,7 +20,7 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Queries;
 /// <summary>
 /// Handler for getting a shared game by ID.
 /// Uses HybridCache (see <see cref="DetailCacheL1Expiration"/> / <see cref="DetailCacheL2Expiration"/>) for performance.
-/// Tagged with <c>shared-game:{id}</c> so cross-BC event handlers (toolkit/agent/KB
+/// Tagged with <c>shared-game:{id}</c> so cross-BC event handlers (agent/KB
 /// changes) can invalidate a single detail entry surgically rather than flushing
 /// the whole search namespace. Issue #2371 Phase 2, extended #2373 Phase 4, #603 Wave A.4.
 /// </summary>
@@ -36,15 +38,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
     private const int DefaultNewWindowDays = 7;
 
     /// <summary>
-    /// Top-N cap for nested toolkit previews to bound response size for very popular
-    /// games while still showing a meaningful sample. Detail page renders the most
-    /// recently updated entries first.
-    /// </summary>
-    private const int MaxToolkitPreviews = 20;
-
-    /// <summary>
-    /// Top-N cap for nested agent previews. Agents are typically fewer than toolkits
-    /// so a smaller cap is appropriate.
+    /// Top-N cap for nested agent previews.
     /// </summary>
     private const int MaxAgentPreviews = 10;
 
@@ -120,7 +114,11 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         try
         {
-            var cacheKey = $"shared-game:{query.GameId}";
+            // v2 = #5288: the details cached before it hold the old KbsCount and KB previews, another user's upload
+            // included. v3 = #5323: they list personal dashboards with their owner's id and name, which could be
+            // the owner's address. v4 = #5324: they hold a NewThisWeekCount and an IsNew that a reindex or a
+            // re-embedding made new again. The tag stays as it was, so every eviction still finds the entry.
+            var cacheKey = $"shared-game:v4:{query.GameId}";
             var cacheTag = $"shared-game:{query.GameId}";
 
             // Try cache first (see DetailCacheL1Expiration / DetailCacheL2Expiration).
@@ -234,53 +232,24 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         // === A.4 (Issue #603) cross-BC projections ===
         // Capture DbContext sets once so the LINQ tree closes over stable locals.
-        // Soft-delete note: Toolkit / AgentDefinition / VectorDocument do NOT have
+        // Soft-delete note: AgentDefinition / VectorDocument do NOT have
         // IsDeleted columns (mirrors A.3a §6 comment in SearchSharedGamesQueryHandler).
         var ctxGames = _context.SharedGames;
-        var ctxToolkits = _context.Toolkits;
         var ctxAgents = _context.AgentDefinitions;
         var ctxVectors = _context.VectorDocuments;
-        var ctxUsers = _context.Users;
+        // #5288: the game's KBs are the PDFs that answer everyone, the rule of the has_knowledge_base flag
+        // (KbIndex.PublicCatalogPdfs). The detail is anonymous and one cache entry serves every viewer.
+        var publicKbPdfs = KbIndex.PublicCatalogPdfs(_context);
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
+        // #5324: new by the first index, as in the search (KbIndex.PublicCatalogPdfsFirstIndexedSince).
+        var newKbPdfs = KbIndex.PublicCatalogPdfsFirstIndexedSince(_context, newCutoff);
 
-        // Top-N toolkit previews — non-default, approved-Game-linked, ordered by
-        // recency. Toolkit.UpdatedAt is non-nullable (set on factory + every mutator),
-        // so no coalesce. OwnerName resolved via Users join (DisplayName fallback to
-        // Email per UserEntity contract).
-        // Issue #614: per-fan-out duration histogram for cross-BC attribution.
-        var toolkitStart = Stopwatch.GetTimestamp();
-        List<PublishedToolkitPreviewDto> toolkitPreviews;
-        try
-        {
-            toolkitPreviews = await ctxToolkits
-                .AsNoTracking()
-                .Where(t =>
-                    !t.IsDefault &&
-                    t.OwnerUserId != null &&
-                    ctxGames.Any(g =>
-                        g.Id == t.GameId &&
-                        g.Id == gameId &&
-                        g.Status == ApprovedStatus))
-                .OrderByDescending(t => t.UpdatedAt)
-                .Take(MaxToolkitPreviews)
-                .Select(t => new PublishedToolkitPreviewDto(
-                    t.Id,
-                    t.DisplayName ?? string.Empty,
-                    t.OwnerUserId!.Value,
-                    ctxUsers
-                        .Where(u => u.Id == t.OwnerUserId)
-                        .Select(u => u.DisplayName ?? u.Email)
-                        .FirstOrDefault() ?? string.Empty,
-                    t.UpdatedAt))
-                .ToListAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-        finally
-        {
-            MeepleAiMetrics.RecordSharedGameDetailCrossBcQuery(
-                Stopwatch.GetElapsedTime(toolkitStart).TotalSeconds,
-                MeepleAiMetrics.SharedGameDetailBoundedContexts.Toolkit);
-        }
+        // #5323: no toolkit previews, nor toolkit counts. What the detail listed were personal dashboards
+        // (Toolkit, #5144): a user's own widgets for a game, with no publication state, which stay theirs
+        // (ADR-101). The anonymous detail named their owner, and the name could be the owner's address.
+        // ContributorsCount counted those owners, so it goes with them (the contributors are #5329).
+        // Published GameToolkits in their place: #5330.
+        var toolkitPreviews = new List<PublishedToolkitPreviewDto>();
 
         // Top-N agent previews — approved-Game-linked, ordered by recency.
         // AgentDefinition.UpdatedAt is nullable (entity uses lazy-init pattern), so
@@ -317,10 +286,10 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                 MeepleAiMetrics.SharedGameDetailBoundedContexts.Agent);
         }
 
-        // Top-N KB previews — VectorDocument has direct SharedGameId FK (Issue #5185
-        // history). Filter to fully-indexed only (status == "completed" AND
-        // IndexedAt.HasValue). Language sourced from PdfDocument nav prop (the only
-        // place ISO-639-1 lives — VectorDocumentEntity has no own Language column).
+        // Top-N KB previews (#5288): the indexes of the PDFs KbsCount counts, so the tab lists what it counts, up to
+        // MaxKbPreviews, and nobody's private upload. IndexedAt.HasValue keeps the DTO's non-null date: every writer that
+        // completes an index sets it, and an undated one would be counted and not listed. Language sourced from
+        // PdfDocument nav prop (the only place ISO-639-1 lives — VectorDocumentEntity has no own Language column).
         // Issue #614: per-fan-out duration histogram for cross-BC attribution.
         var kbStart = Stopwatch.GetTimestamp();
         List<PublishedKbPreviewDto> kbPreviews;
@@ -329,8 +298,7 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
             kbPreviews = await ctxVectors
                 .AsNoTracking()
                 .Where(vd =>
-                    vd.SharedGameId == gameId &&
-                    vd.IndexingStatus == "completed" &&
+                    publicKbPdfs.Any(p => p.Id == vd.PdfDocumentId && p.SharedGameId == gameId) &&
                     vd.IndexedAt.HasValue)
                 .OrderByDescending(vd => vd.IndexedAt)
                 .Take(MaxKbPreviews)
@@ -351,54 +319,24 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
 
         // Aggregate counts — same projection logic as SearchSharedGamesQueryHandler
         // §6.1 but scoped to a single SharedGame (no per-row sub-query, single aggregation
-        // round-trip). Combined into one EF query so all four counts hit DB in parallel
-        // sub-selects rather than four separate round-trips.
+        // round-trip). Combined into one EF query so the three counts hit DB in parallel
+        // sub-selects rather than three separate round-trips.
         var aggregates = await _context.SharedGames
             .AsNoTracking()
             .Where(g => g.Id == gameId)
             .Select(g => new
             {
-                ToolkitsCount = ctxToolkits.Count(t =>
-                    !t.IsDefault &&
-                    ctxGames.Any(game =>
-                        game.Id == t.GameId &&
-                        game.Id == g.Id &&
-                        game.Status == ApprovedStatus)),
                 AgentsCount = ctxAgents.Count(a =>
                     EF.Property<Guid?>(a, "_gameId") != null &&
                     ctxGames.Any(game =>
                         game.Id == EF.Property<Guid?>(a, "_gameId") &&
                         game.Id == g.Id &&
                         game.Status == ApprovedStatus)),
-                KbsCount = ctxVectors.Count(vd =>
-                    vd.SharedGameId == g.Id &&
-                    vd.IndexingStatus == "completed"),
-                // ContributorsCount: same A.3a approximation (distinct Toolkit.OwnerUserId)
-                // — AgentDefinition / VectorDocument lack a CreatedBy column. Tracked
-                // limitation; full DISTINCT(UserId) over Toolkits ∪ Agents ∪ KBs needs
-                // entity changes deferred per spec.
-                ContributorsCount = ctxToolkits
-                    .Where(t =>
-                        !t.IsDefault &&
-                        t.OwnerUserId != null &&
-                        ctxGames.Any(game =>
-                            game.Id == t.GameId &&
-                            game.Id == g.Id &&
-                            game.Status == ApprovedStatus))
-                    .Select(t => t.OwnerUserId)
-                    .Distinct()
-                    .Count(),
+                KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
                 // IsNew indicator at the detail level uses the same NewThisWeekCount
                 // formula as the search handler so the badge stays consistent
                 // between index card and detail page.
                 NewThisWeekCount =
-                    ctxToolkits.Count(t =>
-                        !t.IsDefault &&
-                        t.CreatedAt >= newCutoff &&
-                        ctxGames.Any(game =>
-                            game.Id == t.GameId &&
-                            game.Id == g.Id &&
-                            game.Status == ApprovedStatus)) +
                     ctxAgents.Count(a =>
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
@@ -406,17 +344,15 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
                             game.Id == EF.Property<Guid?>(a, "_gameId") &&
                             game.Id == g.Id &&
                             game.Status == ApprovedStatus)) +
-                    ctxVectors.Count(vd =>
-                        vd.SharedGameId == g.Id &&
-                        vd.IndexedAt >= newCutoff)
+                    newKbPdfs.Count(p => p.SharedGameId == g.Id)
             })
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var toolkitsCount = aggregates?.ToolkitsCount ?? 0;
+        const int toolkitsCount = 0; // #5323, see the toolkit previews above
         var agentsCount = aggregates?.AgentsCount ?? 0;
         var kbsCount = aggregates?.KbsCount ?? 0;
-        var contributorsCount = aggregates?.ContributorsCount ?? 0;
+        const int contributorsCount = 0; // #5323: it counted the dashboards' owners
         var newThisWeekCount = aggregates?.NewThisWeekCount ?? 0;
 
         var hasKnowledgeBase = kbsCount > 0;
@@ -513,6 +449,9 @@ internal sealed class GetSharedGameByIdQueryHandler : IRequestHandler<GetSharedG
             CoverSourceUrl: coverSourceUrl,
             SocialCoverUrl: socialCoverUrl,
             CoverFocalX: coverFocalX,
-            CoverFocalY: coverFocalY);
+            CoverFocalY: coverFocalY,
+            // #5305 — la tinta effettiva, dalle colonne dell'entità già caricata qui sopra.
+            Tint: GameTintPicker.Effective(sharedGameEntity?.TintOverride, sharedGameEntity?.TintAuto),
+            TintIsOverridden: sharedGameEntity?.TintOverride is not null);
     }
 }

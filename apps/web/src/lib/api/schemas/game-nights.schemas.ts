@@ -77,7 +77,7 @@ export const GameNightDtoSchema = z.object({
   updatedAt: z.string().nullable().optional(),
   // #2989 inv#17: the viewer's RSVP status for this night (null if organizer/not-invited).
   // Resilient parse (#2989 review): a Corrupted/unknown status degrades to null so the
-  // whole upcoming-list parse never throws — the card just falls back to MeepleEventCard.
+  // whole upcoming-list parse never throws — the night just reads as not awaiting a reply.
   viewerRsvpStatus: RsvpStatusSchema.nullable().catch(null).optional(),
 });
 export type GameNightDto = z.infer<typeof GameNightDtoSchema>;

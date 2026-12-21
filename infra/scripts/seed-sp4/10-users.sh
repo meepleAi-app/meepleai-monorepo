@@ -82,8 +82,9 @@ done < <(data_get_compact '.users[]')
 # Two gates need bypassing for SP4 dataset:
 #   1) EmailVerificationMiddleware blocks mutations with 403 until EmailVerified=true
 #      (production flow needs token via email; no admin-bypass endpoint exists)
-#   2) Free tier limits max_agents=1, blocking multi-agent owners (Marco has 2) with
-#      HTTP 402 AGENT_SLOT_QUOTA_EXCEEDED. Premium tier raises to max_agents=10.
+#   2) Free tier limited max_agents=1, blocking multi-agent owners (Marco has 2) with
+#      HTTP 402 AGENT_SLOT_QUOTA_EXCEEDED. That check and its exception no longer exist
+#      (#5397); the upgrade to premium stays as it was.
 # Both are direct DB UPDATEs, idempotent, and match the pattern of C# seed handlers
 # (SeedBadswormUserCommand, SeedAdminUserCommand) that bypass production gates.
 if [[ "${TARGET:-local}" == "local" ]]; then

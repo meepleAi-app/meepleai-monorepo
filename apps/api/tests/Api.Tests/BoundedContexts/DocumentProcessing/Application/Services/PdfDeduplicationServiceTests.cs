@@ -31,11 +31,13 @@ public class PdfDeduplicationServiceTests
     {
         var existing = PdfDocumentTestFactory.Ready();
         var sharedGameId = Guid.NewGuid();
-        _repo.Setup(r => r.FindByContentHashForCatalogGameAsync("h", sharedGameId, It.IsAny<CancellationToken>()))
+        var userId = Guid.NewGuid();
+        // #5281: the catalog lookup is for what the uploader may read — the public PDFs and their own.
+        _repo.Setup(r => r.FindByContentHashForCatalogGameAsync("h", sharedGameId, userId, It.IsAny<CancellationToken>()))
              .ReturnsAsync(existing);
 
         var result = await Sut().EvaluateAsync("h", sharedGameId: sharedGameId,
-            privateGameId: null, userId: Guid.NewGuid(), CancellationToken.None);
+            privateGameId: null, userId: userId, CancellationToken.None);
 
         result.Decision.Should().Be(PdfDedupDecision.ReuseExisting);
         result.ExistingPdfDocumentId.Should().Be(existing.Id);
@@ -46,10 +48,11 @@ public class PdfDeduplicationServiceTests
     {
         var existing = PdfDocumentTestFactory.Failed();
         var sharedGameId = Guid.NewGuid();
-        _repo.Setup(r => r.FindByContentHashForCatalogGameAsync("h", sharedGameId, It.IsAny<CancellationToken>()))
+        var userId = Guid.NewGuid();
+        _repo.Setup(r => r.FindByContentHashForCatalogGameAsync("h", sharedGameId, userId, It.IsAny<CancellationToken>()))
              .ReturnsAsync(existing);
 
-        var result = await Sut().EvaluateAsync("h", sharedGameId, null, Guid.NewGuid(), CancellationToken.None);
+        var result = await Sut().EvaluateAsync("h", sharedGameId, null, userId, CancellationToken.None);
 
         result.Decision.Should().Be(PdfDedupDecision.NewUpload);
     }
@@ -66,7 +69,7 @@ public class PdfDeduplicationServiceTests
             privateGameId: privateGameId, userId: userId, CancellationToken.None);
 
         result.Decision.Should().Be(PdfDedupDecision.NewUpload);
-        _repo.Verify(r => r.FindByContentHashForCatalogGameAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repo.Verify(r => r.FindByContentHashForCatalogGameAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(r => r.FindByContentHashForUserAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(r => r.FindByContentHashForPrivateGameAsync("h", userId, privateGameId, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -83,7 +86,7 @@ public class PdfDeduplicationServiceTests
             privateGameId: privateGameId, userId: userId, CancellationToken.None);
 
         result.Decision.Should().Be(PdfDedupDecision.NewUpload);
-        _repo.Verify(r => r.FindByContentHashForCatalogGameAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _repo.Verify(r => r.FindByContentHashForCatalogGameAsync(It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         _repo.Verify(r => r.FindByContentHashForPrivateGameAsync("h", userId, privateGameId, It.IsAny<CancellationToken>()), Times.Once);
     }
 

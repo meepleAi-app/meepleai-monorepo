@@ -108,13 +108,6 @@ import { ActivityTable } from '@/components/admin/users/activity-table';
 import { InlineRoleSelect } from '@/components/admin/users/InlineRoleSelect';
 import { PermissionsMatrix } from '@/components/admin/users/permissions-matrix';
 import { RoleCard } from '@/components/admin/users/role-card';
-import { ChatCitationCard } from '@/components/chat/panel/ChatCitationCard';
-import { ChatContextSwitcher } from '@/components/chat/panel/ChatContextSwitcher';
-import { ChatInputBar } from '@/components/chat/panel/ChatInputBar';
-import { ChatMainArea } from '@/components/chat/panel/ChatMainArea';
-import { ChatMessageBubble } from '@/components/chat/panel/ChatMessageBubble';
-import { ChatPanelHeader } from '@/components/chat/panel/ChatPanelHeader';
-import { ChatSidebar } from '@/components/chat/panel/ChatSidebar';
 import { AdminConfirmationDialog } from '@/components/ui/admin/admin-confirmation-dialog';
 import { AgentStatusBadge } from '@/components/ui/agent/AgentStatusBadge';
 import { FadeIn } from '@/components/ui/animations/FadeIn';
@@ -505,13 +498,4 @@ export const COMPONENT_MAP: Record<string, AnyComponent> = {
   'bulk-actions-toolbar': BulkActionsToolbar,
   'service-health-matrix': ServiceHealthMatrix,
   'ai-models-table': AiModelsTable,
-
-  // Desktop UX Redesign — Chat slide-over panel
-  'chat-panel-header': ChatPanelHeader,
-  'chat-context-switcher': ChatContextSwitcher,
-  'chat-message-bubble': ChatMessageBubble,
-  'chat-citation-card-panel': ChatCitationCard,
-  'chat-input-bar': ChatInputBar,
-  'chat-sidebar': ChatSidebar,
-  'chat-main-area': ChatMainArea,
 };

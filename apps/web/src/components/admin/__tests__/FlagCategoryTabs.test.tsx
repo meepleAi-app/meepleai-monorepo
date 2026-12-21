@@ -30,7 +30,7 @@ describe('detectFlagCategory', () => {
     ['Features:PasswordPolicy', 'security'],
     ['Features:BetaSurvey', 'features'],
     ['Features:SetupGuide', 'features'],
-    ['Features:NewLibraryHub', 'features'],
+    ['Features:NewLibraryHome', 'features'],
   ] as const)('classifies %s as %s', (key, expected) => {
     expect(detectFlagCategory(key)).toBe(expected);
   });

@@ -12,8 +12,8 @@
  *     che `POST /live-sessions/{id}/players` accetta.
  *
  * Misurato contro il backend: `{"color":"Blue"}` → **201**, `{"color":"#ef4444"}` → **400**,
- * `{"color":1}` → **400**. Quindi passare un hex all'API è sempre stato un errore, e
- * `PrivateGameHub` lo faceva.
+ * `{"color":1}` → **400**. Quindi passare un hex all'API è sempre stato un errore, e la
+ * vecchia pagina del gioco privato lo faceva.
  *
  * Peggio: `color` è `.optional()` nello schema, ma **ometterlo non significa «scegline uno»** —
  * il binder del backend lega `0`, cioè `Red`, a ogni giocatore. Da lì il difetto di #4107: la
@@ -86,14 +86,4 @@ export function playerColorFromHex(hex: string): PlayerColor | undefined {
 /** L'hex con cui disegnare un colore dell'API. */
 export function hexFromPlayerColor(color: PlayerColor): string | undefined {
   return PLAYER_COLOR_PALETTE.find(e => e.color === color)?.hex;
-}
-
-/**
- * #4770: what a setup says when its colors are all taken. Each player needs a color of their own (the
- * domain refuses a duplicate), and the wizards used to fall back to the first color: from the seventh
- * player on the server refused it, and the session started without them. The live page adds more
- * players from the full palette.
- */
-export function playerColorsFullMessage(colorCount: number): string {
-  return `Ogni giocatore ha un colore diverso e i ${colorCount} colori sono tutti presi: gli altri giocatori si aggiungono dalla partita.`;
 }

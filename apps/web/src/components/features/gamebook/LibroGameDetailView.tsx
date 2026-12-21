@@ -4,13 +4,14 @@
 /**
  * LibroGameDetailView — full storyboard-compliant detail page for libro games.
  *
- * Replaces the legacy `GameDetailDesktop` shell on /library/[gameId] when the
+ * Replaces the legacy tabbed desktop shell on /library/[gameId] when the
  * game qualifies as a libro game. Renders 1:1 the layout from
  * admin-mockups/design_files/nanolith-runthrough-game-detail.html (state-01).
  *
  * Scope (Iter B1): hero card with session+game gradient cover, nano-mark badge,
  * 4-cell meta grid, connection pip bar with real ManaPips, CTA primary, tabs
- * Info/AI Chat/Toolbox/Toolkit (B2).
+ * Info/AI Chat (B2). The Toolbox and Toolkit tabs are gone (#5315): they linked to
+ * `/library/[gameId]/toolbox` and `/toolkit`, old addresses that now come back here.
  *
  * Theme: forces `data-theme="light"` on the root so the warm cream palette
  * from the storyboard is preserved regardless of the user's global preference.
@@ -26,11 +27,11 @@ import { GameBookList } from '@/components/features/gamebook/GameBookList';
 import { NanolithCampaignCTA } from '@/components/features/gamebook/NanolithCampaignCTA';
 import type { LibraryGameDetail } from '@/hooks/queries/useLibrary';
 import type { GameBookDto } from '@/lib/api/gamebook';
-import { useChatPanelStore } from '@/lib/stores/chat-panel-store';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-type TabId = 'info' | 'chat' | 'toolbox' | 'toolkit';
+type TabId = 'info' | 'chat';
 
 export interface LibroGameDetailViewProps {
   readonly gameDetail: LibraryGameDetail;
@@ -50,7 +51,6 @@ export function LibroGameDetailView({
   booksLoading,
 }: LibroGameDetailViewProps): ReactElement {
   const router = useRouter();
-  const openChat = useChatPanelStore(s => s.open);
   const [tab, setTab] = useState<TabId>('info');
 
   const playersLabel =
@@ -109,9 +109,7 @@ export function LibroGameDetailView({
               {gameDetail.bggId != null && ` · BGG #${gameDetail.bggId}`}
             </span>
             <div>
-              <h1 className="font-quicksand text-[32px] font-bold leading-[1.05]">
-                {gameDetail.gameTitle}
-              </h1>
+              <h1 className="text-[32px] font-bold leading-[1.05]">{gameDetail.gameTitle}</h1>
               {gameDetail.gamePublisher && (
                 <span className="mt-0.5 block font-mono text-sm opacity-85">
                   {gameDetail.gamePublisher}
@@ -171,12 +169,6 @@ export function LibroGameDetailView({
           <TabButton id="chat" active={tab === 'chat'} onClick={() => setTab('chat')}>
             AI Chat
           </TabButton>
-          <TabButton id="toolbox" active={tab === 'toolbox'} onClick={() => setTab('toolbox')}>
-            Toolbox
-          </TabButton>
-          <TabButton id="toolkit" active={tab === 'toolkit'} onClick={() => setTab('toolkit')}>
-            Toolkit
-          </TabButton>
         </nav>
 
         <section
@@ -188,32 +180,9 @@ export function LibroGameDetailView({
           {tab === 'info' && (
             <InfoPanel detail={gameDetail} books={books} booksLoading={booksLoading} />
           )}
-          {/* #2750 C1 — the 3 non-Info tabs wire to real surfaces (was a placeholder). */}
+          {/* #2750 C1 — the non-Info tab wires to a real surface (was a placeholder). */}
           {tab === 'chat' && (
-            <ChatTabPanel
-              onOpen={() =>
-                openChat({
-                  id: gameDetail.gameId,
-                  name: gameDetail.gameTitle,
-                  pdfCount: gameDetail.chunkCount ?? 0,
-                  kbStatus: 'ready',
-                })
-              }
-            />
-          )}
-          {tab === 'toolbox' && (
-            <ToolLinkPanel
-              label="Toolbox"
-              href={`/library/${gameDetail.gameId}/toolbox`}
-              description="Mazzi, fasi e strumenti di sessione per questo gioco."
-            />
-          )}
-          {tab === 'toolkit' && (
-            <ToolLinkPanel
-              label="Toolkit"
-              href={`/library/${gameDetail.gameId}/toolkit`}
-              description="Suggerimenti AI e strumenti generati dalla knowledge base."
-            />
+            <ChatTabPanel href={gameChatHref({ kind: 'catalog', id: gameDetail.gameId })} />
           )}
         </section>
       </main>
@@ -288,8 +257,8 @@ function TabButton({
       onClick={onClick}
       className={
         active
-          ? 'relative shrink-0 bg-transparent px-4 py-3 font-quicksand text-[15px] font-semibold text-[#2b1f12] after:absolute after:inset-x-3 after:-bottom-px after:h-[2px] after:rounded-full after:bg-[hsl(var(--c-game))]'
-          : 'shrink-0 bg-transparent px-4 py-3 font-quicksand text-[15px] font-semibold text-[#5a4a38] hover:text-[#2b1f12]'
+          ? 'relative shrink-0 bg-transparent px-4 py-3 text-[15px] font-semibold text-[#2b1f12] after:absolute after:inset-x-3 after:-bottom-px after:h-[2px] after:rounded-full after:bg-[hsl(var(--c-game))]'
+          : 'shrink-0 bg-transparent px-4 py-3 text-[15px] font-semibold text-[#5a4a38] hover:text-[#2b1f12]'
       }
     >
       {children}
@@ -309,7 +278,7 @@ function InfoPanel({
   return (
     <div className="grid gap-4">
       <div>
-        <h2 className="mb-2 font-quicksand text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
+        <h2 className="mb-2 text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
           Descrizione
         </h2>
         <p className="text-[15px] leading-relaxed text-[#5a4a38]">
@@ -321,15 +290,13 @@ function InfoPanel({
       {/* Libri — 1..N GameBook aggregate (SI-6 #2637); replaces the retired
           hardcoded "Press Start + Rules" 2-PDF model. */}
       <div>
-        <h2 className="mb-2 font-quicksand text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
-          Libri
-        </h2>
+        <h2 className="mb-2 text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">Libri</h2>
         <GameBookList books={books ?? []} isLoading={booksLoading} />
       </div>
 
       {/* KB status row */}
       <div>
-        <h2 className="mb-2 font-quicksand text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
+        <h2 className="mb-2 text-[15px] font-bold uppercase tracking-wide text-[#9a8870]">
           Knowledge base
         </h2>
         <div className="flex items-center gap-3 rounded-[10px] border border-[hsl(var(--c-kb)/0.2)] bg-[hsl(var(--c-kb)/0.08)] p-3">
@@ -340,7 +307,7 @@ function InfoPanel({
             📄
           </span>
           <div>
-            <div className="font-quicksand font-semibold text-[hsl(var(--c-kb))]">
+            <div className="font-semibold text-[hsl(var(--c-kb))]">
               {deriveKbBadgeTitle(detail)}
             </div>
             <div className="mt-0.5 text-[11px] text-[#5a4a38]">{deriveKbBadgeSubtitle(detail)}</div>
@@ -351,45 +318,20 @@ function InfoPanel({
   );
 }
 
-// #2750 C1 — AI Chat tab: opens the global chat panel (chat-panel-store) preseeded
-// with this game's context, mirroring GamebookPlayShell's "Apri chat con agente".
-function ChatTabPanel({ onOpen }: { onOpen: () => void }): ReactElement {
+// #2750 C1 — AI Chat tab: leads to the one chat of the game (#5367: it opened the side panel before),
+// like GamebookPlayShell's "Apri chat con agente".
+function ChatTabPanel({ href }: { href: string }): ReactElement {
   return (
     <div className="rounded-[14px] border border-dashed border-[rgba(180,130,80,0.32)] bg-card p-6 text-center">
       <p className="mb-3 text-[15px] text-[#5a4a38]">
         Chatta con l&rsquo;<strong>agente Tutor</strong> per Q&amp;A sulle regole, con citazioni
         dalla knowledge base.
       </p>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 font-quicksand text-sm font-semibold text-white hover:opacity-90"
-      >
-        <span aria-hidden="true">💬</span> Apri chat con l&rsquo;agente
-      </button>
-    </div>
-  );
-}
-
-// #2750 C1 — Toolbox/Toolkit tabs: link to the dedicated in-app sub-pages
-// (/library/[gameId]/toolbox|toolkit) that already exist.
-function ToolLinkPanel({
-  label,
-  href,
-  description,
-}: {
-  label: string;
-  href: string;
-  description: string;
-}): ReactElement {
-  return (
-    <div className="rounded-[14px] border border-dashed border-[rgba(180,130,80,0.32)] bg-card p-6 text-center">
-      <p className="mb-3 text-[15px] text-[#5a4a38]">{description}</p>
       <Link
         href={href}
-        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-game))] px-4 py-2 font-quicksand text-sm font-semibold text-white hover:opacity-90"
+        className="inline-flex items-center gap-2 rounded-[10px] bg-[hsl(var(--c-agent))] px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
       >
-        Apri {label}
+        <span aria-hidden="true">💬</span> Apri chat con l&rsquo;agente
       </Link>
     </div>
   );

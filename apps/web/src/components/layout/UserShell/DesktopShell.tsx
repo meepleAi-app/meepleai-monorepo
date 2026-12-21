@@ -1,15 +1,14 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { usePathname } from 'next/navigation';
 
-import { ChatSlideOverPanel } from '@/components/chat/panel/ChatSlideOverPanel';
 import { AppTopBar } from '@/components/layout/AppNav/AppTopBar';
-import { isImmersiveRoute } from '@/components/layout/AppNav/immersive-routes';
+import { fillsViewport, isImmersiveRoute } from '@/components/layout/AppNav/immersive-routes';
 import { MobileBottomBar } from '@/components/layout/AppNav/MobileBottomBar';
 import { MobileTopBar } from '@/components/layout/AppNav/MobileTopBar';
-import { SideDrawer } from '@/components/layout/SideDrawer/SideDrawer';
+import { LiveSessionBar } from '@/components/layout/LiveSessionBar';
 import { cn } from '@/lib/utils';
 
 import { EmailVerificationBanner } from './EmailVerificationBanner';
@@ -22,35 +21,51 @@ interface DesktopShellProps {
 
 /**
  * Authenticated user shell (sp4-dashboard navbar).
- * Desktop/tablet: {@link AppTopBar}. Mobile: {@link MobileTopBar} (☰ → drawer) +
- * {@link MobileBottomBar}. The hamburger drawer holds the secondary destinations
- * ("tutto il resto"); the bottom bar holds the 5 primary tabs.
+ * Desktop/tablet: {@link AppTopBar}. Mobile: {@link MobileTopBar} (title + 🔔) +
+ * {@link MobileBottomBar}, the three primary sections Giochi, Serate and Tu.
  *
- * #1977 (audit follow-up of umbrella #1974, finding F18): MainSidebar mount on
- * lg+ removed — Asse B (#1897) WP7 T7 had introduced a persistent left sidebar
- * mirroring `AdminSidebar`, but it duplicated the AppTopBar nav items already
- * present at the top of the page. Design owner directive: topbar is the single
- * source-of-truth for primary navigation on desktop. The mobile hamburger
- * drawer (`SideDrawer` below) uses `SideDrawerItems` (sourced from
- * `useNavigationItems` → UNIFIED_NAV_ITEMS) for the secondary destinations on
- * `<lg` viewports.
+ * #5464: the phone has no ☰ menu and the shell mounts no drawer. The bottom bar holds
+ * the three sections and the «Tu» page holds the rest of the destinations. The only
+ * hamburger left is the admin shell's (`MobileTopBar adminMode` → `AdminSideDrawer`).
  *
- * #2158 (Fix #4): the orphaned `MainSidebar/` + `main-nav/` modules were
- * deleted; no remaining consumer existed outside of the dead `MainSidebar`
- * itself.
+ * #5464: {@link LiveSessionBar}, the game in progress, sits right under the top bars on every page of the shell.
+ *
+ * #1977 (audit follow-up of umbrella #1974, finding F18): the topbar is the single
+ * source-of-truth for primary navigation on desktop; a persistent left sidebar
+ * duplicated it and was removed (#2158 deleted the orphaned `MainSidebar/` too).
+ * Do not re-introduce one.
  *
  * The bottom-bar clearance padding is dropped on immersive routes, where the
  * bottom bar hides itself (kept in sync via {@link isImmersiveRoute}).
+ *
+ * #5406: on the routes that fill the window ({@link fillsViewport}, the chat of a
+ * game) the root is as tall as the window, not taller, and `main` is a flex
+ * column that can shrink (`min-h-0`): the page takes what is left under the bars
+ * and the banners, and the document does not scroll. The bottom padding stays,
+ * so the page still ends above the bottom bar on the phone.
+ *
+ * The bottom padding is the height of `MobileBottomBar`, the same token
+ * (`--size-mobile-nav-height`, #5406): with `pb-16` it was 64 px against a bar of
+ * 68, and the last 4 px of every page ended under the bar.
  */
 export function DesktopShell({ children }: DesktopShellProps) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const pathname = usePathname();
   const immersive = isImmersiveRoute(pathname);
+  const fills = fillsViewport(pathname);
 
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--bg)]">
+    <div className={cn('flex flex-col bg-[var(--bg)]', fills ? 'h-dvh' : 'min-h-dvh')}>
       <AppTopBar />
-      <MobileTopBar onHamburgerClick={() => setDrawerOpen(true)} />
+      <MobileTopBar />
+
+      {/*
+        #5464: the game in progress, read from the server: «Wingspan · In corso da 45 min · 3 giocatori · Riprendi».
+        In the flow, under the top bar and above the banners, not over the content. It renders nothing on the immersive
+        routes (the live page has its own bar) and on the page of the game it is about (which has its own «Partita in
+        corso»). It replaces the top-bar pill, the «Live» slot of the bottom bar, the «back to the game» button and
+        the contextual hand.
+      */}
+      <LiveSessionBar />
 
       {/*
         F23a #1974 (audit 2026-06-07): mount MiniNavSlot so pages that call
@@ -74,15 +89,14 @@ export function DesktopShell({ children }: DesktopShellProps) {
         id="main-content"
         className={cn(
           'flex-1 overflow-y-auto overflow-x-clip min-w-0',
-          !immersive && 'pb-16 md:pb-0'
+          fills && 'flex min-h-0 flex-col',
+          !immersive && 'pb-[var(--size-mobile-nav-height)] md:pb-0'
         )}
       >
         {children}
       </main>
 
-      <ChatSlideOverPanel />
       <MobileBottomBar />
-      <SideDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   );
 }

@@ -40,7 +40,7 @@ export function LibrarySummaryCard({ totalGames, recentGames }: LibrarySummaryCa
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-100/80 dark:bg-orange-500/20">
           <Library className="h-5 w-5 text-orange-700 dark:text-orange-400" />
         </div>
-        <span className="font-quicksand font-semibold text-foreground">Libreria Condivisa</span>
+        <span className="font-semibold text-foreground">Libreria Condivisa</span>
       </div>
 
       {/* Total games stat */}

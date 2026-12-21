@@ -4,10 +4,20 @@
 import { type ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import { useLibrary, useLibraryStats, useLibraryGameDetail, libraryKeys } from '../useLibrary';
+import { makeQueryClient } from '@/lib/queryClient';
+
+import {
+  useAddGameToLibrary,
+  useLibrary,
+  useLibraryStats,
+  useLibraryGameDetail,
+  useRemoveGameFromLibrary,
+  libraryKeys,
+} from '../useLibrary';
+import { useMyConversations } from '../useMyConversations';
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -18,9 +28,14 @@ vi.mock('@/lib/api', () => ({
       getStats: vi.fn(),
       getGameDetail: vi.fn(),
       getPrivateGame: vi.fn(),
+      addGame: vi.fn(),
+      removeGame: vi.fn(),
     },
     sharedGames: {
       getById: vi.fn(),
+    },
+    chat: {
+      getMyConversations: vi.fn(),
     },
   },
 }));
@@ -36,6 +51,9 @@ const mockGetStats = api.library.getStats as ReturnType<typeof vi.fn>;
 const mockGetGameDetail = api.library.getGameDetail as ReturnType<typeof vi.fn>;
 const mockGetPrivateGame = api.library.getPrivateGame as ReturnType<typeof vi.fn>;
 const mockGetSharedGameById = api.sharedGames.getById as ReturnType<typeof vi.fn>;
+const mockAddGame = api.library.addGame as ReturnType<typeof vi.fn>;
+const mockRemoveGame = api.library.removeGame as ReturnType<typeof vi.fn>;
+const mockGetMyConversations = api.chat.getMyConversations as ReturnType<typeof vi.fn>;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -237,5 +255,60 @@ describe('useLibraryGameDetail', () => {
     expect(result.current.data).not.toBeNull();
     expect(result.current.data?.libraryEntryId).toBe(''); // community variant sentinel
     expect(result.current.data?.gameImageUrl).toBe('https://r2.example.test/covers/wingspan.webp');
+  });
+});
+
+// #5400: «Le tue conversazioni» elenca i thread di un gioco del catalogo solo se il gioco è nella libreria. L'hub di
+// `/library` resta montato mentre si toglie o si aggiunge un gioco, e legge l'elenco sulla stessa cache di `/chat`
+// (`useMyConversations`): le due mutazioni lo rileggono, o la riga resterebbe (o mancherebbe) fino al prossimo montaggio.
+describe('useRemoveGameFromLibrary / useAddGameToLibrary — «Le tue conversazioni» (#5400)', () => {
+  const GAME_ID = '33333333-3333-4333-8333-333333333333';
+  const WITH_ROW = { items: [{ id: 'thread-1' }], totalCount: 1, page: 1, pageSize: 50 };
+  const WITHOUT_ROW = { items: [], totalCount: 0, page: 1, pageSize: 50 };
+
+  function wrapperFor(queryClient: QueryClient) {
+    return function Wrapper({ children }: { children: ReactNode }) {
+      return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    };
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('removing a game reads the conversations list again, so the row of its thread leaves the open hub', async () => {
+    mockGetMyConversations.mockResolvedValueOnce(WITH_ROW).mockResolvedValue(WITHOUT_ROW);
+    mockRemoveGame.mockResolvedValue(undefined);
+
+    const { result } = renderHook(
+      () => ({ conversations: useMyConversations(), remove: useRemoveGameFromLibrary() }),
+      { wrapper: wrapperFor(makeQueryClient()) }
+    );
+    await waitFor(() => expect(result.current.conversations.data).toEqual(WITH_ROW));
+
+    await act(async () => {
+      await result.current.remove.mutateAsync(GAME_ID);
+    });
+
+    await waitFor(() => expect(result.current.conversations.data).toEqual(WITHOUT_ROW));
+    expect(mockGetMyConversations).toHaveBeenCalledTimes(2);
+  });
+
+  it('adding a game back reads the conversations list again, so the row of its thread returns to the open hub', async () => {
+    mockGetMyConversations.mockResolvedValueOnce(WITHOUT_ROW).mockResolvedValue(WITH_ROW);
+    mockAddGame.mockResolvedValue({ id: 'entry-1', gameId: GAME_ID });
+
+    const { result } = renderHook(
+      () => ({ conversations: useMyConversations(), add: useAddGameToLibrary() }),
+      { wrapper: wrapperFor(makeQueryClient()) }
+    );
+    await waitFor(() => expect(result.current.conversations.data).toEqual(WITHOUT_ROW));
+
+    await act(async () => {
+      await result.current.add.mutateAsync({ gameId: GAME_ID });
+    });
+
+    await waitFor(() => expect(result.current.conversations.data).toEqual(WITH_ROW));
+    expect(mockGetMyConversations).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,6 +1,8 @@
 using Api.BoundedContexts.UserLibrary.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
 using Api.Infrastructure;
+using Api.Infrastructure.Entities;
+using Api.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -49,7 +51,7 @@ internal class GetGamePdfsQueryHandler : IRequestHandler<GetGamePdfsQuery, List<
             .Select(pg => (Guid?)pg.Id)
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
-        var entities = await _db.PdfDocuments
+        var candidates = await _db.PdfDocuments
             .AsNoTracking()
             .Where(p =>
                 // Direct shared catalog link (request.GameId == SharedGames.Id)
@@ -61,6 +63,19 @@ internal class GetGamePdfsQueryHandler : IRequestHandler<GetGamePdfsQuery, List<
                 (ownedPrivateGameId != null && p.PrivateGameId == ownedPrivateGameId))
             .OrderByDescending(p => p.UploadedAt)
             .ToListAsync(cancellationToken).ConfigureAwait(false);
+
+        // #5281: this list is where the user opens, reads and manages a PDF of the game, so it lists exactly the PDFs they
+        // may download (ADR-101 §10): the public ones, their own, all of them when they declared to own the game, and all
+        // of them for an admin. It listed every PDF of the catalog game, other users' private uploads included.
+        // The ownership is read only when a PDF depends on it: one that is neither public nor the user's.
+        var declaredOwnership = !request.RequesterIsAdmin
+            && candidates.Exists(p => !PdfVisibility.MayReadTheFile(
+                Facts(p), request.UserId, requesterIsAdmin: false, requesterDeclaredOwnership: false))
+            && await PdfVisibility.HasDeclaredOwnershipAsync(_db, request.UserId, request.GameId, cancellationToken)
+                .ConfigureAwait(false);
+        var entities = candidates
+            .Where(p => PdfVisibility.MayReadTheFile(Facts(p), request.UserId, request.RequesterIsAdmin, declaredOwnership))
+            .ToList();
 
         // Issue #1529: Bulk-fetch chunk counts grouped by PdfDocumentId so we avoid N+1.
         var pdfIds = entities.Select(p => p.Id).ToList();
@@ -93,6 +108,9 @@ internal class GetGamePdfsQueryHandler : IRequestHandler<GetGamePdfsQuery, List<
 
         return pdfs;
     }
+
+    private static PdfFileFacts Facts(PdfDocumentEntity pdf) =>
+        new(pdf.IsPublic, pdf.UploadedByUserId, pdf.SharedGameId, pdf.PrivateGameId);
 
     /// <summary>
     /// Issue #1529: Maps the granular 7-state pipeline value (Pending|Uploading|Extracting|

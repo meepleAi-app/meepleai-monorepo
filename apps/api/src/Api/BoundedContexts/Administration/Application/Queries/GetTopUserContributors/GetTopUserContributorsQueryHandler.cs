@@ -1,6 +1,7 @@
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Services;
+using Api.SharedKernel.Domain.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -35,9 +36,13 @@ namespace Api.BoundedContexts.Administration.Application.Queries.GetTopUserContr
 ///
 /// <para>
 /// <b>Privacy guards</b>: skip suspended accounts, require <c>Status == "Active"</c>,
-/// and require non-null <c>DisplayName</c> (mirrors the existing
+/// and require a name fit to show (mirrors the existing
 /// <c>GetTopContributorsQueryHandler</c> in <c>SharedGameCatalog</c>). Email-derived
-/// identifiers must not leak on a public discover surface.
+/// identifiers must not leak on a discover surface any signed-in user reads.
+/// #5333: since #5160 every user has a <c>DisplayName</c>, so the old <c>DisplayName != null</c> let everyone
+/// through; a name that is, or holds, the user's address, or is the part of it before the «@», is not fit
+/// (<see cref="PlayerDisplayNames.ForPublic"/>), and such a user leaves the list rather than standing in it as
+/// «Giocatore». The cache key moved to <c>v2</c>, so an entry written before is not served.
 /// </para>
 ///
 /// <para>
@@ -48,14 +53,14 @@ namespace Api.BoundedContexts.Administration.Application.Queries.GetTopUserContr
 /// </para>
 ///
 /// <para>
-/// <b>Cache</b>: 1h HybridCache keyed by <c>discover:topUserContributors</c>
+/// <b>Cache</b>: 1h HybridCache keyed by <c>discover:topUserContributors:v2</c>
 /// (PR #732 §3.2 caching matrix — daily batch refresh slot for V2 migration).
 /// </para>
 /// </remarks>
 internal sealed class GetTopUserContributorsQueryHandler
     : IRequestHandler<GetTopUserContributorsQuery, TopUserContributorsResponse>
 {
-    private const string CacheKey = "discover:topUserContributors";
+    private const string CacheKey = "discover:topUserContributors:v2";
     private const int MaxCacheLimit = 50;
     private static readonly TimeSpan CacheTtl = TimeSpan.FromHours(1);
 
@@ -139,21 +144,28 @@ internal sealed class GetTopUserContributorsQueryHandler
             .ToList();
 
         // Step 3: fetch user profile details and apply privacy guards.
-        // Privacy guards: skip suspended, require Active status, require
-        // non-null DisplayName (mirror SharedGameCatalog GetTopContributors
-        // pattern for consistency on public surfaces).
+        // Privacy guards: skip suspended, require Active status, require a name
+        // fit to show (mirror SharedGameCatalog GetTopContributors). #5333:
+        // PlayerDisplayNames.ForPublic says which (empty = not fit).
         var candidateIds = ranked.Select(r => r.UserId).ToList();
         var users = await _context.Set<UserEntity>()
             .AsNoTracking()
             .Where(u => candidateIds.Contains(u.Id)
                      && !u.IsSuspended
-                     && u.Status == "Active"
-                     && u.DisplayName != null)
-            .Select(u => new { u.Id, u.DisplayName, u.AvatarUrl })
+                     && u.Status == "Active")
+            .Select(u => new { u.Id, u.DisplayName, u.Email, u.AvatarUrl })
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var userMap = users.ToDictionary(u => u.Id);
+        var userMap = users
+            .Select(u => new
+            {
+                u.Id,
+                DisplayName = PlayerDisplayNames.ForPublic(u.DisplayName, u.Email, string.Empty),
+                u.AvatarUrl,
+            })
+            .Where(u => u.DisplayName.Length > 0)
+            .ToDictionary(u => u.Id);
 
         // Step 4: build DTOs in rank order, drop users filtered out by privacy guards.
         var items = ranked
@@ -164,7 +176,7 @@ internal sealed class GetTopUserContributorsQueryHandler
                 var u = userMap[r.UserId];
                 return new TopUserContributorDto(
                     Id: r.UserId,
-                    DisplayName: u.DisplayName!, // guarded non-null in step 3
+                    DisplayName: u.DisplayName,
                     AvatarUrl: u.AvatarUrl,
                     ContributionCount: r.ContributionCount,
                     Breakdown: new TopUserContributorBreakdownDto(

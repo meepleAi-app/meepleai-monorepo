@@ -508,9 +508,7 @@ const LabelStylesComponent = () => {
           )}
         />
         <div className="space-y-2">
-          <label className="font-semibold text-destructive-text font-quicksand">
-            Error Label (simulated)
-          </label>
+          <label className="font-semibold text-destructive-text">Error Label (simulated)</label>
           <Input placeholder="Field with error" className="border-destructive" />
           <p className="text-sm font-medium text-destructive-text">Validation error message</p>
         </div>

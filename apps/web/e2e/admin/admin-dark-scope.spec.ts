@@ -18,7 +18,7 @@ test.describe('Admin dark theme scope (SP5 F0c)', () => {
   });
 
   test('a non-admin route stays light at the document root', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expect(page.locator('[data-admin-shell]')).toHaveCount(0);
   });

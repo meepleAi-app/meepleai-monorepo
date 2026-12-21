@@ -177,7 +177,7 @@ export function RagHero({ viewMode, onViewModeChange }: RagHeroProps) {
               <Dices className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold font-quicksand leading-tight">
+              <h1 className="text-2xl font-bold leading-tight">
                 <span className="text-foreground">MeepleAI </span>
                 <span className="bg-gradient-to-r from-primary via-purple-500 to-orange-500 bg-clip-text text-transparent">
                   RAG
@@ -226,7 +226,11 @@ export function RagHero({ viewMode, onViewModeChange }: RagHeroProps) {
 
         {/* ===== RIGHT: Pipeline Visualization ===== */}
         <div className="rag-hero-pipeline-container">
-          <div className="rag-hero-pipeline" role="img" aria-label="TOMAC-RAG 6-layer pipeline visualization">
+          <div
+            className="rag-hero-pipeline"
+            role="img"
+            aria-label="TOMAC-RAG 6-layer pipeline visualization"
+          >
             {PIPELINE_LAYERS.map((layer, i) => (
               <React.Fragment key={layer.short}>
                 {/* Layer node */}

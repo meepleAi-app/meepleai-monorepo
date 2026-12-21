@@ -76,7 +76,7 @@ export interface ErrorStatesMockProps {
 /** Mobile-style status bar */
 function PhoneStatusBar({ time, signal }: { time: string; signal: string }): ReactElement {
   return (
-    <div className="flex shrink-0 items-center justify-between px-5 pt-1.5 font-quicksand text-xs font-bold text-muted-foreground">
+    <div className="flex shrink-0 items-center justify-between px-5 pt-1.5 text-xs font-bold text-muted-foreground">
       <span>{time}</span>
       <span>{signal}</span>
     </div>
@@ -142,7 +142,7 @@ function ErrBanner({
           {badge}
         </span>
         <span
-          className="font-quicksand font-bold"
+          className="font-bold"
           style={{
             fontSize: 'var(--fs-md, 0.9375rem)',
             color: isDanger ? 'hsl(var(--c-danger))' : 'hsl(var(--c-warning))',
@@ -186,7 +186,7 @@ function ErrAction({
   return (
     <button
       type="button"
-      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-left font-quicksand font-semibold"
+      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-left font-semibold"
       style={
         primary
           ? { background: 'hsl(var(--c-warning))', color: '#fff', border: 'none' }
@@ -226,7 +226,7 @@ function ErrActionDanger({
   return (
     <button
       type="button"
-      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-left font-quicksand font-bold text-white"
+      className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-4 py-3 text-left font-bold text-white"
       style={{ background: 'hsl(var(--c-danger))', border: 'none' }}
     >
       <span className="shrink-0 text-lg">{icon}</span>
@@ -521,10 +521,7 @@ function Llm503Variant(): ReactElement {
             <span className="text-lg" style={{ color: 'hsl(var(--c-kb))' }}>
               📒
             </span>
-            <span
-              className="font-quicksand text-sm font-bold"
-              style={{ color: 'hsl(var(--c-kb))' }}
-            >
+            <span className="text-sm font-bold" style={{ color: 'hsl(var(--c-kb))' }}>
               Disponibili offline mentre aspetti
             </span>
           </div>
@@ -589,17 +586,11 @@ function SegmentationFailVariant(): ReactElement {
 
         {/* Manual § input */}
         <div className="w-full rounded-xl border border-border bg-card p-4">
-          <label
-            htmlFor="pn-input-mock"
-            className="mb-2 block font-quicksand text-sm font-bold text-foreground"
-          >
+          <label htmlFor="pn-input-mock" className="mb-2 block text-sm font-bold text-foreground">
             A che paragrafo è questa pagina?
           </label>
           <div className="flex items-center gap-2">
-            <span
-              className="font-quicksand text-2xl font-bold"
-              style={{ color: 'hsl(var(--c-kb))' }}
-            >
+            <span className="text-2xl font-bold" style={{ color: 'hsl(var(--c-kb))' }}>
               §
             </span>
             <input
@@ -677,10 +668,7 @@ function OcrLowConfVariant(): ReactElement {
             color: '#3a2f1e',
           }}
         >
-          <span
-            className="mb-1 block font-quicksand text-[13px] font-bold"
-            style={{ color: 'hsl(var(--c-kb))' }}
-          >
+          <span className="mb-1 block text-[13px] font-bold" style={{ color: 'hsl(var(--c-kb))' }}>
             § 147
           </span>
           <span className="block" style={{ color: '#3a2f1e' }}>
@@ -1020,10 +1008,7 @@ function TranslationTimeoutVariant(): ReactElement {
 
         {/* Manual edit area */}
         <div className="mx-4 mb-4 rounded-xl border border-border bg-card p-3">
-          <label
-            htmlFor="manual-tr-mock"
-            className="mb-2 block font-quicksand text-sm font-bold text-foreground"
-          >
+          <label htmlFor="manual-tr-mock" className="mb-2 block text-sm font-bold text-foreground">
             Testo originale OCR (puoi tradurre qui)
           </label>
           <textarea
@@ -1081,7 +1066,7 @@ function SourceLangUnknownVariant(): ReactElement {
             >
               🌐
             </span>
-            <span id="lang-dialog-title" className="font-quicksand font-bold text-foreground">
+            <span id="lang-dialog-title" className="font-bold text-foreground">
               Quale lingua è questa?
             </span>
           </div>
@@ -1102,7 +1087,7 @@ function SourceLangUnknownVariant(): ReactElement {
                 type="button"
                 role="radio"
                 aria-checked={lang.selected}
-                className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-left font-quicksand text-sm"
+                className="flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-3 text-left text-sm"
                 style={
                   lang.selected
                     ? {
@@ -1139,7 +1124,7 @@ function SourceLangUnknownVariant(): ReactElement {
               type="button"
               role="radio"
               aria-checked={false}
-              className="col-span-2 flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 py-3 text-left font-quicksand text-sm text-foreground"
+              className="col-span-2 flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-background px-3 py-3 text-left text-sm text-foreground"
             >
               <span className="text-lg">🇪🇸</span>
               <span>
@@ -1194,7 +1179,7 @@ function NetworkMidOcrVariant(): ReactElement {
 
       {/* Persistent offline strip */}
       <div
-        className="mx-4 mt-3 flex items-center gap-3 rounded-md px-4 py-3 font-quicksand font-semibold text-sm text-white"
+        className="mx-4 mt-3 flex items-center gap-3 rounded-md px-4 py-3 font-semibold text-sm text-white"
         role="status"
         aria-live="polite"
         style={{
@@ -1217,7 +1202,7 @@ function NetworkMidOcrVariant(): ReactElement {
 
       {/* Queue card */}
       <div className="mx-4 mt-3 rounded-xl border border-border bg-card p-3">
-        <div className="mb-2 flex items-center gap-2 font-quicksand text-sm font-bold text-foreground">
+        <div className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground">
           <span>📥 Foto in upload</span>
           <span
             className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
@@ -1240,7 +1225,7 @@ function NetworkMidOcrVariant(): ReactElement {
             §147
           </div>
           <div className="flex-1">
-            <span className="block font-quicksand font-semibold text-foreground">Foto §147</span>
+            <span className="block font-semibold text-foreground">Foto §147</span>
             <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground">
               salvata locale · 380 KB · in attesa rete
             </span>
@@ -1328,10 +1313,7 @@ function QuotaExhaustedVariant(): ReactElement {
             >
               ⚡
             </span>
-            <span
-              className="font-quicksand text-lg font-bold"
-              style={{ color: 'hsl(var(--c-warning))' }}
-            >
+            <span className="text-lg font-bold" style={{ color: 'hsl(var(--c-warning))' }}>
               Crediti finiti mid-traduzione
             </span>
           </div>

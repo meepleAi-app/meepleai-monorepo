@@ -10,9 +10,9 @@ import { BudgetAlertBanner } from '@/components/admin/BudgetAlertBanner';
 function PlaceholderCard({ title, description }: { title: string; description: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border/50 bg-muted/20 p-5">
-      <p className="font-quicksand text-sm font-semibold text-foreground">{title}</p>
-      <p className="font-nunito text-xs text-muted-foreground">{description}</p>
-      <span className="inline-flex w-fit items-center rounded-full border border-border/50 px-2.5 py-0.5 font-nunito text-[10px] text-muted-foreground">
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="text-xs text-muted-foreground">{description}</p>
+      <span className="inline-flex w-fit items-center rounded-full border border-border/50 px-2.5 py-0.5 text-[10px] text-muted-foreground">
         requires react-hook-form + API client
       </span>
     </div>
@@ -74,25 +74,19 @@ export default function AlertSystemScene() {
     <div className="space-y-8">
       {/* Budget alert banner */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Budget Alert Banner
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Budget Alert Banner</h3>
         <BudgetAlertBanner costData={MOCK_COST_DATA} />
       </div>
 
       {/* Alert template gallery */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Alert Template Gallery
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Alert Template Gallery</h3>
         <AlertTemplateGallery templates={MOCK_TEMPLATES} onSelect={() => undefined} />
       </div>
 
       {/* AlertRuleForm — requires API context */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Additional Components
-        </h3>
+        <h3 className="text-base font-semibold text-foreground">Additional Components</h3>
         <PlaceholderCard
           title="AlertRuleForm"
           description="Form for creating/editing alert rules with severity, threshold, duration, and notification channel configuration."

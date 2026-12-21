@@ -17,6 +17,15 @@ public class VectorDocumentEntity
     public int TotalCharacters { get; set; }
     public string IndexingStatus { get; set; } = "pending"; // pending, processing, completed, failed
     public DateTime? IndexedAt { get; set; }
+
+    /// <summary>
+    /// Issue #5324: when this index was completed for the first time. <see cref="IndexedAt"/> is the last
+    /// completion and moves with every reindex, retry and re-embedding; this one is written once, by the
+    /// first writer that completes the index (<c>??=</c>), and it is what «new this week» reads. A RAG
+    /// import carries it from the export.
+    /// </summary>
+    public DateTime? FirstIndexedAt { get; set; }
+
     public string? IndexingError { get; set; }
 
     // Embeddings metadata

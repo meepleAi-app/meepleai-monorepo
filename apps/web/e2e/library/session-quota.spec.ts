@@ -7,6 +7,11 @@
  * - Session quota bar visualization
  * - Quota warning thresholds
  * - Upgrade prompts at quota limits
+ *
+ * There is no «Quota in Dashboard» block any more (#5464): it opened `/library` expecting a session-quota widget
+ * and clicked a link to `/sessions` that nothing renders. The home «I miei giochi» shows no quota, and no component
+ * consumes `useSessionQuota` (`git grep -n "useSessionQuota" -- src`, outside tests and the hook's own file). The
+ * second test passed for nothing: its click sat behind an `if (await link.isVisible())`.
  */
 
 import { test, expect } from '../fixtures';
@@ -56,7 +61,7 @@ async function setupSessionQuotaMocks(
   };
 
   // Mock auth/me endpoint
-  await page.route(`${API_BASE}/api/v1/auth/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -74,7 +79,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock session quota endpoint
-  await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -83,7 +88,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock sessions list endpoint
-  await page.route(`${API_BASE}/api/v1/sessions`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/sessions`, async route => {
     const method = route.request().method();
 
     if (method === 'GET') {
@@ -107,7 +112,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock user profile endpoint
-  await page.route(`${API_BASE}/api/v1/users/me`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/users/me`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -129,7 +134,7 @@ async function setupSessionQuotaMocks(
   });
 
   // Mock other common endpoints
-  await page.route(`${API_BASE}/api/v1/games**`, async (route) => {
+  await page.route(`${API_BASE}/api/v1/games**`, async route => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -171,24 +176,9 @@ test.describe('LIB-07: Session Quota Display', () => {
 
       // Should show warning indicator or text
       await expect(
-        page.getByText(/almost.*full|near.*limit|1.*remaining/i).or(
-          page.locator('.warning, .text-yellow-500, .text-amber-500')
-        )
-      ).toBeVisible();
-    });
-
-    test('should show upgrade prompt when quota is at limit', async ({ page }) => {
-      await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 3 });
-
-      await page.goto('/sessions');
-      await page.waitForLoadState('networkidle');
-
-      // Should show quota reached message and upgrade option
-      await expect(page.getByText(/limit.*reached|full|no.*remaining/i)).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: /upgrade|get.*more/i }).or(
-          page.getByRole('link', { name: /upgrade|pricing/i })
-        )
+        page
+          .getByText(/almost.*full|near.*limit|1.*remaining/i)
+          .or(page.locator('.warning, .text-yellow-500, .text-amber-500'))
       ).toBeVisible();
     });
   });
@@ -238,38 +228,12 @@ test.describe('LIB-07: Session Quota Display', () => {
     });
   });
 
-  test.describe('Quota in Dashboard', () => {
-    test('should display session quota widget in dashboard', async ({ page }) => {
-      await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 1 });
-
-      await page.goto('/dashboard');
-      await page.waitForLoadState('networkidle');
-
-      // Should show quota somewhere in dashboard
-      await expect(page.getByText(/session|quota/i).first()).toBeVisible();
-    });
-
-    test('should navigate to sessions page from quota widget', async ({ page }) => {
-      await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 1 });
-
-      await page.goto('/dashboard');
-      await page.waitForLoadState('networkidle');
-
-      // Click on sessions quota widget/link
-      const sessionsLink = page.getByRole('link', { name: /session|view.*all/i });
-      if (await sessionsLink.isVisible()) {
-        await sessionsLink.click();
-        await expect(page).toHaveURL(/sessions/);
-      }
-    });
-  });
-
   test.describe('Quota Updates', () => {
     test('should update quota display when session is created', async ({ page }) => {
       let currentSessions = 1;
 
       // Setup with dynamic session count
-      await page.route(`${API_BASE}/api/v1/auth/me`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/auth/me`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -280,7 +244,7 @@ test.describe('LIB-07: Session Quota Display', () => {
         });
       });
 
-      await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/users/me/session-quota`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -293,7 +257,7 @@ test.describe('LIB-07: Session Quota Display', () => {
         });
       });
 
-      await page.route(`${API_BASE}/api/v1/sessions`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/sessions`, async route => {
         const method = route.request().method();
         if (method === 'POST') {
           currentSessions++;
@@ -311,7 +275,7 @@ test.describe('LIB-07: Session Quota Display', () => {
         }
       });
 
-      await page.route(`${API_BASE}/api/v1/games**`, async (route) => {
+      await page.route(`${API_BASE}/api/v1/games**`, async route => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',

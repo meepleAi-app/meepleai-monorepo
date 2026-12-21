@@ -62,7 +62,7 @@ export function InviteHero({
       </div>
       <h1
         className={clsx(
-          'm-0 mb-1 font-display font-extrabold leading-[1.2] tracking-[-0.01em] text-foreground',
+          'm-0 mb-1 font-extrabold leading-[1.2] tracking-[-0.01em] text-foreground',
           compact ? 'text-[17px]' : 'text-[20px]'
         )}
       >

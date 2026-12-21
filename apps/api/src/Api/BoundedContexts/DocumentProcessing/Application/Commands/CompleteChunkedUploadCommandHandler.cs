@@ -21,6 +21,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
+using Api.Infrastructure.Persistence;
 
 namespace Api.BoundedContexts.DocumentProcessing.Application.Commands;
 
@@ -333,6 +334,15 @@ internal class CompleteChunkedUploadCommandHandler : ICommandHandler<CompleteChu
         CancellationToken cancellationToken,
         string? contentHash = null)
     {
+        // #5281: an editor's or admin's upload on a catalog game is catalog content; a user's stays theirs.
+        var uploaderRole = await _dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Id == session.UserId)
+            .Select(u => u.Role)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var sharedGameId = session.PrivateGameId is null ? session.GameId : null;
+
         // Create PDF document record
         var pdfDoc = new PdfDocumentEntity
         {
@@ -341,7 +351,8 @@ internal class CompleteChunkedUploadCommandHandler : ICommandHandler<CompleteChu
             // #4395: retrieval finds the documents of a catalogue game by SharedGameId. Without it a
             // PDF uploaded in chunks for a shared game was tied to the game only by the EntityLink
             // below, and invisible to both retrieval arms.
-            SharedGameId = session.PrivateGameId is null ? session.GameId : null,
+            SharedGameId = sharedGameId,
+            IsPublic = PdfVisibility.IsPublicAtCreation(uploaderRole, sharedGameId, session.PrivateGameId),
             FileName = sanitizedFileName,
             FilePath = storageResult.FilePath!,
             FileSizeBytes = storageResult.FileSizeBytes,

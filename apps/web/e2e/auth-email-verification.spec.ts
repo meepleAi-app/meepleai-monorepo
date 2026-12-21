@@ -273,7 +273,7 @@ test.describe('Email Verification Flow', () => {
       await page.locator('[data-testid="continue-to-dashboard-button"]').click();
 
       // Should navigate to dashboard
-      await page.waitForURL('**/dashboard', { timeout: 10000 });
+      await page.waitForURL('**/library', { timeout: 10000 });
     });
 
     test('should display verified email when provided', async ({ page }) => {

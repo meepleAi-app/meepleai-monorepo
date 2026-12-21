@@ -3,6 +3,7 @@ using System.Text.Json;
 using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
 using Api.Models;
 using Api.Tests.Constants;
@@ -223,7 +224,8 @@ public sealed class PrivateGameRetrievalTests
 
     /// <summary>
     /// #4408: se tutti i PDF del gioco sono falliti non c'è niente da cui rispondere, e il messaggio
-    /// lo dice invece di promettere un'elaborazione che non arriverà.
+    /// lo dice invece di promettere un'elaborazione che non arriverà. #5288: «fallito» qui vuol dire
+    /// senza un indice cercabile — l'unico PDF è fallito e il suo indice anche.
     /// </summary>
     [Fact]
     [Trait("Issue", "4408")]
@@ -234,6 +236,8 @@ public sealed class PrivateGameRetrievalTests
             var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
             await db.PdfDocuments.Where(p => p.Id == _pdfId)
                 .ExecuteUpdateAsync(set => set.SetProperty(p => p.ProcessingState, "Failed"), Ct);
+            await db.VectorDocuments.Where(v => v.PdfDocumentId == _pdfId)
+                .ExecuteUpdateAsync(set => set.SetProperty(v => v.IndexingStatus, "failed"), Ct);
         }
 
         var events = await AskAsync(_token);
@@ -241,6 +245,27 @@ public sealed class PrivateGameRetrievalTests
         ErrorsOf(events).Should().Equal("DOCUMENTS_FAILED");
         ErrorMessagesOf(events).Single().Should().NotContain("still being processed");
         _hostFixture.Llm.LastUserPrompt.Should().BeNull("la domanda si ferma prima del modello");
+    }
+
+    /// <summary>
+    /// #5288: un reindex fallito lascia il PDF <c>Failed</c> ma il suo indice completato al suo posto, e la
+    /// ricerca lo legge ancora. Il gioco non sembra fallito: la domanda risponde dall'indice rimasto.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task AFailedReindex_KeepsAnsweringFromTheSurvivingIndex()
+    {
+        using (var scope = _hostFixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            await db.PdfDocuments.Where(p => p.Id == _pdfId)
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.ProcessingState, "Failed"), Ct);
+        }
+
+        var events = await AskAsync(_token);
+
+        ErrorsOf(events).Should().BeEmpty();
+        _hostFixture.Llm.LastUserPrompt.Should().Contain(BothArms, "the answer comes from the surviving index");
     }
 
     /// <summary>Il controllo d'accesso: il gioco privato di un altro non risponde.</summary>
@@ -310,6 +335,83 @@ public sealed class PrivateGameRetrievalTests
         using var json = JsonDocument.Parse(body);
         json.RootElement.GetProperty("isIndexed").GetBoolean().Should().BeFalse(body);
         json.RootElement.GetProperty("documentCount").GetInt32().Should().Be(0, body);
+    }
+
+    /// <summary>
+    /// #5288: sul catalogo la rotta dice la KB di chi chiede, quella che le risposte leggono per lui (#5281): il PDF
+    /// privato che ha caricato su un gioco del catalogo, indicizzato, è la sua KB e non quella di un estraneo. Prima la
+    /// rotta contava ogni vector_document del gioco, e diceva «KB disponibile» anche all'estraneo, a cui poi la
+    /// creazione della sessione rispondeva 422 <c>kb_not_ready</c>.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5288")]
+    public async Task OnACatalogGame_TheKbIsTheOneOfWhoAsks()
+    {
+        var catalogGameId = Guid.NewGuid();
+        string strangerToken;
+        using (var scope = _hostFixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            (_, strangerToken) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+
+            var pdfId = Guid.NewGuid();
+            db.SharedGames.Add(new SharedGameEntity
+            {
+                Id = catalogGameId,
+                Title = "Un gioco del catalogo",
+                YearPublished = 2024,
+                MinPlayers = 2,
+                MaxPlayers = 4,
+                PlayingTimeMinutes = 60,
+                CreatedAt = DateTime.UtcNow,
+            });
+            db.PdfDocuments.Add(new PdfDocumentEntity
+            {
+                Id = pdfId,
+                SharedGameId = catalogGameId,
+                UploadedByUserId = _userId,
+                IsPublic = false,
+                FileName = "regole-mie.pdf",
+                FilePath = $"/test/{pdfId:N}.pdf",
+                FileSizeBytes = 1024,
+                UploadedAt = DateTime.UtcNow,
+                ProcessingState = "Ready",
+            });
+            db.VectorDocuments.Add(new VectorDocumentEntity
+            {
+                Id = Guid.NewGuid(),
+                GameId = catalogGameId,
+                SharedGameId = catalogGameId,
+                PdfDocumentId = pdfId,
+                ChunkCount = 4,
+                TotalCharacters = 400,
+                IndexingStatus = "completed",
+                IndexedAt = DateTime.UtcNow,
+                EmbeddingModel = "test-model",
+                EmbeddingDimensions = 1024,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var mine = await GetKbStatusAsync(catalogGameId, _token);
+        var theStrangers = await GetKbStatusAsync(catalogGameId, strangerToken);
+
+        mine.GetProperty("isIndexed").GetBoolean().Should().BeTrue(mine.ToString());
+        mine.GetProperty("documentCount").GetInt32().Should().Be(1, mine.ToString());
+        mine.GetProperty("chunksCount").GetInt32().Should().Be(4, mine.ToString());
+        theStrangers.GetProperty("isIndexed").GetBoolean().Should().BeFalse(theStrangers.ToString());
+        theStrangers.GetProperty("documentCount").GetInt32().Should().Be(0, theStrangers.ToString());
+        theStrangers.GetProperty("chunksCount").GetInt32().Should().Be(0, theStrangers.ToString());
+    }
+
+    private async Task<JsonElement> GetKbStatusAsync(Guid gameId, string token)
+    {
+        var response = await _client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Get, $"/api/v1/games/{gameId}/knowledge-base", token), Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.Clone();
     }
 
     /// <summary>
@@ -604,8 +706,9 @@ public sealed class PrivateGameRetrievalTests
     }
 
     // ─── La lista dei PDF del gioco privato (#4348) ───
-    // `PrivateGameHub` la legge al caricamento della pagina: vuota, ricaricata la pagina il
-    // regolamento spariva. La rotta non guardava chi chiede, quindi i PDF privati li vede solo il
+    // La pagina del gioco privato la legge al caricamento (oggi `useDocumentsByGame` in «Regole e
+    // documenti»; prima di #5315 `PrivateGameHub`): vuota, ricaricata la pagina il regolamento
+    // spariva. La rotta non guardava chi chiede, quindi i PDF privati li vede solo il
     // proprietario: per chiunque altro il gioco risponde come uno inesistente.
 
     [Fact]

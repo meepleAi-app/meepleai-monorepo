@@ -112,7 +112,8 @@ internal class AddGameToLibraryCommandHandler : ICommandHandler<AddGameToLibrary
     /// </summary>
     /// <param name="userId">User ID to check quota for</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <exception cref="DomainException">Thrown if user not found or quota exceeded</exception>
+    /// <exception cref="DomainException">Thrown if user not found</exception>
+    /// <exception cref="QuotaExceededException">Thrown if the library is full: 400 <c>quota_exceeded</c> (#5397)</exception>
     private async Task CheckUserQuotaAsync(Guid userId, CancellationToken cancellationToken)
     {
         // Get user tier and role from database
@@ -146,7 +147,9 @@ internal class AddGameToLibraryCommandHandler : ICommandHandler<AddGameToLibrary
                 quotaResult.CurrentCount,
                 quotaResult.MaxAllowed);
 
-            throw new DomainException(quotaResult.DenialReason ?? "Game library limit reached");
+            // #5397 (D1 b): a quota with its own code, so the web says it in its own words and never shows this
+            // text. The text must not say «already in»: the endpoint would turn it into a 409.
+            throw new QuotaExceededException("LibraryQuota", quotaResult.DenialReason ?? "Game library limit reached");
         }
 
         _logger.LogDebug(

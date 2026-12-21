@@ -67,7 +67,7 @@ export function ScoreBreakdown({
         onClick={() => setOpen(v => !v)}
         className="flex w-full items-center justify-between px-4 py-3 text-left"
       >
-        <h2 className="flex items-center gap-1.5 font-display text-sm font-extrabold text-foreground">
+        <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
           <span aria-hidden="true">🔢</span>
           Dettaglio punteggi
         </h2>
@@ -118,7 +118,7 @@ export function ScoreBreakdown({
                     key={row.playerId}
                     className={i < rows.length - 1 ? 'border-b border-border' : ''}
                   >
-                    <td className="px-4 py-2.5 font-display text-[12.5px] font-extrabold text-foreground">
+                    <td className="px-4 py-2.5 text-[12.5px] font-extrabold text-foreground">
                       {row.name}
                     </td>
                     {dimensions.map(dim => (

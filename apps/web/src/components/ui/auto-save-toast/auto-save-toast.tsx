@@ -45,9 +45,7 @@ export function AutoSaveToast({
         ✓
       </span>
       <div className="flex min-w-0 flex-col gap-px">
-        <span className="font-display text-xs font-extrabold text-entity-toolkit-text">
-          {label}
-        </span>
+        <span className="text-xs font-extrabold text-entity-toolkit-text">{label}</span>
         <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
           {subline}
         </span>

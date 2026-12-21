@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.Extensions.Logging;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries;
 
@@ -75,7 +76,8 @@ internal sealed class AskGroundedSessionQueryHandler
             chatThread: null,
             userTier: null,
             agentLanguage: request.AgentLanguage,
-            cancellationToken,
+            viewer: request.Viewer,
+            ct: cancellationToken,
             retrievalPolicy: RetrievalPolicy.LiveSession).ConfigureAwait(false);
 
         // 2. Resolve copyright tiers for the retrieved citations.

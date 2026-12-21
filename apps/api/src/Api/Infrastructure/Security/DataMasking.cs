@@ -45,6 +45,50 @@ public static partial class DataMasking
     }
 
     /// <summary>
+    /// Masks an address shown to another user (#5374): the first character of the address, the first character of
+    /// the domain and its last label (<c>john.doe@example.com</c> → <c>j***@e***.com</c>).
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="MaskEmail"/>, which the logs use, it hides the domain: a company domain names the
+    /// organisation, and through the user search it listed which organisations have accounts. The last <c>@</c>
+    /// separates the domain. It never returns an empty string and never throws: the client schema requires a
+    /// non-empty address, and one bad row would fail the parse of the whole list.
+    /// </remarks>
+    public static string MaskEmailForDisplay(string? email)
+    {
+        const string Hidden = "***";
+        var at = email?.LastIndexOf('@') ?? -1;
+        if (at < 0)
+        {
+            return $"{Hidden}@{Hidden}";
+        }
+
+        var local = email!.AsSpan(0, at);
+        var domain = email.AsSpan(at + 1);
+        var firstDot = domain.IndexOf('.');
+        var firstLabel = firstDot < 0 ? domain : domain[..firstDot];
+        var lastLabel = firstDot < 0 ? ReadOnlySpan<char>.Empty : domain[(domain.LastIndexOf('.') + 1)..];
+
+        var maskedDomain = lastLabel.IsEmpty
+            ? $"{FirstCharacter(firstLabel)}{Hidden}"
+            : $"{FirstCharacter(firstLabel)}{Hidden}.{lastLabel}";
+        return $"{FirstCharacter(local)}{Hidden}@{maskedDomain}";
+    }
+
+    /// <summary>The first character of <paramref name="text"/>, both halves of a surrogate pair, or nothing.</summary>
+    private static string FirstCharacter(ReadOnlySpan<char> text)
+    {
+        if (text.IsEmpty)
+        {
+            return string.Empty;
+        }
+
+        return System.Text.Rune.DecodeFromUtf16(text, out _, out var length) == System.Buffers.OperationStatus.Done
+            ? text[..length].ToString()
+            : text[..1].ToString();
+    }
+
+    /// <summary>
     /// Masks JWT token (shows only algorithm/type from header).
     /// </summary>
     /// <param name="token">JWT token to mask</param>

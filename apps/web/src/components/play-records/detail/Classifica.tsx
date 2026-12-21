@@ -66,7 +66,7 @@ export function Classifica({
       role="region"
       aria-label={`Classifica · ${rows.length} giocatori`}
     >
-      <h2 className="mb-2 flex items-center gap-1.5 font-display text-sm font-extrabold text-foreground">
+      <h2 className="mb-2 flex items-center gap-1.5 text-sm font-extrabold text-foreground">
         <span aria-hidden="true">🏅</span>
         Classifica
         <span className="font-mono text-[10px] font-bold text-muted-foreground">
@@ -96,7 +96,7 @@ export function Classifica({
             >
               {/* Rank */}
               <span
-                className="w-6 shrink-0 text-center font-display text-base font-extrabold"
+                className="w-6 shrink-0 text-center text-base font-extrabold"
                 style={{ color: isWinner ? entityHsl('toolkit') : undefined }}
                 aria-label={`Posizione ${i + 1}`}
               >
@@ -105,7 +105,7 @@ export function Classifica({
 
               {/* Avatar */}
               <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-extrabold text-white" // eslint-disable-line local/no-hardcoded-color-utility -- text-white on gradient avatar bg (.e-bg pattern)
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white" // eslint-disable-line local/no-hardcoded-color-utility -- text-white on gradient avatar bg (.e-bg pattern)
                 style={{
                   background: `linear-gradient(135deg, hsl(${hue}, 70%, 62%), hsl(${hue}, 60%, 42%))`,
                   border: '2px solid var(--card)',

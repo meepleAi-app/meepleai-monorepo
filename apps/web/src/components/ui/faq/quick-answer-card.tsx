@@ -55,9 +55,7 @@ export function QuickAnswerCard({
         <span>{categoryLabel}</span>
         <span className="ml-auto tabular-nums text-[hsl(var(--c-game))]">#{popularRank}</span>
       </div>
-      <h3 className="m-0 font-display text-sm font-bold leading-[1.35] text-foreground">
-        {question}
-      </h3>
+      <h3 className="m-0 text-sm font-bold leading-[1.35] text-foreground">{question}</h3>
       <p className="m-0 line-clamp-2 text-[12.5px] leading-[1.55] text-[var(--text-sec)]">
         {short}
       </p>

@@ -83,9 +83,7 @@ export function WikidataSearchForm() {
 
   return (
     <section aria-label="Wikidata search" className="rounded-xl border border-border bg-card p-4">
-      <h3 className="font-quicksand text-[13px] font-extrabold text-foreground">
-        🔍 Search Wikidata
-      </h3>
+      <h3 className="text-[13px] font-extrabold text-foreground">🔍 Search Wikidata</h3>
       <p className="mt-1 text-xs text-muted-foreground">
         CC0 public-domain data, free from BGG ToS constraints.
       </p>

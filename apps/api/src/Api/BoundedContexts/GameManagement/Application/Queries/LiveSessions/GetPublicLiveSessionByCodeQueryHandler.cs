@@ -1,7 +1,10 @@
 using Api.BoundedContexts.GameManagement.Application.DTOs.LiveSessions;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
+using Api.Infrastructure;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Domain.Validation;
+using Api.SharedKernel.Infrastructure.Persistence;
 
 namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 
@@ -9,15 +12,19 @@ namespace Api.BoundedContexts.GameManagement.Application.Queries.LiveSessions;
 /// Handles <see cref="GetPublicLiveSessionByCodeQuery"/>. Loads the session by code and projects it
 /// server-side into the narrow <see cref="PublicLiveSessionDto"/> (NOT the full MapToDto). Returns null
 /// for an unknown code so the endpoint maps it to 404. Code-as-capability — no visibility gate. Issue #2590.
+/// Seat names go through <see cref="PlayerDisplayNames.ForPublicSeat(string?, Guid?, IReadOnlyDictionary{Guid, PlayerDisplayNames.LinkedAccount}, string)"/>
+/// (#5323, #5338), and a seat taken away from the table is not listed.
 /// </summary>
 internal sealed class GetPublicLiveSessionByCodeQueryHandler
     : IQueryHandler<GetPublicLiveSessionByCodeQuery, PublicLiveSessionDto?>
 {
     private readonly ILiveSessionRepository _sessionRepository;
+    private readonly MeepleAiDbContext _db;
 
-    public GetPublicLiveSessionByCodeQueryHandler(ILiveSessionRepository sessionRepository)
+    public GetPublicLiveSessionByCodeQueryHandler(ILiveSessionRepository sessionRepository, MeepleAiDbContext db)
     {
         _sessionRepository = sessionRepository ?? throw new ArgumentNullException(nameof(sessionRepository));
+        _db = db ?? throw new ArgumentNullException(nameof(db));
     }
 
     public async Task<PublicLiveSessionDto?> Handle(
@@ -35,9 +42,25 @@ internal sealed class GetPublicLiveSessionByCodeQueryHandler
             return null;
         }
 
-        var players = session.Players
+        // #5323, #5338: anyone holding the code reads this lobby. A seat linked to an account is named by the account's
+        // profile, not by the name on the seat: the host links any account and writes any name, and judged against the
+        // account's address that name made this lobby an oracle on the part before the «@». A guest keeps its own name,
+        // judged by shape; so does the seat of a deleted user, whose UserId is set to null. A seat taken away from the
+        // table is not shown: the page reads the game being played, and the web app drops those seats already. Nobody
+        // else leaves the scoreboard: only an unfit name becomes neutral.
+        var seats = session.Players.Where(p => p.IsActive).ToList();
+        var accounts = await LinkedAccounts
+            .ReadAsync(_db, seats.Select(p => p.UserId), cancellationToken)
+            .ConfigureAwait(false);
+
+        var players = seats
             .Select(p => new PublicLiveSessionPlayerDto(
-                p.Id, p.DisplayName, p.Color, p.TotalScore, p.CurrentRank, p.IsActive))
+                p.Id,
+                PlayerDisplayNames.ForPublicSeat(p.DisplayName, p.UserId, accounts, PlayerDisplayNames.Player),
+                p.Color,
+                p.TotalScore,
+                p.CurrentRank,
+                p.IsActive))
             .ToList();
 
         return new PublicLiveSessionDto(

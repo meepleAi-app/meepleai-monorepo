@@ -303,7 +303,8 @@ internal sealed class PdfIndexingPipeline : IPdfIndexingPipeline
                 ChunkCount = chunkCount,
                 TotalCharacters = totalCharacters,
                 IndexingStatus = "completed",
-                IndexedAt = nowUtc
+                IndexedAt = nowUtc,
+                FirstIndexedAt = nowUtc
             };
             _db.VectorDocuments.Add(existing);
         }
@@ -313,6 +314,10 @@ internal sealed class PdfIndexingPipeline : IPdfIndexingPipeline
             existing.ChunkCount = chunkCount;
             existing.TotalCharacters = totalCharacters;
             existing.IndexedAt = nowUtc;
+            // #5324: the first completion only. Keyed on the column, not on wasNotCompletedBefore:
+            // IndexPdfCommandHandler sets a completed row back to "processing" before every reindex,
+            // and a reindex that failed leaves it "failed", so both come back here as a transition.
+            existing.FirstIndexedAt ??= nowUtc;
             // Clear stale error from a previous failed run, if any —
             // matches the explicit reset in the legacy IndexPdfCommandHandler path.
             existing.IndexingError = null;

@@ -81,7 +81,7 @@ export function PipelineOverview({ steps, elapsedMs }: PipelineOverviewProps) {
                 >
                   <Icon className="h-4 w-4" />
                 </div>
-                <span className="font-nunito text-xs text-muted-foreground">{config.label}</span>
+                <span className="text-xs text-muted-foreground">{config.label}</span>
               </div>
 
               {/* Connector line (not after last node) */}
@@ -101,10 +101,7 @@ export function PipelineOverview({ steps, elapsedMs }: PipelineOverviewProps) {
 
       {/* Elapsed time */}
       {elapsedMs !== undefined && elapsedMs > 0 && (
-        <p
-          data-testid="elapsed-time"
-          className="font-nunito text-center text-xs text-muted-foreground"
-        >
+        <p data-testid="elapsed-time" className="text-center text-xs text-muted-foreground">
           Tempo trascorso: {formatElapsed(elapsedMs)}
         </p>
       )}

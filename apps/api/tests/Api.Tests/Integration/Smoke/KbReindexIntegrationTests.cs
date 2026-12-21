@@ -107,8 +107,9 @@ public sealed class KbReindexIntegrationTests : IAsyncLifetime
             Title = "SG2 KB Reindex Test Game",
             CreatedAt = DateTime.UtcNow,
             // Bug B6: these smoke tests exercise tier gating / cascade / idempotency, not authz.
-            // Mark the game RAG-public so the (non-owner) test user passes the new access gate,
-            // isolating each test to its intended behavior.
+            // Mark the game RAG-public so the (non-owner) test user passes the read gate of the RAPTOR
+            // rebuild, isolating each test to its intended behavior. The reindex has its own rule since
+            // #5332 (a catalog game's KB is the staff's): SG2-T1 asks as an editor.
             IsRagPublic = true,
         });
         await _dbContext.SaveChangesAsync(TestCancellationToken);
@@ -150,7 +151,7 @@ public sealed class KbReindexIntegrationTests : IAsyncLifetime
     {
         // Arrange
         var mediator = _serviceProvider!.GetRequiredService<IMediator>();
-        var command = new ReindexGameKbCommand(GameId: TestGameId, UserId: TestUserId);
+        var command = new ReindexGameKbCommand(GameId: TestGameId, UserId: TestUserId, UserRole: "Editor");
 
         // Act
         var result = await mediator.Send(command, TestCancellationToken);

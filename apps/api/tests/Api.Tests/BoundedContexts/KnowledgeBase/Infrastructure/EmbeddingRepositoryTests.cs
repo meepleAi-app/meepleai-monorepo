@@ -3,6 +3,7 @@ using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.AspNetCore.DataProtection;
@@ -69,17 +70,17 @@ public sealed class EmbeddingRepositoryTests
                 queryVector,
                 topK,
                 minScore,
-                null,
+                It.IsAny<PdfViewer>(), null,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(expected);
 
         // Act
-        var result = await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore);
+        var result = await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, PdfViewer.PublicOnly);
 
         // Assert
         result.Should().BeSameAs(expected);
         _adapterMock.Verify(
-            a => a.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, null, It.IsAny<CancellationToken>()),
+            a => a.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, It.IsAny<PdfViewer>(), null, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -99,16 +100,16 @@ public sealed class EmbeddingRepositoryTests
                 queryVector,
                 topK,
                 minScore,
-                documentIds,
+                It.IsAny<PdfViewer>(), documentIds,
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<Embedding>());
 
         // Act
-        await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, documentIds);
+        await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, PdfViewer.PublicOnly, documentIds);
 
         // Assert — documentIds forwarded exactly
         _adapterMock.Verify(
-            a => a.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, documentIds, It.IsAny<CancellationToken>()),
+            a => a.SearchByMultipleGameIdsAsync(gameIds, queryVector, topK, minScore, It.IsAny<PdfViewer>(), documentIds, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -127,12 +128,12 @@ public sealed class EmbeddingRepositoryTests
                 queryVector,
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                null,
+                It.IsAny<PdfViewer>(), null,
                 token))
             .ReturnsAsync(new List<Embedding>());
 
         // Act
-        await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, 5, 0.7, cancellationToken: token);
+        await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, 5, 0.7, PdfViewer.PublicOnly, cancellationToken: token);
 
         // Assert — exact token forwarded
         _adapterMock.Verify(
@@ -141,7 +142,7 @@ public sealed class EmbeddingRepositoryTests
                 queryVector,
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                null,
+                It.IsAny<PdfViewer>(), null,
                 token),
             Times.Once);
     }
@@ -154,7 +155,7 @@ public sealed class EmbeddingRepositoryTests
         var queryVector = new Vector(new float[] { 0.1f, 0.2f });
 
         // Act
-        var result = await _sut.SearchByMultipleGameIdsAsync(emptyGameIds, queryVector, 5, 0.7);
+        var result = await _sut.SearchByMultipleGameIdsAsync(emptyGameIds, queryVector, 5, 0.7, PdfViewer.PublicOnly);
 
         // Assert
         result.Should().BeEmpty();
@@ -164,7 +165,7 @@ public sealed class EmbeddingRepositoryTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -189,12 +190,12 @@ public sealed class EmbeddingRepositoryTests
                 It.IsAny<Vector>(),
                 It.IsAny<int>(),
                 It.IsAny<double>(),
-                It.IsAny<IReadOnlyList<Guid>?>(),
+                It.IsAny<PdfViewer>(), It.IsAny<IReadOnlyList<Guid>?>(),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(adapterResults);
 
         // Act
-        var result = await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, 10, 0.6);
+        var result = await _sut.SearchByMultipleGameIdsAsync(gameIds, queryVector, 10, 0.6, PdfViewer.PublicOnly);
 
         // Assert — proxy pattern: no mapping, same reference
         result.Should().HaveCount(3);

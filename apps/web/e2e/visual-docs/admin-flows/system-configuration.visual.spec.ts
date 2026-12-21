@@ -138,8 +138,9 @@ test.describe('System Configuration - Visual Documentation (Admin)', () => {
       nextAction: 'Modify quotas',
     });
 
-    // Step 2: Quota table/form
-    const quotaForm = page.locator('form, table, [data-testid="quota-form"]').first();
+    // Step 2: Quota table/form. #5397: no element of the app has the test id quota-form; the alternative matched
+    // nothing, and it was hidden from the orphan gate only by a `quota-${label}` of the removed UsageWidget.
+    const quotaForm = page.locator('form, table').first();
     if (await quotaForm.isVisible({ timeout: 2000 })) {
       await helper.capture(page, {
         step: 2,

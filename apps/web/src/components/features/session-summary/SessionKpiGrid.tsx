@@ -144,7 +144,7 @@ export function SessionKpiGrid({
               {k.label}
             </dt>
             <dd
-              className="font-display text-xl font-extrabold leading-tight tracking-tight tabular-nums sm:text-2xl"
+              className="text-xl font-extrabold leading-tight tracking-tight tabular-nums sm:text-2xl"
               style={{ color: colors.text }}
             >
               {k.value}

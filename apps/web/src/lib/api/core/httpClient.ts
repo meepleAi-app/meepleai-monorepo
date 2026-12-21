@@ -180,6 +180,20 @@ export class HttpClient {
                 await this.handleError(path, response, options);
               }
 
+              // #5464: 204 No Content, a read that answers «there is nothing» (the game in progress). There is no body
+              // to parse: `response.json()` on it threw «Unexpected end of JSON input», so a successful read reached
+              // the caller as an error. The other verbs have had this guard since #4099; `get` was the one left
+              // without it, and the answer is `null`, as for a 401: the schema never sees an empty body.
+              if (response.status === 204) {
+                if (retryCount > 0) {
+                  recordRetrySuccess();
+                }
+                if (!options?.skipCircuitBreaker) {
+                  recordCircuitSuccess(path);
+                }
+                return null;
+              }
+
               const data = await response.json();
 
               // Validate response with Zod if schema provided

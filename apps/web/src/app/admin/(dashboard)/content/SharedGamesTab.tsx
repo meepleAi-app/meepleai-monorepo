@@ -16,7 +16,7 @@ export function SharedGamesTab({ showCategories }: SharedGamesTabProps) {
       {showCategories && (
         <div className="space-y-4 pt-4 border-t border-border/50">
           <div>
-            <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
+            <h2 className="text-lg font-semibold tracking-tight text-foreground">
               Game Categories
             </h2>
             <p className="text-sm text-muted-foreground mt-1">

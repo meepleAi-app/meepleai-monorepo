@@ -1144,8 +1144,11 @@ public class IndexPdfCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_OnSuccessfulIndexing_SetsIsActiveForRagToTrue()
+    public async Task Handle_OnSuccessfulIndexing_LeavesAPdfTakenOutOfTheSearchOut()
     {
+        // #5289: indexing used to force IsActiveForRag on, so a reindex put back in the answers a PDF an admin or its
+        // owner had taken out, past the guard of SetActiveForRagCommandHandler. Every PDF is born active: the flag is
+        // theirs to change, not the indexer's.
         // Arrange: PDF with IsActiveForRag explicitly set to false (e.g. manually disabled)
         using var context = CreateFreshDbContext();
         var (advancedChunkingServiceMock, embeddingServiceMock, loggerMock, indexingSettingsMock) = CreateMocks();
@@ -1187,11 +1190,11 @@ public class IndexPdfCommandHandlerTests
         // Act
         var result = await handler.Handle(new IndexPdfCommand(pdfId.ToString()), CancellationToken.None);
 
-        // Assert: indexing succeeds and IsActiveForRag is enabled
+        // Assert: indexing succeeds and the PDF stays out of the search
         result.Success.Should().BeTrue();
         var updatedPdf = await context.PdfDocuments.FindAsync(pdfId);
         updatedPdf!.ProcessingState.Should().Be("Ready");
-        updatedPdf.IsActiveForRag.Should().BeTrue("vectors are indexed and must be searchable via RAG");
+        updatedPdf.IsActiveForRag.Should().BeFalse("whoever took it out of the search decides when it goes back");
 
         // Assert: handler delegated to IPdfIndexingPipeline (ADR-063 canonical example).
         // If a future refactor accidentally bypasses the pipeline, this assertion fails

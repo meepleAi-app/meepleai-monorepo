@@ -44,10 +44,10 @@ interface Hit {
  *     it. Once Task 8 deletes `navItems` from `MeepleCardProps`, carriage
  *     becomes mechanically impossible.
  *
- * The allowlist below is keyed by file path (not line), so it contains 6
- * entries covering 8 audited spread sites — `DashboardClient.tsx` and
- * `entity-list-view.tsx` each contain two spread sites in the same file
- * and are therefore deduplicated to a single allowlist entry. Unknown
+ * The allowlist below is keyed by file path (not line), so a file with
+ * two spread sites — `entity-list-view.tsx` — is deduplicated to a single
+ * allowlist entry. (`DashboardClient.tsx` was another such file; it went
+ * with `/dashboard`, #5464.) Unknown
  * spreads on `Meeple*Card` components still throw — this catches
  * regressions where a new contributor adds a spread site without auditing
  * it.
@@ -73,8 +73,6 @@ const SPREAD_ALLOWLIST: ReadonlySet<string> = new Set([
   // plain object literal maps — explicit keys, no navItems
   'src/app/(authenticated)/sessions/page.tsx',
   'src/app/(authenticated)/games/page.tsx',
-  // MeepleCardProps[] items built inline; use manaPips, no navItems
-  'src/app/(authenticated)/dashboard/DashboardClient.tsx',
   // renderItem returns Omit<MeepleCardProps, ...> — structurally allows
   // navItems but no consumer sets it; Task 8 deletion makes it impossible
   'src/components/ui/data-display/entity-list-view/entity-list-view.tsx',

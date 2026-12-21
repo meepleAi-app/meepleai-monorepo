@@ -114,9 +114,7 @@ export const CollectionExtraMeepleCard = React.memo(function CollectionExtraMeep
                 />
               </div>
               {data.description && (
-                <p className="font-nunito text-xs text-muted-foreground leading-relaxed">
-                  {data.description}
-                </p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{data.description}</p>
               )}
             </div>
           </TabsContent>
@@ -124,7 +122,7 @@ export const CollectionExtraMeepleCard = React.memo(function CollectionExtraMeep
           <TabsContent value="games" className="mt-0">
             <div className="space-y-2">
               {data.games.length === 0 ? (
-                <p className="font-nunito text-xs text-muted-foreground text-center py-8">
+                <p className="text-xs text-muted-foreground text-center py-8">
                   No games in collection
                 </p>
               ) : (
@@ -143,7 +141,7 @@ export const CollectionExtraMeepleCard = React.memo(function CollectionExtraMeep
                         </div>
                       }
                     />
-                    <p className="font-nunito text-xs font-medium text-foreground">{g.title}</p>
+                    <p className="text-xs font-medium text-foreground">{g.title}</p>
                   </div>
                 ))
               )}

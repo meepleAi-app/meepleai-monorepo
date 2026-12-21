@@ -171,14 +171,14 @@ public class GenerateToolkitFromKbHandlerTests
         // the search ran …
         _hybridSearchMock.Verify(
             s => s.SearchAsync(
-                It.IsAny<string>(), GameId, SearchMode.Hybrid, It.IsAny<int>(),
+                It.IsAny<string>(), GameId, It.IsAny<PdfViewer>(), SearchMode.Hybrid, It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(), It.IsAny<float>(), It.IsAny<float>(), It.IsAny<double>(),
                 It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()),
             Times.AtLeastOnce);
         // … and never with a document filter
         _hybridSearchMock.Verify(
             s => s.SearchAsync(
-                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<SearchMode>(), It.IsAny<int>(),
+                It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(), It.IsAny<int>(),
                 It.Is<List<Guid>?>(ids => ids != null), It.IsAny<float>(), It.IsAny<float>(), It.IsAny<double>(),
                 It.IsAny<GameBookRole>(), It.IsAny<QueryEmbedding?>(), It.IsAny<CancellationToken>()),
             Times.Never);
@@ -240,7 +240,7 @@ public class GenerateToolkitFromKbHandlerTests
 
         _hybridSearchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), GameId, SearchMode.Hybrid, It.IsAny<int>(),
+                It.IsAny<string>(), GameId, It.IsAny<PdfViewer>(), SearchMode.Hybrid, It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(), It.IsAny<float>(), It.IsAny<float>(),
                 It.IsAny<double>(),
                 It.IsAny<GameBookRole>(),
@@ -288,7 +288,7 @@ public class GenerateToolkitFromKbHandlerTests
     {
         _hybridSearchMock
             .Setup(s => s.SearchAsync(
-                It.IsAny<string>(), GameId, SearchMode.Hybrid, It.IsAny<int>(),
+                It.IsAny<string>(), GameId, It.IsAny<PdfViewer>(), SearchMode.Hybrid, It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(), It.IsAny<float>(), It.IsAny<float>(),
                 It.IsAny<double>(),
                 It.IsAny<GameBookRole>(),

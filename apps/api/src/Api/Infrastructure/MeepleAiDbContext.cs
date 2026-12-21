@@ -169,6 +169,7 @@ public class MeepleAiDbContext : DbContext
     public DbSet<ValidationAccuracyBaselineEntity> ValidationAccuracyBaselines => Set<ValidationAccuracyBaselineEntity>();
     public DbSet<AlertEntity> Alerts => Set<AlertEntity>(); // OPS-07
     public DbSet<AlertRuleEntity> AlertRules => Set<AlertRuleEntity>(); // ISSUE-921: Dynamic alert rules
+    public DbSet<ContactMessageEntity> ContactMessages => Set<ContactMessageEntity>(); // #5266: contact form messages
     public DbSet<StagingAllowlistEntity> StagingAllowlist => Set<StagingAllowlistEntity>(); // #845: DevOps Wave 1 staging email allowlist
     public DbSet<AlertConfigurationEntity> AlertConfigurations => Set<AlertConfigurationEntity>(); // ISSUE-921: Dynamic alert config
     public DbSet<AlertChannelEntity> AlertChannels => Set<AlertChannelEntity>(); // Issue #1840 SP5 F4-C7: Per-channel alert notification config
@@ -190,8 +191,6 @@ public class MeepleAiDbContext : DbContext
     public DbSet<ChatMessageChunkCitationEntity> ChatMessageChunkCitations => Set<ChatMessageChunkCitationEntity>(); // ISSUE-2324: DEC-D2 distinct-thread citation junction
     public DbSet<ShareLinkEntity> ShareLinks => Set<ShareLinkEntity>(); // ISSUE-2052: Shareable chat links
     public DbSet<InvitationTokenEntity> InvitationTokens => Set<InvitationTokenEntity>(); // ISSUE-124: Admin invitation tokens
-    public DbSet<InvitationGameSuggestionEntity> InvitationGameSuggestions => Set<InvitationGameSuggestionEntity>(); // Admin Invitation Flow: game suggestions on invitations
-    public DbSet<GameSuggestionEntity> GameSuggestions => Set<GameSuggestionEntity>(); // Admin Invitation Flow: user game suggestions
     public DbSet<AccessRequestEntity> AccessRequests => Set<AccessRequestEntity>(); // ISSUE-124: Access request management
     public DbSet<WaitlistEntryEntity> WaitlistEntries => Set<WaitlistEntryEntity>(); // ISSUE-589: Public Alpha waitlist (Wave A.2)
     public DbSet<NotificationEntity> Notifications => Set<NotificationEntity>(); // ISSUE-2053: User notifications
@@ -260,8 +259,6 @@ public class MeepleAiDbContext : DbContext
     public DbSet<BggImportQueueEntity> BggImportQueue => Set<BggImportQueueEntity>(); // ISSUE-3541: BGG import queue service
     public DbSet<PrivateGameEntity> PrivateGames => Set<PrivateGameEntity>(); // ISSUE-3662: Private games for user library
     public DbSet<ProposalMigrationEntity> ProposalMigrations => Set<ProposalMigrationEntity>(); // ISSUE-3666: Migration choice flow
-    public DbSet<BoundedContexts.Administration.Domain.Entities.TokenTier> TokenTiers => Set<BoundedContexts.Administration.Domain.Entities.TokenTier>(); // ISSUE-3692: Token Management
-    public DbSet<BoundedContexts.Administration.Domain.Entities.UserTokenUsage> UserTokenUsages => Set<BoundedContexts.Administration.Domain.Entities.UserTokenUsage>(); // ISSUE-3692: Token Management
     public DbSet<BoundedContexts.Administration.Domain.Entities.BatchJob> BatchJobs => Set<BoundedContexts.Administration.Domain.Entities.BatchJob>(); // ISSUE-3693: Batch Job System
     public DbSet<BoundedContexts.KnowledgeBase.Domain.Entities.AgentDefinition> AgentDefinitions => Set<BoundedContexts.KnowledgeBase.Domain.Entities.AgentDefinition>(); // ISSUE-3808: Agent Definition for AI Lab
     public DbSet<GameAnalyticsEventEntity> GameAnalyticsEvents => Set<GameAnalyticsEventEntity>(); // ISSUE-3918: Catalog Trending Analytics
@@ -270,7 +267,6 @@ public class MeepleAiDbContext : DbContext
     public DbSet<BoundedContexts.BusinessSimulations.Domain.Entities.LedgerEntry> LedgerEntries => Set<BoundedContexts.BusinessSimulations.Domain.Entities.LedgerEntry>(); // ISSUE-3720: Financial Ledger
     public DbSet<BoundedContexts.BusinessSimulations.Domain.Entities.CostScenario> CostScenarios => Set<BoundedContexts.BusinessSimulations.Domain.Entities.CostScenario>(); // ISSUE-3725: Agent Cost Calculator
     public DbSet<BoundedContexts.BusinessSimulations.Domain.Entities.ResourceForecast> ResourceForecasts => Set<BoundedContexts.BusinessSimulations.Domain.Entities.ResourceForecast>(); // ISSUE-3726: Resource Forecasting Simulator
-    public DbSet<Entities.BusinessSimulations.AppBudgetEntity> AppBudgets => Set<Entities.BusinessSimulations.AppBudgetEntity>(); // Issue #1838 SP5 F4-C5; #4169: retired, no reader nor writer, table kept until the contract delivery
     public DbSet<BoundedContexts.KnowledgeBase.Domain.Entities.PlaygroundTestScenario> PlaygroundTestScenarios => Set<BoundedContexts.KnowledgeBase.Domain.Entities.PlaygroundTestScenario>(); // ISSUE-4396: Playground Test Scenarios
     public DbSet<BoundedContexts.EntityRelationships.Domain.Aggregates.EntityLink> EntityLinks => Set<BoundedContexts.EntityRelationships.Domain.Aggregates.EntityLink>(); // ISSUE-5132: Entity relationships
     public DbSet<BoundedContexts.SystemConfiguration.Domain.Entities.TierDefinition> TierDefinitions => Set<BoundedContexts.SystemConfiguration.Domain.Entities.TierDefinition>(); // D3: Tier system definitions

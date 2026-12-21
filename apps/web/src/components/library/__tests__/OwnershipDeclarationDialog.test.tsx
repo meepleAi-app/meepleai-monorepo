@@ -9,6 +9,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NotFoundError } from '@/lib/api/core/errors';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 
 import { OwnershipDeclarationDialog } from '../OwnershipDeclarationDialog';
 
@@ -113,6 +115,42 @@ describe('OwnershipDeclarationDialog', () => {
     await waitFor(() => {
       expect(mockDeclareOwnership).toHaveBeenCalledWith('game-1');
       expect(onOwnershipDeclared).toHaveBeenCalledWith(mockOwnershipResult);
+    });
+  });
+
+  // #5464: the dot «regole pronte» on a card of the library home reads the same fact as the band of the game page.
+  // The home is cached for two minutes, so a declaration made from the game page must mark it for a new read, or the
+  // card keeps saying «no» after the band says «yes». The dialog does it, whichever of its five hosts opened it.
+  describe('home della libreria (#5464)', () => {
+    const homeIsInvalidated = () =>
+      getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+    beforeEach(() => {
+      getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+    });
+
+    it('a declaration that went through marks the home for a new read', async () => {
+      const user = userEvent.setup();
+      render(<OwnershipDeclarationDialog {...defaultProps} />);
+      expect(homeIsInvalidated()).toBe(false);
+
+      await user.click(screen.getByTestId('ownership-checkbox'));
+      await user.click(screen.getByRole('button', { name: /Conferma Possesso/i }));
+
+      await waitFor(() => expect(defaultProps.onOwnershipDeclared).toHaveBeenCalled());
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it('a declaration that failed leaves it alone', async () => {
+      const user = userEvent.setup();
+      mockDeclareOwnership.mockRejectedValueOnce(new Error('Network error'));
+      render(<OwnershipDeclarationDialog {...defaultProps} />);
+
+      await user.click(screen.getByTestId('ownership-checkbox'));
+      await user.click(screen.getByRole('button', { name: /Conferma Possesso/i }));
+
+      await waitFor(() => expect(mockToastError).toHaveBeenCalledWith('Network error'));
+      expect(homeIsInvalidated()).toBe(false);
     });
   });
 

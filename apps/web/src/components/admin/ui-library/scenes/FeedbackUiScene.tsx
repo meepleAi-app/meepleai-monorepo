@@ -11,7 +11,7 @@ export default function FeedbackUiScene() {
     <div className="space-y-8">
       {/* Alerts */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Alert</h3>
+        <h3 className="text-base font-semibold text-foreground">Alert</h3>
         <div className="space-y-3">
           <Alert>
             <Info className="h-4 w-4" />
@@ -39,10 +39,10 @@ export default function FeedbackUiScene() {
 
       {/* Progress */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Progress</h3>
+        <h3 className="text-base font-semibold text-foreground">Progress</h3>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <div className="flex justify-between font-nunito text-xs text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>PDF indexing</span>
               <span>78%</span>
             </div>
@@ -50,7 +50,7 @@ export default function FeedbackUiScene() {
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between font-nunito text-xs text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>Embedding generation</span>
               <span>42%</span>
             </div>
@@ -58,7 +58,7 @@ export default function FeedbackUiScene() {
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between font-nunito text-xs text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>Complete</span>
               <span>100%</span>
             </div>
@@ -69,7 +69,7 @@ export default function FeedbackUiScene() {
 
       {/* Skeleton */}
       <div className="space-y-3">
-        <h3 className="font-quicksand text-base font-semibold text-foreground">Skeleton</h3>
+        <h3 className="text-base font-semibold text-foreground">Skeleton</h3>
         <div className="space-y-3 rounded-xl border border-border/60 p-4">
           <div className="flex items-center gap-3">
             <Skeleton className="h-12 w-12 rounded-full" />

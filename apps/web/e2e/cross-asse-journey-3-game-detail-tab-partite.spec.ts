@@ -1,12 +1,15 @@
 /**
  * Cross-Asse Journey #3 — Game Detail "Storico partite" rail (sessions tab).
  *
- * Anna (user) navigates to `/games/${gameId}` → clicks the **Sessioni** tab →
+ * Anna (user) navigates to `/games/${gameId}?vista=catalogo` → clicks the **Sessioni** tab →
  * verifies the `GameDetailSessionsRail` renders correctly with:
  *   - T4.1: happy path 15-seed → 5-cap (BE Take(5)) — rail shows 5 cards + viewAll visible
  *   - T4.2: boundary 0 sessions — rail empty-state (`data-empty=true`), no viewAll
  *   - T4.3: boundary 3 sessions — 3 cards + viewAll IS visible (no threshold guard)
  *   - T4.4: viewAll navigation — URL changes to `/games/${id}/sessions`
+ *
+ * #5315: the game is in Anna's library, so `/games/${gameId}` sends her to its own page, `/library/${gameId}`.
+ * The sessions rail stays on the catalog page, which `?vista=catalogo` («Vedi nel catalogo ›» of the game page) keeps.
  *
  * **Initial state** (DEC-C-1 journey3):
  *   - 0 GameNight
@@ -142,7 +145,7 @@ test.describe('Cross-Asse Journey #3 — Game Detail "Storico partite" tab', () 
     }
 
     // Act: navigate to game detail
-    await page.goto(`/games/${libraryGameId}`);
+    await page.goto(`/games/${libraryGameId}?vista=catalogo`);
     await expect(page.locator('[data-slot="game-detail-view"]')).toBeVisible({ timeout: 15_000 });
 
     // Click Sessioni tab
@@ -184,7 +187,7 @@ test.describe('Cross-Asse Journey #3 — Game Detail "Storico partite" tab', () 
     // Arrange: no seedUserGameSession calls — 0 sessions
 
     // Act: navigate to game detail
-    await page.goto(`/games/${libraryGameId}`);
+    await page.goto(`/games/${libraryGameId}?vista=catalogo`);
     await expect(page.locator('[data-slot="game-detail-view"]')).toBeVisible({ timeout: 15_000 });
 
     const sessionsTab = page.locator('#game-detail-tab-sessions');
@@ -239,7 +242,7 @@ test.describe('Cross-Asse Journey #3 — Game Detail "Storico partite" tab', () 
     }
 
     // Act
-    await page.goto(`/games/${libraryGameId}`);
+    await page.goto(`/games/${libraryGameId}?vista=catalogo`);
     await expect(page.locator('[data-slot="game-detail-view"]')).toBeVisible({ timeout: 15_000 });
 
     const sessionsTab = page.locator('#game-detail-tab-sessions');
@@ -289,7 +292,7 @@ test.describe('Cross-Asse Journey #3 — Game Detail "Storico partite" tab', () 
     }
 
     // Act
-    await page.goto(`/games/${libraryGameId}`);
+    await page.goto(`/games/${libraryGameId}?vista=catalogo`);
     await expect(page.locator('[data-slot="game-detail-view"]')).toBeVisible({ timeout: 15_000 });
 
     const sessionsTab = page.locator('#game-detail-tab-sessions');

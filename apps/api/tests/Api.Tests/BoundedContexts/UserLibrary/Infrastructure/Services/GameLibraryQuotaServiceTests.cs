@@ -180,7 +180,12 @@ public class GameLibraryQuotaServiceTests
         result.DenialReason.Should().NotBeNull();
         result.DenialReason.Should().Contain($"{maxGames} games");
         result.DenialReason.Should().Contain($"{tierValue} tier");
-        result.DenialReason.Should().Contain("Upgrade your subscription");
+        // #5397 (#5286): the reason says what to do and offers no plan. It must not say «already in» either:
+        // the add-to-library endpoint turns that text into a 409 «already in your library».
+        result.DenialReason.Should().Contain("Remove a game");
+        result.DenialReason.Should().NotContainEquivalentOf("upgrade")
+            .And.NotContainEquivalentOf("subscription")
+            .And.NotContain("already in");
         result.CurrentCount.Should().Be(currentCount);
         result.MaxAllowed.Should().Be(maxGames);
     }

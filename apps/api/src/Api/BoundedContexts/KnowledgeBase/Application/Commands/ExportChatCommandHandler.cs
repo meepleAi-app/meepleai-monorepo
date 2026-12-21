@@ -2,6 +2,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
@@ -25,7 +26,7 @@ internal class ExportChatCommandHandler : ICommandHandler<ExportChatCommand, Exp
         // Retrieve thread
         var thread = await _threadRepository.GetByIdAsync(command.ThreadId, cancellationToken).ConfigureAwait(false);
         if (thread == null)
-            throw new InvalidOperationException($"Thread with ID {command.ThreadId} not found");
+            throw new NotFoundException("ChatThread", command.ThreadId.ToString());
 
         // Parse format
         var format = ParseFormat(command.Format);

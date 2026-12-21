@@ -98,7 +98,7 @@ function KpiCard({
       <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">{value}</p>
+      <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">{value}</p>
       <p className="mt-1 font-mono text-[11px]">{trend}</p>
 
       {sparkline && (
@@ -235,7 +235,7 @@ export function CostKpiStrip({ now = new Date() }: { now?: Date } = {}) {
         <p className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           Tetti AI
         </p>
-        <p className="mt-1 font-quicksand text-2xl font-bold text-foreground tabular-nums">
+        <p className="mt-1 text-2xl font-bold text-foreground tabular-nums">
           {monthlyCap != null ? (
             <>
               <span className="text-base font-semibold text-muted-foreground">$</span>

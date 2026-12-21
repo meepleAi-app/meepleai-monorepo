@@ -87,7 +87,7 @@ export function GameNightSessionsList({
     return (
       <Card>
         <CardContent className="pt-6">
-          <div className="text-center py-4 text-muted-foreground text-sm font-nunito">
+          <div className="text-center py-4 text-muted-foreground text-sm">
             <Gamepad2 className="h-8 w-8 mx-auto mb-2 opacity-40" />
             Nessuna partita ancora — aggiungi un gioco per iniziare!
           </div>
@@ -111,7 +111,7 @@ export function GameNightSessionsList({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base font-quicksand flex items-center gap-2">
+        <CardTitle className="text-base flex items-center gap-2">
           <Gamepad2 className="h-4 w-4" />
           Partite ({sessions.length})
         </CardTitle>
@@ -137,7 +137,7 @@ export function GameNightSessionsList({
                   {session.playOrder}
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-medium truncate font-nunito">{session.gameTitle}</p>
+                  <p className="text-sm font-medium truncate">{session.gameTitle}</p>
                   {session.startedAt && (
                     <p className="text-[11px] text-muted-foreground">
                       {new Date(session.startedAt).toLocaleTimeString('it-IT', {

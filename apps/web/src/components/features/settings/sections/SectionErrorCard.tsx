@@ -19,7 +19,7 @@ export function SectionErrorCard({ label, message, onRetry }: Props): React.JSX.
     >
       <AlertCircle className="h-5 w-5 text-destructive-text shrink-0 mt-0.5" aria-hidden />
       <div className="flex-1">
-        <h3 className="font-quicksand font-bold text-foreground">Errore caricamento — {label}</h3>
+        <h3 className="font-bold text-foreground">Errore caricamento — {label}</h3>
         <p className="text-sm text-muted-foreground mt-1">
           {message ?? 'Impossibile caricare questa sezione. Riprova.'}
         </p>

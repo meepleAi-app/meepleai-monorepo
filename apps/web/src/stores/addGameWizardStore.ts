@@ -12,6 +12,7 @@ import { devtools } from 'zustand/middleware';
 import { toast } from '@/components/layout';
 import { api } from '@/lib/api';
 import { ERROR_MESSAGES } from '@/lib/errors/messages';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 import { logger } from '@/lib/logger';
 import type { Game } from '@/types/domain';
 
@@ -265,6 +266,9 @@ export const useAddGameWizardStore = create<AddGameWizardState>()(
               }
             }
           }
+
+          // La home «I miei giochi» (#5464) legge l'elenco in cache: il gioco aggiunto deve comparirci.
+          void invalidateLibraryHome();
 
           const gameName = isCustomGame ? customGameData?.name : selectedGame?.title;
           toast.success(ADD_GAME_WIZARD_MESSAGES.gameAdded(gameName ?? ''));

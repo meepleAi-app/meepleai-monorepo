@@ -1,9 +1,11 @@
 /**
  * PdfInlineViewer — shared inline PDF viewer with feature-flagged toolbar.
  *
- * Extracts the PdfRenderer interior of CitationPdfTab.tsx (apps/web/src/components/features/game-chat/)
- * into a reusable shared component. Consumers control toolbar surface via `features` prop:
- *   - antiLeak: contextmenu blocked + select-none + "🔒 Solo visualizzazione" badge
+ * It began as the PdfRenderer interior of the chat's citation tab, which #5367 deleted; today it serves the
+ * admin KB preview (`KbDocPreviewPanel`) and `PdfQuoteViewer`, and, through `PdfPageCanvas` and `usePdfDocument`, the
+ * page viewer of the game chat (`ManualPageViewer`). Consumers control toolbar surface via `features` prop:
+ *   - antiLeak: contextmenu blocked + select-none + "🔒 Solo visualizzazione" badge (no production caller sets it
+ *     since that tab went; `PdfInlineViewer.test.tsx` keeps the behaviour covered)
  *   - download: <a download> button linking to /api/v1/pdfs/{id}/download
  *   - openInTab: <a target="_blank" rel="noopener noreferrer"> button
  *   - jumpToPage: numeric input with form submit, clamped [1, numPages]
@@ -15,7 +17,6 @@
  *
  * Spec: docs/superpowers/specs/2026-05-30-sp5-admin-kb-f3-fu5-preview-tab-design.md
  * Plan: docs/superpowers/plans/2026-05-30-sp5-admin-kb-f3-fu5-preview-tab.md (Task 1)
- * Pattern source: apps/web/src/components/features/game-chat/CitationPdfTab.tsx
  */
 'use client';
 
@@ -28,6 +29,7 @@ import {
   type ChangeEvent,
   type FormEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 
 import clsx from 'clsx';
@@ -114,6 +116,173 @@ function PdfSpinner({ className }: { readonly className: string }): ReactElement
   );
 }
 
+// ─── #5367 (C13): la lettura del PDF e la pagina resa, riusabili fuori dal visore ─────────────────────
+//
+// La chat del gioco apre una pagina del manuale dopo l'altra e ha una barra sua, in italiano. Le serve il
+// documento e la pagina, non il visore intero: montato per intero riscaricherebbe il PDF a ogni cambio di
+// pagina e porterebbe una barra che non è la sua. Il visore di sempre li usa a sua volta, così c'è un solo
+// modo di scaricare il PDF e un solo modo di renderne una pagina. I `dynamic(..., { ssr: false })` restano
+// qui sopra: chi importa questi due pezzi non tocca react-pdf.
+
+/** Come sta la lettura di un PDF dal server. */
+export type PdfDocumentLoad =
+  | { readonly status: 'loading' }
+  | { readonly status: 'ready'; readonly blob: Blob }
+  | {
+      readonly status: 'error';
+      /**
+       * `unavailable`: il server rifiuta (403, 404), e riprovare non cambia niente.
+       * `network`: ogni altro caso, che un nuovo tentativo può sistemare.
+       */
+      readonly reason: 'unavailable' | 'network';
+      readonly message: string;
+    };
+
+const LOADING: PdfDocumentLoad = { status: 'loading' };
+
+/** 403 e 404: il download non è consentito a chi chiede, o il documento non c'è più (#5299). */
+function isUnavailable(status: number): boolean {
+  return status === 403 || status === 404;
+}
+
+function isAbortError(err: unknown): boolean {
+  return (
+    typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+/** Una lettura conclusa, col documento e il tentativo a cui appartiene. */
+interface SettledRead {
+  readonly documentId: string;
+  readonly attempt: number;
+  readonly load: PdfDocumentLoad;
+}
+
+/**
+ * Scarica il PDF dall'indirizzo del download, con le credenziali.
+ *
+ * Dipende solo dall'id: cambiare documento annulla la lettura di prima e riparte da `loading`, già nel render
+ * in cui l'id cambia (mai il PDF del documento sbagliato). `retry` rilegge lo stesso documento.
+ * L'esito si riferisce sempre al documento e al tentativo correnti: una lettura annullata che arriva in ritardo
+ * non conta.
+ */
+export function usePdfDocument(documentId: string): {
+  readonly load: PdfDocumentLoad;
+  readonly retry: () => void;
+} {
+  const [attempt, setAttempt] = useState(0);
+  const [settled, setSettled] = useState<SettledRead | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const conclude = (load: PdfDocumentLoad): void => {
+      if (!controller.signal.aborted) setSettled({ documentId, attempt, load });
+    };
+
+    fetch(api.pdf.getPdfDownloadUrl(documentId), {
+      credentials: 'include',
+      signal: controller.signal,
+    })
+      .then(async res => {
+        if (!res.ok) {
+          conclude({
+            status: 'error',
+            reason: isUnavailable(res.status) ? 'unavailable' : 'network',
+            message: `HTTP ${res.status}: ${res.statusText}`,
+          });
+          return;
+        }
+        conclude({ status: 'ready', blob: await res.blob() });
+      })
+      .catch((err: unknown) => {
+        if (isAbortError(err)) return;
+        conclude({
+          status: 'error',
+          reason: 'network',
+          message: err instanceof Error ? err.message : String(err),
+        });
+      });
+
+    return () => controller.abort();
+  }, [documentId, attempt]);
+
+  const retry = useCallback(() => setAttempt(n => n + 1), []);
+
+  const load =
+    settled !== null && settled.documentId === documentId && settled.attempt === attempt
+      ? settled.load
+      : LOADING;
+  return { load, retry };
+}
+
+export interface PdfPageCanvasProps {
+  readonly file: Blob;
+  readonly pageNumber: number;
+  readonly scale: number;
+  /** Il documento è stato letto da pdfjs: quante pagine ha. */
+  readonly onDocumentLoad: (numPages: number) => void;
+  /** pdfjs non riesce a leggere il documento. */
+  readonly onDocumentError: (error: Error) => void;
+  /** La misura della pagina a scala 1, in punti: serve a calcolare la scala che la fa entrare in un riquadro. */
+  readonly onPageSize?: (size: { readonly width: number; readonly height: number }) => void;
+  /** Default `false`: la pagina è l'immagine, senza testo selezionabile. */
+  readonly renderTextLayer?: boolean;
+  readonly customTextRenderer?: (item: { str: string }) => string;
+  readonly onRenderTextLayerSuccess?: () => void;
+  /** Stanno dentro la pagina e ne seguono la misura (gli overlay a percentuale). */
+  readonly children?: ReactNode;
+}
+
+/** Il documento e la pagina di react-pdf, senza barra: pagina e scala le decide chi lo monta. */
+export function PdfPageCanvas({
+  file,
+  pageNumber,
+  scale,
+  onDocumentLoad,
+  onDocumentError,
+  onPageSize,
+  renderTextLayer = false,
+  customTextRenderer,
+  onRenderTextLayerSuccess,
+  children,
+}: PdfPageCanvasProps): ReactElement {
+  return (
+    // SP-D (#3408): center + shrink-wrap the page so the react-pdf `.react-pdf__Page`
+    // ancestor hugs the canvas (not the full container width). Otherwise the block Page div
+    // fills the container and the %-based bbox overlay (its child) misaligns for pages
+    // narrower than A4. Mirrors the proven PdfPageModal `flex justify-center` layout.
+    <div className="flex justify-center">
+      <Document
+        file={file}
+        onLoadSuccess={({ numPages }) => onDocumentLoad(numPages)}
+        onLoadError={onDocumentError}
+        loading={null}
+        error={null}
+      >
+        <Page
+          pageNumber={pageNumber}
+          scale={scale}
+          renderAnnotationLayer={false}
+          // Fra una pagina e l'altra react-pdf mostra `loading`, di default «Loading page…»: un testo in inglese che
+          // salta fuori a ogni ‹ e ›. Chi monta il canvas ha i suoi testi, e la pagina che arriva basta.
+          loading={null}
+          renderTextLayer={renderTextLayer}
+          customTextRenderer={customTextRenderer}
+          onRenderTextLayerSuccess={onRenderTextLayerSuccess}
+          // `originalWidth`/`originalHeight` sono la pagina a scala 1; `width`/`height` seguono la scala corrente.
+          onLoadSuccess={
+            onPageSize
+              ? page => onPageSize({ width: page.originalWidth, height: page.originalHeight })
+              : undefined
+          }
+        >
+          {children}
+        </Page>
+      </Document>
+    </div>
+  );
+}
+
 export interface PdfInlineViewerFeatures {
   readonly antiLeak?: boolean;
   readonly download?: boolean;
@@ -158,9 +327,9 @@ export function PdfInlineViewer({
 }: PdfInlineViewerProps): ReactElement {
   const [numPages, setNumPages] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(initialPage);
-  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
+  const { load } = usePdfDocument(documentId);
+  // pdfjs rifiuta il file scaricato (non è un PDF, è corrotto): l'errore è del documento, non del download.
+  const [documentError, setDocumentError] = useState<string | null>(null);
   const [zoom, setZoom] = useState<ZoomState>(defaultZoom);
   const [containerWidth, setContainerWidth] = useState<number>(800);
   const [jumpInput, setJumpInput] = useState<string>(String(initialPage));
@@ -188,42 +357,25 @@ export function PdfInlineViewer({
     [highlightQuote, hasRects]
   );
 
-  const onDocumentLoadSuccess = useCallback(({ numPages: n }: { numPages: number }) => {
-    setNumPages(n);
-  }, []);
-
   const onDocumentLoadError = useCallback((err: Error) => {
-    setLoadError(`PDF non leggibile: ${err.message}`);
+    setDocumentError(`PDF non leggibile: ${err.message}`);
   }, []);
 
-  // Fetch blob with credentials. Mirror of CitationPdfTab fetch-blob lifecycle.
+  const loading = load.status === 'loading';
+  const pdfBlob = load.status === 'ready' ? load.blob : null;
+  const loadError = load.status === 'error' ? load.message : documentError;
+
+  // Un altro documento: si riparte da capo. Il PDF lo scarica usePdfDocument, che dipende solo dall'id.
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setLoadError(null);
     setNumPages(0);
+    setDocumentError(null);
+  }, [documentId]);
+
+  // La pagina chiesta cambia (o cambia il documento): si va a quella pagina. Non si riscarica il PDF (#5367).
+  useEffect(() => {
     setCurrentPage(initialPage);
-    setPdfBlob(null);
     setJumpInput(String(initialPage));
-
-    fetch(downloadUrl, { credentials: 'include', signal: controller.signal })
-      .then(res => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-        return res.blob();
-      })
-      .then(blob => {
-        setPdfBlob(blob);
-        setLoading(false);
-      })
-      .catch((err: Error) => {
-        if (err.name !== 'AbortError') {
-          setLoadError(err.message);
-          setLoading(false);
-        }
-      });
-
-    return () => controller.abort();
-  }, [downloadUrl, initialPage]);
+  }, [documentId, initialPage]);
 
   // #3447 slice: fetch persisted image-table regions on open (independent of the blob fetch).
   useEffect(() => {
@@ -391,39 +543,27 @@ export function PdfInlineViewer({
           </div>
         )}
         {pdfBlob && !loadError && (
-          // SP-D (#3408): center + shrink-wrap the page so the react-pdf `.react-pdf__Page`
-          // ancestor hugs the canvas (not the full container width). Otherwise the block Page div
-          // fills the container and the %-based bbox overlay (its child) misaligns for pages
-          // narrower than A4. Mirrors the proven PdfPageModal `flex justify-center` layout.
-          <div className="flex justify-center">
-            <Document
-              file={pdfBlob}
-              onLoadSuccess={onDocumentLoadSuccess}
-              onLoadError={onDocumentLoadError}
-              loading={null}
-              error={null}
-            >
-              <Page
-                pageNumber={currentPage}
-                scale={scale}
-                renderAnnotationLayer={false}
-                renderTextLayer={renderTextLayer || (!!highlightQuote && !hasRects)}
-                customTextRenderer={
-                  quoteRenderer ? ({ str }) => quoteRenderer.render({ str }) : undefined
-                }
-                onRenderTextLayerSuccess={
-                  quoteRenderer && onQuoteMatch
-                    ? () => onQuoteMatch(quoteRenderer.matched())
-                    : undefined
-                }
-              >
-                {pageRects.length > 0 ? <PdfBBoxOverlay rects={pageRects} /> : null}
-                {pageImageRegions.length > 0 ? (
-                  <PdfImageRegionOverlay rects={pageImageRegions} />
-                ) : null}
-              </Page>
-            </Document>
-          </div>
+          <PdfPageCanvas
+            file={pdfBlob}
+            pageNumber={currentPage}
+            scale={scale}
+            onDocumentLoad={setNumPages}
+            onDocumentError={onDocumentLoadError}
+            renderTextLayer={renderTextLayer || (!!highlightQuote && !hasRects)}
+            customTextRenderer={
+              quoteRenderer ? ({ str }) => quoteRenderer.render({ str }) : undefined
+            }
+            onRenderTextLayerSuccess={
+              quoteRenderer && onQuoteMatch
+                ? () => onQuoteMatch(quoteRenderer.matched())
+                : undefined
+            }
+          >
+            {pageRects.length > 0 ? <PdfBBoxOverlay rects={pageRects} /> : null}
+            {pageImageRegions.length > 0 ? (
+              <PdfImageRegionOverlay rects={pageImageRegions} />
+            ) : null}
+          </PdfPageCanvas>
         )}
       </div>
     </div>

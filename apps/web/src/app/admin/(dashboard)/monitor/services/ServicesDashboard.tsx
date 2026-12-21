@@ -243,9 +243,7 @@ function CategoryGroup({
           ) : (
             <ChevronRight className="h-4 w-4 text-muted-foreground" />
           )}
-          <span className={cn('font-quicksand font-semibold text-sm', CATEGORY_COLORS[category])}>
-            {category}
-          </span>
+          <span className={cn('font-semibold text-sm', CATEGORY_COLORS[category])}>{category}</span>
           <span className="text-xs text-muted-foreground">({services.length})</span>
           {unhealthyCount > 0 && (
             <Badge variant="destructive" className="text-xs ml-1">

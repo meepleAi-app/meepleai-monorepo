@@ -1,6 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
 using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using FluentValidation;
@@ -26,6 +27,10 @@ namespace Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 /// conflict would end the processing <c>Failed</c>. <c>BackfillPdfCoversJob</c> waits for
 /// <c>Ready</c> for the same reason. The wizard applies the cover at step 5, once the indexing is
 /// done.
+/// </para>
+/// <para>
+/// #5281: only from a public PDF of the game (<c>PdfVisibility.MayBecomeTheCatalogCover</c>); a PDF that is not public is
+/// a 409.
 /// </para>
 /// </remarks>
 /// <returns>The stored key of the cover.</returns>
@@ -69,7 +74,7 @@ internal sealed class SetPdfCoverFromPageCommandHandler : ICommandHandler<SetPdf
         var pdf = await _dbContext.PdfDocuments
             .AsNoTracking()
             .Where(p => p.Id == command.PdfDocumentId)
-            .Select(p => new { p.SharedGameId, p.ProcessingState, p.PageCount })
+            .Select(p => new { p.SharedGameId, p.PrivateGameId, p.IsPublic, p.ProcessingState, p.PageCount })
             .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException("PdfDocument", command.PdfDocumentId.ToString());
 
@@ -78,6 +83,16 @@ internal sealed class SetPdfCoverFromPageCommandHandler : ICommandHandler<SetPdf
             // The cover event sets the cover of the PDF's own game: a PDF of another game would
             // change that game's cover, not this one.
             throw new ConflictException("The PDF is not one of this game's documents.");
+        }
+
+        // #5281: the catalog cover is shown to everyone, so it comes only from a public PDF of the game — the same rule
+        // the automatic covers follow (PdfCoverGeneratedEventHandler). The render runs with no requester, so without this
+        // an editor published a page of a user's own upload. An editor can make a catalog PDF public first (MayMakePublic).
+        if (!PdfVisibility.MayBecomeTheCatalogCover(pdf.IsPublic, pdf.SharedGameId, pdf.PrivateGameId))
+        {
+            throw new ConflictException(pdf.PrivateGameId is null
+                ? "Only a public PDF can become the game's cover: make the PDF public first."
+                : "The PDF belongs to a private game: it cannot become the catalog game's cover.");
         }
 
         if (!string.Equals(pdf.ProcessingState, nameof(PdfProcessingState.Ready), StringComparison.Ordinal))

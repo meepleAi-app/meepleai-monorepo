@@ -65,7 +65,7 @@ export function GameOverModal({ gameName, players, sessionId, onClose }: GameOve
           <div className="flex justify-center">
             <Crown className="h-10 w-10 text-amber-500 dark:text-amber-400" />
           </div>
-          <h2 className="text-2xl font-bold font-quicksand">Partita terminata!</h2>
+          <h2 className="text-2xl font-bold">Partita terminata!</h2>
           <p className="text-sm text-muted-foreground">{gameName}</p>
           {winner && (
             <p className="text-base font-semibold text-amber-700 dark:text-amber-300">

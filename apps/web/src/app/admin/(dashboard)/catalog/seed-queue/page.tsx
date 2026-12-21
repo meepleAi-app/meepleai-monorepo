@@ -26,7 +26,7 @@ export default function CatalogSeedQueuePage() {
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-4 border-b border-border bg-background/80 px-6 py-3 backdrop-blur-md">
         <div>
-          <h1 className="font-quicksand text-[20px] font-extrabold leading-tight tracking-tight text-foreground">
+          <h1 className="text-[20px] font-extrabold leading-tight tracking-tight text-foreground">
             Catalog seed queue
           </h1>
           <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">

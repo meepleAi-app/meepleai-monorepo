@@ -2,14 +2,14 @@
 
 | Field | Value |
 |---|---|
-| **Date** | 2026-06-09 |
+| **Date** | 2026-12-20 |
 | **Generator** | `pnpm lint:tokens:mockups` (DS-17-2) |
 | **Spec** | [`2026-06-09-mockup-to-app-drift-spec-panel-review.md`](../docs/superpowers/specs/2026-06-09-mockup-to-app-drift-spec-panel-review.md) |
 | **Scope** | `admin-mockups/**/*.{html,jsx,css}` |
-| **Total violations** | 1500 |
-| **Files scanned** | 334 |
-| **Files affected** | 13 |
-| **Baseline ceiling** | 1500 |
+| **Total violations** | 0 |
+| **Files scanned** | 252 |
+| **Files affected** | 0 |
+| **Baseline ceiling** | 0 |
 
 ## Forbidden legacy families
 
@@ -17,28 +17,16 @@ These names will be REMOVED in DS-16 (token bridge unwind). New mockup work must
 
 | Family | Pattern | Count |
 |---|---|---|
-| `bg-base` | `var(--bg-base)` | 12 |
+| `bg-base` | `var(--bg-base)` | 0 |
 | `gaming-*` | `var(--gaming-*)` | 0 |
 | `nh-*` | `var(--nh-*)` | 0 |
-| `e-*` | `var(--e-*)` | 1488 |
+| `e-*` | `var(--e-*)` | 0 |
 
 ## Violations by file
 
 | File | Count |
 |---|---|
-| `admin-mockups/mockup-meeplecard/meeple-card-visual-test.html` | 273 |
-| `admin-mockups/standalone/meeple-card-visual--multi-entity-grid.html` | 210 |
-| `admin-mockups/standalone/meeple-card-visual--table-view.html` | 210 |
-| `admin-mockups/standalone/meeple-card-visual--grid-view.html` | 204 |
-| `admin-mockups/standalone/meeple-card-visual--flip-card.html` | 201 |
-| `admin-mockups/standalone/meeple-card-visual--list-view.html` | 201 |
-| `admin-mockups/standalone/meeple-card-visual--carousel-3d.html` | 189 |
-| `admin-mockups/standalone/play-records--detail.html` | 2 |
-| `admin-mockups/standalone/play-records--list.html` | 2 |
-| `admin-mockups/standalone/play-records--new-step1-game.html` | 2 |
-| `admin-mockups/standalone/play-records--new-step2-players.html` | 2 |
-| `admin-mockups/standalone/play-records--new-step3-summary.html` | 2 |
-| `admin-mockups/standalone/play-records--stats.html` | 2 |
+| _(none)_ | 0 |
 
 ## CI gate semantics
 

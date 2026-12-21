@@ -25,7 +25,7 @@ test.describe('Admin Management Integration - Issue #903', () => {
     await page.fill('input[name="email"]', ADMIN_EMAIL);
     await page.fill('input[name="password"]', ADMIN_PASSWORD);
     await page.click('button[type="submit"]');
-    await page.waitForURL('/dashboard', { timeout: 10000 });
+    await page.waitForURL('/library', { timeout: 10000 });
 
     // Navigate to management page
     await page.goto('/admin/management');

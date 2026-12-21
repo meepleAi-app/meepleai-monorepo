@@ -6,6 +6,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -119,7 +120,7 @@ public sealed class PgVectorStoreAdapterPrivateGameTests : IAsyncLifetime
         await _adapter!.IndexBatchAsync([AnEmbeddingOf(vectorDocumentId)], Ct);
 
         (await GameIdsOfTheEmbeddingsAsync(vectorDocumentId)).Should().Equal(privateGameId);
-        (await _adapter.SearchAsync(privateGameId, new Vector(MakeVector()), topK: 5, minScore: 0.0, cancellationToken: Ct))
+        (await _adapter.SearchAsync(privateGameId, new Vector(MakeVector()), topK: 5, minScore: 0.0, viewer: PdfViewer.User(_userId), cancellationToken: Ct))
             .Should().ContainSingle("la ricerca vettoriale sul gioco privato trova il suo passaggio");
     }
 

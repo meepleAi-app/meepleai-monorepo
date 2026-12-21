@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Api.BoundedContexts.GameManagement.Application.DTOs;
+using Api.Infrastructure.Security;
 using Microsoft.Extensions.Caching.Distributed;
 
 namespace Api.BoundedContexts.GameManagement.Application.Services;
@@ -317,32 +318,9 @@ internal class EditorLockService : IEditorLockService
     }
 
     /// <summary>
-    /// Masks email for privacy: john.doe@example.com -> j***@e***.com
+    /// The holder named to another editor: <c>john.doe@example.com</c> → <c>j***@e***.com</c>, the mask the user
+    /// search and the regulars use too (#5374).
     /// </summary>
-    private static string MaskEmail(string email)
-    {
-        if (string.IsNullOrEmpty(email))
-        {
-            return "Unknown user";
-        }
-
-        var parts = email.Split('@');
-        if (parts.Length != 2)
-        {
-            return "***";
-        }
-
-        var localPart = parts[0];
-        var domainParts = parts[1].Split('.');
-
-        var maskedLocal = localPart.Length > 0
-            ? $"{localPart[0]}***"
-            : "***";
-
-        var maskedDomain = domainParts.Length > 0
-            ? $"{domainParts[0][0]}***.{domainParts[^1]}"
-            : "***";
-
-        return $"{maskedLocal}@{maskedDomain}";
-    }
+    private static string MaskEmail(string email) =>
+        string.IsNullOrEmpty(email) ? "Unknown user" : DataMasking.MaskEmailForDisplay(email);
 }

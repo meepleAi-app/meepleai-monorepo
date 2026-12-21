@@ -69,9 +69,7 @@ export function AlertHistoryTab() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-            Alert History
-          </h2>
+          <h2 className="text-lg font-semibold tracking-tight text-foreground">Alert History</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             History of all system alerts and their resolution status.
           </p>

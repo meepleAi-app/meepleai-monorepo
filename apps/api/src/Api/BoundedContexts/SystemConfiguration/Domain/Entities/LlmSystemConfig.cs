@@ -45,9 +45,6 @@ public sealed class LlmSystemConfig
     public int BackgroundQuotaPercent { get; private set; } = DefaultBackgroundQuotaPercent;
     public int EvaluationQuotaPercent { get; private set; } = DefaultEvaluationQuotaPercent;
 
-    // Fallback chain (JSON array of provider names)
-    public string FallbackChainJson { get; private set; } = "[]";
-
     // Audit
     public DateTime CreatedAt { get; private set; }
     public DateTime? UpdatedAt { get; private set; }
@@ -61,8 +58,7 @@ public sealed class LlmSystemConfig
         int openDurationSeconds,
         int successThreshold,
         decimal dailyBudgetUsd,
-        decimal monthlyBudgetUsd,
-        string fallbackChainJson)
+        decimal monthlyBudgetUsd)
     {
         Id = id;
         CircuitBreakerFailureThreshold = failureThreshold;
@@ -70,7 +66,6 @@ public sealed class LlmSystemConfig
         CircuitBreakerSuccessThreshold = successThreshold;
         DailyBudgetUsd = dailyBudgetUsd;
         MonthlyBudgetUsd = monthlyBudgetUsd;
-        FallbackChainJson = fallbackChainJson;
         CreatedAt = DateTime.UtcNow;
     }
 
@@ -85,8 +80,7 @@ public sealed class LlmSystemConfig
             openDurationSeconds: 30,
             successThreshold: 3,
             dailyBudgetUsd: DefaultDailyBudgetUsd,
-            monthlyBudgetUsd: DefaultMonthlyBudgetUsd,
-            fallbackChainJson: "[\"Ollama\",\"OpenRouter\"]");
+            monthlyBudgetUsd: DefaultMonthlyBudgetUsd);
     }
 
     public void UpdateCircuitBreakerSettings(int failureThreshold, int openDurationSeconds, int successThreshold, Guid? updatedBy = null)
@@ -138,13 +132,6 @@ public sealed class LlmSystemConfig
         DegradeThresholdPercent = degradeThresholdPercent;
         BackgroundQuotaPercent = backgroundQuotaPercent;
         EvaluationQuotaPercent = evaluationQuotaPercent;
-        UpdatedAt = DateTime.UtcNow;
-        UpdatedByUserId = updatedBy;
-    }
-
-    public void UpdateFallbackChain(string fallbackChainJson, Guid? updatedBy = null)
-    {
-        FallbackChainJson = fallbackChainJson ?? throw new ArgumentNullException(nameof(fallbackChainJson));
         UpdatedAt = DateTime.UtcNow;
         UpdatedByUserId = updatedBy;
     }

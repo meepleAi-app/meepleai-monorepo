@@ -45,7 +45,7 @@ export function GameNightPlanningLayout({
       {/* Left column — info, players */}
       <div className="space-y-6">
         <div>
-          <h2 className="text-xl font-bold font-quicksand">{title}</h2>
+          <h2 className="text-xl font-bold">{title}</h2>
         </div>
 
         <div>

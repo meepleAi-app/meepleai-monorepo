@@ -4,8 +4,8 @@ namespace Api.BoundedContexts.Administration.Application.Commands;
 
 /// <summary>
 /// Command to seed the badsworm@gmail.com persona dogfood data:
-/// 10 library entries (incl. Nanolith libro game) with mixed KB processing
-/// states for UI dashboard validation. Idempotent. Runs after the Catalog
+/// 10 library entries (incl. Nanolith libro game). Idempotent. Since #5280 it creates
+/// no mock PDF documents, and deletes the ones earlier runs left. Runs after the Catalog
 /// seed layer (Dev + Staging profiles only) so the SharedGames it references
 /// are guaranteed to exist.
 ///

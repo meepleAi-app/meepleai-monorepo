@@ -318,8 +318,12 @@ export function CameraViewfinder({
             role="status"
             aria-live="polite"
             className={clsx(
-              'absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-bold text-white whitespace-nowrap font-display',
-              detectionFailed ? 'bg-entity-event/95' : isOk ? 'bg-entity-toolkit/95' : 'bg-foreground/70'
+              'absolute -bottom-9 left-1/2 -translate-x-1/2 rounded-full px-3.5 py-1.5 text-xs font-bold text-white whitespace-nowrap',
+              detectionFailed
+                ? 'bg-entity-event/95'
+                : isOk
+                  ? 'bg-entity-toolkit/95'
+                  : 'bg-foreground/70'
             )}
           >
             {hintText}

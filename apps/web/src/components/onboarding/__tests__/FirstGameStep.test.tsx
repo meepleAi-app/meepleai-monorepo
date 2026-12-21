@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { renderWithQuery } from '@/__tests__/utils/query-test-utils';
+import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { getQueryClient } from '@/lib/queryClient';
 
 import { FirstGameStep } from '../FirstGameStep';
 
@@ -179,6 +181,40 @@ describe('FirstGameStep', () => {
     expect(screen.getByTestId('first-game-selected')).toHaveTextContent('Catan');
     expect(onComplete).not.toHaveBeenCalled();
     expect(onGameAdded).not.toHaveBeenCalled();
+  });
+
+  // #5464: la home «I miei giochi» (`/library`) tiene l'elenco in cache e al ritorno sulla pagina lo rilegge solo se è
+  // segnato da rileggere (`refetchOnMount: true`): il primo gioco aggiunto deve segnarla, un'aggiunta rifiutata no.
+  describe('library home (#5464)', () => {
+    const homeIsInvalidated = () =>
+      getQueryClient().getQueryState(libraryHomeKey)?.isInvalidated === true;
+
+    beforeEach(() => {
+      getQueryClient().setQueryData(libraryHomeKey, { games: [] });
+    });
+
+    it('adding the game marks the home to be read again', async () => {
+      mockAddGame.mockResolvedValueOnce({});
+      const user = renderStep();
+      await pick(user, CATAN, 'Catan');
+      expect(homeIsInvalidated()).toBe(false);
+
+      await user.click(addButton());
+
+      await waitFor(() => expect(onComplete).toHaveBeenCalled());
+      expect(homeIsInvalidated()).toBe(true);
+    });
+
+    it('a refused add leaves it alone', async () => {
+      mockAddGame.mockRejectedValueOnce(new Error('Library is full'));
+      const user = renderStep();
+      await pick(user, CATAN, 'Catan');
+
+      await user.click(addButton());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Library is full');
+      expect(homeIsInvalidated()).toBe(false);
+    });
   });
 
   // #4155: il cancello RAG apre il manuale solo a chi dichiara di possedere il gioco. Nell'onboarding

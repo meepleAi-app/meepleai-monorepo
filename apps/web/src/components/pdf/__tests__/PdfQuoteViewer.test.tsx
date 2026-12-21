@@ -1,9 +1,10 @@
 /**
  * PdfQuoteViewer — unit test del wiring verso PdfInlineViewer.
  *
- * SP0 (#3404, epic #3403): il viewer deve accettare un `features` opzionale così
- * da poter essere montato con antiLeak nel percorso chat (CitationPdfTab), pur
- * mantenendo il default storico {jumpToPage, zoom} per mechanic-card/admin.
+ * SP0 (#3404, epic #3403): il viewer accetta un `features` opzionale e lo inoltra
+ * a PdfInlineViewer (qui con antiLeak, che nessun chiamante di produzione passa più:
+ * il percorso chat che lo faceva non c'è), pur mantenendo il default storico
+ * {jumpToPage, zoom} per mechanic-card/admin.
  */
 import { render } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';

@@ -418,35 +418,6 @@ export interface IAuthPage extends IBasePage {
   assertValidationError(message: string | RegExp): Promise<void>;
 }
 
-export interface IChatPage extends IBasePage {
-  // Actions
-  askQuestion(question: string): Promise<void>;
-  waitForAnswer(): Promise<void>;
-  askQuestionAndWait(question: string): Promise<void>;
-  getLastAnswer(): Promise<string>;
-  getCitations(): Promise<ChatSource[]>;
-  clickCitation(index: number): Promise<void>;
-  likeAnswer(): Promise<void>;
-  dislikeAnswer(): Promise<void>;
-  editMessage(messageIndex: number, newText: string): Promise<void>;
-  deleteMessage(messageIndex: number): Promise<void>;
-  exportConversation(format: 'json' | 'txt'): Promise<void>;
-  selectGame(gameName: string): Promise<void>;
-
-  // Game Context
-  waitForGameContext(): Promise<void>;
-  getActiveGameName(): Promise<string | null>;
-  waitForResponseComplete(): Promise<void>;
-  getResponseText(): Promise<string>;
-
-  // Assertions
-  assertChatPageVisible(): Promise<void>;
-  assertLoginRequired(): Promise<void>;
-  assertAnswerContains(text: string): Promise<void>;
-  assertCitationVisible(title: string): Promise<void>;
-  loginFromRedirect(email: string, password: string): Promise<void>;
-}
-
 export interface IEditorPage extends IBasePage {
   // Mode switching
   switchToRichTextMode(): Promise<void>;

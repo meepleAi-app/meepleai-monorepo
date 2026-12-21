@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Api.BoundedContexts.GameManagement.Application.Commands;
-using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Api.Tests.BoundedContexts.GameManagement.TestHelpers;
 using Moq;
 using Xunit;
 using FluentAssertions;
@@ -14,23 +14,19 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Handlers;
 
 /// <summary>
 /// Tests for UpdateGameStateCommandHandler.
-/// Issue #2403: GameSessionState Entity
+/// Issue #2403: GameSessionState Entity. Issue #5236: only the session creator updates the state.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 public class UpdateGameStateCommandHandlerTests
 {
-    private readonly Mock<IGameSessionStateRepository> _stateRepositoryMock;
-    private readonly Mock<IUnitOfWork> _unitOfWorkMock;
-    private readonly UpdateGameStateCommandHandler _handler;
+    private readonly Guid _sessionId = Guid.NewGuid();
+    private readonly Mock<IGameSessionStateRepository> _stateRepositoryMock = new();
+    private readonly Mock<IUnitOfWork> _unitOfWorkMock = new();
 
-    public UpdateGameStateCommandHandlerTests()
-    {
-        _stateRepositoryMock = new Mock<IGameSessionStateRepository>();
-        _unitOfWorkMock = new Mock<IUnitOfWork>();
-        _handler = new UpdateGameStateCommandHandler(
-            _stateRepositoryMock.Object,
+    private UpdateGameStateCommandHandler HandlerFor(Guid? ownerId) =>
+        new(_stateRepositoryMock.Object,
+            SessionOwnerDoubles.RepositoryWith(_sessionId, ownerId).Object,
             _unitOfWorkMock.Object);
-    }
 
     [Fact]
     public async Task Handle_WithExistingState_UpdatesAndReturnsDto()
@@ -38,19 +34,21 @@ public class UpdateGameStateCommandHandlerTests
         // Arrange
         var state = CreateGameSessionState();
         var newState = JsonDocument.Parse("{\"turn\": 2, \"players\": [\"Alice\", \"Bob\"]}");
-        var command = new UpdateGameStateCommand(state.Id, newState);
+        var command = new UpdateGameStateCommand(_sessionId, SessionOwnerDoubles.Creator, newState);
 
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(state);
 
         // Act
-        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator).Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
         result.Id.Should().Be(state.Id);
         result.Version.Should().Be(2); // Version incremented
+        result.LastUpdatedBy.Should().Be(SessionOwnerDoubles.Creator.ToString(),
+            because: "#5236: the author of the change is the authenticated caller, no longer \"system\"");
 
         _stateRepositoryMock.Verify(r => r.UpdateAsync(state, It.IsAny<CancellationToken>()), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -60,21 +58,54 @@ public class UpdateGameStateCommandHandlerTests
     public async Task Handle_WithNonExistentState_ThrowsNotFoundException()
     {
         // Arrange
-        var stateId = Guid.NewGuid();
-        var newState = JsonDocument.Parse("{\"turn\": 1}");
-        var command = new UpdateGameStateCommand(stateId, newState);
+        var command = new UpdateGameStateCommand(_sessionId, SessionOwnerDoubles.Creator, JsonDocument.Parse("{\"turn\": 1}"));
 
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(stateId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((GameSessionState?)null);
 
         // Act & Assert
-        var act =
-            () => _handler.Handle(command, TestContext.Current.CancellationToken);
+        var act = () => HandlerFor(SessionOwnerDoubles.Creator).Handle(command, TestContext.Current.CancellationToken);
         var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
 
         exception.Message.Should().Contain("GameSessionState");
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [MemberData(nameof(NotTheCreator))]
+    public async Task Handle_WhenTheCallerIsNotTheCreator_IsForbiddenAndTouchesNothing(Guid? ownerId)
+    {
+        // #5236: someone else's session, or one with no owner (NULL belongs to nobody).
+        var command = new UpdateGameStateCommand(_sessionId, SessionOwnerDoubles.Creator, JsonDocument.Parse("{\"x\": 1}"));
+
+        var act = () => HandlerFor(ownerId).Handle(command, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSessionDoesNotExist_IsNotFound()
+    {
+        var command = new UpdateGameStateCommand(Guid.NewGuid(), SessionOwnerDoubles.Creator, JsonDocument.Parse("{}"));
+
+        var act = () => HandlerFor(SessionOwnerDoubles.Creator).Handle(command, TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Contain("GameSession");
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WithAnEmptyRequester_IsRejectedBeforeReading()
+    {
+        var command = new UpdateGameStateCommand(_sessionId, Guid.Empty, JsonDocument.Parse("{}"));
+
+        var act = () => HandlerFor(ownerId: null).Handle(command, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -82,21 +113,20 @@ public class UpdateGameStateCommandHandlerTests
     {
         // Arrange
         var state = CreateGameSessionState();
-        var newState = JsonDocument.Parse("{\"data\": \"test\"}");
-        var command = new UpdateGameStateCommand(state.Id, newState);
+        var command = new UpdateGameStateCommand(_sessionId, SessionOwnerDoubles.Creator, JsonDocument.Parse("{\"data\": \"test\"}"));
 
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
 
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, token))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, token))
             .ReturnsAsync(state);
 
         // Act
-        await _handler.Handle(command, token);
+        await HandlerFor(SessionOwnerDoubles.Creator).Handle(command, token);
 
         // Assert
-        _stateRepositoryMock.Verify(r => r.GetByIdAsync(state.Id, token), Times.Once);
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(_sessionId, token), Times.Once);
         _stateRepositoryMock.Verify(r => r.UpdateAsync(state, token), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(token), Times.Once);
     }
@@ -104,9 +134,7 @@ public class UpdateGameStateCommandHandlerTests
     [Fact]
     public async Task Handle_WithNullCommand_ThrowsArgumentNullException()
     {
-        // Act & Assert
-        var act =
-            () => _handler.Handle(null!, TestContext.Current.CancellationToken);
+        var act = () => HandlerFor(SessionOwnerDoubles.Creator).Handle(null!, TestContext.Current.CancellationToken);
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
@@ -116,25 +144,26 @@ public class UpdateGameStateCommandHandlerTests
         // Arrange
         var state = CreateGameSessionState();
         var initialVersion = state.Version;
-        var newState = JsonDocument.Parse("{\"updated\": true}");
-        var command = new UpdateGameStateCommand(state.Id, newState);
+        var command = new UpdateGameStateCommand(_sessionId, SessionOwnerDoubles.Creator, JsonDocument.Parse("{\"updated\": true}"));
 
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(state);
 
         // Act
-        var result = await _handler.Handle(command, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator).Handle(command, TestContext.Current.CancellationToken);
 
         // Assert
         result.Version.Should().Be(initialVersion + 1);
     }
 
-    private static GameSessionState CreateGameSessionState()
+    public static TheoryData<Guid?> NotTheCreator() => new() { SessionOwnerDoubles.Stranger, null };
+
+    private GameSessionState CreateGameSessionState()
     {
         return GameSessionState.Create(
             id: Guid.NewGuid(),
-            gameSessionId: Guid.NewGuid(),
+            gameSessionId: _sessionId,
             templateId: Guid.NewGuid(),
             initialState: JsonDocument.Parse("{\"turn\": 1}"),
             createdBy: "system"

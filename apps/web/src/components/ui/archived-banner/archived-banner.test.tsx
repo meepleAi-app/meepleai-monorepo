@@ -21,8 +21,9 @@ describe('ArchivedBanner', () => {
   });
 
   it('omits subtitle div when not provided', () => {
-    const { container } = render(<ArchivedBanner title="OK" />);
-    expect(container.querySelector('.font-display')).toBeNull();
+    render(<ArchivedBanner title="OK" />);
+    // Senza sottotitolo, accanto al titolo non c'è nient'altro.
+    expect(screen.getByText('OK').parentElement?.children).toHaveLength(1);
   });
 
   it('uses default 📦 icon', () => {

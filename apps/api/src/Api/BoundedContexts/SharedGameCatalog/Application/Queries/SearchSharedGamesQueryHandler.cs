@@ -4,6 +4,7 @@ using Api.BoundedContexts.SharedGameCatalog.Application.Services;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Services;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.Models;
 using Api.Services;
 using Api.Services.Pdf;
@@ -213,40 +214,34 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         // and the post-filter aggregate projection can close over the same locals
         // without duplicate evaluations.
         // ----------------------------------------------------------------------
-        // Soft-delete note (Spec §8 risk): Toolkit, AgentDefinition, and
-        // VectorDocument do NOT carry IsDeleted/DeletedAt columns on their
-        // domain entities — the project-wide soft-delete pattern (and matching
-        // EF Core HasQueryFilter) is not configured for these three types.
+        // Soft-delete note (Spec §8 risk): AgentDefinition and VectorDocument
+        // do NOT carry IsDeleted/DeletedAt columns on their domain entities —
+        // the project-wide soft-delete pattern (and matching EF Core
+        // HasQueryFilter) is not configured for these types.
         // No explicit `.Where(!e.IsDeleted)` guard is therefore added here.
         // If/when soft-delete is introduced (out of scope per spec §10 "no EF
         // migration in A.3a"), the filter blocks below and the projection
         // sub-queries must both be updated.
-        var ctxToolkits = _context.Toolkits;
         var ctxAgents = _context.AgentDefinitions;
-        var ctxVectors = _context.VectorDocuments;
+        // #5288: the KBs a catalog card counts are the PDFs that give the game a KB for everyone — the rule of the
+        // has_knowledge_base flag (KbIndex.PublicCatalogPdfs). The list is anonymous and one cached page serves every
+        // viewer: it cannot count a user's private upload, nor an index the search does not read.
+        var publicKbPdfs = KbIndex.PublicCatalogPdfs(_context);
         var topRatedThreshold = _topRatedThreshold;
         // Rolling window cutoff for NewThisWeekCount / IsNew. Computed once per
         // query so EF Core parameterizes a single timestamp constant rather than
         // re-evaluating `DateTime.UtcNow` per row.
         var newCutoff = DateTime.UtcNow.AddDays(-_newWindowDays);
+        // #5324: the KBs of publicKbPdfs whose index was first completed in the window. A reindex, a retry, a
+        // re-embedding or a RAG import does not make a KB new: they move IndexedAt, not FirstIndexedAt.
+        var newKbPdfs = KbIndex.PublicCatalogPdfsFirstIndexedSince(_context, newCutoff);
 
-        if (query.HasToolkit.HasValue)
+        // chip "with-toolkit": #5323, the catalog lists no toolkit. It counted personal dashboards (Toolkit, #5144),
+        // which have no publication state and stay their owners' (ADR-101); published GameToolkits: #5330. So the
+        // chip finds no game, and "without toolkit" is every game.
+        if (query.HasToolkit == true)
         {
-            // chip "with-toolkit": at least one *non-default* Toolkit (BR-02 from
-            // Issue #5144 — exclude the read-only system default) tied to any
-            // approved Game of this SharedGame.
-            if (query.HasToolkit.Value)
-            {
-                dbQuery = dbQuery.Where(g => _context.Toolkits.Any(t =>
-                    !t.IsDefault &&
-                    t.GameId == g.Id));
-            }
-            else
-            {
-                dbQuery = dbQuery.Where(g => !_context.Toolkits.Any(t =>
-                    !t.IsDefault &&
-                    t.GameId == g.Id));
-            }
+            dbQuery = dbQuery.Where(_ => false);
         }
 
         if (query.HasAgent.HasValue)
@@ -278,7 +273,7 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         if (query.IsNew.HasValue)
         {
             // chip "new": same NewThisWeekCount sum as the projection arm below
-            // (non-default Toolkits + Agents + KBs created in the rolling window),
+            // (Agents + KBs created in the rolling window),
             // gated by `>= IsNewMinThreshold` (default 2 per mockup line 127).
             // True branch keeps games above threshold; False branch keeps the
             // complement (strictly below threshold — explicit so it survives EF
@@ -286,33 +281,21 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             if (query.IsNew.Value)
             {
                 dbQuery = dbQuery.Where(g =>
-                    (ctxToolkits.Count(t =>
-                        !t.IsDefault &&
-                        t.CreatedAt >= newCutoff &&
-                        t.GameId == g.Id) +
-                     ctxAgents.Count(a =>
+                    (ctxAgents.Count(a =>
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                     ctxVectors.Count(vd =>
-                        vd.SharedGameId == g.Id &&
-                        vd.IndexedAt >= newCutoff)
+                     newKbPdfs.Count(p => p.SharedGameId == g.Id)
                     ) >= IsNewMinThreshold);
             }
             else
             {
                 dbQuery = dbQuery.Where(g =>
-                    (ctxToolkits.Count(t =>
-                        !t.IsDefault &&
-                        t.CreatedAt >= newCutoff &&
-                        t.GameId == g.Id) +
-                     ctxAgents.Count(a =>
+                    (ctxAgents.Count(a =>
                         EF.Property<Guid?>(a, "_gameId") != null &&
                         a.CreatedAt >= newCutoff &&
                         EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                     ctxVectors.Count(vd =>
-                        vd.SharedGameId == g.Id &&
-                        vd.IndexedAt >= newCutoff)
+                     newKbPdfs.Count(p => p.SharedGameId == g.Id)
                     ) < IsNewMinThreshold);
             }
         }
@@ -335,49 +318,27 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
             // never see the admin override. Projecting the collection here loads it; the
             // materialization loop assigns it back onto `Game` before resolving.
             Assignments = g.CoverAssignments.ToList(),
-            // ToolkitsCount: per-user custom toolkits (excludes the read-only default
-            // BR-02 from Issue #5144) for any approved Game linked to this SharedGame.
-            ToolkitsCount = ctxToolkits.Count(t =>
-                !t.IsDefault &&
-                t.GameId == g.Id),
+            // ToolkitsCount and ContributorsCount: #5323, see the toolkit chip above. ContributorsCount counted the
+            // distinct owners of those dashboards; the contributors of a game are #5329.
+            ToolkitsCount = 0,
             // AgentsCount: AgentDefinitions linked to any approved Game of this SharedGame.
             AgentsCount = ctxAgents.Count(a =>
                 EF.Property<Guid?>(a, "_gameId") != null &&
                 EF.Property<Guid?>(a, "_gameId") == g.Id),
-            // KbsCount: VectorDocuments have a direct SharedGameId FK (Issue #5185 history),
-            // no join through GameEntity is required.
-            KbsCount = ctxVectors.Count(vd => vd.SharedGameId == g.Id),
-            // NewThisWeekCount: sum of (non-default toolkits + agents + KBs) created in the
-            // last `_newWindowDays` days for any approved Game of this SharedGame
-            // (KBs use direct SharedGameId; entity timestamps: Toolkit.CreatedAt,
-            // AgentDefinition.CreatedAt, VectorDocument.IndexedAt). Spec §6.3.
+            // KbsCount (#5288): the game's PDFs that answer everyone, one per index
+            // (vector_documents.pdf_document_id is unique). Keyed on the PDF's game, as the flag.
+            KbsCount = publicKbPdfs.Count(p => p.SharedGameId == g.Id),
+            // NewThisWeekCount: sum of (agents + KBs) created in the last `_newWindowDays` days for any
+            // approved Game of this SharedGame (KBs: the PDFs of KbsCount whose index is new, #5288; entity
+            // timestamps: AgentDefinition.CreatedAt, VectorDocument.FirstIndexedAt since #5324). Spec §6.3. No
+            // toolkit term, #5323.
             NewThisWeekCount =
-                ctxToolkits.Count(t =>
-                    !t.IsDefault &&
-                    t.CreatedAt >= newCutoff &&
-                    t.GameId == g.Id) +
                 ctxAgents.Count(a =>
                     EF.Property<Guid?>(a, "_gameId") != null &&
                     a.CreatedAt >= newCutoff &&
                     EF.Property<Guid?>(a, "_gameId") == g.Id) +
-                ctxVectors.Count(vd =>
-                    vd.SharedGameId == g.Id &&
-                    vd.IndexedAt >= newCutoff),
-            // ContributorsCount: distinct authors who contributed to this SharedGame.
-            // Spec §6.4 envisions DISTINCT(UserId) over Toolkits ∪ Agents ∪ KBs but only
-            // Toolkit.OwnerUserId is exposed on the domain model right now (AgentDefinition
-            // and VectorDocument do not carry a CreatedBy/UserId field — adding one is out
-            // of scope per spec §10 "No EF migration in A.3a"). We therefore approximate
-            // with distinct Toolkit.OwnerUserId on approved Games. Tracked as A.3a
-            // limitation; full union deferred to A.3b once user-tracking columns are added.
-            ContributorsCount = ctxToolkits
-                .Where(t =>
-                    !t.IsDefault &&
-                    t.OwnerUserId != null &&
-                    t.GameId == g.Id)
-                .Select(t => t.OwnerUserId)
-                .Distinct()
-                .Count()
+                newKbPdfs.Count(p => p.SharedGameId == g.Id),
+            ContributorsCount = 0
         });
 
         // The default order: games with a knowledge base first, then by title.
@@ -558,7 +519,13 @@ internal sealed class SearchSharedGamesQueryHandler : IRequestHandler<SearchShar
         //        per-game translation lists alongside the existing aggregates.
         //   v6 = #4267 title matches first under the default sort — same shape, but the
         //        pages cached for a search text hold the old order.
-        var keyComponents = $"v6|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
+        //   v7 = #5288 KbsCount and the KB term of NewThisWeekCount count the PDFs that answer
+        //        everyone — same shape, but the cached pages hold the old counts.
+        //   v8 = #5323 no personal dashboard in ToolkitsCount, ContributorsCount, NewThisWeekCount
+        //        or the toolkit chip — same shape, but the cached pages hold the old counts.
+        //   v9 = #5324 a KB is new by its first index, not its last — same shape, but the cached pages hold
+        //        the old NewThisWeekCount, IsNew and New order.
+        var keyComponents = $"v9|{searchTerm}|{categoryIds}|{mechanicIds}|{query.MinPlayers}|{query.MaxPlayers}|{query.MaxPlayingTime}|{query.MinComplexity}|{query.MaxComplexity}|{statusStr}|{query.PageNumber}|{query.PageSize}|{query.SortBy}|{query.SortDescending}|{query.HasKnowledgeBase?.ToString() ?? "null"}|{query.HasToolkit?.ToString() ?? "null"}|{query.HasAgent?.ToString() ?? "null"}|{query.IsTopRated?.ToString() ?? "null"}|{query.IsNew?.ToString() ?? "null"}";
 
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(keyComponents)));
 

@@ -127,10 +127,6 @@ export function createAgentMemoryClient({ httpClient }: CreateAgentMemoryClientP
       );
     },
 
-    async addNote(gameId: string, content: string): Promise<void> {
-      await httpClient.post(`${BASE}/games/${gameId}/memory/notes`, { content });
-    },
-
     /**
      * Issue #2492: fetch the 4 ConnectionBar counts for the SP6 §F drawer.
      * Returns null on 401 (apiClient convention).

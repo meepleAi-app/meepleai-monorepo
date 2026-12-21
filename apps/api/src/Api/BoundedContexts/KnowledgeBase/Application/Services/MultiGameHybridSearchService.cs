@@ -7,6 +7,7 @@ using Api.Observability;
 using Api.Services;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services;
 
@@ -149,6 +150,7 @@ internal sealed class MultiGameHybridSearchService : IMultiGameHybridSearchServi
     public async Task<IReadOnlyList<MultiGameSearchResultItem>> SearchAsync(
         string query,
         IReadOnlyList<Guid> gameIds,
+        PdfViewer viewer,
         int limit,
         PerGameRetrievalParameters perGame,
         SearchMode mode = SearchMode.Hybrid,
@@ -206,7 +208,7 @@ internal sealed class MultiGameHybridSearchService : IMultiGameHybridSearchServi
 
         using var throttle = new SemaphoreSlim(MaxConcurrentGameSearches);
         var tasks = gameIds
-            .Select(gameId => SearchGameSafeAsync(query, gameId, perGameLimit, perGame, mode, pdfDocumentIdsList, queryEmbedding, throttle, cancellationToken))
+            .Select(gameId => SearchGameSafeAsync(query, gameId, viewer, perGameLimit, perGame, mode, pdfDocumentIdsList, queryEmbedding, throttle, cancellationToken))
             .ToList();
 
         // Task.WhenAll guarantees parallel execution (all tasks start before any is awaited);
@@ -278,6 +280,7 @@ internal sealed class MultiGameHybridSearchService : IMultiGameHybridSearchServi
     private async Task<(Guid GameId, List<MultiGameSearchResultItem> Results)> SearchGameSafeAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit,
         PerGameRetrievalParameters perGame,
         SearchMode mode,
@@ -318,7 +321,7 @@ internal sealed class MultiGameHybridSearchService : IMultiGameHybridSearchServi
                     GameId: gameId,
                     Query: query,
                     // Chi chiama passa solo giochi accessibili: il controllo l'ha fatto lui (RBAC).
-                    Access: SearchAccess.AlreadyChecked,
+                    Access: SearchAccess.AlreadyCheckedFor(viewer),
                     TopK: limit,
                     MinScore: perGame.VectorMinScore,
                     SearchMode: perGameMode,

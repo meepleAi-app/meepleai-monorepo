@@ -52,11 +52,9 @@ export function QuickCardsCarousel({ items }: QuickCardsCarouselProps) {
               className="w-full h-[80px] rounded-xl object-cover mb-2"
             />
           )}
-          <p className="font-quicksand text-sm font-bold text-foreground truncate">{item.title}</p>
+          <p className="text-sm font-bold text-foreground truncate">{item.title}</p>
           {item.subtitle && (
-            <p className="font-nunito text-[10px] text-muted-foreground truncate">
-              {item.subtitle}
-            </p>
+            <p className="text-[10px] text-muted-foreground truncate">{item.subtitle}</p>
           )}
         </button>
       ))}

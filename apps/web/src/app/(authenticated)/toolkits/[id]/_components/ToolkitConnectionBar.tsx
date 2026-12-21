@@ -58,7 +58,7 @@ export function ToolkitConnectionBar({
             data-pip-empty={isEmpty || undefined}
             title={isEmpty ? labels.emptyHint : undefined}
             className={clsx(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold font-[Quicksand] transition-colors',
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-colors',
               isEmpty
                 ? 'border-dashed border-border bg-muted/40 text-muted-foreground/70'
                 : 'border-border bg-card text-foreground'

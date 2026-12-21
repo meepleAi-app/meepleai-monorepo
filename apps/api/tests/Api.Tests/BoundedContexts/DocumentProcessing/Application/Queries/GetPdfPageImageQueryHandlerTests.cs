@@ -3,9 +3,12 @@ using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.BoundedContexts.DocumentProcessing.Domain.ValueObjects;
+using Api.Infrastructure;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.Middleware.Exceptions;
 using Api.Services.Pdf;
 using Api.Tests.Constants;
+using Api.Tests.TestHelpers;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -45,7 +48,8 @@ public class GetPdfPageImageQueryHandlerTests
     private static GetPdfPageImageQueryHandler CreateHandler(
         HttpMessageHandler httpHandler,
         PdfDocument? pdf = null,
-        Mock<IBlobStorageService>? blob = null)
+        Mock<IBlobStorageService>? blob = null,
+        MeepleAiDbContext? db = null)
     {
         var repo = new Mock<IPdfDocumentRepository>();
         repo.Setup(r => r.GetByIdAsync(PdfId, It.IsAny<CancellationToken>()))
@@ -67,10 +71,67 @@ public class GetPdfPageImageQueryHandlerTests
             repo.Object,
             blob.Object,
             factory.Object,
-            NullLogger<GetPdfPageImageQueryHandler>.Instance);
+            NullLogger<GetPdfPageImageQueryHandler>.Instance,
+            db ?? TestDbContextFactory.CreateInMemoryDbContext());
     }
 
-    private static GetPdfPageImageQuery Query() => new(PdfId, 1);
+    /// <summary>The server's own render (no user): the cases below are about the image service, not about access.</summary>
+    private static GetPdfPageImageQuery Query() => new(PdfId, 1, RequesterUserId: null, RequesterIsAdmin: false);
+
+    private static GetPdfPageImageQuery QueryBy(Guid requester, bool isAdmin = false) =>
+        new(PdfId, 1, RequesterUserId: requester, RequesterIsAdmin: isAdmin);
+
+    /// <summary>A PDF of a catalog game uploaded by <paramref name="uploader"/>, not public.</summary>
+    private static PdfDocument CatalogPdf(Guid gameId, Guid uploader) =>
+        new(PdfId, gameId, new FileName("rules.pdf"), $"pdfs/{gameId}/{StoredFileId}_rules.pdf", new FileSize(1024), uploader);
+
+    // #5281 (ADR-101 §10): a page is the file's content, so it follows the file rule. Before, any page of any PDF was
+    // rendered for any session.
+    [Fact]
+    public async Task Handle_AnotherUsersNonPublicCatalogPdf_IsRefused_AndTheFileIsNotRead()
+    {
+        var blob = new Mock<IBlobStorageService>();
+        var handler = CreateHandler(
+            new StatusHandler(HttpStatusCode.OK, [0xFF, 0xD8, 0xFF]), CatalogPdf(Guid.NewGuid(), Guid.NewGuid()), blob);
+
+        var act = () => handler.Handle(QueryBy(Guid.NewGuid()), CancellationToken.None);
+
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        blob.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Handle_TheUploader_GetsThePageOfTheirNonPublicPdf()
+    {
+        var uploader = Guid.NewGuid();
+        var handler = CreateHandler(new StatusHandler(HttpStatusCode.OK, [0xFF, 0xD8, 0xFF]), CatalogPdf(Guid.NewGuid(), uploader));
+
+        (await handler.Handle(QueryBy(uploader), CancellationToken.None)).Should().Equal(0xFF, 0xD8, 0xFF);
+    }
+
+    [Fact]
+    public async Task Handle_AnyUser_GetsThePageOfAPublicCatalogPdf()
+    {
+        var pdf = CatalogPdf(Guid.NewGuid(), Guid.NewGuid());
+        pdf.MakePublic();
+        var handler = CreateHandler(new StatusHandler(HttpStatusCode.OK, [0xFF, 0xD8, 0xFF]), pdf);
+
+        (await handler.Handle(QueryBy(Guid.NewGuid()), CancellationToken.None)).Should().Equal(0xFF, 0xD8, 0xFF);
+    }
+
+    [Fact]
+    public async Task Handle_WhoDeclaredTheyOwnTheGame_GetsThePageOfAnotherUsersNonPublicPdf()
+    {
+        var gameId = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var db = TestDbContextFactory.CreateInMemoryDbContext();
+        db.UserLibraryEntries.Add(new UserLibraryEntryEntity { UserId = owner, SharedGameId = gameId, OwnershipDeclaredAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        var handler = CreateHandler(
+            new StatusHandler(HttpStatusCode.OK, [0xFF, 0xD8, 0xFF]), CatalogPdf(gameId, Guid.NewGuid()), db: db);
+
+        (await handler.Handle(QueryBy(owner), CancellationToken.None)).Should().Equal(0xFF, 0xD8, 0xFF);
+    }
 
     [Fact]
     public async Task Handle_ServiceUnreachable_Throws503NotAServerError()

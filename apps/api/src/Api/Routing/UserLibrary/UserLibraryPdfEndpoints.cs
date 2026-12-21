@@ -4,6 +4,7 @@ using Api.BoundedContexts.UserLibrary.Application.Commands;
 using Api.BoundedContexts.UserLibrary.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
 using Api.Extensions;
+using Api.Infrastructure.Entities;
 using Api.SharedKernel.Domain.Exceptions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -83,7 +84,9 @@ internal static class UserLibraryPdfEndpoints
                 return Results.Unauthorized();
             }
 
-            var query = new GetGamePdfsQuery(gameId, userId);
+            // #5281: the list gives the PDFs the requester may download, all of them for an admin.
+            var isAdmin = session!.RequireRole(UserRole.Admin).IsAuthorized;
+            var query = new GetGamePdfsQuery(gameId, userId, isAdmin);
             var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
             return Results.Ok(result);

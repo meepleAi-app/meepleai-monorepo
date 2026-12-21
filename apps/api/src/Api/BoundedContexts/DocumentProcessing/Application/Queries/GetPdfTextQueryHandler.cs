@@ -1,5 +1,6 @@
 using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.Infrastructure;
+using Api.Infrastructure.Persistence;
 using Api.SharedKernel.Application.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
@@ -42,7 +43,9 @@ internal class GetPdfTextQueryHandler : IQueryHandler<GetPdfTextQuery, PdfTextRe
                     p.CharacterCount,
                     p.ProcessingError,
                     p.SharedGameId,
-                    p.UploadedByUserId
+                    p.PrivateGameId,
+                    p.UploadedByUserId,
+                    p.IsPublic
                 })
                 .FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
 
@@ -52,13 +55,19 @@ internal class GetPdfTextQueryHandler : IQueryHandler<GetPdfTextQuery, PdfTextRe
                 return null;
             }
 
-            // Issue #3222 — Authorization: shared-game PDFs are public (citation viewer); private
-            // PDFs require ownership; admins bypass (the admin-queue extracted-text tool reads any
-            // PDF). Return null (→ 404, no info leak) otherwise, so a non-owner cannot read another
-            // user's private rulebook text.
-            var isSharedGamePdf = pdf.SharedGameId.HasValue;
-            var isOwner = pdf.UploadedByUserId == query.UserId;
-            if (!query.IsAdmin && !isSharedGamePdf && !isOwner)
+            // Issue #3222 — Authorization; admins bypass (the admin-queue extracted-text tool reads any PDF).
+            // Return null (→ 404, no info leak) otherwise, so a non-owner cannot read another user's private
+            // rulebook text.
+            // #5281: reading the text is downloading the file (ADR-101 §10). It treated every PDF with a catalog
+            // game as public, IsPublic ignored: a user's private upload on a catalog game was anyone's text.
+            var mayRead = await PdfVisibility.MayReadTheFileAsync(
+                    _dbContext,
+                    new PdfFileFacts(pdf.IsPublic, pdf.UploadedByUserId, pdf.SharedGameId, pdf.PrivateGameId),
+                    query.UserId,
+                    query.IsAdmin,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!mayRead)
             {
                 _logger.LogWarning(
                     "User {UserId} denied access to PDF text for {PdfId} (owner: {OwnerId})",

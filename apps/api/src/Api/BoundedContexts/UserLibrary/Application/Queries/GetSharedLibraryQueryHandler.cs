@@ -4,6 +4,7 @@ using Api.BoundedContexts.UserLibrary.Domain.Repositories;
 using Api.Infrastructure;
 using Api.Infrastructure.Security;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.UserLibrary.Application.Queries;
@@ -65,7 +66,7 @@ internal class GetSharedLibraryQueryHandler : IQueryHandler<GetSharedLibraryQuer
             return null;
         }
 
-        // Get owner display name
+        // The owner's name and address: the address only to judge the name (#5323)
         var owner = await _db.Users
             .AsNoTracking()
             .Where(u => u.Id == shareLink.UserId)
@@ -79,9 +80,9 @@ internal class GetSharedLibraryQueryHandler : IQueryHandler<GetSharedLibraryQuer
             return null;
         }
 
-        var ownerDisplayName = !string.IsNullOrWhiteSpace(owner.DisplayName)
-            ? owner.DisplayName
-            : owner.Email?.Split('@')[0] ?? "Anonymous";
+        // #5323: an anonymous route, the token is the only credential. Never the address, nor the part before
+        // the «@», which an accepted invitation stores as the name (and the old blank-name fallback returned).
+        var ownerDisplayName = PlayerDisplayNames.ForPublic(owner.DisplayName, owner.Email, PlayerDisplayNames.Player);
 
         // Every library entry, page by page (#4187): one page of 100 "for the shared view" showed
         // at most 100 games while the response declared the real total.

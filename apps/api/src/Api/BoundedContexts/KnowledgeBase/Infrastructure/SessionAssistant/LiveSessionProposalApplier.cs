@@ -69,8 +69,8 @@ internal sealed class LiveSessionProposalApplier(IServiceScopeFactory scopes) : 
         }
         catch (FluentValidation.ValidationException ex)
         {
-            // Oggi i validator dei comandi senza risposta non girano; se un giorno girassero, il valore
-            // rifiutato (per esempio una cella negativa) è una proposta non applicabile.
+            // I validator dei comandi senza risposta girano da #5310: un valore che il validatore rifiuta è
+            // una proposta non applicabile.
             throw new AssistantProposalApplyException(AssistantProposalApplyException.NotApplicable, ex.Message, ex);
         }
         catch (DbUpdateConcurrencyException ex)

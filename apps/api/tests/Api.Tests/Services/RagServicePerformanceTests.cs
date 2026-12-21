@@ -7,6 +7,7 @@ using Api.SharedKernel.Application.Services;
 using Api.Models;
 using Api.Services;
 using Api.Services.Rag;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.TestHelpers;
 using Api.Tests.Helpers;
 using MediatR;
@@ -293,7 +294,7 @@ public sealed class RagServicePerformanceTests : IDisposable
         mock.Setup(s => s.SearchAsync(
                 It.IsAny<string>(),
                 It.IsAny<Guid>(),
-                It.IsAny<SearchMode>(),
+                It.IsAny<PdfViewer>(), It.IsAny<SearchMode>(),
                 It.IsAny<int>(),
                 It.IsAny<List<Guid>?>(),
                 It.IsAny<float>(),
@@ -302,7 +303,7 @@ public sealed class RagServicePerformanceTests : IDisposable
                 It.IsAny<GameBookRole>(),
                 It.IsAny<QueryEmbedding?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(async (string query, Guid gameId, SearchMode mode, int limit, List<Guid>? documentIds, float vw, float kw, double minScore, GameBookRole roleHint, QueryEmbedding? precomputed, CancellationToken ct) =>
+            .Returns(async (string query, Guid gameId, PdfViewer viewer, SearchMode mode, int limit, List<Guid>? documentIds, float vw, float kw, double minScore, GameBookRole roleHint, QueryEmbedding? precomputed, CancellationToken ct) =>
             {
                 // Simulate test-optimized hybrid search latency: 30-80ms
                 // (Reduced from 150-250ms to ensure P95 <3000ms target)

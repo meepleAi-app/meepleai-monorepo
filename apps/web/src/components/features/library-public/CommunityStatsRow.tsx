@@ -40,7 +40,7 @@ export function CommunityStatsRow({ stats, className }: CommunityStatsRowProps) 
     >
       {items.map(item => (
         <div key={item.key} className="flex flex-col items-start gap-1">
-          <span className="font-quicksand text-3xl font-bold tabular-nums text-foreground sm:text-4xl">
+          <span className="text-3xl font-bold tabular-nums text-foreground sm:text-4xl">
             {stats[item.key].toLocaleString('it-IT')}
           </span>
           <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">

@@ -53,7 +53,7 @@ function getTier(citation: Citation): 'full' | 'protected' {
 // Sub-components
 // ============================================================================
 
-interface CitationChipProps {
+interface RuleSourceChipProps {
   citation: Citation;
   /** Position among the citations: names the chip when the citation has no page (#4819). */
   index: number;
@@ -62,7 +62,7 @@ interface CitationChipProps {
   onClick: () => void;
 }
 
-function CitationChip({ citation, index, isActive, isPowerMode, onClick }: CitationChipProps) {
+function RuleSourceChip({ citation, index, isActive, isPowerMode, onClick }: RuleSourceChipProps) {
   const tier = getTier(citation);
   const isFull = tier === 'full';
   const page = citedPage(citation.pageNumber);
@@ -101,8 +101,9 @@ function CitationChip({ citation, index, isActive, isPowerMode, onClick }: Citat
 // ============================================================================
 
 /**
- * Collapsible card showing rule citations from a game's rulebook.
- * Issue #5524: Replaces inline CitationBadge pills with a richer display.
+ * Collapsible card showing rule citations from a game's rulebook. The header counts the sources; opened, it shows
+ * the quote, or the paraphrase, of the active one, with a chip per source (`RuleSourceChip`) when there are
+ * several (issue #5524).
  * Copyright tier support: full (verbatim) vs protected (paraphrased).
  */
 export function RuleSourceCard({
@@ -176,7 +177,7 @@ export function RuleSourceCard({
             type="button"
             className={cn(
               'flex w-full items-center gap-2 px-3 py-2.5 text-left',
-              'font-quicksand text-sm font-semibold',
+              'text-sm font-semibold',
               'text-orange-900 dark:text-orange-100',
               'hover:bg-orange-100/50 dark:hover:bg-orange-900/30',
               'focus:outline-none focus:ring-2 focus:ring-orange-400/60 focus:ring-inset',
@@ -216,7 +217,7 @@ export function RuleSourceCard({
                 data-testid="citation-chips"
               >
                 {citations.map((c, i) => (
-                  <CitationChip
+                  <RuleSourceChip
                     key={`${c.documentId}-${c.pageNumber}-${i}`}
                     citation={c}
                     index={i}
@@ -233,7 +234,7 @@ export function RuleSourceCard({
               role="blockquote"
               className={cn(
                 'border-l-2 pl-3 py-1',
-                'text-sm font-nunito',
+                'text-sm',
                 'text-foreground',
                 isFull ? 'border-l-[hsl(174,60%,40%)] italic' : 'border-l-amber-500'
               )}

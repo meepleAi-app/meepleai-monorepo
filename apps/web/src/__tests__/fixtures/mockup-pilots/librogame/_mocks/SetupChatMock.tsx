@@ -2,10 +2,10 @@
  * Template K presentational mock for SetupChat panel states.
  *
  * No real standalone component exists for the setup-chat panel as of DS-17
- * Phase D-2 (2026-06-22). The chat panel lives inside `GamebookPlayShell`
- * via `useChatPanelStore` (Zustand) and is not exposed independently. This
- * mock renders the full chat UI from the mockup spec, driven by a single
- * `state` prop.
+ * Phase D-2 (2026-06-22), and `GamebookPlayShell` has no chat panel of its
+ * own since #5367: its «Apri chat con agente» link leads to the chat of the
+ * game (`/library/{gameId}/agent`). This mock renders the full chat UI from
+ * the mockup spec, driven by a single `state` prop.
  *
  * Four states map to the four mockup sections (Stati 1–4):
  *   default          — 4-player setup query + 5-step actionable reply, high confidence (0.92)
@@ -13,9 +13,10 @@
  *   out-of-context   — query for a different game + decline + switch-game actions
  *   loading          — typing indicator while agent retrieves from KB
  *
- * Replace this mock with a real chat panel component when it is extracted
- * from GamebookPlayShell. The real component will need:
- *   - useChatPanelStore (Zustand) for conversation state
+ * Replace this mock with a real chat panel component if the setup chat ever
+ * becomes a surface of its own. The real component will need:
+ *   - conversation state (the chat of a game keeps it in the thread:
+ *     `useGameChatThread`)
  *   - SSE streaming from the KB agent endpoint
  *   - confidence badge from the retrieval score
  *   - citation chips linked to PDF page references
@@ -80,9 +81,7 @@ function SessionHeader({
         }}
       />
       <div className="min-w-0 flex-1">
-        <div className="truncate font-quicksand text-sm font-bold text-foreground">
-          {sessionName}
-        </div>
+        <div className="truncate text-sm font-bold text-foreground">{sessionName}</div>
         <div className="font-mono text-[10px] text-muted-foreground">
           🎲 {gameTitle} · Setup pre-sessione
         </div>
@@ -104,7 +103,7 @@ function TabStrip(): ReactElement {
           type="button"
           role="tab"
           aria-selected={i === 0}
-          className="relative shrink-0 px-4 py-3 font-quicksand text-sm font-semibold"
+          className="relative shrink-0 px-4 py-3 text-sm font-semibold"
           style={{
             color: i === 0 ? 'hsl(var(--foreground))' : 'hsl(var(--muted-foreground))',
             borderBottom: i === 0 ? '2px solid hsl(var(--c-chat))' : '2px solid transparent',
@@ -147,7 +146,7 @@ function AgentBubble({ children }: { children: ReactNode }): ReactElement {
         >
           🤖
         </span>
-        <span className="font-quicksand text-xs font-bold" style={{ color: 'hsl(var(--c-agent))' }}>
+        <span className="text-xs font-bold" style={{ color: 'hsl(var(--c-agent))' }}>
           Game Tutor
         </span>
       </div>
@@ -236,7 +235,7 @@ function ActionPill({ children }: { children: ReactNode }): ReactElement {
   return (
     <button
       type="button"
-      className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-left font-quicksand text-sm font-semibold text-foreground hover:border-[hsl(var(--c-chat)/0.4)] hover:bg-muted"
+      className="flex cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-2 text-left text-sm font-semibold text-foreground hover:border-[hsl(var(--c-chat)/0.4)] hover:bg-muted"
     >
       {children}
     </button>
@@ -272,7 +271,7 @@ function SuggestedRow({ prompts }: { prompts: string[] }): ReactElement {
         <button
           key={p}
           type="button"
-          className="rounded-full border px-3 py-1.5 font-quicksand text-xs font-semibold"
+          className="rounded-full border px-3 py-1.5 text-xs font-semibold"
           style={{
             background: 'hsl(var(--c-chat) / 0.08)',
             color: 'hsl(var(--c-chat))',
@@ -465,7 +464,7 @@ export function SetupChatMock({
       {/* forward-refactor notice */}
       <p className="shrink-0 px-4 pb-2 text-[10px] text-muted-foreground">
         <em>
-          forward-refactor — SetupChat panel. Richiede useChatPanelStore (Zustand) + SSE streaming
+          forward-refactor — SetupChat panel. Richiede lo stato della conversazione + SSE streaming
           KB agent + confidence badge from retrieval score.
         </em>
       </p>

@@ -1,3 +1,4 @@
+using System.Net;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Api.BoundedContexts.SharedGameCatalog.Application.Services;
@@ -82,6 +83,27 @@ internal sealed class BggCoverUploadPipeline : IBggCoverUploadPipeline
                 "R2 BGG cover upload failed: BggId={BggId}, Key={Key}, StatusCode={Status}, ErrorCode={ErrorCode}",
                 bggId, objectKey, ex.StatusCode, ex.ErrorCode);
             throw;
+        }
+    }
+
+    public async Task<bool> ExistsAsync(int bggId, string extension, CancellationToken ct)
+    {
+        // Same builder as UploadAsync, so the key asked for is the key written.
+        var objectKey = CoverKeyBuilder.ForBgg(bggId, extension).PhysicalKey;
+        var request = new GetObjectMetadataRequest
+        {
+            BucketName = _options.BucketName,
+            Key = objectKey,
+        };
+
+        try
+        {
+            await _s3Client.GetObjectMetadataAsync(request, ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
         }
     }
 

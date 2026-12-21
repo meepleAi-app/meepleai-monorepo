@@ -165,7 +165,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
         <span className="text-4xl" aria-hidden="true">
           ⚠️
         </span>
-        <h1 className="font-bold font-[Quicksand] text-xl text-foreground">
+        <h1 className="font-bold text-xl text-foreground">
           {t('pages.toolkitDetail.error.title')}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground">
@@ -174,7 +174,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
         <button
           type="button"
           onClick={() => query.refetch()}
-          className="mt-2 inline-flex items-center rounded-xl bg-foreground px-4 py-2 font-bold font-[Quicksand] text-sm text-background"
+          className="mt-2 inline-flex items-center rounded-xl bg-foreground px-4 py-2 font-bold text-sm text-background"
         >
           {t('pages.toolkitDetail.error.retry')}
         </button>
@@ -192,7 +192,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
         <span className="text-4xl" aria-hidden="true">
           🔍
         </span>
-        <h1 className="font-bold font-[Quicksand] text-xl text-foreground">
+        <h1 className="font-bold text-xl text-foreground">
           {t('pages.toolkitDetail.notFound.title')}
         </h1>
         <p className="max-w-md text-sm text-muted-foreground">
@@ -303,7 +303,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
             onClick={() =>
               trackEvent('toolkit_action_clicked', { action: 'edit', variant, toolkitId })
             }
-            className="inline-flex cursor-not-allowed items-center rounded-xl bg-foreground/30 px-4 py-2 font-bold font-[Quicksand] text-sm text-background"
+            className="inline-flex cursor-not-allowed items-center rounded-xl bg-foreground/30 px-4 py-2 font-bold text-sm text-background"
           >
             {t('pages.toolkitDetail.footer.editAction')}
           </button>
@@ -314,7 +314,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
             onClick={() =>
               trackEvent('toolkit_action_clicked', { action: 'publish', variant, toolkitId })
             }
-            className="inline-flex cursor-not-allowed items-center rounded-xl border border-border bg-card px-4 py-2 font-bold font-[Quicksand] text-sm text-muted-foreground"
+            className="inline-flex cursor-not-allowed items-center rounded-xl border border-border bg-card px-4 py-2 font-bold text-sm text-muted-foreground"
           >
             {t('pages.toolkitDetail.footer.publishAction')}
           </button>
@@ -328,7 +328,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
             onClick={() =>
               trackEvent('toolkit_action_clicked', { action: 'install', variant, toolkitId })
             }
-            className="inline-flex cursor-not-allowed items-center rounded-xl bg-foreground/30 px-4 py-2 font-bold font-[Quicksand] text-sm text-background"
+            className="inline-flex cursor-not-allowed items-center rounded-xl bg-foreground/30 px-4 py-2 font-bold text-sm text-background"
           >
             {t('pages.toolkitDetail.footer.installAction')}
           </button>
@@ -342,7 +342,7 @@ export function ToolkitDetailView({ toolkitId }: ToolkitDetailViewProps): ReactE
               }
               trackEvent('toolkit_action_clicked', { action: 'share', variant, toolkitId });
             }}
-            className="inline-flex items-center rounded-xl border border-border bg-card px-4 py-2 font-bold font-[Quicksand] text-sm text-foreground hover:border-border-strong"
+            className="inline-flex items-center rounded-xl border border-border bg-card px-4 py-2 font-bold text-sm text-foreground hover:border-border-strong"
           >
             {t('pages.toolkitDetail.footer.shareAction')}
           </button>

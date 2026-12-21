@@ -55,7 +55,7 @@ export function NotFoundState({
       >
         🔍
       </span>
-      <h2 className="m-0 font-display text-base font-semibold text-foreground">{labels.title}</h2>
+      <h2 className="m-0 text-base font-semibold text-foreground">{labels.title}</h2>
       <p className="m-0 max-w-md text-sm text-muted-foreground">{labels.description}</p>
       <a
         href={backHref}

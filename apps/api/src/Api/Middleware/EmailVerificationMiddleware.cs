@@ -43,7 +43,12 @@ internal class EmailVerificationMiddleware
         "/api/v1/auth/oauth/discord/callback",
         "/api/v1/health",                  // Health checks
         "/api/v1/health/ready",
-        "/api/v1/health/live"
+        "/api/v1/health/live",
+        // #4387: i limiti pubblici dei piani, che /pricing legge. La rotta è anonima, ma il browser
+        // di chi ha una sessione manda il cookie lo stesso: senza l'esenzione, un utente non
+        // verificato a grazia scaduta riceveva 403 al posto dei piani. Questo middleware non guarda
+        // AllowAnonymous, quindi l'esenzione va scritta qui.
+        "/api/v1/tiers"
     };
 
     public EmailVerificationMiddleware(RequestDelegate next, ILogger<EmailVerificationMiddleware> logger)

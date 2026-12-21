@@ -374,6 +374,54 @@ describe('CampaignSetupDrawer — Footer + Submit', () => {
     await waitFor(() => expect(screen.getByText(/Boom failure/)).toBeInTheDocument());
   });
 
+  // #5367: la campagna crea una partita, quindi passa dalla quota delle partite. Oltre la quota il server risponde 400
+  // `quota_exceeded`, con un messaggio in inglese che offre un piano (#5286: niente offerte d'acquisto). Il client vero,
+  // sopra un `fetch` finto: il passo 3 dice una frase sua, senza piani e senza il corpo della risposta.
+  it('submit oltre la quota (400 quota_exceeded): la frase della quota, senza piani né JSON', async () => {
+    const actual = await vi.importActual<typeof client>('@/lib/api/gamebook-campaigns');
+    vi.mocked(client.createCampaign).mockImplementationOnce(actual.createCampaign);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: 'quota_exceeded',
+            message:
+              'Concurrent session limit reached (3 sessions for Free tier). Close an active session to start a new one.',
+            correlationId: 'trace-1',
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+    try {
+      const user = userEvent.setup();
+      wrap(
+        <CampaignSetupDrawer gameId="g1" gameTitle="Nanolith" open={true} onOpenChange={() => {}} />
+      );
+
+      const titleInput = screen.getByTestId('campaign-setup-title');
+      await user.clear(titleInput);
+      await user.type(titleInput, 'Test campaign');
+      await user.click(screen.getByTestId('campaign-setup-next'));
+      await user.click(screen.getByTestId('campaign-setup-next'));
+      await user.click(screen.getByTestId('campaign-setup-submit'));
+
+      expect(
+        await screen.findByText(
+          "Hai raggiunto il limite di partite in corso. Chiudine una per iniziarne un'altra."
+        )
+      ).toBeInTheDocument();
+      const step = screen.getByTestId('campaign-setup-step-content');
+      expect(step).not.toHaveTextContent(/upgrade/i);
+      expect(step).not.toHaveTextContent(/piani/i);
+      expect(step).not.toHaveTextContent('{');
+      expect(pushSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('submit pending: button text changes to "Creazione…" and disables', async () => {
     // Never-resolving promise — keeps mutation in pending state
     vi.mocked(client.createCampaign).mockImplementationOnce(() => new Promise(() => {}));

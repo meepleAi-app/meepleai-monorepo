@@ -164,7 +164,7 @@ test.describe('Session Management - Visual Snapshots', () => {
   });
 
   test('Session expiration warning banner', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(200);
 

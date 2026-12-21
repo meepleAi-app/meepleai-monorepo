@@ -80,7 +80,7 @@ function buildGraph(
       border: `2px solid hsl(${sourceCfg.color} / 0.6)`,
       color: `hsl(${sourceCfg.color})`,
       borderRadius: 12,
-      fontFamily: 'var(--font-quicksand, sans-serif)',
+      fontFamily: 'var(--font-nunito, sans-serif)',
       fontWeight: 700,
       fontSize: 12,
       padding: '8px 14px',

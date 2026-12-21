@@ -63,9 +63,7 @@ const COLLECTION_STATUS_LABEL: Record<string, string> = {
 export function PipelineDeepMetrics({ metrics }: PipelineDeepMetricsProps) {
   if (!metrics) {
     return (
-      <p className="font-nunito text-sm text-muted-foreground text-center py-4">
-        Nessuna metrica disponibile
-      </p>
+      <p className="text-sm text-muted-foreground text-center py-4">Nessuna metrica disponibile</p>
     );
   }
 
@@ -92,7 +90,7 @@ function ChunkDistributionChart({ buckets }: { buckets: ChunkSizeBucket[] }) {
 
   return (
     <div className="space-y-2">
-      <h4 className="font-quicksand text-sm font-semibold">Distribuzione dimensione chunk</h4>
+      <h4 className="text-sm font-semibold">Distribuzione dimensione chunk</h4>
       <div className="space-y-1.5" data-testid="chunk-distribution">
         {buckets.map(bucket => {
           const widthPercent = (bucket.count / maxCount) * 100;
@@ -122,7 +120,7 @@ function ChunkDistributionChart({ buckets }: { buckets: ChunkSizeBucket[] }) {
 function VectorStatsCard({ stats }: { stats: VectorStats }) {
   return (
     <div className="space-y-2">
-      <h4 className="font-quicksand text-sm font-semibold">Statistiche pgvector</h4>
+      <h4 className="text-sm font-semibold">Statistiche pgvector</h4>
       <div
         data-testid="vector-stats"
         className="grid grid-cols-3 gap-3 rounded-lg border bg-card/50 p-3"
@@ -131,13 +129,13 @@ function VectorStatsCard({ stats }: { stats: VectorStats }) {
           <p className="font-mono text-lg font-bold" data-testid="vectors-count">
             {stats.vectorsCount.toLocaleString()}
           </p>
-          <p className="font-nunito text-xs text-muted-foreground">Vettori</p>
+          <p className="text-xs text-muted-foreground">Vettori</p>
         </div>
         <div className="text-center">
           <p className="font-mono text-lg font-bold" data-testid="memory-usage">
             {formatBytes(stats.memoryUsageBytes)}
           </p>
-          <p className="font-nunito text-xs text-muted-foreground">Memoria</p>
+          <p className="text-xs text-muted-foreground">Memoria</p>
         </div>
         <div className="flex flex-col items-center justify-center">
           <Badge
@@ -146,7 +144,7 @@ function VectorStatsCard({ stats }: { stats: VectorStats }) {
           >
             {COLLECTION_STATUS_LABEL[stats.collectionStatus] ?? stats.collectionStatus}
           </Badge>
-          <p className="font-nunito text-xs text-muted-foreground mt-1">Stato</p>
+          <p className="text-xs text-muted-foreground mt-1">Stato</p>
         </div>
       </div>
     </div>
@@ -156,7 +154,7 @@ function VectorStatsCard({ stats }: { stats: VectorStats }) {
 function QualityIndicatorsCard({ indicators }: { indicators: QualityIndicators }) {
   return (
     <div className="space-y-2">
-      <h4 className="font-quicksand text-sm font-semibold">Indicatori qualita</h4>
+      <h4 className="text-sm font-semibold">Indicatori qualita</h4>
       <div data-testid="quality-indicators" className="flex flex-wrap gap-3">
         <Badge
           data-testid="page-coverage"

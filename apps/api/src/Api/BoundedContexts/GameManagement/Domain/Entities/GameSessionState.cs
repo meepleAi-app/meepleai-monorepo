@@ -11,6 +11,9 @@ namespace Api.BoundedContexts.GameManagement.Domain.Entities;
 /// </summary>
 internal sealed class GameSessionState : AggregateRoot<Guid>
 {
+    /// <summary>Pre-restore backups are numbered from the restored turn plus this offset up.</summary>
+    internal const int RestoreBackupTurnOffset = 1000;
+
     public Guid GameSessionId { get; private set; }
     public Guid TemplateId { get; private set; }
     public JsonDocument CurrentState { get; private set; }
@@ -131,9 +134,11 @@ internal sealed class GameSessionState : AggregateRoot<Guid>
         if (string.IsNullOrWhiteSpace(createdBy))
             throw new ArgumentException("CreatedBy cannot be empty", nameof(createdBy));
 
-        // Check for duplicate turn numbers
+        // Check for duplicate turn numbers.
+        // #5254: a conflict with the current state (409, #2568), not InvalidOperationException, which
+        // the middleware sends to the fallback as a 500.
         if (_snapshots.Any(s => s.TurnNumber == turnNumber))
-            throw new InvalidOperationException($"Snapshot for turn {turnNumber} already exists");
+            throw new ConflictException($"Snapshot for turn {turnNumber} already exists");
 
         var snapshot = GameStateSnapshot.Create(
             id: Guid.NewGuid(),
@@ -163,9 +168,17 @@ internal sealed class GameSessionState : AggregateRoot<Guid>
         if (snapshot == null)
             throw new NotFoundException("GameStateSnapshot", snapshotId.ToString());
 
-        // Create backup snapshot before restoring
+        // Create backup snapshot before restoring.
+        // #5258: backups live from TurnNumber + 1000 up, apart from the game turns, on the first free
+        // turn: always + 1000 made a second restore of the same snapshot a duplicate (409).
+        var backupTurn = snapshot.TurnNumber + RestoreBackupTurnOffset;
+        while (_snapshots.Exists(s => s.TurnNumber == backupTurn))
+        {
+            backupTurn++;
+        }
+
         CreateSnapshot(
-            turnNumber: snapshot.TurnNumber + 1000, // Offset to avoid conflicts
+            turnNumber: backupTurn,
             description: $"Pre-restore backup from turn {snapshot.TurnNumber}",
             createdBy: restoredBy
         );
@@ -177,6 +190,24 @@ internal sealed class GameSessionState : AggregateRoot<Guid>
         LastUpdatedBy = restoredBy.Trim();
 
         AddDomainEvent(new GameStateRestoredEvent(Id, snapshotId, snapshot.TurnNumber));
+    }
+
+    /// <summary>
+    /// The turn the current state is at: its <c>"turn"</c> property when that is a non-negative integer,
+    /// otherwise 1. #5258: one rule for ledger/confirm and apply-suggestion, which number their snapshots
+    /// with it. A negative turn falls back too: <see cref="CreateSnapshot"/> refuses it, and apply-suggestion,
+    /// which always snapshots, would answer 400 for a state it used to accept.
+    /// </summary>
+    public int GetCurrentTurn()
+    {
+        var root = CurrentState.RootElement;
+        return root.ValueKind == JsonValueKind.Object
+            && root.TryGetProperty("turn", out var turn)
+            && turn.ValueKind == JsonValueKind.Number
+            && turn.TryGetInt32(out var value)
+            && value >= 0
+                ? value
+                : 1;
     }
 
     /// <summary>

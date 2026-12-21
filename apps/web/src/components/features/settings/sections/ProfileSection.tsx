@@ -63,7 +63,7 @@ export function ProfileSection(): React.JSX.Element {
   return (
     <div className="space-y-6">
       <section className="bg-card border border-border rounded-lg p-5 space-y-4">
-        <h3 className="font-quicksand font-bold text-foreground">Profile</h3>
+        <h3 className="font-bold text-foreground">Profile</h3>
 
         <div className="space-y-2">
           <label

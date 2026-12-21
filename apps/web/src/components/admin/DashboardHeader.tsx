@@ -186,7 +186,7 @@ export function DashboardHeader({
           </div>
           <div>
             <p className="text-sm text-muted-foreground">Bentornato,</p>
-            <h1 className="font-quicksand text-2xl font-bold" data-testid="admin-name">
+            <h1 className="text-2xl font-bold" data-testid="admin-name">
               {adminName}
             </h1>
             {mounted && currentTime && (

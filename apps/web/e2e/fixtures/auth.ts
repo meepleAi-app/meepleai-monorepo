@@ -1,6 +1,10 @@
 import { test as base, Page, Route } from '@playwright/test';
 
-import { seedMockRoleCookies } from '../_helpers/seedAuthSession';
+import {
+  fulfillLibraryHome,
+  isLibraryHomeRequest,
+  seedMockRoleCookies,
+} from '../_helpers/seedAuthSession';
 
 // Issue #841: Make API_BASE configurable via environment variables
 const API_BASE =
@@ -130,6 +134,13 @@ export async function setupMockAuth(
     // Log unmocked calls for debugging (visible in CI logs)
     if (process.env.CI || process.env.DEBUG_MOCKS) {
       console.warn(`⚠️  Unmocked API call: ${method} ${url}`);
+    }
+
+    // #5464: the `/library` home reads `GET /api/v1/library/home`, which is `{ games: [...] }`, not a list:
+    // `[]` would fail its schema and show the error state. An empty library is the safe default.
+    if (method === 'GET' && isLibraryHomeRequest(url)) {
+      await fulfillLibraryHome(route, []);
+      return;
     }
 
     // Return appropriate response based on HTTP method

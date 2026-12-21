@@ -151,7 +151,7 @@ test.describe('Accept-Invite → Onboarding Wizard Journey', () => {
     // Success state shows
     await expect(page.getByText(/account created/i).first()).toBeVisible({ timeout: 10_000 });
 
-    // Should redirect to /onboarding (not /dashboard)
+    // Should redirect to /onboarding (not /library)
     await expect(page.getByText(/setting up your account/i).first()).toBeVisible();
 
     await context.close();
@@ -213,8 +213,8 @@ test.describe('Accept-Invite → Onboarding Wizard Journey', () => {
     // Click skip wizard
     await page.getByTestId('skip-wizard').click();
 
-    // Should navigate to /dashboard
-    await page.waitForURL(/\/dashboard/, { timeout: 5_000 });
+    // Should navigate to /library
+    await page.waitForURL(/\/library/, { timeout: 5_000 });
 
     await context.close();
   });

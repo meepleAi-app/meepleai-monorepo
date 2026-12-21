@@ -31,7 +31,7 @@ internal class HybridLlmService : ILlmService
     private readonly ICircuitBreakerRegistry _circuitBreakerRegistry;
     private readonly ILlmCostService _costService;
     private readonly ILogger<HybridLlmService> _logger;
-    private readonly IPiiDetector? _piiDetector; // Issue #5510: PII redaction for OpenRouter-bound prompts
+    private readonly IPiiDetector? _piiDetector; // bdf3a30f42, #5462: i dati personali tolti dal testo per OpenRouter (RedactsFor)
     private readonly ILlmCallerAccessor? _callerAccessor; // #4164: attribuzione del costo all'utente della richiesta
     private readonly ILlmBudgetGate? _budgetGate; // #4166: tetto di spesa e fail closed, prima di ogni chiamata
     private readonly IAgentReserveModelProvider? _reserveModels; // #4166: modello di riserva per il degrado
@@ -66,7 +66,7 @@ internal class HybridLlmService : ILlmService
         _circuitBreakerRegistry = circuitBreakerRegistry ?? throw new ArgumentNullException(nameof(circuitBreakerRegistry));
         _costService = costService ?? throw new ArgumentNullException(nameof(costService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
-        _piiDetector = piiDetector; // Issue #5510: Optional - PII redaction for OpenRouter
+        _piiDetector = piiDetector; // Facoltativo nei test; in DI c'è sempre (#5462)
         _callerAccessor = callerAccessor;
         _budgetGate = budgetGate;
         _reserveModels = reserveModels;
@@ -152,14 +152,7 @@ internal class HybridLlmService : ILlmService
             await _providerSelector.WarnIfApproachingLimitAsync(client.ProviderName, cancellationToken)
                 .ConfigureAwait(false);
 
-            // Issue #5510: Redact PII for OpenRouter-bound prompts (not needed for local Ollama)
-            var effectiveSystemPrompt = systemPrompt;
-            var effectiveUserPrompt = userPrompt;
-            if (_piiDetector != null && string.Equals(client.ProviderName, "OpenRouter", StringComparison.Ordinal))
-            {
-                effectiveSystemPrompt = _piiDetector.ScanAndRedact(systemPrompt);
-                effectiveUserPrompt = _piiDetector.ScanAndRedact(userPrompt);
-            }
+            var (effectiveSystemPrompt, effectiveUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
 
             // #4166: il tetto prima della chiamata. Un modello fuori catalogo passa al provider
             // successivo; un tetto o una quota raggiunti fermano la richiesta, perché il fallback
@@ -361,14 +354,7 @@ internal class HybridLlmService : ILlmService
             "Starting streaming completion via {Provider} ({Model}) - Reason: {Reason}",
             client.ProviderName, decision.ModelId, decision.Reason);
 
-        // Issue #5510: Redact PII for OpenRouter-bound streaming prompts
-        var effectiveSystemPrompt = systemPrompt;
-        var effectiveUserPrompt = userPrompt;
-        if (_piiDetector != null && string.Equals(client.ProviderName, "OpenRouter", StringComparison.Ordinal))
-        {
-            effectiveSystemPrompt = _piiDetector.ScanAndRedact(systemPrompt);
-            effectiveUserPrompt = _piiDetector.ScanAndRedact(userPrompt);
-        }
+        var (effectiveSystemPrompt, effectiveUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
 
         var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
             effectiveSystemPrompt.Length + effectiveUserPrompt.Length, DefaultMaxTokens, 0, cancellationToken).ConfigureAwait(false);
@@ -605,10 +591,10 @@ internal class HybridLlmService : ILlmService
             throw new ArgumentOutOfRangeException(nameof(request), "Temperature must be >= 0 and MaxTokens > 0.");
     }
 
-    /// <summary>Issue #5510 per la chat: il testo dei messaggi esce redatto verso OpenRouter; gli argomenti JSON restano intatti.</summary>
+    /// <summary>#5462 per la chat: il testo dei messaggi esce ripulito (<see cref="RedactsFor"/>); gli argomenti JSON restano intatti.</summary>
     private IReadOnlyList<LlmChatMessage> RedactFor(ILlmClient client, IReadOnlyList<LlmChatMessage> messages) =>
-        _piiDetector != null && string.Equals(client.ProviderName, "OpenRouter", StringComparison.Ordinal)
-            ? messages.Select(m => m.Content is null ? m : m with { Content = _piiDetector.ScanAndRedact(m.Content) }).ToList()
+        RedactsFor(client)
+            ? messages.Select(m => m.Content is null ? m : m with { Content = _piiDetector!.ScanAndRedact(m.Content) }).ToList()
             : messages;
 
     /// <inheritdoc/>
@@ -1029,11 +1015,34 @@ internal class HybridLlmService : ILlmService
             throw new ArgumentOutOfRangeException(nameof(request), "Temperature must be >= 0 and MaxTokens > 0.");
     }
 
-    /// <summary>Issue #5510: i dati personali escono dai prompt diretti a OpenRouter; Ollama è locale.</summary>
+    /// <summary>
+    /// #5462: il solo criterio con cui il gateway decide se un testo esce ripulito dai dati personali, per
+    /// ogni metodo e per ogni tentativo. Oggi solo OpenRouter: Ollama è locale, DeepSeek si decide in #5466.
+    /// La rimozione nasce con <c>bdf3a30f42</c>, che la chiamava «#5510» da una numerazione delle issue precedente.
+    /// Ogni tentativo parte dal testo originale, così un salto verso un provider locale non riceve quello ripulito.
+    /// </summary>
+    private bool RedactsFor(ILlmClient client) =>
+        _piiDetector != null && string.Equals(client.ProviderName, "OpenRouter", StringComparison.Ordinal);
+
+    /// <summary>#5462: i prompt come partono verso <paramref name="client"/> (<see cref="RedactsFor"/>).</summary>
     private (string SystemPrompt, string UserPrompt) RedactFor(ILlmClient client, string systemPrompt, string userPrompt) =>
-        _piiDetector != null && string.Equals(client.ProviderName, "OpenRouter", StringComparison.Ordinal)
-            ? (_piiDetector.ScanAndRedact(systemPrompt), _piiDetector.ScanAndRedact(userPrompt))
+        RedactsFor(client)
+            ? (_piiDetector!.ScanAndRedact(systemPrompt), _piiDetector.ScanAndRedact(userPrompt))
             : (systemPrompt, userPrompt);
+
+    /// <summary>
+    /// #5462 per il ramo visione: si ripuliscono le parti di testo di ogni messaggio; le immagini passano come
+    /// sono, perché una regex non le può leggere. Foto e consenso sono in #5467.
+    /// </summary>
+    private IReadOnlyList<LlmMessage> RedactFor(ILlmClient client, IReadOnlyList<LlmMessage> messages) =>
+        RedactsFor(client)
+            ? messages.Select(m => m with
+                {
+                    Content = m.Content
+                        .Select(part => part is TextContentPart text ? text with { Text = _piiDetector!.ScanAndRedact(text.Text) } : part)
+                        .ToList(),
+                }).ToList()
+            : messages;
 
     /// <summary>Il resoconto di un tentativo di streaming, letto dal chiamante dopo l'enumerazione.</summary>
     private sealed class AnswerStreamAttempt(string provider, string model, int promptCharacters)
@@ -1148,8 +1157,9 @@ internal class HybridLlmService : ILlmService
             return LlmCompletionResult.CreateFailure($"Provider {providerName} circuit breaker open");
         }
 
+        var (sentSystemPrompt, sentUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
         var admission = await AdmitAsync(source, explicitModel, providerName,
-            systemPrompt.Length + userPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
+            sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
         if (!admission.IsAllowed)
         {
             return Refused(admission);
@@ -1166,8 +1176,8 @@ internal class HybridLlmService : ILlmService
 
             var result = await client.GenerateCompletionAsync(
                 explicitModel,
-                systemPrompt,
-                userPrompt,
+                sentSystemPrompt,
+                sentUserPrompt,
                 DefaultTemperature,
                 effectiveMaxTokens,
                 ct).ConfigureAwait(false);
@@ -1244,8 +1254,9 @@ internal class HybridLlmService : ILlmService
             yield break;
         }
 
+        var (sentSystemPrompt, sentUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
         var admission = await AdmitAsync(source, explicitModel, client.ProviderName,
-            systemPrompt.Length + userPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
+            sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
         if (!admission.IsAllowed)
         {
             yield return RefusedChunk(admission);
@@ -1257,7 +1268,7 @@ internal class HybridLlmService : ILlmService
             explicitModel, client.ProviderName, effectiveMaxTokens);
 
         var stream = client.GenerateCompletionStreamAsync(
-            explicitModel, systemPrompt, userPrompt, temperature ?? DefaultTemperature, effectiveMaxTokens, ct);
+            explicitModel, sentSystemPrompt, sentUserPrompt, temperature ?? DefaultTemperature, effectiveMaxTokens, ct);
 
         await foreach (var chunk in WithCostLoggingAsync(stream, AttributeCost(LlmUserContext.Anonymous), source, admission, ct)
             .ConfigureAwait(false))
@@ -1313,8 +1324,9 @@ internal class HybridLlmService : ILlmService
             }
             else
             {
+                var (sentSystemPrompt, sentUserPrompt) = RedactFor(client, systemPrompt, userPrompt);
                 var admission = await AdmitAsync(source, currentModel, client.ProviderName,
-                    systemPrompt.Length + userPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
+                    sentSystemPrompt.Length + sentUserPrompt.Length, effectiveMaxTokens, 0, ct).ConfigureAwait(false);
                 if (!admission.IsAllowed && admission.Rejection != LlmBudgetRejection.ModelNotInCatalog)
                 {
                     return Refused(admission);
@@ -1335,7 +1347,7 @@ internal class HybridLlmService : ILlmService
                             currentModel, client.ProviderName, effectiveMaxTokens);
 
                         var result = await client.GenerateCompletionAsync(
-                            currentModel, systemPrompt, userPrompt, DefaultTemperature, effectiveMaxTokens, ct)
+                            currentModel, sentSystemPrompt, sentUserPrompt, DefaultTemperature, effectiveMaxTokens, ct)
                             .ConfigureAwait(false);
 
                         stopwatch.Stop();
@@ -1422,8 +1434,9 @@ internal class HybridLlmService : ILlmService
                     "Generating multimodal completion via {Provider} ({Model})",
                     client.ProviderName, decision.ModelId);
 
+                var sentMessages = RedactFor(client, messages);
                 var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
-                    TextCharacters(messages), DefaultMaxTokens, ImageCount(messages), ct).ConfigureAwait(false);
+                    TextCharacters(sentMessages), DefaultMaxTokens, ImageCount(sentMessages), ct).ConfigureAwait(false);
                 if (!admission.IsAllowed)
                 {
                     return Refused(admission);
@@ -1434,7 +1447,7 @@ internal class HybridLlmService : ILlmService
                 try
                 {
                     var result = await client.GenerateCompletionAsync(
-                        decision.ModelId, messages, DefaultTemperature, DefaultMaxTokens, ct).ConfigureAwait(false);
+                        decision.ModelId, sentMessages, DefaultTemperature, DefaultMaxTokens, ct).ConfigureAwait(false);
 
                     stopwatch.Stop();
 
@@ -1518,8 +1531,9 @@ internal class HybridLlmService : ILlmService
                     "Starting multimodal streaming via {Provider} ({Model})",
                     client.ProviderName, decision.ModelId);
 
+                var sentMessages = RedactFor(client, messages);
                 var admission = await AdmitAsync(source, decision.ModelId, client.ProviderName,
-                    TextCharacters(messages), DefaultMaxTokens, ImageCount(messages), ct).ConfigureAwait(false);
+                    TextCharacters(sentMessages), DefaultMaxTokens, ImageCount(sentMessages), ct).ConfigureAwait(false);
                 if (!admission.IsAllowed)
                 {
                     yield return RefusedChunk(admission);
@@ -1527,7 +1541,7 @@ internal class HybridLlmService : ILlmService
                 }
 
                 var stream = client.GenerateCompletionStreamAsync(
-                    decision.ModelId, messages, DefaultTemperature, DefaultMaxTokens, ct);
+                    decision.ModelId, sentMessages, DefaultTemperature, DefaultMaxTokens, ct);
 
                 await foreach (var chunk in WithCostLoggingAsync(stream, AttributeCost(LlmUserContext.Anonymous), source, admission, ct)
                     .ConfigureAwait(false))

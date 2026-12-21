@@ -152,7 +152,7 @@ export default function VectorStorePage() {
             <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Total Vectors
             </span>
-            <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+            <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
               {totalVectors.toLocaleString()}
             </span>
             <span className="font-mono text-[11px] text-entity-toolkit">
@@ -166,7 +166,7 @@ export default function VectorStorePage() {
             <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Games Indexed
             </span>
-            <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+            <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
               {gamesIndexed}
             </span>
             <span className="font-mono text-[11px] text-entity-toolkit">
@@ -180,7 +180,7 @@ export default function VectorStorePage() {
             <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Dimensions
             </span>
-            <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+            <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
               {dimensions > 0 ? dimensions : '—'}
             </span>
             <span className="font-mono text-[11px] text-muted-foreground">
@@ -195,7 +195,7 @@ export default function VectorStorePage() {
               Avg Health
             </span>
             <span
-              className={`font-quicksand text-[28px] font-extrabold tabular-nums leading-tight ${healthColor}`}
+              className={`text-[28px] font-extrabold tabular-nums leading-tight ${healthColor}`}
             >
               {data ? `${Math.round(avgHealth)}%` : '—'}
             </span>
@@ -211,9 +211,7 @@ export default function VectorStorePage() {
       <section className="rounded-[10px] border border-border/60 bg-card overflow-hidden">
         <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
           <SearchIcon className="h-3.5 w-3.5 text-entity-kb shrink-0" />
-          <h2 className="font-quicksand text-[13px] font-extrabold text-foreground">
-            Semantic Search
-          </h2>
+          <h2 className="text-[13px] font-extrabold text-foreground">Semantic Search</h2>
           <span className="font-mono text-[10px] text-muted-foreground ml-1">cosine · top-k</span>
         </div>
         <div className="p-3.5 space-y-3">
@@ -405,9 +403,7 @@ export default function VectorStorePage() {
       {!isLoading && gameBreakdown.length > 0 && (
         <section className="rounded-[10px] border border-border/60 bg-card overflow-hidden">
           <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
-            <h2 className="font-quicksand text-[13px] font-extrabold text-foreground">
-              Game Breakdown
-            </h2>
+            <h2 className="text-[13px] font-extrabold text-foreground">Game Breakdown</h2>
             <span className="font-mono text-[10px] text-muted-foreground ml-auto">
               sorted by vectors
             </span>

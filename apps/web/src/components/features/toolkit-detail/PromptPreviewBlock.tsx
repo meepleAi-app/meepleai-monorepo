@@ -39,7 +39,7 @@ export function PromptPreviewBlock({
       className={clsx('flex flex-col gap-2', className)}
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-bold font-[Quicksand] text-sm text-foreground">{labels.heading}</h3>
+        <h3 className="font-bold text-sm text-foreground">{labels.heading}</h3>
         {tokenCount != null && (
           <span className="font-mono text-[10px] font-bold text-muted-foreground tabular-nums">
             {tokenCount} {labels.tokenCountSuffix}

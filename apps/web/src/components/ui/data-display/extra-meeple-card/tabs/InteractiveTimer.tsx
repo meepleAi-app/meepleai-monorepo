@@ -94,7 +94,7 @@ function TimerRing({
         </span>
         {status === 'expired' && <AlertTriangle className="h-4 w-4 text-red-500 mt-0.5" />}
         {status === 'warning' && (
-          <span className="font-nunito text-[10px] text-orange-500 animate-pulse">Low time!</span>
+          <span className="text-[10px] text-orange-500 animate-pulse">Low time!</span>
         )}
       </div>
     </div>
@@ -129,7 +129,7 @@ function PlayerTimerRow({
         {isActive && <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />}
         <span
           className={cn(
-            'font-nunito text-xs font-medium',
+            'text-xs font-medium',
             isActive ? 'text-foreground font-semibold' : 'text-muted-foreground'
           )}
         >
@@ -153,7 +153,7 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
     return (
       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground">
         <Timer className="h-8 w-8 mb-2 opacity-50" />
-        <p className="font-nunito text-sm">No timer active</p>
+        <p className="text-sm">No timer active</p>
       </div>
     );
   }
@@ -166,12 +166,12 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5">
           <Timer className="h-3.5 w-3.5 text-indigo-500" />
-          <span className="font-nunito text-xs font-bold text-foreground">{state.toolName}</span>
-          <span className="font-nunito text-[10px] text-muted-foreground">{state.timerType}</span>
+          <span className="text-xs font-bold text-foreground">{state.toolName}</span>
+          <span className="text-[10px] text-muted-foreground">{state.timerType}</span>
         </div>
         <span
           className={cn(
-            'rounded-full px-2 py-0.5 font-nunito text-[10px] font-semibold capitalize',
+            'rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize',
             styles.bg,
             styles.text
           )}
@@ -195,7 +195,7 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
         {state.status === 'idle' && actions?.onStart && (
           <button
             onClick={actions.onStart}
-            className="flex items-center gap-1 rounded-full bg-indigo-500 px-4 py-1.5 font-nunito text-xs font-medium text-white hover:bg-indigo-600 transition-colors"
+            className="flex items-center gap-1 rounded-full bg-indigo-500 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-600 transition-colors"
             data-testid="timer-action-start"
           >
             <Play className="h-3 w-3" />
@@ -205,7 +205,7 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
         {state.status === 'paused' && (actions?.onResume ?? actions?.onStart) && (
           <button
             onClick={actions?.onResume ?? actions?.onStart}
-            className="flex items-center gap-1 rounded-full bg-indigo-500 px-4 py-1.5 font-nunito text-xs font-medium text-white hover:bg-indigo-600 transition-colors"
+            className="flex items-center gap-1 rounded-full bg-indigo-500 px-4 py-1.5 text-xs font-medium text-white hover:bg-indigo-600 transition-colors"
             data-testid="timer-action-start"
           >
             <Play className="h-3 w-3" />
@@ -216,7 +216,7 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
           <button
             onClick={actions.onPause}
             className={cn(
-              'flex items-center gap-1 rounded-full px-4 py-1.5 font-nunito text-xs font-medium transition-colors',
+              'flex items-center gap-1 rounded-full px-4 py-1.5 text-xs font-medium transition-colors',
               state.status === 'warning'
                 ? 'bg-orange-100 text-orange-700 hover:bg-orange-200'
                 : 'bg-amber-100 text-amber-700 hover:bg-amber-200'
@@ -230,7 +230,7 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
         {actions?.onReset && state.status !== 'idle' && (
           <button
             onClick={actions.onReset}
-            className="flex items-center gap-1 rounded-full bg-muted px-4 py-1.5 font-nunito text-xs font-medium text-muted-foreground hover:bg-muted transition-colors"
+            className="flex items-center gap-1 rounded-full bg-muted px-4 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted transition-colors"
             data-testid="timer-action-reset"
           >
             <RotateCcw className="h-3 w-3" />
@@ -242,7 +242,7 @@ export function InteractiveTimer({ state, actions, playerNames }: InteractiveTim
       {/* Per-player timers */}
       {state.isPerPlayer && state.playerTimers && (
         <div>
-          <h4 className="mb-1.5 font-nunito text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+          <h4 className="mb-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
             Player Timers
           </h4>
           <div className="space-y-1">

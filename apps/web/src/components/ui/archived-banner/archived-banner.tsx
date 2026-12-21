@@ -42,9 +42,7 @@ export function ArchivedBanner({
           {title}
         </span>
         {subtitle ? (
-          <div className="mt-px font-display text-[13px] font-extrabold text-foreground">
-            {subtitle}
-          </div>
+          <div className="mt-px text-[13px] font-extrabold text-foreground">{subtitle}</div>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

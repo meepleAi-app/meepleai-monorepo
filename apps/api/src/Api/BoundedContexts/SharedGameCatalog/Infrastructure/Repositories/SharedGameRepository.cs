@@ -36,6 +36,9 @@ internal sealed class SharedGameRepository : RepositoryBase, ISharedGameReposito
     /// prodotto la scrive sull'aggregato.</item>
     /// <item><c>TestRunId</c>: il marcatore dei giochi di test (<c>SeedTestLibraryGameCommandHandler</c>),
     /// su cui si appoggia <c>CleanupTestEntitiesCommandHandler</c>.</item>
+    /// <item><c>TintAuto</c> e <c>TintSourceKey</c> (#5305): la tinta calcolata dalla copertina e la chiave
+    /// da cui viene. Le scrive solo <c>GameTintSweepJob</c>. <c>TintOverride</c>, la scelta dell'admin,
+    /// è invece dell'aggregato, come <c>IsRagPublic</c>.</item>
     /// </list>
     /// <para>
     /// <c>IsRagPublic</c> non è qui: l'aggregato lo porta (<c>SetRagPublicAccess</c>), quindi lo legge
@@ -52,6 +55,8 @@ internal sealed class SharedGameRepository : RepositoryBase, ISharedGameReposito
         nameof(SharedGameEntity.HasKnowledgeBase),
         nameof(SharedGameEntity.BggRawData),
         nameof(SharedGameEntity.TestRunId),
+        nameof(SharedGameEntity.TintAuto),
+        nameof(SharedGameEntity.TintSourceKey),
     ];
 
     public SharedGameRepository(MeepleAiDbContext dbContext, IDomainEventCollector eventCollector)
@@ -698,7 +703,9 @@ internal sealed class SharedGameRepository : RepositoryBase, ISharedGameReposito
             xminVersion: entity.Xmin,
             // #4585 — SetRagPublicAccess cambia questo campo: senza la lettura l'aggregato partirebbe
             // sempre da false, e senza la scrittura in MapToEntity il valore nuovo non arriverebbe alla riga.
-            isRagPublic: entity.IsRagPublic);
+            isRagPublic: entity.IsRagPublic,
+            // #5305 — la tinta scelta da un admin: SetTintOverride la cambia, come SetRagPublicAccess.
+            tintOverride: entity.TintOverride);
 
         // Issue #2035: Hydrate designers from the M:N join — only when the caller
         // eager-loaded the navigation (GetByIdAsync), otherwise the EF Core
@@ -783,6 +790,7 @@ internal sealed class SharedGameRepository : RepositoryBase, ISharedGameReposito
             IsDeleted = game.IsDeleted,  // Fix: Use aggregate value, not hardcoded false (Issue #2514 code review)
             AgentDefinitionId = game.AgentDefinitionId,  // Issue #4228
             IsRagPublic = game.IsRagPublic,  // #4585 — SetRagPublicAccess lo cambia; omessa, la riga restava a false
+            TintOverride = game.TintOverride, // #5305 — SetTintOverride la cambia
             // #3651 — token di concorrenza (ADR-060). Su un grafo detached EF non ha una riga
             // tracciata da cui ricavare l'original value del token e usa quello che trova qui:
             // omettendolo resterebbe 0, e ogni UPDATE emetterebbe `WHERE xmin = 0` colpendo 0

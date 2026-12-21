@@ -1,5 +1,7 @@
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Enums;
+using Api.Infrastructure.Persistence;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 
@@ -18,6 +20,11 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 /// <c>StreamDebugQaQueryHandler</c>): they were three copies of the same count, and a fix to one of
 /// them would have left the others answering differently.
 /// </para>
+/// <para>
+/// #5281: only the PDFs the asker may read are counted (<c>PdfVisibility</c>: the public ones and their own).
+/// Another user's private PDF on a catalog game, still processing or failed, blocked or flagged everyone's answers,
+/// although the retrieval would never read it for them.
+/// </para>
 /// </remarks>
 internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
 {
@@ -27,17 +34,32 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
     /// <summary>Every PDF of the game failed: there is nothing to answer from.</summary>
     public const string FailedErrorCode = "DOCUMENTS_FAILED";
 
-    public static DocumentReadiness Of(IReadOnlyCollection<PdfDocument>? documents)
+    /// <summary>
+    /// The readiness of the PDFs of a game that <paramref name="viewer"/> may read, on the facts the rule reads of each
+    /// PDF: for a caller that polls it and must not load whole PDF rows, extracted text included, every time (#5280, the
+    /// KB status of the chat panel), and since #5398 for the three paths that answer
+    /// (<see cref="GameDocuments.ReadinessOfGameAsync"/>). A PDF with a searchable index (#5288) is answered from it,
+    /// whatever its state: a queued reindex puts it back to <c>Pending</c> while its completed index stays.
+    /// </summary>
+    public static DocumentReadiness OfFacts(IReadOnlyCollection<PdfReadinessFacts>? documents, PdfViewer viewer)
     {
-        if (documents is null or { Count: 0 })
+        ArgumentNullException.ThrowIfNull(viewer);
+
+        // #5281: a PDF the asker cannot read is not part of their answer, so it neither blocks nor flags it. #5289: nor
+        // does one taken out of the search.
+        var visible = documents?
+            .Where(d => d.IsActiveForRag && PdfVisibility.IsVisibleTo(d.IsPublic, d.UploadedByUserId, viewer))
+            .ToList();
+        if (visible is null or { Count: 0 })
         {
             return new DocumentReadiness(0, 0, 0);
         }
 
-        var failed = documents.Count(d => d.ProcessingState == PdfProcessingState.Failed);
-        var inProgress = documents.Count(d =>
-            d.ProcessingState != PdfProcessingState.Ready && d.ProcessingState != PdfProcessingState.Failed);
-        return new DocumentReadiness(documents.Count, inProgress, failed);
+        // #5288: a PDF with a searchable index is answered from it, whatever its state: neither still to process nor failed.
+        var failed = visible.Count(d => d.State == PdfProcessingState.Failed && !d.HasSearchableIndex);
+        var inProgress = visible.Count(d =>
+            d.State != PdfProcessingState.Ready && d.State != PdfProcessingState.Failed && !d.HasSearchableIndex);
+        return new DocumentReadiness(visible.Count, inProgress, failed);
     }
 
     /// <summary>No PDF blocks the question. A game without PDFs is not blocked here: the retrieval says it has nothing.</summary>
@@ -57,3 +79,10 @@ internal sealed record DocumentReadiness(int Total, int InProgress, int Failed)
         _ => null,
     };
 }
+
+/// <summary>
+/// What <see cref="DocumentReadiness"/> reads of one PDF: who may read it, where its processing is, whether the search
+/// reads it at all (#5289), and whether it has a searchable index already (#5288).
+/// </summary>
+internal sealed record PdfReadinessFacts(
+    bool IsPublic, Guid UploadedByUserId, PdfProcessingState State, bool IsActiveForRag = true, bool HasSearchableIndex = false);

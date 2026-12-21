@@ -1,6 +1,8 @@
 using Api.BoundedContexts.AgentMemory.Application.Commands;
 using Api.BoundedContexts.AgentMemory.Domain.Entities;
 using Api.BoundedContexts.AgentMemory.Domain.Enums;
+using Api.BoundedContexts.AgentMemory.Domain.Exceptions;
+using Api.BoundedContexts.AgentMemory.Domain.Models;
 using Api.BoundedContexts.AgentMemory.Domain.Repositories;
 using Api.Middleware.Exceptions;
 using Api.Services;
@@ -169,5 +171,29 @@ public class AddGlossaryEntryCommandHandlerTests
         // Act & Assert
         var act = () => _handler.Handle(command, CancellationToken.None);
         await act.Should().ThrowAsync<ConflictException>();
+    }
+
+    [Fact]
+    [Trait("Issue", "5421")]
+    public async Task Handle_GlossaryAtTheCap_ThrowsTheLimit_NotAConflict_AndSavesNothing()
+    {
+        // #5421: the refusal is the domain's, with its own code (400), not a duplicate (409).
+        var gameId = Guid.NewGuid();
+        var ownerId = Guid.NewGuid();
+        var existingMemory = GameMemory.Create(gameId, ownerId);
+        for (var i = 0; i < GameMemoryLimits.MaxGlossaryEntries; i++)
+            existingMemory.AddGlossaryEntry($"Term {i}", "Definition", "en", GlossaryEntrySource.UserDefined);
+
+        _gameMemoryRepoMock
+            .Setup(r => r.GetByGameAndOwnerAsync(gameId, ownerId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(existingMemory);
+
+        var act = () => _handler.Handle(
+            new AddGlossaryEntryCommand(gameId, ownerId, "One too many", "Definition", "en"), CancellationToken.None);
+
+        await act.Should().ThrowAsync<GameMemoryLimitExceededException>();
+        existingMemory.GlossaryEntries.Should().HaveCount(GameMemoryLimits.MaxGlossaryEntries);
+        _gameMemoryRepoMock.Verify(r => r.UpdateAsync(It.IsAny<GameMemory>(), It.IsAny<CancellationToken>()), Times.Never);
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 }

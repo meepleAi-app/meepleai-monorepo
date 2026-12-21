@@ -100,7 +100,7 @@ export function ModelsTab() {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
           Models &amp; prices
         </h2>
         <p className="text-sm text-muted-foreground mt-0.5">

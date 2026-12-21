@@ -90,10 +90,26 @@ internal sealed class SessionAssistantToolset
     }
 
     /// <summary>stato_partita. I nomi arrivano al modello su una riga sola, e corti (#4393).</summary>
-    public async Task<AssistantSessionState> GetStateAsync(CancellationToken cancellationToken = default)
+    /// <remarks>
+    /// #5386: without the house rules. They are in the static context of every turn already, and each call of this tool
+    /// sent the model another full copy, which the owner can make long.
+    /// </remarks>
+    public async Task<AssistantStateForModel> GetStateAsync(CancellationToken cancellationToken = default)
     {
         var state = await _reader.GetStateAsync(cancellationToken).ConfigureAwait(false);
-        return state with { Players = state.Players.Select(p => p with { Name = AssistantNames.ForModel(p.Name) }).ToList() };
+        return new AssistantStateForModel(
+            state.GameId,
+            state.GameName,
+            state.Status,
+            state.CanRecordScores,
+            state.CanAdvanceTurn,
+            state.Players.Select(p => p with { Name = AssistantNames.ForModel(p.Name) }).ToList(),
+            state.CurrentTurnPlayerId,
+            state.CurrentTurnIndex,
+            state.CurrentRound,
+            state.CurrentPhase,
+            state.Dimensions,
+            state.Scores);
     }
 
     public async Task<object> SearchRulesAsync(

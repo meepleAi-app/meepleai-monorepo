@@ -23,12 +23,8 @@ export default function CategoriesPage() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="font-quicksand text-2xl font-bold tracking-tight text-foreground">
-          Game Categories
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Organize and manage game categories
-        </p>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Game Categories</h1>
+        <p className="text-sm text-muted-foreground mt-1">Organize and manage game categories</p>
       </div>
 
       {/* Categories Table */}

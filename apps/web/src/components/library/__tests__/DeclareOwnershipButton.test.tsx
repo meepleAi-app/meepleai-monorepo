@@ -1,14 +1,13 @@
 /**
- * DeclareOwnershipButton + RagAccessBadge Tests
+ * DeclareOwnershipButton Tests
  *
- * Tests: visibility by gameState, click opens dialog, badge states
+ * Tests: visibility by gameState, click opens dialog
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DeclareOwnershipButton } from '../DeclareOwnershipButton';
-import { RagAccessBadge } from '../RagAccessBadge';
 
 // ============================================================================
 // Mock Setup
@@ -80,29 +79,5 @@ describe('DeclareOwnershipButton', () => {
 
     // Dialog should open showing the game name
     expect(screen.getByText(/Possiedi Catan\?/)).toBeInTheDocument();
-  });
-});
-
-// ============================================================================
-// RagAccessBadge Tests
-// ============================================================================
-
-describe('RagAccessBadge', () => {
-  it('shows locked badge when no RAG access', () => {
-    render(<RagAccessBadge hasRagAccess={false} isRagPublic={false} />);
-    expect(screen.getByTestId('rag-badge-locked')).toBeInTheDocument();
-    expect(screen.getByText(/Bloccato/i)).toBeInTheDocument();
-  });
-
-  it('shows unlocked badge when RAG access granted', () => {
-    render(<RagAccessBadge hasRagAccess={true} isRagPublic={false} />);
-    expect(screen.getByTestId('rag-badge-unlocked')).toBeInTheDocument();
-    expect(screen.getByText(/Sbloccato/i)).toBeInTheDocument();
-  });
-
-  it('shows public badge when RAG is public (overrides unlocked)', () => {
-    render(<RagAccessBadge hasRagAccess={true} isRagPublic={true} />);
-    expect(screen.getByTestId('rag-badge-public')).toBeInTheDocument();
-    expect(screen.getByText(/Pubblico/i)).toBeInTheDocument();
   });
 });

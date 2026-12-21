@@ -40,10 +40,8 @@ export default function EntityCardsScene() {
   return (
     <div className="space-y-6">
       <div>
-        <h3 className="font-quicksand text-base font-semibold text-foreground">
-          Entity Cards — Grid Variant
-        </h3>
-        <p className="mt-1 font-nunito text-sm text-muted-foreground">
+        <h3 className="text-base font-semibold text-foreground">Entity Cards — Grid Variant</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
           MeepleCard in four entity types: game, player, kb (knowledge base), and agent.
         </p>
       </div>
@@ -63,9 +61,7 @@ export default function EntityCardsScene() {
       </div>
 
       <div>
-        <h3 className="mb-3 font-quicksand text-base font-semibold text-foreground">
-          List Variant
-        </h3>
+        <h3 className="mb-3 text-base font-semibold text-foreground">List Variant</h3>
         <div className="space-y-2">
           {MOCK_CARDS.slice(0, 3).map(card => (
             <MeepleCard
@@ -80,9 +76,7 @@ export default function EntityCardsScene() {
       </div>
 
       <div>
-        <h3 className="mb-3 font-quicksand text-base font-semibold text-foreground">
-          Compact Variant
-        </h3>
+        <h3 className="mb-3 text-base font-semibold text-foreground">Compact Variant</h3>
         <div className="space-y-1.5">
           {MOCK_CARDS.map(card => (
             <MeepleCard

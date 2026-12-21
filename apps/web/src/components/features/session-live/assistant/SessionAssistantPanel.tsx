@@ -18,6 +18,7 @@ import { useSessionAssistant } from '@/hooks/queries/useSessionAssistant';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { AssistantProposalDto } from '@/lib/api/schemas/live-sessions.schemas';
 import { toRuleSourceCitations } from '@/lib/session-live/assistant-citations';
+import { localTimeOf, quotaResetsAt, readTierLimit } from '@/lib/tier-limit';
 import { cn } from '@/lib/utils';
 
 import { AssistantProposalCard } from './AssistantProposalCard';
@@ -27,12 +28,16 @@ const KNOWN_UNAVAILABLE = new Set([
   'assistant_model_without_tools',
   'session_state_invalid',
 ]);
+/** #5420: the session queries of the plan are over, for the turn and for the panel. */
+const TIER_LIMIT_EXCEEDED = 'tier_limit_exceeded';
 const KNOWN_TURN_ERRORS = new Set([
   'budget_paused',
   'turn_timeout',
   'assistant_disabled',
   'assistant_model_without_tools',
   'session_state_invalid',
+  TIER_LIMIT_EXCEEDED,
+  'turn_in_progress',
 ]);
 const KNOWN_TOOLS = new Set([
   'stato_partita',
@@ -101,6 +106,23 @@ export function SessionAssistantPanel({
     assistant.availability?.code && KNOWN_UNAVAILABLE.has(assistant.availability.code)
       ? assistant.availability.code
       : 'other';
+  const quota = assistant.availability?.quota ?? null;
+  // #5420: how many, and at what time the count restarts, in the zone of the reader (as the chat says it).
+  // Without the numbers, the sentence of the refused turn.
+  const unavailableText =
+    assistant.availability?.code === TIER_LIMIT_EXCEEDED
+      ? quota
+        ? t('pages.sessionLive.assistant.unavailable.tier_limit_exceeded', {
+            used: quota.used,
+            max: quota.max,
+            time: localTimeOf(
+              quotaResetsAt(
+                readTierLimit({ current: quota.used, max: quota.max, resetsAt: quota.resetsAt })
+              )
+            ),
+          })
+        : t(`pages.sessionLive.assistant.turnError.${TIER_LIMIT_EXCEEDED}`)
+      : t(`pages.sessionLive.assistant.unavailable.${unavailableKey}`);
   const turnErrorKey =
     assistant.turn.errorCode && KNOWN_TURN_ERRORS.has(assistant.turn.errorCode)
       ? assistant.turn.errorCode
@@ -122,7 +144,7 @@ export function SessionAssistantPanel({
         className
       )}
     >
-      <h2 id={headingId} className="font-quicksand text-sm font-bold text-foreground">
+      <h2 id={headingId} className="text-sm font-bold text-foreground">
         {t('pages.sessionLive.assistant.title')}
       </h2>
 
@@ -143,7 +165,7 @@ export function SessionAssistantPanel({
           data-code={assistant.availability.code ?? ''}
           className="text-sm text-muted-foreground"
         >
-          {t(`pages.sessionLive.assistant.unavailable.${unavailableKey}`)}
+          {unavailableText}
         </p>
       ) : null}
 

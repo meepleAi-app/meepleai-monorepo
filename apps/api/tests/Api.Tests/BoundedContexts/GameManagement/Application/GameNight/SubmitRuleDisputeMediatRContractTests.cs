@@ -15,6 +15,7 @@ using Api.Infrastructure.Entities.GameManagement;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Domain.Enums;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.SharedKernel.Services;
 using Api.Tests.Constants;
 using Api.Tests.TestHelpers;
@@ -77,7 +78,7 @@ public sealed class SubmitRuleDisputeMediatRContractTests
             .Setup(r => r.AssemblePromptAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
                 It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<ChatThread?>(),
-                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<CancellationToken>(),
+                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
                 It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(), It.IsAny<RetrievalPolicy?>()))
             .ReturnsAsync(new AssembledPrompt("SYS-BASE", "USER", chunks.ToList(), 10, retrievalFailed));
         services.AddSingleton(retrieval.Object);
@@ -236,7 +237,7 @@ public sealed class SubmitRuleDisputeMediatRContractTests
             r => r.AssemblePromptAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
                 Dispute, GameId, It.IsAny<ChatThread?>(),
-                It.IsAny<SharedUserTier?>(), "it", It.IsAny<CancellationToken>(),
+                It.IsAny<SharedUserTier?>(), "it", It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
                 It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(), It.IsAny<RetrievalPolicy?>()),
             Times.Once);
         generationPrompt.Should().StartWith("SYS-BASE");
@@ -304,7 +305,7 @@ public sealed class SubmitRuleDisputeMediatRContractTests
             r => r.AssemblePromptAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
                 It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<ChatThread?>(),
-                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<CancellationToken>(),
+                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
                 It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(), It.IsAny<RetrievalPolicy?>()),
             Times.Once);
         h.Quota.Verify(
@@ -392,7 +393,7 @@ public sealed class SubmitRuleDisputeMediatRContractTests
             r => r.AssemblePromptAsync(
                 It.IsAny<string>(), It.IsAny<string>(), It.IsAny<GameState?>(),
                 It.IsAny<string>(), It.IsAny<Guid>(), It.IsAny<ChatThread?>(),
-                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<CancellationToken>(),
+                It.IsAny<SharedUserTier?>(), It.IsAny<string>(), It.IsAny<PdfViewer>(), It.IsAny<CancellationToken>(),
                 It.IsAny<IRagDebugEventCollector?>(), It.IsAny<RetrievalProfile?>(), It.IsAny<RetrievalPolicy?>()),
             Times.Never);
         result.Verdict.Should().StartWith(ArbiterVerdictFormat.OwnershipNotDeclaredNotice);

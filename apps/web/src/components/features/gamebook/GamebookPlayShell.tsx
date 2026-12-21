@@ -8,9 +8,9 @@ import Link from 'next/link';
 import { BookPicker } from '@/components/features/gamebook/BookPicker';
 import { useGameBooks } from '@/hooks/useGameBooks';
 import { GameBookRole, hasRole, type GameRef } from '@/lib/api/gamebook';
+import { gameChatHref } from '@/lib/chat/game-chat-href';
 import { useGamebookCampaign } from '@/lib/gamebook/hooks/useGamebookCampaign';
 import { useUpdateGamebookProgress } from '@/lib/gamebook/hooks/useUpdateGamebookProgress';
-import { useChatPanelStore } from '@/lib/stores/chat-panel-store';
 
 export interface GamebookPlayShellProps {
   campaignId: string;
@@ -33,7 +33,6 @@ export function GamebookPlayShell({
 }: GamebookPlayShellProps): ReactElement {
   const { data, isLoading } = useGamebookCampaign(campaignId);
   const updateProgress = useUpdateGamebookProgress(campaignId);
-  const openChat = useChatPanelStore(s => s.open);
 
   // C2 (multi-book generalization 2026-05-19): every progress update must be
   // tagged with the GameBookId it belongs to. We fetch the books for the
@@ -80,19 +79,6 @@ export function GamebookPlayShell({
     );
   };
 
-  const handleOpenChat = () => {
-    // Issue #1288 Bug 3 — preselect game context from active campaign so the
-    // chat panel doesn't open with an empty alphabetic sidebar.
-    // TODO follow-up: replace title fallback with real game name + kbStatus
-    // when Bug 2 cross-BC counter composition lands.
-    openChat({
-      id: gameId,
-      name: data.title,
-      pdfCount: 0,
-      kbStatus: 'ready',
-    });
-  };
-
   const submitDisabled = updateProgress.isPending || !paragraphInput || !effectiveBookId;
 
   return (
@@ -113,14 +99,14 @@ export function GamebookPlayShell({
           >
             Traduci pagina
           </Link>
-          <button
-            type="button"
-            onClick={handleOpenChat}
+          {/* #5367: the one chat of the game (a gamebook is a catalog game: its id is `gameId`), not the side panel. */}
+          <Link
+            href={gameChatHref({ kind: 'catalog', id: gameId })}
             className="rounded-md border border-[var(--c-agent)]/40 bg-[var(--c-agent)]/10 px-3 py-1.5 text-sm font-medium text-[var(--c-agent)] hover:bg-[var(--c-agent)]/20"
             data-testid="gamebook-open-chat"
           >
             Apri chat con agente
-          </button>
+          </Link>
         </div>
       </header>
 

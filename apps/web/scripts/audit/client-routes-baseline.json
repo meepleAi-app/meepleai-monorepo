@@ -40,7 +40,6 @@
     "GET /api/v1/games/{}/document-collections/{}/documents",
     "GET /api/v1/knowledge-base/{}/quick-links",
     "GET /api/v1/library/downgrade-preview",
-    "GET /api/v1/library/games/{}/agent/documents",
     "GET /api/v1/library/games/{}/loan-status",
     "GET /api/v1/session-events/by-session",
     "GET /api/v1/toolbox-templates/{}",
@@ -74,7 +73,6 @@
     "PUT /api/v1/game-sessions/{}/players/{}/score",
     "PUT /api/v1/games/{}/document-collections/{}",
     "PUT /api/v1/games/{}/document-collections/{}/documents/{}/reorder",
-    "PUT /api/v1/games/{}/publish",
-    "PUT /api/v1/library/games/{}/agent/documents"
+    "PUT /api/v1/games/{}/publish"
   ]
 }

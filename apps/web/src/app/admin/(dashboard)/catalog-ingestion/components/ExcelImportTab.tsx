@@ -32,7 +32,7 @@ export function ExcelImportTab() {
     <div className="space-y-6">
       {/* Upload section */}
       <div className="bg-card/90 dark:bg-zinc-800/90 backdrop-blur-xl rounded-2xl border border-border/60 dark:border-zinc-700/60 p-6 space-y-4">
-        <h3 className="font-quicksand text-lg font-semibold text-foreground">Upload Excel File</h3>
+        <h3 className="text-lg font-semibold text-foreground">Upload Excel File</h3>
         <p className="text-sm text-muted-foreground">
           Import skeleton games from an Excel spreadsheet (.xlsx). The file should contain columns
           for game name, year, and optionally player count, play time, and external ID.
@@ -78,7 +78,7 @@ export function ExcelImportTab() {
         <div className="bg-card/90 dark:bg-zinc-800/90 backdrop-blur-xl rounded-2xl border border-border/60 dark:border-zinc-700/60 p-6 space-y-4">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-            <h3 className="font-quicksand text-lg font-semibold text-foreground">Import Results</h3>
+            <h3 className="text-lg font-semibold text-foreground">Import Results</h3>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

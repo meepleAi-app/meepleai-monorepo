@@ -62,7 +62,7 @@ test.describe('Admin-User Onboarding Flow @flow @critical @slow', () => {
 
     await test.step('Verify admin dashboard', async () => {
       await adminPage.waitForURL(
-        url => url.pathname.includes('/admin') || url.pathname.includes('/dashboard'),
+        url => url.pathname.includes('/admin') || url.pathname.includes('/library'),
         { timeout: 15_000 }
       );
 
@@ -357,7 +357,9 @@ test.describe('Admin-User Onboarding Flow @flow @critical @slow', () => {
     if (!state.pdfReady)
       test.skip(true, state.failureReason ?? 'PDF not processed — a grounded answer needs the KB');
     const page = state.userPage!;
-    const chatPage = new GameChatPage(page, state.gameId!);
+    // The game of test 5 is a private game (`addCustomGame`): its chat is
+    // `/library/private/{id}/agent` (#5367).
+    const chatPage = new GameChatPage(page, state.gameId!, 'private');
 
     await test.step('Open the game chat', async () => {
       await chatPage.goto();

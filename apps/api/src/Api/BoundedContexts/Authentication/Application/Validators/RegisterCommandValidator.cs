@@ -1,11 +1,13 @@
 using Api.BoundedContexts.Authentication.Application.Commands;
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using FluentValidation;
 
 namespace Api.BoundedContexts.Authentication.Application.Validators;
 
 /// <summary>
 /// Validator for RegisterCommand.
-/// Enforces email format, password complexity, display name requirements, and optional role validation.
+/// Enforces email format, password complexity, display name requirements (#5310: <see cref="DisplayNameRule"/>), and
+/// optional role validation.
 /// Issue #1449: FluentValidation for Authentication CQRS pipeline
 /// </summary>
 internal sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand>
@@ -45,12 +47,16 @@ internal sealed class RegisterCommandValidator : AbstractValidator<RegisterComma
         RuleFor(x => x.DisplayName)
             .NotEmpty()
             .WithMessage("Display name is required")
-            .MinimumLength(2)
-            .WithMessage("Display name must be at least 2 characters")
-            .MaximumLength(100)
-            .WithMessage("Display name must not exceed 100 characters")
-            .Matches(@"^[a-zA-Z0-9\s\-_\.]+$")
-            .WithMessage("Display name can only contain letters, numbers, spaces, hyphens, underscores, and periods");
+            .Must(DisplayNameRule.FitsLength)
+            .WithMessage(DisplayNameRule.TooLongMessage)
+            .Must(DisplayNameWithoutAddress.Holds)
+            .WithMessage(DisplayNameWithoutAddress.Message)
+            .Must(DisplayNameRule.HasNoInvisibleCharacter)
+            .WithMessage(DisplayNameRule.InvisibleCharacterMessage)
+            .Must(DisplayNameRule.HasAVisibleCharacter)
+            .WithMessage(DisplayNameRule.NothingVisibleMessage)
+            .Must(DisplayNameRule.HasNoMarkup)
+            .WithMessage(DisplayNameRule.MarkupMessage);
 
         RuleFor(x => x.Role)
             .Must(role => string.IsNullOrWhiteSpace(role) || ValidRoles.Contains(role.ToLowerInvariant(), StringComparer.Ordinal))

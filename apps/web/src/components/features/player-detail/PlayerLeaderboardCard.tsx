@@ -65,7 +65,7 @@ export function PlayerLeaderboardCard({
         >
           🏆
         </span>
-        <h3 className="font-display text-[15px] font-extrabold text-foreground">{labels.title}</h3>
+        <h3 className="text-[15px] font-extrabold text-foreground">{labels.title}</h3>
       </div>
 
       {/* Rank or no-rank */}
@@ -80,7 +80,7 @@ export function PlayerLeaderboardCard({
           <span className="sr-only">{interpolateRank(labels.rankAriaLabel, rank)}</span>
           <span
             aria-hidden="true"
-            className="font-display text-4xl font-extrabold leading-none tabular-nums tracking-tight text-amber-700 dark:text-amber-400"
+            className="text-4xl font-extrabold leading-none tabular-nums tracking-tight text-amber-700 dark:text-amber-400"
           >
             #{rank}
           </span>

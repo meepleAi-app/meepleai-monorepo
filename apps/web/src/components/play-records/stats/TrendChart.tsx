@@ -46,7 +46,7 @@ function TrendTooltip({ active, payload, label }: TrendTooltipProps) {
   const pct = Math.round((payload[0].value ?? 0) * 100);
   return (
     <div className="rounded-md border border-border bg-card/95 px-3 py-2 font-mono text-[11px] shadow-lg backdrop-blur-sm">
-      <p className="font-display text-[12px] font-bold text-foreground">
+      <p className="text-[12px] font-bold text-foreground">
         {label ? formatMonthShort(label) : ''}
       </p>
       <p className="mt-1 text-muted-foreground">
@@ -72,7 +72,7 @@ export function TrendChart({ stats }: TrendChartProps) {
           <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-entity-game/12 text-entity-game">
             📈
           </div>
-          <h2 className="font-display text-base font-black text-foreground md:text-lg">
+          <h2 className="text-base font-black text-foreground md:text-lg">
             {t('playRecords.stats.trend.title')}
           </h2>
         </header>
@@ -98,7 +98,7 @@ export function TrendChart({ stats }: TrendChartProps) {
         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md bg-entity-game/12 text-entity-game">
           📈
         </div>
-        <h2 className="font-display text-base font-black text-foreground md:text-lg">
+        <h2 className="text-base font-black text-foreground md:text-lg">
           {t('playRecords.stats.trend.title')}
         </h2>
       </header>

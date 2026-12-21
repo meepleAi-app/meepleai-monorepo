@@ -57,6 +57,14 @@ export const PdfDocumentDtoSchema = z.object({
   hasAcceptedDisclaimer: z.boolean().default(false),
   // Issue #5447: user-editable version label
   versionLabel: z.string().nullable().default(null),
+  // #5315 (decisioni del 2026-12-13): whether the answers of whoever asked read this PDF now (`Read`), will read it once
+  // it has a searchable index (`NotYet`: on its way, or after a retry), not as things stand (#5363, `NoText`: the PDF is
+  // ready but no text was got out of it — its index is empty, was never built or did not complete, and only a reindex
+  // or a new upload gives it one), or never as things stand (`Never`: not theirs to read, taken out of the answers, or a
+  // game they may not ask about) — the names of the backend's `PdfViewerAnswers`. Only `GET /api/v1/games/{id}/pdfs`
+  // sends it; the other routes that return a PDF leave it out: absent means not known. The enum is closed: a value the
+  // web does not know makes the whole list unreadable, so a new backend value ships with the web in the same commit.
+  viewerAnswers: z.enum(['Read', 'NotYet', 'NoText', 'Never']).optional(),
 });
 
 export type PdfDocumentDto = z.infer<typeof PdfDocumentDtoSchema>;

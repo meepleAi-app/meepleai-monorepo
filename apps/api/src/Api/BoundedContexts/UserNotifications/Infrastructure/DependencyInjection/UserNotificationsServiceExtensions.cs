@@ -7,6 +7,7 @@ using Api.BoundedContexts.UserNotifications.Infrastructure.Scheduling;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Services;
 using Api.BoundedContexts.UserNotifications.Infrastructure.Slack;
 using Api.Observability;
+using Api.Services;
 using Api.SharedKernel.Infrastructure.Http;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.SharedKernel.Services;
@@ -65,6 +66,7 @@ internal static class UserNotificationsServiceExtensions
         services.AddSingleton<EmailMessageBuilderFactory>();
 
         AddSlackApiClient(services);
+        AddWebPushClient(services);
 
         // Register services
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>(); // Multi-channel dispatch
@@ -231,5 +233,33 @@ internal static class UserNotificationsServiceExtensions
     {
         services.AddLogging();
         AddSlackApiClient(services);
+    }
+
+    /// <summary>
+    /// #5384: the named client <c>PushNotificationService</c> hands to <c>WebPushClient</c>. The endpoint is stored
+    /// per user from the request body, so it dials through the SSRF connect-pin, only to the browser push services
+    /// (<see cref="EgressAllowLists.WebPush"/>) and without following redirects: no push service answers a send with
+    /// one, and the pin cannot check the scheme of a redirect hop. The name is written through the constant, with its
+    /// class: <c>EgressHttpClientPinArchitectureTests</c> keys the registration by that expression, and a bare
+    /// constant would read as the unpinned default client.
+    /// </summary>
+    private static void AddWebPushClient(IServiceCollection services) =>
+        services.AddHttpClient(PushNotificationService.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+        })
+        .ConfigureSsrfPin(
+            MeepleAiMetrics.EgressSinks.WebPush,
+            allowAutoRedirect: false,
+            allowedHostSuffixes: EgressAllowLists.WebPush);
+
+    /// <summary>
+    /// Test seam (#5384): registers ONLY the push named client, so a test can show the pin at work. As for Slack, the
+    /// caller registers its <see cref="IDnsResolver"/> BEFORE calling this.
+    /// </summary>
+    internal static void AddWebPushClientForTests(IServiceCollection services)
+    {
+        services.AddLogging();
+        AddWebPushClient(services);
     }
 }

@@ -48,9 +48,7 @@ function PromptCard({ prompt }: PromptCardProps) {
   return (
     <div className="bg-card/70 dark:bg-zinc-800/70 backdrop-blur-md rounded-xl p-6 border border-border/50 dark:border-zinc-700/50">
       <div className="flex items-start justify-between mb-3">
-        <h3 className="font-quicksand text-lg font-bold text-foreground dark:text-zinc-100">
-          {prompt.name}
-        </h3>
+        <h3 className="text-lg font-bold text-foreground dark:text-zinc-100">{prompt.name}</h3>
         <Badge
           variant="outline"
           className="bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-300"
@@ -103,9 +101,7 @@ export function SystemPromptsSection() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-quicksand text-xl font-bold text-foreground dark:text-zinc-100">
-          System Prompts
-        </h2>
+        <h2 className="text-xl font-bold text-foreground dark:text-zinc-100">System Prompts</h2>
       </div>
 
       {promptsQuery.isLoading && (

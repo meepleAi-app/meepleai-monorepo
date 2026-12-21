@@ -62,12 +62,12 @@ export function SessionDrawerSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className={cn('sm:max-w-lg', 'bg-card/80 backdrop-blur-xl')}>
         <SheetHeader className="pb-4 border-b border-border/30">
-          <SheetTitle className="font-quicksand text-lg">
+          <SheetTitle className="text-lg">
             <span className="text-[hsl(240,60%,55%)]">Sessioni</span>{' '}
             <span className="text-card-foreground">{gameTitle}</span>
           </SheetTitle>
           <div className="flex items-center gap-3 mt-1">
-            <span className="text-xs text-muted-foreground font-nunito">
+            <span className="text-xs text-muted-foreground">
               {sessions.length} {sessions.length === 1 ? 'sessione' : 'sessioni'}
             </span>
             <div className="flex-1" />
@@ -75,7 +75,7 @@ export function SessionDrawerSheet({
               variant="outline"
               size="sm"
               onClick={handleNewSession}
-              className="h-7 gap-1.5 text-xs font-nunito"
+              className="h-7 gap-1.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5" />
               Nuova Sessione
@@ -88,7 +88,7 @@ export function SessionDrawerSheet({
           {loading && sessions.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 gap-2">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-              <p className="text-sm text-muted-foreground font-nunito">Caricamento...</p>
+              <p className="text-sm text-muted-foreground">Caricamento...</p>
             </div>
           )}
 
@@ -106,10 +106,8 @@ export function SessionDrawerSheet({
                 <Trophy className="h-8 w-8 text-muted-foreground" />
               </div>
               <div>
-                <p className="font-quicksand font-semibold text-card-foreground">
-                  Nessuna sessione
-                </p>
-                <p className="text-sm text-muted-foreground font-nunito mt-1">
+                <p className="font-semibold text-card-foreground">Nessuna sessione</p>
+                <p className="text-sm text-muted-foreground mt-1">
                   Registra la tua prima partita a questo gioco
                 </p>
               </div>
@@ -152,7 +150,7 @@ export function SessionDrawerSheet({
                 <span className={cn('h-2.5 w-2.5 rounded-full flex-shrink-0', status.dot)} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-medium text-card-foreground font-nunito">
+                    <p className="text-sm font-medium text-card-foreground">
                       {date.toLocaleDateString('it-IT', {
                         day: '2-digit',
                         month: 'long',

@@ -19,6 +19,7 @@ using Api.SharedKernel.Exceptions;
 using Api.SharedKernel.Services;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Api.Infrastructure.Persistence;
 
 namespace Api.BoundedContexts.DocumentProcessing.Application.Commands;
 
@@ -124,7 +125,7 @@ internal sealed class AddRulebookCommandHandler : ICommandHandler<AddRulebookCom
         // A Failed match is reported as NewUpload by the dedup service; clean up any
         // stale Game→failed-PDF links first (mirrors the pre-migration behavior).
         var staleMatch = await _pdfDocumentRepository
-            .FindByContentHashForCatalogGameAsync(contentHash, gameId, cancellationToken)
+            .FindByContentHashForCatalogGameAsync(contentHash, gameId, userId, cancellationToken)
             .ConfigureAwait(false);
 
         if (staleMatch is not null && staleMatch.ProcessingState == PdfProcessingState.Failed)
@@ -209,7 +210,9 @@ internal sealed class AddRulebookCommandHandler : ICommandHandler<AddRulebookCom
             var maxMb = tierLimits.MaxPdfSizeBytes / (1024 * 1024);
             throw new TierLimitExceededException(
                 "PdfFileSize",
-                $"File size ({file.Length / (1024 * 1024)} MB) exceeds your tier limit ({maxMb} MB). Upgrade to upload larger files.");
+                // #5397: what happened and what to do. Not the file's size in whole MB: one byte over 50 MB
+                // would read «File size (50 MB) exceeds your plan's limit (50 MB)».
+                $"The file is larger than your plan's limit ({maxMb} MB). Upload a file of up to {maxMb} MB.");
         }
 
         // Validate PDF structure (check %PDF header)
@@ -232,11 +235,20 @@ internal sealed class AddRulebookCommandHandler : ICommandHandler<AddRulebookCom
             throw new PdfStorageException("Failed to store PDF file in blob storage.");
         }
 
+        // #5281: an editor's or admin's upload on a catalog game is catalog content; a user's stays theirs.
+        var uploaderRole = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.Id == userId)
+            .Select(u => u.Role)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
         // Create database record
         var pdfDoc = new PdfDocumentEntity
         {
             Id = Guid.Parse(storageResult.FileId!),
             SharedGameId = gameId,
+            IsPublic = PdfVisibility.IsPublicAtCreation(uploaderRole, gameId, null),
             FileName = fileName,
             FilePath = storageResult.FilePath!,
             FileSizeBytes = storageResult.FileSizeBytes,

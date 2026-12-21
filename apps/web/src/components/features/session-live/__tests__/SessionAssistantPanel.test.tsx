@@ -15,12 +15,13 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { IntlProvider } from 'react-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError } from '@/lib/api/core/errors';
+import { ApiError, RateLimitError } from '@/lib/api/core/errors';
 import type {
   AssistantProposalDto,
   AssistantTurnEvent,
   SessionAssistantPanelDto,
 } from '@/lib/api/schemas/live-sessions.schemas';
+import { localTimeOf } from '@/lib/tier-limit';
 import itMessages from '@/locales/it.json';
 
 import { SessionAssistantPanel } from '../assistant/SessionAssistantPanel';
@@ -340,6 +341,83 @@ describe('SessionAssistantPanel (#4373)', () => {
       await screen.findByText("La partita è conclusa: l'assistente non risponde più.")
     ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('a chi tocca?')).not.toBeInTheDocument());
+  });
+});
+
+describe('SessionAssistantPanel — the limits of a turn (#5420)', () => {
+  const RESETS_AT = '2026-12-21T00:00:00Z';
+
+  it('with the plan quota over, says how many were used and when the count restarts, and disables the input', async () => {
+    getAssistant.mockResolvedValue(
+      panel({
+        availability: {
+          enabled: false,
+          code: 'tier_limit_exceeded',
+          quota: { used: 30, max: 30, resetsAt: RESETS_AT },
+        },
+        messages: [],
+        proposals: [],
+      })
+    );
+
+    renderPanel();
+
+    const notice = await screen.findByRole('status', {
+      name: (_, element) => element.getAttribute('data-slot') === 'session-assistant-unavailable',
+    });
+    expect(notice).toHaveTextContent('ne hai usate 30 su 30');
+    // L'ora nel fuso di chi legge, come nella chat: non «mezzanotte UTC».
+    expect(notice).toHaveTextContent(`riparte alle ${localTimeOf(new Date(RESETS_AT))}`);
+    expect(screen.getByRole('textbox', { name: "Domanda all'assistente" })).toBeDisabled();
+  });
+
+  it('a turn refused past the quota says so, and the panel read again says until when', async () => {
+    getAssistant.mockResolvedValueOnce(panel({ messages: [], proposals: [] }));
+    getAssistant.mockResolvedValue(
+      panel({
+        availability: {
+          enabled: false,
+          code: 'tier_limit_exceeded',
+          quota: { used: 30, max: 30, resetsAt: RESETS_AT },
+        },
+        messages: [],
+        proposals: [],
+      })
+    );
+    askSessionAssistant.mockImplementation(
+      async function* refused(): AsyncGenerator<AssistantTurnEvent> {
+        throw new ApiError({ message: 'over', statusCode: 403, code: 'tier_limit_exceeded' });
+      }
+    );
+
+    renderPanel();
+    await screen.findByText(/io propongo, tu confermi/);
+    await act(async () => ask('a chi tocca?'));
+
+    expect(
+      await screen.findByText('Per oggi le domande del tuo piano sono finite.')
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/ne hai usate 30 su 30/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: "Domanda all'assistente" })).toBeDisabled();
+  });
+
+  it('a turn refused because another one is still open says to wait for it', async () => {
+    getAssistant.mockResolvedValue(panel({ messages: [], proposals: [] }));
+    askSessionAssistant.mockImplementation(
+      async function* refused(): AsyncGenerator<AssistantTurnEvent> {
+        // Ciò che createApiError fa del 429 del limitatore: il codice è il testo di body.error.
+        throw new RateLimitError({ message: 'Rate limit exceeded.', code: 'Too Many Requests' });
+      }
+    );
+
+    renderPanel();
+    await screen.findByText(/io propongo, tu confermi/);
+    await act(async () => ask('a chi tocca?'));
+
+    expect(
+      await screen.findByText("C'è già una domanda in corso: aspetta la risposta e riprova.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: "Domanda all'assistente" })).toBeEnabled();
   });
 });
 

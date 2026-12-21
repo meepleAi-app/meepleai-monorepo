@@ -9,6 +9,11 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Validators;
 /// </summary>
 internal sealed class AddMessageCommandValidator : AbstractValidator<AddMessageCommand>
 {
+    private const int MaxQuestionLength = 2000;
+
+    private static bool IsAssistant(AddMessageCommand command) =>
+        string.Equals(command.Role, ChatMessage.AssistantRole, StringComparison.Ordinal);
+
     public AddMessageCommandValidator()
     {
         RuleFor(x => x.ThreadId)
@@ -17,9 +22,19 @@ internal sealed class AddMessageCommandValidator : AbstractValidator<AddMessageC
 
         RuleFor(x => x.Content)
             .NotEmpty()
-            .WithMessage("Content is required")
-            .MaximumLength(2000)
-            .WithMessage("Content cannot exceed 2000 characters");
+            .WithMessage("Content is required");
+
+        // #5265: one limit for every role made a long answer of the assistant a 422, never saved. Questions keep
+        // 2000; answers take the domain's limit, so validator and domain cannot drift apart again.
+        RuleFor(x => x.Content)
+            .MaximumLength(MaxQuestionLength)
+            .WithMessage($"Content cannot exceed {MaxQuestionLength} characters")
+            .When(x => !IsAssistant(x));
+
+        RuleFor(x => x.Content)
+            .MaximumLength(ChatMessage.MaxAssistantContentLength)
+            .WithMessage($"Content cannot exceed {ChatMessage.MaxAssistantContentLength} characters")
+            .When(IsAssistant);
 
         RuleFor(x => x.Role)
             .NotEmpty()

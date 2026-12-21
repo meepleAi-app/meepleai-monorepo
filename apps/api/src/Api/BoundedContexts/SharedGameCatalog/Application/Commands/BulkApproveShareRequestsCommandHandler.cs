@@ -166,7 +166,7 @@ internal sealed class BulkApproveShareRequestsCommandHandler : ICommandHandler<B
             foreach (var (shareRequest, destination) in destinations)
             {
                 var copied = await ShareRequestApprovalDocuments
-                    .CopyAttachedAsync(_documentService, shareRequest, destination, cancellationToken)
+                    .CopyAttachedAsync(_documentService, shareRequest, destination, command.EditorId, cancellationToken)
                     .ConfigureAwait(false);
                 await contributions.RecordAsync(
                         shareRequest,

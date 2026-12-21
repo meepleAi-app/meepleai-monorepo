@@ -1,12 +1,8 @@
 using System.Collections.Concurrent;
-using System.Net;
 using System.Runtime.CompilerServices;
-using System.Text;
 using System.Text.Json;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Reranking;
 using Api.Infrastructure;
-using Api.Infrastructure.Entities;
-using Api.Infrastructure.Entities.UserLibrary;
 using Api.Models;
 using Api.Services;
 using Api.Services.LlmClients;
@@ -20,8 +16,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Moq;
-using Npgsql;
 using Xunit;
+using static Api.Tests.Integration.KnowledgeBase.QaStreamTestKit;
 
 namespace Api.Tests.Integration.KnowledgeBase;
 
@@ -36,6 +32,13 @@ namespace Api.Tests.Integration.KnowledgeBase;
 public sealed class StreamQaSseContractHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "qa_stream_sse")
 {
+    // #4389: il gettone di «Continua» su un Redis vero (vedi ContinuationTokensOnRealRedis).
+    private readonly string _redisAddress = shared.RedisConnectionString;
+    private StackExchange.Redis.IConnectionMultiplexer? _redis;
+
+    private StackExchange.Redis.IConnectionMultiplexer Redis =>
+        _redis ??= StackExchange.Redis.ConnectionMultiplexer.Connect(_redisAddress);
+
     internal ScriptedLlmService Llm { get; } = new();
     internal InMemoryAiResponseCache Cache { get; } = new();
 
@@ -55,6 +58,7 @@ public sealed class StreamQaSseContractHostFixture(SharedTestcontainersFixture s
             // e il braccio vettoriale non troverebbe niente. Qui la domanda punta sull'asse 0.
             services.RemoveAll<IEmbeddingService>();
             services.AddScoped<IEmbeddingService>(_ => QueryVectorEmbeddings.Create());
+            ContinuationTokensOnRealRedis.Register(services, () => Redis);
         }));
 }
 
@@ -71,7 +75,8 @@ public sealed class StreamQaSseContractHostFixture(SharedTestcontainersFixture s
 /// di ciascun <c>data</c>. Sui valori fissa solo quelli che hanno un significato per il client
 /// (messaggi di stato, codici d'errore, testo dei token); i contatori di <c>Complete</c> no, perché
 /// <c>completionTokens</c> oggi conta i chunk e non i token, ed è un difetto da correggere, non un
-/// contratto. Le chiavi in più restano ammesse: il filo è additivo (D-4 di SP-C).
+/// contratto. Le chiavi in più restano ammesse: il filo è additivo (D-4 di SP-C). Con una eccezione, voluta
+/// (#5367, D5): una citazione dice dove nel manuale, mai cosa c'è scritto, quindi non ha la chiave <c>text</c>.
 /// </para>
 /// <para>
 /// Fuori dall'ambito: le domande di follow-up (evento 8), che non vengono dall'handler ma
@@ -93,17 +98,6 @@ public sealed class StreamQaSseContractCharacterizationTests
     private const int Token = (int)StreamingEventType.Token;
     private const int InlineCitation = (int)StreamingEventType.InlineCitation;
     private const int ContinuationAvailable = (int)StreamingEventType.ContinuationAvailable;
-
-    private const string Question = "How many cards does each player draw at setup?";
-
-    // Il chunk che la domanda deve trovare per primo: allineato al vettore della domanda e con le
-    // parole della domanda, quindi in testa a entrambi i bracci.
-    private const string SetupChunkText =
-        "At setup each player draws five cards and keeps them hidden from the other players.";
-    private const int SetupChunkPage = 3;
-    private const string ScoringChunkText =
-        "The longest road card is worth two victory points at the end of the game.";
-    private const int ScoringChunkPage = 7;
 
     private readonly StreamQaSseContractHostFixture _hostFixture;
     private HttpClient _client = null!;
@@ -128,36 +122,7 @@ public sealed class StreamQaSseContractCharacterizationTests
         _hostFixture.Cache.Clear();
         _client = _hostFixture.Factory.CreateClient();
 
-        using var scope = _hostFixture.Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-        (_userId, _token) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
-        _gameId = await TestSessionHelper.SeedSharedGameAsync(db, "Coloni di prova");
-
-        // Possesso dichiarato: il cancello RAG (#4155) lascia passare.
-        db.UserLibraryEntries.Add(new UserLibraryEntryEntity
-        {
-            UserId = _userId,
-            SharedGameId = _gameId,
-            AddedAt = DateTime.UtcNow,
-            OwnershipDeclaredAt = DateTime.UtcNow,
-        });
-        db.SystemConfigurations.Add(new SystemConfigurationEntity
-        {
-            Id = Guid.NewGuid(),
-            Key = "Features.StreamingResponses",
-            Value = "true",
-            ValueType = "bool",
-            Description = "Integration test seed (#4168)",
-            Category = "Features",
-            IsActive = true,
-            RequiresRestart = false,
-            Environment = "All",
-            Version = 1,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-            CreatedByUserId = _userId,
-        });
-        await db.SaveChangesAsync(Ct);
+        (_userId, _token, _gameId) = await SeedAskerWithOwnedGameAsync(_hostFixture.Factory.Services, Ct);
     }
 
     public ValueTask DisposeAsync()
@@ -190,7 +155,7 @@ public sealed class StreamQaSseContractCharacterizationTests
     }
 
     [Fact]
-    public async Task Citations_HaveTheShapeTheChatReads_AndNoRegionsOnAProtectedRulebook()
+    public async Task Citations_HaveTheShapeTheChatReads_WithoutTheRulebookText_AndNoRegionsOnAProtectedRulebook()
     {
         await SeedRulebookAsync(uploadedByAsker: false);
         _hostFixture.Llm.Script = Answer("Five.");
@@ -201,7 +166,9 @@ public sealed class StreamQaSseContractCharacterizationTests
         citations.Should().NotBeEmpty();
         citations.Should().AllSatisfy(c =>
         {
-            KeysOf(c).Should().Contain(["text", "source", "page", "line", "score"]);
+            KeysOf(c).Should().Contain(["source", "page", "line", "score"]);
+            // #5367 (D5): una citazione dice dove, mai cosa c'è scritto. Il testo del manuale non viaggia sul filo.
+            KeysOf(c).Should().NotContain("text");
             KeysOf(c).Should().NotContain(["regions", "charStart", "charEnd"],
                 "le regioni sono riservate al tier Full: disegnarle su un manuale protetto è una fuga (DA-4)");
             c.GetProperty("source").GetString().Should().Be($"PDF:{_pdfId}");
@@ -209,8 +176,9 @@ public sealed class StreamQaSseContractCharacterizationTests
             c.GetProperty("score").ValueKind.Should().Be(JsonValueKind.Number);
         });
 
-        citations[0].GetProperty("text").GetString().Should().Be(SetupChunkText);
         citations[0].GetProperty("page").GetInt32().Should().Be(SetupChunkPage);
+        events.Single(e => TypeOf(e) == Citations).GetRawText()
+            .Should().NotContain(SetupChunkText).And.NotContain(ScoringChunkText);
     }
 
     [Fact]
@@ -222,6 +190,7 @@ public sealed class StreamQaSseContractCharacterizationTests
         var events = await StreamQaAsync(Question);
 
         var first = CitationsOf(events)[0];
+        KeysOf(first).Should().NotContain("text", "le regioni dicono dove sta il passo, non cosa dice (#5367)");
         first.GetProperty("charStart").GetInt32().Should().Be(100);
         first.GetProperty("charEnd").GetInt32().Should().Be(100 + SetupChunkText.Length);
         var region = first.GetProperty("regions").EnumerateArray().Should().ContainSingle().Which;
@@ -246,6 +215,26 @@ public sealed class StreamQaSseContractCharacterizationTests
         match.GetProperty("pageNumber").GetInt32().Should().Be(SetupChunkPage);
     }
 
+    /// <summary>
+    /// #5367 (D5): il testo del manuale esce dal filo, non dal server. Il matcher in linea lo legge per posizionare le
+    /// citazioni nella risposta, e il registro che il drill admin mostra lo conserva fra i passaggi recuperati. Se uno
+    /// dei due lo perdesse, togliere il testo dalla chat avrebbe tolto anche il resto.
+    /// </summary>
+    [Fact]
+    public async Task TheRulebookText_StaysOnTheServer_ForTheMatcherAndTheAdminDrill()
+    {
+        await SeedRulebookAsync(uploadedByAsker: false);
+        _hostFixture.Llm.Script = Answer(SetupChunkText);
+
+        var events = await StreamQaAsync(Question);
+
+        TypesOf(events).Should().Contain(InlineCitation, "il matcher ha confrontato la risposta col testo del passaggio");
+        CitationsOf(events).Should().AllSatisfy(c => KeysOf(c).Should().NotContain("text"));
+
+        var chunks = await TheLoggedChunksAsync();
+        chunks.Select(c => c.GetProperty("text").GetString()).Should().Contain(SetupChunkText);
+    }
+
     [Fact]
     public async Task TruncatedAnswer_OffersAContinuationAfterComplete()
     {
@@ -256,16 +245,15 @@ public sealed class StreamQaSseContractCharacterizationTests
 
         TypesOf(events).TakeLast(2).Should().Equal(Complete, ContinuationAvailable);
         var data = events[^1].GetProperty("data");
+        KeysOf(data).Should().BeEquivalentTo("continuationToken", "reason");
         data.GetProperty("reason").GetString().Should().Be("max_tokens_reached");
 
-        // Il token torna all'endpoint come continuationToken: base64 di un JSON che l'endpoint
-        // legge per partialAnswer.
-        var decoded = Encoding.UTF8.GetString(Convert.FromBase64String(
-            data.GetProperty("continuationToken").GetString()!));
-        using var payload = JsonDocument.Parse(decoded);
-        KeysOf(payload.RootElement).Should().BeEquivalentTo("gameId", "originalQuery", "partialAnswer", "threadId");
-        payload.RootElement.GetProperty("partialAnswer").GetString().Should().Be("Each player draws");
-        payload.RootElement.GetProperty("originalQuery").GetString().Should().Be(Question);
+        // #4389: il contratto del gettone è cambiato apposta. Era il base64 di un JSON con gameId,
+        // originalQuery, partialAnswer e threadId, che la rotta decodificava senza verifiche; ora è un
+        // id opaco, e ciò che serve a proseguire sta sul server. Il client lo rimanda com'è.
+        var token = data.GetProperty("continuationToken").GetString();
+        token.Should().MatchRegex("^[0-9a-f]{64}$");
+        token.Should().NotContain("Each player draws");
     }
 
     [Fact]
@@ -285,6 +273,8 @@ public sealed class StreamQaSseContractCharacterizationTests
         // La cache è indicizzata per (gioco, domanda), non per utente: le regioni di una risposta
         // Full non si riservono a chi potrebbe non averne diritto.
         CitationsOf(replay).Should().AllSatisfy(c => KeysOf(c).Should().NotContain(["regions", "charStart", "charEnd"]));
+        // #5367 (D5): anche la risposta dalla cache dice dove, non cosa. La cache tiene il testo, il filo no.
+        CitationsOf(replay).Should().AllSatisfy(c => KeysOf(c).Should().NotContain("text"));
         // Il replay simula lo streaming parola per parola.
         string.Concat(replay.Where(e => TypeOf(e) == Token)
                 .Select(e => e.GetProperty("data").GetProperty("token").GetString()))
@@ -323,169 +313,98 @@ public sealed class StreamQaSseContractCharacterizationTests
         _hostFixture.Llm.StreamCalls.Should().Be(0);
     }
 
-    // ─── Seed ───────────────────────────────────────────────────────────────────
+    // ─── Seed e richiesta ───────────────────────────────────────────────────────
 
-    /// <summary>
-    /// Un manuale indicizzato del gioco: PDF pronto, documento vettoriale, due chunk testuali (il
-    /// braccio full-text) e i loro embedding (il braccio vettoriale), collegati da
-    /// <c>source_chunk_id</c> come li scrive la pipeline. Il manuale resta nella categoria di default
-    /// (regolamento, protetto): diventa Full solo se chi chiede l'ha caricato e possiede il gioco.
-    /// </summary>
-    private async Task SeedRulebookAsync(bool uploadedByAsker)
-    {
-        using var scope = _hostFixture.Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+    /// <summary>Un manuale indicizzato del gioco, come lo scrive <see cref="QaStreamTestKit"/>.</summary>
+    private async Task SeedRulebookAsync(bool uploadedByAsker) =>
+        _pdfId = await QaStreamTestKit.SeedRulebookAsync(
+            _hostFixture.Factory.Services, _gameId, _userId, uploadedByAsker, Ct);
 
-        var uploaderId = _userId;
-        if (!uploadedByAsker)
-        {
-            (uploaderId, _) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
-        }
-
-        _pdfId = Guid.NewGuid();
-        db.PdfDocuments.Add(new PdfDocumentEntity
-        {
-            Id = _pdfId,
-            FileName = "rulebook.pdf",
-            FilePath = "/tmp/rulebook.pdf",
-            FileSizeBytes = 1024,
-            UploadedByUserId = uploaderId,
-            ProcessingState = "Ready",
-            ProcessedAt = DateTime.UtcNow,
-            SharedGameId = _gameId,
-        });
-
-        var vectorDocumentId = Guid.NewGuid();
-        db.VectorDocuments.Add(new VectorDocumentEntity
-        {
-            Id = vectorDocumentId,
-            GameId = _gameId,
-            PdfDocumentId = _pdfId,
-            ChunkCount = 2,
-            TotalCharacters = SetupChunkText.Length + ScoringChunkText.Length,
-            IndexingStatus = "completed",
-            IndexedAt = DateTime.UtcNow,
-            EmbeddingModel = "test-model",
-            EmbeddingDimensions = QueryVectorEmbeddings.Dimensions,
-        });
-
-        var setupChunk = Chunk(0, SetupChunkPage, SetupChunkText, charStart: 100,
-            boundingBoxesJson: $$"""[{"page":{{SetupChunkPage}},"x":0.1,"y":0.2,"width":0.5,"height":0.05}]""");
-        var scoringChunk = Chunk(1, ScoringChunkPage, ScoringChunkText, charStart: 900, boundingBoxesJson: null);
-        db.TextChunks.AddRange(setupChunk, scoringChunk);
-        await db.SaveChangesAsync(Ct);
-
-        // Il chunk del setup coincide con la domanda (coseno 1); quello del punteggio le resta sopra
-        // la soglia (coseno 0,8) ma dietro.
-        await InsertEmbeddingAsync(db, vectorDocumentId, setupChunk, QueryVectorEmbeddings.Axis(1f, 0f));
-        await InsertEmbeddingAsync(db, vectorDocumentId, scoringChunk, QueryVectorEmbeddings.Axis(0.8f, 0.6f));
-    }
-
-    private TextChunkEntity Chunk(int index, int page, string text, int charStart, string? boundingBoxesJson) => new()
-    {
-        Id = Guid.NewGuid(),
-        GameId = _gameId,
-        PdfDocumentId = _pdfId,
-        Content = text,
-        ChunkIndex = index,
-        PageNumber = page,
-        CharacterCount = text.Length,
-        CharStart = charStart,
-        CharEnd = charStart + text.Length,
-        BoundingBoxesJson = boundingBoxesJson,
-    };
-
-    private async Task InsertEmbeddingAsync(
-        MeepleAiDbContext db, Guid vectorDocumentId, TextChunkEntity chunk, float[] vector)
-    {
-        var connection = db.Database.GetDbConnection();
-        if (connection.State != System.Data.ConnectionState.Open)
-            await connection.OpenAsync(Ct);
-
-        await using var command = (NpgsqlCommand)connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO pgvector_embeddings
-                (id, vector_document_id, game_id, text_content, vector, model,
-                 chunk_index, page_number, created_at, lang, source_chunk_id, is_translation, role_tags)
-            VALUES
-                (@id, @vdId, @gameId, @text, @vec, 'test-model',
-                 @chunkIndex, @pageNumber, NOW(), 'en', @sourceChunkId, false, 0)
-            """;
-        command.Parameters.AddWithValue("@id", Guid.NewGuid());
-        command.Parameters.AddWithValue("@vdId", vectorDocumentId);
-        command.Parameters.AddWithValue("@gameId", _gameId);
-        command.Parameters.AddWithValue("@text", chunk.Content);
-        command.Parameters.AddWithValue("@vec", new Pgvector.Vector(vector));
-        command.Parameters.AddWithValue("@chunkIndex", chunk.ChunkIndex);
-        command.Parameters.AddWithValue("@pageNumber", chunk.PageNumber!.Value);
-        command.Parameters.AddWithValue("@sourceChunkId", chunk.Id);
-        await command.ExecuteNonQueryAsync(Ct);
-    }
-
-    // ─── Richiesta e lettura del filo ───────────────────────────────────────────
-
-    private async Task<List<JsonElement>> StreamQaAsync(string query)
-    {
-        var response = await _client.SendAsync(
-            TestSessionHelper.CreateAuthenticatedRequest(
-                HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", _token,
-                new { gameId = _gameId.ToString(), query }),
-            Ct);
-
-        var body = await response.Content.ReadAsStringAsync(Ct);
-        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("text/event-stream");
-
-        var events = new List<JsonElement>();
-        foreach (var line in body.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var trimmed = line.Trim();
-            if (!trimmed.StartsWith("data:", StringComparison.Ordinal)) continue;
-            using var doc = JsonDocument.Parse(trimmed["data:".Length..].Trim());
-            events.Add(doc.RootElement.Clone());
-        }
-
-        return events;
-    }
-
-    private static List<StreamChunk> Answer(params string[] tokens) => AnswerEndingWith("stop", tokens);
-
-    private static List<StreamChunk> AnswerEndingWith(string finishReason, params string[] tokens)
-    {
-        var chunks = tokens.Select(t => new StreamChunk(t)).ToList();
-        chunks.Add(new StreamChunk(
-            null,
-            Usage: new LlmUsage(120, tokens.Length, 120 + tokens.Length),
-            Cost: new LlmCost { InputCost = 0m, OutputCost = 0m, ModelId = "test-model", Provider = "Test" },
-            IsFinal: true,
-            FinishReason: finishReason));
-        return chunks;
-    }
-
-    private static int TypeOf(JsonElement evt) => evt.GetProperty("type").GetInt32();
-
-    private static List<int> TypesOf(IEnumerable<JsonElement> events) => events.Select(TypeOf).ToList();
-
-    private static List<string> KeysOf(JsonElement element) =>
-        element.EnumerateObject().Select(p => p.Name).ToList();
+    private Task<List<JsonElement>> StreamQaAsync(string query) =>
+        QaStreamTestKit.StreamQaAsync(
+            _client, _token, new { gameId = _gameId.ToString(), query }, followUps: false, Ct);
 
     private static List<JsonElement> CitationsOf(IEnumerable<JsonElement> events) =>
         events.Single(e => TypeOf(e) == Citations)
             .GetProperty("data").GetProperty("citations").EnumerateArray().ToList();
+
+    /// <summary>
+    /// I passaggi che la rotta ha registrato per la richiesta dell'utente (<c>ai_request_logs.ChunksJson</c>, ciò che
+    /// il drill admin rilegge). La rotta registra dopo aver chiuso lo stream: la riga è l'osservabile da aspettare.
+    /// </summary>
+    private async Task<List<JsonElement>> TheLoggedChunksAsync()
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+        while (true)
+        {
+            using (var scope = _hostFixture.Factory.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+                var logged = await db.AiRequestLogs.AsNoTracking()
+                    .Where(l => l.UserId == _userId && l.Endpoint == "qa-stream")
+                    .Select(l => l.ChunksJson)
+                    .SingleOrDefaultAsync(Ct);
+                if (logged is not null)
+                {
+                    using var chunks = JsonDocument.Parse(logged);
+                    return chunks.RootElement.EnumerateArray().Select(c => c.Clone()).ToList();
+                }
+            }
+
+            DateTime.UtcNow.Should().BeBefore(deadline, "la rotta registra la richiesta quando ha finito con lo stream");
+            await Task.Delay(TimeSpan.FromMilliseconds(100), Ct);
+        }
+    }
 }
 
-/// <summary>Un LLM a copione: lo stream restituisce i chunk di <see cref="Script"/>, e conta le chiamate.</summary>
+/// <summary>
+/// Un LLM a copione: lo stream restituisce i chunk di <see cref="Script"/>, conta le chiamate e tiene il prompt utente
+/// di ciascuna.
+/// </summary>
 internal sealed class ScriptedLlmService : ILlmService
 {
+    private readonly object _promptsLock = new();
+    private readonly List<string> _userPrompts = [];
     private int _streamCalls;
 
     public IReadOnlyList<StreamChunk> Script { get; set; } = [];
 
     public int StreamCalls => Volatile.Read(ref _streamCalls);
 
+    /// <summary>
+    /// #5367: atteso prima di ogni chunk, con l'indice del chunk e l'annullamento della richiesta. Serve a fermare lo
+    /// stream a metà: un'attesa sull'annullamento finisce quando il client se ne va.
+    /// </summary>
+    public Func<int, CancellationToken, Task>? BeforeChunk { get; set; }
+
+    /// <summary>
+    /// #5367: le domande che il modello restituisce quando gli si chiede il JSON dei follow-up
+    /// (<c>GenerateFollowUpQuestionsQueryHandler</c>). Con null, o per ogni altro tipo di JSON, il modello non risponde.
+    /// </summary>
+    public IReadOnlyList<string>? FollowUps { get; set; }
+
+    /// <summary>#5367: il <c>userPrompt</c> di ogni chiamata a <see cref="GenerateCompletionStreamAsync"/>, in ordine.</summary>
+    public IReadOnlyList<string> UserPrompts
+    {
+        get
+        {
+            lock (_promptsLock)
+            {
+                return [.. _userPrompts];
+            }
+        }
+    }
+
     public void Reset()
     {
         Script = [];
+        BeforeChunk = null;
+        FollowUps = null;
+        lock (_promptsLock)
+        {
+            _userPrompts.Clear();
+        }
+
         Interlocked.Exchange(ref _streamCalls, 0);
     }
 
@@ -495,11 +414,23 @@ internal sealed class ScriptedLlmService : ILlmService
         [EnumeratorCancellation] CancellationToken ct = default)
     {
         Interlocked.Increment(ref _streamCalls);
+        lock (_promptsLock)
+        {
+            _userPrompts.Add(userPrompt);
+        }
+
+        var index = 0;
         foreach (var chunk in Script)
         {
             ct.ThrowIfCancellationRequested();
+            if (BeforeChunk is { } beforeChunk)
+            {
+                await beforeChunk(index, ct);
+            }
+
             await Task.Yield();
             yield return chunk;
+            index++;
         }
     }
 
@@ -511,7 +442,21 @@ internal sealed class ScriptedLlmService : ILlmService
     public Task<T?> GenerateJsonAsync<T>(
         string systemPrompt, string userPrompt,
         RequestSource source = RequestSource.Manual, CancellationToken ct = default) where T : class
-        => Task.FromResult<T?>(null);
+    {
+        // Due tipi si chiamano FollowUpQuestionsDto, e questo file ha `using Api.Models;`: quello che il gestore chiede
+        // al modello è l'altro, e si scrive col nome completo (A-13).
+        if (typeof(T) == typeof(Api.BoundedContexts.KnowledgeBase.Application.Queries.FollowUpQuestionsDto)
+            && FollowUps is { } followUps)
+        {
+            var dto = new Api.BoundedContexts.KnowledgeBase.Application.Queries.FollowUpQuestionsDto
+            {
+                Questions = [.. followUps],
+            };
+            return Task.FromResult<T?>(dto as T);
+        }
+
+        return Task.FromResult<T?>(null);
+    }
 
     public Task<LlmCompletionResult> GenerateMultimodalCompletionAsync(
         IReadOnlyList<LlmMessage> messages,

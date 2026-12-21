@@ -15,8 +15,8 @@ import { matchesRoutePrefix } from './route-matching';
  * Kept alphabetised so the diff is easy to read and additions are mechanical.
  * Sources of truth for what belongs here:
  *   - any top-level path under `src/app/(authenticated)/` whose Server Component
- *     should not render for an anonymous visitor
- *   - any path under `src/app/(chat)/`
+ *     should not render for an anonymous visitor (`/chat` among them: the
+ *     `(chat)` group that held it is gone, #5367)
  *   - `/admin` (its own (dashboard) subtree)
  *
  * `#2118` sweep: added the remaining `(authenticated)` top-levels that were
@@ -25,7 +25,6 @@ import { matchesRoutePrefix } from './route-matching';
 export const PROTECTED_ROUTES = [
   '/admin',
   '/chat',
-  '/dashboard',
   '/discover',
   '/editor',
   '/game-nights',
@@ -34,6 +33,7 @@ export const PROTECTED_ROUTES = [
   '/hub',
   '/knowledge-base',
   '/library',
+  '/me',
   '/notifications',
   '/onboarding',
   '/pipeline-builder',

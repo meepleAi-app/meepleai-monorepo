@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.Mappers;
+using Api.BoundedContexts.GameManagement.Application.Services;
 using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.Infrastructure;
@@ -18,15 +19,18 @@ namespace Api.BoundedContexts.GameManagement.Application.Commands;
 internal class InitializeGameStateCommandHandler : ICommandHandler<InitializeGameStateCommand, GameSessionStateDto>
 {
     private readonly IGameSessionStateRepository _stateRepository;
+    private readonly IGameSessionRepository _sessionRepository;
     private readonly MeepleAiDbContext _dbContext;
     private readonly IUnitOfWork _unitOfWork;
 
     public InitializeGameStateCommandHandler(
         IGameSessionStateRepository stateRepository,
+        IGameSessionRepository sessionRepository,
         MeepleAiDbContext dbContext,
         IUnitOfWork unitOfWork)
     {
         _stateRepository = stateRepository ?? throw new ArgumentNullException(nameof(stateRepository));
+        _sessionRepository = sessionRepository ?? throw new ArgumentNullException(nameof(sessionRepository));
         _dbContext = dbContext ?? throw new ArgumentNullException(nameof(dbContext));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
     }
@@ -35,13 +39,10 @@ internal class InitializeGameStateCommandHandler : ICommandHandler<InitializeGam
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // Validate session exists
-        var sessionExists = await _dbContext.GameSessions
-            .AnyAsync(s => s.Id == command.GameSessionId, cancellationToken)
+        // #5236: the session must exist (404) and be the caller's (403): until this fix anyone
+        // authenticated could initialize the state of someone else's session.
+        await _sessionRepository.EnsureCreatorAsync(command.GameSessionId, command.RequesterId, cancellationToken)
             .ConfigureAwait(false);
-
-        if (!sessionExists)
-            throw new NotFoundException("GameSession", command.GameSessionId.ToString());
 
         // Validate template exists
         var templateExists = await _dbContext.GameStateTemplates
@@ -67,7 +68,7 @@ internal class InitializeGameStateCommandHandler : ICommandHandler<InitializeGam
             gameSessionId: command.GameSessionId,
             templateId: command.TemplateId,
             initialState: initialState,
-            createdBy: "system"
+            createdBy: command.RequesterId.ToString()
         );
 
         // Persist

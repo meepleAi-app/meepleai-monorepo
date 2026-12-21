@@ -312,9 +312,7 @@ export function LlmConfigTab() {
 function Header() {
   return (
     <div>
-      <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-        Budget &amp; quotas
-      </h2>
+      <h2 className="text-lg font-semibold tracking-tight text-foreground">Budget &amp; quotas</h2>
       <p className="text-sm text-muted-foreground mt-0.5">
         The LLM gateway checks these caps before every call. Answers can use the whole cap.
       </p>

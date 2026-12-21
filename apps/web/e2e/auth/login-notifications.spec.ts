@@ -350,7 +350,7 @@ test.describe('AUTH-11: Login Notifications', () => {
     test('should show unread notification indicator in navbar', async ({ page }) => {
       await setupLoginNotificationsMocks(page, { hasNewDeviceLogin: true });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Should show notification indicator (badge, bell icon, etc.)

@@ -209,7 +209,7 @@ export function CancelModal({
         <h3
           id={titleId}
           data-slot="cancel-modal-title"
-          className="font-display text-lg font-bold leading-tight text-foreground"
+          className="text-lg font-bold leading-tight text-foreground"
         >
           {labels.title}
         </h3>

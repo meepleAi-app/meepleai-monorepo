@@ -83,7 +83,7 @@ export function KbDocViewerDesktop({
       {/* Top toolbar */}
       <div className="flex items-center gap-3 px-5 py-3 border-b border-entity-kb/15 bg-gradient-to-br from-entity-kb/5 to-transparent">
         <div className="min-w-0 flex-1">
-          <div className="font-display font-bold text-sm truncate">📄 {doc.title}</div>
+          <div className="font-bold text-sm truncate">📄 {doc.title}</div>
           <div className="font-mono text-[10px] text-muted-foreground">
             {labels.pageOfTotal(activePage, numPages)}
           </div>
@@ -164,7 +164,7 @@ export function KbDocViewerDesktop({
 
         {/* Right — citations panel */}
         <aside className="bg-card border-l border-entity-kb/15 p-4">
-          <div className="font-display font-bold text-sm mb-3">Citations</div>
+          <div className="font-bold text-sm mb-3">Citations</div>
           {citations.map(c => {
             const isActive = c.page === activePage;
             return (

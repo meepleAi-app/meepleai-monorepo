@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Middleware.Exceptions;
 using Api.Services;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Queries.ProbeRetrieval;
 
@@ -64,7 +65,8 @@ internal sealed class ProbeRetrievalQueryHandler : IQueryHandler<ProbeRetrievalQ
             : request.AcceptLanguage.Trim();
         var language = AnswerLanguageResolver.Resolve(_languageDetection, request.Question, acceptLanguage);
 
-        var retrievalRequest = new AnswerRetrievalRequest(request.GameId, request.Question);
+        // #5281: the probe measures what a user would get — the public PDFs only.
+        var retrievalRequest = new AnswerRetrievalRequest(request.GameId, request.Question, PdfViewer.PublicOnly);
         RetrievedPassages retrieved;
         try
         {

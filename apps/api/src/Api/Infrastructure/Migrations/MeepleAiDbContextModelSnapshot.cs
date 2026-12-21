@@ -499,40 +499,6 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("service_call_logs", "administration");
                 });
 
-            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Entities.TokenTier", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_active");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("name");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("IsActive");
-
-                    b.HasIndex("Name")
-                        .IsUnique();
-
-                    b.ToTable("token_tiers", (string)null);
-                });
-
             modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Entities.UserAiConsent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -634,97 +600,6 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable((string)null);
 
                     b.ToView("vw_user_profiles", (string)null);
-                });
-
-            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Entities.UserTokenUsage", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<decimal>("Cost")
-                        .HasPrecision(18, 4)
-                        .HasColumnType("decimal(10,2)")
-                        .HasColumnName("cost");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<decimal>("DailyCreditsUsed")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("daily_credits_used");
-
-                    b.Property<string>("History")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("history");
-
-                    b.Property<bool>("IsBlocked")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_blocked");
-
-                    b.Property<bool>("IsNearLimit")
-                        .HasColumnType("boolean")
-                        .HasColumnName("is_near_limit");
-
-                    b.Property<DateTime>("LastDailyReset")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_daily_reset");
-
-                    b.Property<DateTime>("LastReset")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_reset");
-
-                    b.Property<DateTime>("LastWeeklyReset")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("last_weekly_reset");
-
-                    b.Property<int>("MessagesCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("messages_count");
-
-                    b.Property<Guid>("TierId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("tier_id");
-
-                    b.Property<int>("TokensUsed")
-                        .HasColumnType("integer")
-                        .HasColumnName("tokens_used");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.Property<string>("Warnings")
-                        .IsRequired()
-                        .HasColumnType("jsonb")
-                        .HasColumnName("warnings");
-
-                    b.Property<decimal>("WeeklyCreditsUsed")
-                        .HasColumnType("decimal(18,2)")
-                        .HasColumnName("weekly_credits_used");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LastReset");
-
-                    b.HasIndex("TierId");
-
-                    b.HasIndex("UserId")
-                        .IsUnique();
-
-                    b.HasIndex("TierId", "IsBlocked")
-                        .HasDatabaseName("IX_UserTokenUsage_TierId_IsBlocked");
-
-                    b.HasIndex("UserId", "TokensUsed")
-                        .HasDatabaseName("IX_UserTokenUsage_UserId_TokensUsed");
-
-                    b.ToTable("user_token_usage", (string)null);
                 });
 
             modelBuilder.Entity("Api.BoundedContexts.AgentMemory.Infrastructure.Entities.GameMemoryEntity", b =>
@@ -3628,6 +3503,48 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("alert_rules", (string)null);
                 });
 
+            modelBuilder.Entity("Api.Infrastructure.Entities.Administration.ContactMessageEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReceivedAt");
+
+                    b.ToTable("contact_messages", (string)null);
+                });
+
             modelBuilder.Entity("Api.Infrastructure.Entities.Administration.DatabaseMetricsSnapshotEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4314,39 +4231,6 @@ namespace Api.Infrastructure.Migrations
                     b.ToTable("access_requests", (string)null);
                 });
 
-            modelBuilder.Entity("Api.Infrastructure.Entities.Authentication.InvitationGameSuggestionEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("GameId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("game_id");
-
-                    b.Property<Guid>("InvitationTokenId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("invitation_token_id");
-
-                    b.Property<string>("Type")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)")
-                        .HasColumnName("type");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("InvitationTokenId")
-                        .HasDatabaseName("IX_InvitationGameSuggestions_InvitationTokenId");
-
-                    b.HasIndex("InvitationTokenId", "GameId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_InvitationGameSuggestions_TokenId_GameId");
-
-                    b.ToTable("invitation_game_suggestions", (string)null);
-                });
-
             modelBuilder.Entity("Api.Infrastructure.Entities.Authentication.InvitationTokenEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4642,80 +4526,6 @@ namespace Api.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("BggImportQueue");
-                });
-
-            modelBuilder.Entity("Api.Infrastructure.Entities.BusinessSimulations.AppBudgetEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<int>("AlertThresholdPct")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(80)
-                        .HasColumnName("alert_threshold_pct");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at")
-                        .HasDefaultValueSql("NOW()");
-
-                    b.Property<string>("CreatedBy")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("created_by");
-
-                    b.Property<int>("CriticalThresholdPct")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(95)
-                        .HasColumnName("critical_threshold_pct");
-
-                    b.Property<bool>("IsEnabled")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(true)
-                        .HasColumnName("is_enabled");
-
-                    b.Property<decimal>("MonthlyLimitAmount")
-                        .HasPrecision(12, 4)
-                        .HasColumnType("numeric(12,4)")
-                        .HasColumnName("monthly_limit_amount");
-
-                    b.Property<string>("MonthlyLimitCurrency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)")
-                        .HasColumnName("monthly_limit_currency");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("updated_at")
-                        .HasDefaultValueSql("NOW()");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("updated_by");
-
-                    b.Property<uint>("Xmin")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("xid")
-                        .HasColumnName("xmin");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("app_budgets", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_app_budgets_alert_below_critical", "alert_threshold_pct < critical_threshold_pct");
-
-                            t.HasCheckConstraint("ck_app_budgets_monthly_limit_positive", "monthly_limit_amount > 0");
-                        });
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.CacheStatEntity", b =>
@@ -5716,6 +5526,10 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("game_night_id");
 
+                    b.Property<DateTimeOffset?>("LastResentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_resent_at");
+
                     b.Property<DateTimeOffset?>("Reminder24hSentAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("reminder_24h_sent_at");
@@ -6396,6 +6210,10 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("phase_names_json");
 
+                    b.Property<Guid?>("PrivateGameId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("private_game_id");
+
                     b.Property<string>("ScoringConfigJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -6486,7 +6304,14 @@ namespace Api.Infrastructure.Migrations
                         .HasDatabaseName("ix_live_game_sessions_game_status")
                         .HasFilter("game_id IS NOT NULL");
 
-                    b.ToTable("live_game_sessions", (string)null);
+                    b.HasIndex("PrivateGameId", "Status")
+                        .HasDatabaseName("ix_live_game_sessions_private_game_status")
+                        .HasFilter("private_game_id IS NOT NULL");
+
+                    b.ToTable("live_game_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_live_game_sessions_single_game_source", "game_id IS NULL OR private_game_id IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameManagement.LiveRoundScoreEntity", b =>
@@ -7537,7 +7362,7 @@ namespace Api.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("GameId")
+                    b.Property<Guid?>("GameId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Notes")
@@ -7549,6 +7374,9 @@ namespace Api.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
                         .HasDefaultValue("[]");
+
+                    b.Property<Guid?>("PrivateGameId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime>("StartedAt")
                         .HasColumnType("timestamp with time zone");
@@ -7567,6 +7395,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("GameId")
                         .HasDatabaseName("IX_GameSessions_GameId");
 
+                    b.HasIndex("PrivateGameId")
+                        .HasDatabaseName("IX_GameSessions_PrivateGameId")
+                        .HasFilter("\"PrivateGameId\" IS NOT NULL");
+
                     b.HasIndex("StartedAt")
                         .HasDatabaseName("IX_GameSessions_StartedAt");
 
@@ -7576,7 +7408,10 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("Status", "StartedAt")
                         .HasDatabaseName("IX_GameSessions_Status_StartedAt");
 
-                    b.ToTable("GameSessions", (string)null);
+                    b.ToTable("GameSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GameSessions_SingleGameSource", "\"GameId\" IS NULL OR \"PrivateGameId\" IS NULL");
+                        });
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.GameToolkit.AiToolkitSuggestionCacheEntity", b =>
@@ -14027,6 +13862,19 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("thumbnail_url");
 
+                    b.Property<short?>("TintAuto")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tint_auto");
+
+                    b.Property<short?>("TintOverride")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tint_override");
+
+                    b.Property<string>("TintSourceKey")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("tint_source_key");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -14104,6 +13952,10 @@ namespace Api.Infrastructure.Migrations
                             t.HasCheckConstraint("chk_shared_games_playing_time", "playing_time_minutes >= 0");
 
                             t.HasCheckConstraint("chk_shared_games_rating", "average_rating IS NULL OR (average_rating >= 1.0 AND average_rating <= 10.0)");
+
+                            t.HasCheckConstraint("chk_shared_games_tint_auto", "tint_auto IS NULL OR (tint_auto >= 0 AND tint_auto <= 7)");
+
+                            t.HasCheckConstraint("chk_shared_games_tint_override", "tint_override IS NULL OR (tint_override >= 0 AND tint_override <= 7)");
 
                             t.HasCheckConstraint("chk_shared_games_year_published", "year_published = 0 OR (year_published > 1900 AND year_published <= 2100)");
                         });
@@ -14537,12 +14389,6 @@ namespace Api.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(20);
-
-                    b.Property<string>("FallbackChainJson")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("jsonb")
-                        .HasDefaultValueSql("'[]'::jsonb");
 
                     b.Property<decimal>("MonthlyBudgetUsd")
                         .ValueGeneratedOnAdd()
@@ -15174,63 +15020,6 @@ namespace Api.Infrastructure.Migrations
                         .HasFilter("is_predefined = false");
 
                     b.ToTable("game_labels", (string)null);
-                });
-
-            modelBuilder.Entity("Api.Infrastructure.Entities.UserLibrary.GameSuggestionEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("created_at");
-
-                    b.Property<Guid>("GameId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("game_id");
-
-                    b.Property<bool>("IsAccepted")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_accepted");
-
-                    b.Property<bool>("IsDismissed")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("is_dismissed");
-
-                    b.Property<string>("Source")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("source");
-
-                    b.Property<Guid>("SuggestedByUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("suggested_by_user_id");
-
-                    b.Property<Guid>("UserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("user_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("SuggestedByUserId");
-
-                    b.HasIndex("UserId")
-                        .HasDatabaseName("IX_GameSuggestions_UserId");
-
-                    b.HasIndex("UserId", "GameId")
-                        .IsUnique()
-                        .HasDatabaseName("IX_GameSuggestions_UserId_GameId");
-
-                    b.HasIndex("UserId", "IsDismissed", "IsAccepted")
-                        .HasDatabaseName("IX_GameSuggestions_UserId_Status");
-
-                    b.ToTable("game_suggestions", (string)null);
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.UserLibrary.LibraryShareLinkEntity", b =>
@@ -16738,6 +16527,10 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 
+                    b.Property<DateTime?>("FirstIndexedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_indexed_at");
+
                     b.Property<Guid?>("GameId")
                         .HasMaxLength(64)
                         .HasColumnType("uuid");
@@ -16850,89 +16643,6 @@ namespace Api.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("ParentExecutionId")
                         .OnDelete(DeleteBehavior.SetNull);
-                });
-
-            modelBuilder.Entity("Api.BoundedContexts.Administration.Domain.Entities.TokenTier", b =>
-                {
-                    b.OwnsOne("Api.BoundedContexts.Administration.Domain.ValueObjects.TierLimits", "Limits", b1 =>
-                        {
-                            b1.Property<Guid>("TokenTierId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<decimal>("DailyCreditsLimit")
-                                .HasColumnType("decimal(18,2)")
-                                .HasColumnName("daily_credits_limit");
-
-                            b1.Property<int>("MaxAgentsCreated")
-                                .HasColumnType("integer")
-                                .HasColumnName("max_agents_created");
-
-                            b1.Property<int>("MaxCollectionSize")
-                                .HasColumnType("integer")
-                                .HasColumnName("max_collection_size");
-
-                            b1.Property<int>("MaxPdfUploadsPerMonth")
-                                .HasColumnType("integer")
-                                .HasColumnName("max_pdf_uploads_per_month");
-
-                            b1.Property<int>("MessagesPerDay")
-                                .HasColumnType("integer")
-                                .HasColumnName("messages_per_day");
-
-                            b1.Property<int>("TokensPerDay")
-                                .HasColumnType("integer")
-                                .HasColumnName("tokens_per_day");
-
-                            b1.Property<int>("TokensPerMonth")
-                                .HasColumnType("integer")
-                                .HasColumnName("tokens_per_month");
-
-                            b1.Property<decimal>("WeeklyCreditsLimit")
-                                .HasColumnType("decimal(18,2)")
-                                .HasColumnName("weekly_credits_limit");
-
-                            b1.HasKey("TokenTierId");
-
-                            b1.ToTable("token_tiers");
-
-                            b1.WithOwner()
-                                .HasForeignKey("TokenTierId");
-                        });
-
-                    b.OwnsOne("Api.BoundedContexts.Administration.Domain.ValueObjects.TierPricing", "Pricing", b1 =>
-                        {
-                            b1.Property<Guid>("TokenTierId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<decimal?>("CostPerExtraToken")
-                                .HasPrecision(18, 6)
-                                .HasColumnType("decimal(10,6)")
-                                .HasColumnName("cost_per_extra_token");
-
-                            b1.Property<string>("Currency")
-                                .IsRequired()
-                                .HasMaxLength(3)
-                                .HasColumnType("character varying(3)")
-                                .HasColumnName("currency");
-
-                            b1.Property<decimal>("MonthlyFee")
-                                .HasPrecision(18, 2)
-                                .HasColumnType("decimal(10,2)")
-                                .HasColumnName("monthly_fee");
-
-                            b1.HasKey("TokenTierId");
-
-                            b1.ToTable("token_tiers");
-
-                            b1.WithOwner()
-                                .HasForeignKey("TokenTierId");
-                        });
-
-                    b.Navigation("Limits")
-                        .IsRequired();
-
-                    b.Navigation("Pricing")
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("Api.BoundedContexts.Authentication.Domain.Entities.TermsAcceptance", b =>
@@ -17375,17 +17085,6 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("ReviewedByUser");
                 });
 
-            modelBuilder.Entity("Api.Infrastructure.Entities.Authentication.InvitationGameSuggestionEntity", b =>
-                {
-                    b.HasOne("Api.Infrastructure.Entities.Authentication.InvitationTokenEntity", "InvitationToken")
-                        .WithMany("GameSuggestions")
-                        .HasForeignKey("InvitationTokenId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("InvitationToken");
-                });
-
             modelBuilder.Entity("Api.Infrastructure.Entities.Authentication.InvitationTokenEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", "AcceptedByUser")
@@ -17742,6 +17441,11 @@ namespace Api.Infrastructure.Migrations
                         .HasForeignKey("GameId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PrivateGameId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("Game");
@@ -17949,8 +17653,12 @@ namespace Api.Infrastructure.Migrations
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "Game")
                         .WithMany()
                         .HasForeignKey("GameId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Api.Infrastructure.Entities.UserLibrary.PrivateGameEntity", null)
+                        .WithMany()
+                        .HasForeignKey("PrivateGameId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CreatedByUser");
 
@@ -19059,25 +18767,6 @@ namespace Api.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
-            modelBuilder.Entity("Api.Infrastructure.Entities.UserLibrary.GameSuggestionEntity", b =>
-                {
-                    b.HasOne("Api.Infrastructure.Entities.UserEntity", "SuggestedByUser")
-                        .WithMany()
-                        .HasForeignKey("SuggestedByUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Api.Infrastructure.Entities.UserEntity", "User")
-                        .WithMany()
-                        .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("SuggestedByUser");
-
-                    b.Navigation("User");
-                });
-
             modelBuilder.Entity("Api.Infrastructure.Entities.UserLibrary.LibraryShareLinkEntity", b =>
                 {
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", "User")
@@ -19359,11 +19048,6 @@ namespace Api.Infrastructure.Migrations
             modelBuilder.Entity("Api.Infrastructure.Entities.AdminReportEntity", b =>
                 {
                     b.Navigation("Executions");
-                });
-
-            modelBuilder.Entity("Api.Infrastructure.Entities.Authentication.InvitationTokenEntity", b =>
-                {
-                    b.Navigation("GameSuggestions");
                 });
 
             modelBuilder.Entity("Api.Infrastructure.Entities.ChatEntity", b =>

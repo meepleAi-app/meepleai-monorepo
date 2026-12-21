@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistant;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.SharedKernel.Application.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using FluentAssertions;
 using MediatR;
@@ -23,6 +24,7 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Infrastructure.SessionAssistan
 public sealed class LiveSessionRulesReadinessTests : IDisposable
 {
     private static readonly DateTime Now = new(2026, 10, 29, 12, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid Host = Guid.NewGuid();
 
     private readonly Mock<IMediator> _mediator = new();
     private readonly MeepleAiDbContext _db;
@@ -65,14 +67,16 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
         return id;
     }
 
-    private void KbReadinessIs(Guid gameId, bool isReady, string state) =>
-        _mediator.Setup(m => m.Send(It.Is<GetKbReadinessQuery>(q => q.GameId == gameId), It.IsAny<CancellationToken>()))
+    private void KbReadinessIs(Guid gameId, bool isReady, string state, Guid? forUser = null) =>
+        _mediator.Setup(m => m.Send(
+                It.Is<GetKbReadinessQuery>(q => q.GameId == gameId && q.Viewer.Equals(PdfViewer.User(forUser ?? Host))),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(new KbReadinessDto(isReady, state, isReady ? 1 : 0, 0, []));
 
     [Fact]
     public async Task NoGame_SaysNothing()
     {
-        var result = await _sut.HasIndexedRulesAsync(gameId: null, TestContext.Current.CancellationToken);
+        var result = await _sut.HasIndexedRulesAsync(gameId: null, Host, TestContext.Current.CancellationToken);
 
         result.Should().BeNull();
         _mediator.Verify(m => m.Send(It.IsAny<GetKbReadinessQuery>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -82,7 +86,7 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
     public async Task PrivateGame_SaysNothing_RatherThanClaimingThereIsNoRulebook()
     {
         // The id is in no catalog: the readiness rule is not defined for it, so nothing is claimed.
-        var result = await _sut.HasIndexedRulesAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var result = await _sut.HasIndexedRulesAsync(Guid.NewGuid(), Host, TestContext.Current.CancellationToken);
 
         result.Should().BeNull();
         _mediator.Verify(m => m.Send(It.IsAny<GetKbReadinessQuery>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -94,7 +98,7 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
         var gameId = await CatalogGameAsync();
         KbReadinessIs(gameId, isReady: true, "Ready");
 
-        var result = await _sut.HasIndexedRulesAsync(gameId, TestContext.Current.CancellationToken);
+        var result = await _sut.HasIndexedRulesAsync(gameId, Host, TestContext.Current.CancellationToken);
 
         result.Should().BeTrue();
     }
@@ -107,7 +111,7 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
         var gameId = await CatalogGameAsync();
         KbReadinessIs(gameId, isReady: false, "None");
 
-        var result = await _sut.HasIndexedRulesAsync(gameId, TestContext.Current.CancellationToken);
+        var result = await _sut.HasIndexedRulesAsync(gameId, Host, TestContext.Current.CancellationToken);
 
         result.Should().BeFalse();
     }
@@ -120,7 +124,21 @@ public sealed class LiveSessionRulesReadinessTests : IDisposable
         KbReadinessIs(gameId, isReady: false, "None");
         KbReadinessIs(otherGame, isReady: true, "Ready");
 
-        var result = await _sut.HasIndexedRulesAsync(gameId, TestContext.Current.CancellationToken);
+        var result = await _sut.HasIndexedRulesAsync(gameId, Host, TestContext.Current.CancellationToken);
+
+        result.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task AsksTheReadinessForTheHost_TheOneTheAssistantReadsFor()
+    {
+        // #5281 (ADR-101 §9): cerca_regole reads the public PDFs and the host's, so the rulebook is ready when it is ready
+        // for the host — not for whoever uploaded a private PDF of the game.
+        var gameId = await CatalogGameAsync();
+        KbReadinessIs(gameId, isReady: false, "None");
+        KbReadinessIs(gameId, isReady: true, "Ready", forUser: Guid.NewGuid());
+
+        var result = await _sut.HasIndexedRulesAsync(gameId, Host, TestContext.Current.CancellationToken);
 
         result.Should().BeFalse();
     }

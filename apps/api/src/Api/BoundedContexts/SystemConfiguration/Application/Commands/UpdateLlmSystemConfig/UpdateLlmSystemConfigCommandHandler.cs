@@ -58,11 +58,6 @@ internal sealed class UpdateLlmSystemConfigCommandHandler
                 request.UpdatedByUserId);
         }
 
-        if (request.FallbackChainJson is not null)
-        {
-            config.UpdateFallbackChain(request.FallbackChainJson, request.UpdatedByUserId);
-        }
-
         await _repository.UpsertAsync(config, cancellationToken).ConfigureAwait(false);
 
         // Invalidate cache so changes take effect immediately
@@ -82,7 +77,6 @@ internal sealed class UpdateLlmSystemConfigCommandHandler
             config.DegradeThresholdPercent,
             config.BackgroundQuotaPercent,
             config.EvaluationQuotaPercent,
-            config.FallbackChainJson,
             Source: "database",
             LastUpdatedAt: config.UpdatedAt,
             LastUpdatedByUserId: config.UpdatedByUserId);

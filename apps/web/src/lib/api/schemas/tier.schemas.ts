@@ -94,3 +94,27 @@ export type TierDefinition = z.infer<typeof TierDefinitionSchema>;
 // ========================================
 
 export const TierListResponseSchema = z.array(TierDefinitionSchema);
+
+// ========================================
+// Public Tier Limits (matches backend PublicTierLimitsDto — #4387)
+// ========================================
+
+/**
+ * Un limite della rotta pubblica `GET /api/v1/tiers`. `null` è un limite illimitato
+ * (`int.MaxValue` nel backend), e il backend lo scrive sempre: un campo che manca non vale come
+ * illimitato, è una risposta che la pagina non sa leggere. Per questo `nullable` e non `optional`.
+ */
+const PublicTierLimitSchema = z.number().int().nonnegative().nullable();
+
+/** I limiti di un piano che `/pricing` mostra. Solo free e premium escono dalla rotta (D1-a). */
+export const PublicTierLimitsSchema = z.object({
+  name: z.string().min(1),
+  displayName: z.string().min(1),
+  maxAgentQueriesPerDay: PublicTierLimitSchema,
+  maxLibraryGames: PublicTierLimitSchema,
+  maxPrivateGames: PublicTierLimitSchema,
+});
+
+export type PublicTierLimits = z.infer<typeof PublicTierLimitsSchema>;
+
+export const PublicTierListResponseSchema = z.array(PublicTierLimitsSchema);

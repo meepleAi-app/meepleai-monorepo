@@ -6,12 +6,15 @@ using Api.BoundedContexts.SessionTracking.Application.Queries;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
 using Api.BoundedContexts.SessionTracking.Domain.ValueObjects;
+using Api.Infrastructure;
 using Api.Middleware.Exceptions;
+using Api.SharedKernel.Domain.Validation;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.SharedKernel.Services;
 
 using MediatR;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace Api.BoundedContexts.SessionTracking.Application.Commands;
@@ -23,13 +26,16 @@ namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionByInviteQuery, SessionInviteResponse>
 {
     private readonly ISessionRepository _sessionRepository;
+    private readonly MeepleAiDbContext _db;
     private readonly ILogger<GetSessionByInviteQueryHandler> _logger;
 
     public GetSessionByInviteQueryHandler(
         ISessionRepository sessionRepository,
+        MeepleAiDbContext db,
         ILogger<GetSessionByInviteQueryHandler> logger)
     {
         _sessionRepository = sessionRepository;
+        _db = db;
         _logger = logger;
     }
 
@@ -58,6 +64,18 @@ public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionB
 
         var owner = session.Participants.FirstOrDefault(p => p.IsOwner);
 
+        // #5323, #5338: the token is the only credential of this preview, so anyone holding it reads the owner's name.
+        // The owner's seat is named as on the other public pages: by the profile of the account it is linked to, not
+        // by the name on the seat. The owner's role passes to any seat (Session.AssignParticipantRole), and a seat is
+        // linked to any account by whoever writes it: judged against that account's address, the seat name made this
+        // preview an oracle on the part before the «@». A guest seat keeps its own name, judged by shape; a linked seat
+        // whose account is gone, and a session without an owner's seat, are the neutral name.
+        var accounts = await LinkedAccounts
+            .ReadAsync(_db, [owner?.UserId], cancellationToken)
+            .ConfigureAwait(false);
+        var ownerDisplayName = PlayerDisplayNames.ForPublicSeat(
+            owner?.DisplayName, owner?.UserId, accounts, PlayerDisplayNames.Organizer);
+
         _logger.LogInformation(
             "Retrieved session {SessionId} by invite token (canJoin: {CanJoin})",
             session.Id,
@@ -73,7 +91,7 @@ public sealed class GetSessionByInviteQueryHandler : IRequestHandler<GetSessionB
             Location: session.Location,
             Status: session.Status.ToString(),
             ParticipantCount: session.Participants.Count,
-            OwnerDisplayName: owner?.DisplayName ?? "Unknown",
+            OwnerDisplayName: ownerDisplayName,
             CanJoin: canJoin,
             ReasonCannotJoin: reasonCannotJoin
         );

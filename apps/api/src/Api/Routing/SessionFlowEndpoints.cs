@@ -7,6 +7,7 @@ using Api.BoundedContexts.SessionTracking.Application.Services;
 using Api.BoundedContexts.SessionTracking.Domain.Enums;
 using Api.Extensions;
 using Api.Infrastructure;
+using Api.SharedKernel.Domain.ValueObjects;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,10 +41,13 @@ internal static class SessionFlowEndpoints
         // KB readiness probe (read)
         app.MapGet("/games/{gameId:guid}/kb-readiness", async (
             Guid gameId,
+            HttpContext httpContext,
             IMediator mediator,
             CancellationToken ct) =>
         {
-            var result = await mediator.Send(new GetKbReadinessQuery(gameId), ct).ConfigureAwait(false);
+            // #5281: ready for whom asks — the PDFs the answers read for them (ADR-101).
+            var viewer = PdfViewer.Of(httpContext.User.GetUserId());
+            var result = await mediator.Send(new GetKbReadinessQuery(gameId, viewer), ct).ConfigureAwait(false);
             return Results.Ok(result);
         })
         .RequireAuthenticatedUser()

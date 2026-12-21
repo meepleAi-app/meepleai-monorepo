@@ -59,8 +59,11 @@ jobs:
               - '.github/workflows/ci.yml'
               - '.github/actions/setup-frontend/**'
               - '.github/actions/setup-playwright/**'
+              # #5387: i corpi del contratto degli scenari, letti dai test dei due lati.
+              - 'tests/fixtures/contracts/**'
             backend:
               - 'apps/api/**'
+              - 'tests/fixtures/contracts/**'
               - 'global.json'
             python:
               - 'apps/orchestration-service/**'
@@ -152,7 +155,7 @@ jobs:
           compression-level: 0  # already zstd-compressed
 
   # Build Next.js once with default config (no fixture flag) and share via
-  # artifact. Consumed by `e2e` (bundle-size gate removed 2026-07-21). NOT used by
+  # artifact. Consumed by `frontend-bundle-size` and `e2e`. NOT used by
   # `frontend-a11y` which needs NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED=1
   # (constant-folded at build time → separate artifact in build-frontend-a11y).
   # Spec: docs/for-developers/specs/2026-05-25-ci-build-once-test-many.md
@@ -227,10 +230,11 @@ jobs:
         run: pnpm build
         env:
           NEXT_PUBLIC_API_BASE: http://localhost:8080
-          # Wave B.1 (#633): enable visual-test fixture so e2e/a11y/games-library.spec.ts
-          # can scan /games?tab=library default + filtered-empty surfaces without a backend.
-          # Constant-folded at build time; STATE_OVERRIDE_ENABLED also unlocks `?state=...`
-          # URL hatch under prod NODE_ENV.
+          # Wave B.1 (#633): enable visual-test fixture so the a11y specs of the pages that read it
+          # (e.g. e2e/a11y/game-detail.spec.ts, players-index.spec.ts, sessions-index.spec.ts) can scan
+          # their surfaces without a backend. The library home (#5464) does not: its spec fakes
+          # GET /api/v1/library/home. Constant-folded at build time; STATE_OVERRIDE_ENABLED also
+          # unlocks `?state=...` URL hatch under prod NODE_ENV.
           NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED: '1'
 
       - name: Package frontend (a11y) build
@@ -327,8 +331,17 @@ jobs:
       # --primary, …). Bridge unwind tracked in DS-16.
       # Spec: docs/superpowers/specs/2026-06-09-mockup-to-app-drift-spec-panel-review.md
       # Sub-issue: #2070 · Umbrella: #2063
+      #
+      # 🔴 1500 → 0 il 2026-12-20 (#5395). Il blocco `--e-*` del poster
+      # `mockup-meeplecard/meeple-card-visual-test.html` è passato ai `--c-*` canonici di
+      # `design_files/tokens.css`, e i sei derivati `standalone/meeple-card-visual--*.html`
+      # sono rigenerati dal poster (1488 colpi). I sei `standalone/play-records--*.html`,
+      # derivati di un poster già tolto da #1678, sono ritirati (12). Il tetto è 0: il gate
+      # vuol dire «nessun token legacy nei mockup», e un solo `var(--e-…)` nuovo lo fa
+      # uscire 1. Il comando che dà il valore corrente:
+      #   cd apps/web && pnpm lint:tokens:mockups
       - name: Mockup legacy token guard (DS-17-2)
-        run: pnpm lint:tokens:mockups --strict --max-baseline 1500
+        run: pnpm lint:tokens:mockups --strict --max-baseline 0
         # Note: script resolves REPO_ROOT from __dirname; runs from apps/web (job default) but scans admin-mockups/**.
 
       - name: Upload mockup token violations report
@@ -447,10 +460,20 @@ jobs:
       # dichiarato (#2123, Prometheus SLO=0, «any nonzero = P1»), quindi il gioco qui
       # costa più che altrove. Il tetto morde: `--max-baseline 312` esce 1.
       #
-      # Questa riga va riabbassata a OGNI pulizia. Il comando che dà il valore corrente:
+      # 🔴 313 → 295 il 2026-12-20 (#5394). Il gate era già sopra il tetto (327) senza
+      # che nessuno lo vedesse, perché girava solo qui, alla promozione. Tre correzioni:
+      # il ramo «obsoleto» non leggeva `acceptance.design_intent` (7 mockup), i file
+      # della guardia di #5072/#5075 non erano nella whitelist (12), e tredici commenti
+      # che citano il divieto sono riformulati o marcati (13). Il tetto morde: con 294
+      # esce 1.
+      #
+      # 🔴 Il tetto NON vive più qui: è nello script `lint:bgg-mockups:gate` di
+      # `apps/web/package.json`, chiamato anche da `dev-fast.yml` sulle PR verso
+      # `main-dev`, dove la crescita arrivava senza essere vista. Va riabbassato lì a
+      # OGNI pulizia. Il comando che dà il valore corrente:
       #   cd apps/web && pnpm lint:bgg-mockups
       - name: BGG mockup + FE copy gate (#2151)
-        run: pnpm lint:bgg-mockups --strict --max-baseline 313
+        run: pnpm lint:bgg-mockups:gate
 
       - name: Upload BGG mockup violations report
         if: always()
@@ -464,9 +487,12 @@ jobs:
 
       # DS-17 visual pixel-gate — DESCOPED FROM CI on 2026-07-15 (#2063).
       #
-      # The Storybook snapshot suite (playwright.storybook.config.ts +
-      # e2e/storybook/*.snapshot.spec.ts) is retained as a LOCAL developer tool,
-      # not a CI gate. It is intentionally NOT run here. Rationale:
+      # The Storybook screenshot specs (playwright.storybook.config.ts +
+      # e2e/storybook/*.snapshot.spec.ts) are retained as a LOCAL developer tool,
+      # not a CI gate. They are intentionally NOT run here. Two specs of that
+      # folder that take no screenshot, diagnostic.snapshot.spec.ts and
+      # all-stories.render.spec.ts, do run in CI: job `storybook-smoke` (#5413).
+      # Rationale for the screenshot specs:
       #
       #   1. Platform mismatch: committed baselines are `*-win32.png` (captured on
       #      Windows dev boxes), but CI runs on ubuntu-latest → Playwright looks for
@@ -1411,18 +1437,116 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # Frontend bundle-size gate TEMPORARILY REMOVED (2026-07-21, product decision):
-  # the app is pre-prod and enforcing First-Load-JS budgets (Issue #629) is premature.
-  # Re-introduce the `frontend-bundle-size` job — plus its entries in the `ci-success`
-  # and `ci-cost-tracker` `needs:` arrays and the `ci-success` required-jobs loop —
-  # before the prod promotion. Budget config still lives at apps/web/.bundle-budgets.json
-  # and `pnpm bundle:check` still works locally.
+  # Per-route First Load JS budgets (#629). Removed on 2026-07-21 (72862f7104,
+  # pre-prod) and back since #5414 as a required job: it reads the `.next` that
+  # build-frontend already packages, so it costs about a minute. Budgets, tolerance
+  # and how to re-measure them on Linux: docs/for-developers/frontend/bundle-size-budget.md.
+  # A job read by ci-success sits in five places (its own needs, ci-success.needs,
+  # the required loop and its `case`, ci-cost-tracker.needs, notify-end.needs):
+  # infra/scripts/tests/ci-success-required-jobs.bats checks them all.
+  frontend-bundle-size:
+    name: Frontend - Bundle Size
+    runs-on: ${{ needs.changes.outputs.runner }}
+    timeout-minutes: 15
+    needs: [changes, build-frontend]
+    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # Node from .nvmrc (#4430), like build-frontend: the job before 72862f7104 pinned 20.
+      - name: Setup Frontend
+        uses: ./.github/actions/setup-frontend
+        with:
+          pnpm-version: '10'
+          working-directory: apps/web
+          frozen-lockfile: 'true'
+
+      - name: Download frontend artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: frontend-build-${{ github.run_id }}
+          path: /tmp/
+
+      - name: Extract frontend artifact
+        shell: bash
+        working-directory: apps/web
+        run: |
+          echo "📂 Extracting frontend build artifact..."
+          tar --use-compress-program='zstd -d' -xf /tmp/frontend-build.tar.zst
+          echo "✅ Frontend artifact extracted"
+
+      - name: Check Bundle Budgets
+        run: pnpm bundle:check
+
+      - name: Upload Bundle Budget Report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bundle-budget-report-${{ github.run_number }}
+          path: apps/web/.next/diagnostics/bundle-budget-report.json
+          retention-days: 30
+
+  # Storybook render guard (#5413). From next 16.4 (#4666) to #5413 no story
+  # rendered — @storybook/nextjs < 10.6.3 lacks `parentRenderTree` in its
+  # layout-router mock — and nothing noticed: Chromatic has no token here, so its
+  # job in staging.yml is skipped. This job builds Storybook (webServer of the
+  # config) and runs two specs: the diagnostic (its STORIES list), and the sweep that opens
+  # the first story of every story file and fails on a break outside its
+  # KNOWN_BROKEN list (#5446). The *-win32.png snapshot specs stay local.
+  storybook-smoke:
+    name: Frontend - Storybook Smoke
+    runs-on: ${{ needs.changes.outputs.runner }}
+    timeout-minutes: 35
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || github.event_name == 'workflow_dispatch'
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Frontend
+        uses: ./.github/actions/setup-frontend
+        with:
+          pnpm-version: '10'
+          working-directory: apps/web
+          frozen-lockfile: 'true'
+
+      - name: Setup Playwright
+        uses: ./.github/actions/setup-playwright
+        with:
+          working-directory: apps/web
+          cache-version: ${{ vars.CACHE_VERSION || 'v1' }}
+
+      - name: Setup Test Environment
+        run: cp .env.test.example .env.test
+
+      # Budget: the Storybook build (webServer, up to 10 min), the diagnostic, and
+      # the sweep (its own test timeout, 8 min).
+      - name: Storybook renders (diagnostic + every story file)
+        timeout-minutes: 25
+        run: pnpm exec playwright test --config playwright.storybook.config.ts e2e/storybook/diagnostic.snapshot.spec.ts e2e/storybook/all-stories.render.spec.ts
+        env:
+          CI: true
+
+      - name: Upload Playwright Report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: storybook-smoke-report-${{ github.run_number }}
+          path: apps/web/playwright-report/
+          retention-days: 7
 
   # Final status check
   ci-success:
     name: CI Success
     runs-on: ubuntu-latest
-    needs: [build-backend, build-frontend, build-frontend-a11y, frontend-lint, frontend-typecheck, frontend-test, frontend-a11y, backend-unit, backend-integration, python-tests, e2e]
+    needs: [build-backend, build-frontend, build-frontend-a11y, frontend-lint, frontend-typecheck, frontend-test, frontend-a11y, frontend-bundle-size, storybook-smoke, backend-unit, backend-integration, python-tests, e2e]
     if: always()
     steps:
       - name: Check Status
@@ -1448,12 +1572,16 @@ jobs:
           # Onda A (2026-05-25): 'frontend' was split into frontend-lint,
           # frontend-typecheck, frontend-test (3-shard matrix). All three are
           # required gates.
-          for job in frontend-lint frontend-typecheck frontend-test frontend-a11y backend-unit python-tests e2e; do
+          # frontend-bundle-size (#5414) and storybook-smoke (#5413): five places each,
+          # checked by infra/scripts/tests/ci-success-required-jobs.bats.
+          for job in frontend-lint frontend-typecheck frontend-test frontend-a11y frontend-bundle-size storybook-smoke backend-unit python-tests e2e; do
             case "$job" in
               frontend-lint) result="${{ needs.frontend-lint.result }}" ;;
               frontend-typecheck) result="${{ needs.frontend-typecheck.result }}" ;;
               frontend-test) result="${{ needs.frontend-test.result }}" ;;
               frontend-a11y) result="${{ needs.frontend-a11y.result }}" ;;
+              frontend-bundle-size) result="${{ needs.frontend-bundle-size.result }}" ;;
+              storybook-smoke) result="${{ needs.storybook-smoke.result }}" ;;
               backend-unit) result="${{ needs.backend-unit.result }}" ;;
               python-tests) result="${{ needs.python-tests.result }}" ;;
               e2e) result="${{ needs.e2e.result }}" ;;
@@ -1497,7 +1625,7 @@ jobs:
   ci-cost-tracker:
     name: CI Cost Tracker
     runs-on: ubuntu-latest
-    needs: [build-backend, build-frontend, build-frontend-a11y, frontend-lint, frontend-typecheck, frontend-test, frontend-a11y, backend-unit, backend-integration, python-tests, e2e, ci-success]
+    needs: [build-backend, build-frontend, build-frontend-a11y, frontend-lint, frontend-typecheck, frontend-test, frontend-a11y, frontend-bundle-size, storybook-smoke, backend-unit, backend-integration, python-tests, e2e, ci-success]
     # Runs on every ci.yml invocation (PR, push main-staging, dispatch, call).
     # On a PR it posts/updates a comment; otherwise it writes the job summary
     # (workflow_dispatch and push have no issue context). Onda A.5 fix
@@ -1681,7 +1809,7 @@ jobs:
         || github.base_ref == 'main-staging'
         || github.base_ref == 'main'
       )
-    needs: [changes, build-backend, build-frontend, build-frontend-a11y, frontend-lint, frontend-typecheck, frontend-test, frontend-a11y, backend-unit, backend-integration, python-tests, e2e, ci-success, deploy-preview]
+    needs: [changes, build-backend, build-frontend, build-frontend-a11y, frontend-lint, frontend-typecheck, frontend-test, frontend-a11y, frontend-bundle-size, storybook-smoke, backend-unit, backend-integration, python-tests, e2e, ci-success, deploy-preview]
     uses: ./.github/workflows/notify-slack.yml
     with:
       event: failed

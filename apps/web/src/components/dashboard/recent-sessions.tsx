@@ -27,7 +27,7 @@ export function RecentSessions({
     return (
       <Card className="bg-card/70 backdrop-blur-md">
         <CardHeader className="flex flex-row items-center justify-between">
-          <h2 className="text-xl font-quicksand font-semibold">🕐 Sessioni Recenti</h2>
+          <h2 className="text-xl font-semibold">🕐 Sessioni Recenti</h2>
         </CardHeader>
         <CardContent className="space-y-2">
           {[...Array(3)].map((_, i) => (
@@ -41,7 +41,7 @@ export function RecentSessions({
   return (
     <Card className="bg-card/70 backdrop-blur-md">
       <CardHeader className="flex flex-row items-center justify-between">
-        <h2 className="text-xl font-quicksand font-semibold">🕐 Sessioni Recenti</h2>
+        <h2 className="text-xl font-semibold">🕐 Sessioni Recenti</h2>
         <div className="flex gap-2">
           {onNewSession && (
             <Button onClick={onNewSession} size="sm" variant="outline">

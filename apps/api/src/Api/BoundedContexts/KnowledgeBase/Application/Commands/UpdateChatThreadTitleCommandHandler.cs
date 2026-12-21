@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Domain.Repositories;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Infrastructure.Persistence;
 
@@ -30,7 +31,7 @@ internal class UpdateChatThreadTitleCommandHandler : ICommandHandler<UpdateChatT
         // Retrieve thread
         var thread = await _threadRepository.GetByIdAsync(command.ThreadId, cancellationToken).ConfigureAwait(false);
         if (thread == null)
-            throw new InvalidOperationException($"Thread with ID {command.ThreadId} not found");
+            throw new NotFoundException("ChatThread", command.ThreadId.ToString());
 
         // Update title (domain validates max 200 chars, non-empty, trim)
         thread.SetTitle(command.Title);
@@ -58,7 +59,10 @@ internal class UpdateChatThreadTitleCommandHandler : ICommandHandler<UpdateChatT
             CreatedAt: thread.CreatedAt,
             LastMessageAt: thread.LastMessageAt,
             MessageCount: thread.MessageCount,
-            Messages: messageDtos
+            Messages: messageDtos,
+            // #5367: the web puts this answer in place of the thread it holds; without the intent a «Tutor»
+            // conversation read «Stile: Auto» after a rename. As the switch (#4998) and the read by id do.
+            AgentType: thread.AgentType
         );
     }
 }

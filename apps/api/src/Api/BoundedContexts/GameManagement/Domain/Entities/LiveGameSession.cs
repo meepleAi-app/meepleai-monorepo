@@ -43,6 +43,14 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
 
     public string SessionCode { get; private set; }
     public Guid? GameId { get; private set; }
+
+    /// <summary>
+    /// Il gioco privato della partita (#5315), esclusivo con <see cref="GameId"/>: un id di
+    /// <c>private_games</c> non va mai in <c>GameId</c>, che punta a <c>shared_games</c>.
+    /// Nessuno dei due: la partita a nome libero.
+    /// </summary>
+    public Guid? PrivateGameId { get; private set; }
+
     public string GameName { get; private set; }
     public Guid? ToolkitId { get; private set; }
     public Guid CreatedByUserId { get; private set; }
@@ -125,7 +133,8 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
     // === Factory Methods ===
 
     /// <summary>
-    /// Creates a new live game session linked to a catalog game.
+    /// Creates a new live game session linked to a catalog game (<paramref name="gameId"/>), to a private
+    /// game (<paramref name="privateGameId"/>, #5315), or to neither (a free-form session).
     /// </summary>
     public static LiveGameSession Create(
         Guid id,
@@ -139,7 +148,8 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         AgentSessionMode agentMode = AgentSessionMode.None,
         TurnAdvancePolicy turnAdvancePolicy = TurnAdvancePolicy.Manual,
         Guid? trackingSessionId = null,
-        Guid? correlatedGameSessionId = null)
+        Guid? correlatedGameSessionId = null,
+        Guid? privateGameId = null)
     {
         if (id == Guid.Empty)
             throw new ValidationException("Session ID cannot be empty");
@@ -157,6 +167,13 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         if (visibility == PlayRecordVisibility.Group && groupId == null)
             throw new ValidationException("Group ID is required for group visibility");
 
+        // #5315: un gioco del catalogo o un gioco privato, non entrambi; nessuno dei due è la partita a nome libero.
+        if (gameId.HasValue && privateGameId.HasValue)
+            throw new ValidationException("A session is played on a catalog game or on a private game, not both");
+
+        if (privateGameId == Guid.Empty)
+            throw new ValidationException("Private game ID cannot be empty");
+
         var provider = timeProvider ?? TimeProvider.System;
         var now = provider.GetUtcNow().UtcDateTime;
 
@@ -165,6 +182,7 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
             Id = id,
             SessionCode = GenerateSessionCode(),
             GameId = gameId,
+            PrivateGameId = privateGameId,
             GameName = trimmedName,
             CreatedByUserId = createdByUserId,
             Visibility = visibility,
@@ -227,13 +245,15 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         IEnumerable<RuleDisputeEntry> disputes,
         IEnumerable<DiaryEntry> diaryEntries,
         SetupChecklistData? setupChecklist,
-        Guid? correlatedGameSessionId = null)
+        Guid? correlatedGameSessionId = null,
+        Guid? privateGameId = null)
     {
         var session = new LiveGameSession
         {
             Id = id,
             SessionCode = sessionCode,
             GameId = gameId,
+            PrivateGameId = privateGameId,
             GameName = gameName,
             ToolkitId = toolkitId,
             CreatedByUserId = createdByUserId,

@@ -84,6 +84,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
     className,
   } = props;
 
+  // BGG-ALLOWED: provenance of a private game, not user copy (ADR-059 §5)
   // #5066: a plain <img>, so the BGG check of the image loader does not run here. The cover can come from a
   // private game imported from BGG; a blocked host (#2123, ADR-059 §5) renders the placeholder instead.
   const coverUrl = shouldUsePlaceholder(imageUrl) ? null : imageUrl;
@@ -159,7 +160,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
           </div>
           <h1
             // eslint-disable-next-line local/no-hardcoded-color-utility -- text-white justified: overlay background is dark (rgba(0,0,0,.6))
-            className="mb-1.5 font-display text-[28px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white sm:text-[40px]"
+            className="mb-1.5 text-[28px] font-extrabold leading-[1.05] tracking-[-0.02em] text-white sm:text-[40px]"
             style={{ textShadow: '0 2px 12px rgba(0,0,0,.3)' }}
           >
             {title}
@@ -192,7 +193,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
             onClick={onBack}
             aria-label={labels.backAriaLabel}
             data-slot="game-detail-back"
-            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-2 font-display text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-2 text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span aria-hidden="true">←</span>
             <span className="hidden sm:inline">{labels.back}</span>
@@ -206,7 +207,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
                 type="button"
                 onClick={onPlay}
                 data-slot="game-detail-cta-play"
-                className="inline-flex items-center gap-1.5 rounded-md border-none bg-emerald-700 px-4 py-2.5 font-display text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-1.5 rounded-md border-none bg-emerald-700 px-4 py-2.5 text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden="true">🎯</span>
                 <span>{labels.ctaPlay}</span>
@@ -217,7 +218,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
                 type="button"
                 onClick={onEdit}
                 data-slot="game-detail-cta-edit"
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-2.5 font-display text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-2.5 text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden="true">✎</span>
                 <span>{labels.ctaEdit}</span>
@@ -231,7 +232,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
                 type="button"
                 onClick={onAddToLibrary}
                 data-slot="game-detail-cta-add"
-                className="inline-flex items-center gap-1.5 rounded-md border-none bg-amber-700 px-4 py-2.5 font-display text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-1.5 rounded-md border-none bg-amber-700 px-4 py-2.5 text-[13px] font-extrabold text-white shadow-md transition-shadow hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {labels.ctaAddToLibrary}
               </button>
@@ -241,7 +242,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
                 type="button"
                 onClick={onSimilar}
                 data-slot="game-detail-cta-similar"
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-2.5 font-display text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-transparent px-3 py-2.5 text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span aria-hidden="true">👀</span>
                 <span>{labels.ctaSimilar}</span>
@@ -256,7 +257,7 @@ export function GameDetailHero(props: GameDetailHeroProps): ReactElement {
             onClick={onShare}
             aria-label={labels.ctaShareAriaLabel}
             data-slot="game-detail-cta-share"
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-transparent px-3 py-2.5 font-display text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="ml-auto inline-flex items-center gap-1 rounded-md border border-border bg-transparent px-3 py-2.5 text-[13px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span aria-hidden="true">↗</span>
             <span className="hidden sm:inline">{labels.ctaShare}</span>

@@ -134,7 +134,7 @@ export function GameNightRsvpActionBar({
     >
       <h2
         className={cn(
-          'mb-3 font-display text-base font-extrabold text-foreground',
+          'mb-3 text-base font-extrabold text-foreground',
           // Hidden on mobile in compact mode (the sticky bar needs no heading;
           // the section aria-label keeps the landmark named for a11y).
           compact && 'max-md:hidden'

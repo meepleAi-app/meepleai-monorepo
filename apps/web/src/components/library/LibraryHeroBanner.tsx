@@ -32,7 +32,7 @@ export function LibraryHeroBanner({ hide, className }: LibraryHeroBannerProps) {
       )}
     >
       <div className="flex flex-col gap-1">
-        <span className="font-quicksand text-base font-bold sm:text-lg">Scopri nuovi giochi</span>
+        <span className="text-base font-bold sm:text-lg">Scopri nuovi giochi</span>
         <span className="text-xs text-muted-foreground sm:text-sm">
           Esplora il catalogo e arricchisci la tua collezione
         </span>

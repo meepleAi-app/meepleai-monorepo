@@ -11,7 +11,9 @@ namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 /// When <paramref name="GameNightEventId"/> is null, the handler creates an ad-hoc
 /// <c>GameNightEvent</c> implicitly (one-click "Start playing" flow). When provided,
 /// the session is attached to the existing InProgress night (at most one active
-/// session per night is allowed — enforced by the handler).
+/// session per night is allowed — enforced by the handler), and only for a caller who
+/// sits at that night's table (#5315: organizer, RSVP member or accepted email guest;
+/// anyone else gets a 403 and the night is left as it was).
 ///
 /// <para>WS1 DEC-3 (#2633): when <paramref name="SkipGameNightEnvelope"/> is true the
 /// handler creates ONLY the tracking Session (+ participants) and skips the whole

@@ -5,6 +5,7 @@ using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.SharedKernel.Application;
 using Api.SharedKernel.Application.Interfaces;
+using Api.SharedKernel.Domain.Validation;
 using Api.SharedKernel.Domain.ValueObjects;
 using Microsoft.Extensions.Caching.Hybrid;
 
@@ -26,6 +27,9 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
     /// namespace. <c>game-night-invitation:{token}</c>.
     /// </summary>
     public const string CacheTagPrefix = "game-night-invitation:";
+
+    /// <summary>The host's name when there is none fit to show: the literal of the invitation e-mails.</summary>
+    private const string HostFallback = "A friend";
 
     private static readonly HybridCacheEntryOptions CacheOptions = new()
     {
@@ -98,6 +102,11 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
             .GetByIdAsync(gameNight.OrganizerId, cancellationToken)
             .ConfigureAwait(false);
 
+        // #5323: the token is the only credential of this page, so anyone holding it reads the host's name. It is
+        // neither the organizer's address nor the part of it before the «@», which an accepted invitation stores as
+        // the name. Email.Value, not the implicit conversion: it throws on null.
+        var hostDisplayName = PlayerDisplayNames.ForPublic(organizer?.DisplayName, organizer?.Email.Value, HostFallback);
+
         // #4745, #4856: a link that is no longer alive says so and nothing else. The cutoff is read with the same
         // rule the respond endpoint applies (`IsExpired`), so the page is never more generous than the answer.
         var nightCancelled = gameNight.Status == GameNightStatus.Cancelled;
@@ -108,7 +117,7 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
 
         if (isDead)
         {
-            return BuildDeadLinkDto(invitation, effectiveStatus, organizer?.DisplayName, nightCancelled);
+            return BuildDeadLinkDto(invitation, effectiveStatus, hostDisplayName, nightCancelled);
         }
 
         Guid? primaryGameId = gameNight.GameIds.Count > 0 ? gameNight.GameIds[0] : null;
@@ -143,7 +152,7 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
             ExpiresAt: invitation.ExpiresAt,
             RespondedAt: invitation.RespondedAt,
             HostUserId: gameNight.OrganizerId,
-            HostDisplayName: organizer?.DisplayName ?? "A friend",
+            HostDisplayName: hostDisplayName,
             HostAvatarUrl: organizer?.AvatarUrl,
             HostWelcomeMessage: null,
             GameNightId: gameNight.Id,
@@ -167,7 +176,7 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
     private static PublicGameNightInvitationDto BuildDeadLinkDto(
         GameNightInvitation invitation,
         GameNightInvitationStatus effectiveStatus,
-        string? hostDisplayName,
+        string hostDisplayName,
         bool nightCancelled) =>
         new(
             Token: invitation.Token,
@@ -175,7 +184,7 @@ internal sealed class GetGameNightInvitationByTokenQueryHandler
             ExpiresAt: invitation.ExpiresAt,
             RespondedAt: null,
             HostUserId: Guid.Empty,
-            HostDisplayName: hostDisplayName ?? "A friend",
+            HostDisplayName: hostDisplayName,
             HostAvatarUrl: null,
             HostWelcomeMessage: null,
             GameNightId: Guid.Empty,

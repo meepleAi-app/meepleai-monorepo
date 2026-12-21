@@ -31,9 +31,7 @@ export function FooterCTA({ title, description, primaryCta, secondaryCta }: Foot
         border: '1px solid var(--border-light, rgba(180, 130, 80, 0.1))',
       }}
     >
-      <h2 className="font-bold font-[Quicksand] text-xl sm:text-2xl tracking-tight text-foreground">
-        {title}
-      </h2>
+      <h2 className="font-bold text-xl sm:text-2xl tracking-tight text-foreground">{title}</h2>
       {description && (
         <p
           className="mx-auto mt-2 max-w-md text-sm text-muted-foreground"
@@ -45,14 +43,14 @@ export function FooterCTA({ title, description, primaryCta, secondaryCta }: Foot
       <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
         <Link
           href={primaryCta.href}
-          className="inline-flex items-center rounded-2xl bg-foreground px-5 py-2 font-bold font-[Quicksand] text-sm text-background transition-opacity hover:opacity-90"
+          className="inline-flex items-center rounded-2xl bg-foreground px-5 py-2 font-bold text-sm text-background transition-opacity hover:opacity-90"
         >
           {primaryCta.label}
         </Link>
         {secondaryCta && (
           <Link
             href={secondaryCta.href}
-            className="inline-flex items-center rounded-2xl border border-border bg-card px-5 py-2 font-bold font-[Quicksand] text-sm text-foreground transition-colors hover:border-border-strong"
+            className="inline-flex items-center rounded-2xl border border-border bg-card px-5 py-2 font-bold text-sm text-foreground transition-colors hover:border-border-strong"
           >
             {secondaryCta.label}
           </Link>

@@ -66,9 +66,7 @@ export function PdfRow(props: PdfRowProps): ReactElement {
       </div>
 
       <div className="min-w-0">
-        <div className="truncate font-display text-sm font-semibold text-foreground">
-          {pdf.name}
-        </div>
+        <div className="truncate text-sm font-semibold text-foreground">{pdf.name}</div>
         <div className="mt-1 text-xs text-muted-foreground">
           <span>{pdf.sizeFormatted}</span>
           {pdf.chunks !== undefined && pdf.chunks > 0 && (
@@ -84,7 +82,7 @@ export function PdfRow(props: PdfRowProps): ReactElement {
           data-slot="kb-hub-pdf-status"
           data-status={pdf.status}
           className={clsx(
-            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-display text-[10px] font-bold uppercase tracking-wider',
+            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider',
             STATUS_BG[pdf.status]
           )}
         >
@@ -112,7 +110,7 @@ export function PdfRow(props: PdfRowProps): ReactElement {
         aria-label={ariaLabel}
         onClick={() => onActionClick(pdf.id)}
         data-slot="kb-hub-pdf-action"
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-entity-kb/20 bg-entity-kb/8 px-3 py-1.5 font-display text-xs font-bold text-entity-kb-text transition-colors hover:bg-entity-kb/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-entity-kb/20 bg-entity-kb/8 px-3 py-1.5 text-xs font-bold text-entity-kb-text transition-colors hover:bg-entity-kb/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-entity-kb focus-visible:ring-offset-2"
       >
         {labels.openCta} →
       </button>

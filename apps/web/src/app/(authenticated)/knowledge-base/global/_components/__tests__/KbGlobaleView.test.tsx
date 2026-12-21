@@ -19,7 +19,7 @@ import type { UseGlobalKbSearchResult } from '@/hooks/queries/useGlobalKbSearch'
 import type { UseUserKbDocsResult } from '@/hooks/queries/useUserKbDocs';
 import type { KbDocEnvelope } from '@/lib/api/schemas/kb-chunks.schemas';
 import type { UserKbDocDto } from '@/lib/api/schemas/kb-docs.schemas';
-import type { KbDoc } from '@/lib/library/hybrid-hub.mappers';
+import type { KbDoc } from '@/lib/library/kb-doc';
 import type { UseQueryResult } from '@tanstack/react-query';
 
 // ─── next/navigation mocks ────────────────────────────────────────────────

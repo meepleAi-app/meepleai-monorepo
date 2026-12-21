@@ -1,4 +1,5 @@
 using Api.BoundedContexts.GameManagement.Domain.ValueObjects;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - Contains Service with Configuration classes
 namespace Api.Services;
@@ -15,6 +16,7 @@ internal interface IKeywordSearchService
     /// </summary>
     /// <param name="query">Search query (supports phrase search with quotes)</param>
     /// <param name="gameId">Game ID to filter results</param>
+    /// <param name="viewer">#5281: for whom the search reads the PDFs of the game — the public ones and the viewer's own, filtered before the LIMIT.</param>
     /// <param name="limit">Maximum number of results to return</param>
     /// <param name="phraseSearch">Enable exact phrase matching with proximity operators</param>
     /// <param name="boostTerms">Retained for observability/forward-compat only; NOT currently applied to the tsquery. In-query ":A"/":B" weighting was removed because it matched nothing on the un-weighted search_vector (all lexemes are weight D). Re-introducing boost ranking requires setweight on the tsvector (migration + re-index).</param>
@@ -25,6 +27,7 @@ internal interface IKeywordSearchService
     Task<List<KeywordSearchResult>> SearchAsync(
         string query,
         Guid gameId,
+        PdfViewer viewer,
         int limit = 10,
         bool phraseSearch = false,
         List<string>? boostTerms = null,
@@ -49,23 +52,6 @@ internal interface IKeywordSearchService
     /// </summary>
     Task<string> ResolveFtsConfigAsync(
         Guid gameId,
-        string language = "en",
-        CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Searches PDF documents using PostgreSQL full-text search.
-    /// Useful for document-level keyword matching.
-    /// </summary>
-    /// <param name="query">Search query</param>
-    /// <param name="gameId">Game ID to filter results</param>
-    /// <param name="limit">Maximum number of results</param>
-    /// <param name="language">Language code for FTS configuration: "en" → english, "it" → italian (default: "en", #2569 — matches content + pgvector path)</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>List of PDF document search results</returns>
-    Task<List<KeywordDocumentResult>> SearchDocumentsAsync(
-        string query,
-        Guid gameId,
-        int limit = 10,
         string language = "en",
         CancellationToken cancellationToken = default);
 }

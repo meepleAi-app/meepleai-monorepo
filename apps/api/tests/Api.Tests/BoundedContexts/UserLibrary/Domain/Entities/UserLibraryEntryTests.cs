@@ -616,13 +616,18 @@ public sealed class UserLibraryEntryTests
 
     #region Private PDF Tests
 
+    // #5290: no domain method sets PrivatePdfId any more. It only comes from the column, which the
+    // repository restores on load by reflection: the tests put it there the same way.
+    private static void RestorePrivatePdfId(UserLibraryEntry entry, Guid pdfId) =>
+        typeof(UserLibraryEntry).GetProperty(nameof(UserLibraryEntry.PrivatePdfId))!.SetValue(entry, pdfId);
+
     [Fact]
     public void RemovePrivatePdf_WhenHasPrivatePdf_ClearsPdfIdAndRaisesEvent()
     {
         // Arrange
         var entry = CreateEntry();
         var pdfId = Guid.NewGuid();
-        entry.AssociatePrivatePdf(pdfId);
+        RestorePrivatePdfId(entry, pdfId);
         entry.ClearDomainEvents();
 
         // Act
@@ -658,7 +663,7 @@ public sealed class UserLibraryEntryTests
         var gameId = Guid.NewGuid();
         var pdfId = Guid.NewGuid();
         var entry = new UserLibraryEntry(id, userId, gameId);
-        entry.AssociatePrivatePdf(pdfId);
+        RestorePrivatePdfId(entry, pdfId);
         entry.ClearDomainEvents();
 
         // Act
@@ -673,26 +678,11 @@ public sealed class UserLibraryEntryTests
     }
 
     [Fact]
-    public void AssociatePrivatePdf_SetsPrivatePdfId()
-    {
-        // Arrange
-        var entry = CreateEntry();
-        var pdfId = Guid.NewGuid();
-
-        // Act
-        entry.AssociatePrivatePdf(pdfId);
-
-        // Assert
-        entry.HasPrivatePdf.Should().BeTrue();
-        entry.PrivatePdfId.Should().Be(pdfId);
-    }
-
-    [Fact]
     public void HasPrivatePdf_WhenPdfAssociated_ReturnsTrue()
     {
         // Arrange
         var entry = CreateEntry();
-        entry.AssociatePrivatePdf(Guid.NewGuid());
+        RestorePrivatePdfId(entry, Guid.NewGuid());
 
         // Assert
         entry.HasPrivatePdf.Should().BeTrue();

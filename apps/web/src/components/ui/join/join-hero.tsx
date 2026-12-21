@@ -68,7 +68,7 @@ export function JoinHero({
 
       <h1
         className={clsx(
-          'm-0 font-display font-extrabold tracking-[-0.02em] leading-[1.15] text-foreground',
+          'm-0 font-extrabold tracking-[-0.02em] leading-[1.15] text-foreground',
           compact ? 'text-[22px]' : 'text-[26px]'
         )}
       >

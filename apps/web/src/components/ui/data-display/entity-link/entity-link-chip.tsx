@@ -30,7 +30,7 @@ export function EntityLinkChip({ linkType, size = 'sm', className }: EntityLinkC
     <span
       className={cn(
         'inline-flex items-center gap-0.5',
-        'rounded-full font-medium font-nunito leading-none',
+        'rounded-full font-medium leading-none',
         'select-none whitespace-nowrap',
         size === 'sm' ? 'px-1.5 py-0.5 text-[10px]' : 'px-2 py-1 text-xs',
         className

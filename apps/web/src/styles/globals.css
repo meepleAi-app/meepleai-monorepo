@@ -235,7 +235,7 @@
      * band is still covered — and that, with no scrolling, is the condition the
      * defect was measured under. It also does nothing for `position: fixed` or
      * `sticky` siblings, which are outside the flow; those have to consume
-     * `--cookie-banner-height` themselves, as `BackToSessionFAB` does.
+     * `--cookie-banner-height` themselves, as `MobileBottomBar` does.
      * What it DOES do: all five routes above sit under `(authenticated)` →
      * `DesktopShell`, whose `min-h-dvh flex flex-col` is a MINIMUM height, so
      * the `flex-1 overflow-y-auto` on `<main>` does not become a nested
@@ -276,7 +276,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-quicksand, var(--font-sans));
+    font-family: var(--font-nunito, var(--font-sans));
   }
 }
 
@@ -588,8 +588,20 @@
   --color-entity-tool:    hsl(var(--c-tool));
   --color-entity-tool-text: hsl(var(--c-tool-text));       /* #2955: AA text-on-tint */
 
+  /* #5305 — la tinta del gioco: utility fisse (bg-tint, text-tint-fg, bg-tint-cta…) che leggono le
+     variabili dello scope [data-tint] più vicino (design-tokens-canonical.css). `inline` perché
+     vanno risolte sull'elemento, non su :root. */
+  --color-tint: var(--tint-bg);
+  --color-tint-fg: var(--tint-fg);
+  --color-tint-cta: var(--tint-cta-bg);
+  --color-tint-cta-fg: var(--tint-cta-fg);
+  --color-tint-alt: var(--tint-alt-bg);
+  --color-tint-alt-fg: var(--tint-alt-fg);
+  --color-tint-alt-border: var(--tint-alt-border);
+  --color-tint-chip: var(--tint-chip-bg);
+
   /* Font family utilities */
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito), system-ui, sans-serif;
 
   /* Warm shadow utilities */
@@ -672,8 +684,8 @@
 
   --text-inverse: hsl(var(--primary-foreground));
 
-  --font-display: var(--font-quicksand, var(--font-sans));
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-display: var(--font-nunito, var(--font-sans));
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito, var(--font-sans));
   --font-size-xs: var(--text-xs);
   --font-size-sm: var(--text-sm);
@@ -705,7 +717,7 @@
   --secondary: 142 76% 45%;         /* Green for visibility */
   --secondary-foreground: 0 0% 10%; /* WCAG AA: Dark text on lighter secondary for 8.1:1 contrast (Issue #587, gate #601) */
   --muted: 0 0% 20%;                /* Neutral muted background */
-  --muted-foreground: 0 0% 60%;     /* #999999 - Neutral muted text */
+  --muted-foreground: 0 0% 64%;     /* #a3a3a3 — WCAG AA (#5396): 5.01:1 on bg-muted, 5.38 on card/popover, 6.90 on --background, 7.51 on the page */
   --accent: 45 93% 56%;             /* #fbbf24 - Amber for visibility */
   --accent-foreground: 0 0% 10%;
   --destructive: 0 72% 51%;         /* Red for errors */
@@ -765,8 +777,8 @@
 
   --text-inverse: hsl(var(--primary-foreground));
 
-  --font-display: var(--font-quicksand, var(--font-sans));
-  --font-heading: var(--font-quicksand), system-ui, sans-serif;
+  --font-display: var(--font-nunito, var(--font-sans));
+  --font-heading: var(--font-nunito), system-ui, sans-serif;
   --font-body: var(--font-nunito, var(--font-sans));
   --font-size-xs: var(--text-xs);
   --font-size-sm: var(--text-sm);

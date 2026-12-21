@@ -208,13 +208,15 @@ internal sealed class S3BlobStorageService : IBlobStorageService
                 MaxKeys = 10,
             }, ct).ConfigureAwait(false);
 
-            if (listResponse.S3Objects.Count == 0)
+            // #5213: AWSSDK.S3 4 may leave the collection null when nothing matches.
+            var objects = listResponse.S3Objects ?? [];
+            if (objects.Count == 0)
             {
                 _logger.LogWarning("File not found for deletion: {FileId} in {Category}/{ResourceKey}", fileId, category, resourceKey);
                 return false;
             }
 
-            foreach (var s3Object in listResponse.S3Objects)
+            foreach (var s3Object in objects)
             {
                 await _s3Client.DeleteObjectAsync(new DeleteObjectRequest
                 {
@@ -318,7 +320,8 @@ internal sealed class S3BlobStorageService : IBlobStorageService
                 MaxKeys = 1,
             }, ct)
             .ConfigureAwait(false);
-        return listResponse.S3Objects.Count > 0 ? listResponse.S3Objects[0].Key : null;
+        // #5213: AWSSDK.S3 4 may leave the collection null when nothing matches.
+        return listResponse.S3Objects is { Count: > 0 } objects ? objects[0].Key : null;
     }
 
     /// <summary>
@@ -621,23 +624,18 @@ internal sealed class S3BlobStorageService : IBlobStorageService
     {
         try
         {
-            var getRequest = new GetObjectRequest
+            var stream = await RetrieveRawKeyStrictAsync(rawKey, ct).ConfigureAwait(false);
+            if (stream is null)
             {
-                BucketName = _options.BucketName,
-                Key = rawKey
-            };
-
-            var response = await _s3Client.GetObjectAsync(getRequest, ct).ConfigureAwait(false);
-
-            _logger.LogInformation("Retrieved file from S3 (raw key): {Key}", rawKey);
+                _logger.LogWarning("Raw key not found in S3: {Key}", rawKey);
+            }
+            else
+            {
+                _logger.LogInformation("Retrieved file from S3 (raw key): {Key}", rawKey);
+            }
 
             // Return the response stream (caller must dispose)
-            return response.ResponseStream;
-        }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
-        {
-            _logger.LogWarning(ex, "Raw key not found in S3: {Key}", rawKey);
-            return null;
+            return stream;
         }
 #pragma warning disable CA1031 // Do not catch general exception types
         catch (Exception ex)
@@ -651,6 +649,30 @@ internal sealed class S3BlobStorageService : IBlobStorageService
             return null;
         }
 #pragma warning restore CA1031 // Do not catch general exception types
+    }
+
+    /// <summary>
+    /// #5305: reads an object at an exact physical key; <c>null</c> only for a missing object (404), every
+    /// other failure propagates. <see cref="RetrieveRawKeyAsync"/> is this read with every error turned
+    /// into <c>null</c>, which the cover editor relies on.
+    /// </summary>
+    public async Task<Stream?> RetrieveRawKeyStrictAsync(string rawKey, CancellationToken ct = default)
+    {
+        try
+        {
+            var getRequest = new GetObjectRequest
+            {
+                BucketName = _options.BucketName,
+                Key = rawKey
+            };
+
+            var response = await _s3Client.GetObjectAsync(getRequest, ct).ConfigureAwait(false);
+            return response.ResponseStream;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 
     private static string SanitizeFileName(string fileName)

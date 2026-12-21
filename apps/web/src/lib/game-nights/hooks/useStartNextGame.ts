@@ -12,6 +12,7 @@
 
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 
+import { invalidateLiveSessionDependents } from '@/hooks/queries/useInProgressLiveSession';
 import { api } from '@/lib/api';
 import { ApiError, ConflictError, ForbiddenError } from '@/lib/api/core/errors';
 import type { StartGameNightSessionResult } from '@/lib/api/schemas/game-nights.schemas';
@@ -135,6 +136,9 @@ export function useStartNextGame(
       // until its own staleTime elapsed (#2633 C2 must-fix #6, the two-query race).
       void queryClient.invalidateQueries({ queryKey: gameNightLiveKeys.detail(gameNightId) });
       void queryClient.invalidateQueries({ queryKey: nightLiveDiaryKeys.detail(gameNightId) });
+      // #5464: the game that just started is a LiveGameSession too, and the bar at the top of every page reads
+      // those from the server: without this it would not appear until its next scheduled read.
+      invalidateLiveSessionDependents(queryClient);
       options?.onSuccess?.(result);
     },
     retry: false,

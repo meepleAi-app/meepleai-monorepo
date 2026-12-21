@@ -100,7 +100,7 @@ export function ConfigHistoryDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg" data-testid="config-history-dialog">
         <DialogHeader>
-          <DialogTitle className="font-quicksand flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2">
             <Clock className="h-5 w-5 text-muted-foreground" />
             Cronologia: {displayKey}
           </DialogTitle>

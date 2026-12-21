@@ -1,5 +1,6 @@
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Answering;
 using Api.Middleware.Exceptions;
+using Api.SharedKernel.Domain.ValueObjects;
 
 #pragma warning disable MA0048 // File name must match type name - the production rule source and its factory
 namespace Api.BoundedContexts.KnowledgeBase.Application.SessionAssistant.Rules;
@@ -27,7 +28,8 @@ internal sealed class GameRuleSource(IAnswerPreconditions preconditions, ITiered
         }
 
         var found = await passages.SearchAsync(
-            new AnswerRetrievalRequest(scope.GameId, question), scope.Profile, scope.Language, scope.UserId, cancellationToken)
+            // #5281: only the host talks to the assistant (scope.UserId): the public PDFs and the host's.
+            new AnswerRetrievalRequest(scope.GameId, question, PdfViewer.Of(scope.UserId)), scope.Profile, scope.Language, scope.UserId, cancellationToken)
             .ConfigureAwait(false);
         return new AssistantRuleSearch(
             found.Citations.Select(c => new AssistantRulePassage(c.SnippetPreview, c.PageNumber)).ToList(),

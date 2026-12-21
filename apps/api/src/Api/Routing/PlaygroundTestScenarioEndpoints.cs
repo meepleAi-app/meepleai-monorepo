@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries.PlaygroundTestScenario;
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
 using Api.Extensions;
+using System.Text.Json.Serialization;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -83,12 +84,7 @@ internal static class PlaygroundTestScenarioEndpoints
                 Name: req.Name,
                 Description: req.Description,
                 Category: req.Category,
-                Messages: req.Messages.Select(m => new ScenarioMessage
-                {
-                    Role = m.Role,
-                    Content = m.Content,
-                    DelayMs = m.DelayMs
-                }).ToList(),
+                Messages: ToMessages(req.Messages),
                 CreatedBy: session.Principal!.Subject.Id,
                 ExpectedOutcome: req.ExpectedOutcome,
                 AgentDefinitionId: req.AgentDefinitionId,
@@ -126,12 +122,7 @@ internal static class PlaygroundTestScenarioEndpoints
                 Name: req.Name,
                 Description: req.Description,
                 Category: req.Category,
-                Messages: req.Messages.Select(m => new ScenarioMessage
-                {
-                    Role = m.Role,
-                    Content = m.Content,
-                    DelayMs = m.DelayMs
-                }).ToList(),
+                Messages: ToMessages(req.Messages),
                 ExpectedOutcome: req.ExpectedOutcome,
                 Tags: req.Tags);
 
@@ -179,28 +170,42 @@ internal static class PlaygroundTestScenarioEndpoints
         .Produces(404)
         .Produces(500);
     }
+
+    /// <summary>
+    /// #5387: a missing list stays null and a null element stays null, so the validator refuses them with a 422. Mapped
+    /// here, before MediatR, they threw: <c>Select</c> on a null list (400), <c>m.Role</c> on a null element (500).
+    /// </summary>
+    private static List<ScenarioMessage>? ToMessages(List<ScenarioMessageRequest?>? messages) =>
+        messages?.Select(m => m is null
+            ? null!
+            : new ScenarioMessage { Role = m.Role, Content = m.Content, DelayMs = m.DelayMs }).ToList();
 }
 
-// Request DTOs
+// Request DTOs.
+// #5387: the frontend sent userMessage and systemMessage, which bound to nothing without an error, while messages
+// arrived null. An unknown field is now refused (400), and a missing category or list reaches the validator (422).
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record CreatePlaygroundTestScenarioRequest(
     string Name,
     string Description,
-    ScenarioCategory Category,
-    List<ScenarioMessageRequest> Messages,
+    ScenarioCategory? Category,
+    List<ScenarioMessageRequest?>? Messages,
     string? ExpectedOutcome = null,
     Guid? AgentDefinitionId = null,
     List<string>? Tags = null
 );
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record UpdatePlaygroundTestScenarioRequest(
     string Name,
     string Description,
-    ScenarioCategory Category,
-    List<ScenarioMessageRequest> Messages,
+    ScenarioCategory? Category,
+    List<ScenarioMessageRequest?>? Messages,
     string? ExpectedOutcome = null,
     List<string>? Tags = null
 );
 
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record ScenarioMessageRequest(
     string Role,
     string Content,

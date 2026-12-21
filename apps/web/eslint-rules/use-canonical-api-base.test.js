@@ -65,7 +65,8 @@ test('use-canonical-api-base', () => {
         ],
       },
       {
-        // AgentChatPanel.tsx: il fallback assoluto a localhost, rotto in staging.
+        // Il pannello della chat dell'agente, tolto con #5367: il fallback assoluto a localhost,
+        // rotto in staging.
         code: `const u = \`\${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080'}/api/v1/agents/qa/stream\`;`,
         errors: [{ messageId: 'deadEnvVar' }],
       },

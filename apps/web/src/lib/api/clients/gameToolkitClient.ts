@@ -6,13 +6,18 @@
  * Endpoints:
  * - POST /api/v1/game-toolkits/{gameId}/generate-from-kb  — AI suggestion from KB
  * - POST /api/v1/game-toolkits/{gameId}/apply-ai-suggestion — Apply AI suggestion
+ * - GET  /api/v1/game-toolkits/by-game/{gameId} e /by-private-game/{id} — il punteggio dei toolkit di un gioco (#5315)
  */
+
+import { z } from 'zod';
 
 import {
   AiToolkitSuggestionSchema,
   GameToolkitTemplateDtoSchema,
+  ToolkitScoringDtoSchema,
   type AiToolkitSuggestion,
   type GameToolkitTemplateDto,
+  type ToolkitScoringDto,
 } from '../schemas/toolkit.schemas';
 
 import type { GameToolkitDto } from '../../types/gameToolkit';
@@ -48,6 +53,15 @@ export interface GameToolkitClient {
   approveTemplate(toolkitId: string, notes?: string): Promise<GameToolkitTemplateDto>;
   rejectTemplate(toolkitId: string, notes: string): Promise<GameToolkitTemplateDto>;
   cloneFromTemplate(templateId: string, gameId: string): Promise<GameToolkitDto>;
+
+  /**
+   * #5315: i toolkit di un gioco del catalogo (`GET /game-toolkits/by-game/{id}`, dal più recente), ridotti a ciò che
+   * serve al punteggio di default di una partita: la pubblicazione e il modello di punteggio.
+   */
+  getToolkitScoringByGame(gameId: string): Promise<ToolkitScoringDto[]>;
+
+  /** #5315: lo stesso per un gioco privato dell'utente (`GET /game-toolkits/by-private-game/{id}`). */
+  getToolkitScoringByPrivateGame(privateGameId: string): Promise<ToolkitScoringDto[]>;
 }
 
 export function createGameToolkitClient({
@@ -110,6 +124,24 @@ export function createGameToolkitClient({
         { notes }
       );
       return GameToolkitTemplateDtoSchema.parse(response);
+    },
+
+    async getToolkitScoringByGame(gameId) {
+      const response = await httpClient.get(
+        `/api/v1/game-toolkits/by-game/${encodeURIComponent(gameId)}`,
+        z.array(ToolkitScoringDtoSchema)
+      );
+      // The client answers null only on a 401: no toolkit, hence the default scoring.
+      return response ?? [];
+    },
+
+    async getToolkitScoringByPrivateGame(privateGameId) {
+      // Another user's private game answers an empty list (the server joins on the owner), not a 404.
+      const response = await httpClient.get(
+        `/api/v1/game-toolkits/by-private-game/${encodeURIComponent(privateGameId)}`,
+        z.array(ToolkitScoringDtoSchema)
+      );
+      return response ?? [];
     },
 
     async cloneFromTemplate(templateId, gameId) {

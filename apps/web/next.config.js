@@ -72,10 +72,6 @@ if (typeof window === 'undefined' && typeof global !== 'undefined') {
   console.log('[Polyfill] DOMMatrix polyfill loaded in next.config.js');
 }
 
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true',
-});
-
 /**
  * Next.js Configuration
  *
@@ -97,7 +93,9 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
  * Issue #994: Frontend Build Optimization (BGAI-054)
  * --------------------------------------------------
  * Build optimizations applied:
- * - Bundle analyzer integration (ANALYZE=true pnpm build)
+ * - Bundle inspection: `pnpm bundle:analyze` (`next analyze`, Turbopack). The
+ *   webpack @next/bundle-analyzer wrapper is gone (#5414): under Turbopack it
+ *   produced no report.
  * - optimizePackageImports for tree-shaking heavy libraries
  * - Lazy loading for Monaco Editor (PromptEditor)
  *
@@ -164,19 +162,28 @@ const nextConfig = {
     optimizePackageImports: ['lucide-react', '@radix-ui/react-icons', 'date-fns', 'lodash'],
   },
 
-  // Permanent redirects
+  // Permanent redirects (all but the first, which is deliberately not)
   async redirects() {
     return [
+      // ── Issue #5464 (stage 4 of #5297): the home is the library ───────────
+      // `/dashboard` had no role left once the logo and the «Giochi» section pointed to `/library`,
+      // and its page tree is gone. The address survives as a redirect for bookmarks and for links
+      // already sent (the BE used to put it in the «account reactivated» notification).
+      // 307 on purpose: a 308 stays in the browser cache and cannot be undone, and the day
+      // `/dashboard` means something again nobody should have to clear their cache for it.
+      // `src/__tests__/architecture/dashboard-retired.test.ts` binds this entry.
+      { source: '/dashboard', destination: '/library', permanent: false },
+
       // ── Issue #5039: Consolidate User Routes ──────────────────────────────
-      // Library sub-routes → query-param tabs (more specific first)
+      // Library sub-routes → the game page (#5315: no tabs any more; the chat has its own address)
       {
         source: '/library/games/:id/agent',
-        destination: '/library/:id?tab=aiChat',
+        destination: '/library/:id/agent',
         permanent: true,
       },
       {
         source: '/library/games/:id/toolkit',
-        destination: '/library/:id?tab=toolbox',
+        destination: '/library/:id',
         permanent: true,
       },
       { source: '/library/games/:id/faqs', destination: '/library/:id', permanent: true },
@@ -192,7 +199,7 @@ const nextConfig = {
       },
       {
         source: '/library/games/:id/sessions',
-        destination: '/library/:id?tab=partite',
+        destination: '/library/:id',
         permanent: true,
       },
       {
@@ -233,11 +240,13 @@ const nextConfig = {
       //
       // The sub-route redirects above are kept, but NOT because "they map
       // specific tab paths" — that earlier claim was false. Until 2026-10-07
-      // they mapped to `?tab=` ids that `isGameTabId`
-      // (`src/components/game-detail/tabs/types.ts`) rejects, so every legacy
+      // they mapped to `?tab=` ids the tabbed page rejected, so every legacy
       // deep-link silently opened Info: the very fallback #1004 was about.
-      // `src/__tests__/next-config-tab-redirects.test.ts` now binds each
-      // destination to that validator — keep it green when editing the list.
+      // Since #5315 the game page has no tabs: it reads `?tab=aiChat` only (the
+      // link in old notifications) and drops any other `?tab=` in silence, so
+      // no redirect lands on it with a `?tab=`.
+      // `src/__tests__/next-config-tab-redirects.test.ts` binds that — keep it
+      // green when editing the list.
       // Happy-path testing (2026-07-11): removed the legacy `/library/wishlist`
       // → `?tab=wishlist` and `/library/private` → `?tab=private` redirects. Those
       // hub tabs were retired (see `library/_content.tsx`) but the redirects
@@ -325,8 +334,8 @@ const nextConfig = {
         permanent: true,
       },
       // Consolidamento private-games: /private-games/[id] era una route orfana
-      // (zero link entranti) duplicata di /library/private/[id], il cui
-      // PrivateGameHub è un superset funzionale del vecchio PrivateGameDetailClient.
+      // (zero link entranti) duplicata di /library/private/[id], oggi la pagina
+      // del gioco privato (GamePage, #5315).
       {
         source: '/private-games/:id',
         destination: '/library/private/:id',
@@ -336,10 +345,10 @@ const nextConfig = {
       // ── Issue #5055: Game detail sub-routes (KB, agents, chats) ────────────
       {
         source: '/games/:id/knowledge-base',
-        destination: '/library/:id?tab=aiChat',
+        destination: '/library/:id/agent',
         permanent: true,
       },
-      { source: '/games/:id/agents', destination: '/library/:id?tab=aiChat', permanent: true },
+      { source: '/games/:id/agents', destination: '/library/:id/agent', permanent: true },
       { source: '/games/:id/chats', destination: '/chat', permanent: true },
       // NOTE (Wave B.1, Issue #633): Removed legacy redirects for /games, /games/catalog, /games/add
       // — superseded by the V2 GamesLibraryView at apps/web/src/app/(authenticated)/games/page.tsx
@@ -652,4 +661,4 @@ const nextConfig = {
   },
 };
 
-module.exports = withBundleAnalyzer(nextConfig);
+module.exports = nextConfig;

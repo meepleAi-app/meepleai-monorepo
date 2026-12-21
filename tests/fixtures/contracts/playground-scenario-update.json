@@ -1,0 +1,13 @@
+{
+  "name": "Catan setup, shorter",
+  "description": "How the board is set up before the first turn",
+  "category": "RulesQuery",
+  "messages": [
+    { "role": "system", "content": "Answer in one sentence." },
+    { "role": "user", "content": "How do I set up the board in Catan?" },
+    { "role": "assistant", "content": "Lay out the hexes, then the number tokens.", "delayMs": 500 },
+    { "role": "user", "content": "And the robber?" }
+  ],
+  "expectedOutcome": null,
+  "tags": []
+}

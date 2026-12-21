@@ -32,7 +32,7 @@ async function loginAsAdmin(page: Page): Promise<void> {
   await page.fill('input[name="email"]', 'admin@meepleai.dev');
   await page.fill('input[name="password"]', process.env.ADMIN_PASSWORD || 'pVKOMQNK0tFNgGlX');
   await page.click('button[type="submit"]');
-  await page.waitForURL(/admin|dashboard/, { timeout: 15000 });
+  await page.waitForURL(/admin|library/, { timeout: 15000 });
 }
 
 // Helper: Navigate to Strategy Builder
@@ -523,7 +523,7 @@ test.describe('RAG Visual Strategy Builder', () => {
       await page.fill('input[name="email"]', 'user@meepleai.dev');
       await page.fill('input[name="password"]', 'userpassword');
       await page.click('button[type="submit"]');
-      await page.waitForURL(/dashboard/, { timeout: 15000 });
+      await page.waitForURL(/library/, { timeout: 15000 });
 
       await page.goto(`${BASE_URL}/admin/rag/builder`);
       await page.click('[data-testid="open-templates"]');

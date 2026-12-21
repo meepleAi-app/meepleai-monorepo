@@ -1,4 +1,6 @@
 using Api.BoundedContexts.AgentMemory.Domain.Enums;
+using Api.BoundedContexts.AgentMemory.Domain.Exceptions;
+using Api.SharedKernel.Domain.Validation;
 
 namespace Api.BoundedContexts.AgentMemory.Domain.Models;
 
@@ -24,6 +26,7 @@ internal sealed class HouseRule
     {
         if (string.IsNullOrWhiteSpace(description))
             throw new ArgumentException("Description cannot be empty.", nameof(description));
+        EnsureFits(description);
 
         return new HouseRule
         {
@@ -38,6 +41,10 @@ internal sealed class HouseRule
     /// Restores from persistence with the original AddedAt timestamp.
     /// If the persisted Id is empty (legacy pre-#1464), a fresh Guid is assigned.
     /// </summary>
+    /// <remarks>
+    /// #5386: no length check. A rule stored before the cap still loads; the assistant's prompt cuts it, and an edit
+    /// can only bring it within the limit.
+    /// </remarks>
     internal static HouseRule Restore(Guid id, string description, DateTime addedAt, HouseRuleSource source)
     {
         return new HouseRule
@@ -54,6 +61,17 @@ internal sealed class HouseRule
     {
         if (string.IsNullOrWhiteSpace(newDescription))
             throw new ArgumentException("Description cannot be empty.", nameof(newDescription));
+        EnsureFits(newDescription);
         Description = newDescription;
+    }
+
+    // #5386: the 2000 characters lived only in the validators, which did not run for these commands before #5388.
+    private static void EnsureFits(string description)
+    {
+        if (description.Length > HouseRuleLimits.MaxLength)
+        {
+            throw new HouseRuleLimitExceededException(
+                $"A house rule cannot exceed {HouseRuleLimits.MaxLength} characters.");
+        }
     }
 }

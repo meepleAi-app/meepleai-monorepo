@@ -309,8 +309,8 @@ export type ListApiKeysResponse = z.infer<typeof ListApiKeysResponseSchema>;
 export const UserSearchResultSchema = z.object({
   id: z.string().uuid(),
   displayName: z.string().min(1),
-  // #4727: the server returns the address masked (j***n@example.com) so that two people with the same name
-  // can be told apart without handing out their addresses. A masked address is not a valid email, so this
+  // #4727: the server returns the address masked (j***@e***.com, domain hidden too since #5374) so that two
+  // people with the same name can be told apart without handing out their addresses. A masked address is not a valid email, so this
   // must stay a plain string — `.email()` would reject every result.
   email: z.string().min(1),
 });

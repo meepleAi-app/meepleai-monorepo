@@ -118,6 +118,7 @@ import { PhotosTabContent } from '@/components/features/session-live/PhotosTabCo
 import { useAddDiaryEntry } from '@/hooks/mutations/useAddDiaryEntry';
 import { useCompleteLiveSession } from '@/hooks/mutations/useCompleteLiveSession';
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
+import { useInvalidateInProgressLiveSession } from '@/hooks/queries/useInProgressLiveSession';
 import { useLiveSession, useRefetchLiveSession } from '@/hooks/queries/useLiveSession';
 import { useLiveSessionDiary } from '@/hooks/queries/useLiveSessionDiary';
 import { useLiveSessionPhases } from '@/hooks/queries/useLiveSessionPhases';
@@ -538,6 +539,9 @@ export function SessionLiveView(): ReactElement {
   // (`toHeaderStatus`) and `session:endgame` does not change it, so without a refetch a second device
   // kept «In pausa» with the timer running. The refetched DTO also carries `completedAt`, which stops it.
   const refetchLiveSession = useRefetchLiveSession(sessionId);
+  // #5464: the bar of the game in progress, on every other page, reads the server: a start, a pause and a resume that
+  // went through must tell it.
+  const invalidateInProgress = useInvalidateInProgressLiveSession();
   const endgameEventCount = useMemo(
     () => liveStream.events.filter(e => e.type === 'session:endgame').length,
     [liveStream.events]
@@ -746,10 +750,11 @@ export function SessionLiveView(): ReactElement {
     try {
       await api.liveSessions.pauseSession(sessionId);
       refetchLiveSession();
+      invalidateInProgress();
     } catch {
       toast.error(t('pages.sessionLive.topBar.pauseErrorToast'), { id: 'session-pause-error' });
     }
-  }, [sessionId, canControl, refetchLiveSession, t]);
+  }, [sessionId, canControl, refetchLiveSession, invalidateInProgress, t]);
 
   const handleResume = useCallback(async (): Promise<void> => {
     if (sessionId == null || !canControl) return;
@@ -759,12 +764,13 @@ export function SessionLiveView(): ReactElement {
       // (SessionTracking), got 404, and — fetch does not throw on 4xx — closed the panel anyway.
       await api.liveSessions.resumeSession(sessionId);
       refetchLiveSession();
+      invalidateInProgress();
       handleDialogChange('none');
     } catch {
       // The panel stays open: the session is still paused.
       toast.error(t('pages.sessionLive.topBar.resumeErrorToast'), { id: 'session-resume-error' });
     }
-  }, [sessionId, canControl, refetchLiveSession, handleDialogChange, t]);
+  }, [sessionId, canControl, refetchLiveSession, invalidateInProgress, handleDialogChange, t]);
 
   // ── i18n labels ───────────────────────────────────────────────────────────
   // Gate A: ICU plural keys resolved here — never in child components.
@@ -1085,6 +1091,8 @@ export function SessionLiveView(): ReactElement {
           return;
         }
       }
+      // #5464: a start that went through, or whose answer was lost (a 409 can be that), is the game of the bar.
+      invalidateInProgress();
       // `refetch` does not throw: it resolves with the result, `data` being what the server now says.
       const refreshed = await sessionQuery.refetch();
       // A 409 means "cannot be started from here". Often that is a start that went through and whose
@@ -1097,7 +1105,7 @@ export function SessionLiveView(): ReactElement {
       startInFlightRef.current = false;
       setStartPending(false);
     }
-  }, [sessionId, isSessionOwner, liveSessionDto, sessionQuery, t]);
+  }, [sessionId, isSessionOwner, liveSessionDto, sessionQuery, invalidateInProgress, t]);
 
   // ── G6a #2787: per-game Catan flavor (conditional tab) ────────────────────
   const showFlavorTab = hasFlavor(liveSessionDto?.gameSlug);

@@ -11,66 +11,55 @@ import { BasePage } from '../base/BasePage';
  * addressed to an agent — it is addressed to a game, and the retrieval scope is
  * a parameter of the question.
  *
- * The surviving surface is the library game detail's AI chat tab:
- *   `/library/{gameId}?tab=aiChat` → `GameAiChatTab` → `GameChatTab` →
- *   `components/features/game-chat/ChatInputBar`
- * which is the component carrying the `message-input` / `send-btn` test ids these
- * helpers use. The message helpers are unchanged — they were never agent-specific.
+ * One chat per game, the same page for both kinds of game (#5367, stage 3 of #5297):
+ * - a catalog game in the library: `/library/{gameId}/agent`;
+ * - a private game (`kind: 'private'`): `/library/private/{id}/agent`.
+ * Both mount `components/features/game-chat/GameChatPage`, which opens the chat only
+ * when the rules of the game are ready, and otherwise says why.
+ *
+ * `goto()` opens a new conversation (`?new=1`), not the last one of the game: a game
+ * with history would show its old answers, and `waitForAgentResponse` would take one
+ * of them for the answer still to come.
+ *
+ * The parts of the chat are found by role and accessible name, as its unit tests
+ * find them: the question field by its placeholder, the answers as `article`s named
+ * «Risposta».
  */
 export class GameChatPage extends BasePage {
   private readonly gameId: string;
+  private readonly kind: 'library' | 'private';
 
-  constructor(page: Page, gameId: string) {
+  constructor(page: Page, gameId: string, kind: 'library' | 'private' = 'library') {
     super(page);
     this.gameId = gameId;
+    this.kind = kind;
   }
 
   async goto(): Promise<void> {
-    await this.page.goto(`/library/${this.gameId}?tab=aiChat`);
+    const game =
+      this.kind === 'private' ? `/library/private/${this.gameId}` : `/library/${this.gameId}`;
+    await this.page.goto(`${game}/agent?new=1`);
     await this.waitForLoad();
-
-    // If we see "Inizia Conversazione" button, click it
-    const startChat = this.page.getByRole('button', { name: /inizia conversazione|start chat/i });
-    if (await startChat.isVisible({ timeout: 5_000 })) {
-      await startChat.click();
-      await this.waitForLoad();
-    }
   }
 
   async sendMessage(message: string): Promise<void> {
-    const chatInput = this.page
-      .locator('[data-testid="message-input"]')
-      .or(this.page.getByPlaceholder(/scrivi un messaggio|write a message/i));
-
-    await this.fill(chatInput, message);
-
-    await this.click(
-      this.page
-        .locator('[data-testid="send-btn"]')
-        .or(this.page.locator('[aria-label="Invia messaggio"]'))
-    );
+    await this.fill(this.page.getByPlaceholder('Chiedi una regola…'), message);
+    await this.click(this.page.getByRole('button', { name: 'Invia la domanda' }));
   }
 
+  /** The answer to the question just sent, complete: the conversation is new (`goto()`), so it is its only answer. */
   async waitForAgentResponse(timeout: number = 60_000): Promise<string> {
-    // Wait for assistant message to appear
-    const responseLocator = this.page.locator('[data-testid="message-assistant"]').last();
+    const answer = this.page.getByRole('article', { name: 'Risposta' }).last();
+    await expect(answer).toBeVisible({ timeout });
 
-    await expect(responseLocator).toBeVisible({ timeout });
+    // While the answer is being written the send button is «Ferma la risposta»: when it goes,
+    // the answer is complete.
+    await expect(this.page.getByRole('button', { name: 'Ferma la risposta' })).toHaveCount(0, {
+      timeout,
+    });
+    await expect(answer).not.toBeEmpty({ timeout: 5_000 });
 
-    // Wait for streaming to finish
-    const streamingMsg = this.page.locator('[data-testid="message-streaming"]');
-    try {
-      // Wait for streaming indicator to disappear
-      await streamingMsg.waitFor({ state: 'detached', timeout });
-    } catch {
-      // May already be gone
-    }
-
-    // Wait for response text to be non-empty
-    await expect(responseLocator).not.toBeEmpty({ timeout: 5_000 });
-
-    const responseText = (await responseLocator.textContent()) ?? '';
-    return responseText.trim();
+    return (await answer.innerText()).trim();
   }
 
   async verifyResponseIsValid(responseText: string): Promise<void> {

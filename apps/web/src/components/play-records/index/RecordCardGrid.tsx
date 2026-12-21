@@ -101,7 +101,7 @@ export function RecordCardGrid({ record }: RecordCardGridProps) {
       <div className="flex flex-1 flex-col gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
         {/* Title + metadata */}
         <div className="min-w-0">
-          <h3 className="font-display text-sm font-extrabold text-foreground line-clamp-2">
+          <h3 className="text-sm font-extrabold text-foreground line-clamp-2">
             {game?.title || record.gameName}
           </h3>
           <div className="font-mono text-[10px] text-muted-foreground">

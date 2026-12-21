@@ -1,11 +1,11 @@
 /**
- * Smoke E2E G1+G2+G4+G5 — happy path real LLM (weekly free-tier variant).
+ * Smoke E2E — happy path real LLM (weekly free-tier variant), on the chat of the game (#5367).
  *
  * Coverage:
- *   - G2: ChatBubbleSkeleton durante hydrate, messages restored after reload
- *   - G1: CitationChip + ConfidenceBadge appaiono nella risposta agente
- *   - G4: CitationModal con tab Snippet (default) + tab PDF originale
- *   - G5: ConfidenceBadge presente
+ *   - the question gets an answer from the real LLM, in the chat of the game (`/library/{id}/agent`);
+ *   - the answer says where in the manual it comes from: a reference «<PDF> · p. N», and a tap opens
+ *     that page, rendered from the PDF;
+ *   - question and answer are saved by the server: after a reload the conversation reopens with them.
  *
  * Auth model: smoke-aaron (free user) seedato via SQL fixture su snapshot DB.
  * Stack: `make dev-from-snapshot` (Catan + rulebook indicizzati).
@@ -23,6 +23,7 @@ import { test, expect } from '@playwright/test';
 import { smokeLogin, applySessionToPage } from '../smoke-real-backend/_helpers/auth';
 
 const SEED_GAME_ID = process.env.SMOKE_GAME_ID ?? '3d54901d-fe9d-4d00-a7ae-e9865bb764f7';
+const QUESTION = 'quanti giocatori servono per giocare a Catan?';
 
 test.describe.configure({ retries: 3 });
 
@@ -36,49 +37,37 @@ test.describe('SMOKE-REAL-LLM — game-night happy path (free tier)', () => {
     const { cookieHeader } = await smokeLogin(request);
     await applySessionToPage(page, cookieHeader);
 
-    await page.goto(`/library/${SEED_GAME_ID}?tab=aiChat`, {
-      waitUntil: 'domcontentloaded',
+    await page.goto(`/library/${SEED_GAME_ID}/agent?new=1`, { waitUntil: 'domcontentloaded' });
+    const input = page.getByPlaceholder('Chiedi una regola…');
+    await expect(input).toBeVisible({ timeout: 30_000 });
+
+    await input.fill(QUESTION);
+    await page.getByRole('button', { name: 'Invia la domanda' }).click();
+
+    const answer = page.getByRole('article', { name: 'Risposta' }).last();
+    await expect(answer).toBeVisible({ timeout: 120_000 });
+    // The answer is complete when «Ferma la risposta» goes back to «Invia la domanda».
+    await expect(page.getByRole('button', { name: 'Ferma la risposta' })).toHaveCount(0, {
+      timeout: 120_000,
     });
-    await page.waitForSelector('[data-testid="message-input"]', { timeout: 30_000 });
 
-    const input = page.locator('[data-testid="message-input"]');
-    await input.fill('quanti giocatori servono per giocare a Catan?');
-    await page.locator('[data-testid="send-message-button"]').click();
+    // The references come with the complete answer: the name of the PDF and the page (K8).
+    const reference = answer.getByRole('button', { name: /· p\. \d+$/ }).first();
+    await expect(reference).toBeVisible({ timeout: 10_000 });
 
-    const agentBubble = page.locator('[data-testid="chat-bubble"][data-role="agent"]').last();
-    await expect(agentBubble).toBeVisible({ timeout: 120_000 });
+    await reference.click();
+    const manualPage = page.getByRole('img', { name: /^Pagina \d+ di «.+», resa dal PDF$/ });
+    await expect(manualPage).toBeVisible({ timeout: 30_000 });
 
-    const citationChips = page.locator('[data-slot="citation-chip"]');
-    await expect(citationChips.first()).toBeVisible({ timeout: 10_000 });
+    await page.getByRole('button', { name: 'Chiudi la pagina' }).click();
+    await expect(manualPage).toBeHidden();
 
-    const confBadge = page.locator('[data-slot="confidence-badge"]').last();
-    await expect(confBadge).toBeVisible();
-
-    await citationChips.first().click();
-    const modal = page.locator('[data-slot="citation-modal"]');
-    await expect(modal).toBeVisible();
-
-    const snippetTab = modal.locator('[role="tab"]', { hasText: /snippet/i });
-    await expect(snippetTab).toHaveAttribute('aria-selected', 'true');
-
-    const pdfTab = modal.locator('[role="tab"]', { hasText: /pdf/i });
-    await pdfTab.click();
-    await expect(pdfTab).toHaveAttribute('aria-selected', 'true');
-
-    const pdfBody = modal
-      .locator('[data-slot="pdf-inline-viewer"], [data-slot="citation-ownership-upsell"]')
-      .first();
-    await expect(pdfBody).toBeVisible({ timeout: 15_000 });
-
-    await page.keyboard.press('Escape');
-    await expect(modal).not.toBeVisible();
-
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('[data-testid="message-input"]', { timeout: 30_000 });
-
-    const restoredAgentBubble = page
-      .locator('[data-testid="chat-bubble"][data-role="agent"]')
-      .first();
-    await expect(restoredAgentBubble).toBeVisible({ timeout: 15_000 });
+    // Question and answer are the server's: reopening the chat shows the conversation again.
+    await page.goto(`/library/${SEED_GAME_ID}/agent`, { waitUntil: 'domcontentloaded' });
+    const savedQuestion = page
+      .getByRole('article', { name: 'Domanda' })
+      .filter({ hasText: QUESTION });
+    await expect(savedQuestion).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('article', { name: 'Risposta' }).first()).toBeVisible();
   });
 });

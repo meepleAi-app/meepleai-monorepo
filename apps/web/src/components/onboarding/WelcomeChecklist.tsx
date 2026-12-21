@@ -32,8 +32,8 @@ export function WelcomeChecklist() {
       <div className="rounded-2xl overflow-hidden border border-green-200 bg-card/70 backdrop-blur-md shadow-sm">
         <div className="bg-gradient-to-r from-green-50 to-emerald-50 px-5 py-4 flex items-center justify-between">
           <div>
-            <h3 className="font-quicksand font-bold text-base">🎉 Tutto completato!</h3>
-            <p className="text-xs text-green-800 font-nunito mt-0.5">
+            <h3 className="font-bold text-base">🎉 Tutto completato!</h3>
+            <p className="text-xs text-green-800 mt-0.5">
               {completedCount} di {totalSteps} — sei pronto per giocare!
             </p>
           </div>
@@ -44,12 +44,12 @@ export function WelcomeChecklist() {
           </div>
         </div>
         <div className="p-5 text-center">
-          <p className="text-sm text-muted-foreground font-nunito">
+          <p className="text-sm text-muted-foreground">
             Hai completato tutti i passaggi. Buon divertimento! 🎲
           </p>
           <button
             onClick={() => dismiss()}
-            className="mt-3 inline-flex items-center px-4 py-2 rounded-lg bg-green-500 text-white font-quicksand font-semibold text-sm hover:bg-green-600 transition-colors"
+            className="mt-3 inline-flex items-center px-4 py-2 rounded-lg bg-green-500 text-white font-semibold text-sm hover:bg-green-600 transition-colors"
           >
             Chiudi checklist
           </button>
@@ -63,8 +63,8 @@ export function WelcomeChecklist() {
       {/* Header */}
       <div className="bg-gradient-to-r from-amber-50 to-yellow-50 px-5 py-4 flex items-center justify-between">
         <div>
-          <h3 className="font-quicksand font-bold text-base">🎯 Inizia con MeepleAI</h3>
-          <p className="text-xs text-amber-800 font-nunito mt-0.5">
+          <h3 className="font-bold text-base">🎯 Inizia con MeepleAI</h3>
+          <p className="text-xs text-amber-800 mt-0.5">
             {completedCount} di {totalSteps} completati
             {completedCount > 0 && ' — ottimo lavoro!'}
           </p>
@@ -98,7 +98,7 @@ export function WelcomeChecklist() {
             return (
               <div key={stepConfig.id} className="flex items-center gap-3 py-2.5 opacity-60">
                 <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0" />
-                <span className="text-sm font-nunito font-semibold line-through text-muted-foreground">
+                <span className="text-sm font-semibold line-through text-muted-foreground">
                   {stepConfig.title}
                 </span>
               </div>
@@ -121,10 +121,8 @@ export function WelcomeChecklist() {
                 <Icon className="w-3 h-3 text-muted-foreground/50" />
               </span>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-nunito font-semibold">{stepConfig.title}</p>
-                <p className="text-xs text-muted-foreground font-nunito">
-                  {stepConfig.description}
-                </p>
+                <p className="text-sm font-semibold">{stepConfig.title}</p>
+                <p className="text-xs text-muted-foreground">{stepConfig.description}</p>
               </div>
               <span className="text-muted-foreground/30 group-hover:text-amber-500 transition-colors">
                 →
@@ -138,7 +136,7 @@ export function WelcomeChecklist() {
       <div className="px-5 pb-3 text-center">
         <button
           onClick={() => dismiss()}
-          className="text-xs text-muted-foreground/50 hover:text-foreground underline transition-colors font-nunito"
+          className="text-xs text-muted-foreground/50 hover:text-foreground underline transition-colors"
         >
           Non mostrare più
         </button>

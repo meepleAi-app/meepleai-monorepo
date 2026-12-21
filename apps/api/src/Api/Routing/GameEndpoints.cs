@@ -10,9 +10,7 @@ using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.GameManagement.Application.Queries.Leaderboard;
 using Api.BoundedContexts.KnowledgeBase.Application.DTOs;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
-using Api.BoundedContexts.SessionTracking.Application.DTOs;
 using Api.BoundedContexts.UserLibrary.Application.Queries;
-using SessionTrackingQueries = Api.BoundedContexts.SessionTracking.Application.Queries;
 using Api.Extensions;
 using Api.Infrastructure.Entities;
 using Api.Models.Requests;
@@ -59,15 +57,16 @@ internal static class GameEndpoints
         .WithSummary("Get game by ID")
         .WithDescription("Returns detailed information for a specific board game. Public endpoint accessible without authentication.");
 
-        // Get all sessions for a game (DDD/CQRS)
+        // Get the caller's sessions for a game (DDD/CQRS, #5230)
         // Issue #1675: Frontend needs game sessions listing
         group.MapGet("/games/{id}/sessions", HandleGetGameSessions)
         .RequireAuthenticatedUser() // Issue #1446: Dual authentication (session OR API key)
         .Produces<List<GameSessionDto>>(200)
         .Produces(401)
         .WithTags("Games", "Sessions")
-        .WithSummary("Get all sessions for a game")
-        .WithDescription("Returns paginated list of all game sessions for a specific board game. Requires authentication.");
+        .WithSummary("Get the caller's sessions for a game")
+        // #5230: this used to return every user's sessions on the game, as the description said.
+        .WithDescription("Returns a paginated list of the authenticated caller's game sessions (every status) for a specific board game. Requires authentication.");
 
         // Get game details with extended metadata and statistics (DDD/CQRS)
         // Issue #1196: Supports Game Detail Page (Issue #855)
@@ -153,10 +152,12 @@ internal static class GameEndpoints
         .Produces<GameSessionDto>(200)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions")
         .WithSummary("Add player to session")
-        .WithDescription("Adds a new player to an existing game session. Requires active user session.");
+        // #5230: the caller was not checked, so anyone could add a player to someone else's session.
+        .WithDescription("Adds a new player to one of the caller's game sessions; 403 when the session belongs to someone else. Requires active user session.");
 
         // #3662: RIMOSSI `/sessions/{id}/complete` e `/sessions/{id}/abandon`.
         //
@@ -227,30 +228,19 @@ internal static class GameEndpoints
         .Produces(401)
         .Produces(404)
         .WithTags("Sessions")
-        .WithSummary("Get session by ID")
-        .WithDescription("Returns detailed information for a specific game session. Requires authentication.");
+        .WithSummary("Get one of the caller's sessions by ID")
+        // #5230: this used to return any session, with its notes, players and scores, to anyone authenticated.
+        .WithDescription("Returns detailed information for one of the authenticated caller's game sessions; 404 when it does not exist or belongs to someone else. Requires authentication.");
 
-        // Get active sessions for game
+        // Get the caller's active sessions for a game (#5230)
         group.MapGet("/games/{gameId}/sessions/active", HandleGetActiveSessionsByGame)
         .RequireAuthenticatedUser() // Issue #1446: Dual authentication (session OR API key)
         .Produces<IReadOnlyList<GameSessionDto>>(200)
         .Produces(401)
         .WithTags("Games", "Sessions")
-        .WithSummary("Get active sessions for a game")
-        .WithDescription("Returns all currently active game sessions for a specific board game. Requires authentication.");
-
-        // Issue #2036 — Top session contributors for a game (registered users
-        // with at least one finalized session). Public read; used by the
-        // SessionContributorsStrip avatar component on /library/[gameId]. Path
-        // intentionally uses the literal "session-contributors" to avoid
-        // ambiguity with the sharing-based GameContributor endpoint at
-        // /shared-games/{id}/contributors (Issue #2746).
-        group.MapGet("/games/{gameId:guid}/session-contributors", HandleGetGameSessionContributors)
-        .AllowAnonymous()
-        .Produces<IReadOnlyList<SessionContributorDto>>(200)
-        .WithTags("Games", "Sessions")
-        .WithSummary("Get top session contributors for a game")
-        .WithDescription("Returns the top N registered users who have participated in at least one finalized session for this game, sorted by descending session count. Limit is clamped to [1,50] (default 8). Public endpoint accessible without authentication.");
+        .WithSummary("Get the caller's active sessions for a game")
+        // #5230: this used to return every user's active sessions on the game.
+        .WithDescription("Returns the authenticated caller's currently active game sessions (Setup, InProgress, Paused) for a specific board game. Requires authentication.");
 
         // Get all active sessions (with pagination)
         group.MapGet("/sessions/active", HandleGetActiveSessions)
@@ -271,8 +261,10 @@ internal static class GameEndpoints
         .Produces<List<GameSessionDto>>(200)
         .Produces(401)
         .WithTags("Sessions")
-        .WithSummary("Get session history")
-        .WithDescription("Returns paginated list of completed or abandoned game sessions with optional date and game filtering. Requires authentication.");
+        .WithSummary("Get the caller's session history")
+        // #5230: this used to return every user's finished sessions, with their playerName,
+        // notes and scoreData. Admins who need the cross-user view have GET /api/v1/admin/sessions.
+        .WithDescription("Returns a paginated list of the authenticated caller's completed or abandoned game sessions, with optional date and game filtering. Requires authentication.");
 
         // Get session statistics (aggregated stats with filters)
         group.MapGet("/sessions/statistics", HandleGetSessionStats)
@@ -280,8 +272,9 @@ internal static class GameEndpoints
         .Produces<SessionStatsDto>(200)
         .Produces(401)
         .WithTags("Sessions", "Statistics")
-        .WithSummary("Get session statistics")
-        .WithDescription("Returns aggregated game session statistics with optional filtering by game, date range, and top players limit. Requires authentication.");
+        .WithSummary("Get the caller's session statistics")
+        // #5230: this used to aggregate every user's sessions, top players included.
+        .WithDescription("Returns statistics aggregated over the authenticated caller's completed or abandoned game sessions — totals, average duration and the top winners at the caller's tables — with optional filtering by game, date range, and top players limit. Requires authentication.");
     }
 
 
@@ -317,10 +310,18 @@ internal static class GameEndpoints
         Guid id,
         [FromQuery] int? pageNumber,
         [FromQuery] int? pageSize,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetGameSessionsQuery(id, pageNumber, pageSize);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetGameSessionsQuery(OwnerUserId: userId, GameId: id, PageNumber: pageNumber, PageSize: pageSize);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return Results.Ok(result);
@@ -402,12 +403,21 @@ internal static class GameEndpoints
     private static async Task<IResult> HandleAddPlayer(
         Guid id,
         SessionPlayerRequest request,
+        HttpContext httpContext,
         IMediator mediator,
                 ILogger<Program> logger,
         CancellationToken ct)
     {
+        // #5230: the command carried no caller; the handler now checks the session creator.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         var command = new AddPlayerToSessionCommand(
             SessionId: id,
+            RequesterId: userId,
             PlayerName: request.PlayerName,
             PlayerOrder: request.PlayerOrder,
             Color: request.Color
@@ -500,10 +510,18 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetSessionById(
         Guid id,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetGameSessionByIdQuery(id);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetGameSessionByIdQuery(SessionId: id, RequesterId: userId);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return result != null ? Results.Ok(result) : Results.NotFound();
@@ -511,26 +529,20 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetActiveSessionsByGame(
         Guid gameId,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
-        var query = new GetActiveSessionsByGameQuery(gameId);
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
+        var query = new GetActiveSessionsByGameQuery(OwnerUserId: userId, GameId: gameId);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
-        return Results.Ok(result);
-    }
-
-    private static async Task<IResult> HandleGetGameSessionContributors(
-        Guid gameId,
-        [FromQuery] int? limit,
-        IMediator mediator,
-        CancellationToken ct)
-    {
-        // Issue #2036 — Limit ergonomics: omit → default 8 (mockup), explicit
-        // values outside [1,50] are clamped by the handler so the FE can pass
-        // any value safely.
-        var query = new SessionTrackingQueries.GetGameSessionContributorsQuery(gameId, limit ?? 8);
-        var result = await mediator.Send(query, ct).ConfigureAwait(false);
         return Results.Ok(result);
     }
 
@@ -560,10 +572,19 @@ internal static class GameEndpoints
         [FromQuery] DateTime? endDate,
         [FromQuery] int? limit,
         [FromQuery] int? offset,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         var query = new GetSessionHistoryQuery(
+            OwnerUserId: userId,
             GameId: gameId,
             StartDate: startDate,
             EndDate: endDate,
@@ -580,9 +601,17 @@ internal static class GameEndpoints
         [FromQuery] DateTime? startDate,
         [FromQuery] DateTime? endDate,
         [FromQuery] int topPlayersLimit,
+        HttpContext httpContext,
         IMediator mediator,
                 CancellationToken ct)
     {
+        // #5230: scope to the caller. Without this the query carried no identity at all.
+        var userId = httpContext.User.GetUserId();
+        if (userId == Guid.Empty)
+        {
+            return Results.Unauthorized();
+        }
+
         // Default topPlayersLimit to 5 if not specified or invalid, cap at 100 for performance
         if (topPlayersLimit <= 0)
             topPlayersLimit = 5;
@@ -590,6 +619,7 @@ internal static class GameEndpoints
             topPlayersLimit = 100;
 
         var query = new GetSessionStatsQuery(
+            OwnerUserId: userId,
             GameId: gameId,
             StartDate: startDate,
             EndDate: endDate,
@@ -734,17 +764,24 @@ internal static class GameEndpoints
         // ========================================
         // GameSessionState Endpoints - Issue #2403
         // ========================================
+        // 🔴 #5236: every route here answers only for the CALLER'S session (GameSession.CreatedByUserId,
+        // the rule of #5230/#2655). Reads of someone else's session answer 404 exactly like an unknown
+        // id; writes answer 403 like pause/resume/end/players. The caller comes from the authenticated
+        // session, never from the request.
 
         // Initialize game state
         group.MapPost("/sessions/{sessionId}/state/initialize", HandleInitializeGameState)
         .RequireSession()
-        .Produces<GameSessionStateDto>(201)
+        .Produces<GameSessionStateDto>(200)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
+        .Produces(409)
         .WithTags("Sessions", "State")
-        .WithSummary("Initialize game state")
-        .WithDescription("Creates initial game state for a session from a template. Requires active user session.");
+        .WithSummary("Initialize the game state of the caller's session")
+        .WithDescription("Creates the initial game state of a session from a template. Only the session creator: " +
+            "403 for anyone else, 404 for an unknown session, 409 if the state already exists (#5236).");
 
         // Get current game state
         group.MapGet("/sessions/{sessionId}/state", HandleGetGameState)
@@ -753,8 +790,9 @@ internal static class GameEndpoints
         .Produces(401)
         .Produces(404)
         .WithTags("Sessions", "State")
-        .WithSummary("Get current game state")
-        .WithDescription("Returns the current state of a game session. Requires authentication.");
+        .WithSummary("Get the game state of the caller's session")
+        .WithDescription("Returns the current game state of a session, with its snapshots. Only the session creator: " +
+            "for anyone else the session is not found, like an unknown id (#5236).");
 
         // Update game state
         group.MapPatch("/sessions/{sessionId}/state", HandleUpdateGameState)
@@ -762,10 +800,12 @@ internal static class GameEndpoints
         .Produces<GameSessionStateDto>(200)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions", "State")
-        .WithSummary("Update game state")
-        .WithDescription("Updates the current game state with new state data. Requires active user session.");
+        .WithSummary("Update the game state of the caller's session")
+        .WithDescription("Replaces the current game state of a session. Only the session creator: " +
+            "403 for anyone else, 404 for an unknown session or one without state (#5236).");
 
         // Create state snapshot
         group.MapPost("/sessions/{sessionId}/state/snapshots", HandleCreateStateSnapshot)
@@ -773,10 +813,12 @@ internal static class GameEndpoints
         .Produces<GameStateSnapshotDto>(201)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions", "State", "Snapshots")
-        .WithSummary("Create state snapshot")
-        .WithDescription("Creates a snapshot of the current game state for save/restore functionality. Requires active user session.");
+        .WithSummary("Snapshot the game state of the caller's session")
+        .WithDescription("Saves a snapshot of the current game state for save/restore. Only the session creator: " +
+            "403 for anyone else, 404 for an unknown session or one without state (#5236).");
 
         // Get state snapshots
         group.MapGet("/sessions/{sessionId}/state/snapshots", HandleGetStateSnapshots)
@@ -785,18 +827,21 @@ internal static class GameEndpoints
         .Produces(401)
         .Produces(404)
         .WithTags("Sessions", "State", "Snapshots")
-        .WithSummary("Get state snapshots")
-        .WithDescription("Returns all saved state snapshots for a game session. Requires authentication.");
+        .WithSummary("Get the state snapshots of the caller's session")
+        .WithDescription("Returns the saved snapshots of a session's game state. Only the session creator: " +
+            "for anyone else the session is not found, like an unknown id (#5236).");
 
         // Restore from snapshot
         group.MapPost("/sessions/{sessionId}/state/restore/{snapshotId}", HandleRestoreStateSnapshot)
         .RequireSession()
         .Produces<GameSessionStateDto>(200)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions", "State", "Snapshots")
-        .WithSummary("Restore from snapshot")
-        .WithDescription("Restores game state from a previously saved snapshot. Requires active user session.");
+        .WithSummary("Restore the caller's session from a snapshot")
+        .WithDescription("Restores the game state from one of the session's snapshots. Only the session creator: " +
+            "403 for anyone else, 404 for an unknown session, state or snapshot (#5236).");
 
         // Apply a move suggestion to game state
         group.MapPost("/sessions/{sessionId}/apply-suggestion", HandleApplySuggestion)
@@ -804,21 +849,29 @@ internal static class GameEndpoints
         .Produces<GameSessionStateDto>(200)
         .Produces(400)
         .Produces(401)
+        .Produces(403)
         .Produces(404)
         .WithTags("Sessions", "AI", "PlayerMode")
-        .WithSummary("Apply AI move suggestion")
-        .WithDescription("Applies a suggested move to the game state, updating the current position. Requires active user session.");
+        .WithSummary("Apply an AI move suggestion to the caller's session")
+        .WithDescription("Applies a suggested move to the game state and snapshots the result. Only the session creator: " +
+            "403 for anyone else, 404 for an unknown session or one without state (#5236).");
     }
 
-    // Issue #2403: GameSessionState handlers
+    // Issue #2403: GameSessionState handlers. #5236: each one passes the authenticated caller.
     private static async Task<IResult> HandleInitializeGameState(
         Guid sessionId,
         [FromBody] InitializeGameStateRequest request,
+        HttpContext context,
         IMediator mediator,
         CancellationToken ct)
     {
+        var userId = context.User.GetUserId();
+        if (userId == Guid.Empty)
+            return Results.Unauthorized();
+
         var command = new InitializeGameStateCommand(
             GameSessionId: sessionId,
+            RequesterId: userId,
             TemplateId: request.TemplateId,
             InitialState: request.InitialState
         );
@@ -829,10 +882,15 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetGameState(
         Guid sessionId,
+        HttpContext context,
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetGameStateQuery(sessionId);
+        var userId = context.User.GetUserId();
+        if (userId == Guid.Empty)
+            return Results.Unauthorized();
+
+        var query = new GetGameStateQuery(GameSessionId: sessionId, RequesterId: userId);
         var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
         return result != null ? Results.Ok(result) : Results.NotFound();
@@ -841,14 +899,13 @@ internal static class GameEndpoints
     private static async Task<IResult> HandleUpdateGameState(
         Guid sessionId,
         [FromBody] UpdateGameStateRequest request,
+        HttpContext context,
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetGameStateQuery(sessionId);
-        var state = await mediator.Send(query, ct).ConfigureAwait(false);
-
-        if (state == null)
-            return Results.NotFound();
+        var userId = context.User.GetUserId();
+        if (userId == Guid.Empty)
+            return Results.Unauthorized();
 
         // Parse JSON with error handling
         JsonDocument parsedState;
@@ -862,7 +919,8 @@ internal static class GameEndpoints
         }
 
         var command = new UpdateGameStateCommand(
-            SessionStateId: state.Id,
+            GameSessionId: sessionId,
+            RequesterId: userId,
             NewState: parsedState
         );
 
@@ -873,17 +931,17 @@ internal static class GameEndpoints
     private static async Task<IResult> HandleCreateStateSnapshot(
         Guid sessionId,
         [FromBody] CreateStateSnapshotRequest request,
+        HttpContext context,
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetGameStateQuery(sessionId);
-        var state = await mediator.Send(query, ct).ConfigureAwait(false);
-
-        if (state == null)
-            return Results.NotFound();
+        var userId = context.User.GetUserId();
+        if (userId == Guid.Empty)
+            return Results.Unauthorized();
 
         var command = new CreateStateSnapshotCommand(
-            SessionStateId: state.Id,
+            GameSessionId: sessionId,
+            RequesterId: userId,
             TurnNumber: request.TurnNumber,
             Description: request.Description
         );
@@ -894,35 +952,34 @@ internal static class GameEndpoints
 
     private static async Task<IResult> HandleGetStateSnapshots(
         Guid sessionId,
+        HttpContext context,
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetGameStateQuery(sessionId);
-        var state = await mediator.Send(query, ct).ConfigureAwait(false);
+        var userId = context.User.GetUserId();
+        if (userId == Guid.Empty)
+            return Results.Unauthorized();
 
-        if (state == null)
-            return Results.NotFound();
+        var query = new GetStateSnapshotsQuery(GameSessionId: sessionId, RequesterId: userId);
+        var result = await mediator.Send(query, ct).ConfigureAwait(false);
 
-        var snapshotsQuery = new GetStateSnapshotsQuery(state.Id);
-        var result = await mediator.Send(snapshotsQuery, ct).ConfigureAwait(false);
-
-        return Results.Ok(result);
+        return result != null ? Results.Ok(result) : Results.NotFound();
     }
 
     private static async Task<IResult> HandleRestoreStateSnapshot(
         Guid sessionId,
         Guid snapshotId,
+        HttpContext context,
         IMediator mediator,
         CancellationToken ct)
     {
-        var query = new GetGameStateQuery(sessionId);
-        var state = await mediator.Send(query, ct).ConfigureAwait(false);
-
-        if (state == null)
-            return Results.NotFound();
+        var userId = context.User.GetUserId();
+        if (userId == Guid.Empty)
+            return Results.Unauthorized();
 
         var command = new RestoreStateSnapshotCommand(
-            SessionStateId: state.Id,
+            GameSessionId: sessionId,
+            RequesterId: userId,
             SnapshotId: snapshotId
         );
 

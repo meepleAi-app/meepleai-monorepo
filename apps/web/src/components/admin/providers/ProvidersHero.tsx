@@ -39,7 +39,7 @@ function KpiBox({ label, value, trend, tone, tooltip }: KpiBoxProps) {
       <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
         {label}
       </div>
-      <div className="mt-1 font-quicksand text-2xl font-bold text-foreground">{value}</div>
+      <div className="mt-1 text-2xl font-bold text-foreground">{value}</div>
       {trend && <div className="mt-1 font-mono text-[10px] text-muted-foreground">{trend}</div>}
     </div>
   );

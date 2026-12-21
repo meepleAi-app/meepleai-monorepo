@@ -166,5 +166,5 @@ Sì, fino a [3 mesi] post-execution. Oltre, re-run spike per refresh — externa
 
 - Origin: [#2055 Wikidata L2 Phase G design](../../superpowers/specs/2026-06-20-wikidata-l2-design.md) § Gate 0
 - DEC-3k LOCKED: 2026-06-20 (this template made repo-wide pattern)
-- Sample applied: [Wikidata L2 #1823 spike](../audits/2026-06-09-wikidata-coverage-spike.md) (esempio canonico)
-- Related: [Brainstorming skill](../../../../.claude/skills/) (Phase 0 = brainstorm output crystallization)
+- Sample applied: [Wikidata L2 #1823 spike](../../spikes/1823/spike-summary.md) (esempio canonico)
+- Related: skill di brainstorming di Claude Code (Phase 0 = brainstorm output crystallization). Non è un file del repository: `.claude/skills/` non ne contiene una

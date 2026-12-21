@@ -2,6 +2,7 @@ using Api.BoundedContexts.SharedGameCatalog.Domain.Aggregates;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Enums;
 using Api.BoundedContexts.SharedGameCatalog.Infrastructure.Repositories;
+using Api.SharedKernel.Domain.Covers;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.SharedKernel.Application.Services;
@@ -78,6 +79,8 @@ public sealed class SharedGameRepositoryUnownedColumnsTests : IDisposable
             _ when type == typeof(bool) => true,
             _ when type == typeof(DateTime) => SentinelDate,
             _ when type == typeof(Guid) => Guid.NewGuid(),
+            // #5305: le tinte, enum persistiti come smallint; il secondo valore è diverso dal default.
+            _ when type.IsEnum => Enum.GetValues(type).GetValue(1),
             _ => throw new InvalidOperationException(
                 $"Colonna {property.Name} di tipo {property.ClrType.Name}: aggiungi una sentinella per questo tipo."),
         };
@@ -176,5 +179,48 @@ public sealed class SharedGameRepositoryUnownedColumnsTests : IDisposable
 
         var after = await _db.SharedGames.AsNoTracking().SingleAsync(g => g.Id == seeded.Id, TestContext.Current.CancellationToken);
         after.IsRagPublic.Should().Be(isRagPublic);
+    }
+
+    /// <summary>
+    /// #5305: la tinta scelta da un admin è dell'aggregato (<c>SetTintOverride</c>), come
+    /// <c>IsRagPublic</c>: <c>MapToDomain</c> la legge e <c>MapToEntity</c> la scrive. La tinta calcolata
+    /// e la chiave da cui viene sono invece del job, e un <c>Update</c> non le tocca.
+    /// </summary>
+    [Theory]
+    [InlineData(null, GameTint.Bosco)]
+    [InlineData(GameTint.Viola, null)]
+    [InlineData(GameTint.Viola, GameTint.Sabbia)]
+    public async Task SetTintOverride_ThroughTheRepository_WritesTheColumn(GameTint? before, GameTint? after)
+    {
+        var seeded = new SharedGameEntity
+        {
+            Id = Guid.NewGuid(),
+            Title = "Catan",
+            Description = "desc",
+            Status = (int)GameStatus.Published,
+            CreatedBy = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+            ImageUrl = string.Empty,
+            ThumbnailUrl = string.Empty,
+            TintOverride = before,
+            TintAuto = GameTint.Petrolio,
+            TintSourceKey = "covers/catan/hero.webp",
+        };
+        _db.SharedGames.Add(seeded);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _db.ChangeTracker.Clear();
+
+        var repository = CreateRepository();
+        var game = await repository.GetByIdAsync(seeded.Id, TestContext.Current.CancellationToken);
+        game!.TintOverride.Should().Be(before, "l'aggregato deve conoscere il valore della riga");
+        game.SetTintOverride(after);
+        repository.Update(game);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _db.ChangeTracker.Clear();
+
+        var row = await _db.SharedGames.AsNoTracking().SingleAsync(g => g.Id == seeded.Id, TestContext.Current.CancellationToken);
+        row.TintOverride.Should().Be(after);
+        row.TintAuto.Should().Be(GameTint.Petrolio, "la tinta calcolata è del job, non dell'aggregato");
+        row.TintSourceKey.Should().Be("covers/catan/hero.webp");
     }
 }

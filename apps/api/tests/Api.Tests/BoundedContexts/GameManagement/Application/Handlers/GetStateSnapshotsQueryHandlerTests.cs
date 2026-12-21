@@ -1,9 +1,8 @@
 using System.Text.Json;
-using Api.BoundedContexts.GameManagement.Application.Commands;
 using Api.BoundedContexts.GameManagement.Application.Queries;
 using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
-using Api.Middleware.Exceptions;
+using Api.Tests.BoundedContexts.GameManagement.TestHelpers;
 using Moq;
 using Xunit;
 using FluentAssertions;
@@ -13,37 +12,37 @@ namespace Api.Tests.BoundedContexts.GameManagement.Application.Handlers;
 
 /// <summary>
 /// Tests for GetStateSnapshotsQueryHandler.
-/// Issue #2403: GameSessionState Entity (list snapshots for history)
+/// Issue #2403: GameSessionState Entity (list snapshots for history).
+/// Issue #5236: addressed by the game session and scoped to its creator; <c>null</c> = not found for
+/// this caller (unknown session, someone else's, ownerless, or without state).
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 public class GetStateSnapshotsQueryHandlerTests
 {
-    private readonly Mock<IGameSessionStateRepository> _stateRepositoryMock;
-    private readonly GetStateSnapshotsQueryHandler _handler;
+    private readonly Guid _sessionId = Guid.NewGuid();
+    private readonly Mock<IGameSessionStateRepository> _stateRepositoryMock = new();
 
-    public GetStateSnapshotsQueryHandlerTests()
-    {
-        _stateRepositoryMock = new Mock<IGameSessionStateRepository>();
-        _handler = new GetStateSnapshotsQueryHandler(_stateRepositoryMock.Object);
-    }
+    private GetStateSnapshotsQueryHandler HandlerFor(Guid? ownerId) =>
+        new(_stateRepositoryMock.Object, SessionOwnerDoubles.RepositoryWith(_sessionId, ownerId).Object);
+
+    private GetStateSnapshotsQuery Query(Guid? requester = null, Guid? sessionId = null) =>
+        new(sessionId ?? _sessionId, requester ?? SessionOwnerDoubles.Creator);
 
     [Fact]
     public async Task Handle_WithExistingStateAndSnapshots_ReturnsSnapshotList()
     {
         // Arrange
         var state = CreateGameSessionStateWithSnapshots();
-        var query = new GetStateSnapshotsQuery(state.Id);
-
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(state);
 
         // Act
-        var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator).Handle(Query(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
-        result.Count.Should().Be(3);
+        result!.Count.Should().Be(3);
         result[0].TurnNumber.Should().Be(1);
         result[1].TurnNumber.Should().Be(2);
         result[2].TurnNumber.Should().Be(3);
@@ -53,15 +52,12 @@ public class GetStateSnapshotsQueryHandlerTests
     public async Task Handle_WithExistingStateNoSnapshots_ReturnsEmptyList()
     {
         // Arrange
-        var state = CreateGameSessionState();
-        var query = new GetStateSnapshotsQuery(state.Id);
-
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(state);
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateGameSessionState());
 
         // Act
-        var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator).Handle(Query(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -69,51 +65,72 @@ public class GetStateSnapshotsQueryHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithNonExistentState_ThrowsNotFoundException()
+    public async Task Handle_WithNonExistentState_ReturnsNull()
     {
-        // Arrange
-        var stateId = Guid.NewGuid();
-        var query = new GetStateSnapshotsQuery(stateId);
-
+        // #5236: the endpoint answers 404 for null, as it did when it looked the state up first.
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(stateId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((GameSessionState?)null);
 
-        // Act & Assert
-        var act =
-            () => _handler.Handle(query, TestContext.Current.CancellationToken);
-        var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
+        var result = await HandlerFor(SessionOwnerDoubles.Creator).Handle(Query(), TestContext.Current.CancellationToken);
 
-        exception.Message.Should().Contain("GameSessionState");
+        result.Should().BeNull();
+    }
+
+    [Theory]
+    [MemberData(nameof(NotTheCreator))]
+    public async Task Handle_WhenTheCallerIsNotTheCreator_ReturnsNullWithoutReadingTheState(Guid? ownerId)
+    {
+        _stateRepositoryMock
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateGameSessionStateWithSnapshots());
+
+        var result = await HandlerFor(ownerId).Handle(Query(), TestContext.Current.CancellationToken);
+
+        result.Should().BeNull();
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheSessionDoesNotExist_ReturnsNull()
+    {
+        var result = await HandlerFor(SessionOwnerDoubles.Creator)
+            .Handle(Query(sessionId: Guid.NewGuid()), TestContext.Current.CancellationToken);
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Handle_WithAnEmptyRequester_IsRejectedBeforeReading()
+    {
+        var act = () => HandlerFor(ownerId: null).Handle(Query(requester: Guid.Empty), TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<ArgumentException>();
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
     public async Task Handle_WithCancellationToken_PassesToRepository()
     {
         // Arrange
-        var state = CreateGameSessionState();
-        var query = new GetStateSnapshotsQuery(state.Id);
-
         using var cts = new CancellationTokenSource();
         var token = cts.Token;
 
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, token))
-            .ReturnsAsync(state);
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, token))
+            .ReturnsAsync(CreateGameSessionState());
 
         // Act
-        await _handler.Handle(query, token);
+        await HandlerFor(SessionOwnerDoubles.Creator).Handle(Query(), token);
 
         // Assert
-        _stateRepositoryMock.Verify(r => r.GetByIdAsync(state.Id, token), Times.Once);
+        _stateRepositoryMock.Verify(r => r.GetBySessionIdAsync(_sessionId, token), Times.Once);
     }
 
     [Fact]
     public async Task Handle_WithNullQuery_ThrowsArgumentNullException()
     {
-        // Act & Assert
-        var act =
-            () => _handler.Handle(null!, TestContext.Current.CancellationToken);
+        var act = () => HandlerFor(SessionOwnerDoubles.Creator).Handle(null!, TestContext.Current.CancellationToken);
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
@@ -121,37 +138,36 @@ public class GetStateSnapshotsQueryHandlerTests
     public async Task Handle_MapsSnapshotDtoCorrectly()
     {
         // Arrange
-        var state = CreateGameSessionStateWithSnapshots();
-        var query = new GetStateSnapshotsQuery(state.Id);
-
         _stateRepositoryMock
-            .Setup(r => r.GetByIdAsync(state.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(state);
+            .Setup(r => r.GetBySessionIdAsync(_sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateGameSessionStateWithSnapshots());
 
         // Act
-        var result = await _handler.Handle(query, TestContext.Current.CancellationToken);
+        var result = await HandlerFor(SessionOwnerDoubles.Creator).Handle(Query(), TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
-        var firstSnapshot = result.First();
+        var firstSnapshot = result!.First();
         firstSnapshot.Id.Should().NotBe(Guid.Empty);
         firstSnapshot.TurnNumber.Should().Be(1);
         firstSnapshot.Description.Should().Be("Turn 1 snapshot");
         firstSnapshot.CreatedAt.Should().NotBe(default(DateTime));
     }
 
-    private static GameSessionState CreateGameSessionState()
+    public static TheoryData<Guid?> NotTheCreator() => new() { SessionOwnerDoubles.Stranger, null };
+
+    private GameSessionState CreateGameSessionState()
     {
         return GameSessionState.Create(
             id: Guid.NewGuid(),
-            gameSessionId: Guid.NewGuid(),
+            gameSessionId: _sessionId,
             templateId: Guid.NewGuid(),
             initialState: JsonDocument.Parse("{\"turn\": 1}"),
             createdBy: "system"
         );
     }
 
-    private static GameSessionState CreateGameSessionStateWithSnapshots()
+    private GameSessionState CreateGameSessionStateWithSnapshots()
     {
         var state = CreateGameSessionState();
 

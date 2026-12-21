@@ -117,7 +117,7 @@ export default function ActivityLogPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-quicksand text-2xl font-bold text-foreground">Activity Log</h1>
+        <h1 className="text-2xl font-bold text-foreground">Activity Log</h1>
         <p className="text-sm text-muted-foreground mt-1">Recent admin actions and system events</p>
       </div>
 

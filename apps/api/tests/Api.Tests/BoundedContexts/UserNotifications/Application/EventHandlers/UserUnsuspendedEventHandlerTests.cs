@@ -1,4 +1,5 @@
 using Api.BoundedContexts.Authentication.Domain.Events;
+using Api.BoundedContexts.UserNotifications.Application.Constants;
 using Api.BoundedContexts.UserNotifications.Application.EventHandlers;
 using Api.BoundedContexts.UserNotifications.Application.Services;
 using Api.BoundedContexts.UserNotifications.Domain.ValueObjects;
@@ -55,6 +56,31 @@ public class UserUnsuspendedEventHandlerTests : IDisposable
 
         _mockDispatcher.Verify(d => d.DispatchAsync(
             It.Is<NotificationMessage>(m => m.RecipientUserId == userId),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_WithValidEvent_DeepLinksToTheLibraryHome()
+    {
+        // #5464: the reactivation notification used to point to /dashboard, retired with the page.
+        // The home of the user is now the library.
+        var userId = Guid.NewGuid();
+        _dbContext.Users.Add(new UserEntity
+        {
+            Id = userId,
+            Email = "user@example.com",
+            DisplayName = "Test User",
+            PasswordHash = "hash123",
+            Role = "user",
+            CreatedAt = DateTime.UtcNow,
+            IsSuspended = false
+        });
+        await _dbContext.SaveChangesAsync();
+
+        await _handler.Handle(new UserUnsuspendedEvent(userId), CancellationToken.None);
+
+        _mockDispatcher.Verify(d => d.DispatchAsync(
+            It.Is<NotificationMessage>(m => m.RecipientUserId == userId && m.DeepLinkPath == NotificationRoutes.Library),
             It.IsAny<CancellationToken>()), Times.Once);
     }
 

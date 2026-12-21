@@ -103,7 +103,7 @@ export function RecentlyProcessedWidget() {
             <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
               <FileTextIcon className="h-4 w-4 text-white" />
             </div>
-            <span className="font-quicksand">Ultimi PDF Elaborati</span>
+            <span>Ultimi PDF Elaborati</span>
           </div>
           <Button
             variant="ghost"

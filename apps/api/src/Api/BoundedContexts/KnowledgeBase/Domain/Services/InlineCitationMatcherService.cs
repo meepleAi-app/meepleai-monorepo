@@ -16,6 +16,15 @@ internal sealed class InlineCitationMatcherService
     private const int NgramSize = 3;
     private const int MinPhraseWords = 5;
 
+    /// <summary>
+    /// #5398: what the filters of the fuzzy step may count wrong, one trigram and one edit at each end of a window that
+    /// cuts a surrogate pair (see <see cref="TryFuzzyMatch"/>).
+    /// </summary>
+    private const int SurrogateMargin = 2;
+
+    /// <summary>#5398: the length of the q-grams the filter of the fuzzy step counts.</summary>
+    private const int TrigramLength = 3;
+
     private static readonly char[] SentenceDelimiters = { '.', '!', '?' };
     private static readonly char[] WordDelimiters = { ' ', '\t' };
 
@@ -30,6 +39,9 @@ internal sealed class InlineCitationMatcherService
 
         var allMatches = new List<InlineCitationMatch>();
 
+        // #5398: lowered once per answer, for the trigram filter of the fuzzy step.
+        var answerLower = answer.ToLowerInvariant();
+
         for (int snippetIndex = 0; snippetIndex < snippets.Count; snippetIndex++)
         {
             var snippet = snippets[snippetIndex];
@@ -42,13 +54,13 @@ internal sealed class InlineCitationMatcherService
             // Try matching each phrase
             foreach (var phrase in phrases)
             {
-                var match = TryMatch(answer, phrase, snippetIndex, snippet.page, pdfDocumentId);
+                var match = TryMatch(answer, answerLower, phrase, snippetIndex, snippet.page, pdfDocumentId);
                 if (match != null)
                     allMatches.Add(match);
             }
 
             // Also try matching full snippet text
-            var fullMatch = TryMatch(answer, snippet.text, snippetIndex, snippet.page, pdfDocumentId);
+            var fullMatch = TryMatch(answer, answerLower, snippet.text, snippetIndex, snippet.page, pdfDocumentId);
             if (fullMatch != null)
                 allMatches.Add(fullMatch);
         }
@@ -56,7 +68,7 @@ internal sealed class InlineCitationMatcherService
         return ResolveOverlaps(allMatches);
     }
 
-    private InlineCitationMatch? TryMatch(string answer, string phrase, int snippetIndex, int? pageNumber, string pdfDocumentId)
+    private InlineCitationMatch? TryMatch(string answer, string answerLower, string phrase, int snippetIndex, int? pageNumber, string pdfDocumentId)
     {
         // Strategy 1: Exact substring match
         var exactIndex = answer.IndexOf(phrase, StringComparison.OrdinalIgnoreCase);
@@ -67,7 +79,7 @@ internal sealed class InlineCitationMatcherService
         }
 
         // Strategy 2: Fuzzy match via Levenshtein distance
-        var fuzzyMatch = TryFuzzyMatch(answer, phrase, snippetIndex, pageNumber, pdfDocumentId);
+        var fuzzyMatch = TryFuzzyMatch(answer, answerLower, phrase, snippetIndex, pageNumber, pdfDocumentId);
         if (fuzzyMatch != null)
             return fuzzyMatch;
 
@@ -79,19 +91,73 @@ internal sealed class InlineCitationMatcherService
         return null;
     }
 
-    private static InlineCitationMatch? TryFuzzyMatch(string answer, string phrase, int snippetIndex, int? pageNumber, string pdfDocumentId)
+    /// <summary>
+    /// The first window of the answer, as long as the phrase, within <see cref="MaxLevenshteinDistanceRatio"/> of it
+    /// (case aside).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// #5398: a full Levenshtein at every position cost O(answer × phrase²) per phrase, and the phrases include the whole
+    /// passages: seconds between the last token of an answer and its <c>Complete</c>. Two filters now run first, and the
+    /// Levenshtein only on the windows both let through. Both are necessary conditions, so no window within the distance
+    /// is turned away, the first one found is the one found before, and the result does not change.
+    /// </para>
+    /// <para>
+    /// The first is the q-gram lemma: two strings of length P at edit distance k or less share at least P − 2 − 3k
+    /// trigrams, counted as a multiset, because an edit takes away at most three. The count moves with the window, one
+    /// trigram out and one in, so a position costs O(1). It turns away the windows of an answer that does not restate
+    /// the phrase. On an answer that restates the passage in its own language, though, the whole passage is a long
+    /// phrase with k at 15 % of it, and most of its windows get through (measured in #5398).
+    /// </para>
+    /// <para>
+    /// The second takes over there: a window within k of the phrase is a substring within k of it, so some substring
+    /// ending where the window ends is within k. Which ends have one is a single pass over the answer
+    /// (<see cref="CloseSubstringEndsAt"/>), done only when a window passes the first filter.
+    /// </para>
+    /// <para>
+    /// Both are taken on the answer lowered once, while the check lowers the window on its own, as before. The two differ
+    /// only where the window cuts a surrogate pair: a lone half is not lowered, and in the whole answer it is. That
+    /// changes a character at either end of the window, so at most two trigrams and two edits: <see cref="SurrogateMargin"/>.
+    /// </para>
+    /// </remarks>
+    private static InlineCitationMatch? TryFuzzyMatch(string answer, string answerLower, string phrase, int snippetIndex, int? pageNumber, string pdfDocumentId)
     {
         if (phrase.Length < 10) // Too short for meaningful fuzzy matching
             return null;
 
         var maxDistance = (int)(phrase.Length * MaxLevenshteinDistanceRatio);
         var windowSize = phrase.Length;
+        if (answer.Length < windowSize) // No window fits
+            return null;
+
+        var phraseLower = phrase.ToLowerInvariant();
+        var trigrams = new SharedTrigrams(phraseLower);
+        var minShared = windowSize - (TrigramLength - 1) - (TrigramLength * maxDistance) - SurrogateMargin;
+
+        bool[]? closeSubstringEndsAt = null;
+
+        for (int at = 0; at + TrigramLength <= windowSize; at++)
+            trigrams.Enter(answerLower, at);
 
         // Slide window across answer
         for (int i = 0; i <= answer.Length - windowSize; i++)
         {
+            if (i > 0)
+            {
+                // The window moved one character on: its first trigram left, the one after its last entered.
+                trigrams.Leave(answerLower, i - 1);
+                trigrams.Enter(answerLower, i + windowSize - TrigramLength);
+            }
+
+            if (trigrams.Shared < minShared)
+                continue;
+
+            closeSubstringEndsAt ??= CloseSubstringEndsAt(answerLower, phraseLower, maxDistance + SurrogateMargin);
+            if (!closeSubstringEndsAt[i + windowSize - 1])
+                continue;
+
             var window = answer.Substring(i, windowSize);
-            var distance = LevenshteinDistance(window.ToLowerInvariant(), phrase.ToLowerInvariant());
+            var distance = LevenshteinDistance(window.ToLowerInvariant(), phraseLower);
 
             if (distance <= maxDistance)
             {
@@ -234,6 +300,52 @@ internal sealed class InlineCitationMatcherService
         return previousRow[targetLen];
     }
 
+    /// <summary>
+    /// #5398: for each position of <paramref name="text"/>, whether a substring of the text that ends there, whatever its
+    /// start, is within <paramref name="maxEdits"/> of <paramref name="pattern"/>. One pass over the text (Sellers,
+    /// 1980), and in each column only the rows that can still be within the bound (Ukkonen's cut-off, 1985): about
+    /// O(text × maxEdits) instead of O(text × pattern).
+    /// </summary>
+    /// <remarks>
+    /// A cell is exact when its distance is within the bound, and above the bound otherwise: the rows past the last one
+    /// within it keep values of earlier columns, all of them above the bound, which can only make the cells they feed
+    /// look farther than the bound, never within it.
+    /// </remarks>
+    private static bool[] CloseSubstringEndsAt(string text, string pattern, int maxEdits)
+    {
+        var within = new bool[text.Length];
+        var column = new int[pattern.Length + 1];
+        for (int row = 0; row <= pattern.Length; row++)
+            column[row] = row;
+
+        // The first row above the bound in column 0 is maxEdits + 1: it starts active, so that its cell is computed
+        // from the first character on, and every cell within the bound is exact.
+        var lastActive = Math.Min(maxEdits + 1, pattern.Length);
+        for (int end = 0; end < text.Length; end++)
+        {
+            var c = text[end];
+            var diagonal = 0; // Row 0 is always 0: a substring may start anywhere, the text before it is not paid for.
+            for (int row = 1; row <= lastActive; row++)
+            {
+                var left = column[row];
+                column[row] = pattern[row - 1] == c
+                    ? diagonal
+                    : 1 + Math.Min(Math.Min(diagonal, left), column[row - 1]);
+                diagonal = left;
+            }
+
+            while (column[lastActive] > maxEdits)
+                lastActive--;
+
+            if (lastActive == pattern.Length)
+                within[end] = true;
+            else
+                lastActive++;
+        }
+
+        return within;
+    }
+
     private static HashSet<string> GetNgrams(string text, int n)
     {
         var ngrams = new HashSet<string>(StringComparer.Ordinal);
@@ -243,5 +355,64 @@ internal sealed class InlineCitationMatcherService
         }
 
         return ngrams;
+    }
+
+    /// <summary>
+    /// #5398: how many trigrams a window of the answer shares with a phrase, counted as a multiset: a trigram the phrase
+    /// has twice counts twice in the window at most. Only the phrase's trigrams are tracked, the others share nothing.
+    /// </summary>
+    private sealed class SharedTrigrams
+    {
+        private readonly Dictionary<long, int> _slotOf = new();
+        private readonly int[] _inPhrase;
+        private readonly int[] _inWindow;
+
+        public SharedTrigrams(string phraseLower)
+        {
+            var inPhrase = new List<int>();
+            for (int at = 0; at + TrigramLength <= phraseLower.Length; at++)
+            {
+                var key = KeyOf(phraseLower, at);
+                if (!_slotOf.TryGetValue(key, out var slot))
+                {
+                    slot = inPhrase.Count;
+                    _slotOf.Add(key, slot);
+                    inPhrase.Add(0);
+                }
+
+                inPhrase[slot]++;
+            }
+
+            _inPhrase = inPhrase.ToArray();
+            _inWindow = new int[_inPhrase.Length];
+        }
+
+        /// <summary>The trigrams of the window that match one of the phrase.</summary>
+        public int Shared { get; private set; }
+
+        /// <summary>The trigram at <paramref name="at"/> of <paramref name="text"/> enters the window.</summary>
+        public void Enter(string text, int at)
+        {
+            if (!_slotOf.TryGetValue(KeyOf(text, at), out var slot))
+                return;
+
+            if (_inWindow[slot] < _inPhrase[slot])
+                Shared++;
+            _inWindow[slot]++;
+        }
+
+        /// <summary>The trigram at <paramref name="at"/> of <paramref name="text"/> leaves the window.</summary>
+        public void Leave(string text, int at)
+        {
+            if (!_slotOf.TryGetValue(KeyOf(text, at), out var slot))
+                return;
+
+            _inWindow[slot]--;
+            if (_inWindow[slot] < _inPhrase[slot])
+                Shared--;
+        }
+
+        private static long KeyOf(string text, int at) =>
+            ((long)text[at] << 32) | ((long)text[at + 1] << 16) | text[at + 2];
     }
 }

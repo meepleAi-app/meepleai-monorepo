@@ -108,7 +108,7 @@ const ROUTE_CONTEXTS: Array<[string, string]> = [
   ['/play-records', 'SessionTracking'],
   ['/players', 'SessionTracking'],
   ['/join', 'SessionTracking'],
-  ['/dashboard', 'UserLibrary'],
+  ['/me', 'Authentication'],
   ['/notifications', 'UserNotifications'],
   ['/dev', 'Testing'],
 

@@ -98,7 +98,7 @@ if (renderLibroView) {
 
 **Allowlist** (`src/lib/games/is-libro-game.ts`): hardcoded `['Nanolith']`. Future-extensible via BE metadata flag — not in scope here.
 
-**Status**: ✅ Correct. Non-libro games fall through to legacy `GameDetailDesktop`.
+**Status**: ✅ Correct. Non-libro games fall through to legacy `GameDetailDesktop`. *(Storico: vero fino a #5315, che ha tolto `GameDetailDesktop`; oggi un gioco non libro della libreria apre la pagina del gioco, `GamePage`.)*
 
 ## 3. CTA variants audit
 

@@ -3,7 +3,9 @@ using Api.BoundedContexts.GameManagement.Domain.Entities;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
+using Api.Tests.BoundedContexts.GameManagement.TestHelpers;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -21,6 +23,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Handlers;
 public class ConfirmStateChangeCommandHandlerTests
 {
     private readonly Mock<IGameSessionStateRepository> _mockSessionStateRepo;
+    // #5236: every session here is created by SessionOwnerDoubles.Creator, the caller of the tests.
+    private readonly Mock<IGameSessionRepository> _mockSessionRepo = new();
     private readonly Mock<IUnitOfWork> _mockUnitOfWork;
     private readonly Mock<ILogger<ConfirmStateChangeCommandHandler>> _mockLogger;
     private readonly ConfirmStateChangeCommandHandler _handler;
@@ -32,8 +36,13 @@ public class ConfirmStateChangeCommandHandlerTests
         _mockUnitOfWork = new Mock<IUnitOfWork>();
         _mockLogger = new Mock<ILogger<ConfirmStateChangeCommandHandler>>();
 
+        _mockSessionRepo
+            .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, CancellationToken _) => new GameSessionBuilder().WithId(id).Build());
+
         _handler = new ConfirmStateChangeCommandHandler(
             _mockSessionStateRepo.Object,
+            _mockSessionRepo.Object,
             _mockUnitOfWork.Object,
             _mockLogger.Object);
     }
@@ -49,7 +58,7 @@ public class ConfirmStateChangeCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_WithNonExistentSession_ThrowsInvalidOperationException()
+    public async Task Handle_WithNonExistentState_ThrowsNotFoundException()
     {
         // Arrange
         var sessionId = Guid.NewGuid();
@@ -59,14 +68,56 @@ public class ConfirmStateChangeCommandHandlerTests
         var command = new ConfirmStateChangeCommand(
             sessionId,
             new Dictionary<string, object> { { "score", 5 } },
-            Guid.NewGuid());
+            SessionOwnerDoubles.Creator);
 
         // Act & Assert
         Func<Task> act = async () => await _handler.Handle(command, TestCancellationToken);
-        var exception = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        // #5254: NotFoundException (#2568), not an InvalidOperationException that only the text of its
+        // message kept away from a 500.
+        var exception = (await act.Should().ThrowAsync<NotFoundException>()).Which;
 
         exception.Message.Should().Contain(sessionId.ToString());
     }
+
+    [Theory]
+    [MemberData(nameof(NotTheCreator))]
+    public async Task Handle_WhenTheCallerIsNotTheCreator_IsForbiddenAndTouchesNothing(Guid? ownerId)
+    {
+        // #5236: confirming writes the state, so someone else's session (or an ownerless one) is 403.
+        var sessionId = Guid.NewGuid();
+        var handler = new ConfirmStateChangeCommandHandler(
+            _mockSessionStateRepo.Object,
+            SessionOwnerDoubles.RepositoryWith(sessionId, ownerId).Object,
+            _mockUnitOfWork.Object,
+            _mockLogger.Object);
+        var command = new ConfirmStateChangeCommand(
+            sessionId, new Dictionary<string, object> { { "score", 5 } }, SessionOwnerDoubles.Creator);
+
+        Func<Task> act = async () => await handler.Handle(command, TestCancellationToken);
+
+        await act.Should().ThrowAsync<ForbiddenException>();
+        _mockSessionStateRepo.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Handle_WhenTheGameSessionDoesNotExist_IsNotFoundWithoutReadingTheState()
+    {
+        var handler = new ConfirmStateChangeCommandHandler(
+            _mockSessionStateRepo.Object,
+            new Mock<IGameSessionRepository>().Object,
+            _mockUnitOfWork.Object,
+            _mockLogger.Object);
+        var command = new ConfirmStateChangeCommand(
+            Guid.NewGuid(), new Dictionary<string, object> { { "score", 5 } }, SessionOwnerDoubles.Creator);
+
+        Func<Task> act = async () => await handler.Handle(command, TestCancellationToken);
+
+        await act.Should().ThrowAsync<NotFoundException>();
+        _mockSessionStateRepo.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    public static TheoryData<Guid?> NotTheCreator() => new() { SessionOwnerDoubles.Stranger, null };
 
     #endregion
 
@@ -77,7 +128,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 0, "roads": 2}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -105,7 +156,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -131,7 +182,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 0}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -160,7 +211,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -187,7 +238,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5, "turn": 3}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -216,7 +267,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
         var initialSnapshotCount = sessionState.Snapshots.Count;
 
@@ -240,7 +291,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
         var initialSnapshotCount = sessionState.Snapshots.Count;
 
@@ -272,7 +323,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -300,7 +351,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -325,7 +376,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -354,7 +405,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5, "turn": 7}""");
         var initialSnapshotCount = sessionState.Snapshots.Count;
 
@@ -373,8 +424,37 @@ public class ConfirmStateChangeCommandHandlerTests
         // Act
         await _handler.Handle(command, TestCancellationToken);
 
-        // Assert - snapshot should be created (turn number is implementation detail)
-        sessionState.Snapshots.Should().HaveCountGreaterThan(initialSnapshotCount);
+        // Assert — #5254: the snapshot is on the turn the state is at. «Turn number is implementation
+        // detail» said this test, and every snapshot was landing on turn 1: the number came back from
+        // the JSON boxed as a double, so GetCurrentTurn never recognised it and fell back to 1.
+        sessionState.Snapshots.Should().HaveCount(initialSnapshotCount + 1);
+        sessionState.Snapshots.Should().ContainSingle(s => s.Description == "Score update")
+            .Which.TurnNumber.Should().Be(7);
+    }
+
+    [Fact]
+    public async Task Handle_PersistsTheStateThroughTheRepository_BeforeSaving()
+    {
+        // #5254: the state is read AsNoTracking; without UpdateAsync, SaveChanges had nothing to write
+        // and the route answered 204 for a change that was never saved.
+        var sessionId = Guid.NewGuid();
+        var sessionState = CreateTestSessionState(sessionId, """{"score": 5, "turn": 2}""");
+        var calls = new List<string>();
+
+        _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(sessionState);
+        _mockSessionStateRepo.Setup(r => r.UpdateAsync(sessionState, It.IsAny<CancellationToken>()))
+            .Callback(() => calls.Add("update"))
+            .Returns(Task.CompletedTask);
+        _mockUnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => calls.Add("save"))
+            .ReturnsAsync(1);
+
+        await _handler.Handle(
+            new ConfirmStateChangeCommand(sessionId, new Dictionary<string, object> { { "score", 10 } }, SessionOwnerDoubles.Creator),
+            TestCancellationToken);
+
+        calls.Should().Equal("update", "save");
     }
 
     [Fact]
@@ -382,7 +462,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"score": 5}""");
         var initialSnapshotCount = sessionState.Snapshots.Count;
 
@@ -402,7 +482,9 @@ public class ConfirmStateChangeCommandHandlerTests
         await _handler.Handle(command, TestCancellationToken);
 
         // Assert - snapshot should be created with default turn
-        sessionState.Snapshots.Should().HaveCountGreaterThan(initialSnapshotCount);
+        sessionState.Snapshots.Should().HaveCount(initialSnapshotCount + 1);
+        sessionState.Snapshots.Should().ContainSingle(s => s.Description == "Score update")
+            .Which.TurnNumber.Should().Be(1);
     }
 
     #endregion
@@ -414,7 +496,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"currentPlayer": "Marco"}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -437,7 +519,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"gameEnded": false}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
@@ -460,7 +542,7 @@ public class ConfirmStateChangeCommandHandlerTests
     {
         // Arrange
         var sessionId = Guid.NewGuid();
-        var userId = Guid.NewGuid();
+        var userId = SessionOwnerDoubles.Creator;
         var sessionState = CreateTestSessionState(sessionId, """{"rating": 0.0}""");
 
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))

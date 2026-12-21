@@ -348,7 +348,9 @@ public sealed class CreatePauseSnapshotCommandHandlerTests
         var ex = (await act.Should().ThrowAsync<ConflictException>()).Which;
 
         ex.Message.Should().ContainEquivalentOf("salvataggio della sessione");
-        ex.Message.Should().ContainEquivalentOf("Premium");
+        // #5397 (#5286): the reason offers no plan. It says «your plan», because the check is the plan's
+        // SessionSaveEnabled, not the free tier.
+        ex.Message.Should().Contain("tuo piano").And.NotContainEquivalentOf("Premium");
 
         // Snapshot repository must not be called when tier blocks the save
         _snapshotRepoMock.Verify(

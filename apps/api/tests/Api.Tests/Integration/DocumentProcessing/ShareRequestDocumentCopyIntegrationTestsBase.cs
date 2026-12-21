@@ -47,7 +47,7 @@ public abstract class ShareRequestDocumentCopyIntegrationTestsBase : IAsyncLifet
         var sharedGameId = Guid.NewGuid();
         var (service, added) = ServiceOver(source);
 
-        var copied = await service.CopyDocumentsToSharedGame([source.Id], sharedGameId, Guid.NewGuid(), Ct);
+        var copied = await service.CopyDocumentsToSharedGame([source.Id], sharedGameId, Guid.NewGuid(), Guid.NewGuid(), Ct);
 
         copied.Should().ContainSingle();
         var copy = added.Should().ContainSingle().Which;
@@ -75,7 +75,7 @@ public abstract class ShareRequestDocumentCopyIntegrationTestsBase : IAsyncLifet
             .Build();
         var (service, added) = ServiceOver(missing);
 
-        var copied = await service.CopyDocumentsToSharedGame([missing.Id], Guid.NewGuid(), Guid.NewGuid(), Ct);
+        var copied = await service.CopyDocumentsToSharedGame([missing.Id], Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Ct);
 
         copied.Should().BeEmpty();
         added.Should().BeEmpty();
@@ -122,6 +122,8 @@ public abstract class ShareRequestDocumentCopyIntegrationTestsBase : IAsyncLifet
             documents.Object,
             Mock.Of<IShareRequestRepository>(),
             Storage!,
+            Mock.Of<IProcessingJobRepository>(),
+            TimeProvider.System,
             NullLogger<ShareRequestDocumentService>.Instance);
         return (service, added);
     }

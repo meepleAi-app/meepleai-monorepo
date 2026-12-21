@@ -4,6 +4,7 @@ using Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -99,7 +100,7 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
     public async Task SearchAsync_ProjectsTheStoredLanguage_PerChunk()
     {
         var results = await _adapter!.SearchAsync(
-            _gameId, QueryVector(), topK: 10, minScore: 0.0, pdfDocumentIds: null,
+            _gameId, QueryVector(), topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, pdfDocumentIds: null,
             cancellationToken: TestCancellationToken);
 
         LanguageByText(results).Should().Equal(ExpectedLanguages);
@@ -109,7 +110,7 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
     public async Task SearchWithScoresAsync_ProjectsTheStoredLanguage_PerChunk()
     {
         var results = await _adapter!.SearchWithScoresAsync(
-            _gameId, QueryVector(), topK: 10, minScore: 0.0, pdfDocumentIds: null,
+            _gameId, QueryVector(), topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, pdfDocumentIds: null,
             cancellationToken: TestCancellationToken);
 
         LanguageByText(results.Select(r => r.Embedding)).Should().Equal(ExpectedLanguages);
@@ -119,7 +120,7 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
     public async Task SearchByMultipleGameIdsAsync_ProjectsTheStoredLanguage_PerChunk()
     {
         var results = await _adapter!.SearchByMultipleGameIdsAsync(
-            new[] { _gameId }, QueryVector(), topK: 10, minScore: 0.0, pdfDocumentIds: null,
+            new[] { _gameId }, QueryVector(), topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, pdfDocumentIds: null,
             cancellationToken: TestCancellationToken);
 
         LanguageByText(results).Should().Equal(ExpectedLanguages);
@@ -133,7 +134,7 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
     public async Task SearchAsync_ProjectsTheTranslationFlag_PerChunk()
     {
         var results = await _adapter!.SearchAsync(
-            _gameId, QueryVector(), topK: 10, minScore: 0.0, pdfDocumentIds: null,
+            _gameId, QueryVector(), topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, pdfDocumentIds: null,
             cancellationToken: TestCancellationToken);
 
         TranslationByText(results).Should().Equal(ExpectedTranslations);
@@ -143,7 +144,7 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
     public async Task SearchWithScoresAsync_ProjectsTheTranslationFlag_PerChunk()
     {
         var results = await _adapter!.SearchWithScoresAsync(
-            _gameId, QueryVector(), topK: 10, minScore: 0.0, pdfDocumentIds: null,
+            _gameId, QueryVector(), topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, pdfDocumentIds: null,
             cancellationToken: TestCancellationToken);
 
         TranslationByText(results.Select(r => r.Embedding)).Should().Equal(ExpectedTranslations);
@@ -153,7 +154,7 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
     public async Task SearchByMultipleGameIdsAsync_ProjectsTheTranslationFlag_PerChunk()
     {
         var results = await _adapter!.SearchByMultipleGameIdsAsync(
-            new[] { _gameId }, QueryVector(), topK: 10, minScore: 0.0, pdfDocumentIds: null,
+            new[] { _gameId }, QueryVector(), topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, pdfDocumentIds: null,
             cancellationToken: TestCancellationToken);
 
         TranslationByText(results).Should().Equal(ExpectedTranslations);
@@ -247,6 +248,8 @@ public sealed class PgVectorStoreAdapterLanguageProjectionTests : IAsyncLifetime
         _dbContext.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = pdfId,
+            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+            IsPublic = true,
             FileName = "pgvector-lang-test.pdf",
             FilePath = "/tmp/pgvector-lang-test.pdf",
             FileSizeBytes = 1024,

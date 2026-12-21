@@ -33,8 +33,8 @@ namespace Api.Tests.Integration.KnowledgeBase;
 /// <remarks>
 /// Gli host di integrazione montano un Redis finto, che a ogni lettura risponde «niente»: con
 /// quello la quota non scatterebbe mai, e questi test passerebbero o fallirebbero senza dire nulla
-/// del contatore. Il Redis vero va solo al servizio dei piani: il resto dell'host tiene il suo
-/// doppio, così nient'altro cambia comportamento.
+/// del contatore. Il Redis vero va solo al servizio dei piani e, per i test di «Continua» (#4389),
+/// al gettone: il resto dell'host tiene il suo doppio, così nient'altro cambia comportamento.
 /// </remarks>
 public sealed class AnswerQuotaHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "answer_quota")
@@ -66,6 +66,7 @@ public sealed class AnswerQuotaHostFixture(SharedTestcontainersFixture shared)
                 sp.GetRequiredService<MeepleAiDbContext>(),
                 sp.GetRequiredService<IMemoryCache>(),
                 sp.GetRequiredService<ILogger<TierEnforcementService>>()));
+            ContinuationTokensOnRealRedis.Register(services, () => Redis);
         }));
 }
 
@@ -85,6 +86,9 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
     : IClassFixture<AnswerQuotaHostFixture>, IAsyncLifetime
 {
     private const string Question = "How many cards does each player draw at setup?";
+
+    /// <summary>#4389: la prima metà di una risposta che il modello taglia per lunghezza.</summary>
+    private const string FirstHalf = "Each player draws";
 
     /// <summary>Il piano di prova: due domande al giorno.</summary>
     private const int QuestionsADay = 2;
@@ -175,7 +179,9 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         StatesOf(second).Should().Contain("Retrieved from cache", "la seconda domanda deve uscire dalla cache");
         (await QuestionsCountedTodayAsync()).Should().Be(2);
 
+        var before = DateTime.UtcNow;
         var third = await AskAsync(Question);
+        var after = DateTime.UtcNow;
 
         var only = third.Should().ContainSingle().Which;
         only.GetProperty("type").GetInt32().Should().Be((int)StreamingEventType.Error);
@@ -185,6 +191,11 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         data.GetProperty("current").GetInt32().Should().Be(QuestionsADay);
         data.GetProperty("max").GetInt32().Should().Be(QuestionsADay);
         data.GetProperty("upgradeUrl").GetString().Should().Be("/pricing");
+        // #5367 (D15): the hour the daily count restarts, ISO 8601 in UTC. The host runs on the real
+        // clock, so the midnight is the one after the instant of the question, taken on either side of it.
+        var resetsAt = data.GetProperty("resetsAt");
+        resetsAt.GetString().Should().EndWith("Z");
+        resetsAt.GetDateTime().Should().BeOneOf(NextUtcMidnight(before), NextUtcMidnight(after));
         // Fermata prima di contare: il contatore resta dov'era.
         (await QuestionsCountedTodayAsync()).Should().Be(QuestionsADay);
     }
@@ -253,6 +264,8 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         var events = await AskAsync(Question, gameId: emptyGameId);
 
         ErrorCodeOf(events[^1]).Should().Be("NO_RESULTS");
+        events[^1].GetProperty("data").TryGetProperty("resetsAt", out _).Should().BeFalse(
+            "only the quota error says when the count restarts: the other errors stay as they were");
         (await QuestionsCountedTodayAsync()).Should().Be(0);
     }
 
@@ -292,6 +305,95 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
         }
 
         (await QuestionsCountedTodayAsync(adminId)).Should().Be(0);
+    }
+
+    /// <summary>
+    /// #5367 (D1): una domanda fermata dalla quota non ha avuto risposta, e il thread in cui è stata fatta non la riceve.
+    /// La chat la rimette nel campo, e un salvataggio la mostrerebbe due volte riaprendo la conversazione.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5367")]
+    public async Task AQuestionStoppedByTheQuota_IsNotSavedInTheThread()
+    {
+        var threadId = await CreateThreadAsync();
+        await AlreadyAnsweredTodayAsync(QuestionsADay);
+
+        var events = await AskAsync(Question, chatId: threadId);
+
+        ErrorCodeOf(events.Should().ContainSingle().Which).Should().Be("TIER_LIMIT_EXCEEDED");
+        (await MessageCountAsync(threadId)).Should().Be(0);
+    }
+
+    // ─── #4389, fase 3: «Continua» non consuma la quota ─────────────────────────
+    //
+    // Per l'utente è una risposta sola, tagliata da noi (MaxResponseTokens sta nel profilo): la domanda
+    // conta quando la sua prima metà è consegnata, la seconda metà no, che venga dal modello o dalla
+    // cache. La continuazione resta soggetta al possesso, al tetto globale e al limite delle risposte
+    // aperte (#4388), non al piano.
+
+    /// <summary>
+    /// La domanda la cui risposta il modello taglia conta uno; la continuazione, scritta dal modello,
+    /// consegna il resto e il contatore resta dov'era.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4389")]
+    public async Task AContinuationFromTheModel_IsNotCounted_WhileTheQuestionItContinuesIs()
+    {
+        var continuationToken = await TruncatedAnswerTokenAsync();
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the question whose answer was cut short is a question");
+
+        var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
+
+        StatesOf(continued).Should().NotContain("Retrieved from cache", "this test is about the fresh path");
+        TextOf(continued).Should().Be("Five cards.");
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the second half of an answer is not another question");
+    }
+
+    /// <summary>
+    /// La cache è condivisa fra gli utenti: un altro ha già avuto la stessa risposta tagliata nello
+    /// stesso punto, e ha continuato. Fino a #5247 la sua seconda metà finiva in cache e la
+    /// continuazione usciva da lì. Ora una continuazione non passa dalla cache, perché il suo seguito
+    /// si raccorda con la parte già mostrata: esce dal modello, e non conta nemmeno così.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4389")]
+    [Trait("Issue", "5247")]
+    public async Task AContinuation_IsNotServedFromTheCache_AndIsNotCounted()
+    {
+        var stranger = await AnotherOwnerOfTheGameAsync();
+        var theirToken = await TruncatedAnswerTokenAsync(token: stranger);
+        TypesOf(await AskAsync(string.Empty, token: stranger, continuationToken: theirToken))
+            .Should().Contain((int)StreamingEventType.Complete);
+        // Prima di #5245 lo stile «detailed» serviva a mancare la prima metà in cache. Ora una risposta
+        // tagliata non va in cache: la domanda torna comunque dal modello, tagliata nello stesso punto,
+        // con il suo gettone.
+        var continuationToken = await TruncatedAnswerTokenAsync(responseStyle: "detailed");
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the question whose answer was cut short is a question");
+
+        var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
+
+        StatesOf(continued).Should().NotContain("Retrieved from cache", "a continuation never comes from the cache");
+        TextOf(continued).Should().Be("Five cards.");
+        (await QuestionsCountedTodayAsync()).Should().Be(1, "the second half of an answer is not another question");
+    }
+
+    /// <summary>
+    /// La quota finita ferma le domande, non la seconda metà di una risposta già contata.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "4389")]
+    public async Task AContinuation_GoesOn_WhenThePlanIsUsedUp()
+    {
+        var continuationToken = await TruncatedAnswerTokenAsync();
+        await AlreadyAnsweredTodayAsync(QuestionsADay - 1);
+        var stopped = await AskAsync(Question);
+        ErrorCodeOf(stopped.Should().ContainSingle().Which).Should().Be("TIER_LIMIT_EXCEEDED", "the plan is used up");
+
+        var continued = await AskAsync(string.Empty, continuationToken: continuationToken);
+
+        continued.Select(ErrorCodeOf).Where(code => code is not null).Should().BeEmpty(
+            "a continuation answers to possession, the global cap and the open answers, not to the plan");
+        TextOf(continued).Should().Be("Five cards.");
     }
 
     // ─── Supporto ────────────────────────────────────────────────
@@ -342,17 +444,77 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
                 new { gameId = _gameId.ToString(), query = Question }),
             Ct);
 
-    private async Task<List<JsonElement>> AskAsync(string query, Guid? gameId = null, string? token = null)
+    /// <summary>#4389: una domanda la cui risposta il modello taglia per lunghezza: il gettone che riceve.</summary>
+    private async Task<string> TruncatedAnswerTokenAsync(string? token = null, string? responseStyle = null)
     {
+        _hostFixture.Llm.TruncateNextAnswerAs = FirstHalf;
+        var events = await AskAsync(Question, token: token, responseStyle: responseStyle);
+        TextOf(events).Should().Be(FirstHalf);
+        var offer = events.Should()
+            .ContainSingle(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.ContinuationAvailable).Subject;
+        return offer.GetProperty("data").GetProperty("continuationToken").GetString()!;
+    }
+
+    /// <summary>Un secondo utente che possiede lo stesso gioco: il token della sua sessione.</summary>
+    private async Task<string> AnotherOwnerOfTheGameAsync()
+    {
+        using var scope = _hostFixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (strangerId, strangerToken) = await TestSessionHelper.CreateUserSessionAsync(db, cancellationToken: Ct);
+        db.UserLibraryEntries.Add(new UserLibraryEntryEntity
+        {
+            UserId = strangerId,
+            SharedGameId = _gameId,
+            AddedAt = DateTime.UtcNow,
+            OwnershipDeclaredAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync(Ct);
+        return strangerToken;
+    }
+
+    private async Task<List<JsonElement>> AskAsync(
+        string query, Guid? gameId = null, string? token = null,
+        string? continuationToken = null, string? responseStyle = null, Guid? chatId = null)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["gameId"] = (gameId ?? _gameId).ToString(),
+            ["query"] = query,
+        };
+        if (continuationToken is not null) payload["continuationToken"] = continuationToken;
+        if (responseStyle is not null) payload["responseStyle"] = responseStyle;
+        if (chatId is not null) payload["chatId"] = chatId;
         var response = await _client.SendAsync(
             TestSessionHelper.CreateAuthenticatedRequest(
-                HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token,
-                new { gameId = (gameId ?? _gameId).ToString(), query }),
+                HttpMethod.Post, "/api/v1/agents/qa/stream?generateFollowUps=false", token ?? _token, payload),
             Ct);
         var body = await response.Content.ReadAsStringAsync(Ct);
         // Lo stream scrive gli header prima di iterare: anche la quota viaggia dentro un 200.
         response.StatusCode.Should().Be(HttpStatusCode.OK, body);
         return EventsOf(body);
+    }
+
+    /// <summary>#5367: un thread di chi chiede sul gioco, come lo crea la chat alla prima domanda.</summary>
+    private async Task<Guid> CreateThreadAsync()
+    {
+        var response = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Post, "/api/v1/chat-threads", _token, new { gameId = _gameId }),
+            Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.Created, body);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    /// <summary>#5367: quanti messaggi ha il thread, letto come lo legge il browser.</summary>
+    private async Task<int> MessageCountAsync(Guid threadId)
+    {
+        var response = await _client.SendAsync(
+            TestSessionHelper.CreateAuthenticatedRequest(HttpMethod.Get, $"/api/v1/chat-threads/{threadId}", _token), Ct);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        using var json = JsonDocument.Parse(body);
+        return json.RootElement.GetProperty("messageCount").GetInt32();
     }
 
     private async Task<List<JsonElement>> AskLibraryAsync()
@@ -383,10 +545,17 @@ public sealed class AnswerQuotaEndpointsIntegrationTests
     private static List<int> TypesOf(IEnumerable<JsonElement> events) =>
         events.Select(e => e.GetProperty("type").GetInt32()).ToList();
 
+    private static string TextOf(IEnumerable<JsonElement> events) =>
+        string.Concat(events.Where(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.Token)
+            .Select(e => e.GetProperty("data").GetProperty("token").GetString()));
+
     private static List<string?> StatesOf(IEnumerable<JsonElement> events) =>
         events.Where(e => e.GetProperty("type").GetInt32() == (int)StreamingEventType.StateUpdate)
             .Select(e => e.GetProperty("data").GetProperty("message").GetString())
             .ToList();
+
+    private static DateTime NextUtcMidnight(DateTime utcNow) =>
+        DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc).AddDays(1);
 
     private static string? ErrorCodeOf(JsonElement evt) =>
         evt.GetProperty("type").GetInt32() == (int)StreamingEventType.Error

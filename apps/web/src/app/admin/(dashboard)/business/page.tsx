@@ -64,9 +64,7 @@ export default function BudgetPage() {
           >
             Admin &middot; Platform &amp; Operations &middot; Costs
           </nav>
-          <h1 className="font-quicksand text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-            Costs
-          </h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Costs</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Spesa per provider e per feature dal registro dei costi, e simulatore di costo. I tetti
             di spesa dell&apos;AI li applica il gateway: si gestiscono in{' '}

@@ -170,11 +170,9 @@ const MESSAGES: Record<string, string> = {
   'pages.library.gameDetail.kb.reindexModal.closeCta': 'Chiudi',
   'pages.library.gameDetail.kb.raptor.title': 'RAPTOR Rebuild',
   'pages.library.gameDetail.kb.raptor.description': 'RAPTOR descrizione',
-  'pages.library.gameDetail.kb.raptor.lockedBadge': 'PRO',
-  'pages.library.gameDetail.kb.raptor.activeBadge': 'PRO ✓',
-  'pages.library.gameDetail.kb.raptor.lockedNote': 'Richiede Pro.',
-  'pages.library.gameDetail.kb.raptor.upgradeCta': 'Upgrade',
-  'pages.library.gameDetail.kb.raptor.upgradeLink': 'Scopri Pro',
+  'pages.library.gameDetail.kb.raptor.lockedBadge': 'Non disponibile',
+  'pages.library.gameDetail.kb.raptor.lockedNote': 'Non si può avviare da qui.',
+  'pages.library.gameDetail.kb.raptor.lockedCta': 'Ricostruisci RAPTOR',
   'pages.library.gameDetail.kb.raptor.rebuildCta': 'Rebuild',
   'pages.library.gameDetail.kb.raptor.metrics.lastRebuild': 'Ultimo',
   'pages.library.gameDetail.kb.raptor.metrics.summaries': 'Summaries',
@@ -539,6 +537,35 @@ describe('KbHubContent orchestrator (Issue #1481)', () => {
     });
   });
 
+  // #5332: the server says who may rebuild the KB (the owner of a private game, the staff on a catalog game);
+  // anyone else used to see the CTA and get a 403 toast.
+  it.each([
+    ['says no', false],
+    ['says nothing', undefined],
+  ])('hides the reindex-all CTA when the server %s', (_label, canReindex) => {
+    mockUseUserKbStatus.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        gameId: GAME_ID,
+        isIndexed: true,
+        documentCount: 1,
+        coverageScore: 50,
+        coverageLevel: 'Basic',
+        suggestedQuestions: [],
+        canReindex,
+      },
+    });
+    mockUseGamePdfs.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: [pdfFixture()],
+    });
+    renderWithIntl(<KbHubContent gameId={GAME_ID} />);
+    expect(screen.getByText('Rulebook v2')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Re-index all' })).not.toBeInTheDocument();
+  });
+
   it('opens reindex modal when reindex-all CTA clicked', () => {
     mockUseUserKbStatus.mockReturnValue({
       isLoading: false,
@@ -550,6 +577,7 @@ describe('KbHubContent orchestrator (Issue #1481)', () => {
         coverageScore: 50,
         coverageLevel: 'Basic',
         suggestedQuestions: [],
+        canReindex: true,
       },
     });
     mockUseGamePdfs.mockReturnValue({

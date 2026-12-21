@@ -138,7 +138,7 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
       await loginPage.login(env.admin.email, env.admin.password);
 
       await adminPage.waitForURL(
-        url => url.pathname.includes('/admin') || url.pathname.includes('/dashboard'),
+        url => url.pathname.includes('/admin') || url.pathname.includes('/library'),
         { timeout: 15_000 }
       );
     });
@@ -405,17 +405,11 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
     await test.step('AC5: Send a test question about the game rules', async () => {
       const chatPage = new GameChatPage(page, state.gameId);
 
-      // Locate the message input — may already be on a chat page
-      const messageInput = page
-        .locator('[data-testid="message-input"]')
-        .or(page.getByPlaceholder(/scrivi un messaggio|write a message|ask/i));
-
-      const inputVisible = await messageInput.isVisible({ timeout: 10_000 });
-
-      if (!inputVisible) {
-        console.warn('[T3] Message input not visible — agent chat interface may differ');
-        return;
-      }
+      // The chat of the game (#5367): its question field is there once the rules are ready
+      await chatPage.goto();
+      // The field comes after the skeleton and the reads of the page: wait for it. `isVisible` does not wait (its
+      // `timeout` is ignored), so a field still loading made this step return green without asking anything.
+      await expect(page.getByPlaceholder('Chiedi una regola…')).toBeVisible({ timeout: 10_000 });
 
       // Ask a specific question that the PDF should answer
       const question =
@@ -442,15 +436,6 @@ test.describe('Admin Embedding Flow @flow @rag @slow', () => {
 
         // Verify response is not an error message
         await chatPage.verifyResponseIsValid(responseText);
-
-        // Verify the info panel shows token count (evidence of real LLM response)
-        const infoPanel = page
-          .locator('[data-slot="chat-info-panel"]')
-          .or(page.locator('[data-testid="response-metadata"]'));
-        const infoPanelVisible = await infoPanel.isVisible({ timeout: 5_000 });
-        if (infoPanelVisible) {
-          console.log('[T3] Response metadata panel visible — real LLM response confirmed');
-        }
       } else {
         console.warn('[T3] Empty agent response — RAG pipeline may not be fully configured');
       }

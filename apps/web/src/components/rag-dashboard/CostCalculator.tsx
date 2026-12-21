@@ -36,7 +36,7 @@ import type { CostProjection, RagStrategy } from './types';
  * Get model pricing from Single Source of Truth
  */
 function getModelPricing(modelId: string): { input: number; output: number } {
-  const model = MODEL_PRICING.find((m) => m.id === modelId);
+  const model = MODEL_PRICING.find(m => m.id === modelId);
   if (!model) return { input: 0, output: 0 };
   return { input: model.inputCost, output: model.outputCost };
 }
@@ -336,7 +336,7 @@ export function CostCalculator({ className }: CostCalculatorProps) {
             {/* Total Cost Card */}
             <div className="p-6 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/20">
               <div className="text-sm text-muted-foreground mb-1">Estimated Monthly Cost</div>
-              <div className="text-4xl font-bold font-quicksand text-primary">
+              <div className="text-4xl font-bold text-primary">
                 ${projection.costs.total.toFixed(2)}
               </div>
               <div className="text-sm text-muted-foreground mt-2">

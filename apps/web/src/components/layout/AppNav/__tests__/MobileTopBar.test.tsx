@@ -9,14 +9,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+let mockPathname = '/library';
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/library',
-}));
-
-vi.mock('@/hooks/queries/useCurrentUser', () => ({
-  useCurrentUser: () => ({
-    data: { displayName: 'Aaron', email: 'aaron@test.com', role: 'admin' },
-  }),
+  usePathname: () => mockPathname,
 }));
 
 vi.mock('@/stores/notification/store', () => ({
@@ -27,31 +22,63 @@ vi.mock('@/stores/notification/store', () => ({
 }));
 
 import { MobileTopBar } from '@/components/layout/AppNav/MobileTopBar';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
-describe('MobileTopBar', () => {
-  it('renders the hamburger and calls onHamburgerClick', () => {
-    const onHamburgerClick = vi.fn();
-    render(<MobileTopBar onHamburgerClick={onHamburgerClick} />);
-    const btn = screen.getByRole('button', { name: /menu/i });
-    fireEvent.click(btn);
-    expect(onHamburgerClick).toHaveBeenCalledTimes(1);
+function renderBar(props: Partial<React.ComponentProps<typeof MobileTopBar>> = {}) {
+  const onHamburgerClick = props.onHamburgerClick ?? vi.fn();
+  render(<MobileTopBar {...props} onHamburgerClick={onHamburgerClick} />, {
+    wrapper: ItalianIntl,
+  });
+  return { onHamburgerClick };
+}
+
+describe('MobileTopBar — utente (#5464)', () => {
+  it('non ha il pulsante «Menu navigazione»: il telefono non ha più il ☰', () => {
+    mockPathname = '/library';
+    renderBar();
+    expect(screen.queryByRole('button', { name: /menu/i })).toBeNull();
+    expect(screen.queryByLabelText('Menu navigazione')).toBeNull();
   });
 
-  it('shows the contextual title of the active section', () => {
-    render(<MobileTopBar onHamburgerClick={vi.fn()} />);
-    // pathname is /library → active item label is "Libreria"
-    expect(screen.getByText('Libreria')).toBeDefined();
+  it('mostra come titolo la sezione corrente', () => {
+    mockPathname = '/game-nights/n1';
+    renderBar();
+    expect(screen.getByText('Serate')).toBeDefined();
+  });
+
+  it('su una rotta senza sezione il titolo è MeepleAI', () => {
+    mockPathname = '/dashboard';
+    renderBar();
+    expect(screen.getByText('MeepleAI')).toBeDefined();
   });
 
   it('renders the notifications link with the unread badge', () => {
-    render(<MobileTopBar onHamburgerClick={vi.fn()} />);
+    mockPathname = '/library';
+    renderBar();
     const bell = screen.getByTestId('mobile-top-bar-notifications');
     expect(bell.getAttribute('href')).toBe('/notifications');
     expect(screen.getByText('3')).toBeDefined();
   });
+});
+
+describe('MobileTopBar — admin (#5464)', () => {
+  it('con adminMode il ☰ c’è e chiama onHamburgerClick', () => {
+    mockPathname = '/admin/overview';
+    const { onHamburgerClick } = renderBar({ adminMode: true });
+    const btn = screen.getByRole('button', { name: 'Menu navigazione' });
+    fireEvent.click(btn);
+    expect(onHamburgerClick).toHaveBeenCalledTimes(1);
+  });
 
   it('forces the title to "Admin" in adminMode', () => {
-    render(<MobileTopBar onHamburgerClick={vi.fn()} adminMode />);
+    mockPathname = '/admin/overview';
+    renderBar({ adminMode: true });
     expect(screen.getByText('Admin')).toBeDefined();
+  });
+
+  it('con adminMode il link delle notifiche resta', () => {
+    mockPathname = '/admin/overview';
+    renderBar({ adminMode: true });
+    expect(screen.getByTestId('mobile-top-bar-notifications')).toBeDefined();
   });
 });

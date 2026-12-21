@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/overlays/dialog';
 import { createCampaign } from '@/lib/api/gamebook-campaigns';
 
+import { createCampaignErrorMessage } from './campaign-errors';
+
 export interface NewCampaignDialogProps {
   gameId: string;
   trigger: ReactNode;
@@ -71,9 +73,7 @@ export function NewCampaignDialog({ gameId, trigger }: NewCampaignDialogProps): 
           </label>
           {mutation.isError && (
             <p className="text-sm text-destructive-text">
-              {mutation.error instanceof Error
-                ? mutation.error.message
-                : 'Errore creazione campagna'}
+              {createCampaignErrorMessage(mutation.error)}
             </p>
           )}
           <DialogFooter>

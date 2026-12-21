@@ -70,7 +70,7 @@ export function KbFeedbackPanel({ versions, games, version, onVersionChange }: P
         >
           <SelectTrigger
             aria-label="Versione del profilo"
-            className="h-7 w-40 text-[11px] font-quicksand font-bold bg-card border-border/60"
+            className="h-7 w-40 text-[11px] font-bold bg-card border-border/60"
           >
             <SelectValue placeholder="Tutte le versioni" />
           </SelectTrigger>
@@ -92,7 +92,7 @@ export function KbFeedbackPanel({ versions, games, version, onVersionChange }: P
         >
           <SelectTrigger
             aria-label="Gioco"
-            className="h-7 w-48 text-[11px] font-quicksand font-bold bg-card border-border/60"
+            className="h-7 w-48 text-[11px] font-bold bg-card border-border/60"
           >
             <SelectValue placeholder="Tutti i giochi" />
           </SelectTrigger>
@@ -115,7 +115,7 @@ export function KbFeedbackPanel({ versions, games, version, onVersionChange }: P
         >
           <SelectTrigger
             aria-label="Esito"
-            className="h-7 w-36 text-[11px] font-quicksand font-bold bg-card border-border/60"
+            className="h-7 w-36 text-[11px] font-bold bg-card border-border/60"
           >
             <SelectValue placeholder="Tutti" />
           </SelectTrigger>
@@ -167,7 +167,7 @@ export function KbFeedbackPanel({ versions, games, version, onVersionChange }: P
                   {item.outcome === 'helpful' ? 'Utile' : 'Non utile'}
                 </Badge>
                 {/* Game */}
-                <span className="font-quicksand text-[12px] font-bold text-foreground">
+                <span className="text-[12px] font-bold text-foreground">
                   {item.gameName ?? `Gioco ${item.gameId.slice(0, 8)}…`}
                 </span>
                 {/* Profile version */}
@@ -214,7 +214,7 @@ export function KbFeedbackPanel({ versions, games, version, onVersionChange }: P
           <div className="flex items-center justify-center gap-2 pt-2 border-t border-border/60 mt-2">
             <button
               type="button"
-              className="rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-quicksand font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               disabled={page === 1}
               onClick={() => setPage(p => p - 1)}
             >
@@ -223,7 +223,7 @@ export function KbFeedbackPanel({ versions, games, version, onVersionChange }: P
             <span className="font-mono text-[11px] text-muted-foreground px-1">Pag {page}</span>
             <button
               type="button"
-              className="rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-quicksand font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="rounded-md border border-border/60 bg-card px-2 py-1 text-[11px] font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               disabled={page * PAGE_SIZE >= data.total}
               onClick={() => setPage(p => p + 1)}
             >

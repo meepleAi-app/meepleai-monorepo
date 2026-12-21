@@ -46,6 +46,7 @@ internal static class AdministrationServiceExtensions
         services.AddScoped<IAlertChannelRepository, AlertChannelRepository>();  // Issue #1840 SP5 F4-C7: Per-channel alert config
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IStagingAllowlistRepository, StagingAllowlistRepository>();  // #845: DevOps Wave 1
+        services.AddScoped<IContactMessageRepository, ContactMessageRepository>();  // #5266: contact form messages
         services.AddScoped<IUnitOfWork, EfCoreUnitOfWork>();
 
         // ISSUE-916: Reporting repositories
@@ -203,6 +204,9 @@ internal static class AdministrationServiceExtensions
         services.AddScoped<ISeedLayer, DeletedPrivateGameContentCleanupLayer>();
         services.AddScoped<ISeedLayer, CatalogSeedLayer>();
         services.AddScoped<ISeedLayer, LivedInSeedLayer>();
+        // #5452 (ADR-059 §7.6): le copertine BGG dal pacchetto locale. Solo Dev: FilterLayers ordina per
+        // profilo in modo stabile, quindi gira dopo CatalogSeedLayer, che crea i giochi.
+        services.AddScoped<ISeedLayer, Api.Infrastructure.Seeders.Catalog.BggCoverPackage.BggCoverPackageSeedLayer>();
         // ADR-051 Sprint 1 / Task 40: MechanicValidation golden seed (Catan ~40 claims + ~15 BGG tags)
         services.AddScoped<ISeedLayer, MechanicGoldenSeedLayer>();
         // ADR-051 Sprint 2 / Task 3: Puerto Rico golden claims (75 claims) — BGG tags follow in Task 4.
@@ -280,6 +284,17 @@ internal static class AdministrationServiceExtensions
                 .WithIdentity("audit-log-retention-trigger", "maintenance")
                 .WithCronSchedule("0 0 3 * * ?")  // Daily at 3:00 AM UTC
                 .WithDescription("Runs daily to clean up audit logs older than 90 days"));
+
+            // #5266: contact form messages are kept 90 days (daily at 3:15 AM UTC)
+            q.AddJob<ContactMessageRetentionJob>(opts => opts
+                .WithIdentity("contact-message-retention-job", "maintenance")
+                .StoreDurably(true));
+
+            q.AddTrigger(opts => opts
+                .ForJob("contact-message-retention-job", "maintenance")
+                .WithIdentity("contact-message-retention-trigger", "maintenance")
+                .WithCronSchedule("0 15 3 * * ?")  // Daily at 3:15 AM UTC
+                .WithDescription("Runs daily to delete contact form messages older than 90 days"));
 
             // Issue #3693 Task 2: Batch job processor (every 30 seconds)
             q.AddJob<BatchJobProcessorJob>(opts => opts

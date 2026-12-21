@@ -4,6 +4,7 @@ using Api.BoundedContexts.GameManagement.Domain.Repositories;
 using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.BoundedContexts.KnowledgeBase.Application.Queries;
 using Api.Middleware.Exceptions;
+using Api.Tests.BoundedContexts.GameManagement.TestHelpers;
 using Api.Tests.Constants;
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
@@ -20,6 +21,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Handlers;
 public class GetLedgerHistoryQueryHandlerTests
 {
     private readonly Mock<IGameSessionStateRepository> _mockSessionStateRepo;
+    // #5236: every session here is created by SessionOwnerDoubles.Creator, the caller of the tests.
+    private readonly Mock<IGameSessionRepository> _mockSessionRepo = new();
     private readonly Mock<ILogger<GetLedgerHistoryQueryHandler>> _mockLogger;
     private readonly GetLedgerHistoryQueryHandler _handler;
     private static CancellationToken TestCancellationToken => TestContext.Current.CancellationToken;
@@ -29,8 +32,13 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo = new Mock<IGameSessionStateRepository>();
         _mockLogger = new Mock<ILogger<GetLedgerHistoryQueryHandler>>();
 
+        _mockSessionRepo
+            .Setup(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid id, CancellationToken _) => new GameSessionBuilder().WithId(id).Build());
+
         _handler = new GetLedgerHistoryQueryHandler(
             _mockSessionStateRepo.Object,
+            _mockSessionRepo.Object,
             _mockLogger.Object);
     }
 
@@ -44,6 +52,33 @@ public class GetLedgerHistoryQueryHandlerTests
         await act.Should().ThrowAsync<ArgumentNullException>();
     }
 
+    [Theory]
+    [MemberData(nameof(NotTheCreator))]
+    public async Task Handle_WhenTheCallerIsNotTheCreator_AnswersLikeAnUnknownSession(Guid? ownerId)
+    {
+        // #5236: the same NotFoundException, with the same text, as a session that does not exist.
+        var sessionId = Guid.NewGuid();
+        var handler = new GetLedgerHistoryQueryHandler(
+            _mockSessionStateRepo.Object,
+            SessionOwnerDoubles.RepositoryWith(sessionId, ownerId).Object,
+            _mockLogger.Object);
+        var unknown = new GetLedgerHistoryQueryHandler(
+            _mockSessionStateRepo.Object,
+            new Mock<IGameSessionRepository>().Object,
+            _mockLogger.Object);
+
+        Func<Task> ofSomeoneElse = async () => await handler.Handle(
+            new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50), TestCancellationToken);
+        Func<Task> ofNobody = async () => await unknown.Handle(
+            new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50), TestCancellationToken);
+
+        var message = (await ofSomeoneElse.Should().ThrowAsync<NotFoundException>()).Which.Message;
+        (await ofNobody.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(message);
+        _mockSessionStateRepo.Verify(r => r.GetBySessionIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    public static TheoryData<Guid?> NotTheCreator() => new() { SessionOwnerDoubles.Stranger, null };
+
     [Fact]
     public async Task Handle_WithNonExistentSession_ThrowsNotFoundException()
     {
@@ -52,7 +87,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync((GameSessionState?)null);
 
-        var query = new GetLedgerHistoryQuery(sessionId, 50);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50);
 
         // Act & Assert
         Func<Task> act = async () => await _handler.Handle(query, TestCancellationToken);
@@ -71,7 +106,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, 50);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);
@@ -96,7 +131,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, Limit: 5);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, Limit: 5);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);
@@ -116,7 +151,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, Limit: 100);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, Limit: 100);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);
@@ -139,7 +174,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, 50);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);
@@ -163,7 +198,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, 50);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);
@@ -187,7 +222,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, 50);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);
@@ -209,7 +244,7 @@ public class GetLedgerHistoryQueryHandlerTests
         _mockSessionStateRepo.Setup(r => r.GetBySessionIdAsync(sessionId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(sessionState);
 
-        var query = new GetLedgerHistoryQuery(sessionId, 50);
+        var query = new GetLedgerHistoryQuery(sessionId, SessionOwnerDoubles.Creator, 50);
 
         // Act
         var result = await _handler.Handle(query, TestCancellationToken);

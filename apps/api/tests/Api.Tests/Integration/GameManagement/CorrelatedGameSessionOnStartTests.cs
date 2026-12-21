@@ -1,9 +1,12 @@
 using Api.BoundedContexts.GameManagement.Application.Commands.LiveSessions;
 using Api.BoundedContexts.GameManagement.Domain.Enums;
 using Api.BoundedContexts.GameManagement.Domain.Repositories;
+using Api.BoundedContexts.GameManagement.Domain.Services;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
@@ -43,6 +46,12 @@ public sealed class CorrelatedGameSessionOnStartTestsHostFixture(SharedTestconta
 /// T3  — Complete → correlated GameSession is Completed + active count drops back to 0.
 /// T4  — Free-form (GameId == null) start → no GameSession created; start succeeds.
 ///
+/// #5315 — le partite sui giochi privati contano nella quota e nello storico come le altre:
+/// T5  — avvio su un gioco privato → GameSession attivo con PrivateGameId, contato da SessionQuotaService.
+/// T6  — la quota vale anche per i privati: oltre il limite Free l'avvio risponde QuotaExceededException.
+/// T7  — il completamento chiude il GameSession correlato, che tiene il suo PrivateGameId, e libera la quota.
+/// La partita a nome libero (né gioco del catalogo né privato) resta senza GameSession: è T4, invariato.
+///
 /// Tier limits (SessionQuotaService defaults):
 ///   Free  = 3 active sessions max (controllable via config key "SessionLimits:free:MaxSessions")
 ///   Normal = 10 max
@@ -53,6 +62,7 @@ public sealed class CorrelatedGameSessionOnStartTestsHostFixture(SharedTestconta
 /// </summary>
 [Collection("Integration-GroupC")]
 [Trait("Category", TestCategories.Integration)]
+[Trait("Dependency", "PostgreSQL")]
 [Trait("BoundedContext", "GameManagement")]
 public sealed class CorrelatedGameSessionOnStartTests
     : IClassFixture<CorrelatedGameSessionOnStartTestsHostFixture>, IAsyncLifetime
@@ -318,6 +328,135 @@ public sealed class CorrelatedGameSessionOnStartTests
     }
 
     // ──────────────────────────────────────────────────────────────────────────
+    // T5 — #5315: avvio di una partita su un gioco privato → GameSession correlato
+    //      con PrivateGameId (mai in GameId), attivo e contato dalla quota.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "T5: Avvio su un gioco privato: GameSession correlato con PrivateGameId, contato dalla quota (#5315)")]
+    [Trait("Issue", "5315")]
+    public async Task T5_Start_PrivateGame_CreatesCorrelatedGameSession_CountedByTheQuota()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var userId = await SeedUserAsync(db);
+        var privateGameId = await SeedPrivateGameAsync(db, userId);
+
+        var liveSessionId = await StartPrivateGameSessionAsync(mediator, userId, privateGameId);
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var live = await verifyDb.LiveGameSessions.AsNoTracking().SingleAsync(s => s.Id == liveSessionId);
+        live.CorrelatedGameSessionId.Should().NotBeNull(
+            "una partita su un gioco privato conta nello storico come le altre: l'avvio crea il GameSession correlato");
+
+        var gsRow = await verifyDb.GameSessions
+            .AsNoTracking()
+            .SingleAsync(gs => gs.Id == live.CorrelatedGameSessionId!.Value);
+        gsRow.PrivateGameId.Should().Be(privateGameId, "il GameSession porta il gioco privato della partita");
+        gsRow.GameId.Should().BeNull("un id di gioco privato non va mai in GameId, che punta a shared_games");
+        gsRow.CreatedByUserId.Should().Be(userId, "la quota è del creatore della partita");
+        gsRow.Status.Should().Be("InProgress", "#3662: il correlato rispecchia la partita che si sta avviando");
+
+        // La quota di questo utente Free è 1 (InitializeAsync): la partita privata la occupa tutta.
+        var quotaService = verifyScope.ServiceProvider.GetRequiredService<ISessionQuotaService>();
+        var quota = await quotaService.CheckQuotaAsync(userId, UserTier.Free, Role.User);
+        quota.CurrentCount.Should().Be(1, "SessionQuotaService conta il GameSession della partita privata");
+        quota.IsAllowed.Should().BeFalse("con il limite Free a 1, la partita privata ha preso l'unico posto");
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // T6 — #5315: la quota vale anche per i giochi privati. Con il limite Free a 1
+    //      già occupato da una partita privata, l'avvio di una seconda è rifiutato.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "T6: Oltre la quota Free anche una partita su un gioco privato è rifiutata (#5315)")]
+    [Trait("Issue", "5315")]
+    public async Task T6_Start_PrivateGame_BeyondQuota_ThrowsQuotaExceeded()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var userId = await SeedUserAsync(db);
+        var privateGameId1 = await SeedPrivateGameAsync(db, userId);
+        var privateGameId2 = await SeedPrivateGameAsync(db, userId);
+
+        await StartPrivateGameSessionAsync(mediator, userId, privateGameId1);
+
+        await using var scope2 = _factory.Services.CreateAsyncScope();
+        var mediator2 = scope2.ServiceProvider.GetRequiredService<IMediator>();
+        var session2Id = await mediator2.Send(new CreateLiveSessionCommand(
+            UserId: userId, GameName: "Il secondo gioco di casa", PrivateGameId: privateGameId2));
+        await mediator2.Send(new AddPlayerToLiveSessionCommand(SessionId: session2Id, DisplayName: "Aaron", Color: PlayerColor.Blue, UserId: userId));
+
+        await using var scope3 = _factory.Services.CreateAsyncScope();
+        var mediator3 = scope3.ServiceProvider.GetRequiredService<IMediator>();
+        Func<Task> act = () => mediator3.Send(new StartLiveSessionCommand(session2Id, userId, UserTier.Free, Role.User));
+
+        await act.Should().ThrowAsync<QuotaExceededException>(
+            "una partita su un gioco privato occupa un posto della quota, e oltre il limite l'avvio è rifiutato");
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var live2 = await verifyDb.LiveGameSessions.AsNoTracking().SingleAsync(s => s.Id == session2Id);
+        live2.Status.Should().Be((int)LiveSessionStatus.Created, "l'avvio rifiutato non ha avviato la partita");
+        live2.CorrelatedGameSessionId.Should().BeNull("la quota si controlla PRIMA di creare il GameSession");
+
+        var verifyRepo = verifyScope.ServiceProvider.GetRequiredService<IGameSessionRepository>();
+        (await verifyRepo.CountActiveByUserIdAsync(userId)).Should().Be(1,
+            "l'avvio rifiutato non ha aggiunto un GameSession attivo");
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // T7 — #5315: il completamento di una partita privata chiude il GameSession
+    //      correlato (che resta legato al gioco privato) e libera la quota.
+    // ──────────────────────────────────────────────────────────────────────────
+
+    [Fact(DisplayName = "T7: Il completamento di una partita privata chiude il GameSession correlato e libera la quota (#5315)")]
+    [Trait("Issue", "5315")]
+    public async Task T7_Complete_PrivateGame_MarksCorrelatedCompleted_And_FreesTheQuota()
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var userId = await SeedUserAsync(db);
+        var privateGameId = await SeedPrivateGameAsync(db, userId);
+
+        var liveSessionId = await StartPrivateGameSessionAsync(mediator, userId, privateGameId);
+
+        await using var completeScope = _factory.Services.CreateAsyncScope();
+        await completeScope.ServiceProvider.GetRequiredService<IMediator>()
+            .Send(new CompleteLiveSessionCommand(liveSessionId));
+
+        await using var verifyScope = _factory.Services.CreateAsyncScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+
+        var live = await verifyDb.LiveGameSessions.AsNoTracking().SingleAsync(s => s.Id == liveSessionId);
+        live.CorrelatedGameSessionId.Should().NotBeNull("pre-condizione: l'avvio ha creato il GameSession correlato");
+
+        var gsRow = await verifyDb.GameSessions
+            .AsNoTracking()
+            .SingleAsync(gs => gs.Id == live.CorrelatedGameSessionId!.Value);
+        gsRow.Status.Should().Be("Completed", "il completamento chiude il GameSession correlato anche per i privati");
+        gsRow.CompletedAt.Should().NotBeNull("MarkCorrelatedComplete timbra CompletedAt");
+        // UpdateAsync riscrive la riga intera dal dominio: una colonna che il mapper dimenticasse tornerebbe null,
+        // e la partita sparirebbe dallo storico del gioco privato.
+        gsRow.PrivateGameId.Should().Be(privateGameId, "lo storico resta legato al gioco privato dopo la chiusura");
+
+        var verifyRepo = verifyScope.ServiceProvider.GetRequiredService<IGameSessionRepository>();
+        (await verifyRepo.CountActiveByUserIdAsync(userId)).Should().Be(0, "un GameSession Completed non è attivo");
+
+        var quotaService = verifyScope.ServiceProvider.GetRequiredService<ISessionQuotaService>();
+        var quota = await quotaService.CheckQuotaAsync(userId, UserTier.Free, Role.User);
+        quota.IsAllowed.Should().BeTrue("chiusa la partita privata, il posto della quota è di nuovo libero");
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
     // Helpers
     // ──────────────────────────────────────────────────────────────────────────
 
@@ -385,6 +524,36 @@ public sealed class CorrelatedGameSessionOnStartTests
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
         return userId;
+    }
+
+    /// <summary>
+    /// #5315: crea, fa sedere il creatore e avvia una partita sul gioco privato, come il foglio «Chi gioca?»
+    /// (il titolo lo legge il server). Restituisce l'id della partita live.
+    /// </summary>
+    private static async Task<Guid> StartPrivateGameSessionAsync(IMediator mediator, Guid userId, Guid privateGameId)
+    {
+        var liveSessionId = await mediator.Send(new CreateLiveSessionCommand(
+            UserId: userId, GameName: "Il gioco di casa", PrivateGameId: privateGameId));
+        await mediator.Send(new AddPlayerToLiveSessionCommand(SessionId: liveSessionId, DisplayName: "Aaron", Color: PlayerColor.Red, UserId: userId));
+        await mediator.Send(new StartLiveSessionCommand(liveSessionId, userId, UserTier.Free, Role.User));
+        return liveSessionId;
+    }
+
+    private static async Task<Guid> SeedPrivateGameAsync(MeepleAiDbContext db, Guid ownerId)
+    {
+        var privateGameId = Guid.NewGuid();
+        db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = privateGameId,
+            OwnerId = ownerId,
+            Title = $"Gioco di casa {privateGameId:N}",
+            MinPlayers = 1,
+            MaxPlayers = 4,
+            Source = PrivateGameSource.Manual,
+        });
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        return privateGameId;
     }
 
     private static async Task<Guid> SeedSharedGameAsync(MeepleAiDbContext db)

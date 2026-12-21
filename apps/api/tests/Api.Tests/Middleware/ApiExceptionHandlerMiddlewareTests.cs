@@ -69,6 +69,35 @@ public class ApiExceptionHandlerMiddlewareTests
     }
 
     [Fact]
+    public async Task InvokeAsync_FluentValidationException_Returns422WithTheErrors_AndLogsWarningNotError()
+    {
+        // #5310: a validator's refusal is a client error. In FluentValidation 12 its exception no longer derives from
+        // ArgumentException, so the severity fell to the fallback: every 422 was logged as an unhandled error, and
+        // turning on the validators of the commands without a response would have multiplied them.
+        var refusal = new FluentValidation.ValidationException(new[]
+        {
+            new FluentValidation.Results.ValidationFailure("DisplayName", "Display name must not exceed 100 characters"),
+        });
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw refusal,
+            _loggerMock.Object,
+            _environmentMock.Object);
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(422);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        using var body = ParseErrorResponse(await reader.ReadToEndAsync(TestCancellationToken));
+        body.RootElement.GetProperty("error").GetString().Should().Be("validation_error");
+        body.RootElement.GetProperty("errors").GetProperty("DisplayName")[0].GetString()
+            .Should().Be("Display name must not exceed 100 characters");
+        VerifyLogLevel(LogLevel.Warning, Times.AtLeastOnce());
+        VerifyLogLevel(LogLevel.Error, Times.Never());
+    }
+
+    [Fact]
     public async Task InvokeAsync_UnhandledException_LogsError()
     {
         // #2953 (#6): a genuine 5xx (unmapped exception → 500) still logs Error.
@@ -251,6 +280,69 @@ public class ApiExceptionHandlerMiddlewareTests
         using var errorResponse = ParseErrorResponse(responseBody);
 
         errorResponse.RootElement.GetProperty("error").GetString().Should().Be("domain_error");
+    }
+
+    /// <summary>
+    /// #5315: la quota esaurita ha un codice suo, così il foglio «Chi gioca?» la riconosce da un dato del contratto e
+    /// non dal testo del messaggio. Lo stato resta 400, come per ogni <c>DomainException</c>.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_QuotaExceededException_Returns400WithTheQuotaCode()
+    {
+        var exception = new QuotaExceededException(
+            "SessionQuota",
+            "Session limit reached (3 active sessions for free tier).");
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("Session limit reached (3 active sessions for free tier).");
+    }
+
+    /// <summary>
+    /// #5362: the tracking-session quota of <c>POST /api/v1/game-sessions</c> was an
+    /// <see cref="InvalidOperationException"/>, which the middleware answers with its 500 fallback. As a
+    /// <see cref="QuotaExceededException"/> it takes the same 400 <c>quota_exceeded</c> as the live-session quota, with
+    /// the message the quota service wrote for the player.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_SessionQuotaExceededException_Returns400WithTheQuotaCode()
+    {
+        var exception = new Api.BoundedContexts.SessionTracking.Domain.Exceptions.SessionQuotaExceededException(
+            "Concurrent session limit reached (3 sessions for free tier).",
+            currentCount: 3,
+            maxAllowed: 3);
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("Concurrent session limit reached (3 sessions for free tier).");
     }
 
     [Fact]
@@ -912,5 +1004,62 @@ public class ApiExceptionHandlerMiddlewareTests
     {
         return JsonDocument.Parse(responseBody);
     }
-}
 
+    /// <summary>
+    /// #5386: the house-rule cap has its own code, so a client can say why the rule was refused. The status stays the 400
+    /// of every <c>DomainException</c>.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_HouseRuleLimitExceededException_Returns400WithItsCode()
+    {
+        var exception = new Api.BoundedContexts.AgentMemory.Domain.Exceptions.HouseRuleLimitExceededException(
+            "A game's memory cannot hold more than 20 house rules.");
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("house_rules_limit");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("A game's memory cannot hold more than 20 house rules.");
+    }
+
+    /// <summary>
+    /// #5421 — the cap on the notes and the glossary of a game's memory has its own code, as the house rules' cap does, and
+    /// the 400 of every <c>DomainException</c>.
+    /// </summary>
+    [Fact]
+    public async Task InvokeAsync_GameMemoryLimitExceededException_Returns400WithItsCode()
+    {
+        var exception = new Api.BoundedContexts.AgentMemory.Domain.Exceptions.GameMemoryLimitExceededException(
+            "A game's memory cannot hold more than 20 notes.");
+        var middleware = new ApiExceptionHandlerMiddleware(
+            next: (context) => throw exception,
+            _loggerMock.Object,
+            _environmentMock.Object);
+
+        _httpContext.Response.Body = new MemoryStream();
+
+        await middleware.InvokeAsync(_httpContext);
+
+        _httpContext.Response.StatusCode.Should().Be(400);
+        _httpContext.Response.Body.Seek(0, SeekOrigin.Begin);
+        using var reader = new StreamReader(_httpContext.Response.Body);
+        var responseBody = await reader.ReadToEndAsync(TestCancellationToken);
+        using var errorResponse = ParseErrorResponse(responseBody);
+
+        errorResponse.RootElement.GetProperty("error").GetString().Should().Be("game_memory_limit");
+        errorResponse.RootElement.GetProperty("message").GetString()
+            .Should().Be("A game's memory cannot hold more than 20 notes.");
+    }
+}

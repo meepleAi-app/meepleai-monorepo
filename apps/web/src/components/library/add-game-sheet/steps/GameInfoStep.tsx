@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/primitives/input';
 import { Label } from '@/components/ui/primitives/label';
 import { Textarea } from '@/components/ui/primitives/textarea';
 import { api } from '@/lib/api';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 import { useAddGameWizardStore } from '@/lib/stores/add-game-wizard-store';
 
 import { SuccessState } from './SuccessState';
@@ -168,10 +169,13 @@ export function GameInfoStep({ onSuccess, onAddAnother, onClose }: GameInfoStepP
           yearPublished: infoValues.yearPublished ?? null,
           description: infoValues.description ?? null,
         });
+        // La home «I miei giochi» (#5464) mostra il titolo e i giocatori del gioco privato.
+        void invalidateLibraryHome();
       }
 
       // Add game to library (works for all sources)
       const entry = await api.library.addGame(selectedGame.gameId);
+      void invalidateLibraryHome();
       setSavedEntryId(entry.id);
       onSuccess?.(entry.id);
     } catch (err) {

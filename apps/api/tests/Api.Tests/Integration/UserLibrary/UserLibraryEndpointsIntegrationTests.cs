@@ -4,7 +4,9 @@ using System.Text;
 using System.Text.Json;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
+using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Infrastructure.Entities.UserLibrary;
+using Api.SharedKernel.Services;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using Api.Tests.TestHelpers;
@@ -31,7 +33,9 @@ namespace Api.Tests.Integration.UserLibrary;
 /// — email univoca per chiamata — e i giochi referenziati sono id inesistenti (<c>Guid.NewGuid()</c>),
 /// quindi nessuna collisione fra test. I test del link scaduto (#4544) leggono e scrivono solo la
 /// riga del link che hanno creato, cercata per token; quelli delle gare (#4558) anche, e l'unico
-/// conteggio (i link attivi di un utente) e' filtrato per il proprio utente.
+/// conteggio (i link attivi di un utente) e' filtrato per il proprio utente. Il test della libreria
+/// piena (#5397) crea giochi di catalogo veri, con titoli univoci, e conta le voci di libreria del
+/// solo utente che ha creato: neanche lui collide con gli altri.
 /// </para>
 /// </summary>
 public sealed class UserLibraryEndpointsHostFixture(SharedTestcontainersFixture shared)
@@ -196,6 +200,69 @@ public sealed class UserLibraryEndpointsIntegrationTests : IClassFixture<UserLib
         (response.StatusCode == HttpStatusCode.BadRequest ||
             response.StatusCode == HttpStatusCode.NotFound ||
             response.StatusCode == HttpStatusCode.Unauthorized).Should().BeTrue($"Expected BadRequest, NotFound, or Unauthorized, got {response.StatusCode}");
+    }
+
+    /// <summary>
+    /// #5397 (D1 b): a full library is refused as a quota, with its own code, so the web says it in its own words and
+    /// never shows the server's text. The text, for the other clients of the API, offers no plan, and it does not say
+    /// «already in», which the endpoint would turn into a 409 «already in your library».
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5397")]
+    public async Task AddGameToLibrary_WithTheLibraryFull_Is400QuotaExceeded_WithoutAnOffer()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var (userId, sessionToken) = await TestSessionHelper.CreateUserSessionAsync(dbContext);
+        var limit = (await scope.ServiceProvider.GetRequiredService<ITierEnforcementService>()
+            .GetLimitsAsync(userId)).MaxLibraryGames;
+        limit.Should().BeInRange(1, 100, "the free plan has a small library");
+        for (var i = 0; i < limit; i++)
+        {
+            dbContext.UserLibraryEntries.Add(new UserLibraryEntryEntity
+            {
+                Id = Guid.NewGuid(),
+                UserId = userId,
+                SharedGameId = AddCatalogGame(dbContext, $"Owned {i}"),
+                AddedAt = DateTime.UtcNow,
+            });
+        }
+        var oneMore = AddCatalogGame(dbContext, "One more");
+        await dbContext.SaveChangesAsync();
+
+        var response = await _client.SendAsync(TestSessionHelper.CreateAuthenticatedRequest(
+            HttpMethod.Post, $"/api/v1/library/games/{oneMore}", sessionToken, new { IsFavorite = false }));
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
+        using (var json = JsonDocument.Parse(body))
+        {
+            json.RootElement.GetProperty("error").GetString().Should().Be("quota_exceeded", body);
+        }
+        body.Should().NotContainEquivalentOf("upgrade").And.NotContainEquivalentOf("subscription");
+        (await dbContext.UserLibraryEntries.AsNoTracking().CountAsync(e => e.UserId == userId)).Should().Be(limit);
+    }
+
+    private static Guid AddCatalogGame(MeepleAiDbContext dbContext, string title)
+    {
+        var game = new SharedGameEntity
+        {
+            Id = Guid.NewGuid(),
+            Title = title,
+            Description = "Integration test game",
+            ImageUrl = string.Empty,
+            ThumbnailUrl = string.Empty,
+            YearPublished = 2024,
+            MinPlayers = 2,
+            MaxPlayers = 4,
+            PlayingTimeMinutes = 45,
+            MinAge = 8,
+            Status = 1,
+            CreatedBy = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+        };
+        dbContext.SharedGames.Add(game);
+        return game.Id;
     }
 
     // ========================================
@@ -864,8 +931,80 @@ public sealed class UserLibraryEndpointsIntegrationTests : IClassFixture<UserLib
     }
 
     // ========================================
+    // OWNER'S NAME ON THE PUBLIC PAGE (#5323)
+    // ========================================
+    //
+    // GET /library/shared/{token} is anonymous: the token is the only credential. The owner's name goes to
+    // anyone holding the link, so it is never the address, nor the part before the «@», which an accepted
+    // invitation stores as the name. The database is shared by the class and users.Email is unique: every
+    // test makes its own address.
+
+    [Theory]
+    [InlineData("{email}")]          // the address itself
+    [InlineData("Marta ({email})")]  // a name holding the address
+    [InlineData("{local}")]          // the part before the «@», as an accepted invitation stores it
+    [InlineData("{LOCAL}")]          // the same, in another case
+    [InlineData("")]                 // a blank name: the old fallback was the part before the «@»
+    public async Task GetSharedLibrary_OwnerNameUnfitForThePublic_ShowsANeutralNameAndNoAddress(string nameTemplate)
+    {
+        var local = $"marta.rossi.{Guid.NewGuid():N}";
+        var email = $"{local}@example.test";
+        var name = nameTemplate
+            .Replace("{email}", email, StringComparison.Ordinal)
+            .Replace("{local}", local, StringComparison.Ordinal)
+            .Replace("{LOCAL}", local.ToUpperInvariant(), StringComparison.Ordinal);
+        var shareToken = await CreateShareLinkOfOwnerAsync(email, name);
+
+        using var response = await _client.GetAsync($"/api/v1/library/shared/{shareToken}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        body.Should().NotContainEquivalentOf(email, "an anonymous route never shows the owner's address");
+        body.Should().NotContainEquivalentOf(local, "nor the part of it before the @");
+        JsonDocument.Parse(body).RootElement.GetProperty("ownerDisplayName").GetString()
+            .Should().Be("Giocatore", "the library is still the owner's: only the name becomes neutral");
+    }
+
+    [Fact]
+    public async Task GetSharedLibrary_OwnerNameFitForThePublic_IsShownAsItIs()
+    {
+        var local = $"anna.verdi.{Guid.NewGuid():N}";
+        var email = $"{local}@example.test";
+        var shareToken = await CreateShareLinkOfOwnerAsync(email, "Anna");
+
+        using var response = await _client.GetAsync($"/api/v1/library/shared/{shareToken}");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, body);
+        body.Should().NotContainEquivalentOf(local);
+        JsonDocument.Parse(body).RootElement.GetProperty("ownerDisplayName").GetString()
+            .Should().Be("Anna", "a name fit to show stays as it is");
+    }
+
+    // ========================================
     // AIUTI DEI TEST SUL LINK DI CONDIVISIONE
     // ========================================
+
+    /// <summary>
+    /// An owner with the chosen address and name, and a share link created through the endpoint. The row is
+    /// changed before the first authenticated request, so no session reads the generated values.
+    /// </summary>
+    private async Task<string> CreateShareLinkOfOwnerAsync(string email, string displayName)
+    {
+        var (userId, token) = await CreateOwnerAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            var updated = await db.Users
+                .Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(u => u.Email, email)
+                    .SetProperty(u => u.DisplayName, displayName));
+            updated.Should().Be(1, "setup: the owner of this test gets the chosen address and name");
+        }
+
+        return await CreateShareLinkAsync(token);
+    }
 
     private async Task<string> CreateUserSessionTokenAsync() => (await CreateOwnerAsync()).Token;
 

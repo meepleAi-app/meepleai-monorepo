@@ -66,9 +66,7 @@ export function ResumeSessionPanel({ sessionId, onResume, className }: ResumeSes
     >
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h3 className="font-quicksand font-bold text-base sm:text-lg text-foreground">
-          {context.gameTitle}
-        </h3>
+        <h3 className="font-bold text-base sm:text-lg text-foreground">{context.gameTitle}</h3>
         <span className="text-xs text-muted-foreground flex items-center gap-1">
           <Clock className="h-3 w-3" aria-hidden="true" />
           {formatTimeAgo(context.pausedAt)}

@@ -62,9 +62,6 @@ internal static class DocumentProcessingServiceExtensions
         services.AddScoped<CitationPriorityService>(); // ISSUE-2051: Citation priority and deduplication
         services.AddScoped<IPdfDeduplicationService, PdfDeduplicationService>(); // Centralized PDF dedup rule (cover-config plan Task 1)
 
-        // Issue #3653: Private PDF progress streaming service (singleton for in-memory subscriber management)
-        services.AddSingleton<IPrivatePdfProgressStreamService, PrivatePdfProgressStreamService>();
-
         // Issue #4209: Generic PDF progress streaming service (supports both public and private PDFs)
         services.AddSingleton<IPdfProgressStreamService, PdfProgressStreamService>();
 
@@ -518,10 +515,11 @@ internal static class DocumentProcessingServiceExtensions
 
     /// <summary>
     /// Issue #2248 (epic #2242 Sub #6 Block B): periodic guard against the
-    /// silent-failure mode where PdfDocument.ProcessingState=Ready but
+    /// silent-failure mode where a catalog game has a public, indexed PDF but
     /// SharedGame.HasKnowledgeBase=false. Increments
-    /// <c>meepleai.pdf.indexed.no.kb.flag.total</c> for each drifted row.
-    /// SLO=0; any increment is a P1 alert.
+    /// <c>meepleai.pdf.indexed.no.kb.flag.total</c> for each game it raises.
+    /// SLO=0; any increment is a P1 alert. #5280: it also lowers the flag of a
+    /// game with no public index left, which is expected (own counter).
     /// </summary>
     private static void RegisterKbFlagDriftAuditJob(IServiceCollection services)
     {
@@ -538,7 +536,7 @@ internal static class DocumentProcessingServiceExtensions
                 .ForJob(jobKey)
                 .WithIdentity("KbFlagDriftAuditTrigger", "DocumentProcessing")
                 .WithCronSchedule("0 */10 * * * ?") // Every 10 minutes
-                .WithDescription("Audits Ready PDFs against SharedGame.HasKnowledgeBase invariant (#2248)")
+                .WithDescription("Reconciles SharedGame.HasKnowledgeBase with the public, indexed PDFs (#2248, #5280)")
             );
         });
     }

@@ -79,7 +79,7 @@ internal sealed class ApproveShareRequestCommandHandler : ICommandHandler<Approv
         // After Approve, which can still refuse: a refused approval leaves no copied file behind. The rows of the
         // copies are saved together with the approval; a copy that fails refuses it (409).
         var copied = await ShareRequestApprovalDocuments
-            .CopyAttachedAsync(_documentService, shareRequest, destination, cancellationToken)
+            .CopyAttachedAsync(_documentService, shareRequest, destination, command.AdminId, cancellationToken)
             .ConfigureAwait(false);
         if (copied.Count > 0)
         {

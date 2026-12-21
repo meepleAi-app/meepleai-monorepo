@@ -3,6 +3,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameToolkit;
 using Api.Services;
+using Api.SharedKernel.Domain.Validation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,7 +18,8 @@ namespace Api.BoundedContexts.GameToolkit.Application.Queries.GetToolkitDetail;
 /// <remarks>
 /// Cache strategy (PR #732 §5.3.1): per-viewer 10min HybridCache, since
 /// <c>ViewerContext.IsOwner</c> / <c>HasInstalled</c> / <c>CanRate</c> all
-/// vary by caller. Cache key: <c>toolkits:{toolkitId}:detail:{viewerId}</c>.
+/// vary by caller. Cache key: <c>toolkits:{toolkitId}:detail:v2:{viewerId}</c>; #5333 moved it to <c>v2</c>, so
+/// an entry written with the author's raw name is not served.
 /// Tagged with <c>"toolkit:{id}"</c> for downstream invalidation by the
 /// install command (cf. <see cref="GameToolkit.Application.Commands.InstallToolkit"/>).
 ///
@@ -60,7 +62,7 @@ internal sealed class GetToolkitDetailQueryHandler
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var cacheKey = $"toolkits:{request.ToolkitId:N}:detail:{request.ViewerId:N}";
+        var cacheKey = $"toolkits:{request.ToolkitId:N}:detail:v2:{request.ViewerId:N}";
 
         // Wrap in a class container so HybridCache's class constraint accepts
         // the nullable detail (record is reference type but we still need a
@@ -127,10 +129,12 @@ internal sealed class GetToolkitDetailQueryHandler
             .FirstOrDefaultAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        var authorName = author?.DisplayName
-            ?? (string.IsNullOrWhiteSpace(author?.Email)
-                ? "Unknown author"
-                : author!.Email);
+        // #5333: any signed-in user reads a published toolkit, and with invitation-only registration that is a
+        // stranger: the author's name never is, or holds, their address, nor is the part of it before the «@».
+        // The synthetic description below carries the same name. The author reading their own toolkit is no stranger.
+        var authorName = isOwner
+            ? PlayerDisplayNames.ForOthers(author?.DisplayName, author?.Email, PlayerDisplayNames.Player)
+            : PlayerDisplayNames.ForPublic(author?.DisplayName, author?.Email, PlayerDisplayNames.Player);
 
         var (toolsCount, kbDocsCount) = ComputeToolAndKbCounts(entity);
 

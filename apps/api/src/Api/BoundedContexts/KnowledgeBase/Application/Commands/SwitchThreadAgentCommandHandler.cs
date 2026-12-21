@@ -29,7 +29,7 @@ internal class SwitchThreadAgentCommandHandler : ICommandHandler<SwitchThreadAge
 
         var thread = await _threadRepository.GetByIdAsync(command.ThreadId, cancellationToken).ConfigureAwait(false);
         if (thread == null)
-            throw new InvalidOperationException($"Thread with ID {command.ThreadId} not found");
+            throw new NotFoundException("ChatThread", command.ThreadId.ToString());
 
         // #4998: pre-check state so a closed thread maps to 409 (not 500), as in CloseThreadCommandHandler
         // (#3224); the domain guard in SwitchAgent() stays as defense-in-depth.

@@ -1,5 +1,6 @@
 using Api.BoundedContexts.GameManagement.Application.Queries.Session;
 using Api.Infrastructure;
+using Api.Middleware.Exceptions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Api.SharedKernel.Domain.Validation;
@@ -21,6 +22,22 @@ internal sealed class GetSessionParticipantsQueryHandler : IRequestHandler<GetSe
 
     public async Task<IReadOnlyList<SessionParticipantDto>> Handle(GetSessionParticipantsQuery request, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(request);
+
+        // #5338: only who is part of the game reads who joined it; anyone else gets the answer of a game that does not exist.
+        var viewer = request.ViewerId;
+        var isPartOfTheGame = await _dbContext.LiveGameSessions
+            .AnyAsync(s => s.Id == request.SessionId
+                    && (s.CreatedByUserId == viewer
+                        || _dbContext.SessionPlayers.Any(p => p.LiveGameSessionId == s.Id && p.UserId == viewer && p.IsActive)
+                        || _dbContext.SessionParticipants.Any(p => p.SessionId == s.Id && p.UserId == viewer)),
+                cancellationToken)
+            .ConfigureAwait(false);
+        if (!isPartOfTheGame)
+        {
+            throw new NotFoundException("LiveGameSession", request.SessionId.ToString());
+        }
+
         var participants = await _dbContext.SessionParticipants
             .Where(p => p.SessionId == request.SessionId)
             .OrderBy(p => p.JoinedAt)

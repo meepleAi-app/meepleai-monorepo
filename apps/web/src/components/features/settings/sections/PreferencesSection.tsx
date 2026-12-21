@@ -61,7 +61,7 @@ export function PreferencesSection(): React.JSX.Element {
 
   return (
     <section className="bg-card border border-border rounded-lg p-5 space-y-4">
-      <h3 className="font-quicksand font-bold text-foreground">Preferences</h3>
+      <h3 className="font-bold text-foreground">Preferences</h3>
 
       <div className="space-y-2">
         <label

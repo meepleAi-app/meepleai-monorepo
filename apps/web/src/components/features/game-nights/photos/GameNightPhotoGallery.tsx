@@ -66,7 +66,7 @@ export function GameNightPhotoGallery({
         className={clsx('flex flex-col gap-2', className)}
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-display text-base font-extrabold text-foreground">
+          <h2 className="text-base font-extrabold text-foreground">
             <span aria-hidden="true" className="mr-1.5">
               📷
             </span>
@@ -95,7 +95,7 @@ export function GameNightPhotoGallery({
   return (
     <section data-slot="game-night-photos" className={clsx('flex flex-col gap-2', className)}>
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-base font-extrabold text-foreground">
+        <h2 className="text-base font-extrabold text-foreground">
           <span aria-hidden="true" className="mr-1.5">
             📷
           </span>

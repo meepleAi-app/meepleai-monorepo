@@ -21,9 +21,6 @@ import type { UserGameDto } from '@/lib/api/dashboard-client';
 const KbDrawerSheet = dynamic(() => import('./KbDrawerSheet').then(m => m.KbDrawerSheet), {
   ssr: false,
 });
-const ChatDrawerSheet = dynamic(() => import('./ChatDrawerSheet').then(m => m.ChatDrawerSheet), {
-  ssr: false,
-});
 const SessionDrawerSheet = dynamic(
   () => import('./SessionDrawerSheet').then(m => m.SessionDrawerSheet),
   { ssr: false }
@@ -70,7 +67,6 @@ export function MeepleUserLibraryCard({
 }: MeepleUserLibraryCardProps) {
   // Drawer states — opened via connections click handlers
   const [kbDrawerOpen, setKbDrawerOpen] = useState(false);
-  const [chatDrawerOpen, setChatDrawerOpen] = useState(false);
   const [sessionDrawerOpen, setSessionDrawerOpen] = useState(false);
 
   // Build metadata chips
@@ -85,7 +81,8 @@ export function MeepleUserLibraryCard({
   const badge = game.isOwned ? 'Owned' : game.inWishlist ? 'Wishlist' : undefined;
 
   // Build connections. UserGameDto only has playCount; other counts default to 0
-  // (drawers expose the actual data when opened).
+  // (drawers expose the actual data when opened). The Chat slot has no drawer: with the
+  // game id it is a link to the one chat of the game (#5367).
   // TODO: deferred Task 5/6 in plan — wire real KB/chat counts via batch endpoint.
   const connections = useMemo(
     () =>
@@ -97,14 +94,13 @@ export function MeepleUserLibraryCard({
         },
         {
           onKbClick: () => setKbDrawerOpen(true),
-          onChatClick: () => setChatDrawerOpen(true),
           onSessionClick: () => setSessionDrawerOpen(true),
           onKbPlus: () => setKbDrawerOpen(true),
-          onChatPlus: () => setChatDrawerOpen(true),
           onSessionPlus: () => setSessionDrawerOpen(true),
-        }
+        },
+        game.id
       ),
-    [game.playCount]
+    [game.id, game.playCount]
   );
 
   return (
@@ -132,12 +128,6 @@ export function MeepleUserLibraryCard({
       <KbDrawerSheet
         open={kbDrawerOpen}
         onOpenChange={setKbDrawerOpen}
-        gameId={game.id}
-        gameTitle={game.title}
-      />
-      <ChatDrawerSheet
-        open={chatDrawerOpen}
-        onOpenChange={setChatDrawerOpen}
         gameId={game.id}
         gameTitle={game.title}
       />

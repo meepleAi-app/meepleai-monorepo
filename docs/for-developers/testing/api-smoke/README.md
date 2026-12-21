@@ -144,7 +144,7 @@ ADR-054 (post-MVP) rinominerà gli endpoint a `play-session/chat-thread/chat-his
 
 ### KB management endpoints
 
-- `POST /games/{gameId:guid}/kb/reindex` — synchronous re-embed all chunks of all PDFs (returns 202 + jobId + status="completed"; future enhancement: true async background job).
+- `POST /games/{gameId:guid}/kb/reindex` — queues the re-chunk and re-embed of the game's KB (202 + jobId + status="queued", "completed" only when there is nothing to index; ADR-057). Since #5332 only the staff (editor or above) rebuilds a catalog game's KB, the owner a private game's: the collection's regular user gets a plain 403 even after declaring ownership (`kb/02`), and an unknown game 403 (`kb/06`). One reindex of a game at a time (409).
 - `POST /games/{gameId:guid}/kb/raptor/rebuild` — rebuild RAPTOR summary tree, **tier-gated**: free-tier → 403 with `{ "error": "TIER_FEATURE_LOCKED", "feature": "RaptorRebuild" }`.
 
 ### Cascade-delete (existing, verified by SG2)
@@ -184,9 +184,9 @@ The reindex endpoint is intentionally idempotent for unknown or empty gameIds. I
 5. `thread.CloseThread()` su ognuno
 6. Persist via `IUnitOfWork.SaveChangesAsync` (ChatThreadRepository usa Unit-of-Work pattern, non auto-save)
 
-### Tier quota gate
+### Tier quota gate (storia)
 
-`CreateUserAgentCommandHandler` pre-check: se user ha già `MaxAgentSlots` agenti attivi (free-tier=1) → `TierQuotaExceededException` → 402 con `error="AGENT_SLOT_QUOTA_EXCEEDED"`.
+Storia: `CreateUserAgentCommandHandler` rifiutava un agente oltre `MaxAgentSlots` (free-tier=1) con `TierQuotaExceededException`, 402 `error="AGENT_SLOT_QUOTA_EXCEEDED"`. Il gestore non esiste più, e l'eccezione, che nessuno lanciava, è stata tolta con #5397.
 
 ### System-agent guard
 
@@ -198,7 +198,7 @@ The reindex endpoint is intentionally idempotent for unknown or empty gameIds. I
 
 - `AutoCreateAgentOnPdfReadyHandler` no longer swallows agent-creation failures silently. The catch block now publishes `AutoAgentCreationFailedEvent` (MediatR `INotification`) with structured fields:
   - `PdfDocumentId` / `GameId` / `UserId`
-  - `ErrorCode`: maps known exceptions → `AGENT_SLOT_QUOTA_EXCEEDED` (TierQuotaExceededException), `TIER_FEATURE_LOCKED` (TierFeatureLockedException), or generic `AGENT_CREATION_FAILED`
+  - `ErrorCode`: maps known exceptions → `AGENT_SLOT_QUOTA_EXCEEDED`, `TIER_FEATURE_LOCKED` (TierFeatureLockedException), or generic `AGENT_CREATION_FAILED`. The handler is gone, and so is `TierQuotaExceededException`, the source of the first code (#5397)
   - `Reason`: original exception message
 
 Downstream consumers (UserNotifications BC) can subscribe to surface this to the user via in-app notification or email. **Carry-forward**: actual user-visible notification delivery is a follow-up enhancement — this PR establishes the observability contract.

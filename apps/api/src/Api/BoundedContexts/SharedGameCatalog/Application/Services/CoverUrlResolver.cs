@@ -340,6 +340,60 @@ internal static class CoverUrlResolver
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// #5305 — le chiavi fisiche da cui leggere la copertina che mostra la card del gioco, nell'ordine in
+    /// cui <see cref="ResolveForContextWithSourceAsync"/> con <see cref="CoverContext.Card"/> prova le sue
+    /// fonti: l'assegnazione dell'admin (prima il ritaglio, poi la chiave base della sorgente scelta), poi
+    /// la precedenza implicita di <see cref="ResolvePublicWithSourceAsync"/> (PDF, BGG ri-ospitata,
+    /// Wikidata). Nessun I/O: dice dove guardare, non se l'oggetto c'è.
+    /// </summary>
+    /// <remarks>
+    /// Le usa il calcolo della tinta del gioco. Se cambia la precedenza della card, va cambiata anche qui:
+    /// i test <c>CardCoverCandidateKeysTests</c> fissano l'ordine. Le colonne <c>ImageUrl</c> e
+    /// <c>ThumbnailUrl</c> non compaiono: possono contenere URL di BGG, e la tinta si calcola solo da
+    /// oggetti del nostro storage (ADR-059 §5). Anche la copertina dell'utente (L3) resta fuori: la tinta è
+    /// del gioco, uguale per tutti.
+    /// </remarks>
+    internal static IReadOnlyList<string> CardCoverCandidateKeys(CardCoverKeys keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        var candidates = new List<string>(capacity: 5);
+
+        void Add(string? physicalKey)
+        {
+            if (!string.IsNullOrWhiteSpace(physicalKey) && !candidates.Contains(physicalKey, StringComparer.Ordinal))
+            {
+                candidates.Add(physicalKey);
+            }
+        }
+
+        string? Physical(CoverKind kind, string? dbKey) =>
+            string.IsNullOrWhiteSpace(dbKey) ? null : CoverKeyBuilder.PhysicalKeyFor(kind, dbKey);
+
+        string? DbKeyFor(CoverKind kind) => kind switch
+        {
+            CoverKind.Pdf => keys.PdfCoverR2Key,
+            CoverKind.Bgg => keys.BggCoverR2Key,
+            CoverKind.Wikidata => keys.WikidataCoverR2Key,
+            CoverKind.Manual => keys.ManualCoverR2Key,
+            _ => null,
+        };
+
+        if (keys.CardAssignmentSource is { } pinned)
+        {
+            Add(keys.CardCropR2Key);
+            var kind = pinned.ToCoverKind();
+            Add(Physical(kind, DbKeyFor(kind)));
+        }
+
+        Add(Physical(CoverKind.Pdf, keys.PdfCoverR2Key));
+        Add(Physical(CoverKind.Bgg, keys.BggCoverR2Key));
+        Add(Physical(CoverKind.Wikidata, keys.WikidataCoverR2Key));
+
+        return candidates;
+    }
+
     /// <summary>Selects the entity column holding the base (suffix-free) DB key for a source kind.</summary>
     private static string? SourceDbKey(SharedGameEntity sharedGame, CoverKind kind) => kind switch
     {

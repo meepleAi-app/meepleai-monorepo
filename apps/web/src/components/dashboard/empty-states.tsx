@@ -49,10 +49,8 @@ export function EmptyState({ variant, onAction }: EmptyStateProps) {
         <div className="text-6xl mb-4" role="img" aria-label={config.title}>
           {config.icon}
         </div>
-        <h3 className="font-quicksand font-semibold text-lg mb-2">{config.title}</h3>
-        <p className="text-sm text-muted-foreground mb-6 max-w-md font-nunito">
-          {config.description}
-        </p>
+        <h3 className="font-semibold text-lg mb-2">{config.title}</h3>
+        <p className="text-sm text-muted-foreground mb-6 max-w-md">{config.description}</p>
         {onAction && (
           <Button onClick={onAction} variant="outline" className="min-h-[44px]">
             {config.actionLabel}

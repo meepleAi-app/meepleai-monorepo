@@ -1,5 +1,5 @@
 /**
- * GamePicker — Unit tests for the 5 canonical states.
+ * GamePicker — Unit tests for the 3 canonical states.
  *
  * Issue #2089 — Unified GamePicker shared component.
  *
@@ -7,8 +7,8 @@
  *   1. loading       — input shows aria-busy + loader visible during search
  *   2. error         — alert on the page, with a retry, when the API fails (replaces silent catch{})
  *   3. empty         — "Nessun risultato" status when search has no matches
- *   4. manual-entry  — allowManualEntry=true surfaces a manual-input + "Usa" button
- *   5. manual-unknown-warning — selecting a manual entry surfaces the AI-not-available alert
+ *
+ * The manual entry and its warning went with their only users, the session wizards (#5315).
  *
  * Plus: source dispatch contract (library | catalog | both) using mocked api.
  */
@@ -202,61 +202,6 @@ describe('GamePicker', () => {
       expect(screen.getByTestId('game-picker-empty')).toBeInTheDocument();
     });
     expect(screen.getByTestId('game-picker-empty')).toHaveTextContent(/nessun risultato/i);
-  });
-
-  // -------------------------------------------------------------------------
-  // State 4: Manual entry
-  // -------------------------------------------------------------------------
-  it('renders manual-entry input when allowManualEntry=true', () => {
-    renderPicker(<GamePicker source="library" value={null} onChange={vi.fn()} allowManualEntry />);
-
-    expect(screen.getByTestId('game-picker-manual-input')).toBeInTheDocument();
-    expect(screen.getByTestId('game-picker-manual-confirm')).toBeInTheDocument();
-  });
-
-  it('does NOT render manual-entry input when allowManualEntry=false (default)', () => {
-    renderPicker(<GamePicker source="library" value={null} onChange={vi.fn()} />);
-
-    expect(screen.queryByTestId('game-picker-manual-input')).not.toBeInTheDocument();
-  });
-
-  it('emits a manual GameOption when the user confirms a manual entry', () => {
-    const onChange = vi.fn();
-    renderPicker(<GamePicker source="library" value={null} onChange={onChange} allowManualEntry />);
-
-    fireEvent.change(screen.getByTestId('game-picker-manual-input'), {
-      target: { value: 'Homebrew Game' },
-    });
-    fireEvent.click(screen.getByTestId('game-picker-manual-confirm'));
-
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Homebrew Game',
-        manual: true,
-      })
-    );
-  });
-
-  // -------------------------------------------------------------------------
-  // State 5: Manual-unknown warning
-  // -------------------------------------------------------------------------
-  it('shows the manual-unknown warning when the selected value is manual', () => {
-    const value: GameOption = { id: 'manual-foo', title: 'Foo', manual: true };
-
-    renderPicker(<GamePicker source="library" value={value} onChange={vi.fn()} />);
-
-    expect(screen.getByTestId('game-picker-manual-warning')).toBeInTheDocument();
-    expect(screen.getByTestId('game-picker-manual-warning')).toHaveTextContent(
-      /gioco non riconosciuto/i
-    );
-  });
-
-  it('does NOT show the manual-unknown warning for a non-manual (library/catalog) selection', () => {
-    const value: GameOption = { id: 'game-1', title: 'Wingspan' };
-
-    renderPicker(<GamePicker source="library" value={value} onChange={vi.fn()} />);
-
-    expect(screen.queryByTestId('game-picker-manual-warning')).not.toBeInTheDocument();
   });
 
   // -------------------------------------------------------------------------
@@ -790,7 +735,6 @@ describe('GamePicker', () => {
           value={null}
           onChange={vi.fn()}
           showLibraryWhenEmpty
-          allowManualEntry
           disabled
         />
       );
@@ -799,8 +743,6 @@ describe('GamePicker', () => {
       });
 
       expect(screen.getByTestId('game-picker-input')).toBeDisabled();
-      expect(screen.getByTestId('game-picker-manual-input')).toBeDisabled();
-      expect(screen.getByTestId('game-picker-manual-confirm')).toBeDisabled();
       expect(mockGetLibrary).not.toHaveBeenCalled();
     });
 

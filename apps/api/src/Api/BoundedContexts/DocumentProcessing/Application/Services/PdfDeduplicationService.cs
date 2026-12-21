@@ -32,14 +32,15 @@ internal sealed class PdfDeduplicationService : IPdfDeduplicationService
     {
         // Private: only the PDF of the same game (#4317): a private game has its own PDF and its own index. It comes
         // first because that is how a record naming both ids is stored (the chunked upload keeps the private id and
-        // drops the catalog one). Catalog: across all users, but only the PDFs of THAT game (#4326): a private PDF is
+        // drops the catalog one). Catalog: across all users, but only the PDFs of THAT game (#4326), and only those the
+        // uploader may read — the public ones and their own (#5281): another user's private PDF is theirs. A private PDF is
         // not a catalog document, and retrieval reads a game's documents by its own id. No game named: the user's own
         // PDFs, whatever game.
         var existing = privateGameId.HasValue
             ? await _repo.FindByContentHashForPrivateGameAsync(contentHash, userId, privateGameId.Value, cancellationToken)
                 .ConfigureAwait(false)
             : sharedGameId.HasValue
-                ? await _repo.FindByContentHashForCatalogGameAsync(contentHash, sharedGameId.Value, cancellationToken)
+                ? await _repo.FindByContentHashForCatalogGameAsync(contentHash, sharedGameId.Value, userId, cancellationToken)
                     .ConfigureAwait(false)
                 : await _repo.FindByContentHashForUserAsync(contentHash, userId, cancellationToken).ConfigureAwait(false);
 

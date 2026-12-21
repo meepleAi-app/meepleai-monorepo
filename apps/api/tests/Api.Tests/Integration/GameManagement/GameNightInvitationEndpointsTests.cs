@@ -31,16 +31,19 @@ namespace Api.Tests.Integration.GameManagement;
 /// </para>
 /// <para>
 /// Il doppio del servizio email vive quanto la classe, non quanto il test, perche' l'host e'
-/// costruito una volta. Qui e' innocuo: nessun test lo interroga (<c>grep _emailServiceMock</c>
-/// trova solo la dichiarazione, la configurazione e la registrazione), serve soltanto a non
-/// aprire una connessione SMTP. Se un domani un test ci facesse <c>Verify</c>, conterebbe anche
-/// le chiamate dei test precedenti.
+/// costruito una volta: un <c>Verify</c> conta anche le chiamate dei test precedenti della stessa
+/// classe. Questa classe non lo interroga, serve soltanto a non aprire una connessione SMTP.
+/// <see cref="GameNightGuestInvitationResendEndpointsTests"/> (#4706) si', e per questo conta solo
+/// le chiamate verso l'indirizzo, unico, di ciascun test; ogni classe ha la sua istanza della fixture.
 /// </para>
 /// </remarks>
 public sealed class GameNightInvitationHostFixture(SharedTestcontainersFixture shared)
     : SharedHostPerTestDatabaseFixture(shared, "game_night_invite_e2e")
 {
     private readonly Mock<IGameNightEmailService> _emailServiceMock = new();
+
+    /// <summary>The email double, for the tests that count what was sent (#4706).</summary>
+    internal Mock<IGameNightEmailService> EmailService => _emailServiceMock;
 
     protected override Dictionary<string, string?>? ExtraConfiguration => new()
     {
@@ -86,7 +89,7 @@ public sealed class GameNightInvitationHostFixture(SharedTestcontainersFixture s
 [Collection("Integration-GroupC")]
 [Trait("Category", TestCategories.Integration)]
 [Trait("BoundedContext", "GameManagement")]
-public sealed class GameNightInvitationEndpointsTests
+public sealed partial class GameNightInvitationEndpointsTests
     : IClassFixture<GameNightInvitationHostFixture>, IAsyncLifetime
 {
     private readonly GameNightInvitationHostFixture _hostFixture;
@@ -734,14 +737,11 @@ public sealed class GameNightInvitationEndpointsTests
     }
 
     [Fact]
-    public async Task RespondByToken_WithDisplayNameOver120Chars_Returns400()
+    public async Task RespondByToken_WithDisplayNameOver120Chars_Returns422()
     {
-        // Issue #1169: payload-level length cap enforced by the endpoint guard
-        // (validation pipeline behavior is not wired for `ICommand` requests
-        // in this codebase — see ICommand : IRequest, no TResponse; MediatR
-        // IPipelineBehavior<TReq, Unit> is not auto-registered). The endpoint
-        // therefore rejects oversize input BEFORE reaching the handler to
-        // guarantee the 400 response without relying on pipeline behaviors.
+        // Issue #1169: payload-level length cap. #5310: RespondToGameNightInvitationByTokenCommandValidator's, in
+        // ValidationBehavior, since the validators of the commands without a response run (422 with the field); the
+        // endpoint checked it by hand until then (400).
         var organizerId = Guid.NewGuid();
         var gameNightId = await SeedGameNightAsync(organizerId);
         var invitation = await SeedInvitationAsync(gameNightId, organizerId);
@@ -752,7 +752,8 @@ public sealed class GameNightInvitationEndpointsTests
             $"/api/v1/game-nights/invitations/{invitation.Token}/respond",
             new { Response = "Accepted", DisplayName = tooLongName });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("ResponderDisplayName");
 
         // Persistence must be untouched on validation failure.
         using var scope = _factory.Services.CreateScope();

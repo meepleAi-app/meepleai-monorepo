@@ -13,13 +13,13 @@ export default function UserNotFound() {
         <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-[hsla(25,95%,38%,0.1)]">
           <UserX className="h-7 w-7 text-[hsl(25,95%,38%)]" />
         </div>
-        <h2 className="mb-2 font-quicksand text-xl font-bold text-[#2D2A26]">Utente non trovato</h2>
-        <p className="mb-6 font-nunito text-sm text-[#6B665C]">
+        <h2 className="mb-2 text-xl font-bold text-[#2D2A26]">Utente non trovato</h2>
+        <p className="mb-6 text-sm text-[#6B665C]">
           L&apos;utente richiesto non esiste o è stato rimosso.
         </p>
         <Button
           asChild
-          className="bg-[hsl(25,95%,38%)] font-quicksand font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
+          className="bg-[hsl(25,95%,38%)] font-semibold text-white hover:bg-[hsl(25,95%,45%)]"
         >
           <Link href="/admin/users">
             <ArrowLeft className="mr-2 h-4 w-4" />

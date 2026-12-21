@@ -120,7 +120,7 @@ export default function WishlistPage(): JSX.Element {
             <span aria-hidden="true" className="text-2xl sm:text-3xl">
               ❤️
             </span>
-            <h1 className="font-quicksand text-2xl font-bold text-foreground sm:text-3xl">
+            <h1 className="text-2xl font-bold text-foreground sm:text-3xl">
               {t('pages.library.wishlist.hero.title')}
             </h1>
           </div>

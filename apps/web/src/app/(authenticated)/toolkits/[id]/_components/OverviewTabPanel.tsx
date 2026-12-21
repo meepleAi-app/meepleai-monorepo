@@ -68,18 +68,14 @@ export function OverviewTabPanel({ toolkit, labels, hidden }: OverviewTabPanelPr
       className="flex flex-col gap-6"
     >
       <section>
-        <h2 className="mb-2 font-bold font-[Quicksand] text-lg text-foreground">
-          {labels.descriptionHeading}
-        </h2>
+        <h2 className="mb-2 font-bold text-lg text-foreground">{labels.descriptionHeading}</h2>
         <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
           {toolkit.description || unknown}
         </p>
       </section>
 
       <section>
-        <h2 className="mb-2 font-bold font-[Quicksand] text-lg text-foreground">
-          {labels.metaHeading}
-        </h2>
+        <h2 className="mb-2 font-bold text-lg text-foreground">{labels.metaHeading}</h2>
         <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
           <div>
             <dt className="font-mono uppercase tracking-wider text-muted-foreground">
@@ -113,9 +109,7 @@ export function OverviewTabPanel({ toolkit, labels, hidden }: OverviewTabPanelPr
       </section>
 
       <section>
-        <h2 className="mb-2 font-bold font-[Quicksand] text-lg text-foreground">
-          {labels.includesHeading}
-        </h2>
+        <h2 className="mb-2 font-bold text-lg text-foreground">{labels.includesHeading}</h2>
         <ToolkitIncludesGrid
           agentName={toolkit.agent.name}
           kbDocsCount={toolkit.kbDocsCount}

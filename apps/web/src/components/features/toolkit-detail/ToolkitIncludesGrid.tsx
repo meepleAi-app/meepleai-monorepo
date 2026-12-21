@@ -45,9 +45,7 @@ function Cell({ icon, title, value }: CellProps): JSX.Element {
         <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           {title}
         </div>
-        <div className="line-clamp-1 font-bold font-[Quicksand] text-sm text-foreground">
-          {value}
-        </div>
+        <div className="line-clamp-1 font-bold text-sm text-foreground">{value}</div>
       </div>
     </div>
   );

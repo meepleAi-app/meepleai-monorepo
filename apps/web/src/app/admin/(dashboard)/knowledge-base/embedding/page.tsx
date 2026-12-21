@@ -102,9 +102,7 @@ export default function EmbeddingServicePage() {
           {/* Panel header */}
           <div className="flex items-center gap-2.5 border-b border-border/60 bg-background px-3.5 py-2.5">
             <BrainCircuitIcon className="h-4 w-4 text-entity-kb shrink-0" />
-            <h2 className="font-quicksand text-[13px] font-extrabold text-foreground">
-              Service Status
-            </h2>
+            <h2 className="text-[13px] font-extrabold text-foreground">Service Status</h2>
             <StatusBadge status={info?.status ?? 'unknown'} />
           </div>
 
@@ -178,9 +176,7 @@ export default function EmbeddingServicePage() {
         <>
           <div className="flex items-center gap-2">
             <ActivityIcon className="h-4 w-4 text-entity-kb" />
-            <h2 className="font-quicksand text-[13px] font-extrabold text-foreground">
-              Throughput Metrics
-            </h2>
+            <h2 className="text-[13px] font-extrabold text-foreground">Throughput Metrics</h2>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {/* Total Requests */}
@@ -188,7 +184,7 @@ export default function EmbeddingServicePage() {
               <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Total Requests
               </span>
-              <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+              <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
                 {metrics?.requestsTotal?.toLocaleString() ?? '0'}
               </span>
             </div>
@@ -198,7 +194,7 @@ export default function EmbeddingServicePage() {
               <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Total Failures
               </span>
-              <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-entity-event leading-tight">
+              <span className="text-[28px] font-extrabold tabular-nums text-entity-event leading-tight">
                 {metrics?.failuresTotal?.toLocaleString() ?? '0'}
               </span>
             </div>
@@ -209,7 +205,7 @@ export default function EmbeddingServicePage() {
                 Failure Rate
               </span>
               <span
-                className={`font-quicksand text-[28px] font-extrabold tabular-nums leading-tight ${
+                className={`text-[28px] font-extrabold tabular-nums leading-tight ${
                   metrics?.failureRate && metrics.failureRate > 5
                     ? 'text-entity-event'
                     : 'text-entity-toolkit'
@@ -224,11 +220,9 @@ export default function EmbeddingServicePage() {
               <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Avg Duration
               </span>
-              <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+              <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
                 {`${metrics?.avgDurationMs ?? 0}`}
-                <span className="font-quicksand text-[14px] font-bold text-muted-foreground ml-0.5">
-                  ms
-                </span>
+                <span className="text-[14px] font-bold text-muted-foreground ml-0.5">ms</span>
               </span>
             </div>
 
@@ -237,11 +231,9 @@ export default function EmbeddingServicePage() {
               <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Total Duration
               </span>
-              <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+              <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
                 {`${((metrics?.durationMsSum ?? 0) / 1000).toFixed(1)}`}
-                <span className="font-quicksand text-[14px] font-bold text-muted-foreground ml-0.5">
-                  s
-                </span>
+                <span className="text-[14px] font-bold text-muted-foreground ml-0.5">s</span>
               </span>
             </div>
 
@@ -250,7 +242,7 @@ export default function EmbeddingServicePage() {
               <span className="font-mono text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Characters Processed
               </span>
-              <span className="font-quicksand text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
+              <span className="text-[28px] font-extrabold tabular-nums text-foreground leading-tight">
                 {(metrics?.totalCharsSum ?? 0).toLocaleString()}
               </span>
             </div>

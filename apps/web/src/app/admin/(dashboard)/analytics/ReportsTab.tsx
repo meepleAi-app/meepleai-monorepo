@@ -6,9 +6,7 @@ export function ReportsTab() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold tracking-tight text-foreground">
-          Reports
-        </h2>
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">Reports</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Generate and download platform reports.
         </p>

@@ -97,7 +97,7 @@ test.describe('Complete First-Time Journey', () => {
     console.log('  ✅ Admin authenticated (no 2FA required)');
 
     // Wait for dashboard redirect
-    await page.waitForURL('/dashboard', { timeout: 15000 });
+    await page.waitForURL('/library', { timeout: 15000 });
     console.log('  ✅ Redirected to dashboard');
 
     console.log('✅ Phase 2 Complete: Admin Logged In\n');

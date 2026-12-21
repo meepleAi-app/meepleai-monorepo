@@ -62,7 +62,7 @@ export function GameCoverPlaceholder({ gameId, title, className }: GameCoverPlac
 
       {/* Initials — main visual anchor */}
       <span
-        className="relative z-10 select-none font-quicksand font-bold tracking-wider"
+        className="relative z-10 select-none font-bold tracking-wider"
         style={{
           fontSize: 'clamp(1.5rem, 14cqi, 4rem)',
           textShadow: '0 1px 2px rgba(0,0,0,0.35)',

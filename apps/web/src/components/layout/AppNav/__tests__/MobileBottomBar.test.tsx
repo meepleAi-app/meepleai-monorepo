@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
 vi.mock('next/link', () => ({
   default: ({ children, href, ...props }: any) => (
@@ -9,106 +9,116 @@ vi.mock('next/link', () => ({
   ),
 }));
 
+let mockPathname = '/library';
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/library',
-}));
-
-vi.mock('@/hooks/queries/useCurrentUser', () => ({
-  useCurrentUser: () => ({
-    data: { displayName: 'Aaron', email: 'aaron@test.com', role: 'admin' },
-  }),
+  usePathname: () => mockPathname,
 }));
 
 import { MobileBottomBar, isImmersiveRoute } from '@/components/layout/AppNav/MobileBottomBar';
+import { PRIMARY_SECTIONS } from '@/config/navigation';
 import { useLiveSessionStore } from '@/lib/stores/live-session-store';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
-describe('MobileBottomBar', () => {
-  it('renders the 5 fixed sp4 tabs (Dashboard tab labelled "Home")', () => {
-    render(<MobileBottomBar />);
-    expect(screen.getByText('Home')).toBeDefined();
-    expect(screen.getByText('Libreria')).toBeDefined();
-    // PR #2279 (#2190 nav cleanup, 2026-06-13) renamed "Hub" → "Games".
-    expect(screen.getByText('Games')).toBeDefined();
-    expect(screen.getByText('Chat')).toBeDefined();
-    expect(screen.getByText('Profilo')).toBeDefined();
-    // The override means the dashboard tab does NOT show "Dashboard".
-    expect(screen.queryByText('Dashboard')).toBeNull();
+function renderBar() {
+  return render(<MobileBottomBar />, { wrapper: ItalianIntl });
+}
+
+describe('MobileBottomBar — le tre sezioni (#5464)', () => {
+  beforeEach(() => {
+    mockPathname = '/library';
   });
 
-  it('marks the active tab with aria-current="page"', () => {
-    render(<MobileBottomBar />);
-    expect(screen.getByText('Libreria').closest('a')?.getAttribute('aria-current')).toBe('page');
-    expect(screen.getByText('Home').closest('a')?.getAttribute('aria-current')).toBeNull();
+  it('mostra tre link — Giochi, Serate e Tu — con gli href delle sezioni, in ordine', () => {
+    renderBar();
+    const links = within(screen.getByTestId('mobile-bottom-bar')).getAllByRole('link');
+
+    expect(links.map(link => link.textContent)).toEqual(['Giochi', 'Serate', 'Tu']);
+    expect(links.map(link => link.getAttribute('href'))).toEqual(
+      PRIMARY_SECTIONS.map(section => section.href)
+    );
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/library',
+      '/game-nights',
+      '/me',
+    ]);
   });
 
-  it('links the Home tab to /dashboard', () => {
-    render(<MobileBottomBar />);
-    expect(screen.getByText('Home').closest('a')?.getAttribute('href')).toBe('/dashboard');
+  it('non mostra più le cinque schede di prima', () => {
+    renderBar();
+    for (const gone of ['Home', 'Libreria', 'Games', 'Chat', 'Profilo', 'Live']) {
+      expect(screen.queryByText(gone)).toBeNull();
+    }
+  });
+
+  it.each([
+    ['/library', 'Giochi'],
+    ['/library/g1', 'Giochi'],
+    ['/game-nights/n1', 'Serate'],
+    ['/me', 'Tu'],
+    ['/chat', 'Tu'],
+  ])('su %s segna «%s» con aria-current="page", e nessun\'altra', (pathname, label) => {
+    mockPathname = pathname;
+    renderBar();
+
+    const current = screen
+      .getAllByRole('link')
+      .filter(link => link.getAttribute('aria-current') === 'page');
+    expect(current.map(link => link.textContent)).toEqual([label]);
+  });
+
+  it('su una rotta senza sezione (/admin) nessuna scheda è corrente', () => {
+    mockPathname = '/admin/overview';
+    renderBar();
+    expect(screen.getAllByRole('link').filter(l => l.hasAttribute('aria-current'))).toHaveLength(0);
+  });
+
+  it('ogni scheda ha un testid proprio col prefisso bottom-tab-', () => {
+    renderBar();
+    expect(screen.getByTestId('bottom-tab-games')).toHaveTextContent('Giochi');
+    expect(screen.getByTestId('bottom-tab-nights')).toHaveTextContent('Serate');
+    expect(screen.getByTestId('bottom-tab-me')).toHaveTextContent('Tu');
   });
 });
 
-describe('MobileBottomBar — dynamic slot-3 (Issue #2150 D6)', () => {
-  // The live session store is the real Zustand store; we drive it directly
-  // via its `setSession`/`reset` actions. This avoids over-mocking and
-  // exercises the actual selector wiring.
-  function withLiveSession(
-    sessionId: string,
-    status: 'InProgress' | 'Paused' | 'Completed' = 'InProgress'
-  ) {
-    useLiveSessionStore.setState({ sessionId, status, gameName: 'Catan' });
-  }
-
-  function resetSession() {
+describe('MobileBottomBar — niente scheda «Live» (#5464)', () => {
+  // La partita in corso non è più una scheda: se ne occupa la barra «partita in corso» (tappa 4,
+  // Task 9). Lo store reale di Zustand si guida con `setState`/`reset`, senza doppi.
+  afterEach(() => {
     useLiveSessionStore.getState().reset();
-  }
+  });
 
-  it('swaps the Chat slot for a Live link when a session is in progress', () => {
-    withLiveSession('sess-1', 'InProgress');
-    try {
-      render(<MobileBottomBar />);
-      expect(screen.queryByText('Chat')).toBeNull();
-      expect(screen.getByText('Live')).toBeDefined();
-      expect(screen.getByTestId('bottom-tab-live').getAttribute('href')).toBe(
-        '/sessions/sess-1/live'
-      );
-    } finally {
-      resetSession();
+  it.each(['InProgress', 'Paused', 'Completed'] as const)(
+    'con una sessione %s nello store, nessun link comincia con /sessions/',
+    status => {
+      useLiveSessionStore.setState({ sessionId: 'sess-1', status, gameName: 'Catan' });
+      renderBar();
+
+      const hrefs = screen.getAllByRole('link').map(link => link.getAttribute('href') ?? '');
+      expect(hrefs.filter(href => href.startsWith('/sessions/'))).toEqual([]);
+      expect(screen.queryByTestId('bottom-tab-live')).toBeNull();
+      expect(hrefs).toHaveLength(3);
     }
-  });
+  );
+});
 
-  it('keeps the Chat slot when the session is Completed', () => {
-    withLiveSession('sess-1', 'Completed');
-    try {
-      render(<MobileBottomBar />);
-      expect(screen.getByText('Chat')).toBeDefined();
-      expect(screen.queryByText('Live')).toBeNull();
-    } finally {
-      resetSession();
+describe('MobileBottomBar — rotte immersive', () => {
+  it.each(['/sessions/abc-123/live', '/library/catan/play', '/game-nights/n1/live'])(
+    'resta nascosta su %s',
+    pathname => {
+      mockPathname = pathname;
+      renderBar();
+      expect(screen.queryByTestId('mobile-bottom-bar')).toBeNull();
     }
-  });
-
-  it('keeps the Chat slot when no session is active', () => {
-    resetSession(); // ensure clean state
-    render(<MobileBottomBar />);
-    expect(screen.getByText('Chat')).toBeDefined();
-    expect(screen.queryByText('Live')).toBeNull();
-  });
-
-  it('also swaps the slot when the session is Paused (still actively live)', () => {
-    withLiveSession('sess-1', 'Paused');
-    try {
-      render(<MobileBottomBar />);
-      expect(screen.getByText('Live')).toBeDefined();
-      expect(screen.queryByText('Chat')).toBeNull();
-    } finally {
-      resetSession();
-    }
-  });
+  );
 });
 
 describe('MobileBottomBar — il banner cookie non deve coprirla (#4060)', () => {
+  beforeEach(() => {
+    mockPathname = '/library';
+  });
+
   it('ancora il `bottom` a --cookie-banner-height invece che a 0', () => {
-    render(<MobileBottomBar />);
+    renderBar();
     const nav = screen.getByTestId('mobile-bottom-bar');
 
     // 🔴 Il difetto che questa asserzione fissa, misurato con `document.elementFromPoint` sul
@@ -123,7 +133,16 @@ describe('MobileBottomBar — il banner cookie non deve coprirla (#4060)', () =>
     // E il controllo che impedisce alla precedente di passare per sbaglio: `bottom-0` non deve
     // tornare. Senza questo, una regressione che AGGIUNGE `bottom-0` accanto alla variabile
     // lascerebbe il test verde mentre l'ultima classe vince.
-    expect(nav.className).not.toMatch(/bottom-0/);
+    expect(nav.className).not.toMatch(/\bbottom-0\b/);
+  });
+
+  it('e alta quanto il margine che `main` tiene libero in fondo: lo stesso token (#5406)', () => {
+    renderBar();
+    // Data dal contenuto era di 68 px, contro i 64 di `pb-16` in `DesktopShell`: gli ultimi 4 px
+    // di ogni pagina le finivano sotto. Lo spec `game-chat-fits-viewport` lo misura nel browser.
+    expect(screen.getByTestId('mobile-bottom-bar').className).toContain(
+      'h-[var(--size-mobile-nav-height)]'
+    );
   });
 });
 

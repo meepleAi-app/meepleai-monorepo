@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.Tests.Constants;
 using FluentAssertions;
@@ -59,5 +60,33 @@ public sealed class GeneratedDisplayNameTests
     public void IsGenerated_IsFalseForAnythingElse(string? name)
     {
         GeneratedDisplayName.IsGenerated(name).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// #5374: the user search leaves the generated names out of a partial match in SQL, with
+    /// <see cref="GeneratedDisplayName.SqlPattern"/>. The pattern says «generated» as <see cref="GeneratedDisplayName.IsGenerated"/>
+    /// does; against PostgreSQL it is held by <c>UserProfileRepositorySearchIntegrationTests</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("Player-1a2b3c4")]
+    [InlineData("Player-0000000")]
+    [InlineData("Player-fffffff")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Marco")]
+    [InlineData("Player-")]
+    [InlineData("Player-1a2b3c")]
+    [InlineData("Player-1a2b3c45")]
+    [InlineData("Player-1a2b3cg")]
+    [InlineData("Player-1A2B3C4")]
+    [InlineData("player-1a2b3c4")]
+    [InlineData("xPlayer-1a2b3c4")]
+    [InlineData(" Player-1a2b3c4")]
+    [InlineData("Player-1a2b3c4 ")]
+    [Trait("Issue", "5374")]
+    public void SqlPattern_SaysGeneratedAsIsGeneratedDoes(string name)
+    {
+        Regex.IsMatch(name, GeneratedDisplayName.SqlPattern, RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1))
+            .Should().Be(GeneratedDisplayName.IsGenerated(name));
     }
 }

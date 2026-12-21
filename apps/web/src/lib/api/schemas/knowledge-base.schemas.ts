@@ -39,6 +39,16 @@ export const KnowledgeBaseStatusSchema = z.object({
   errorMessage: z.string().nullable().optional(),
   /** Game name for notification display */
   gameName: z.string().optional(),
+  /**
+   * #5280: the PDFs of the game with a searchable index that the caller's answers read — the criterion of the library
+   * and of the catalog flag. Optional: a server before #5280 does not send it.
+   */
+  indexedDocumentCount: z.number().int().nonnegative().optional(),
+  /**
+   * #5280: `DOCUMENT_PROCESSING` or `DOCUMENTS_FAILED` when a question would be refused or flagged, null when nothing
+   * blocks it. A string, not an enum: a code the server adds later must not fail the whole status.
+   */
+  readinessErrorCode: z.string().nullable().optional(),
 });
 
 export type KnowledgeBaseStatus = z.infer<typeof KnowledgeBaseStatusSchema>;
@@ -101,6 +111,9 @@ export const UserGameKbStatusSchema = z.object({
   coverageScore: z.number().min(0).max(100),
   coverageLevel: z.enum(['None', 'Basic', 'Standard', 'Complete']),
   suggestedQuestions: z.array(z.string()),
+  // #5332: whether the requester may rebuild this KB (POST /games/{id}/kb/reindex), by the server's rule: the
+  // owner of a private game, an editor or above on a catalog game. Absent means no: the hub hides the CTA.
+  canReindex: z.boolean().optional(),
 });
 
 export type UserGameKbStatus = z.infer<typeof UserGameKbStatusSchema>;

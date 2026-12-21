@@ -47,9 +47,9 @@ export const UserLibraryEntrySchema = z.object({
   currentState: GameStateTypeWithFallbackSchema,
   stateChangedAt: z.string().datetime({ offset: true }).nullable().optional(),
   stateNotes: z.string().nullable().optional(),
-  hasKb: z.boolean().default(false), // true if >= 1 PDF fully indexed in RAG
+  hasKb: z.boolean().default(false), // true if >= 1 PDF has a searchable index (#5267)
   kbCardCount: z.number().int().nonnegative().default(0), // total PDF documents linked
-  kbIndexedCount: z.number().int().nonnegative().default(0), // PDFs with ProcessingState.Ready
+  kbIndexedCount: z.number().int().nonnegative().default(0), // PDFs with a searchable index, whatever their state (#5267)
   kbProcessingCount: z.number().int().nonnegative().default(0), // PDFs currently in pipeline
   ownershipDeclaredAt: z.string().datetime({ offset: true }).nullable().optional(), // when user declared ownership
   hasRagAccess: z.boolean().default(false), // whether user has RAG access for this game
@@ -345,9 +345,10 @@ export const GameDetailDtoSchema = z.object({
   // fails — see useLibrary.ts:1023-1029).
   designers: z.array(z.string()).nullable().optional(),
 
-  // Issue #2034 — ConnectionBar pill count. Replaces the FE-side hardcoded zero
-  // in GameDetailDesktop.tsx: `chatThreadCount` is the requesting user's own
-  // thread count for the game. Defaults to 0 to tolerate legacy BE responses.
+  // Issue #2034 — ConnectionBar pill count: `chatThreadCount` is the requesting
+  // user's own thread count for the game. Defaults to 0 to tolerate legacy BE
+  // responses. The pill left with the tabbed game page (#5315): no screen reads
+  // the count today.
   // #4138 dropped `agentCount` with the agent pip; a payload that still carries
   // it parses, and the field is stripped (library.pill-counts.test.ts).
   chatThreadCount: z.number().int().nonnegative().optional().default(0),

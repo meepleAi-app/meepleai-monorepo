@@ -8,15 +8,16 @@
  * - Mobile-only visibility (md:hidden)
  * - Compact height (h-12 = 48px)
  * - User authentication states
- * - User menu dropdown (profile, admin, settings, logout)
+ * - User menu dropdown (profile, settings, logout; Admin/Editor live under «Altro», #5464)
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usePathname, useRouter } from 'next/navigation';
 import { vi, Mock } from 'vitest';
 
 import { useCurrentUser } from '@/hooks/queries/useCurrentUser';
+import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
 import { UnifiedHeader } from '../UnifiedHeader';
 
@@ -46,6 +47,9 @@ vi.mock('@/components/notifications', () => ({
 vi.mock('@/actions/auth', () => ({
   logoutAction: vi.fn(() => Promise.resolve({ success: true })),
 }));
+
+// The avatar menu reads its labels from the catalogue (#5464): every render needs the provider.
+const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: ItalianIntl });
 
 const mockUsePathname = usePathname as Mock;
 const mockUseRouter = useRouter as Mock;
@@ -180,37 +184,27 @@ describe('UnifiedHeader', () => {
   });
 
   describe('Admin Visibility', () => {
-    it('should show admin link in dropdown for admin users', async () => {
-      mockUseCurrentUser.mockReturnValue({
-        data: { id: '1', email: 'admin@test.com', displayName: 'Admin User', role: 'Admin' },
-        isLoading: false,
-      });
+    // #5464: Editor and Admin left the avatar menu; the desktop top bar lists them under «Altro».
+    it.each(['Admin', 'Editor', 'User'])(
+      'should NOT show an admin or editor link in the dropdown for the %s role',
+      async role => {
+        mockUseCurrentUser.mockReturnValue({
+          data: { id: '1', email: 'x@test.com', displayName: 'Some User', role },
+          isLoading: false,
+        });
 
-      const user = userEvent.setup();
-      render(<UnifiedHeader />);
+        const user = userEvent.setup();
+        render(<UnifiedHeader />);
 
-      await user.click(screen.getByTestId('user-menu-trigger'));
+        await user.click(screen.getByTestId('user-menu-trigger'));
 
-      await waitFor(() => {
-        expect(screen.getByTestId('admin-panel-menu-item')).toBeInTheDocument();
-      });
-    });
-
-    it('should NOT show admin link in dropdown for regular users', async () => {
-      mockUseCurrentUser.mockReturnValue({
-        data: { id: '1', email: 'user@test.com', displayName: 'Regular User', role: 'User' },
-        isLoading: false,
-      });
-
-      const user = userEvent.setup();
-      render(<UnifiedHeader />);
-
-      await user.click(screen.getByTestId('user-menu-trigger'));
-
-      await waitFor(() => {
+        await waitFor(() => {
+          expect(screen.getByTestId('settings-menu-item')).toBeInTheDocument();
+        });
         expect(screen.queryByTestId('admin-panel-menu-item')).not.toBeInTheDocument();
-      });
-    });
+        expect(screen.queryByTestId('editor-panel-menu-item')).not.toBeInTheDocument();
+      }
+    );
   });
 
   describe('Styling', () => {

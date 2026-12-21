@@ -72,7 +72,7 @@ export function RateLimitedError({
         ⏱️
       </div>
       <div className="flex flex-col gap-1.5">
-        <h1 className="font-display text-lg font-extrabold text-foreground">{labels.heading}</h1>
+        <h1 className="text-lg font-extrabold text-foreground">{labels.heading}</h1>
         <p className="text-sm text-muted-foreground">{labels.body}</p>
       </div>
       {canRetry ? (

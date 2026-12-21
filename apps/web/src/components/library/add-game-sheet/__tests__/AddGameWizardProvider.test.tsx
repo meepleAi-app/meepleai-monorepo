@@ -54,10 +54,7 @@ function TestConsumer() {
   return (
     <div>
       <span data-testid="is-open">{String(isOpen)}</span>
-      <button
-        data-testid="open-from-library"
-        onClick={() => openWizard({ type: 'fromLibrary' })}
-      >
+      <button data-testid="open-from-library" onClick={() => openWizard({ type: 'fromLibrary' })}>
         Open from Library
       </button>
       <button
@@ -69,7 +66,7 @@ function TestConsumer() {
               gameId: 'game-123',
               title: 'Catan',
               source: 'catalog',
-            },
+            }
           )
         }
       >
@@ -126,8 +123,8 @@ describe('AddGameWizardProvider', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <BadConsumer />
-        </QueryClientProvider>,
-      ),
+        </QueryClientProvider>
+      )
     ).toThrow('useAddGameWizard must be used within AddGameWizardProvider');
 
     consoleSpy.mockRestore();

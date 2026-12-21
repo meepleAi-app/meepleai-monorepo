@@ -45,7 +45,7 @@ function MetricCard({ title, icon, children, loading }: MetricCardProps) {
     <div className={cn('rounded-xl border bg-card/70 backdrop-blur-md p-4', 'shadow-sm')}>
       <div className="flex items-center gap-2 mb-3">
         {icon}
-        <h3 className="font-quicksand font-semibold text-sm">{title}</h3>
+        <h3 className="font-semibold text-sm">{title}</h3>
       </div>
       {loading ? (
         <div className="flex items-center justify-center py-6">
@@ -190,7 +190,7 @@ export function ResourcesTab() {
   return (
     <div className="space-y-6" data-testid="resources-tab">
       <div>
-        <h2 className="font-quicksand text-lg font-semibold">Resources</h2>
+        <h2 className="text-lg font-semibold">Resources</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Database, cache, and vector store health metrics.
         </p>
@@ -260,7 +260,7 @@ export function ResourcesTab() {
       {/* Top Tables (Sortable DataTable) */}
       {tables.length > 0 && (
         <div className="rounded-xl border bg-card/70 backdrop-blur-md p-4">
-          <h3 className="font-quicksand font-semibold text-sm mb-3">Top Tables by Size</h3>
+          <h3 className="font-semibold text-sm mb-3">Top Tables by Size</h3>
           <DataTable
             columns={tableColumns}
             data={tables}

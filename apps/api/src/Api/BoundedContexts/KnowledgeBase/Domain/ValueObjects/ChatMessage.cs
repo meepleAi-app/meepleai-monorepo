@@ -1,3 +1,5 @@
+using System.Globalization;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Domain.Exceptions;
 
 namespace Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
@@ -35,9 +37,26 @@ internal sealed class ChatMessage
     // #4456: il costo del turno dell'assistente; null se il messaggio non ne ha uno (domande, messaggi salvati prima)
     public decimal? CostUsd { get; private set; }
 
+    /// <summary>
+    /// #5367 (D2): where in the manual an answer comes from, one reference per PDF and page, in the order they came.
+    /// Empty for a question, for an answer without sources and for a message saved before this existed.
+    /// </summary>
+    public IReadOnlyList<AnswerReference> References { get; private set; } = [];
+
     // Known roles
     public static readonly string UserRole = "user";
     public static readonly string AssistantRole = "assistant";
+
+    /// <summary>The longest question the domain accepts. The request validator is stricter (2000).</summary>
+    public const int MaxUserContentLength = 10_000;
+
+    /// <summary>
+    /// #5265: the longest answer of the assistant, in the domain and in the request validator, which read it from
+    /// here so the two do not drift apart again. An answer is much longer than a question: a 1500-token answer,
+    /// then its continuation (#5231). The thread is rebuilt from the database through the constructor, so a limit
+    /// here shorter than the validator's would make the whole thread unreadable.
+    /// </summary>
+    public const int MaxAssistantContentLength = 32_000;
 
     // Private constructor for EF Core
     private ChatMessage()
@@ -51,12 +70,15 @@ internal sealed class ChatMessage
         if (string.IsNullOrWhiteSpace(content))
             throw new ValidationException("Message content cannot be empty");
 
-        var trimmed = content.Trim();
-        if (trimmed.Length > 10000)
-            throw new ValidationException("Message content cannot exceed 10,000 characters");
-
         if (!string.Equals(role, UserRole, StringComparison.Ordinal) && !string.Equals(role, AssistantRole, StringComparison.Ordinal))
             throw new ValidationException($"Role must be '{UserRole}' or '{AssistantRole}'");
+
+        var trimmed = content.Trim();
+        var maxLength = string.Equals(role, AssistantRole, StringComparison.Ordinal)
+            ? MaxAssistantContentLength
+            : MaxUserContentLength;
+        if (trimmed.Length > maxLength)
+            throw new ValidationException(TooLongMessage(maxLength));
 
         Id = id ?? Guid.NewGuid();
         Content = trimmed;
@@ -85,12 +107,42 @@ internal sealed class ChatMessage
             throw new ValidationException("Message content cannot be empty");
 
         var trimmed = newContent.Trim();
-        if (trimmed.Length > 10000)
-            throw new ValidationException("Message content cannot exceed 10,000 characters");
+        if (trimmed.Length > MaxUserContentLength)
+            throw new ValidationException(TooLongMessage(MaxUserContentLength));
 
         Content = trimmed;
         UpdatedAt = DateTime.UtcNow;
     }
+
+    /// <summary>
+    /// #5231: replaces the text of an answer of the assistant with the whole text after «Continua». Unlike
+    /// <see cref="UpdateContent"/>, the edit of a question, it keeps every message after this one. Replacing with the
+    /// same text again changes nothing, so a retried request does not double the continuation.
+    /// </summary>
+    public void ReplaceAnswer(string content)
+    {
+        if (!IsAssistantMessage)
+            throw new ConflictException("Only an answer of the assistant can be replaced");
+
+        if (IsDeleted)
+            throw new ConflictException("A deleted answer cannot be replaced");
+
+        if (IsInvalidated)
+            throw new ConflictException("An invalidated answer cannot be replaced");
+
+        if (string.IsNullOrWhiteSpace(content))
+            throw new ValidationException("Message content cannot be empty");
+
+        var trimmed = content.Trim();
+        if (trimmed.Length > MaxAssistantContentLength)
+            throw new ValidationException(TooLongMessage(MaxAssistantContentLength));
+
+        Content = trimmed;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    private static string TooLongMessage(int maxLength) =>
+        $"Message content cannot exceed {maxLength.ToString("N0", CultureInfo.InvariantCulture)} characters";
 
     /// <summary>
     /// Soft-deletes the message.
@@ -142,6 +194,20 @@ internal sealed class ChatMessage
 
         ProfileVersionId = profileVersionId;
         Language = language;
+    }
+
+    /// <summary>
+    /// #5367 (D2): saves where in the manual the answer comes from. It replaces what was there, keeps one of each PDF
+    /// and page, and keeps them in the order they arrive. Only an answer has references.
+    /// </summary>
+    public void SetReferences(IEnumerable<AnswerReference> references)
+    {
+        ArgumentNullException.ThrowIfNull(references);
+
+        if (!IsAssistantMessage)
+            throw new InvalidOperationException("References can only be set on assistant messages");
+
+        References = references.Distinct().ToList();
     }
 
     /// <summary>

@@ -119,7 +119,7 @@ export const STORY_METADATA: StoryMeta[] = [
     title: 'RuleSourceCard',
     category: 'Feedback',
     description:
-      'Citation card per risposte RAG con fonti dal regolamento. Used by chat-unified/ChatMessageList.',
+      'Citation card per risposte RAG con fonti dal regolamento. Used by the session-live assistant panel (SessionAssistantPanel).',
     controlCount: 4,
     presetCount: 4,
   },
@@ -276,8 +276,7 @@ export const STORY_METADATA: StoryMeta[] = [
     id: 'meeple-avatar',
     title: 'MeepleAvatar',
     category: 'Meeple',
-    description:
-      'Animated meeple AI assistant with 5 states. Used by ChatMessage via ChatMessageList.',
+    description: 'Animated meeple AI assistant with 5 states. Used by ChatMessage.',
     controlCount: 2,
     presetCount: 5,
   },
@@ -295,7 +294,7 @@ export const STORY_METADATA: StoryMeta[] = [
     title: 'ChatMessage',
     category: 'Meeple',
     description:
-      'Message bubble with role-based layout, confidence badge, and feedback buttons. Composed by ChatMessageList via toChatMessageProps adapter.',
+      'Message bubble with role-based layout, confidence badge, and feedback buttons. Shown in the UI library: the chat of a game draws its own bubble (AnswerBubble).',
     controlCount: 5,
     presetCount: 4,
   },

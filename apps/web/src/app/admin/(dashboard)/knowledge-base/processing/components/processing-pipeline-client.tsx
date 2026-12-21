@@ -57,7 +57,7 @@ function statusBadge(status: PipelineStageStatus) {
   };
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border font-nunito ${variants[status]}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${variants[status]}`}
     >
       {status}
     </span>
@@ -88,8 +88,8 @@ function SummaryCard({
         <div className="flex items-center gap-3">
           <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
           <div>
-            <p className="text-sm text-muted-foreground font-nunito">{label}</p>
-            <p className="text-2xl font-bold font-quicksand">{count}</p>
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <p className="text-2xl font-bold">{count}</p>
           </div>
         </div>
       </CardContent>
@@ -102,7 +102,7 @@ function StageCard({ name, status }: { name: string; status: PipelineStageStatus
     <div className="flex items-center justify-between p-3 rounded-lg border border-border/60 hover:bg-muted/30 transition-colors">
       <div className="flex items-center gap-2">
         {statusIcon(status)}
-        <span className="font-medium font-nunito text-sm capitalize">{name}</span>
+        <span className="font-medium text-sm capitalize">{name}</span>
       </div>
       {statusBadge(status)}
     </div>
@@ -124,17 +124,17 @@ function MetricRow({
 }) {
   return (
     <tr className="border-b border-border/40 hover:bg-muted/20 transition-colors">
-      <td className="py-2.5 pr-4 font-nunito text-sm font-medium capitalize">{step}</td>
-      <td className="py-2.5 px-3 text-sm text-muted-foreground font-nunito text-right">
+      <td className="py-2.5 pr-4 text-sm font-medium capitalize">{step}</td>
+      <td className="py-2.5 px-3 text-sm text-muted-foreground text-right">
         {formatDuration(avgMs)}
       </td>
-      <td className="py-2.5 px-3 text-sm text-muted-foreground font-nunito text-right">
+      <td className="py-2.5 px-3 text-sm text-muted-foreground text-right">
         {formatDuration(p50)}
       </td>
-      <td className="py-2.5 px-3 text-sm text-muted-foreground font-nunito text-right">
+      <td className="py-2.5 px-3 text-sm text-muted-foreground text-right">
         {formatDuration(p95)}
       </td>
-      <td className="py-2.5 pl-3 text-sm text-muted-foreground font-nunito text-right">
+      <td className="py-2.5 pl-3 text-sm text-muted-foreground text-right">
         {formatDuration(p99)}
       </td>
     </tr>
@@ -179,15 +179,15 @@ export function ProcessingPipelineClient() {
         <div className="flex items-center gap-3">
           <Activity className="h-6 w-6 text-primary" />
           <div>
-            <h1 className="text-2xl font-bold font-quicksand">Pipeline Status</h1>
-            <p className="text-muted-foreground font-nunito text-sm">
+            <h1 className="text-2xl font-bold">Pipeline Status</h1>
+            <p className="text-muted-foreground text-sm">
               RAG pipeline health, stage monitoring, and processing metrics
             </p>
           </div>
         </div>
         <div className="flex items-center gap-3">
           {lastRefreshed && (
-            <span className="text-xs text-muted-foreground font-nunito">
+            <span className="text-xs text-muted-foreground">
               Updated {lastRefreshed.toLocaleTimeString()}
             </span>
           )}
@@ -196,7 +196,7 @@ export function ProcessingPipelineClient() {
             size="sm"
             onClick={fetchData}
             disabled={isLoading}
-            className="font-nunito gap-2"
+            className="gap-2"
           >
             <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             Refresh
@@ -207,7 +207,7 @@ export function ProcessingPipelineClient() {
       {/* Error */}
       {error && (
         <Alert variant="destructive">
-          <AlertDescription className="font-nunito">{error}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
@@ -252,16 +252,14 @@ export function ProcessingPipelineClient() {
             {/* Stage Health */}
             <Card className="border-l-4 border-l-[hsl(262,83%,58%)] shadow-lg">
               <CardHeader>
-                <CardTitle className="font-quicksand text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2">
                   <Activity className="h-4 w-4 text-primary" />
                   Stage Health
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {health.stages.length === 0 ? (
-                  <p className="text-sm text-muted-foreground font-nunito">
-                    No stage data available.
-                  </p>
+                  <p className="text-sm text-muted-foreground">No stage data available.</p>
                 ) : (
                   <div className="space-y-2">
                     {health.stages.map(stage => (
@@ -275,13 +273,13 @@ export function ProcessingPipelineClient() {
             {/* Document Distribution */}
             <Card className="border-l-4 border-l-blue-400 shadow-lg">
               <CardHeader>
-                <CardTitle className="font-quicksand text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2">
                   <Database className="h-4 w-4 text-blue-500" />
                   Document Distribution
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <ul className="space-y-3 font-nunito">
+                <ul className="space-y-3">
                   {[
                     { label: 'Total Files', value: health.distribution.totalFiles },
                     { label: 'Total Documents', value: health.distribution.totalDocuments },
@@ -312,7 +310,7 @@ export function ProcessingPipelineClient() {
           {health.recentActivity.length > 0 && (
             <Card className="border-l-4 border-l-[hsl(240,60%,55%)] shadow-lg">
               <CardHeader>
-                <CardTitle className="font-quicksand text-lg flex items-center gap-2">
+                <CardTitle className="text-lg flex items-center gap-2">
                   <Clock className="h-4 w-4 text-primary" />
                   Recent Activity
                 </CardTitle>
@@ -326,15 +324,15 @@ export function ProcessingPipelineClient() {
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                        <span className="text-sm font-nunito truncate">{activity.fileName}</span>
+                        <span className="text-sm truncate">{activity.fileName}</span>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {activity.durationMs !== null && (
-                          <span className="text-xs text-muted-foreground font-nunito">
+                          <span className="text-xs text-muted-foreground">
                             {formatDuration(activity.durationMs)}
                           </span>
                         )}
-                        <Badge variant="secondary" className="text-xs font-nunito">
+                        <Badge variant="secondary" className="text-xs">
                           {activity.status}
                         </Badge>
                       </div>
@@ -351,7 +349,7 @@ export function ProcessingPipelineClient() {
       {!isLoading && !error && metrics && Object.keys(metrics.averages).length > 0 && (
         <Card className="border-l-4 border-l-amber-400 shadow-lg">
           <CardHeader>
-            <CardTitle className="font-quicksand text-lg flex items-center gap-2">
+            <CardTitle className="text-lg flex items-center gap-2">
               <Clock className="h-4 w-4 text-amber-500" />
               Processing Step Durations
             </CardTitle>
@@ -360,7 +358,7 @@ export function ProcessingPipelineClient() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-muted-foreground font-nunito border-b border-border">
+                  <tr className="text-muted-foreground border-b border-border">
                     <th className="pb-2 text-left font-medium">Step</th>
                     <th className="pb-2 text-right font-medium px-3">Avg</th>
                     <th className="pb-2 text-right font-medium px-3">p50</th>
@@ -385,7 +383,7 @@ export function ProcessingPipelineClient() {
                 </tbody>
               </table>
             </div>
-            <p className="text-xs text-muted-foreground font-nunito mt-3">
+            <p className="text-xs text-muted-foreground mt-3">
               Last updated: {new Date(metrics.lastUpdated).toLocaleString()}
             </p>
           </CardContent>
@@ -395,7 +393,7 @@ export function ProcessingPipelineClient() {
       {/* No data state */}
       {!isLoading && !error && !health && !metrics && (
         <Card>
-          <CardContent className="py-12 text-center text-muted-foreground font-nunito">
+          <CardContent className="py-12 text-center text-muted-foreground">
             No pipeline data available.
           </CardContent>
         </Card>

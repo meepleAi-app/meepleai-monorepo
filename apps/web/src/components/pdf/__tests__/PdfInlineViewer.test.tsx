@@ -3,8 +3,6 @@
  *
  * Spec: docs/superpowers/specs/2026-05-30-sp5-admin-kb-f3-fu5-preview-tab-design.md
  * Plan: docs/superpowers/plans/2026-05-30-sp5-admin-kb-f3-fu5-preview-tab.md (Task 1)
- *
- * Mock pattern source: apps/web/src/components/features/game-chat/__tests__/CitationPdfTab.test.tsx
  */
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -72,6 +70,29 @@ describe('PdfInlineViewer', () => {
     await waitFor(() => {
       expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page-number', '3');
     });
+  });
+
+  // #5367 (C13): la chat del gioco apre una pagina dopo l'altra dello stesso manuale; il PDF si scarica una volta.
+  it('cambiare initialPage va alla pagina senza riscaricare il PDF', async () => {
+    const { rerender } = render(
+      <PdfInlineViewer documentId="doc-1" initialPage={1} features={{ jumpToPage: true }} />
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page-number', '1')
+    );
+    const documentBefore = screen.getByTestId('pdf-document');
+
+    rerender(
+      <PdfInlineViewer documentId="doc-1" initialPage={5} features={{ jumpToPage: true }} />
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('pdf-page')).toHaveAttribute('data-page-number', '5')
+    );
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    // Il documento non si è smontato e rimontato: è lo stesso, solo su un'altra pagina.
+    expect(screen.getByTestId('pdf-document')).toBe(documentBefore);
+    expect(screen.getByRole('spinbutton', { name: /vai a pagina/i })).toHaveValue(5);
   });
 
   it('draws the image-region overlay for the current page (#3447)', async () => {

@@ -130,14 +130,11 @@ export function PdfPageModal({ citation, open, onClose }: PdfPageModalProps) {
       >
         {/* Header */}
         <DialogHeader className="px-6 pt-6 pb-3 flex-shrink-0">
-          <DialogTitle className="font-quicksand text-base">
+          <DialogTitle className="text-base">
             {citationPage === null ? 'Sorgente — Regolamento' : `Sorgente — Pagina ${citationPage}`}
           </DialogTitle>
           {citationPage === null && (
-            <p
-              className="text-xs text-muted-foreground font-nunito"
-              data-testid="page-unknown-note"
-            >
+            <p className="text-xs text-muted-foreground" data-testid="page-unknown-note">
               La pagina di questa citazione non è nota: il regolamento si apre dall&apos;inizio.
             </p>
           )}
@@ -188,7 +185,7 @@ export function PdfPageModal({ citation, open, onClose }: PdfPageModalProps) {
         {/* Snippet */}
         {citation.snippet && (
           <div className="mx-6 mb-2 px-3 py-2 bg-amber-50 dark:bg-amber-500/10 rounded-lg">
-            <p className="text-xs text-amber-800 dark:text-amber-300 font-nunito leading-relaxed">
+            <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
               &ldquo;{citation.snippet}&rdquo;
             </p>
           </div>
@@ -206,7 +203,7 @@ export function PdfPageModal({ citation, open, onClose }: PdfPageModalProps) {
             <ChevronLeft className="w-4 h-4" />
           </Button>
 
-          <span className="text-xs text-muted-foreground font-nunito tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {numPages ? `Pagina ${currentPage} / ${numPages}` : `Pagina ${currentPage}`}
           </span>
 

@@ -257,6 +257,44 @@ describe('PdfDocumentDtoSchema', () => {
     const result = PdfDocumentDtoSchema.safeParse(pdfDocument);
     expect(result.success).toBe(true);
   });
+
+  // #5315, decisione del 2026-12-13 («tre valori»): `GET /api/v1/games/{id}/pdfs` dice se le risposte di chi chiede
+  // leggono il PDF, lo leggeranno a elaborazione finita o mai, con i nomi dell'enum del backend (`PdfViewerAnswers`).
+  // #5363 aggiunge `NoText`: il PDF è pronto, ma non se ne è ricavato testo da leggere.
+  describe('viewerAnswers', () => {
+    const base = {
+      id: '550e8400-e29b-41d4-a716-446655440000',
+      gameId: '6ba7b810-9dad-11d1-80b4-00c04fd430c8',
+      fileName: 'rulebook.pdf',
+      filePath: '/uploads/games/rulebook.pdf',
+      fileSizeBytes: 1024000,
+      uploadedAt: '2026-02-01T10:30:00.000Z',
+      processedAt: null,
+      pageCount: null,
+    };
+
+    it.each(['Read', 'NotYet', 'NoText', 'Never'] as const)('legge «%s»', value => {
+      expect(PdfDocumentDtoSchema.parse({ ...base, viewerAnswers: value }).viewerAnswers).toBe(
+        value
+      );
+    });
+
+    it('assente resta assente: le altre rotte non lo mandano, e non vuol dire «mai»', () => {
+      expect(PdfDocumentDtoSchema.parse(base).viewerAnswers).toBeUndefined();
+    });
+
+    it('rifiuta un valore che il backend non manda', () => {
+      expect(PdfDocumentDtoSchema.safeParse({ ...base, viewerAnswers: 'read' }).success).toBe(
+        false
+      );
+      expect(PdfDocumentDtoSchema.safeParse({ ...base, viewerAnswers: true }).success).toBe(false);
+    });
+
+    it('il campo a due valori di prima non arriva più ai componenti', () => {
+      const parsed = PdfDocumentDtoSchema.parse({ ...base, readByViewerAnswers: true });
+      expect(parsed).not.toHaveProperty('readByViewerAnswers');
+    });
+  });
 });
 
 // Helper function for creating valid base response

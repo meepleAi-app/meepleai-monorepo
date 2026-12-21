@@ -48,6 +48,9 @@ internal static class GamebookCampaignEndpoints
                 return Results.Unauthorized();
             }
 
+            // #5338: the handler drops the entries that claim to be the owner; every other seat is a guest or the caller.
+            SeatLinkGuard.EnsureOnlyTheCaller(userId, (body.Participants ?? []).Where(p => !p.IsOwner).Select(p => p.UserId));
+
             // #2917: map the optional wire roster to ParticipantDto. The owner is seeded
             // server-side by the Session factory (authenticated user), so a client-claimed
             // IsOwner participant is harmless — the handler filters non-owner entries.
@@ -71,6 +74,7 @@ internal static class GamebookCampaignEndpoints
         .Produces<GamebookCampaignDto>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status400BadRequest)
         .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status422UnprocessableEntity) // #5338: a participant linked to a userId that is not the caller's
         .WithTags("Gamebook")
         .WithSummary("Create a new gamebook campaign session")
         .WithDescription("Creates a new persistent gamebook campaign for the authenticated user with the given game and title.");

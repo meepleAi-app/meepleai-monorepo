@@ -1,5 +1,6 @@
 using Api.BoundedContexts.AgentMemory.Domain.Models;
 using Api.SharedKernel.Domain.Entities;
+using Api.SharedKernel.Domain.Exceptions;
 
 namespace Api.BoundedContexts.AgentMemory.Domain.Entities;
 
@@ -81,9 +82,18 @@ internal sealed class GroupMemory : AggregateRoot<Guid>
         userId != Guid.Empty
         && (CreatorId == userId || _members.Any(m => m.UserId == userId));
 
+    /// <remarks>
+    /// #5386: a complexity outside the enum is refused here too, not only by the route's validator. The handler parses
+    /// the text with <c>Enum.Parse</c>, which turns «99» or «Medium,Heavy» into a number no level has. The repository
+    /// turns such a value stored before into null before it calls this, so an old row still loads.
+    /// </remarks>
     public void UpdatePreferences(GroupPreferences preferences)
     {
-        Preferences = preferences ?? throw new ArgumentNullException(nameof(preferences));
+        ArgumentNullException.ThrowIfNull(preferences);
+        if (preferences.PreferredComplexity is { } complexity && !Enum.IsDefined(complexity))
+            throw new DomainException($"Preferred complexity {(int)complexity} is not a complexity level.");
+
+        Preferences = preferences;
     }
 
     public void UpdateStats(GroupStats stats)

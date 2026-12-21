@@ -58,7 +58,11 @@ export default defineConfig({
   // disco. I progetti desktop-*/mobile-* qui sotto ereditano testDir './e2e' con
   // il testMatch di default, quindi senza questa esclusione `pnpm test:e2e` li
   // raccoglierebbe e fallirebbe sullo storageState assente (#3837).
-  testIgnore: ['**/audit/**'],
+  //
+  // #5413: lo stesso per e2e/storybook/, che ha la sua config
+  // (playwright.storybook.config.ts, che costruisce e serve Storybook): qui i suoi
+  // spec finivano in desktop-chrome contro l'app, dove /iframe.html non esiste.
+  testIgnore: ['**/audit/**', '**/storybook/**'],
   // #3901: il `testMatch` di default di Playwright include anche `**/*.test.ts`.
   // Sotto e2e/ ci sono 4 unit test vitest in `__tests__/` (helper e manifest):
   // Playwright li raccoglieva e li caricava, e ognuno importa `vitest` ->

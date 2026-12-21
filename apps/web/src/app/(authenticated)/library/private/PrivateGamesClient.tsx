@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -70,6 +71,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { Input } from '@/components/ui/primitives/input';
 import { Label } from '@/components/ui/primitives/label';
 import { Textarea } from '@/components/ui/primitives/textarea';
+import { libraryKeys } from '@/hooks/queries/useLibrary';
 import { useProposePrivateGame } from '@/hooks/queries/useShareRequests';
 import { useTranslation } from '@/hooks/useTranslation';
 import { api } from '@/lib/api';
@@ -78,6 +80,7 @@ import type {
   PrivateGameDto,
   GetPrivateGamesParams,
 } from '@/lib/api/schemas/private-games.schemas';
+import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 import { logger } from '@/lib/logger';
 
 type SortByOption = 'title' | 'createdAt' | 'updatedAt';
@@ -86,6 +89,15 @@ type SortDirection = 'asc' | 'desc';
 export default function PrivateGamesClient() {
   const router = useRouter();
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  // #5315 (review of C4): the page of the game keeps its read in the cache and does not read it again on mount
+  // (`refetchOnMount: false`). After an edit or a deletion that read goes, so the page reads the game again.
+  const forgetGamePage = (id: string) =>
+    queryClient.removeQueries({ queryKey: libraryKeys.privateGame(id) });
+  // #5464: la home «I miei giochi» elenca anche i giochi privati e tiene l'elenco in cache; al ritorno lo rilegge
+  // solo se è segnato da rileggere (`refetchOnMount: true`). Dopo una modifica o una cancellazione va segnato,
+  // altrimenti mostra il vecchio titolo o un link morto.
+  const refreshLibraryHome = () => invalidateLibraryHome(queryClient);
 
   // Data state
   const [games, setGames] = useState<PrivateGameDto[]>([]);
@@ -190,6 +202,8 @@ export default function PrivateGamesClient() {
         complexityRating: data.complexityRating ?? null,
         description: data.description ?? null,
       });
+      forgetGamePage(selectedGame.id);
+      void refreshLibraryHome();
       setEditDialogOpen(false);
       setSelectedGame(null);
       await loadGames();
@@ -213,6 +227,8 @@ export default function PrivateGamesClient() {
     setDeleteProblem(null);
     try {
       await api.library.deletePrivateGame(selectedGame.id);
+      forgetGamePage(selectedGame.id);
+      void refreshLibraryHome();
       setDeleteDialogOpen(false);
       setSelectedGame(null);
       await loadGames();
@@ -383,7 +399,7 @@ export default function PrivateGamesClient() {
                   onClick={() => router.push(`/library/private/${game.id}`)}
                 />
                 {/* KB indexing badge — overlays bottom of card (Issue #4946) */}
-                <KbStatusBadge gameId={game.id} />
+                <KbStatusBadge game={game} />
               </div>
             ))}
           </div>

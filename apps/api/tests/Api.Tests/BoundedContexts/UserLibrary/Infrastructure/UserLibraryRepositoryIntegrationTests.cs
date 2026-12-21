@@ -329,9 +329,10 @@ public sealed class UserLibraryRepositoryIntegrationTests : IAsyncLifetime
         await _dbContext.SaveChangesAsync();
         _dbContext.ChangeTracker.Clear();
 
-        // Create library entry with private PDF
+        // Create library entry with private PDF. #5290: no domain method sets PrivatePdfId any more;
+        // it is put where the repository puts it when it restores the column on load.
         var entry = new UserLibraryEntry(Guid.NewGuid(), userId, gameId);
-        entry.AssociatePrivatePdf(pdfId);
+        typeof(UserLibraryEntry).GetProperty(nameof(UserLibraryEntry.PrivatePdfId))!.SetValue(entry, pdfId);
 
         // Act
         await _repository.AddAsync(entry);

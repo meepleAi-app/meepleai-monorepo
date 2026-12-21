@@ -95,20 +95,40 @@ Non è un tetto di spesa: è il numero di domande al giorno che il piano dell'ut
 
 | caso | cosa succede |
 |---|---|
-| la domanda arriva oltre la quota | si ferma prima della cache e prima del gateway. Nello stream: un evento `Error` con codice `TIER_LIMIT_EXCEEDED` e i campi `limitType`, `current`, `max`, `upgradeUrl`. Fuori dallo stream: `403` con `error: "tier_limit_exceeded"` e gli stessi campi |
+| la domanda arriva oltre la quota | si ferma prima della cache e prima del gateway. Nello stream: un evento `Error` con codice `TIER_LIMIT_EXCEEDED` e i campi `limitType`, `current`, `max`, `upgradeUrl`, `resetsAt`. Fuori dallo stream: `403` con `error: "tier_limit_exceeded"` e gli stessi campi, tranne `resetsAt` |
 | la risposta è stata consegnata, dal modello o **dalla cache** | il contatore cresce di uno, prima dell'evento `Complete` |
 | il gateway rifiuta (`AI_BUDGET_*`), la risposta si interrompe a metà, l'accesso è negato, la ricerca non trova niente | il contatore non cresce |
 | una domanda fra giochi | conta uno, quanti che siano i giochi |
+| «Continua» su una risposta tagliata per lunghezza (#4389) | il contatore non cresce, che la seconda metà venga dal modello o dalla cache: la domanda ha già contato con la prima. La quota non la legge nemmeno, quindi una continuazione passa anche a quota finita: resta soggetta al gettone (vale una volta, per chi ha ricevuto la risposta e per quel gioco), al possesso, al tetto del gateway e al limite di due risposte aperte per utente (#4388) |
 | admin ed editor | nessun limite, e il contatore non cresce |
 | Redis non risponde | la domanda passa. È voluto: la spesa la protegge il tetto del gateway, che invece blocca (`AI_BUDGET_UNAVAILABLE`) |
 
-**Il contatore** è in Redis: `tier:usage:{userId}:AgentQuery:{yyyy-MM-dd}`, dove il giorno è quello **UTC**, e scade da solo dopo due giorni. Per questo il frontend dice all'utente l'ora del suo fuso in cui il conteggio riparte, con «mezzanotte UTC» accanto.
+**Il contatore** è in Redis: `tier:usage:{userId}:AgentQuery:{yyyy-MM-dd}`, dove il giorno è quello **UTC**, e scade da solo dopo due giorni. Il momento in cui il conteggio riparte lo dà il backend, non il frontend: `TierEnforcementService.WindowEndOf` lo calcola dalla stessa finestra del contatore (per `AgentQuery`, la prossima mezzanotte UTC), e l'evento `Error` `TIER_LIMIT_EXCEEDED` lo porta come `resetsAt`, in ISO 8601 UTC con la `Z`. Il frontend lo dice nell'ora del fuso di chi legge, senza nominare l'UTC: «Il conteggio riparte alle 01:00.» nell'avviso, «Puoi chiedere di nuovo dalle 01:00» nel campo della chat. Se `resetsAt` manca o non è una data col fuso, ricade sulla prossima mezzanotte UTC (`quotaResetsAt`, `apps/web/src/lib/tier-limit.ts`).
 
 **Quando Redis è giù la quota non vale per nessuno.** Lo si vede da un warning nel log dell'API («The plan quota of user … could not be read») e dalla metrica `meepleai.answer.quota.unreadable`, che su Prometheus si chiama `meepleai_answer_quota_unreadable_checks_total` (l'exporter aggiunge l'unità e `_total`). Non c'è ancora un allarme che la legga.
+
+**«Continua» dipende da Redis** (#4389). Il gettone è un id opaco: la continuazione sta in `meepleai:continuation:{id}`, vale una volta, per chi ha ricevuto la risposta e per quel gioco, e scade dopo un giorno. Se Redis non risponde quando la risposta viene tagliata, la risposta esce senza «Continua», con un warning nel log («Redis did not save the continuation…») e la metrica `meepleai.answer.continuation.not_issued`, su Prometheus `meepleai_answer_continuation_not_issued_answers_total`. Se non risponde quando si preme «Continua», il gettone non è verificabile e la continuazione si rifiuta con `CONTINUATION_INVALID`, come un gettone falso, scaduto o già usato.
 
 **Verificare e contare sono due momenti**: due domande partite insieme all'ultima disponibile passano entrambe. È accettato (#4168).
 
 **Che cosa non conta nella quota**: il playground dell'admin, la valutazione dei dataset e l'auto-test del wizard, che non passano dai tre percorsi; e i gestori che generano con l'LLM sulla KB per conto loro (arbitro, tutor, suggerimento di mossa, guida alla preparazione), che hanno un cancello d'accesso ma non il passo condiviso. Se debbano contare è una decisione aperta in #4168.
+
+## I turni dell'assistente in partita (#5420)
+
+L'assistente in partita (`POST /live-sessions/{id}/assistant`) non passa dal passo condiviso dei tre percorsi: ha due limiti suoi, e nessuno dei due lascia partire una chiamata al modello.
+
+| caso | cosa succede |
+|---|---|
+| un secondo turno dello stesso host mentre il primo è aperto | `429` dalla politica `SessionAssistantTurn` (un turno aperto per utente, nessuna esenzione), prima che il turno cominci. Non conta nella quota. Il limitatore non manda `Retry-After`: il pannello dice di aspettare la risposta in corso |
+| il turno arriva oltre la quota del piano | `403` con `error: "tier_limit_exceeded"`, `limitType: "SessionAgentQuery"`, `current`, `max`, prima del primo evento |
+| il turno è ammesso | il contatore cresce di uno subito, qualunque sia l'esito: risposta, errore del provider, tetto del gateway a metà ciclo, client che si disconnette |
+| il turno è rifiutato prima (non è l'host, partita chiusa, assistente spento) | il contatore non cresce |
+| admin ed editor | nessun limite, e il contatore non cresce |
+| Redis non risponde | il turno passa, con un warning («The session query quota of user … could not be read») e la metrica `meepleai.session_assistant.quota.unreadable`, su Prometheus `meepleai_session_assistant_quota_unreadable_checks_total`. Uno per turno ammesso: le letture del pannello non avvisano e non contano |
+
+**La quota** è quella delle query di sessione del piano (`TierDefinition.Limits.MaxSessionQueries`, «Query sessione» nella pagina dei piani dell'admin), la stessa che consuma l'arbitro delle dispute. Il contatore è `tier:usage:{userId}:SessionAgentQuery:{yyyy-MM-dd}`, giorno UTC. Il pannello (`GET /live-sessions/{id}/assistant`) legge la stessa quota con lo stesso codice del turno e, quando è finita, risponde `availability.code: "tier_limit_exceeded"` con `quota.used`, `quota.max` e `quota.resetsAt`. A quel momento il frontend rilegge il pannello da sé, perché il campo è disabilitato e nient'altro lo rileggerebbe.
+
+**Verificare e contare sono due momenti** anche qui. Due turni dello stesso host non arrivano insieme, perché li ferma prima la politica di concorrenza (per replica). Una disputa all'arbitro, che verifica all'inizio e conta alla fine, può invece intrecciarsi con un turno e far superare la quota di uno: è accettato, come per la chat.
 
 ## KbQuality
 

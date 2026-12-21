@@ -5,6 +5,7 @@ using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Api.Services;
+using Api.SharedKernel.Domain.ValueObjects;
 using Api.Tests.Constants;
 using Api.Tests.Infrastructure;
 using FluentAssertions;
@@ -118,7 +119,7 @@ public sealed class ParentChunkRetrievalIntegrationTests : IAsyncLifetime
 
         var service = new KeywordSearchService(_dbContext!, NullLogger<KeywordSearchService>.Instance);
         var question = language == "it" ? ItalianQuestion : EnglishQuestion;
-        var results = await service.SearchAsync(question, corpus.GameId, language: language, cancellationToken: Ct);
+        var results = await service.SearchAsync(question, corpus.GameId, PdfViewer.PublicOnly, language: language, cancellationToken: Ct);
 
         var returned = results.Select(r => Guid.Parse(r.ChunkId)).ToList();
         returned.Should().NotContain(corpus.ParentId,
@@ -139,7 +140,7 @@ public sealed class ParentChunkRetrievalIntegrationTests : IAsyncLifetime
         var rootId = await AddChunkAsync(gameId, pdfId, chunkIndex: 0, level: 0, parentId: null, EnglishChildren[0]);
 
         var service = new KeywordSearchService(_dbContext!, NullLogger<KeywordSearchService>.Instance);
-        var results = await service.SearchAsync(EnglishQuestion, gameId, language: "en", cancellationToken: Ct);
+        var results = await service.SearchAsync(EnglishQuestion, gameId, PdfViewer.PublicOnly, language: "en", cancellationToken: Ct);
 
         results.Select(r => Guid.Parse(r.ChunkId)).Should().ContainSingle()
             .Which.Should().Be(rootId, "nothing else carries this text, so excluding it would lose it");
@@ -158,7 +159,7 @@ public sealed class ParentChunkRetrievalIntegrationTests : IAsyncLifetime
         var corpus = await SeedParentWithChildrenAsync("en", EnglishChildren);
         var service = new TextChunkSearchService(_dbContext!, NullLogger<TextChunkSearchService>.Instance);
 
-        var results = await service.FullTextSearchAsync(corpus.GameId, "conservation projects", limit: 10, Ct);
+        var results = await service.FullTextSearchAsync(corpus.GameId, "conservation projects", limit: 10, viewer: PdfViewer.PublicOnly, Ct);
 
         results.Select(r => r.ChunkIndex).Should().Equal(new[] { 1 },
             "only the first child holds both words; the parent holds them too, but it is not a candidate");
@@ -171,7 +172,7 @@ public sealed class ParentChunkRetrievalIntegrationTests : IAsyncLifetime
         await AddChunkAsync(gameId, pdfId, chunkIndex: 0, level: 0, parentId: null, EnglishChildren[0]);
         var service = new TextChunkSearchService(_dbContext!, NullLogger<TextChunkSearchService>.Instance);
 
-        var results = await service.FullTextSearchAsync(gameId, "conservation projects", limit: 10, Ct);
+        var results = await service.FullTextSearchAsync(gameId, "conservation projects", limit: 10, viewer: PdfViewer.PublicOnly, Ct);
 
         results.Select(r => r.ChunkIndex).Should().Equal(new[] { 0 },
             "nothing else carries this text, so excluding it would lose it");
@@ -203,13 +204,13 @@ public sealed class ParentChunkRetrievalIntegrationTests : IAsyncLifetime
         var texts = method switch
         {
             nameof(IVectorStoreAdapter.SearchAsync) =>
-                (await adapter.SearchAsync(corpus.GameId, query, topK: 10, minScore: 0.0, cancellationToken: Ct))
+                (await adapter.SearchAsync(corpus.GameId, query, topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, cancellationToken: Ct))
                     .Select(e => e.TextContent),
             nameof(IVectorStoreAdapter.SearchWithScoresAsync) =>
-                (await adapter.SearchWithScoresAsync(corpus.GameId, query, topK: 10, minScore: 0.0, cancellationToken: Ct))
+                (await adapter.SearchWithScoresAsync(corpus.GameId, query, topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, cancellationToken: Ct))
                     .Select(s => s.Embedding.TextContent),
             _ =>
-                (await adapter.SearchByMultipleGameIdsAsync(new[] { corpus.GameId }, query, topK: 10, minScore: 0.0, cancellationToken: Ct))
+                (await adapter.SearchByMultipleGameIdsAsync(new[] { corpus.GameId }, query, topK: 10, minScore: 0.0, viewer: PdfViewer.PublicOnly, cancellationToken: Ct))
                     .Select(e => e.TextContent),
         };
 
@@ -264,6 +265,8 @@ public sealed class ParentChunkRetrievalIntegrationTests : IAsyncLifetime
         _dbContext.PdfDocuments.Add(new PdfDocumentEntity
         {
             Id = pdfId,
+            // #5281: catalog content, public — retrieval reads the public PDFs and the viewer's own.
+            IsPublic = true,
             FileName = "parent-chunk-test.pdf",
             FilePath = "/tmp/parent-chunk-test.pdf",
             FileSizeBytes = 2048,

@@ -128,6 +128,7 @@ Features:
 | HttpException | Custom | Custom |
 | NotFoundException | 404 | not_found |
 | ValidationException | 400 | validation_error |
+| QuotaExceededException | 400 | quota_exceeded |
 | DomainException | 400 | domain_error |
 | ArgumentException | 400 | bad_request |
 | AccessDeniedException | 403 | forbidden |
@@ -137,6 +138,12 @@ Features:
 | Unknown exceptions | 500 | internal_server_error |
 
 > **2026-11-20, #5082.** A permission the code refuses throws `AccessDeniedException` (`Api.Middleware.Exceptions`): 403 with the generic message "Access denied", the detail only in the log. `UnauthorizedAccessException` used to be the 403, but the file system throws it too, so a disk the API could not write read as "you are not allowed" and was logged as a client error. It is now a 500. `ForbiddenException` stays the 403 that sends its own message to the client.
+
+> **2026-12-12, #5315.** `QuotaExceededException` is a `DomainException` and keeps its 400, but with its own code, `quota_exceeded`, matched before `DomainException`. The "Chi gioca?" sheet recognises an exhausted quota by this code, not by the message, which is the server's and in English. Today only the session quota throws it (`StartLiveSessionCommand`), so the body of a refused `POST /api/v1/live-sessions` and `POST /api/v1/live-sessions/{id}/start` changed from `domain_error` to `quota_exceeded`; the night handlers that catch it themselves are not affected.
+
+> **2026-12-14, #5362.** The other session quota, the one of the tracking sessions that `CreateSessionCommand` enforces, by tier and role, now throws a `QuotaExceededException` too: `SessionQuotaExceededException` derives from it, with `QuotaType` `"SessionQuota"`, and keeps its constructors, `CurrentCount` and `MaxAllowed`. It derived from `InvalidOperationException`, which this middleware answers with the 500 fallback, so a refused `POST /api/v1/game-sessions` or `POST /api/v1/gamebook/campaigns` told the player "An unexpected error occurred" for a limit they can lift by closing a session. Both now answer `400 quota_exceeded` with the message the quota service wrote for the player. The game night handlers (`StartGameNightSessionCommandHandler`, `AttachGamebookCampaignToGameNightCommandHandler`) catch `SessionQuotaExceededException` by type before the generic `QuotaExceededException`, so their 409 does not change. `POST /api/v1/game-sessions` declares the 400 and the 422 (`kb_not_ready`) in its OpenAPI metadata.
+
+> **2026-12-20, #5397.** The library full throws a `QuotaExceededException` too, with `QuotaType` `"LibraryQuota"` (`AddGameToLibraryCommandHandler`). It was a plain `DomainException`, so a refused `POST /api/v1/library/games/{id}` changed from `400 domain_error` to `400 quota_exceeded`, and the endpoint declares the 400. The web recognises it by the code and says it in its own words, with no plan to buy (#5286). Its message must not contain "already in": the endpoint turns a `DomainException` with that text into its 409. The note of #5315 above, "today only the session quota throws it", is history: the throwers are the live session start, the tracking sessions and campaigns (#5362), and the library.
 
 ### 4. Endpoint Cleanup
 

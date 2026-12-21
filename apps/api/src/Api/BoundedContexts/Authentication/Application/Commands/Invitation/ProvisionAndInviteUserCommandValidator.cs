@@ -1,3 +1,4 @@
+using Api.BoundedContexts.Authentication.Domain.Constants;
 using FluentValidation;
 
 namespace Api.BoundedContexts.Authentication.Application.Commands.Invitation;
@@ -30,7 +31,9 @@ internal sealed class ProvisionAndInviteUserCommandValidator : AbstractValidator
             .MinimumLength(2)
             .WithMessage("Display name must be at least 2 characters")
             .MaximumLength(100)
-            .WithMessage("Display name must not exceed 100 characters");
+            .WithMessage("Display name must not exceed 100 characters")
+            .Must(DisplayNameWithoutAddress.Holds)
+            .WithMessage(DisplayNameWithoutAddress.Message);
 
         RuleFor(x => x.Role)
             .NotEmpty()

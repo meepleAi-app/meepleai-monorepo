@@ -114,7 +114,7 @@ public sealed class SemanticResponseCacheTests
         // Qualunque overload di StringSetAsync usi la cache: conta la chiave, primo argomento.
         var write = db.Invocations.Should().ContainSingle(i => i.Method.Name == nameof(IDatabase.StringSetAsync)).Which;
         ((RedisKey)write.Arguments[0]).ToString()
-            .Should().StartWith($"rag:cache:{GameId}:v3:{VersionId:N}:it:");
+            .Should().StartWith($"rag:cache:{GameId}:v4:{VersionId:N}:it:");
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public sealed class SemanticResponseCacheTests
 
         server.Verify(s => s.Keys(
             It.IsAny<int>(),
-            It.Is<RedisValue>(p => p.ToString() == $"rag:cache:{GameId}:v3:{VersionId:N}:it:*"),
+            It.Is<RedisValue>(p => p.ToString() == $"rag:cache:{GameId}:v4:{VersionId:N}:it:*"),
             It.IsAny<int>(), It.IsAny<long>(), It.IsAny<int>(), It.IsAny<CommandFlags>()), Times.Once);
     }
 

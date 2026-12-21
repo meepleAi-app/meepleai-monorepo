@@ -1,9 +1,10 @@
 /**
  * #4155 — il viaggio del possesso, con backend e LLM veri.
  *
- * Un utente normale ha il gioco in libreria senza averne dichiarato il possesso. Chiede in chat:
- * il cancello RAG lo respinge e la chat lo spiega (non «An error occurred»). Dichiara il possesso
- * dal riquadro: la stessa domanda riparte da sola e arriva una risposta con le citazioni.
+ * Un utente normale ha il gioco in libreria senza averne dichiarato il possesso. Apre la chat del
+ * gioco su un suo thread: la chat non si apre, e al posto del campo della domanda dice perché («Le
+ * regole sono di chi ha il gioco», non «An error occurred»). Dichiara il possesso da lì: compare la
+ * chat, e la domanda riceve una risposta con i riferimenti al manuale (#5367).
  *
  * Perché un utente creato dall'admin e non quello seminato: l'utente seminato degli smoke test è
  * l'admin iniziale, e un admin passa sempre il cancello (regola 1 di RagAccessService), quindi con
@@ -61,7 +62,7 @@ async function verifyEmailViaMailpit(request: APIRequestContext, email: string):
 test.describe.configure({ retries: 2 });
 
 test.describe('SMOKE-REAL-LLM — dichiarazione di possesso al primo diniego (#4155)', () => {
-  test('@flaky-by-design la chat respinge, offre la dichiarazione e poi risponde con le citazioni', async ({
+  test('@flaky-by-design la chat dice perché non si apre, offre la dichiarazione e poi risponde coi riferimenti', async ({
     page,
     request,
   }) => {
@@ -95,29 +96,33 @@ test.describe('SMOKE-REAL-LLM — dichiarazione di possesso al primo diniego (#4
     expect(thread.status(), await thread.text()).toBe(201);
     const { id: threadId } = (await thread.json()) as { id: string };
 
-    // 3. La domanda: il cancello respinge, e la chat spiega invece di mostrare un guasto.
-    await page.goto(`/chat/${threadId}`, { waitUntil: 'domcontentloaded' });
-    const input = page.locator('[data-testid="message-input"]:visible').first();
-    await expect(input).toBeVisible({ timeout: 30_000 });
-    await input.fill(QUESTION);
-    await page.locator('[data-testid="send-btn"]:visible').first().click();
-
-    const notice = page.locator('[data-testid="rag-ownership-required"]:visible').first();
-    await expect(notice).toBeVisible({ timeout: 60_000 });
-    await expect(notice).toContainText('copyright');
+    // 3. Il thread, nella chat del gioco: senza possesso la chat non si apre, e dice perché invece di
+    //    mostrare un guasto. Il campo della domanda non c'è.
+    await page.goto(`/library/${SEED_GAME_ID}/agent?thread=${threadId}`, {
+      waitUntil: 'domcontentloaded',
+    });
+    const gate = page.getByRole('heading', { name: 'Le regole sono di chi ha il gioco' });
+    await expect(gate).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByPlaceholder('Chiedi una regola…')).toHaveCount(0);
     await expect(page.getByText(/An error occurred/)).toHaveCount(0);
 
-    // 4. La dichiarazione dal riquadro: la stessa domanda riparte da sola.
-    await notice.getByRole('button', { name: /Dichiara di possedere/ }).click();
+    // 4. La dichiarazione da lì: al posto dell'avviso compare la chat.
+    await page.getByRole('button', { name: 'Ho il gioco' }).click();
     await page.getByTestId('ownership-checkbox').click();
     await page.getByRole('button', { name: 'Conferma Possesso' }).click();
-    await expect(notice).toBeHidden({ timeout: 30_000 });
+    await expect(gate).toBeHidden({ timeout: 30_000 });
 
-    // 5. La risposta arriva, con le citazioni, e la domanda non è stata salvata due volte.
-    await expect(page.locator('[data-testid^="citation-chip-"]').first()).toBeVisible({
+    const input = page.getByPlaceholder('Chiedi una regola…');
+    await expect(input).toBeVisible({ timeout: 30_000 });
+    await input.fill(QUESTION);
+    await page.getByRole('button', { name: 'Invia la domanda' }).click();
+
+    // 5. La risposta arriva coi riferimenti al manuale, e la domanda non è stata salvata due volte.
+    const answer = page.getByRole('article', { name: 'Risposta' });
+    await expect(answer.getByRole('button', { name: /· p\. \d+$/ }).first()).toBeVisible({
       timeout: 120_000,
     });
-    await expect(page.getByTestId('message-user')).toHaveCount(1);
-    await expect(page.getByTestId('message-assistant')).toHaveCount(1);
+    await expect(page.getByRole('article', { name: 'Domanda' })).toHaveCount(1);
+    await expect(answer).toHaveCount(1);
   });
 });

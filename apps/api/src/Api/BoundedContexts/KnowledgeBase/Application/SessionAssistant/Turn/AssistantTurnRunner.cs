@@ -35,7 +35,10 @@ internal sealed class AssistantTurnRunner
     /// <summary>Un tag di lingua («it», «en-US»): arriva dal client e finisce in ogni messaggio salvato.</summary>
     public const int MaxLanguageLength = 16;
 
-    /// <summary>Sotto il limite di un messaggio del thread (10.000), con il margine per l'avviso in coda.</summary>
+    /// <summary>
+    /// Sotto il limite di una risposta nel thread (<c>ChatMessage.MaxAssistantContentLength</c>, 32.000 da #5265;
+    /// era 10.000 quando questo valore è stato scelto), con il margine per l'avviso in coda.
+    /// </summary>
     public const int MaxAnswerLength = 9000;
 
     /// <summary>Quanti messaggi passati tornano al modello: sei scambi.</summary>
@@ -66,6 +69,7 @@ internal sealed class AssistantTurnRunner
     private readonly IAssistantRuleSourceFactory _ruleSources;
     private readonly IGroundedAnswerService _groundedAnswers;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly AssistantTurnQuota _quota;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<AssistantTurnRunner> _logger;
 
@@ -79,6 +83,7 @@ internal sealed class AssistantTurnRunner
         IAssistantRuleSourceFactory ruleSources,
         IGroundedAnswerService groundedAnswers,
         IUnitOfWork unitOfWork,
+        AssistantTurnQuota quota,
         TimeProvider timeProvider,
         ILogger<AssistantTurnRunner> logger)
     {
@@ -91,13 +96,14 @@ internal sealed class AssistantTurnRunner
         _ruleSources = ruleSources ?? throw new ArgumentNullException(nameof(ruleSources));
         _groundedAnswers = groundedAnswers ?? throw new ArgumentNullException(nameof(groundedAnswers));
         _unitOfWork = unitOfWork ?? throw new ArgumentNullException(nameof(unitOfWork));
+        _quota = quota ?? throw new ArgumentNullException(nameof(quota));
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
     /// <summary>
-    /// I controlli di §6.2, passo 1. Lancia le eccezioni che il middleware traduce in stato HTTP: nessun
-    /// evento è ancora partito.
+    /// I controlli di §6.2, passo 1, più la quota del piano (#5420). Lancia le eccezioni che il middleware traduce in
+    /// stato HTTP: nessun evento è ancora partito.
     /// </summary>
     public async Task<PreparedAssistantTurn> PrepareAsync(AskSessionAssistantCommand command, CancellationToken cancellationToken)
     {
@@ -134,6 +140,17 @@ internal sealed class AssistantTurnRunner
         {
             throw new ConflictException(code, availability.Problem!);
         }
+
+        // #5420: la quota del piano, dopo i controlli della sessione e del profilo, nell'ordine del pannello. Il turno
+        // si conta quando viene ammesso: le chiamate al modello partono da qui, e un client che si disconnette a metà
+        // le ha già fatte pagare.
+        var quota = await _quota.CheckAsync(command.UserId, cancellationToken).ConfigureAwait(false);
+        if (quota.Exceeded)
+        {
+            throw quota.ToException();
+        }
+
+        await _quota.CountAdmittedTurnAsync(quota, cancellationToken).ConfigureAwait(false);
 
         return new PreparedAssistantTurn(command, availability.Profile, availability.Language, availability.SystemPrompt!);
     }
@@ -185,6 +202,13 @@ internal sealed class AssistantTurnRunner
 
         var reader = _directory.CreateReader(command.LiveSessionId, command.UserId);
         var state = await reader.GetStateAsync(cancellationToken).ConfigureAwait(false);
+        if (AssistantHouseRules.ForModel(state.HouseRules).Cut)
+        {
+            // #5386: a memory stored before the cap. The prompt carries what fits; the host is not told, the log is.
+            _logger.LogWarning(
+                "Session assistant: the house rules of game {GameId} exceed the prompt budget and were cut for live session {LiveSessionId}",
+                state.GameId, command.LiveSessionId);
+        }
 
         // L'id del messaggio dell'assistente nasce prima del ciclo: le proposte lo citano.
         var messageId = Guid.NewGuid();

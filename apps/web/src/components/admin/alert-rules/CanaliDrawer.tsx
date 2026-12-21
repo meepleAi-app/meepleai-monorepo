@@ -166,7 +166,7 @@ function SlackPanel({
   return (
     <div className="space-y-4 pt-4">
       <div className="flex items-center justify-between">
-        <h4 className="font-quicksand text-sm font-bold text-foreground">Slack webhook</h4>
+        <h4 className="text-sm font-bold text-foreground">Slack webhook</h4>
         <StatusPill channel={channel} />
       </div>
 
@@ -326,7 +326,7 @@ function EmailPanel({
   return (
     <div className="space-y-4 pt-4">
       <div className="flex items-center justify-between">
-        <h4 className="font-quicksand text-sm font-bold text-foreground">SMTP relay</h4>
+        <h4 className="text-sm font-bold text-foreground">SMTP relay</h4>
         <StatusPill channel={channel} />
       </div>
 

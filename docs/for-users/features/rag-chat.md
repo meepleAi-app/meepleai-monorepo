@@ -94,8 +94,8 @@ Ogni risposta ha:
 
 ## Costi
 
-- **Alpha gratis** durante la fase Alpha (illimitate domande).
-- **Post-Alpha**: a credito (1 domanda ≈ 1 credito). Pagina Crediti & Piani *in arrivo*.
+- **Gratis durante l'Alpha**: non è richiesto alcun pagamento.
+- **Domande al giorno**: ogni account ha un limite, che dipende dal suo piano. I limiti sono nella pagina `/pricing`.
 
 ---
 

@@ -10,6 +10,7 @@ using Api.Services;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Api.SharedKernel.Domain.ValueObjects;
 
 namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 
@@ -89,6 +90,7 @@ internal sealed class AskArbiterCommandHandler : IRequestHandler<AskArbiterComma
             hybridResults = await _hybridSearchService.SearchAsync(
                 searchQuery,
                 definition.GameId.Value,
+                PdfViewer.PublicOnly, // #5281: the command carries no user — the public PDFs only
                 SearchMode.Hybrid,
                 limit: 10,
                 cancellationToken: cancellationToken).ConfigureAwait(false);

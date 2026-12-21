@@ -82,12 +82,12 @@ export function KbDrawerSheet({ open, onOpenChange, gameId, gameTitle }: KbDrawe
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent side="right" className={cn('sm:max-w-lg', 'bg-card/80 backdrop-blur-xl')}>
           <SheetHeader className="pb-4 border-b border-border/30">
-            <SheetTitle className="font-quicksand text-lg">
+            <SheetTitle className="text-lg">
               <span className="text-[hsl(var(--c-game-text))]">KB</span>{' '}
               <span className="text-card-foreground">{gameTitle}</span>
             </SheetTitle>
             <div className="flex items-center gap-3 mt-1">
-              <span className="text-xs text-muted-foreground font-nunito">
+              <span className="text-xs text-muted-foreground">
                 {documents.length} {documents.length === 1 ? 'documento' : 'documenti'}
                 {readyCount > 0 && ` · ${readyCount} indicizzati`}
               </span>
@@ -105,7 +105,7 @@ export function KbDrawerSheet({ open, onOpenChange, gameId, gameTitle }: KbDrawe
                 variant="outline"
                 size="sm"
                 onClick={() => setUploadOpen(true)}
-                className="h-7 gap-1.5 text-xs font-nunito"
+                className="h-7 gap-1.5 text-xs"
               >
                 <Upload className="h-3.5 w-3.5" />
                 Carica PDF
@@ -118,7 +118,7 @@ export function KbDrawerSheet({ open, onOpenChange, gameId, gameTitle }: KbDrawe
             {loading && documents.length === 0 && (
               <div className="flex flex-col items-center justify-center py-12 gap-2">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                <p className="text-sm text-muted-foreground font-nunito">Caricamento...</p>
+                <p className="text-sm text-muted-foreground">Caricamento...</p>
               </div>
             )}
 
@@ -137,10 +137,8 @@ export function KbDrawerSheet({ open, onOpenChange, gameId, gameTitle }: KbDrawe
                   <FileText className="h-8 w-8 text-muted-foreground" />
                 </div>
                 <div>
-                  <p className="font-quicksand font-semibold text-card-foreground">
-                    Nessun documento
-                  </p>
-                  <p className="text-sm text-muted-foreground font-nunito mt-1">
+                  <p className="font-semibold text-card-foreground">Nessun documento</p>
+                  <p className="text-sm text-muted-foreground mt-1">
                     Carica un PDF per creare la Knowledge Base
                   </p>
                 </div>
@@ -175,7 +173,7 @@ export function KbDrawerSheet({ open, onOpenChange, gameId, gameTitle }: KbDrawe
 
                   {/* Info */}
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-card-foreground truncate font-nunito">
+                    <p className="text-sm font-medium text-card-foreground truncate">
                       {doc.fileName}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">

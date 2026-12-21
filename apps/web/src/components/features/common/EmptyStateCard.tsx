@@ -44,7 +44,7 @@ export function EmptyStateCard({
         </div>
       )}
       <div>
-        <h3 className="font-quicksand font-bold text-lg">{title}</h3>
+        <h3 className="font-bold text-lg">{title}</h3>
         <p className="text-sm text-muted-foreground mt-1">{description}</p>
       </div>
       <button

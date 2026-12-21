@@ -1,3 +1,4 @@
+using Api.BoundedContexts.SharedGameCatalog.Application.Commands.SetGameTint;
 using Api.BoundedContexts.SharedGameCatalog.Application;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands;
 using Api.BoundedContexts.SharedGameCatalog.Application.Commands.AddRagToSharedGame;
@@ -81,6 +82,17 @@ internal static class SharedGameCatalogAdminEndpoints
             .Produces(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status404NotFound);
 
+        // #5305 (tappa 1 di #5297): la tinta del gioco, scelta a mano o di nuovo automatica (null).
+        group.MapPut("/admin/shared-games/{id:guid}/tint", HandleSetGameTint)
+            .RequireAuthorization("AdminOrEditorPolicy")
+            .RequireRateLimiting("SharedGamesAdmin")
+            .WithName("SetGameTint")
+            .WithSummary("Choose the tint of a catalog game, or go back to automatic (Admin/Editor)")
+            .WithDescription("Sets one of the eight game tints as the admin choice, which wins over the tint computed from the card cover; null goes back to automatic.")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+
         // Cover picker reset: remove a context's assignment → back to implicit precedence (epic #3470)
         group.MapDelete("/admin/shared-games/{id:guid}/cover-assignments/{context}", HandleRemoveCoverAssignment)
             .RequireAuthorization("AdminOrEditorPolicy")
@@ -122,7 +134,7 @@ internal static class SharedGameCatalogAdminEndpoints
             .RequireRateLimiting("SharedGamesAdmin")
             .WithName("SetPdfCoverFromPage")
             .WithSummary("Set the game's cover from a page of its PDF (Admin/Editor)")
-            .WithDescription("Renders the page of one of the game's PDFs, stores it in R2 and makes it the game's PDF cover. The PDF must be Ready: rendering writes the PDF row, which the processing still holds while it runs.")
+            .WithDescription("Renders the page of one of the game's PDFs, stores it in R2 and makes it the game's PDF cover. The PDF must be public (the cover is shown to everyone) and Ready: rendering writes the PDF row, which the processing still holds while it runs.")
             .Produces<SetPdfCoverFromPageResponse>()
             .Produces(StatusCodes.Status404NotFound)
             .Produces(StatusCodes.Status409Conflict)
@@ -1017,6 +1029,20 @@ internal static class SharedGameCatalogAdminEndpoints
             id, context, request.Source, session!.Principal!.Subject.Id, request.FocalX, request.FocalY);
         var result = await mediator.Send(command, ct).ConfigureAwait(false);
         return Results.Ok(result);
+    }
+
+    private static async Task<IResult> HandleSetGameTint(
+        Guid id,
+        SetGameTintRequest request,
+        IMediator mediator,
+        HttpContext httpContext,
+        CancellationToken ct)
+    {
+        var (authorized, _, error) = httpContext.RequireAdminOrEditorSession();
+        if (!authorized) return error!;
+
+        await mediator.Send(new SetGameTintCommand(id, request.Tint), ct).ConfigureAwait(false);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> HandleRemoveCoverAssignment(

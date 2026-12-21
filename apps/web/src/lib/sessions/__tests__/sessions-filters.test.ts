@@ -322,3 +322,38 @@ describe('transformSessionsToItems — liveSessionId', () => {
     expect(transformSessionsToItems([dto])[0]?.liveSessionId).toBeNull();
   });
 });
+
+// #5315: una partita su un gioco privato arriva con `gameId: null`. Il nome ricadeva su
+// `gameId`, cioè null, e la ricerca della pagina /sessions chiamava `toLowerCase` su null.
+describe('transformSessionsToItems — gioco privato (#5315)', () => {
+  const dto = {
+    id: 'game-session-1',
+    gameId: 'game-1',
+    status: 'Completed',
+    startedAt: '2026-04-20T19:00:00Z',
+    completedAt: '2026-04-20T21:00:00Z',
+    playerCount: 2,
+    players: [],
+    winnerName: null,
+    notes: null,
+    durationMinutes: 120,
+  };
+
+  it('names a session on a private game instead of leaving the name null', () => {
+    expect(transformSessionsToItems([{ ...dto, gameId: null }])[0]?.gameName).toBe('Gioco privato');
+    // L'altra direzione: una partita del catalogo prende ancora il nome dalla mappa.
+    expect(transformSessionsToItems([dto], { 'game-1': 'Wingspan' })[0]?.gameName).toBe('Wingspan');
+  });
+
+  it('lets the search run over a list that holds a private-game session', () => {
+    const items = transformSessionsToItems(
+      [
+        { ...dto, gameId: null },
+        { ...dto, id: 'game-session-2' },
+      ],
+      { 'game-1': 'Wingspan' }
+    );
+
+    expect(applySearchFilter(items, 'wing').map(s => s.id)).toEqual(['game-session-2']);
+  });
+});

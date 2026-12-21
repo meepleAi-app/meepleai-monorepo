@@ -112,8 +112,9 @@ describe('LiveSessionBar — cosa mostra', () => {
 
   // A 390 px la riga di stato andava a capo su tre righe e spezzava «3 / giocatori» (ruling 43). jsdom non misura il
   // layout: si fissano le classi che lo decidono. Sotto `sm` la riga è una sola, che finisce coi puntini, e i giocatori
-  // (con il loro « · ») non ci sono; da `sm` in su stanno come prima.
-  it('la riga di stato è una sola e tronca; i giocatori, con il separatore, solo da sm in su', async () => {
+  // (con il loro « · ») non si vedono ma restano per gli screen reader (`sr-only`, non `display: none`); da `sm` in su
+  // stanno come prima.
+  it('la riga di stato è una sola e tronca; i giocatori, con il separatore, si vedono solo da sm in su', async () => {
     getInProgress.mockResolvedValue(session());
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.setSystemTime(NOW);
@@ -124,17 +125,23 @@ describe('LiveSessionBar — cosa mostra', () => {
     expect(line).toHaveClass('block', 'truncate');
     expect(line).not.toHaveClass('whitespace-normal');
     const players = line.querySelector('[data-slot="live-session-bar-players"]');
-    expect(players).toHaveClass('hidden', 'sm:inline');
-    // Il separatore sta dentro il segmento che si nasconde: sul telefono non resta un « · » appeso.
+    // `max-sm:sr-only`: sul telefono fuori vista ma nel testo accessibile; mai `hidden` (display: none), che lo
+    // toglierebbe anche a chi usa uno screen reader.
+    expect(players).toHaveClass('max-sm:sr-only');
+    expect(players).not.toHaveClass('hidden');
+    // Il separatore sta dentro il segmento: sul telefono non resta un « · » appeso alla vista.
     expect(players?.textContent).toBe(' · 3 giocatori');
     const withoutPlayers = line.cloneNode(true) as HTMLElement;
     withoutPlayers.querySelector('[data-slot="live-session-bar-players"]')?.remove();
     expect(withoutPlayers.textContent).toBe('In corso da 45 min');
-    // Il testo dei due segmenti, insieme, è quello di sempre.
+    // Il testo dei due segmenti, insieme, è quello di sempre, e quello che si sente.
     expect(line).toHaveTextContent('In corso da 45 min · 3 giocatori');
+    expect(screen.getByRole('complementary', { name: 'Partita in corso' })).toHaveTextContent(
+      '· 3 giocatori'
+    );
   });
 
-  it('in pausa la riga è la stessa: una riga, e i giocatori nascosti sul telefono', async () => {
+  it('in pausa la riga è la stessa: una riga, e i giocatori fuori vista ma non nascosti sul telefono', async () => {
     getInProgress.mockResolvedValue(
       session({ status: 'Paused', startedAt: minutesAgo(300), pausedAt: minutesAgo(70) })
     );
@@ -145,10 +152,9 @@ describe('LiveSessionBar — cosa mostra', () => {
 
     const line = (await screen.findByText(/^In pausa da 1 h 10 min/)) as HTMLElement;
     expect(line).toHaveClass('block', 'truncate');
-    expect(line.querySelector('[data-slot="live-session-bar-players"]')).toHaveClass(
-      'hidden',
-      'sm:inline'
-    );
+    const players = line.querySelector('[data-slot="live-session-bar-players"]');
+    expect(players).toHaveClass('max-sm:sr-only');
+    expect(players).not.toHaveClass('hidden');
   });
 
   it("in pausa dice «In pausa da» contando dall'ora della pausa", async () => {

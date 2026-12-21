@@ -12,13 +12,13 @@
 import type { ReactNode } from 'react';
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { axe } from 'jest-axe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LibraryHomeResponseSchema } from '@/lib/api/schemas/library-home.schemas';
-import { libraryHomeKey } from '@/lib/library/library-home-cache';
+import { invalidateLibraryHome, libraryHomeKey } from '@/lib/library/library-home-cache';
 import { makeQueryClient } from '@/lib/queryClient';
 
 const getLibraryHome = vi.hoisted(() => vi.fn());
@@ -91,13 +91,18 @@ function answerWith(raw: unknown) {
   getLibraryHome.mockResolvedValue(LibraryHomeResponseSchema.parse(raw));
 }
 
-function renderHome() {
+function newQueryClient() {
   const queryClient = makeQueryClient();
   // L'attesa fra un tentativo e il successivo (1 s, un solo tentativo): il resto dei default è quello dell'app.
   queryClient.setDefaultOptions({
     ...queryClient.getDefaultOptions(),
     queries: { ...queryClient.getDefaultOptions().queries, retryDelay: 0 },
   });
+  return queryClient;
+}
+
+/** Monta la home; passando lo stesso client si «torna sulla pagina» con la cache di prima. */
+function renderHome(queryClient = newQueryClient()) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
@@ -551,5 +556,75 @@ describe('LibraryHome — gli altri stati', () => {
     await waitFor(() => expect(getLibraryHome.mock.calls.length).toBeGreaterThan(callsBefore));
     await waitForGrid();
     expect(screen.queryByText('Non riesco a caricare la tua libreria')).toBeNull();
+  });
+});
+
+describe('LibraryHome — il ritorno sulla pagina', () => {
+  // `invalidateQueries` rilegge solo le query con un osservatore montato, e il default dell'app è
+  // `refetchOnMount: false`: chi torna su `/library` dopo una scrittura fatta altrove vedeva l'elenco in cache.
+  // Il client è `makeQueryClient()`, cioè i default dell'app; fra le due visite la pagina è smontata.
+  const withoutPrivateGame = () => ({
+    games: rawLibrary().games.filter(game => game.gameId !== PRIVATE_ID),
+  });
+
+  it('dopo una scrittura fatta altrove rilegge e mostra il nuovo elenco, senza il link morto', async () => {
+    const queryClient = newQueryClient();
+    answerWith(rawLibrary());
+    const first = renderHome(queryClient);
+    await waitForGrid();
+    expect(card('Draghi di casa')).toBeInTheDocument();
+    expect(getLibraryHome).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    // L'utente cancella il gioco privato da un'altra pagina: la scrittura riesce e invalida la home. Nessun
+    // osservatore montato, quindi non parte nessuna lettura: la voce resta in cache, vecchia e segnata.
+    answerWith(withoutPrivateGame());
+    await invalidateLibraryHome(queryClient);
+    expect(getLibraryHome).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryState(libraryHomeKey)?.isInvalidated).toBe(true);
+
+    renderHome(queryClient);
+    await waitFor(() => expect(getLibraryHome).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Draghi di casa/ })).toBeNull());
+    expect(cardTitles()).toHaveLength(3);
+    expect(card('Azul')).toBeInTheDocument();
+    expect(queryClient.getQueryState(libraryHomeKey)?.isInvalidated).toBe(false);
+  });
+
+  it('tornando senza nessuna scrittura, entro i due minuti, mostra la cache e non rilegge', async () => {
+    const queryClient = newQueryClient();
+    answerWith(rawLibrary());
+    const first = renderHome(queryClient);
+    await waitForGrid();
+    first.unmount();
+
+    // Se rilegge, il nuovo elenco sarebbe senza il gioco privato: la pagina lo mostrerebbe.
+    answerWith(withoutPrivateGame());
+    renderHome(queryClient);
+    await waitForGrid();
+    // Un giro di microtask e di timer: una lettura che partisse al montaggio sarebbe già in volo.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+
+    expect(getLibraryHome).toHaveBeenCalledTimes(1);
+    expect(card('Draghi di casa')).toBeInTheDocument();
+    expect(cardTitles()).toHaveLength(4);
+  });
+
+  it('tornando dopo i due minuti, anche senza una scrittura, rilegge', async () => {
+    const queryClient = newQueryClient();
+    answerWith(rawLibrary());
+    const first = renderHome(queryClient);
+    await waitForGrid();
+    first.unmount();
+
+    // Il tempo passa (l'orologio è finto, solo `Date`): la voce è scaduta.
+    vi.setSystemTime(new Date(2026, 11, 20, 12, 2, 1));
+    answerWith(withoutPrivateGame());
+    renderHome(queryClient);
+
+    await waitFor(() => expect(getLibraryHome).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Draghi di casa/ })).toBeNull());
   });
 });

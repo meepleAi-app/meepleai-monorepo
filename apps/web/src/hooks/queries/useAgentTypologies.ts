@@ -5,13 +5,7 @@
  * from the admin agent-definitions endpoint.
  */
 
-import {
-  useQuery,
-  useMutation,
-  useQueryClient,
-  UseQueryResult,
-  UseMutationResult,
-} from '@tanstack/react-query';
+import { useQuery, UseQueryResult } from '@tanstack/react-query';
 
 import { agentDefinitionsApi } from '@/lib/api/agent-definitions.api';
 import type { AgentDefinitionDto as Typology } from '@/lib/api/schemas/agent-definitions.schemas';
@@ -52,47 +46,5 @@ export function useTypology(
     },
     enabled: enabled && !!id,
     staleTime: 5 * 60 * 1000,
-  });
-}
-
-export interface SwitchTypologyRequest {
-  sessionId: string;
-  agentDefinitionId: string;
-}
-
-export interface SwitchTypologyResponse {
-  success: boolean;
-  newagentDefinitionId: string;
-  newTypologyName: string;
-}
-
-export function useSwitchTypology(): UseMutationResult<
-  SwitchTypologyResponse,
-  Error,
-  SwitchTypologyRequest,
-  { previousagentDefinitionId: string | undefined }
-> {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ sessionId, agentDefinitionId }): Promise<SwitchTypologyResponse> => {
-      const response = await fetch(`/api/v1/game-sessions/${sessionId}/agent/typology`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agentDefinitionId }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: 'Failed to switch typology' }));
-        throw new Error(error.message || 'Failed to switch typology');
-      }
-
-      return response.json();
-    },
-
-    onSuccess: (_data, { sessionId }) => {
-      queryClient.invalidateQueries({ queryKey: ['agent-session', sessionId] });
-      queryClient.invalidateQueries({ queryKey: ['sessions', sessionId] });
-    },
   });
 }

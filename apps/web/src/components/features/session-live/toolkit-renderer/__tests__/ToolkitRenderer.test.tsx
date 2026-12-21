@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { ToolkitRenderer } from '../ToolkitRenderer';
 import type { ToolkitRendererLabels } from '../labels';
@@ -146,5 +146,41 @@ describe('ToolkitRenderer dispatch', () => {
     expect(types[0]?.getAttribute('data-widget-type')).toBe('TurnManager');
     expect(types[1]?.getAttribute('data-widget-type')).toBe('ScoreTracker');
     expect(types[2]?.getAttribute('data-widget-type')).toBe('RandomGenerator');
+  });
+});
+
+describe('ToolkitRenderer config changes (#3954)', () => {
+  it('passes a widget change to onWidgetConfigChange, with the widget id', () => {
+    const onWidgetConfigChange = vi.fn();
+    render(
+      <ToolkitRenderer
+        widgets={[makeWidget('TurnManager', 'w1')]}
+        openWidgetId="w1"
+        onOpenWidgetChange={() => {}}
+        onWidgetConfigChange={onWidgetConfigChange}
+        labels={LABELS}
+      />
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+
+    expect(onWidgetConfigChange).toHaveBeenCalledWith(
+      'w1',
+      expect.objectContaining({ activeIndex: 1 })
+    );
+  });
+
+  it('without onWidgetConfigChange a change is dropped, not thrown', () => {
+    // /sessions/[id]/live has no write path: the backend has no route for a widget's config.
+    render(
+      <ToolkitRenderer
+        widgets={[makeWidget('TurnManager', 'w1')]}
+        openWidgetId="w1"
+        onOpenWidgetChange={() => {}}
+        labels={LABELS}
+      />
+    );
+
+    expect(() => fireEvent.click(screen.getByRole('button', { name: /Next/ }))).not.toThrow();
   });
 });

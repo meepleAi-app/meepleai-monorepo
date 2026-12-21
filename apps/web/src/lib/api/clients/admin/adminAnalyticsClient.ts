@@ -29,7 +29,6 @@ import {
   type PdfAnalyticsDto,
   type ChatAnalyticsDto,
   type ModelPerformanceDto,
-  type ExportUsageReportParams,
 } from '../../schemas';
 import {
   UsageTimelineDtoSchema,
@@ -56,12 +55,10 @@ import {
   LedgerEntriesResponseSchema,
   LedgerSummarySchema,
   LedgerEntryDtoSchema,
-  LedgerDashboardDataSchema,
   CreateLedgerEntryResponseSchema,
   type LedgerEntriesResponse,
   type LedgerSummary,
   type LedgerEntryDto,
-  type LedgerDashboardData,
   type CreateLedgerEntryResponse,
   type CreateLedgerEntryRequest,
   type UpdateLedgerEntryRequest,
@@ -421,15 +418,6 @@ export function createAdminAnalyticsClient(http: HttpClient) {
       );
     },
 
-    async getLedgerDashboard(): Promise<LedgerDashboardData> {
-      const result = await http.get(
-        '/api/v1/admin/financial-ledger/dashboard',
-        LedgerDashboardDataSchema
-      );
-      if (!result) throw new Error('Failed to load ledger dashboard data');
-      return result;
-    },
-
     async exportLedgerEntries(params: ExportLedgerParams): Promise<Blob> {
       const searchParams = new URLSearchParams();
       searchParams.set('format', String(params.format));
@@ -441,33 +429,6 @@ export function createAdminAnalyticsClient(http: HttpClient) {
       const url = `${getApiBase()}/api/v1/admin/financial-ledger/export${qs ? `?${qs}` : ''}`;
       const response = await fetch(url, { credentials: 'include' });
       if (!response.ok) throw new Error(`Export failed: ${response.statusText}`);
-      return response.blob();
-    },
-
-    // ========== Data Export ==========
-
-    async exportUsageReport(params: ExportUsageReportParams): Promise<Blob> {
-      const queryParams = new URLSearchParams();
-      if (params.modelId) queryParams.append('modelId', params.modelId);
-      if (params.startDate) queryParams.append('startDate', params.startDate);
-      if (params.endDate) queryParams.append('endDate', params.endDate);
-      queryParams.append('format', params.format);
-
-      const queryString = queryParams.toString();
-      const url = `/api/v1/admin/ai-models/export?${queryString}`;
-
-      const response = await fetch(`${getApiBase()}${url}`, {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          Accept: params.format === 'csv' ? 'text/csv' : 'application/json',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`Failed to export usage report: ${response.status}`);
-      }
-
       return response.blob();
     },
   };

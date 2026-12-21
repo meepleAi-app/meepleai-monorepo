@@ -51,14 +51,7 @@ export {
 } from './useSharedGames';
 
 // Agent Typologies queries and mutations (Issue #3249)
-export {
-  useApprovedTypologies,
-  useTypology,
-  useSwitchTypology,
-  agentTypologiesKeys,
-  type SwitchTypologyRequest,
-  type SwitchTypologyResponse,
-} from './useAgentTypologies';
+export { useApprovedTypologies, useTypology, agentTypologiesKeys } from './useAgentTypologies';
 
 // AI Models Management queries and mutations (Issue #2521)
 export { useAiModels, useAiModel, useSetPrimaryModel, aiModelsKeys } from './useAiModels';

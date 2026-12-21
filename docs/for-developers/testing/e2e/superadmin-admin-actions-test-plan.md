@@ -288,7 +288,7 @@ Per ogni azione classe **D** il test verifica, **senza confermare l'azione final
 | SA-ANL-01 | Analytics hub — overview / ai-usage / reports | A | R | Dashboard | `admin-analytics.spec.ts` |
 | SA-ANL-02 | Audit tab | A | R | Audit log | `audit-log.spec.ts` |
 | SA-ANL-03 | API keys tab (`ApiKeysTab` + filtri) | A | RW | Gestione API keys (crea/revoca chiave di test) | `admin/api-keys-ui-security.spec.ts` |
-| SA-ANL-04 | Export usage (`ExportUsageButton`) | A | R | Download report | `admin-bulk-export.spec.ts` |
+| SA-ANL-04 | Export usage (`ExportUsageButton`) | A | R | — | Tolto in #3954: nessuna pagina montava il pulsante, e la rotta che chiamava (`/admin/ai-models/export`) il backend non la registra. `admin-bulk-export.spec.ts` prova l'export delle RuleSpec, non questo |
 | SA-BIZ-01 | Business — Budget & Cost | A | R | Dashboard costi | GAP |
 | SA-RAGQ-01 | RAG quality dashboard | A | R | Metriche qualità RAG | `admin-analytics-quality.spec.ts` (verificare) |
 

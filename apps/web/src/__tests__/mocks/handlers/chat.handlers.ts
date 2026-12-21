@@ -46,28 +46,9 @@ export const chatHandlers = [
     });
   }),
 
-  // GET /api/v1/chat/threads/:id - Get chat thread
-  http.get(`${API_BASE}/api/v1/chat/threads/:id`, ({ params }) => {
-    const { id } = params;
-    const chat = chats.find((c) => c.id === id);
-
-    if (!chat) {
-      return HttpResponse.json(
-        { error: 'Chat not found' },
-        { status: 404 }
-      );
-    }
-
-    return HttpResponse.json(chat, {
-      headers: {
-        'X-Correlation-Id': `test-correlation-${Date.now()}`,
-      },
-    });
-  }),
-
   // POST /api/v1/chat/threads - Create chat thread
   http.post(`${API_BASE}/api/v1/chat/threads`, async ({ request }) => {
-    const body = await request.json() as { gameId: string };
+    const body = (await request.json()) as { gameId: string };
 
     const newChat = createMockChat({
       id: `chat-${Date.now()}`,
@@ -87,22 +68,25 @@ export const chatHandlers = [
 
   // POST /api/v1/chat/ask - Non-streaming chat (basic REST)
   http.post(`${API_BASE}/api/v1/chat/ask`, async ({ request }) => {
-    const body = await request.json() as { question: string; gameId: string };
+    const body = (await request.json()) as { question: string; gameId: string };
 
-    return HttpResponse.json({
-      answer: `Mock answer for: ${body.question}`,
-      confidence: 0.95,
-      citations: [],
-    }, {
-      headers: {
-        'X-Correlation-Id': `test-correlation-${Date.now()}`,
+    return HttpResponse.json(
+      {
+        answer: `Mock answer for: ${body.question}`,
+        confidence: 0.95,
+        citations: [],
       },
-    });
+      {
+        headers: {
+          'X-Correlation-Id': `test-correlation-${Date.now()}`,
+        },
+      }
+    );
   }),
 
   // POST /api/v1/knowledge-base/ask - SSE streaming endpoint (CRITICAL)
   http.post(`${API_BASE}/api/v1/knowledge-base/ask`, async ({ request }) => {
-    const body = await request.json() as { question: string; gameId: string };
+    const body = (await request.json()) as { question: string; gameId: string };
 
     // Build SSE events using centralized helpers (Issue #1495)
     const events: string[] = [];
@@ -117,15 +101,17 @@ export const chatHandlers = [
     });
 
     // Citation event (custom format for legacy compatibility)
-    events.push(JSON.stringify({
-      type: 'citation',
-      data: {
-        text: 'Test citation',
-        source: 'Test source',
-        page: 1,
-      },
-      timestamp: new Date().toISOString(),
-    }));
+    events.push(
+      JSON.stringify({
+        type: 'citation',
+        data: {
+          text: 'Test citation',
+          source: 'Test source',
+          page: 1,
+        },
+        timestamp: new Date().toISOString(),
+      })
+    );
 
     // Complete event
     events.push(createCompleteEvent(tokens.length, 0.95));
@@ -133,7 +119,7 @@ export const chatHandlers = [
     // Create SSE response with default 10ms delay (prevents race conditions)
     // Use eventDelay: 0 in fast tests, 10ms for realistic timing
     const sseOptions: SSEOptions = { eventDelay: 10 };
-    
+
     return createSSEResponse(events, sseOptions);
   }),
 
@@ -141,7 +127,12 @@ export const chatHandlers = [
   http.get(`${API_BASE}/api/v1/agents`, () => {
     const agents = [
       createMockAgent({ id: 'agent-1', gameId: 'demo-chess', name: 'Chess Expert', type: 'qa' }),
-      createMockAgent({ id: 'agent-2', gameId: 'demo-tictactoe', name: 'TicTacToe Helper', type: 'qa' }),
+      createMockAgent({
+        id: 'agent-2',
+        gameId: 'demo-tictactoe',
+        name: 'TicTacToe Helper',
+        type: 'qa',
+      }),
     ];
 
     return HttpResponse.json(agents, {
@@ -158,7 +149,7 @@ export const chatHandlers = [
       id: id as string,
       gameId: 'demo-chess',
       name: 'Chess Expert',
-      type: 'qa'
+      type: 'qa',
     });
 
     return HttpResponse.json(agent, {

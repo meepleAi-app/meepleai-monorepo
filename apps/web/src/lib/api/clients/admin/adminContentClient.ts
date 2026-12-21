@@ -204,10 +204,6 @@ export function createAdminContentClient(http: HttpClient) {
       return response?.versions ?? [];
     },
 
-    async getPromptVersion(promptId: string, versionId: string): Promise<PromptVersion | null> {
-      return http.get<PromptVersion>(`/api/v1/admin/prompts/${promptId}/versions/${versionId}`);
-    },
-
     async createPromptVersion(
       promptId: string,
       request: CreatePromptVersionRequest

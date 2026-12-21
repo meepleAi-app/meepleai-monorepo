@@ -31,7 +31,12 @@ export interface ToolkitRendererProps {
   readonly widgets: ReadonlyArray<ParsedWidget>;
   readonly openWidgetId: string | null;
   readonly onOpenWidgetChange: (id: string | null) => void;
-  readonly onWidgetConfigChange: <T extends WidgetType>(
+  /**
+   * Where a widget's config change goes. Absent when the host has no write path, and then the
+   * change is dropped (`/sessions/[id]/live`, #3954: the backend has no route for a widget's
+   * config).
+   */
+  readonly onWidgetConfigChange?: <T extends WidgetType>(
     widgetId: string,
     nextConfig: WidgetConfigByType[T]
   ) => void;
@@ -99,7 +104,7 @@ export function ToolkitRenderer({
                   widget={w}
                   collapsed={collapsed}
                   onHeaderClick={onHeaderClick}
-                  onConfigChange={cfg => onWidgetConfigChange(w.id, cfg)}
+                  onConfigChange={cfg => onWidgetConfigChange?.(w.id, cfg)}
                   labels={labels}
                 />
               </div>
@@ -111,7 +116,7 @@ export function ToolkitRenderer({
                   widget={w}
                   collapsed={collapsed}
                   onHeaderClick={onHeaderClick}
-                  onConfigChange={cfg => onWidgetConfigChange(w.id, cfg)}
+                  onConfigChange={cfg => onWidgetConfigChange?.(w.id, cfg)}
                   labels={labels}
                 />
               </div>
@@ -124,7 +129,7 @@ export function ToolkitRenderer({
                   players={players}
                   collapsed={collapsed}
                   onHeaderClick={onHeaderClick}
-                  onConfigChange={cfg => onWidgetConfigChange(w.id, cfg)}
+                  onConfigChange={cfg => onWidgetConfigChange?.(w.id, cfg)}
                   labels={labels}
                 />
               </div>
@@ -136,7 +141,7 @@ export function ToolkitRenderer({
                   widget={w}
                   collapsed={collapsed}
                   onHeaderClick={onHeaderClick}
-                  onConfigChange={cfg => onWidgetConfigChange(w.id, cfg)}
+                  onConfigChange={cfg => onWidgetConfigChange?.(w.id, cfg)}
                   labels={labels}
                 />
               </div>
@@ -148,7 +153,7 @@ export function ToolkitRenderer({
                   widget={w}
                   collapsed={collapsed}
                   onHeaderClick={onHeaderClick}
-                  onConfigChange={cfg => onWidgetConfigChange(w.id, cfg)}
+                  onConfigChange={cfg => onWidgetConfigChange?.(w.id, cfg)}
                   labels={labels}
                 />
               </div>
@@ -160,7 +165,7 @@ export function ToolkitRenderer({
                   widget={w}
                   collapsed={collapsed}
                   onHeaderClick={onHeaderClick}
-                  onConfigChange={cfg => onWidgetConfigChange(w.id, cfg)}
+                  onConfigChange={cfg => onWidgetConfigChange?.(w.id, cfg)}
                   labels={labels}
                 />
               </div>

@@ -553,7 +553,7 @@ describe('LibraryHome — la ricerca e i filtri', () => {
 
       expect(resultsStatus()).toBe(region);
       expect(region).toBeEmptyDOMElement();
-      expect(screen.getAllByRole('link', { name: /giocatori/ })).not.toHaveLength(0);
+      expect(document.querySelectorAll('a[data-slot="library-grid-card"]')).not.toHaveLength(0);
     });
 
     it('vale anche per un filtro senza giochi', async () => {

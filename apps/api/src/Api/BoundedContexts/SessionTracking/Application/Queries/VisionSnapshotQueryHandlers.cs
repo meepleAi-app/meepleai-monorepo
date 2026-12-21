@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
+using Api.BoundedContexts.SessionTracking.Domain.Services;
 using Api.Services.Pdf;
 using MediatR;
 
@@ -11,13 +12,16 @@ namespace Api.BoundedContexts.SessionTracking.Application.Queries;
 internal sealed class GetVisionSnapshotsQueryHandler
     : IRequestHandler<GetVisionSnapshotsQuery, List<VisionSnapshotDto>>
 {
+    private readonly ISessionAccessGuard _accessGuard;
     private readonly IVisionSnapshotRepository _snapshotRepository;
     private readonly IBlobStorageService _blobStorageService;
 
     public GetVisionSnapshotsQueryHandler(
+        ISessionAccessGuard accessGuard,
         IVisionSnapshotRepository snapshotRepository,
         IBlobStorageService blobStorageService)
     {
+        _accessGuard = accessGuard ?? throw new ArgumentNullException(nameof(accessGuard));
         _snapshotRepository = snapshotRepository;
         _blobStorageService = blobStorageService;
     }
@@ -26,6 +30,10 @@ internal sealed class GetVisionSnapshotsQueryHandler
         GetVisionSnapshotsQuery request,
         CancellationToken cancellationToken)
     {
+        // #5485: before the read and before signing any download URL.
+        await _accessGuard.EnsureOwnerOrParticipantAsync(request.SessionId, request.RequestedBy, cancellationToken)
+            .ConfigureAwait(false);
+
         var snapshots = await _snapshotRepository
             .GetBySessionIdAsync(request.SessionId, cancellationToken)
             .ConfigureAwait(false);
@@ -73,10 +81,12 @@ internal sealed class GetVisionSnapshotsQueryHandler
 internal sealed class GetLatestGameStateQueryHandler
     : IRequestHandler<GetLatestGameStateQuery, GameStateResult?>
 {
+    private readonly ISessionAccessGuard _accessGuard;
     private readonly IVisionSnapshotRepository _snapshotRepository;
 
-    public GetLatestGameStateQueryHandler(IVisionSnapshotRepository snapshotRepository)
+    public GetLatestGameStateQueryHandler(ISessionAccessGuard accessGuard, IVisionSnapshotRepository snapshotRepository)
     {
+        _accessGuard = accessGuard ?? throw new ArgumentNullException(nameof(accessGuard));
         _snapshotRepository = snapshotRepository;
     }
 
@@ -84,6 +94,10 @@ internal sealed class GetLatestGameStateQueryHandler
         GetLatestGameStateQuery request,
         CancellationToken cancellationToken)
     {
+        // #5485: before the read.
+        await _accessGuard.EnsureOwnerOrParticipantAsync(request.SessionId, request.RequestedBy, cancellationToken)
+            .ConfigureAwait(false);
+
         var latest = await _snapshotRepository
             .GetLatestBySessionIdAsync(request.SessionId, cancellationToken)
             .ConfigureAwait(false);

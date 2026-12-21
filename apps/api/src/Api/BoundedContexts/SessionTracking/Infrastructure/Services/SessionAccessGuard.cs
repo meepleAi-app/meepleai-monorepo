@@ -31,8 +31,10 @@ internal sealed class SessionAccessGuard : ISessionAccessGuard
             (session.UserId != requestedBy &&
              !session.Participants.Any(p => p.UserId == requestedBy)))
         {
+            // #5485: la guardia protegge anche letture (foto, stato estratto, mazzi), quindi il messaggio, che arriva
+            // al client, non parla più di scrittura.
             throw new ForbiddenException(
-                $"User {requestedBy} is not authorized to write to session {sessionId}.");
+                $"User {requestedBy} has no access to session {sessionId}.");
         }
     }
 }

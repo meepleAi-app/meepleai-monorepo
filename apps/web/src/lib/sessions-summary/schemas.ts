@@ -11,7 +11,7 @@
  *
  *   - `SessionSummaryFixtureKind` is the discriminant for the visual-test
  *     fixture sentinel pattern (mirror Wave D.2 / Wave D.1). The kinds map
- *     to the 6 visual baselines committed by Task 5 (default + 5 variants).
+ *     to the visual baselines committed by Task 5 (default + variants).
  *
  * Used by:
  *   - `apps/web/src/lib/sessions-summary/visual-test-fixture.ts`
@@ -43,14 +43,15 @@ export const achievementSchema = z.object({
 export type AchievementDto = z.infer<typeof achievementSchema>;
 
 /**
- * Discriminant for the 6 visual fixture variants used by the sentinel pattern.
+ * Discriminant for the visual fixture variants used by the sentinel pattern.
  *
  *   - `default`              → 4-player session, distinct scores, completed
  *   - `tied`                 → 4-player session, top 2 tied at same score
  *   - `abandoned`            → completed status='Abandoned' with abandoned banner
  *   - `solo`                 → 1-player sandbox session
  *   - `empty-achievements`   → full default but achievements=[] (Cell 6 partial)
- *   - `empty-photos`         → full default but snapshots=[] (Cell 6 partial)
+ *
+ * `empty-photos` (snapshots=[]) went with the vision-snapshot gallery (#5485).
  *
  * NOT covered: `error` (TanStack `isError` non-deterministic via URL — covered
  * by integration tests instead, see contract §15.2).
@@ -61,7 +62,6 @@ export const sessionSummaryFixtureKindSchema = z.enum([
   'abandoned',
   'solo',
   'empty-achievements',
-  'empty-photos',
 ]);
 
 export type SessionSummaryFixtureKind = z.infer<typeof sessionSummaryFixtureKindSchema>;

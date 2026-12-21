@@ -36,10 +36,14 @@ internal record GameStateResult(
 
 /// <summary>
 /// Query to get all vision snapshots for a session.
+/// <para>#5485: <c>RequestedBy</c> is the authenticated caller, taken from the principal by the endpoint; the handler
+/// lets only the owner or a registered participant read.</para>
 /// </summary>
-internal record GetVisionSnapshotsQuery(Guid SessionId) : IRequest<List<VisionSnapshotDto>>;
+internal record GetVisionSnapshotsQuery(Guid SessionId, Guid RequestedBy) : IRequest<List<VisionSnapshotDto>>;
 
 /// <summary>
 /// Query to get the latest extracted game state for a session.
+/// <para>#5485: <c>RequestedBy</c> is the authenticated caller, taken from the principal by the endpoint; the handler
+/// lets only the owner or a registered participant read.</para>
 /// </summary>
-internal record GetLatestGameStateQuery(Guid SessionId) : IRequest<GameStateResult?>;
+internal record GetLatestGameStateQuery(Guid SessionId, Guid RequestedBy) : IRequest<GameStateResult?>;

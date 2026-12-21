@@ -1,7 +1,7 @@
 /**
  * SessionSummaryView — Wave D.3 Tier M-L orchestrator (Issue #756).
  *
- * Composes 4 hook queries + visual-fixture URL override + URL state SSOT
+ * Composes the live-session query + visual-fixture URL override + URL state SSOT
  * (?diary= ?theme= ?fixture=) and renders the post-game summary 6-cell FSM
  * (loading | error | not-found | not-completed | default | partial).
  *
@@ -16,7 +16,11 @@
  *   1. useLiveSession(sessionId)              — parent, LiveSessionDto; adapted at the
  *      boundary into the SessionDetailsDto shape the components speak, with the real
  *      totals and per-round scores from RoundScores (ADR-089 §1)
- *   2. useSessionVisionSnapshots(sessionId)   — sub-hook on /live-sessions, after parent success
+ *   2. Vision snapshots: not fetched, and no gallery or «Snap» counter (#5485). Those routes look
+ *      up a SessionTracking session, which the live id is not, and only its owner or participants
+ *      may read them: the call could only answer 404, which would put the whole summary in the
+ *      error shell. On real data it never returned anything. Repairing or retiring the feature is
+ *      #5489
  *   3. Diary: empty. The SessionTracking diary does not exist for a live session id, and the
  *      live diary (text notes) is not something the timeline can show yet
  *   4. Achievements: no backend → empty on real data (fixtures only under ?fixture=)
@@ -26,7 +30,7 @@
  * URL state SSOT (contract §6, no useState mirror):
  *   ?diary=all|score|event|chat|photo  — DiaryFilter (default 'all')
  *   ?theme=light|dark                  — ShareCardTheme preview (default 'light')
- *   ?fixture=default|tied|abandoned|solo|empty-achievements|empty-photos
+ *   ?fixture=default|tied|abandoned|solo|empty-achievements
  *                                      — visual fixture override gated by
  *                                        STATE_OVERRIDE_ENABLED (foundation
  *                                        helper). Allows E2E specs to render
@@ -35,10 +39,10 @@
  * Gate A (ICU plural): all label strings resolved here via `useTranslation().t()`
  *   with `valuesOrDefault`. Pure components receive pre-resolved strings.
  *
- * Gate C (MeepleCard fit): all 11 feature components DIVERGE per Task 2 audit.
+ * Gate C (MeepleCard fit): every feature component DIVERGES per Task 2 audit.
  *
  * Pattern blueprint: Wave D.2 SessionLiveView orchestrator (read+write+lazy).
- * D.3 differs in: 4-hook compose (vs 1-hook D.2 Foundation), brownfield FORK
+ * D.3 differs in: brownfield FORK
  * status redirect, ?fixture= override (vs ?state= D.2), achievements stub.
  *
  * @see docs/frontend/contracts/sessions-id-summary-hooks.md §1 §2 §3 §6
@@ -58,7 +62,6 @@ import {
   AchievementsCarousel,
   ChatHighlights,
   ConnectionBar,
-  PhotosGallery,
   PlayAgainCta,
   ScoringBreakdownTable,
   SessionDiaryTimeline,
@@ -72,7 +75,6 @@ import {
   type DiaryFilter,
   type DiaryTurnGroup,
   type KpiEntry,
-  type PhotosGalleryLabels,
   type PlayAgainCtaLabels,
   type ScoringBreakdownTableLabels,
   type SessionDiaryTimelineLabels,
@@ -82,7 +84,6 @@ import {
   type ShareChannel,
 } from '@/components/features/session-summary';
 import { useLiveSession } from '@/hooks/queries/useLiveSession';
-import { useSessionVisionSnapshots } from '@/hooks/queries/useSessionSnapshots';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { GameSessionDto } from '@/lib/api/schemas/games.schemas';
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
@@ -425,10 +426,6 @@ export function SessionSummaryView({
 
   // ── Real data hooks (disabled when fixture active) ────────────────────
   const sessionQuery = useLiveSession(sessionId ?? '', fixture === null && sessionId !== null);
-  const snapshotsQuery = useSessionVisionSnapshots(
-    sessionId ?? '',
-    fixture === null && sessionId !== null && sessionQuery.isSuccess && sessionQuery.data != null
-  );
 
   // ── Achievements ──────────────────────────────────────────────────────
   // Non c'è un backend per gli achievement: sui dati reali il carosello è vuoto. Fino a #4156
@@ -460,16 +457,14 @@ export function SessionSummaryView({
       if (!['Completed', 'Abandoned'].includes(status)) {
         return { kind: 'not-completed', status, sessionId: fixture.session.id };
       }
-      const missing: ('diary' | 'snapshots' | 'achievements' | 'chat')[] = [];
+      const missing: ('diary' | 'achievements' | 'chat')[] = [];
       if (fixture.diary.length === 0) missing.push('diary');
-      if (fixture.snapshots.length === 0) missing.push('snapshots');
       if (fixture.achievements.length === 0) missing.push('achievements');
       if (missing.length > 0) {
         return {
           kind: 'partial',
           session: fixture.session,
           diary: fixture.diary,
-          snapshots: fixture.snapshots,
           achievements: fixture.achievements,
           missing,
         };
@@ -478,7 +473,6 @@ export function SessionSummaryView({
         kind: 'default',
         session: fixture.session,
         diary: fixture.diary,
-        snapshots: fixture.snapshots,
         achievements: fixture.achievements,
       };
     }
@@ -495,12 +489,6 @@ export function SessionSummaryView({
       // mostrare: finché non lo sa, il diario resta vuoto invece di interrogare l'aggregato
       // sbagliato.
       diaryQuery: NO_DIARY_QUERY,
-      snapshotsQuery: {
-        isPending: sessionQuery.isSuccess && snapshotsQuery.isLoading,
-        isError: snapshotsQuery.isError,
-        error: snapshotsQuery.error,
-        data: snapshotsQuery.data ?? [],
-      },
       achievementsQuery: {
         // Stub — never pending/errored; data always available.
         isPending: false,
@@ -516,12 +504,7 @@ export function SessionSummaryView({
     sessionQuery.isLoading,
     sessionQuery.isError,
     sessionQuery.error,
-    sessionQuery.isSuccess,
     adaptedSession,
-    snapshotsQuery.isLoading,
-    snapshotsQuery.isError,
-    snapshotsQuery.error,
-    snapshotsQuery.data,
     achievements,
   ]);
 
@@ -732,16 +715,6 @@ export function SessionSummaryView({
     [t]
   );
 
-  const photosLabels: PhotosGalleryLabels = useMemo(
-    () => ({
-      title: t('pages.sessionSummary.photos.title'),
-      emptyTitle: t('pages.sessionSummary.photos.empty'),
-      emptyDescription: t('pages.sessionSummary.photos.empty'),
-      photoAltFallback: t('pages.sessionSummary.photos.viewLarger'),
-    }),
-    [t]
-  );
-
   const chatLabels: ChatHighlightsLabels = useMemo(
     () => ({
       title: t('pages.sessionSummary.chatHighlights.title'),
@@ -840,7 +813,6 @@ export function SessionSummaryView({
       { entity: 'event', emoji: '📜', label: 'Eventi', count: fsmCell.diary.length },
       { entity: 'agent', emoji: '🤖', label: 'Agente', count: achievements.length },
       { entity: 'chat', emoji: '💬', label: 'Chat', count: 0 },
-      { entity: 'session', emoji: '🎯', label: 'Snap', count: fsmCell.snapshots.length },
     ];
   }, [fsmCell, achievements.length]);
 
@@ -959,10 +931,6 @@ export function SessionSummaryView({
             onToggleTurn={toggleTurn}
             labels={diaryLabels}
           />
-        </div>
-
-        <div className="mt-6">
-          <PhotosGallery snapshots={fsmCell.snapshots} labels={photosLabels} />
         </div>
 
         <div className="mt-6">

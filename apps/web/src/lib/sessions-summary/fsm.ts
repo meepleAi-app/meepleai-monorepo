@@ -1,16 +1,22 @@
 /**
  * 6-cell FSM derivation for `/sessions/[id]` summary (Wave D.3).
  *
- * Pure function — no React, no API client. Composes 4 query inputs (session,
- * diary, snapshots, achievements) into a single discriminated union output
- * cell. The orchestrator (Task 3) renders the appropriate UI per cell kind.
+ * Pure function — no React, no API client. Composes 3 query inputs (session,
+ * diary, achievements) into a single discriminated union output cell. The
+ * orchestrator (Task 3) renders the appropriate UI per cell kind.
+ *
+ * Vision snapshots were a fourth input until #5485: the summary asked for them
+ * with the LiveGameSession id of its route, while they belong to a
+ * SessionTracking session, so they never returned anything — and once their
+ * routes were guarded the call could only fail, turning every summary into the
+ * error cell. The input, its loading and error branches and the gallery are
+ * gone; whether the feature is repaired or retired is #5489.
  *
  * Schema reality v1 carryover (Gate B):
  *   - The Phase 0.5 contract (sessions-id-summary-hooks.md §4.1) refers to
  *     `SessionDetailDto`, `SessionDiaryEvent`, `SessionVisionSnapshot`. The
  *     real schema names in the repo are `SessionDetailsDto` (note the extra
- *     'S' in `Details`), `DiaryEntryDto` (from `session-flow/types.ts`), and
- *     `SessionSnapshotDto` (from `sessionSnapshotsClient.ts`). The orchestrator
+ *     'S' in `Details`) and `DiaryEntryDto` (from `session-flow/types.ts`). The orchestrator
  *     (Task 3) is responsible for mapping `useSessionDetail`'s
  *     `GameSessionDto` (from `games.schemas.ts`) into a `SessionDetailsDto`-
  *     shaped value when needed (or composing the two if both are required).
@@ -21,16 +27,15 @@
  *     boundary. `AchievementDto` is a frontend-only stub (see schemas.ts).
  *
  * Cell precedence (highest → lowest):
- *   1. loading       — ANY of 4 queries pending
+ *   1. loading       — ANY of 3 queries pending
  *   2. error         — ANY query errored (session error preferred for messaging)
  *   3. not-found     — session query returned null (404 or invalid id)
  *   4. not-completed — session.status !== 'Completed'
- *   5. partial       — all queries success but ≥1 sub-array (diary/snapshots/
+ *   5. partial       — all queries success but ≥1 sub-array (diary/
  *                       achievements) is empty → render with placeholders
  *   6. default       — all queries success and all sub-arrays non-empty
  */
 
-import type { SessionSnapshotDto } from '@/lib/api/clients/sessionSnapshotsClient';
 import type { SessionDetailsDto } from '@/lib/api/schemas/session-tracking.schemas';
 import type { DiaryEntryDto } from '@/lib/api/session-flow/types';
 
@@ -53,17 +58,15 @@ export type SessionSummaryFSMCell =
       kind: 'default';
       session: SessionDetailsDto;
       diary: readonly DiaryEntryDto[];
-      snapshots: readonly SessionSnapshotDto[];
       achievements: readonly AchievementDto[];
     }
   | {
       kind: 'partial';
       session: SessionDetailsDto;
       diary: readonly DiaryEntryDto[];
-      snapshots: readonly SessionSnapshotDto[];
       achievements: readonly AchievementDto[];
       /** Names of sections that are empty and need a placeholder. */
-      missing: readonly ('diary' | 'snapshots' | 'achievements' | 'chat')[];
+      missing: readonly ('diary' | 'achievements' | 'chat')[];
     };
 
 // ---------------------------------------------------------------------------
@@ -84,7 +87,6 @@ export interface QueryLike<TData> {
 export interface DeriveStateInput {
   readonly sessionQuery: QueryLike<SessionDetailsDto>;
   readonly diaryQuery: QueryLike<readonly DiaryEntryDto[]>;
-  readonly snapshotsQuery: QueryLike<readonly SessionSnapshotDto[]>;
   readonly achievementsQuery: QueryLike<readonly AchievementDto[]>;
   readonly sessionId: string;
 }
@@ -121,15 +123,10 @@ const COMPLETED_STATUSES = new Set(['Completed', 'Abandoned']);
  *     fall through to the first errored sub-query.
  */
 export function deriveSessionSummaryState(input: DeriveStateInput): SessionSummaryFSMCell {
-  const { sessionQuery, diaryQuery, snapshotsQuery, achievementsQuery, sessionId } = input;
+  const { sessionQuery, diaryQuery, achievementsQuery, sessionId } = input;
 
   // Cell 1: loading — ANY query pending
-  if (
-    sessionQuery.isPending ||
-    diaryQuery.isPending ||
-    snapshotsQuery.isPending ||
-    achievementsQuery.isPending
-  ) {
+  if (sessionQuery.isPending || diaryQuery.isPending || achievementsQuery.isPending) {
     return { kind: 'loading' };
   }
 
@@ -139,9 +136,6 @@ export function deriveSessionSummaryState(input: DeriveStateInput): SessionSumma
   }
   if (diaryQuery.isError) {
     return { kind: 'error', error: diaryQuery.error ?? new Error('Diary query failed') };
-  }
-  if (snapshotsQuery.isError) {
-    return { kind: 'error', error: snapshotsQuery.error ?? new Error('Snapshots query failed') };
   }
   if (achievementsQuery.isError) {
     return {
@@ -164,15 +158,13 @@ export function deriveSessionSummaryState(input: DeriveStateInput): SessionSumma
   // From here on, all queries succeeded with data. Default sub-arrays to []
   // (TanStack returns `data: undefined` when query disabled — defensive guard).
   const diary = diaryQuery.data ?? [];
-  const snapshots = snapshotsQuery.data ?? [];
   const achievements = achievementsQuery.data ?? [];
 
   // Cell 6 vs 5: partial when ANY of the optional sections is empty
-  const missing: ('diary' | 'snapshots' | 'achievements' | 'chat')[] = [];
+  const missing: ('diary' | 'achievements' | 'chat')[] = [];
   if (diary.length === 0) missing.push('diary');
-  if (snapshots.length === 0) missing.push('snapshots');
   if (achievements.length === 0) missing.push('achievements');
-  // Note: `chat` not represented in the 4-query input set in v1 (chat highlights
+  // Note: `chat` not represented in the 3-query input set in v1 (chat highlights
   // are a stub-only fixture per contract §4.3). The orchestrator will append
   // `'chat'` to `missing` when the chat highlights fixture is empty. We surface
   // the type member here to keep the union closed.
@@ -182,7 +174,6 @@ export function deriveSessionSummaryState(input: DeriveStateInput): SessionSumma
       kind: 'partial',
       session,
       diary,
-      snapshots,
       achievements,
       missing,
     };
@@ -193,7 +184,6 @@ export function deriveSessionSummaryState(input: DeriveStateInput): SessionSumma
     kind: 'default',
     session,
     diary,
-    snapshots,
     achievements,
   };
 }

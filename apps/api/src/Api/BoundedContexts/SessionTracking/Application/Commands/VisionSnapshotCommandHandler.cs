@@ -1,6 +1,7 @@
 using Api.BoundedContexts.KnowledgeBase.Domain;
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
+using Api.BoundedContexts.SessionTracking.Domain.Services;
 using Api.Middleware.Exceptions;
 using Api.Services.ImageProcessing;
 using Api.Services.Pdf;
@@ -16,20 +17,20 @@ namespace Api.BoundedContexts.SessionTracking.Application.Commands;
 internal sealed class CreateVisionSnapshotCommandHandler
     : IRequestHandler<CreateVisionSnapshotCommand, CreateVisionSnapshotResult>
 {
-    private readonly ISessionRepository _sessionRepository;
+    private readonly ISessionAccessGuard _accessGuard;
     private readonly IVisionSnapshotRepository _snapshotRepository;
     private readonly IImagePreprocessor _imagePreprocessor;
     private readonly IBlobStorageService _blobStorageService;
     private readonly ILogger<CreateVisionSnapshotCommandHandler> _logger;
 
     public CreateVisionSnapshotCommandHandler(
-        ISessionRepository sessionRepository,
+        ISessionAccessGuard accessGuard,
         IVisionSnapshotRepository snapshotRepository,
         IImagePreprocessor imagePreprocessor,
         IBlobStorageService blobStorageService,
         ILogger<CreateVisionSnapshotCommandHandler> logger)
     {
-        _sessionRepository = sessionRepository;
+        _accessGuard = accessGuard ?? throw new ArgumentNullException(nameof(accessGuard));
         _snapshotRepository = snapshotRepository;
         _imagePreprocessor = imagePreprocessor;
         _blobStorageService = blobStorageService;
@@ -40,10 +41,10 @@ internal sealed class CreateVisionSnapshotCommandHandler
         CreateVisionSnapshotCommand request,
         CancellationToken cancellationToken)
     {
-        // 1. Validate session exists
-        _ = await _sessionRepository.GetByIdAsync(request.SessionId, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new NotFoundException($"Session {request.SessionId} not found");
+        // 1. The session exists (404) and the caller is its owner or a registered participant (403), #5485. Before the
+        //    quota, the image processing and the blob: an outsider must not consume any of them.
+        await _accessGuard.EnsureOwnerOrParticipantAsync(request.SessionId, request.UserId, cancellationToken)
+            .ConfigureAwait(false);
 
         // 2. Validate tier limits (hardcoded to "alpha" for now)
         var tierConfig = VisionTierLimits.GetConfig("alpha");

@@ -1,6 +1,7 @@
 using Api.BoundedContexts.SessionTracking.Application.Commands;
 using Api.BoundedContexts.SessionTracking.Application.Queries;
 using Api.BoundedContexts.SessionTracking.Domain.Repositories;
+using Api.BoundedContexts.SessionTracking.Domain.Services;
 using Api.Middleware.Exceptions;
 using MediatR;
 
@@ -11,15 +12,21 @@ namespace Api.BoundedContexts.SessionTracking.Application.Queries;
 /// </summary>
 public class GetSessionDecksQueryHandler : IRequestHandler<GetSessionDecksQuery, List<SessionDeckDto>>
 {
+    private readonly ISessionAccessGuard _accessGuard;
     private readonly ISessionDeckRepository _deckRepository;
 
-    public GetSessionDecksQueryHandler(ISessionDeckRepository deckRepository)
+    public GetSessionDecksQueryHandler(ISessionAccessGuard accessGuard, ISessionDeckRepository deckRepository)
     {
+        _accessGuard = accessGuard ?? throw new ArgumentNullException(nameof(accessGuard));
         _deckRepository = deckRepository;
     }
 
     public async Task<List<SessionDeckDto>> Handle(GetSessionDecksQuery request, CancellationToken cancellationToken)
     {
+        // #5485: the session exists and the caller sits at it, before anything about its decks is read.
+        await _accessGuard.EnsureOwnerOrParticipantAsync(request.SessionId, request.RequestedBy, cancellationToken)
+            .ConfigureAwait(false);
+
         var decks = await _deckRepository.GetBySessionIdAsync(request.SessionId, cancellationToken).ConfigureAwait(false);
 
         return decks.Select(d => new SessionDeckDto
@@ -41,15 +48,22 @@ public class GetSessionDecksQueryHandler : IRequestHandler<GetSessionDecksQuery,
 /// </summary>
 public class GetPlayerHandQueryHandler : IRequestHandler<GetPlayerHandQuery, PlayerHandDto>
 {
+    private readonly ISessionAccessGuard _accessGuard;
     private readonly ISessionDeckRepository _deckRepository;
 
-    public GetPlayerHandQueryHandler(ISessionDeckRepository deckRepository)
+    public GetPlayerHandQueryHandler(ISessionAccessGuard accessGuard, ISessionDeckRepository deckRepository)
     {
+        _accessGuard = accessGuard ?? throw new ArgumentNullException(nameof(accessGuard));
         _deckRepository = deckRepository;
     }
 
     public async Task<PlayerHandDto> Handle(GetPlayerHandQuery request, CancellationToken cancellationToken)
     {
+        // Any participant can still read any other participant's hand: restricting it to the seat's owner is #5491.
+        // #5485: the session exists and the caller sits at it, before anything about its decks is read.
+        await _accessGuard.EnsureOwnerOrParticipantAsync(request.SessionId, request.RequestedBy, cancellationToken)
+            .ConfigureAwait(false);
+
         var deck = await _deckRepository.GetByIdAsync(request.DeckId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException($"Deck {request.DeckId} not found.");
 
@@ -80,15 +94,21 @@ public class GetPlayerHandQueryHandler : IRequestHandler<GetPlayerHandQuery, Pla
 /// </summary>
 public class GetDiscardPileQueryHandler : IRequestHandler<GetDiscardPileQuery, DiscardPileDto>
 {
+    private readonly ISessionAccessGuard _accessGuard;
     private readonly ISessionDeckRepository _deckRepository;
 
-    public GetDiscardPileQueryHandler(ISessionDeckRepository deckRepository)
+    public GetDiscardPileQueryHandler(ISessionAccessGuard accessGuard, ISessionDeckRepository deckRepository)
     {
+        _accessGuard = accessGuard ?? throw new ArgumentNullException(nameof(accessGuard));
         _deckRepository = deckRepository;
     }
 
     public async Task<DiscardPileDto> Handle(GetDiscardPileQuery request, CancellationToken cancellationToken)
     {
+        // #5485: the session exists and the caller sits at it, before anything about its decks is read.
+        await _accessGuard.EnsureOwnerOrParticipantAsync(request.SessionId, request.RequestedBy, cancellationToken)
+            .ConfigureAwait(false);
+
         var deck = await _deckRepository.GetByIdAsync(request.DeckId, cancellationToken).ConfigureAwait(false)
             ?? throw new NotFoundException($"Deck {request.DeckId} not found.");
 

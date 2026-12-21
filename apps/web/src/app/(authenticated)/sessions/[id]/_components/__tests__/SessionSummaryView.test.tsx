@@ -14,8 +14,8 @@
  *   - Loading shell renders during pending state
  *   - Confetti shows on first load via shouldShowConfetti
  *
- * Mocks: useLiveSession, useSessionVisionSnapshots,
- *        next/navigation, react-intl (via react-intl IntlProvider).
+ * Mocks: useLiveSession, next/navigation, react-intl (via react-intl IntlProvider).
+ *        useSessionVisionSnapshots is mocked only to prove the view never calls it (#5485).
  *
  * Pattern blueprint: Wave D.2 SessionLiveView.test.tsx (4-state FSM, fixture
  * mode toggling, IntlProvider with selective ICU plural messages).
@@ -50,7 +50,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => `/sessions/${mockParamsId}`,
 }));
 
-// ─── useLiveSession / useSessionSnapshots mocks ───────────────────────────
+// ─── useLiveSession mock + useSessionVisionSnapshots detector ─────────────
 
 type SessionDetailReturn = {
   data?: LiveSessionDto | null;
@@ -62,6 +62,7 @@ type SessionDetailReturn = {
 };
 
 const useLiveSessionMock = vi.fn<[], SessionDetailReturn>();
+// Il riepilogo non chiama più l'hook (#5485): il doppio c'è solo perché un test possa asserirlo.
 const useSessionVisionSnapshotsMock = vi.fn();
 
 vi.mock('@/hooks/queries/useLiveSession', () => ({
@@ -135,9 +136,6 @@ const MESSAGES: Record<string, string> = {
   'pages.sessionSummary.diary.empty': 'Nessun evento per questo filtro',
   'pages.sessionSummary.diary.expand': 'Espandi turno {turn}',
   'pages.sessionSummary.diary.collapse': 'Comprimi turno {turn}',
-  'pages.sessionSummary.photos.title': 'Foto sessione',
-  'pages.sessionSummary.photos.empty': 'Nessuna foto in questa partita',
-  'pages.sessionSummary.photos.viewLarger': 'Apri foto',
   'pages.sessionSummary.chatHighlights.title': 'Momenti chat',
   'pages.sessionSummary.chatHighlights.empty': 'Nessun momento saliente registrato',
   'pages.sessionSummary.share.title': 'Condividi riepilogo',
@@ -257,13 +255,6 @@ function setHookSuccess(session: LiveSessionDto = makeLiveSession()): void {
     error: null,
     refetch: vi.fn(),
   });
-  useSessionVisionSnapshotsMock.mockReturnValue({
-    data: [],
-    isLoading: false,
-    isError: false,
-    isSuccess: true,
-    error: null,
-  });
 }
 
 // ─── Setup ────────────────────────────────────────────────────────────────
@@ -285,13 +276,6 @@ beforeEach(() => {
     isSuccess: false,
     error: null,
     refetch: vi.fn(),
-  });
-  useSessionVisionSnapshotsMock.mockReturnValue({
-    data: undefined,
-    isLoading: false,
-    isError: false,
-    isSuccess: false,
-    error: null,
   });
   mockParamsId = '00000000-0000-4000-8000-000000000aaa';
   // Confetti flag reset to allow first-load check
@@ -342,7 +326,6 @@ describe('SessionSummaryView — 6-cell FSM', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView();
     // Issue #2088: title renamed "Sessione non trovata" → "Nessuna sessione attiva"
     expect(screen.getByText('Nessuna sessione attiva')).toBeInTheDocument();
@@ -362,7 +345,6 @@ describe('SessionSummaryView — 6-cell FSM', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView();
 
     const newSessionCta = screen.getByRole('button', { name: /inizia nuova sessione/i });
@@ -401,23 +383,6 @@ describe('SessionSummaryView — 6-cell FSM', () => {
     // Sui dati reali non ci sono né diario né achievement, quindi la cella è «partial»: la
     // cella «default» si raggiunge solo con le fixture (vedi i test sotto).
     setHookSuccess(makeLiveSession({ status: 'Completed' }));
-    useSessionVisionSnapshotsMock.mockReturnValue({
-      data: [
-        {
-          id: 's1',
-          sessionId: '00000000-0000-4000-8000-000000000aaa',
-          turnNumber: 1,
-          caption: 'Setup',
-          hasGameState: true,
-          createdAt: '2026-05-04T19:00:00Z',
-          images: [],
-        },
-      ],
-      isLoading: false,
-      isError: false,
-      isSuccess: true,
-      error: null,
-    });
     renderView();
     const root = document.querySelector('[data-slot="session-summary-view"]');
     expect(root).toHaveAttribute('data-ui-state', 'partial');
@@ -427,14 +392,50 @@ describe('SessionSummaryView — 6-cell FSM', () => {
     expect(document.querySelector('[data-slot="scoring-breakdown-table"]')).toBeInTheDocument();
   });
 
-  it('renders partial shell when sub-arrays empty (default fallback for diary/photos/chat)', () => {
+  it('renders partial shell when sub-arrays empty (default fallback for diary/chat)', () => {
     setHookSuccess(makeLiveSession({ status: 'Completed' }));
-    // Default mock has empty diary/snapshots → partial cell
+    // The diary is always empty on real data → partial cell
     renderView();
     const root = document.querySelector('[data-slot="session-summary-view"]');
     expect(root).toHaveAttribute('data-ui-state', 'partial');
     // Hero still renders
     expect(document.querySelector('[data-slot="session-summary-hero"]')).toBeInTheDocument();
+  });
+});
+
+// ─── No vision snapshots on the summary (#5485) ──────────────────────────
+
+describe('SessionSummaryView — no vision snapshots (#5485)', () => {
+  // L'id della rotta è quello di una LiveGameSession, mentre le istantanee di visione appartengono a una
+  // sessione di SessionTracking: con la guardia dell'accesso quella lettura risponde 404, e la pagina finirebbe
+  // nel guscio d'errore. Sui dati reali non ha mai restituito niente, quindi il riepilogo non le chiede più e
+  // non ha più né la galleria né il contatore «Snap». Se la funzione vada riparata o ritirata è #5489.
+
+  it('a completed session does not ask for vision snapshots', () => {
+    setHookSuccess(makeLiveSession({ status: 'Completed' }));
+
+    renderView();
+
+    expect(document.querySelector('[data-slot="session-summary-view"]')).toHaveAttribute(
+      'data-ui-state',
+      'partial'
+    );
+    expect(useSessionVisionSnapshotsMock).not.toHaveBeenCalled();
+  });
+
+  it('a completed session shows neither the photo gallery nor the Snap counter', () => {
+    setHookSuccess(makeLiveSession({ status: 'Completed' }));
+
+    renderView();
+
+    // La barra dei collegamenti c'è, con i suoi altri contatori: l'assenza di «Snap» non è quella della barra.
+    expect(
+      document.querySelector('[data-slot="connection-bar-pip"][data-entity="player"]')
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-slot="connection-bar-pip"][data-entity="session"]')
+    ).toBeNull();
+    expect(document.querySelector('[data-slot="photos-gallery"]')).toBeNull();
   });
 });
 
@@ -496,7 +497,7 @@ describe('SessionSummaryView — visual fixture override', () => {
     // Hooks should NOT be consulted; we don't set up data on them.
     renderView();
     const root = document.querySelector('[data-slot="session-summary-view"]');
-    // Tied fixture has 2-way tie at rank 1 with non-empty diary/snapshots/achievements
+    // Tied fixture has 2-way tie at rank 1 with non-empty diary/achievements
     expect(root?.getAttribute('data-ui-state')).toMatch(/^(default|partial)$/);
     // Tied banner from hero should render
     expect(document.querySelector('[data-slot="hero-tied-banner"]')).toBeInTheDocument();
@@ -507,13 +508,6 @@ describe('SessionSummaryView — visual fixture override', () => {
     renderView();
     const carousel = document.querySelector('[data-slot="achievements-carousel"]');
     expect(carousel).toHaveAttribute('data-empty', 'true');
-  });
-
-  it('?fixture=empty-photos renders empty gallery', () => {
-    searchParamsMap['fixture'] = 'empty-photos';
-    renderView();
-    const gallery = document.querySelector('[data-slot="photos-gallery"]');
-    expect(gallery).toHaveAttribute('data-empty', 'true');
   });
 
   it('?fixture=abandoned renders not-completed cell (Abandoned still qualifies as terminal — should render summary)', () => {
@@ -596,7 +590,6 @@ describe('SessionSummaryView — sessionId guard', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView('');
     const root = document.querySelector('[data-slot="session-summary-view"]');
     expect(root).toHaveAttribute('data-ui-state', 'not-found');
@@ -618,8 +611,10 @@ describe('SessionSummaryView — confetti first-load', () => {
 // ─── Fixture data sanity ──────────────────────────────────────────────────
 
 describe('SessionSummaryView — fixture data sanity', () => {
-  it('exposes 6 fixture variants from foundation', () => {
-    expect(Object.keys(sessionSummaryFixtures)).toHaveLength(6);
+  it('exposes the fixture variants from foundation', () => {
+    expect(Object.keys(sessionSummaryFixtures).sort()).toEqual(
+      ['abandoned', 'default', 'empty-achievements', 'solo', 'tied'].sort()
+    );
     expect(sessionSummaryFixtures.default.session.status).toBe('Completed');
     expect(
       sessionSummaryFixtures.tied.session.participants.filter(p => p.totalScore === 42)
@@ -654,7 +649,6 @@ describe('SessionSummaryView — handlers', () => {
       error: null,
       refetch: vi.fn(),
     });
-    useSessionVisionSnapshotsMock.mockReturnValue({ data: [], isLoading: false, isError: false });
     renderView();
     fireEvent.click(screen.getByText('Torna alle sessioni'));
     expect(routerPush).toHaveBeenCalledWith('/sessions');

@@ -31,12 +31,6 @@ export type {
   ConnectionBarProps,
 } from '@/components/features/session-summary/ConnectionBar';
 
-export { PhotosGallery } from '@/components/features/session-summary/PhotosGallery';
-export type {
-  PhotosGalleryLabels,
-  PhotosGalleryProps,
-} from '@/components/features/session-summary/PhotosGallery';
-
 export { PlayAgainCta } from '@/components/features/session-summary/PlayAgainCta';
 export type {
   PlayAgainCtaLabels,

@@ -4290,11 +4290,6 @@
         "expand": "Espandi turno {turn}",
         "collapse": "Comprimi turno {turn}"
       },
-      "photos": {
-        "title": "Foto sessione",
-        "empty": "Nessuna foto in questa partita",
-        "viewLarger": "Apri foto"
-      },
       "chatHighlights": {
         "title": "Momenti chat",
         "empty": "Nessun momento saliente registrato"

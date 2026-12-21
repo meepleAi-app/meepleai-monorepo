@@ -38,7 +38,13 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..', '..');
-const OUTPUT_PATH = path.join(REPO_ROOT, 'apps', 'web', 'audits', 'phase-a-color-contrast-runtime.json');
+const OUTPUT_PATH = path.join(
+  REPO_ROOT,
+  'apps',
+  'web',
+  'audits',
+  'phase-a-color-contrast-runtime.json'
+);
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
 const SUBSET = process.env.PHASE_A_SUBSET || 'all'; // 'all' | 'public' | 'authenticated'
 const ONLY = process.env.PHASE_A_ONLY || null; // exact name match
@@ -202,15 +208,6 @@ const TARGETS = [
     name: 'session-summary-tied',
     route: '/sessions/00000000-0000-4000-8000-000000000756?scenario=tied',
     state: 'tied',
-    theme: 'light',
-    viewports: ['Desktop Chrome', 'iPhone 13'],
-    requiresAuth: true,
-    waitFor: 'main',
-  },
-  {
-    name: 'session-summary-empty-photos',
-    route: '/sessions/00000000-0000-4000-8000-000000000756?scenario=empty-photos',
-    state: 'empty-photos',
     theme: 'light',
     viewports: ['Desktop Chrome', 'iPhone 13'],
     requiresAuth: true,
@@ -396,11 +393,11 @@ const TARGETS = [
 function selectTargets() {
   let selected = TARGETS;
   if (ONLY) {
-    selected = TARGETS.filter((t) => t.name === ONLY);
+    selected = TARGETS.filter(t => t.name === ONLY);
   } else if (SUBSET === 'public') {
-    selected = TARGETS.filter((t) => !t.requiresAuth);
+    selected = TARGETS.filter(t => !t.requiresAuth);
   } else if (SUBSET === 'authenticated') {
-    selected = TARGETS.filter((t) => t.requiresAuth);
+    selected = TARGETS.filter(t => t.requiresAuth);
   }
   return selected;
 }
@@ -477,7 +474,7 @@ async function runOneTarget(browser, target, viewportName) {
           onboardingSkipped: false,
         },
       };
-      await context.route(/\/api\/v1\/auth\/me(\?.*)?$/, async (route) => {
+      await context.route(/\/api\/v1\/auth\/me(\?.*)?$/, async route => {
         if (route.request().method() === 'GET') {
           await route.fulfill({
             status: 200,
@@ -488,7 +485,7 @@ async function runOneTarget(browser, target, viewportName) {
         }
         await route.continue();
       });
-      await context.route(/\/api\/v1\/auth\/session\/status(\?.*)?$/, async (route) => {
+      await context.route(/\/api\/v1\/auth\/session\/status(\?.*)?$/, async route => {
         if (route.request().method() === 'GET') {
           await route.fulfill({
             status: 200,
@@ -529,9 +526,7 @@ async function runOneTarget(browser, target, viewportName) {
       })
       .analyze();
 
-    const colorContrastViolations = results.violations.filter(
-      (v) => v.id === 'color-contrast',
-    );
+    const colorContrastViolations = results.violations.filter(v => v.id === 'color-contrast');
 
     /** @type {ViolationRow[]} */
     const rows = [];
@@ -541,9 +536,9 @@ async function runOneTarget(browser, target, viewportName) {
         // Check can live in `any`, `all`, or `none` depending on rule semantics;
         // for color-contrast it's in `any` with id === rule.id.
         const ccCheck =
-          (node.any || []).find((c) => c.id === 'color-contrast') ||
-          (node.all || []).find((c) => c.id === 'color-contrast') ||
-          (node.none || []).find((c) => c.id === 'color-contrast');
+          (node.any || []).find(c => c.id === 'color-contrast') ||
+          (node.all || []).find(c => c.id === 'color-contrast') ||
+          (node.none || []).find(c => c.id === 'color-contrast');
         const data = ccCheck?.data || {};
         rows.push({
           route: target.route,
@@ -587,11 +582,7 @@ async function runOneTarget(browser, target, viewportName) {
 async function main() {
   const targets = selectTargets();
   console.log(`Phase A.live runner — ${targets.length} target(s), BASE_URL=${BASE_URL}`);
-  console.log(
-    `Targets: ${targets
-      .map((t) => `${t.name}(${t.viewports.length}vp)`)
-      .join(', ')}`,
-  );
+  console.log(`Targets: ${targets.map(t => `${t.name}(${t.viewports.length}vp)`).join(', ')}`);
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });
 
@@ -608,9 +599,7 @@ async function main() {
         if (result.error) {
           process.stdout.write(`ERROR: ${result.error.substring(0, 80)}\n`);
         } else {
-          process.stdout.write(
-            `${result.violationCount} node(s), ${result.runMs}ms\n`,
-          );
+          process.stdout.write(`${result.violationCount} node(s), ${result.runMs}ms\n`);
         }
       }
     }
@@ -620,9 +609,9 @@ async function main() {
 
   const totalRunMs = results.reduce((sum, r) => sum + r.runMs, 0);
   const totalViolations = results
-    .filter((r) => !r.error)
+    .filter(r => !r.error)
     .reduce((sum, r) => sum + (r.violationCount || 0), 0);
-  const errorCount = results.filter((r) => r.error).length;
+  const errorCount = results.filter(r => r.error).length;
 
   const output = {
     meta: {
@@ -647,13 +636,13 @@ async function main() {
   fs.writeFileSync(OUTPUT_PATH, JSON.stringify(output, null, 2) + '\n', 'utf-8');
   console.log(
     `\n✓ Output: ${path.relative(REPO_ROOT, OUTPUT_PATH)}\n` +
-      `  ${results.length} runs, ${totalViolations} total color-contrast nodes, ${errorCount} errors, ${(totalRunMs / 1000).toFixed(1)}s\n`,
+      `  ${results.length} runs, ${totalViolations} total color-contrast nodes, ${errorCount} errors, ${(totalRunMs / 1000).toFixed(1)}s\n`
   );
 
   process.exit(errorCount > 0 && totalViolations === 0 ? 2 : 0);
 }
 
-main().catch((err) => {
+main().catch(err => {
   console.error('Runner crashed:', err);
   process.exit(1);
 });

@@ -12,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { SessionDetailsDto } from '@/lib/api/schemas/session-tracking.schemas';
 import type { DiaryEntryDto } from '@/lib/api/session-flow/types';
-import type { SessionSnapshotDto } from '@/lib/api/clients/sessionSnapshotsClient';
 
 import { deriveSessionSummaryState, type DeriveStateInput, type QueryLike } from '../fsm';
 import type { AchievementDto } from '../schemas';
@@ -56,20 +55,6 @@ function makeDiary(): readonly DiaryEntryDto[] {
   ];
 }
 
-function makeSnapshots(): readonly SessionSnapshotDto[] {
-  return [
-    {
-      id: '00000000-0000-4000-8000-0000000e2000',
-      sessionId: SESSION_ID,
-      turnNumber: 1,
-      caption: 'Test snapshot',
-      hasGameState: false,
-      createdAt: '2026-05-04T19:35:00.000Z',
-      images: [],
-    },
-  ];
-}
-
 function makeAchievements(): readonly AchievementDto[] {
   return [
     {
@@ -99,7 +84,6 @@ function happyInput(overrides: Partial<DeriveStateInput> = {}): DeriveStateInput
   return {
     sessionQuery: ok(makeSession('Completed')),
     diaryQuery: ok(makeDiary()),
-    snapshotsQuery: ok(makeSnapshots()),
     achievementsQuery: ok(makeAchievements()),
     sessionId: SESSION_ID,
     ...overrides,
@@ -118,11 +102,6 @@ describe('deriveSessionSummaryState — Cell 1 loading', () => {
 
   it('returns loading when diaryQuery is pending', () => {
     const state = deriveSessionSummaryState(happyInput({ diaryQuery: pending() }));
-    expect(state).toEqual({ kind: 'loading' });
-  });
-
-  it('returns loading when snapshotsQuery is pending', () => {
-    const state = deriveSessionSummaryState(happyInput({ snapshotsQuery: pending() }));
     expect(state).toEqual({ kind: 'loading' });
   });
 
@@ -156,12 +135,6 @@ describe('deriveSessionSummaryState — Cell 2 error', () => {
   it('returns error when diary query failed and session is ok', () => {
     const err = new Error('diary 502');
     const state = deriveSessionSummaryState(happyInput({ diaryQuery: fail(err) }));
-    expect(state).toEqual({ kind: 'error', error: err });
-  });
-
-  it('returns error when snapshots query failed', () => {
-    const err = new Error('snapshots 503');
-    const state = deriveSessionSummaryState(happyInput({ snapshotsQuery: fail(err) }));
     expect(state).toEqual({ kind: 'error', error: err });
   });
 
@@ -251,7 +224,6 @@ describe('deriveSessionSummaryState — Cell 5 default', () => {
     if (state.kind === 'default') {
       expect(state.session.status).toBe('Completed');
       expect(state.diary).toHaveLength(1);
-      expect(state.snapshots).toHaveLength(1);
       expect(state.achievements).toHaveLength(1);
     }
   });
@@ -277,17 +249,7 @@ describe('deriveSessionSummaryState — Cell 6 partial', () => {
     expect(state.kind).toBe('partial');
     if (state.kind === 'partial') {
       expect(state.missing).toContain('diary');
-      expect(state.missing).not.toContain('snapshots');
       expect(state.missing).not.toContain('achievements');
-    }
-  });
-
-  it('returns partial with missing=["snapshots"] when snapshots empty', () => {
-    const state = deriveSessionSummaryState(happyInput({ snapshotsQuery: ok([]) }));
-    if (state.kind === 'partial') {
-      expect(state.missing).toEqual(['snapshots']);
-    } else {
-      throw new Error('expected partial');
     }
   });
 
@@ -304,26 +266,11 @@ describe('deriveSessionSummaryState — Cell 6 partial', () => {
     const state = deriveSessionSummaryState(
       happyInput({
         diaryQuery: ok([]),
-        snapshotsQuery: ok([]),
-      })
-    );
-    if (state.kind === 'partial') {
-      expect(state.missing).toEqual(['diary', 'snapshots']);
-    } else {
-      throw new Error('expected partial');
-    }
-  });
-
-  it('returns partial when all three sub-arrays are empty', () => {
-    const state = deriveSessionSummaryState(
-      happyInput({
-        diaryQuery: ok([]),
-        snapshotsQuery: ok([]),
         achievementsQuery: ok([]),
       })
     );
     if (state.kind === 'partial') {
-      expect(state.missing).toEqual(['diary', 'snapshots', 'achievements']);
+      expect(state.missing).toEqual(['diary', 'achievements']);
     } else {
       throw new Error('expected partial');
     }
@@ -333,7 +280,6 @@ describe('deriveSessionSummaryState — Cell 6 partial', () => {
     const state = deriveSessionSummaryState(happyInput({ achievementsQuery: ok([]) }));
     if (state.kind === 'partial') {
       expect(state.diary).toHaveLength(1);
-      expect(state.snapshots).toHaveLength(1);
       expect(state.achievements).toHaveLength(0);
     } else {
       throw new Error('expected partial');
@@ -382,7 +328,7 @@ describe('deriveSessionSummaryState — precedence', () => {
   });
 
   it('partial > default when any sub-array empty', () => {
-    const state = deriveSessionSummaryState(happyInput({ snapshotsQuery: ok([]) }));
+    const state = deriveSessionSummaryState(happyInput({ diaryQuery: ok([]) }));
     expect(state.kind).toBe('partial');
   });
 });

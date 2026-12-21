@@ -3,10 +3,10 @@
  *
  * Mirror Wave D.1 / Wave D.2 sentinel pattern: workflow
  * `visual-regression-migrated.yml` runs only Next.js prod (no backend API at
- * `:8080`). The summary page uses 4 hooks (`useSessionDetail`,
- * `useSessionDiaryQuery`, `useSessionVisionSnapshots`,
- * `useSessionAchievements`) that all need data to render the default cell.
- * In CI this fixture short-circuits the four hooks via the orchestrator.
+ * `:8080`). The summary page needs the session, its diary and its
+ * achievements to render the default cell. In CI this fixture short-circuits
+ * them via the orchestrator. Vision snapshots are no longer part of the
+ * summary (#5485).
  *
  * Production safety: production builds do NOT set
  * `NEXT_PUBLIC_VISUAL_TEST_FIXTURE_ENABLED`. The `STATE_OVERRIDE_ENABLED`
@@ -25,13 +25,12 @@
  *     (`SessionDetailsDto`) so the FSM and components consume the canonical
  *     summary domain types.
  *
- * State coverage (6 fixture kinds):
+ * State coverage (fixture kinds):
  *   - `default`             → 4 distinct scores, rich data
  *   - `tied`                → 2-way tie at 1st place
  *   - `abandoned`           → status='Abandoned', fewer events
  *   - `solo`                → 1 participant
  *   - `empty-achievements`  → full default but achievements=[]
- *   - `empty-photos`        → full default but snapshots=[]
  *
  * The `error` cell is NOT covered by fixtures — TanStack Query `isError`
  * is non-deterministic via URL override (covered by integration tests).
@@ -41,7 +40,6 @@
  *   - `apps/web/e2e/v2-states/session-summary.spec.ts` (Task 4)
  */
 
-import type { SessionSnapshotDto } from '@/lib/api/clients/sessionSnapshotsClient';
 import type { ParticipantDto, SessionDetailsDto } from '@/lib/api/schemas/session-tracking.schemas';
 import type { DiaryEntryDto } from '@/lib/api/session-flow/types';
 
@@ -72,13 +70,12 @@ export const IS_VISUAL_TEST_BUILD = process.env.NEXT_PUBLIC_VISUAL_TEST_FIXTURE_
 export const STATE_OVERRIDE_ENABLED = IS_VISUAL_TEST_BUILD || process.env.NODE_ENV !== 'production';
 
 /**
- * Composed fixture record. Exposed shape mirrors what the 4 hooks would
- * collectively return on a happy-path render.
+ * Composed fixture record. Exposed shape mirrors what the summary's data
+ * sources would collectively return on a happy-path render.
  */
 export interface SessionSummaryFixture {
   readonly session: SessionDetailsDto;
   readonly diary: readonly DiaryEntryDto[];
-  readonly snapshots: readonly SessionSnapshotDto[];
   readonly achievements: readonly AchievementDto[];
 }
 
@@ -208,31 +205,6 @@ function buildDiaryEntries(sessionId: string, count: number): readonly DiaryEntr
   return out;
 }
 
-function buildSnapshots(sessionId: string, count: number): readonly SessionSnapshotDto[] {
-  const out: SessionSnapshotDto[] = [];
-  for (let i = 0; i < count; i += 1) {
-    out.push({
-      id: `00000000-0000-4000-8000-0000000e${(0x2000 + i).toString(16)}`,
-      sessionId,
-      turnNumber: i + 1,
-      caption: i === 0 ? 'Setup iniziale' : `Snapshot turno ${i + 1}`,
-      hasGameState: i === 0,
-      createdAt: new Date(Date.parse(ISO_SESSION_DATE) + i * 120_000).toISOString(),
-      images: [
-        {
-          id: `00000000-0000-4000-8000-0000000f${(0x3000 + i).toString(16)}`,
-          downloadUrl: null,
-          mediaType: 'image/jpeg',
-          width: 800,
-          height: 600,
-          orderIndex: 0,
-        },
-      ],
-    });
-  }
-  return out;
-}
-
 function buildAchievements(unlockedCount: number): readonly AchievementDto[] {
   const codes = ['firstWin', 'comeback', 'perfectScore', 'fastestTurn', 'mvp', 'streak'] as const;
   const emojis = ['🏆', '🔥', '⭐', '⚡', '👑', '🎯'];
@@ -254,53 +226,41 @@ function buildAchievements(unlockedCount: number): readonly AchievementDto[] {
 }
 
 // ---------------------------------------------------------------------------
-// 6 fixture variants
+// Fixture variants
 // ---------------------------------------------------------------------------
 
 const FIXTURE_DEFAULT: SessionSummaryFixture = {
   session: buildSession(PARTICIPANTS_DEFAULT, 'Completed'),
   diary: buildDiaryEntries(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 8),
-  snapshots: buildSnapshots(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 4),
   achievements: buildAchievements(4),
 };
 
 const FIXTURE_TIED: SessionSummaryFixture = {
   session: buildSession(PARTICIPANTS_TIED, 'Completed'),
   diary: buildDiaryEntries(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 7),
-  snapshots: buildSnapshots(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 4),
   achievements: buildAchievements(3),
 };
 
 const FIXTURE_ABANDONED: SessionSummaryFixture = {
   session: buildSession(PARTICIPANTS_DEFAULT, 'Abandoned'),
   diary: buildDiaryEntries(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 5),
-  snapshots: buildSnapshots(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 2),
   achievements: buildAchievements(2),
 };
 
 const FIXTURE_SOLO: SessionSummaryFixture = {
   session: buildSession(PARTICIPANTS_SOLO, 'Completed'),
   diary: buildDiaryEntries(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 6),
-  snapshots: buildSnapshots(SESSION_SUMMARY_VISUAL_TEST_SENTINEL, 4),
   achievements: buildAchievements(3),
 };
 
 const FIXTURE_EMPTY_ACHIEVEMENTS: SessionSummaryFixture = {
   session: FIXTURE_DEFAULT.session,
   diary: FIXTURE_DEFAULT.diary,
-  snapshots: FIXTURE_DEFAULT.snapshots,
   achievements: [],
 };
 
-const FIXTURE_EMPTY_PHOTOS: SessionSummaryFixture = {
-  session: FIXTURE_DEFAULT.session,
-  diary: FIXTURE_DEFAULT.diary,
-  snapshots: [],
-  achievements: FIXTURE_DEFAULT.achievements,
-};
-
 /**
- * Single source of truth for the 6 visual fixture variants. Keyed by
+ * Single source of truth for the visual fixture variants. Keyed by
  * `SessionSummaryFixtureKind` — the discriminant is also used by the
  * `?fixture=` URL override.
  */
@@ -312,7 +272,6 @@ export const sessionSummaryFixtures: Readonly<
   abandoned: FIXTURE_ABANDONED,
   solo: FIXTURE_SOLO,
   'empty-achievements': FIXTURE_EMPTY_ACHIEVEMENTS,
-  'empty-photos': FIXTURE_EMPTY_PHOTOS,
 };
 
 // ---------------------------------------------------------------------------

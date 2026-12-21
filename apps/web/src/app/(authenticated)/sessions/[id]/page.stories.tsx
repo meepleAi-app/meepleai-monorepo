@@ -47,7 +47,6 @@ const meta: Meta<typeof SessionSummaryView> = {
     msw: {
       handlers: [
         http.get('*/api/v1/sessions/:id/diary', () => HttpResponse.json([])),
-        http.get('*/api/v1/live-sessions/:id/vision-snapshots', () => HttpResponse.json([])),
         http.get('*/api/v1/sessions/:id', () => HttpResponse.json(SUMMARY)),
       ],
     },

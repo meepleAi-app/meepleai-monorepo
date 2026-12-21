@@ -2,11 +2,11 @@
  * Unit tests for `parseStateOverride` + `sessionSummaryFixtures` (Wave D.3).
  *
  * Coverage targets (≥10 tests):
- *   - All 6 fixture kinds expose internally consistent data
+ *   - All fixture kinds expose internally consistent data
  *   - Tied fixture has 2+ participants with identical totalScore at the top
  *   - Solo fixture has exactly 1 participant
  *   - empty-achievements has achievements:[] but everything else populated
- *   - empty-photos has snapshots:[] but everything else populated
+ *   - empty-photos is gone with the vision-snapshot gallery (#5485)
  *   - parseStateOverride accepts string, URLSearchParams, null, undefined
  *   - parseStateOverride rejects unknown kinds
  *   - STATE_OVERRIDE_ENABLED gates the behaviour (NODE_ENV=test allows override)
@@ -22,11 +22,9 @@ import {
 } from '../visual-test-fixture';
 
 describe('sessionSummaryFixtures', () => {
-  it('exposes exactly 6 fixture kinds', () => {
+  it('exposes exactly the fixture kinds of the schema', () => {
     const keys = Object.keys(sessionSummaryFixtures).sort();
-    expect(keys).toEqual(
-      ['abandoned', 'default', 'empty-achievements', 'empty-photos', 'solo', 'tied'].sort()
-    );
+    expect(keys).toEqual(['abandoned', 'default', 'empty-achievements', 'solo', 'tied'].sort());
   });
 
   it('every fixture targets the same sentinel session id', () => {
@@ -67,15 +65,7 @@ describe('sessionSummaryFixtures', () => {
     const f = sessionSummaryFixtures['empty-achievements'];
     expect(f.achievements).toEqual([]);
     expect(f.diary.length).toBeGreaterThan(0);
-    expect(f.snapshots.length).toBeGreaterThan(0);
     expect(f.session.participants.length).toBeGreaterThan(0);
-  });
-
-  it('empty-photos has snapshots=[] but other sections populated', () => {
-    const f = sessionSummaryFixtures['empty-photos'];
-    expect(f.snapshots).toEqual([]);
-    expect(f.diary.length).toBeGreaterThan(0);
-    expect(f.achievements.length).toBeGreaterThan(0);
   });
 
   it('every fixture has a valid finalizedAt for completed/abandoned status', () => {
@@ -109,7 +99,10 @@ describe('parseStateOverride', () => {
     expect(parseStateOverride('abandoned')).toBe('abandoned');
     expect(parseStateOverride('solo')).toBe('solo');
     expect(parseStateOverride('empty-achievements')).toBe('empty-achievements');
-    expect(parseStateOverride('empty-photos')).toBe('empty-photos');
+  });
+
+  it('no longer knows the empty-photos kind (#5485)', () => {
+    expect(parseStateOverride('empty-photos')).toBeNull();
   });
 
   it('returns null for an unknown kind', () => {

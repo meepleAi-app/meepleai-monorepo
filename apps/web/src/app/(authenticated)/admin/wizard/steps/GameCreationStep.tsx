@@ -4,7 +4,12 @@
 /**
  * Step 2: Game Creation
  *
- * Create a new game with name, icon, and image (URL or file upload).
+ * Creates the user's private game (`POST /api/v1/private-games`) for the add-game wizard of
+ * `/library/private/add`, its only caller.
+ *
+ * #3954: the admin branch is gone. It created a shared game with `POST /api/v1/games` and then
+ * linked icon and cover with `PUT /api/v1/games/{id}`, routes the backend does not expose, and
+ * nothing mounted it in that mode: `/admin/wizard` has no page.
  */
 
 import { useState, useCallback } from 'react';
@@ -24,46 +29,30 @@ import { isPrivateGameQuotaError, PRIVATE_GAMES_FULL_MESSAGE } from '@/lib/libra
 import { invalidateLibraryHome } from '@/lib/library/library-home-cache';
 
 interface GameCreationStepProps {
-  pdfId?: string | null; // Optional for user wizard (Issue #4)
   pdfFileName?: string | null; // Optional for user wizard
   allowSkipPdf?: boolean; // Show "Skip PDF" button for user wizard
   onComplete: (gameId: string, gameName: string) => void;
   onSkipPdf?: () => void; // Callback for skip PDF button
   onBack: () => void;
-  /**
-   * Determines which API endpoint to use for game creation.
-   * 'admin' (default): POST /api/v1/games (shared catalog — admin only)
-   * 'user': POST /api/v1/private-games (user's private library)
-   */
-  mode?: 'admin' | 'user';
 }
 
 type ImageInputMode = 'url' | 'upload';
 
 export function GameCreationStep({
-  pdfId,
   pdfFileName,
   allowSkipPdf = false,
   onComplete,
   onSkipPdf,
   onBack,
-  mode = 'admin',
 }: GameCreationStepProps) {
   const [gameName, setGameName] = useState('');
   const [publisher, setPublisher] = useState('');
   const [yearPublished, setYearPublished] = useState<number | undefined>();
 
-  // Icon
+  // Icon. Like the publisher, it is shown but not sent: only the admin branch, removed in #3954, used it.
   const [iconMode, setIconMode] = useState<ImageInputMode>('url');
   const [iconUrl, setIconUrl] = useState('');
-  const [iconFile, setIconFile] = useState<File | null>(null);
   const [iconPreview, setIconPreview] = useState<string | null>(null);
-
-  // Image
-  const [imageMode, setImageMode] = useState<ImageInputMode>('url');
-  const [imageUrl, setImageUrl] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const [creating, setCreating] = useState(false);
 
@@ -83,34 +72,9 @@ export function GameCreationStep({
         return;
       }
 
-      setIconFile(file);
       // Create preview
       const reader = new FileReader();
       reader.onload = () => setIconPreview(reader.result as string);
-      reader.readAsDataURL(file);
-    }
-  }, []);
-
-  const handleImageFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast.error('Seleziona un file immagine');
-        return;
-      }
-
-      // SECURITY FIX: Client-side file size validation (image max 5MB)
-      // Code review finding: Validate early for better UX
-      const maxImageSize = 5 * 1024 * 1024; // 5MB
-      if (file.size > maxImageSize) {
-        toast.error('Immagine troppo grande (max 5MB)');
-        return;
-      }
-
-      setImageFile(file);
-      // Create preview
-      const reader = new FileReader();
-      reader.onload = () => setImagePreview(reader.result as string);
       reader.readAsDataURL(file);
     }
   }, []);
@@ -124,76 +88,20 @@ export function GameCreationStep({
     setCreating(true);
 
     try {
-      let gameId: string;
-
-      if (mode === 'user') {
-        // ── User wizard: create private game via /api/v1/private-games ──────────
-        // No external image URL is sent: the private-game cover is materialized
-        // by the cover-from-PDF flow (#2943), never from user input
-        // (BGG freeze #2123 / ADR-059).
-        const result = await api.library.addPrivateGame({
-          source: 'Manual',
-          title: gameName.trim(),
-          yearPublished: yearPublished ?? null,
-          // Required fields — user can edit them later
-          minPlayers: 1,
-          maxPlayers: 99,
-        });
-        gameId = result.id;
-        // La home «I miei giochi» (#5464) legge l'elenco in cache: il gioco privato nuovo deve comparirci.
-        void invalidateLibraryHome();
-      } else {
-        // ── Admin wizard: create shared game via /api/v1/games ──────────────────
-        const result = await api.games.create({
-          title: gameName.trim(),
-          publisher: publisher.trim() || null,
-          yearPublished: yearPublished ?? null,
-          iconUrl: null,
-          imageUrl: null,
-          pdfId: pdfId || null,
-        });
-        gameId = result.id;
-
-        // Step 2: Upload files if provided and link to game (Issue #2255)
-        let finalIconUrl: string | null = null;
-        let finalImageUrl: string | null = null;
-
-        if (iconMode === 'url' && iconUrl.trim()) {
-          finalIconUrl = iconUrl.trim();
-        } else if (iconMode === 'upload' && iconFile) {
-          toast.info('Caricamento icona...');
-          const uploadResult = await api.games.uploadImage(iconFile, gameId, 'icon');
-          if (uploadResult.success && uploadResult.fileUrl) {
-            finalIconUrl = uploadResult.fileUrl;
-          } else {
-            toast.warning(
-              `Errore caricamento icona: ${uploadResult.error || 'Errore sconosciuto'}`
-            );
-          }
-        }
-
-        if (imageMode === 'url' && imageUrl.trim()) {
-          finalImageUrl = imageUrl.trim();
-        } else if (imageMode === 'upload' && imageFile) {
-          toast.info('Caricamento immagine copertina...');
-          const uploadResult = await api.games.uploadImage(imageFile, gameId, 'image');
-          if (uploadResult.success && uploadResult.fileUrl) {
-            finalImageUrl = uploadResult.fileUrl;
-          } else {
-            toast.warning(
-              `Errore caricamento immagine: ${uploadResult.error || 'Errore sconosciuto'}`
-            );
-          }
-        }
-
-        // Step 3: Link uploaded files to game record (Issue #2255 - Code review fix)
-        if (finalIconUrl || finalImageUrl) {
-          await api.games.update(gameId, {
-            iconUrl: finalIconUrl,
-            imageUrl: finalImageUrl,
-          });
-        }
-      }
+      // No external image URL is sent: the private-game cover is materialized
+      // by the cover-from-PDF flow (#2943), never from user input
+      // (BGG freeze #2123 / ADR-059).
+      const result = await api.library.addPrivateGame({
+        source: 'Manual',
+        title: gameName.trim(),
+        yearPublished: yearPublished ?? null,
+        // Required fields — user can edit them later
+        minPlayers: 1,
+        maxPlayers: 99,
+      });
+      const gameId = result.id;
+      // La home «I miei giochi» (#5464) legge l'elenco in cache: il gioco privato nuovo deve comparirci.
+      void invalidateLibraryHome();
 
       toast.success(`Gioco "${gameName}" creato con successo!`);
       onComplete(gameId, gameName.trim());
@@ -209,20 +117,7 @@ export function GameCreationStep({
     } finally {
       setCreating(false);
     }
-  }, [
-    gameName,
-    publisher,
-    yearPublished,
-    iconMode,
-    iconUrl,
-    iconFile,
-    imageMode,
-    imageUrl,
-    imageFile,
-    pdfId,
-    mode,
-    onComplete,
-  ]);
+  }, [gameName, yearPublished, onComplete]);
 
   return (
     <div className="space-y-6">
@@ -328,57 +223,8 @@ export function GameCreationStep({
         </Tabs>
       </Card>
 
-      {/* Cover Image — admin-only: user-mode covers come from the PDF flow (#2943),
-          never from a user-supplied URL/upload (BGG freeze #2123 / ADR-059) */}
-      {mode === 'admin' && (
-        <Card className="p-4 space-y-4">
-          <Label className="text-base font-medium">Immagine di Copertina</Label>
-          <Tabs value={imageMode} onValueChange={v => setImageMode(v as ImageInputMode)}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="url">URL</TabsTrigger>
-              <TabsTrigger value="upload">Upload</TabsTrigger>
-            </TabsList>
-            <TabsContent value="url" className="space-y-2">
-              <Input
-                value={imageUrl}
-                onChange={e => setImageUrl(e.target.value)}
-                placeholder="https://example.com/cover.jpg"
-                type="url"
-              />
-              {imageUrl && (
-                <div className="flex justify-center">
-                  <div className="relative max-w-xs h-48 rounded-lg border overflow-hidden">
-                    <Image
-                      src={imageUrl}
-                      alt="Cover preview"
-                      fill
-                      className="object-cover"
-                      sizes="(max-width: 768px) 100vw, 384px"
-                      onError={e => {
-                        (e.target as HTMLImageElement).style.display = 'none';
-                      }}
-                    />
-                  </div>
-                </div>
-              )}
-            </TabsContent>
-            <TabsContent value="upload" className="space-y-2">
-              <Input type="file" accept="image/*" onChange={handleImageFileChange} />
-              {imagePreview && (
-                <div className="flex justify-center">
-                  <div className="relative max-w-xs h-48 rounded-lg border overflow-hidden">
-                    <SafeImg
-                      src={imagePreview}
-                      alt="Cover preview"
-                      className="absolute inset-0 h-full w-full object-cover"
-                    />
-                  </div>
-                </div>
-              )}
-            </TabsContent>
-          </Tabs>
-        </Card>
-      )}
+      {/* #3954: the cover image card was admin-only, and the admin branch is gone. User covers come from the PDF flow
+          (#2943), never from a user-supplied URL/upload (BGG freeze #2123 / ADR-059). */}
 
       {/* Actions */}
       {/* Wraps on a phone: [← Indietro] [Salta PDF →] [Crea e Continua →] is 512px wide, and the page clips sideways

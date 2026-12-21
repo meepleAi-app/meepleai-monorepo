@@ -14,11 +14,10 @@
 
 import { Activity, Clock, DollarSign, Target } from 'lucide-react';
 
-import type { AgentMetrics } from '@/app/(authenticated)/admin/agents/metrics/client';
+import type { AgentMetrics } from '@/components/admin/agents/agent-metrics.types';
 import { Card, CardContent } from '@/components/ui/data-display/card';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { cn } from '@/lib/utils';
-
 
 // ============================================================================
 // Types
@@ -57,9 +56,7 @@ function KpiItem({ icon: Icon, iconColor, label, value, subValue }: KpiItemProps
           <div className="min-w-0 flex-1">
             <p className="text-2xl font-bold tracking-tight">{value}</p>
             <p className="text-sm text-muted-foreground">{label}</p>
-            {subValue && (
-              <p className="mt-1 text-xs text-muted-foreground">{subValue}</p>
-            )}
+            {subValue && <p className="mt-1 text-xs text-muted-foreground">{subValue}</p>}
           </div>
         </div>
       </CardContent>
@@ -127,7 +124,9 @@ export function MetricsKpiCards({ metrics, isLoading }: MetricsKpiCardsProps) {
         iconColor="bg-blue-500"
         label="Total Invocations"
         value={formatNumber(metrics?.totalInvocations ?? 0)}
-        subValue={metrics?.totalTokensUsed ? `${formatNumber(metrics.totalTokensUsed)} tokens` : undefined}
+        subValue={
+          metrics?.totalTokensUsed ? `${formatNumber(metrics.totalTokensUsed)} tokens` : undefined
+        }
       />
 
       <KpiItem

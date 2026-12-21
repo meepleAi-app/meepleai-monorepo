@@ -175,7 +175,7 @@ test.describe('Session Management - Visual Snapshots', () => {
   });
 });
 
-test.describe('OAuth & API Keys - Visual Snapshots', () => {
+test.describe('OAuth - Visual Snapshots', () => {
   test('OAuth accounts management page', async ({ page }) => {
     await page.goto('/settings/accounts');
     await page.waitForLoadState('networkidle');
@@ -193,59 +193,6 @@ test.describe('OAuth & API Keys - Visual Snapshots', () => {
     const oauthButtons = page.locator('[data-testid="oauth-buttons"], .oauth-providers').first();
     if (await oauthButtons.isVisible({ timeout: 2000 })) {
       await expect(oauthButtons).toHaveScreenshot('oauth-login-buttons.png');
-    }
-  });
-
-  test('API keys management page', async ({ page }) => {
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(200);
-
-    const apiKeysContainer = page.locator('[data-testid="api-keys-list"], main').first();
-    await expect(apiKeysContainer).toHaveScreenshot('api-keys-view.png');
-  });
-
-  test('API key creation modal', async ({ page }) => {
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    const createButton = page
-      .locator('button:has-text("Create"), button:has-text("New Key")')
-      .first();
-    if (await createButton.isVisible({ timeout: 2000 })) {
-      await createButton.click();
-      await page.waitForTimeout(300);
-
-      const modal = page.locator('[role="dialog"], .modal').first();
-      if (await modal.isVisible({ timeout: 1000 })) {
-        await expect(modal).toHaveScreenshot('api-key-create-modal.png');
-      }
-    }
-  });
-
-  test('API key revealed state (blurred)', async ({ page }) => {
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    const createButton = page.locator('button:has-text("Create")').first();
-    if (await createButton.isVisible({ timeout: 2000 })) {
-      await createButton.click();
-      await page.waitForTimeout(200);
-
-      const nameInput = page.locator('input[name="name"]').first();
-      if (await nameInput.isVisible({ timeout: 1000 })) {
-        await nameInput.fill('Visual Test Key');
-
-        const submitButton = page.locator('button[type="submit"]').first();
-        await submitButton.click();
-        await page.waitForTimeout(500);
-
-        // Key should be visible in success dialog
-        const keyDisplay = page.locator('[data-testid="api-key-display"], code').first();
-        if (await keyDisplay.isVisible({ timeout: 1000 })) {
-          await expect(keyDisplay).toHaveScreenshot('api-key-revealed.png');
-        }
-      }
     }
   });
 });

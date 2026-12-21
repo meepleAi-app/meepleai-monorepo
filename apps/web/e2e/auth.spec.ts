@@ -17,7 +17,6 @@
  * 6. **NEW Week 3**: 2FA flows (enable, disable, backup codes)
  * 7. **NEW Week 3**: Session management (multiple devices, revoke)
  * 8. **NEW Week 3**: OAuth complete journeys
- * 9. **NEW Week 3**: API key management flows
  *
  * Real APIs Used:
  * - GET /api/v1/games (games list)
@@ -32,8 +31,6 @@
  * - GET /api/v1/users/me/sessions (active sessions)
  * - POST /api/v1/auth/sessions/revoke (revoke session)
  * - GET /api/v1/users/me/oauth-accounts (OAuth accounts)
- * - POST /api/v1/auth/api-keys (create API key)
- * - DELETE /api/v1/auth/api-keys/:id (revoke API key)
  *
  * @see apps/web/e2e/page-objects/ - Page Object Model architecture
  * @see Issue #2299 - E2E mock removal epic
@@ -828,134 +825,5 @@ test.describe('OAuth Account Management', () => {
       // In E2E tests, OAuth is mocked - no actual redirect occurs
       await page.waitForLoadState('networkidle');
     }
-  });
-});
-
-test.describe('API Key Management', () => {
-  test('should create new API key', async ({ page }) => {
-    const authHelper = new AuthHelper(page);
-
-    // Use real authentication for /settings/api-keys access
-    await authHelper.setupRealSession('admin');
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    // Click create API key button
-    const createButton = page
-      .locator('button:has-text("Create"), button:has-text("New Key")')
-      .first();
-    if (await createButton.isVisible({ timeout: 2000 })) {
-      await createButton.click();
-
-      // Fill API key name
-      const nameInput = page.locator('input[name="name"], input[placeholder*="name" i]').first();
-      if (await nameInput.isVisible({ timeout: 2000 })) {
-        await nameInput.fill('Test API Key');
-
-        const submitButton = page
-          .locator('button:has-text("Create"), button[type="submit"]')
-          .first();
-        await submitButton.click();
-
-        // Should show new API key (real API, shows once)
-        await expect(page.locator('text=/mpl_|copy.*key|created/i')).toBeVisible({ timeout: 5000 });
-      }
-    }
-  });
-
-  test('should list existing API keys', async ({ page }) => {
-    const authHelper = new AuthHelper(page);
-
-    // Use real authentication for /settings/api-keys access
-    await authHelper.setupRealSession('admin');
-
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    // Should display API keys section (real API - may be empty list)
-    await expect(page.locator('text=/api.*key|no.*keys|create/i')).toBeVisible({ timeout: 5000 });
-  });
-
-  test('should revoke API key', async ({ page }) => {
-    const authHelper = new AuthHelper(page);
-
-    // Use real authentication for /settings/api-keys access
-    await authHelper.setupRealSession('admin');
-
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    // Find revoke button
-    const revokeButton = page
-      .locator('button:has-text("Revoke"), button:has-text("Delete")')
-      .first();
-    if (await revokeButton.isVisible({ timeout: 2000 })) {
-      await revokeButton.click();
-
-      // Confirm revoke
-      const confirmButton = page
-        .locator('button:has-text("Confirm"), button:has-text("Revoke")')
-        .first();
-      if (await confirmButton.isVisible({ timeout: 2000 })) {
-        await confirmButton.click();
-      }
-
-      // Should show success (real API)
-      await expect(page.locator('text=/revoked|deleted|success/i')).toBeVisible({ timeout: 5000 });
-    }
-  });
-
-  test('should copy API key to clipboard', async ({ page }) => {
-    const authHelper = new AuthHelper(page);
-
-    // Use real authentication for /settings/api-keys access
-    await authHelper.setupRealSession('admin');
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    // Create key first (to get the visible key)
-    const createButton = page
-      .locator('button:has-text("Create"), button:has-text("New Key")')
-      .first();
-    if (await createButton.isVisible({ timeout: 2000 })) {
-      await createButton.click();
-
-      const nameInput = page.locator('input[name="name"]').first();
-      if (await nameInput.isVisible({ timeout: 2000 })) {
-        await nameInput.fill('Copy Test Key');
-
-        const submitButton = page.locator('button[type="submit"]').first();
-        await submitButton.click();
-
-        // Wait for API key to be created and displayed
-        const apiKeyDisplay = page.locator('text=/mpl_|copy.*key|created/i').first();
-        await apiKeyDisplay.waitFor({ state: 'visible', timeout: 5000 });
-
-        // Click copy button
-        const copyButton = page
-          .locator('button:has-text("Copy"), button[aria-label*="copy" i]')
-          .first();
-        if (await copyButton.isVisible({ timeout: 2000 })) {
-          await copyButton.click();
-
-          // Should show "Copied" confirmation
-          await expect(page.locator('text=/copied|success/i')).toBeVisible({ timeout: 3000 });
-        }
-      }
-    }
-  });
-
-  test('should show API key usage stats', async ({ page }) => {
-    const authHelper = new AuthHelper(page);
-
-    // Use real authentication for /settings/api-keys access
-    await authHelper.setupRealSession('admin');
-
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    // Should display API keys section with any stats available
-    const statsElement = page.locator('text=/last.*used|usage|calls|api.*key/i').first();
-    await expect(statsElement).toBeVisible({ timeout: 5000 });
   });
 });

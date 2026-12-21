@@ -3,7 +3,7 @@
  *
  * Covers: /api/v1/games/* routes
  * - List games, get game details
- * - Create, update, delete games
+ * - Delete games (create and update went in #3954: the backend has no such routes)
  * - Game rules and specifications
  */
 
@@ -37,13 +37,10 @@ export const gamesHandlers = [
   // GET /api/v1/games/:id - Get game details
   http.get(`${API_BASE}/api/v1/games/:id`, ({ params }) => {
     const { id } = params;
-    const game = games.find((g) => g.id === id);
+    const game = games.find(g => g.id === id);
 
     if (!game) {
-      return HttpResponse.json(
-        { error: 'Game not found' },
-        { status: 404 }
-      );
+      return HttpResponse.json({ error: 'Game not found' }, { status: 404 });
     }
 
     return HttpResponse.json(game, {
@@ -53,62 +50,13 @@ export const gamesHandlers = [
     });
   }),
 
-  // POST /api/v1/games - Create new game
-  http.post(`${API_BASE}/api/v1/games`, async ({ request }) => {
-    const body = await request.json() as { title: string };
-
-    const newGame = createMockGame({
-      id: `game-${Date.now()}`,
-      title: body.title,
-    });
-
-    games.push(newGame);
-
-    return HttpResponse.json(newGame, {
-      status: 201,
-      headers: {
-        'X-Correlation-Id': `test-correlation-${Date.now()}`,
-      },
-    });
-  }),
-
-  // PUT /api/v1/games/:id - Update game
-  http.put(`${API_BASE}/api/v1/games/:id`, async ({ params, request }) => {
-    const { id } = params;
-    const body = await request.json() as { title: string };
-
-    const gameIndex = games.findIndex((g) => g.id === id);
-
-    if (gameIndex === -1) {
-      return HttpResponse.json(
-        { error: 'Game not found' },
-        { status: 404 }
-      );
-    }
-
-    games[gameIndex] = {
-      ...games[gameIndex],
-      title: body.title,
-      updatedAt: new Date().toISOString(),
-    };
-
-    return HttpResponse.json(games[gameIndex], {
-      headers: {
-        'X-Correlation-Id': `test-correlation-${Date.now()}`,
-      },
-    });
-  }),
-
   // DELETE /api/v1/games/:id - Delete game
   http.delete(`${API_BASE}/api/v1/games/:id`, ({ params }) => {
     const { id } = params;
-    const gameIndex = games.findIndex((g) => g.id === id);
+    const gameIndex = games.findIndex(g => g.id === id);
 
     if (gameIndex === -1) {
-      return HttpResponse.json(
-        { error: 'Game not found' },
-        { status: 404 }
-      );
+      return HttpResponse.json({ error: 'Game not found' }, { status: 404 });
     }
 
     games.splice(gameIndex, 1);
@@ -127,11 +75,8 @@ export const gamesHandlers = [
   http.get(`${API_BASE}/api/v1/games/:id/rules`, ({ params }) => {
     const { id } = params;
 
-    if (!games.find((g) => g.id === id)) {
-      return HttpResponse.json(
-        { error: 'Game not found' },
-        { status: 404 }
-      );
+    if (!games.find(g => g.id === id)) {
+      return HttpResponse.json({ error: 'Game not found' }, { status: 404 });
     }
 
     const ruleSpec = createMockRuleSpec({ gameId: id as string });
@@ -148,11 +93,8 @@ export const gamesHandlers = [
     const { id } = params;
     const body = await request.json();
 
-    if (!games.find((g) => g.id === id)) {
-      return HttpResponse.json(
-        { error: 'Game not found' },
-        { status: 404 }
-      );
+    if (!games.find(g => g.id === id)) {
+      return HttpResponse.json({ error: 'Game not found' }, { status: 404 });
     }
 
     const ruleSpec = createMockRuleSpec({

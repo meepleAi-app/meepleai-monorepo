@@ -19,7 +19,6 @@ vi.mock('@/lib/api', () => ({ api: {} }));
 function renderStep(props: { allowSkipPdf: boolean }) {
   return render(
     <GameCreationStep
-      mode="user"
       allowSkipPdf={props.allowSkipPdf}
       onSkipPdf={props.allowSkipPdf ? vi.fn() : undefined}
       onComplete={vi.fn()}

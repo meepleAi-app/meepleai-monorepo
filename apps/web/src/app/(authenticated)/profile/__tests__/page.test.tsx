@@ -30,7 +30,6 @@ function setSearchParams(qs: string): void {
 
 const mockGetStats = vi.hoisted(() => vi.fn());
 const mockGetProfile = vi.hoisted(() => vi.fn());
-const mockUploadAvatar = vi.hoisted(() => vi.fn());
 const mockUseAuth = vi.hoisted(() => vi.fn());
 const mockUseRecentSessions = vi.hoisted(() => vi.fn());
 const mockUseDashboardActivityFeed = vi.hoisted(() => vi.fn());
@@ -50,20 +49,12 @@ vi.mock('@/lib/api', () => ({
   api: {
     auth: {
       getProfile: mockGetProfile,
-      uploadAvatar: mockUploadAvatar,
       getTwoFactorStatus: vi.fn().mockResolvedValue({ isEnabled: false }),
     },
     library: {
       getStats: mockGetStats,
     },
   },
-}));
-
-// AvatarUpload usa react-image-crop — lo stubbiamo per evitare problemi JSDOM
-vi.mock('@/components/profile/AvatarUpload', () => ({
-  AvatarUpload: ({ displayName }: { displayName: string }) => (
-    <div data-testid="avatar-upload">{displayName.slice(0, 2).toUpperCase()}</div>
-  ),
 }));
 
 // AchievementsGrid ha un fetch interno — lo stubbiamo
@@ -134,7 +125,6 @@ describe('ProfilePage', () => {
     mockUseAuth.mockReturnValue({ user: mockUser });
     mockGetStats.mockResolvedValue(mockStats);
     mockGetProfile.mockResolvedValue(mockProfile);
-    mockUploadAvatar.mockResolvedValue({ ok: true, avatarUrl: 'https://example.com/avatar.jpg' });
     mockUseRecentSessions.mockReturnValue({ sessions: [], isLoading: false, error: null });
     mockUseDashboardActivityFeed.mockReturnValue({ items: [], isLoading: false, error: null });
   });
@@ -155,12 +145,33 @@ describe('ProfilePage', () => {
     });
   });
 
-  it('shows avatar component in header', async () => {
-    renderWithQuery(<ProfilePage />);
+  it('shows a static avatar with the initials, and no upload control (#3954)', async () => {
+    const { container } = renderWithQuery(<ProfilePage />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('avatar-upload')).toBeInTheDocument();
+      expect(screen.getByTestId('profile-avatar')).toHaveTextContent('AS');
     });
+    // The upload went with its missing backend route; the real one is #5514.
+    expect(container.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it('requests the profile image when the profile has an avatarUrl', async () => {
+    // Radix AvatarImage preloads with `new Image()` and renders the <img> only on `load`,
+    // which jsdom never fires: the request is the `src` assignment, so that is what we watch.
+    const srcSetter = vi.spyOn(HTMLImageElement.prototype, 'src', 'set');
+    mockGetProfile.mockResolvedValue({
+      ...mockProfile,
+      avatarUrl: 'https://example.com/avatar.jpg',
+    });
+    try {
+      renderWithQuery(<ProfilePage />);
+
+      await waitFor(() => {
+        expect(srcSetter).toHaveBeenCalledWith('https://example.com/avatar.jpg');
+      });
+    } finally {
+      srcSetter.mockRestore();
+    }
   });
 
   it('shows edit profile button in header', async () => {

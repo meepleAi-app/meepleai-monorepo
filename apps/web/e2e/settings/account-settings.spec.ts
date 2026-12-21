@@ -9,7 +9,7 @@
  * ─── Address (#3938) ────────────────────────────────────────────────────────────
  * This file used to navigate to `/settings/account`. `account` has never been a
  * section id — `SETTINGS_SECTIONS` is profile · security · ai-consent ·
- * notifications · preferences · api-keys · services — and the URL only ever
+ * notifications · preferences · services — and the URL only ever
  * "worked" because nine `next.config.js` redirects mapped every `/settings/*`
  * onto `/profile?tab=settings`. Next resolves config redirects BEFORE filesystem
  * routing, so those 308s shadowed `settings/page.tsx` and

@@ -4,34 +4,28 @@
  * Agent Analytics Page
  *
  * Displays real agent metrics from the API: KPI cards, usage chart,
- * cost breakdown, top agents table, and top queries.
- * Pattern adapted from (authenticated)/admin/agents/metrics/client.tsx.
+ * cost breakdown, and top queries.
+ *
+ * #3954: the top agents table is gone. It read `GET /admin/agents/metrics/top`,
+ * which the backend does not expose, so every load ended on the error card.
  */
 
 import { useState, useMemo } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 import { format, subDays } from 'date-fns';
-import { Activity, Target, BarChart3, TrendingUp, RefreshCw } from 'lucide-react';
+import { Target, BarChart3, TrendingUp, RefreshCw } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 
-import type { AgentMetrics, TopAgent } from '@/app/(authenticated)/admin/agents/metrics/client';
+import type { AgentMetrics } from '@/components/admin/agents/agent-metrics.types';
 import { CostBreakdownChart } from '@/components/admin/agents/CostBreakdownChart';
 import { MetricsKpiCards } from '@/components/admin/agents/MetricsKpiCards';
-import { TopAgentsTable } from '@/components/admin/agents/TopAgentsTable';
 import { UsageChart } from '@/components/admin/agents/UsageChart';
 import { EmptyFeatureState } from '@/components/admin/EmptyFeatureState';
 import { Badge } from '@/components/ui/data-display/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/data-display/card';
 import { Skeleton } from '@/components/ui/feedback/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/navigation/tabs';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlays/select';
 import { Button } from '@/components/ui/primitives/button';
 
 // ============================================================================
@@ -59,31 +53,6 @@ async function fetchAgentMetrics(startDate: string, endDate: string): Promise<Ag
   return response.json();
 }
 
-async function fetchTopAgents(
-  limit: number,
-  sortBy: string,
-  startDate: string,
-  endDate: string
-): Promise<TopAgent[]> {
-  const params = new URLSearchParams({
-    limit: limit.toString(),
-    sortBy,
-    startDate,
-    endDate,
-  });
-  const response = await fetch(`/api/v1/admin/agents/metrics/top?${params}`, {
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    const error = new Error('Failed to fetch top agents');
-    (error as Error & { status: number }).status = response.status;
-    throw error;
-  }
-
-  return response.json();
-}
-
 // ============================================================================
 // Component
 // ============================================================================
@@ -93,7 +62,6 @@ export default function AgentAnalyticsPage() {
   const defaultTab = searchParams.get('tab') ?? 'overview';
 
   const [dateRange, setDateRange] = useState<DateRange>('7d');
-  const [sortBy, setSortBy] = useState<'invocations' | 'cost' | 'confidence'>('invocations');
 
   // Calculate date range
   const { startDate, endDate } = useMemo(() => {
@@ -128,25 +96,8 @@ export default function AgentAnalyticsPage() {
     },
   });
 
-  // Fetch top agents
-  const {
-    data: topAgents,
-    isLoading: topAgentsLoading,
-    error: topAgentsError,
-    refetch: refetchTopAgents,
-  } = useQuery({
-    queryKey: ['topAgents', sortBy, startDate, endDate],
-    queryFn: () => fetchTopAgents(10, sortBy, startDate, endDate),
-    staleTime: 60_000,
-    retry: (failureCount, err) => {
-      if (is404(err)) return false;
-      return failureCount < 3;
-    },
-  });
-
   const handleRefresh = () => {
     refetchMetrics();
-    refetchTopAgents();
   };
 
   return (
@@ -188,7 +139,7 @@ export default function AgentAnalyticsPage() {
       )}
 
       {/* Error State */}
-      {!is404(metricsError) && (metricsError || topAgentsError) && (
+      {!is404(metricsError) && metricsError && (
         <Card className="border-destructive">
           <CardContent className="py-4 flex items-center justify-between gap-4">
             <p className="text-destructive-text text-sm">
@@ -261,43 +212,8 @@ export default function AgentAnalyticsPage() {
           </div>
         </TabsContent>
 
-        {/* Top Agents Tab: top agents table + top queries */}
+        {/* Top Agents Tab: top queries (the agents table went with its missing route, #3954) */}
         <TabsContent value="top-agents" className="space-y-6 mt-6">
-          {/* Top Agents Table */}
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Activity className="h-4 w-4 text-purple-500" />
-                Top Agenti
-              </CardTitle>
-              <Select value={sortBy} onValueChange={(v: string) => setSortBy(v as typeof sortBy)}>
-                <SelectTrigger className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="invocations">Per Utilizzo</SelectItem>
-                  <SelectItem value="cost">Per Costo</SelectItem>
-                  <SelectItem value="confidence">Per Confidence</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent>
-              {topAgentsLoading ? (
-                <div className="space-y-3">
-                  {[1, 2, 3].map(i => (
-                    <Skeleton key={i} className="h-12 w-full" />
-                  ))}
-                </div>
-              ) : topAgents && topAgents.length > 0 ? (
-                <TopAgentsTable agents={topAgents} />
-              ) : (
-                <div className="flex h-32 items-center justify-center text-muted-foreground">
-                  Nessun agente trovato
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
           {/* Top Queries */}
           {metrics?.topQueries && metrics.topQueries.length > 0 && (
             <Card>

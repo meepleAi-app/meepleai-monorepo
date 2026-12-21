@@ -25,7 +25,7 @@
  *
  * What is worth asserting at this address, and was covered nowhere:
  *
- * `privacy` is not one of the seven ids in `settings-sections.ts`. Until #3938
+ * `privacy` is not one of the ids in `settings-sections.ts`. Until #3938
  * nine `/settings*` redirects in `next.config.js` swallowed this URL with a 308
  * onto `/profile?tab=settings` — an address that, after #3938 cut `/profile`
  * down to three tabs, no longer has a settings tab at all. Now the route

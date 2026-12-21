@@ -35,7 +35,6 @@ export const CONTEXTUAL_TABS: Record<string, ContextualTab[]> = {
     { label: 'AI e dati', href: '/settings/ai-consent' },
     { label: 'Notifiche', href: '/settings/notifications' },
     { label: 'Preferenze', href: '/settings/preferences' },
-    { label: 'Chiavi API', href: '/settings/api-keys' },
   ],
 };
 

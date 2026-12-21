@@ -269,10 +269,8 @@ export function UserWizardClient({
         >
           {state.currentStep === 'game' && (
             <GameCreationStep
-              pdfId={null}
               pdfFileName={null}
               allowSkipPdf={true}
-              mode="user"
               onComplete={handleGameCreated}
               onSkipPdf={handleSkipPdf}
               onBack={onCancel ?? (() => router.push('/library/private'))}

@@ -19,7 +19,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
   title: 'Impostazioni | MeepleAI',
-  description: 'Profilo, sicurezza, consenso AI, preferenze e chiavi API.',
+  description: 'Profilo, sicurezza, consenso AI, notifiche e preferenze.',
 };
 
 export default async function SettingsSectionPage({

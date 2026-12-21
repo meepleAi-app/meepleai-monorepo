@@ -338,37 +338,6 @@ async function setupSettingsMocks(
     });
   });
 
-  // API keys list
-  await page.route(/\/api\/v1\/api-keys(\?.*)?$/, async route => {
-    const method = route.request().method();
-    if (method === 'POST') {
-      await route.fulfill({
-        status: 201,
-        contentType: 'application/json',
-        // CreateApiKeyResponseSchema: id uuid, piu' scopes/createdAt/expiresAt obbligatori
-        body: JSON.stringify({
-          id: '33333333-3333-4333-8333-333333333333',
-          keyName: 'Test Key',
-          keyPrefix: 'mk_test',
-          plaintextKey: 'mk_test_abc123secret',
-          scopes: 'read',
-          createdAt: new Date().toISOString(),
-          expiresAt: null,
-        }),
-      });
-    } else {
-      // ListApiKeysResponseSchema pretende items + total + page + pageSize: con il solo
-      // `items` la validazione fallisce, la query va in errore e la sezione rende
-      // «Failed to load API keys» invece del form. Un mock che non rispetta lo schema
-      // non e' un mock: e' un 200 che il client rifiuta.
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20 }),
-      });
-    }
-  });
-
   // AI consent
   await page.route(/\/api\/v1\/users\/me\/ai-consent(\?.*)?$/, async route => {
     const method = route.request().method();
@@ -645,41 +614,6 @@ test.describe('Settings - Security', () => {
 
     // Mocked 2 sessions → button visible
     await expect(page.getByRole('button', { name: /sign out all other sessions/i })).toBeVisible();
-  });
-});
-
-// ============================================================================
-// Settings sections — API Keys
-// ============================================================================
-
-test.describe('Settings - API Keys', () => {
-  test.beforeEach(async ({ page }) => {
-    await setupSettingsMocks(page);
-  });
-
-  test('should display API keys section at /settings/api-keys', async ({ page }) => {
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    await expect(page).toHaveURL(/\/settings\/api-keys$/);
-    await expect(activeSubNavRow(page)).toContainText('API keys');
-
-    await expect(page.getByTestId('api-key-name-input')).toBeVisible();
-    await expect(page.getByTestId('create-api-key-button')).toBeVisible();
-  });
-
-  test('should create an API key and show plaintext key dialog', async ({ page }) => {
-    await page.goto('/settings/api-keys');
-    await page.waitForLoadState('networkidle');
-
-    await page.getByTestId('api-key-name-input').fill('My test key');
-    await page.getByTestId('create-api-key-button').click();
-
-    // After creation the dialog shows the plaintext key once
-    await expect(page.getByTestId('api-key-plaintext')).toBeVisible({ timeout: 5000 });
-    // Key should be non-empty
-    const keyText = await page.getByTestId('api-key-plaintext').textContent();
-    expect(keyText?.trim().length).toBeGreaterThan(0);
   });
 });
 

@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { SettingsSubNav } from '../SettingsSubNav';
 
 describe('SettingsSubNav', () => {
-  it('renders all 7 section labels', () => {
+  it('renders every section label', () => {
     render(<SettingsSubNav active="profile" onSelect={() => {}} twoFactorEnabled={false} />);
     [
       'Profile',
@@ -11,9 +11,9 @@ describe('SettingsSubNav', () => {
       'AI & data consent',
       'Notifications',
       'Preferences',
-      'API keys',
       'Connected services',
     ].forEach(l => expect(screen.getByText(l)).toBeInTheDocument());
+    expect(screen.queryByText('API keys')).not.toBeInTheDocument();
   });
   it('shows 2FA-off badge on Security when disabled', () => {
     render(<SettingsSubNav active="profile" onSelect={() => {}} twoFactorEnabled={false} />);

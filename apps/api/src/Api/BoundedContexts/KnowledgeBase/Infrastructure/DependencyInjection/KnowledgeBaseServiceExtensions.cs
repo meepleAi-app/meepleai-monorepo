@@ -132,9 +132,6 @@ internal static class KnowledgeBaseServiceExtensions
         // ISSUE-3491: Context Assembler (orchestrates multi-source context assembly)
         services.AddScoped<ContextAssembler>();
 
-        // ISSUE-3760: Arbitro Agent Service (AI-powered move validation)
-        services.AddScoped<IArbitroAgentService, ArbitroAgentService>();
-
         // RAG Enhancements: Adaptive query complexity classifier (heuristic + LLM fallback)
         services.AddScoped<IQueryComplexityClassifier, QueryComplexityClassifier>();
 
@@ -442,7 +439,6 @@ internal static class KnowledgeBaseServiceExtensions
         services.AddScoped<IAgentSessionRepository, AgentSessionRepository>(); // Issue #3184 (AGT-010): Agent session lifecycle
         services.AddScoped<IChatSessionRepository, ChatSessionRepository>(); // Issue #3483: Chat session persistence
         services.AddScoped<IAgentTestResultRepository, AgentTestResultRepository>(); // Issue #3379: Agent test results
-        services.AddScoped<IArbitroValidationFeedbackRepository, ArbitroValidationFeedbackRepository>(); // Issue #4328: Arbitro beta testing feedback
         services.AddScoped<IDecisoreMoveFeedbackRepository, DecisoreMoveFeedbackRepository>(); // Issue #4335: Decisore beta testing feedback
         services.AddScoped<ITierStrategyAccessRepository, TierStrategyAccessRepository>(); // Issue #3436: Tier-Strategy access
         services.AddScoped<IStrategyModelMappingRepository, StrategyModelMappingRepository>(); // Issue #3435: Strategy-Model mapping

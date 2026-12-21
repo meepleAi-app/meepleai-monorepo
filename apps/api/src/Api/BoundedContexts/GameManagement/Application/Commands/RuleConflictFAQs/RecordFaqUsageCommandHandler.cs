@@ -7,7 +7,7 @@ using Api.SharedKernel.Infrastructure.Persistence;
 namespace Api.BoundedContexts.GameManagement.Application.Commands.RuleConflictFAQs;
 
 /// <summary>
-/// Handles FAQ usage recording when ArbitroAgent applies a resolution.
+/// Records that a conflict FAQ resolution was used (see <see cref="RecordFaqUsageCommand"/>: no sender).
 /// Issue #3966: CQRS handlers for conflict FAQ management.
 /// </summary>
 internal sealed class RecordFaqUsageCommandHandler : ICommandHandler<RecordFaqUsageCommand>

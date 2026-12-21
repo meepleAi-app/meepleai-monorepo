@@ -180,6 +180,10 @@ public sealed class EndpointContractTests : IClassFixture<RouteContractTestFacto
         yield return ["POST", "/api/v1/live-sessions/00000000-0000-0000-0000-000000000001/scores/confirm", "#4448 (A7) — confirmation of a dictated score: same flow as scores/parse; host ratification of a guest proposal stays on scores/proposals/confirm"];
         yield return ["POST", "/api/v1/game-sessions/00000000-0000-0000-0000-000000000001/agent/chat", "#4448 (A7) — legacy in-game agent chat (ChatWithSessionAgent): replaced by the in-game assistant; no page mounted its consumers since #4156 D5"];
         yield return ["POST", "/api/v1/games/00000000-0000-0000-0000-000000000001/knowledge-base/link", "#4327 — cloned the VectorDocument of an indexed PDF for another game, which IX_vector_documents_PdfDocumentId rejects (23505) on every call; no page called it. A game's knowledge base is its own PDF (#4326, #4317)"];
+        yield return ["POST", "/api/v1/agents/arbitro/validate", "#4403 (ADR-098) — move arbiter: no page called it, and it loaded any session by id without asking whose it was; the verdict lives in the live-session dispute"];
+        yield return ["POST", "/api/v1/agents/arbitro/feedback", "#4403 (ADR-098) — move-arbiter beta feedback: wrote a row for any session id, with no ownership check"];
+        yield return ["POST", "/api/v1/admin/agents/arbitro/generate-faq", "#4403 (ADR-098) — conflict FAQ generated from move-arbiter feedback"];
+        yield return ["GET", "/api/v1/admin/agents/metrics/arbitro/beta", "#4403 (ADR-098) — move-arbiter beta metrics; GET /admin/agents/metrics stays"];
     }
 
     [Theory]

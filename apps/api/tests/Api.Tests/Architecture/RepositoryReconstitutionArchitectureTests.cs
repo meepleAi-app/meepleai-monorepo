@@ -88,9 +88,6 @@ public sealed class RepositoryReconstitutionArchitectureTests
             "AddMember; nessun evento.",
         ["Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.AgentTestResultRepository → AgentTestResult.Create"] =
             "Id ed ExecutedAt tornano via reflection; nessun evento; UpdateAsync non ha chiamanti in produzione.",
-        ["Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.ArbitroValidationFeedbackRepository → ArbitroValidationFeedback.Create"] =
-            "Id e SubmittedAt tornano via reflection; nessun evento; trim e maiuscolo della factory sono già " +
-            "applicati al salvataggio, quindi non cambiano il valore letto.",
         ["Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.DecisoreMoveFeedbackRepository → DecisoreMoveFeedback.Create"] =
             "Id e SubmittedAt tornano via reflection; nessun evento; trim e minuscolo della factory sono già " +
             "applicati al salvataggio, quindi non cambiano il valore letto.",

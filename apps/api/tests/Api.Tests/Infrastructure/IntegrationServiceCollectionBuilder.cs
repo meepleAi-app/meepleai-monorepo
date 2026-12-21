@@ -190,7 +190,7 @@ internal static class IntegrationServiceCollectionBuilder
             .ReturnsAsync(new UsageSnapshot(0, 100, 0, 100, 0, 100, 0, 100, 0, 100, true, 0, 100));
         services.AddScoped<ITierEnforcementService>(_ => tierMock.Object);
 
-        // TimeProvider — required by handlers like SubmitValidationFeedbackCommandHandler
+        // TimeProvider — required by handlers like SubmitDecisoreMoveFeedbackCommandHandler
         services.AddSingleton(TimeProvider.System);
 
         // #4774: the one resolver of the public front-end URL, needed by the handlers that write links

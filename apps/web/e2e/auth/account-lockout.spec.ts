@@ -255,7 +255,7 @@ test.describe('AUTH-10: Account Lockout', () => {
       await loginPage.submit();
 
       // Should succeed (redirect to dashboard or show success)
-      await page.waitForURL(/dashboard|home/i, { timeout: 10000 }).catch(() => {
+      await page.waitForURL(/library|home/i, { timeout: 10000 }).catch(() => {
         // If no redirect, check for success message
       });
     });

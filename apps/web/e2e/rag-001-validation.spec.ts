@@ -227,7 +227,7 @@ test.describe('RAG-001: PDF Processing E2E Pipeline', () => {
     await page.fill('input[type="email"]', 'admin@meepleai.dev');
     await page.fill('input[type="password"]', process.env.ADMIN_PASSWORD || 'pVKOMQNK0tFNgGlX');
     await page.click('button[type="submit"]');
-    await page.waitForURL(/dashboard|library/);
+    await page.waitForURL(/library/);
 
     // Navigate to Chess detail (use Chess from library)
     await page.goto(`/games/${chessSharedGameId}`); // Or use UI navigation

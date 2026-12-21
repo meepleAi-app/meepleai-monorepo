@@ -1,6 +1,6 @@
 {
   "description": "Gate #4120 — orfani `data-testid` per spec E2E. Un file nuovo deve essere assente da questa mappa (zero orfani); un file presente non deve crescere. Rigenera con `pnpm lint:orphan-testids --update` SOLO per registrare un miglioramento, mai per assorbire un peggioramento.",
-  "updatedAt": "2026-12-20",
+  "updatedAt": "2026-12-21",
   "files": {
     "e2e/_helpers/dataAssertionUtils.ts": 1,
     "e2e/add-game-wizard.spec.ts": 1,
@@ -52,7 +52,6 @@
     "e2e/carte-in-mano/admin-toggle.spec.ts": 10,
     "e2e/carte-in-mano/card-navigation.spec.ts": 7,
     "e2e/chess-registration.spec.ts": 5,
-    "e2e/collection-dashboard.spec.ts": 15,
     "e2e/config-import-export.spec.ts": 10,
     "e2e/demo-runthrough/nanolith-flow.spec.ts": 1,
     "e2e/demo/alpha-happy-path.spec.ts": 2,

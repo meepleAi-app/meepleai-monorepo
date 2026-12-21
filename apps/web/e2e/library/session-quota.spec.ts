@@ -227,7 +227,7 @@ test.describe('LIB-07: Session Quota Display', () => {
     test('should display session quota widget in dashboard', async ({ page }) => {
       await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 1 });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Should show quota somewhere in dashboard
@@ -237,7 +237,7 @@ test.describe('LIB-07: Session Quota Display', () => {
     test('should navigate to sessions page from quota widget', async ({ page }) => {
       await setupSessionQuotaMocks(page, { tier: 'Free', currentSessions: 1 });
 
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await page.waitForLoadState('networkidle');
 
       // Click on sessions quota widget/link

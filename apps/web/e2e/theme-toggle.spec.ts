@@ -29,7 +29,7 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     await loginAsRealAdmin(page);
 
     // Start on dashboard (requires auth - adjust if needed)
-    await page.goto('/dashboard');
+    await page.goto('/library');
 
     // Wait for page load
     await page.waitForLoadState('networkidle');
@@ -183,7 +183,7 @@ test.describe('Theme Toggle - Dual-Theme System', () => {
     // Set mobile viewport
     await page.setViewportSize({ width: 375, height: 667 }); // iPhone SE
 
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
 
     // Mobile uses BottomNav, not TopNav

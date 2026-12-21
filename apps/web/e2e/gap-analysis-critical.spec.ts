@@ -18,7 +18,7 @@ test.describe('Gap Analysis: Critical Features', () => {
   test.describe('Notifications System', () => {
     test('Notifications - Bell icon with real-time badge count', async ({ page }) => {
       // TODO: Login
-      await page.goto('/dashboard');
+      await page.goto('/library');
 
       const bell = page.locator('[data-testid="notification-bell"]');
       await expect(bell).toBeVisible();
@@ -32,7 +32,7 @@ test.describe('Gap Analysis: Critical Features', () => {
     });
 
     test('Notifications - Dropdown list and mark as read', async ({ page }) => {
-      await page.goto('/dashboard');
+      await page.goto('/library');
 
       const bell = page.locator('[data-testid="notification-bell"]');
       await bell.click();
@@ -50,7 +50,7 @@ test.describe('Gap Analysis: Critical Features', () => {
     });
 
     test('Notifications - Mark all as read functionality', async ({ page }) => {
-      await page.goto('/dashboard');
+      await page.goto('/library');
 
       const bell = page.locator('[data-testid="notification-bell"]');
       await bell.click();

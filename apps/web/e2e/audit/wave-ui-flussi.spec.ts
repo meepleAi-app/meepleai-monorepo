@@ -185,7 +185,7 @@ test.describe('Flussi — utente', () => {
     // Un `h1` per pagina non è pedanteria formale: è ciò che uno screen reader annuncia per dire
     // dove si è, e l'unica struttura su cui un utente che non vede può orientarsi. Il gate axe
     // controlla l'ordine delle intestazioni, non la **presenza** di una di primo livello.
-    const rotte = ['/dashboard', '/library', '/games', '/sessions', '/toolkit', '/settings'];
+    const rotte = ['/library', '/games', '/sessions', '/toolkit', '/settings'];
     const senza: string[] = [];
     const con: string[] = [];
 

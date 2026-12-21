@@ -15,7 +15,7 @@ test.describe('POC Agent UI Integration', () => {
     await page.fill('input[type="email"]', 'admin@meepleai.dev');
     await page.fill('input[type="password"]', 'pVKOMQNK0tFNgGlX');
     await page.click('button[type="submit"]');
-    await page.waitForURL(`${BASE_URL}/dashboard`);
+    await page.waitForURL(`${BASE_URL}/library`);
   });
 
   test('should display POC agent in agents list', async ({ page }) => {
@@ -31,7 +31,9 @@ test.describe('POC Agent UI Integration', () => {
 
     // Verify agent details
     await expect(page.locator('text=RAG')).toBeVisible(); // Agent type
-    await expect(page.locator('text=Active').or(page.locator('[data-status="active"]'))).toBeVisible();
+    await expect(
+      page.locator('text=Active').or(page.locator('[data-status="active"]'))
+    ).toBeVisible();
   });
 
   test('should chat with POC agent and receive RAG response', async ({ page }) => {
@@ -43,14 +45,21 @@ test.describe('POC Agent UI Integration', () => {
     await page.click('text=MeepleAssistant POC');
 
     // Wait for chat interface
-    await page.waitForSelector('textarea, input[placeholder*="message" i], input[placeholder*="question" i]', { timeout: 5000 });
+    await page.waitForSelector(
+      'textarea, input[placeholder*="message" i], input[placeholder*="question" i]',
+      { timeout: 5000 }
+    );
 
     // Send test query
-    const messageInput = page.locator('textarea, input[placeholder*="message" i], input[placeholder*="question" i]').first();
+    const messageInput = page
+      .locator('textarea, input[placeholder*="message" i], input[placeholder*="question" i]')
+      .first();
     await messageInput.fill('How do you score points in Azul?');
 
     // Submit (look for send button)
-    const sendButton = page.locator('button:has-text("Send"), button[aria-label*="send" i], button[type="submit"]').first();
+    const sendButton = page
+      .locator('button:has-text("Send"), button[aria-label*="send" i], button[type="submit"]')
+      .first();
     await sendButton.click();
 
     // Wait for response (SSE streaming)

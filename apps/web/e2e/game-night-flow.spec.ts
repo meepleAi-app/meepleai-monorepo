@@ -171,7 +171,7 @@ test.describe('Game Night Flow', () => {
   });
 
   test('should display playlist page with game night data', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
 
     // The page should load without errors
@@ -186,7 +186,7 @@ test.describe('Game Night Flow', () => {
       )
       .catch(() => null);
 
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
 
     // Verify the mock routes are set up correctly by making a direct fetch

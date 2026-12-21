@@ -31,7 +31,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
 
   test('should have no accessibility violations in light mode', async ({ page }) => {
     // Set light mode
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.evaluate(() => {
       localStorage.setItem('theme', 'light');
       document.documentElement.classList.remove('dark');
@@ -66,7 +66,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
       'DIFETTO: #4104 — color-contrast 2.77 contro 4.5:1 sul CTA «+ Nuova» (ProssimiSection.tsx:173) in tema scuro'
     );
 
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.evaluate(() => {
       localStorage.setItem('theme', 'dark');
       document.documentElement.classList.add('dark');
@@ -82,7 +82,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
   });
 
   test('should have visible focus indicators in light mode', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.evaluate(() => {
       localStorage.setItem('theme', 'light');
       document.documentElement.classList.remove('dark');
@@ -116,7 +116,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
   });
 
   test('should have visible focus indicators in dark mode (amber rings)', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.evaluate(() => {
       localStorage.setItem('theme', 'dark');
       document.documentElement.classList.add('dark');
@@ -147,7 +147,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
   });
 
   test('should support keyboard navigation of theme toggle', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/library');
 
     // #4106: la versione precedente premeva `Tab` tre volte contando le voci del menu
     // («Settings», «Separator», «ThemeToggle»), poi leggeva l'`aria-label` di `:focus` —
@@ -176,7 +176,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
     // Just verify critical text elements are readable
 
     // Test light mode
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.evaluate(() => {
       localStorage.setItem('theme', 'light');
       document.documentElement.classList.remove('dark');
@@ -228,7 +228,7 @@ test.describe('Accessibility - Dual-Theme System', () => {
     //
     // Il test e' stato girato: invece di asserire un comportamento che non c'e', fissa la
     // decisione documentata, cosi' un cambio accidentale di `defaultTheme` fallirebbe qui.
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.evaluate(() => localStorage.removeItem('theme'));
 
     await page.emulateMedia({ colorScheme: 'dark' });

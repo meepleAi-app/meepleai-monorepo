@@ -14,7 +14,7 @@
  * 1. User clicks OAuth button → redirects to provider
  * 2. Provider authenticates user → redirects to backend callback
  * 3. Backend creates user & session → redirects to /auth/callback?success=true&new=true
- * 4. Frontend shows success → redirects to /dashboard
+ * 4. Frontend shows success → redirects to /library
  *
  * Note: Auth session mocks consolidated to AuthHelper per Issue #2299 pattern
  *
@@ -79,7 +79,7 @@ const OAUTH_NEW_USER_FIXTURES: Record<OAuthProvider, UserFixture> = {
  * - New user registration via Discord OAuth
  * - New user registration via GitHub OAuth
  * - OAuth registration creates valid session
- * - OAuth registration redirects to dashboard
+ * - OAuth registration redirects to the library home
  * - Session persistence after OAuth registration
  * - OAuth registration with profile data extraction
  *
@@ -125,8 +125,8 @@ test.describe('OAuth Registration - New Users', () => {
       // Should show welcome message for new user
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should redirect to dashboard after success
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home after success
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session is established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -142,8 +142,8 @@ test.describe('OAuth Registration - New Users', () => {
       // Simulate successful OAuth callback for new user
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
-      // Wait for redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Wait for redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -172,8 +172,8 @@ test.describe('OAuth Registration - New Users', () => {
       // Should show welcome message
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session is established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -190,7 +190,7 @@ test.describe('OAuth Registration - New Users', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -219,8 +219,8 @@ test.describe('OAuth Registration - New Users', () => {
       // Should show welcome message
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session is established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -237,7 +237,7 @@ test.describe('OAuth Registration - New Users', () => {
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
       // Wait for redirect
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session established
       const isAuthenticated = await authHelper.verifyAuthenticated();
@@ -259,8 +259,8 @@ test.describe('OAuth Registration - New Users', () => {
       // Simulate OAuth callback with success
       await page.goto(`/auth/callback?${CALLBACK_PARAMS.SUCCESS_NEW_USER}`);
 
-      // Wait for redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Wait for redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Reload the page
       await page.reload();
@@ -270,7 +270,7 @@ test.describe('OAuth Registration - New Users', () => {
       expect(isAuthenticated).toBe(true);
 
       // Navigate to another page and verify still authenticated
-      await page.goto('/dashboard');
+      await page.goto('/library');
       const stillAuthenticated = await authHelper.verifyAuthenticated();
       expect(stillAuthenticated).toBe(true);
     });
@@ -359,8 +359,8 @@ test.describe('OAuth Registration - New Users', () => {
       // Should show welcome message for new user
       await expect(page.getByText(/welcome|successful/i)).toBeVisible({ timeout: 5000 });
 
-      // Should complete registration and redirect to dashboard
-      await page.waitForURL(/dashboard/, { timeout: 5000 });
+      // Should complete registration and redirect to the library home
+      await page.waitForURL(/library/, { timeout: 5000 });
 
       // Verify session is established
       const isAuthenticated = await authHelper.verifyAuthenticated();

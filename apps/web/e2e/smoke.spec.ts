@@ -29,7 +29,6 @@ const EMAIL_INPUT = 'input[type="email"], input[name="email"]';
 // una user route, due admin route, una chat route. Ognuna DEVE redirigere a /login
 // per un visitatore anonimo.
 const PROTECTED_ROUTES = [
-  '/dashboard',
   '/library',
   '/admin/overview',
   '/admin/agents/pipeline',

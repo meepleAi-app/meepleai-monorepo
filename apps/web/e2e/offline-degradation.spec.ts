@@ -154,7 +154,7 @@ test.describe('Offline Degradation', () => {
 
   test('should detect network unavailability', async ({ page }) => {
     await setupOnlineRoutes(page);
-    await page.goto('/dashboard');
+    await page.goto('/library');
     await page.waitForLoadState('networkidle');
 
     // Simulate offline by aborting requests

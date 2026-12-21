@@ -454,7 +454,7 @@ test.describe('Bulk Collection Actions (Issue #4268)', () => {
     await setupLibraryBulkMocks(userPage, 5);
     await setupBulkCollectionMocks(userPage);
 
-    await userPage.goto('/dashboard/library');
+    await userPage.goto('/library');
     await userPage.waitForLoadState('networkidle');
 
     // Enter multi-select and select 3 games
@@ -479,7 +479,7 @@ test.describe('Bulk Collection Actions (Issue #4268)', () => {
     await setupLibraryBulkMocks(userPage, 4);
     await setupBulkCollectionMocks(userPage);
 
-    await userPage.goto('/dashboard/library');
+    await userPage.goto('/library');
     await userPage.waitForLoadState('networkidle');
 
     // Enter multi-select and select 2 games
@@ -530,7 +530,7 @@ test.describe('Bulk Collection Actions (Issue #4268)', () => {
       });
     });
 
-    await userPage.goto('/dashboard/library');
+    await userPage.goto('/library');
     await userPage.waitForLoadState('networkidle');
 
     // Select 5 games
@@ -552,7 +552,7 @@ test.describe('Bulk Collection Actions (Issue #4268)', () => {
     await setupLibraryBulkMocks(userPage, 3);
     await setupBulkCollectionMocks(userPage);
 
-    await userPage.goto('/dashboard/library');
+    await userPage.goto('/library');
     await userPage.waitForLoadState('networkidle');
 
     // Select 2 games

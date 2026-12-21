@@ -54,7 +54,7 @@ test.describe('Mobile shell — no horizontal page scrollbar', () => {
     });
   });
 
-  for (const path of ['/dashboard', '/library']) {
+  for (const path of ['/library']) {
     test(`no page scrollbar on ${path}`, async ({ page }) => {
       await page.goto(path);
       // Wait for any sticky top navigation to be visible (shell-agnostic).

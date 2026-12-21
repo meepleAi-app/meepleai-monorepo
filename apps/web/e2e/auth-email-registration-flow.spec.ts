@@ -90,7 +90,7 @@ test.describe('Email Registration → Session → Logout Flow', () => {
 
     await test.step('The dashboard greets the new user by name, not as a guest', async () => {
       // A full reload: the user comes from the session (`/auth/me`), not from client state.
-      await page.goto('/dashboard');
+      await page.goto('/library');
       await expect(page.locator('[data-slot="dashboard-hero"] h1')).toContainText(displayName, {
         timeout: 15000,
       });
@@ -127,7 +127,7 @@ test.describe('Email Registration → Session → Logout Flow', () => {
     });
 
     // Navigate to trigger auth check
-    await page.goto('/dashboard');
+    await page.goto('/library');
 
     // Wait for potential redirect or auth check
     await page.waitForLoadState('networkidle');

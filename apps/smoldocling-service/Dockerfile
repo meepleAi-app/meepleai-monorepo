@@ -34,7 +34,7 @@ RUN python -c "from transformers import AutoProcessor, AutoModelForImageTextToTe
 # image (the #248 size optimization), EXCEPT the minimal gcc + headers that Triton's
 # runtime JIT needs on the GPU path — installed below with a rationale comment (#3435).
 # ============================================================
-FROM nvidia/cuda:12.6.3-cudnn-runtime-ubuntu22.04
+FROM nvidia/cuda:12.9.2-cudnn-runtime-ubuntu22.04
 
 WORKDIR /app
 

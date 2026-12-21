@@ -23,7 +23,9 @@ namespace Api.Tests.BoundedContexts.DocumentProcessing.Application.Services;
 /// #5472: the translation of the chunks sends their text to an external provider, so only a public PDF goes to the
 /// translator (ADR-101). The input of each case breaks only that rule: the document is Italian, it has two chunks,
 /// RAPTOR and Graph RAG are not configured, the translator would answer, and the embedding service gives one vector per
-/// text. The cases assert the call, not the number of chunks, and that the pipeline got past the translation step.
+/// text. The verdict is the call to the translator; each case also checks that the pipeline got past the translation
+/// step, and which chunks were indexed. The pipeline runs for the uploader, as it does after an upload, a retry, a
+/// reindex or a stale recovery, so a rule that also translated «the uploader's own» PDFs would be caught.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "DocumentProcessing")]
@@ -98,9 +100,9 @@ public sealed class PdfProcessingPipelineTranslationPolicyTests : IDisposable
     [InlineData(GameKind.Catalog, "editor")] // an editor's PDF made private: who uploaded it does not make it public
     public async Task ProcessAsync_NonPublicNonEnglishPdf_DoesNotSendChunksToTheTranslator(GameKind game, string uploaderRole)
     {
-        SeedPdf(game, uploaderRole, isPublic: false);
+        var uploaderId = SeedPdf(game, uploaderRole, isPublic: false);
 
-        var outcome = await CreatePipeline().ProcessAsync(_pdfId, "/fake/path.pdf", Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var outcome = await CreatePipeline().ProcessAsync(_pdfId, "/fake/path.pdf", uploaderId, TestContext.Current.CancellationToken);
 
         outcome.Should().Be(PdfPipelineOutcome.Processed, "the pipeline must get past the translation step for the case to mean anything");
         _translator.Verify(
@@ -115,9 +117,9 @@ public sealed class PdfProcessingPipelineTranslationPolicyTests : IDisposable
     [InlineData(GameKind.Private, "user")] // a private game's PDF its owner made public
     public async Task ProcessAsync_PublicNonEnglishPdf_IsTranslated(GameKind game, string uploaderRole)
     {
-        SeedPdf(game, uploaderRole, isPublic: true);
+        var uploaderId = SeedPdf(game, uploaderRole, isPublic: true);
 
-        var outcome = await CreatePipeline().ProcessAsync(_pdfId, "/fake/path.pdf", Guid.NewGuid(), TestContext.Current.CancellationToken);
+        var outcome = await CreatePipeline().ProcessAsync(_pdfId, "/fake/path.pdf", uploaderId, TestContext.Current.CancellationToken);
 
         outcome.Should().Be(PdfPipelineOutcome.Processed);
         _translator.Verify(
@@ -127,7 +129,8 @@ public sealed class PdfProcessingPipelineTranslationPolicyTests : IDisposable
             .Should().Be(4, "the two originals and their two English copies");
     }
 
-    private void SeedPdf(GameKind game, string uploaderRole, bool isPublic)
+    /// <returns>The uploader's id, which the cases pass as the user the pipeline runs for.</returns>
+    private Guid SeedPdf(GameKind game, string uploaderRole, bool isPublic)
     {
         var uploaderId = Guid.NewGuid();
         _db.Users.Add(new UserEntity
@@ -153,6 +156,7 @@ public sealed class PdfProcessingPipelineTranslationPolicyTests : IDisposable
             UploadedAt = DateTime.UtcNow,
         });
         _db.SaveChanges();
+        return uploaderId;
     }
 
     private PdfProcessingPipelineService CreatePipeline()

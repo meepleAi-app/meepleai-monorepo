@@ -11,10 +11,12 @@ using Api.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Application.Services.Chunking;
 using Api.BoundedContexts.KnowledgeBase.Domain.Chunking;
+using Api.BoundedContexts.UserLibrary.Domain.Enums;
 using Api.Infrastructure;
 using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.DocumentProcessing;
 using Api.Infrastructure.Entities.SharedGameCatalog;
+using Api.Infrastructure.Entities.UserLibrary;
 using Api.Services;
 using Api.Services.Pdf;
 using Api.SharedKernel.Infrastructure.Persistence;
@@ -303,46 +305,41 @@ public abstract class CompleteChunkedUploadIntegrationTestsBase : IAsyncLifetime
         failed.ProcessingError.Should().NotContain(documentId.ToString("N"));
     }
 
-    // #5472: un caricamento a blocchi di un utente su un gioco del catalogo nasce privato (ADR-101 §4), e la pipeline
-    // della coda non ne manda il testo al traduttore. Il rilevatore dice italiano: con «en», come nel test sopra, la
-    // traduzione non parte mai e il caso sarebbe verde anche sul codice vecchio.
+    // #5472: il PDF privato che il caricamento a blocchi porta in coda. Le rotte a blocchi sono solo di editor e admin
+    // (`RequireAdminOrEditorSession`), e un loro caricamento su un gioco del catalogo nasce pubblico (ADR-101 §4): quello
+    // privato è il loro caricamento su un gioco privato. La pipeline della coda non ne manda il testo al traduttore. Il
+    // rilevatore dice italiano: con «en», come nel test sopra, la traduzione non parte mai e il caso sarebbe verde anche
+    // sul codice vecchio.
     [Fact]
     public async Task QueuePipeline_APrivateChunkedUpload_IsNotSentToTheTranslator()
     {
         RequireStorage();
-        var documentId = await CompleteAChunkedUploadAsync();
+        await PromoteTheUploaderToEditorAsync();
+        var documentId = await CompleteAChunkedUploadAsync(privateGameId: await SeedAPrivateGameOfTheUploaderAsync());
         var translator = TranslatorThatAnswers();
 
         var (outcome, isPublic) = await RunTheQueuePipelineOnAnItalianPdfAsync(documentId, translator.Object);
 
-        isPublic.Should().BeFalse("l'upload di un utente su un gioco del catalogo resta suo");
+        isPublic.Should().BeFalse("il PDF di un gioco privato nasce privato, chiunque lo carichi");
         outcome.Should().Be(PdfPipelineOutcome.Processed, "la pipeline deve passare dal punto della traduzione");
         translator.Verify(
             t => t.TranslateChunksAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
-    // #5472: il gemello pubblico. Lo stesso caricamento fatto da un editor nasce pubblico, e il suo testo va al traduttore.
+    // #5472: il gemello pubblico. Lo stesso editor carica su un gioco del catalogo: il PDF nasce pubblico, e il suo testo
+    // va al traduttore.
     [Fact]
     public async Task QueuePipeline_APublicChunkedUpload_IsTranslated()
     {
         RequireStorage();
-        using (var roleScope = _provider!.CreateScope())
-        {
-            // ExecuteUpdate, non una modifica tracciata: MeepleAiDbContext non traccia ciò che legge (#3866), e
-            // SaveChanges non salverebbe niente.
-            var promoted = await roleScope.ServiceProvider.GetRequiredService<MeepleAiDbContext>().Users
-                .Where(u => u.Id == TestUserId)
-                .ExecuteUpdateAsync(set => set.SetProperty(u => u.Role, "editor"), Ct);
-            promoted.Should().Be(1);
-        }
-
+        await PromoteTheUploaderToEditorAsync();
         var documentId = await CompleteAChunkedUploadAsync();
         var translator = TranslatorThatAnswers();
 
         var (outcome, isPublic) = await RunTheQueuePipelineOnAnItalianPdfAsync(documentId, translator.Object);
 
-        isPublic.Should().BeTrue("l'upload di un editor su un gioco del catalogo è contenuto del catalogo");
+        isPublic.Should().BeTrue("il caricamento di un editor su un gioco del catalogo è contenuto del catalogo");
         outcome.Should().Be(PdfPipelineOutcome.Processed);
         translator.Verify(
             t => t.TranslateChunksAsync(It.IsAny<IReadOnlyList<string>>(), "it", "en", It.IsAny<CancellationToken>()),
@@ -422,20 +419,50 @@ public abstract class CompleteChunkedUploadIntegrationTestsBase : IAsyncLifetime
         return (outcome, pdf.IsPublic);
     }
 
-    private async Task<Guid> CompleteAChunkedUploadAsync()
+    // ExecuteUpdate, non una modifica tracciata: MeepleAiDbContext non traccia ciò che legge (#3866), e SaveChanges non
+    // salverebbe niente.
+    private async Task PromoteTheUploaderToEditorAsync()
     {
-        var result = await SendCompleteAsync();
+        using var scope = _provider!.CreateScope();
+        var promoted = await scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>().Users
+            .Where(u => u.Id == TestUserId)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.Role, "editor"), Ct);
+        promoted.Should().Be(1);
+    }
+
+    private async Task<Guid> SeedAPrivateGameOfTheUploaderAsync()
+    {
+        using var scope = _provider!.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        var gameId = Guid.NewGuid();
+        db.PrivateGames.Add(new PrivateGameEntity
+        {
+            Id = gameId,
+            OwnerId = TestUserId,
+            Title = "Chunked upload #5472 private game",
+            MinPlayers = 1,
+            MaxPlayers = 4,
+            Source = PrivateGameSource.Manual,
+        });
+        await db.SaveChangesAsync(Ct);
+        return gameId;
+    }
+
+    private async Task<Guid> CompleteAChunkedUploadAsync(Guid? privateGameId = null)
+    {
+        var result = await SendCompleteAsync(privateGameId);
         result.Success.Should().BeTrue(result.ErrorMessage);
         return result.DocumentId!.Value;
     }
 
-    private async Task<CompleteChunkedUploadResult> SendCompleteAsync()
+    /// <param name="privateGameId">Il gioco privato su cui caricare; senza, il caricamento va sul gioco del catalogo.</param>
+    private async Task<CompleteChunkedUploadResult> SendCompleteAsync(Guid? privateGameId = null)
     {
         var sessionId = Guid.NewGuid();
         var tempDir = Path.Combine(Path.GetTempPath(), "meepleai_uploads", sessionId.ToString());
         Directory.CreateDirectory(tempDir);
-        var session = new ChunkedUploadSession(sessionId, TestSharedGameId, TestUserId, "rules.pdf",
-            totalFileSize: PdfBytes.Length, tempDirectory: tempDir);
+        var session = new ChunkedUploadSession(sessionId, privateGameId is null ? TestSharedGameId : null, TestUserId, "rules.pdf",
+            totalFileSize: PdfBytes.Length, tempDirectory: tempDir, privateGameId: privateGameId);
         await File.WriteAllBytesAsync(session.GetChunkFilePath(0), PdfBytes, Ct);
         session.MarkChunkReceived(0);
 

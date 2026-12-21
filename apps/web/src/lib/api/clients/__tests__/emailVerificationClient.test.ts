@@ -44,9 +44,7 @@ describe('EmailVerificationClient - Issue #3026', () => {
     });
 
     it('should handle invalid token error', async () => {
-      vi.mocked(mockHttpClient.post).mockRejectedValue(
-        new Error('Token is invalid or expired')
-      );
+      vi.mocked(mockHttpClient.post).mockRejectedValue(new Error('Token is invalid or expired'));
 
       const client = createEmailVerificationClient({ httpClient: mockHttpClient });
 
@@ -134,6 +132,38 @@ describe('EmailVerificationClient - Issue #3026', () => {
 
       expect(result.ok).toBe(true);
       expect(result.message).toContain('already verified');
+    });
+  });
+
+  // #5449: the two links of an email change.
+  describe('email change links', () => {
+    it('confirms with the token of the link sent to the new address', async () => {
+      vi.mocked(mockHttpClient.post).mockResolvedValue({ ok: true, message: 'Email changed' });
+
+      const client = createEmailVerificationClient({ httpClient: mockHttpClient });
+      await client.confirmEmailChange('tok-confirm');
+
+      expect(mockHttpClient.post).toHaveBeenCalledWith(
+        '/api/v1/auth/email/change/confirm',
+        { token: 'tok-confirm' },
+        expect.any(Object)
+      );
+    });
+
+    it('cancels with the token of the notice sent to the current address', async () => {
+      vi.mocked(mockHttpClient.post).mockResolvedValue({
+        ok: true,
+        message: 'Email change cancelled',
+      });
+
+      const client = createEmailVerificationClient({ httpClient: mockHttpClient });
+      await client.cancelEmailChange('tok-cancel');
+
+      expect(mockHttpClient.post).toHaveBeenCalledWith(
+        '/api/v1/auth/email/change/cancel',
+        { token: 'tok-cancel' },
+        expect.any(Object)
+      );
     });
   });
 });

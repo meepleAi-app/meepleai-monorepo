@@ -127,11 +127,7 @@ public sealed class PerClassHostFixtureBreakEvenArchitectureTests
     /// <summary>Risale alla radice del repo come fanno gli altri test di architettura qui.</summary>
     private static string LocateTestsRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("il binario dei test deve stare dentro il repo meepleai-monorepo");
         return Path.Combine(dir!.FullName, "apps", "api", "tests", "Api.Tests");

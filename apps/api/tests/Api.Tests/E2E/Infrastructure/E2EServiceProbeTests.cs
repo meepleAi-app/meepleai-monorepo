@@ -241,11 +241,7 @@ public sealed class E2EServiceProbeTests
     /// </remarks>
     private static List<(string File, string Argument)> ProbeCallSites()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull();
         var testsRoot = Path.Combine(dir!.FullName, "apps", "api", "tests", "Api.Tests");
@@ -285,11 +281,7 @@ public sealed class E2EServiceProbeTests
 
     private static string LocateHealthExtensions()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull();
         var path = Path.Combine(

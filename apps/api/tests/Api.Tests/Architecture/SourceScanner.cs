@@ -36,6 +36,27 @@ internal static class SourceScanner
     public static bool IsRepoRoot(string path) =>
         Directory.Exists(Path.Combine(path, ".git")) || File.Exists(Path.Combine(path, ".git"));
 
+    /// <summary>
+    /// Risale da <paramref name="startDirectory"/> (se manca, la cartella dei binari dei test) fino alla
+    /// prima cartella per cui <see cref="IsRepoRoot"/> è vero. <c>null</c> se non ce n'è nessuna: ogni
+    /// chiamante decide se è un errore o un salto.
+    /// </summary>
+    /// <remarks>
+    /// È l'unica risalita verso <c>.git</c> nei sorgenti dei test (#5311):
+    /// <see cref="RepoRootLookupArchitectureTests"/> vieta di scriverne un'altra. Le copie a mano
+    /// controllavano spesso la sola cartella, e in un worktree i loro gate fallivano o passavano a vuoto.
+    /// </remarks>
+    public static DirectoryInfo? FindRepoRoot(string? startDirectory = null)
+    {
+        var dir = new DirectoryInfo(startDirectory ?? AppContext.BaseDirectory);
+        while (dir is not null && !IsRepoRoot(dir.FullName))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir;
+    }
+
     internal static string ReadStatement(string text, int start)
     {
         var code = new System.Text.StringBuilder();

@@ -236,14 +236,7 @@ public class ConstantTimeComparisonArchitectureTests
 
     private static string LocateApiSrc()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-
-        // In un git worktree `.git` è un file, non una directory: accettare entrambi fa fermare
-        // la risalita alla root giusta invece di proseguire verso il checkout principale.
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("the test binary must live inside the meepleai-monorepo repo");
         var apiSrc = Path.Combine(dir!.FullName, "apps", "api", "src", "Api");

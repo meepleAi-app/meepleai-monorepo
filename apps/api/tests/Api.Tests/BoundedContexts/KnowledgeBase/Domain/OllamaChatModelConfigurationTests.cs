@@ -246,11 +246,7 @@ public sealed class OllamaChatModelConfigurationTests
 
     private static string FindRepositoryRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("i test devono girare dentro il repository");
         return dir!.FullName;

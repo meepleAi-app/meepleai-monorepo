@@ -6,6 +6,7 @@ using Moq;
 using Xunit;
 using Api.Tests.Constants;
 using FluentAssertions;
+using Api.Tests.Architecture;
 
 namespace Api.Tests.BoundedContexts.KnowledgeBase.Integration;
 
@@ -63,7 +64,7 @@ public class GoldenDatasetAccuracyIntegrationTests
     {
         // Start from current directory and walk up to find .git
         var currentDir = Directory.GetCurrentDirectory();
-        var repoRoot = FindRepositoryRoot(currentDir);
+        var repoRoot = SourceScanner.FindRepoRoot(currentDir)?.FullName;
 
         if (repoRoot != null)
         {
@@ -81,33 +82,6 @@ public class GoldenDatasetAccuracyIntegrationTests
 
             if (File.Exists(testPath))
                 return testPath;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Find repository root by looking for .git directory
-    /// </summary>
-    private static string? FindRepositoryRoot(string startPath)
-    {
-        var current = new DirectoryInfo(startPath);
-
-        // Walk up maximum 10 levels to prevent infinite loops
-        int maxLevels = 10;
-        int level = 0;
-
-        while (current != null && level < maxLevels)
-        {
-            // In un git worktree `.git` è un FILE che punta al repository comune, non una
-            // directory: controllare solo Directory.Exists faceva fallire sempre il percorso
-            // primario e reggeva tutto il fallback a risalita. Il repo usa i worktree di routine.
-            var gitPath = Path.Combine(current.FullName, ".git");
-            if (Directory.Exists(gitPath) || File.Exists(gitPath))
-                return current.FullName;
-
-            current = current.Parent;
-            level++;
         }
 
         return null;

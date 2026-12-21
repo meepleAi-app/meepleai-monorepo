@@ -110,11 +110,7 @@ public sealed class PaidAiGuardCoverageArchitectureTests
 
     private static string LocateTestsRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("the test binary must live inside the meepleai-monorepo repo");
         var testsRoot = Path.Combine(dir!.FullName, "apps", "api", "tests", "Api.Tests");

@@ -39,7 +39,10 @@ internal static class PdfCorpus
 
     private static readonly Lazy<string> Root = new(FindRepositoryRoot);
 
-    /// <summary>La radice del repository, trovata risalendo fino alla cartella che contiene <c>.git</c>.</summary>
+    /// <summary>
+    /// La radice del repository, trovata da <see cref="SourceScanner.FindRepoRoot"/>: la cartella
+    /// che contiene <c>.git</c>, cartella in un clone e file in un worktree.
+    /// </summary>
     internal static string RepositoryRoot => Root.Value;
 
     /// <summary>
@@ -71,13 +74,7 @@ internal static class PdfCorpus
 
     private static string FindRepositoryRoot()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName
+        return SourceScanner.FindRepoRoot()?.FullName
             ?? throw new InvalidOperationException(
                 $"radice del repository non trovata risalendo da {AppContext.BaseDirectory}: "
                 + "i test devono girare dentro il repository perche' il corpus PDF e' committato");

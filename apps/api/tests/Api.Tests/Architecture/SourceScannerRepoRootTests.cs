@@ -36,4 +36,42 @@ public sealed class SourceScannerRepoRootTests : IDisposable
     {
         SourceScanner.IsRepoRoot(_root).Should().BeFalse();
     }
+
+    [Fact]
+    public void FindRepoRoot_FromDeepInsideAWorktree_StopsAtTheGitFile()
+    {
+        // La forma di un worktree: la risalita parte dalla cartella dei binari e trova `.git` come FILE.
+        File.WriteAllText(Path.Combine(_root, ".git"), "gitdir: D:/somewhere/.git/worktrees/x\n");
+        var bin = Directory.CreateDirectory(Path.Combine(_root, "apps", "api", "tests", "Api.Tests", "bin", "Release"));
+
+        SourceScanner.FindRepoRoot(bin.FullName)!.FullName.Should().Be(new DirectoryInfo(_root).FullName);
+    }
+
+    [Fact]
+    public void FindRepoRoot_FromDeepInsideAClone_StopsAtTheGitDirectory()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".git"));
+        var bin = Directory.CreateDirectory(Path.Combine(_root, "apps", "api", "tests", "Api.Tests", "bin", "Release"));
+
+        SourceScanner.FindRepoRoot(bin.FullName)!.FullName.Should().Be(new DirectoryInfo(_root).FullName);
+    }
+
+    [Fact]
+    public void FindRepoRoot_StartingAtTheRoot_ReturnsItself()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, ".git"));
+
+        SourceScanner.FindRepoRoot(_root)!.FullName.Should().Be(new DirectoryInfo(_root).FullName);
+    }
+
+    [Fact]
+    public void FindRepoRoot_WithoutAStart_ClimbsFromTheTestBinaries()
+    {
+        // Il caso di tutti i chiamanti: questo binario sta dentro il repo, clone o worktree che sia.
+        var root = SourceScanner.FindRepoRoot();
+
+        root.Should().NotBeNull("il binario dei test deve stare dentro il repo meepleai-monorepo");
+        AppContext.BaseDirectory.Should().StartWith(root!.FullName);
+        Directory.Exists(Path.Combine(root.FullName, "apps", "api", "tests", "Api.Tests")).Should().BeTrue();
+    }
 }

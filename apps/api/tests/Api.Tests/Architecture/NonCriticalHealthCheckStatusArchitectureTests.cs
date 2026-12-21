@@ -139,13 +139,7 @@ public sealed class NonCriticalHealthCheckStatusArchitectureTests
 
     private static string LocateApiSrc()
     {
-        // `.git` is a directory in a normal clone and a FILE inside a git worktree — probe both so
-        // the gate runs identically in CI and in a developer worktree.
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !SourceScanner.IsRepoRoot(dir.FullName))
-        {
-            dir = dir.Parent;
-        }
+        var dir = SourceScanner.FindRepoRoot();
 
         dir.Should().NotBeNull("the test binary must live inside the meepleai-monorepo repo");
         var apiSrc = Path.Combine(dir!.FullName, "apps", "api", "src", "Api");

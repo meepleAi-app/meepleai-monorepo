@@ -13,6 +13,10 @@ import { server } from '@/__tests__/mocks/server';
 import { getLogger, resetLogger, LogLevel } from '../logger';
 import { ApiError } from '../errors';
 
+// MSW's fetch: the setup patched it before this module loaded. Taken here rather than in beforeEach, where a spy left
+// by an afterEach that threw would be taken instead, and would call itself.
+const mswFetch = global.fetch;
+
 describe('Logger', () => {
   let fetchSpy: any;
 
@@ -22,9 +26,8 @@ describe('Logger', () => {
     vi.useFakeTimers();
     // The spy records the POST to /api/v1/logs and answers it with a 204; the logger ignores the answer (fire and
     // forget). The MSW handler this file had in beforeAll lasted one test, since the global afterEach resets runtime
-    // handlers, and the other POSTs went out (#5548). Every other request goes on to MSW (the afterEach restores the
-    // spy, so this is MSW's fetch), whose setup refuses it if no handler takes it.
-    const mswFetch = global.fetch;
+    // handlers, and the other POSTs went out (#5548). Every other request goes on to MSW, whose setup refuses it if no
+    // handler takes it.
     fetchSpy = vi
       .spyOn(global, 'fetch')
       .mockImplementation((input, init) =>
@@ -46,7 +49,7 @@ describe('Logger', () => {
       expect(logger).toBeDefined();
     });
 
-    it('leaves every request other than the log POST to MSW, so the setup still refuses an undeclared one (#5548)', async () => {
+    it('passes every request other than the log POST on to MSW (#5548)', async () => {
       server.use(http.get('/api/v1/version', () => HttpResponse.json({ version: 'test' })));
 
       const response = await fetch('/api/v1/version');

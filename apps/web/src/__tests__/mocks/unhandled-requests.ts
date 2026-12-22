@@ -11,8 +11,12 @@
  * MSW refuses a request only after going through every handler, hundreds of microtasks after the request started:
  * more than the vitest hooks take from the end of a test to its check. So the check first waits one turn of the event
  * loop, and a request the test did not wait for, or that an `afterEach` hook fired, is charged to that test. A request
- * that starts later, from a timer still pending, is charged to no test: it is reported as made between tests, after
- * the last one that ran, and fails the next test or the file.
+ * that starts later, from a timer, is charged to the test running when MSW refuses it, usually a later one (HttpClient's
+ * retries end up there). If no test is running then (a `beforeAll` or `afterAll` hook), it is reported as made between
+ * tests, after the last one that ran.
+ *
+ * The attribution assumes that tests run one at a time: a `.concurrent` test would need the refusals charged through
+ * the test's own context, not one variable. No test in `apps/web` is concurrent.
  *
  * A WebSocket without a handler is recorded too, so the test fails, but the socket does not fail as on a closed port:
  * the legacy callback receives only a `Request`, and MSW opens the socket to a server that never answers. No code in

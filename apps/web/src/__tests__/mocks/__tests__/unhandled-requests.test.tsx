@@ -6,8 +6,8 @@
  * whatever was listening on that port (the API of another stack, a dev server, nothing).
  *
  * These tests pin the contract against a real server on a free port, in both directions: a request without a handler
- * never reaches it, and a request with one gets the double's answer. They take the requests they make themselves, so
- * the setup's check does not fail them.
+ * never reaches it, and a request with one gets the double's answer. Most of them take the requests they make
+ * themselves, so the setup's check does not fail them; the `it.fails` tests count on that check to fail them.
  *
  * In MSW 2.15 `print.error()`, called from a callback, only prints: the request still goes out
  * (`lib/core/experimental/on-unhandled-frame.mjs`). If an upgrade of MSW changes how a refused request ends, the fetch
@@ -202,7 +202,7 @@ describe('a request refused between tests (#5548)', () => {
 
   it('is reported after the test that ran last, not as made by it', () => {
     expect(message).toMatch(
-      /GET http:\/\/127\.0\.0\.1:\d+\/api\/v1\/gamebooks {2}\(between tests, after «.+»\)/
+      /GET http:\/\/127\.0\.0\.1:\d+\/api\/v1\/gamebooks {2}\(between tests, after «a test that leaves fake timers on \(#5548\) > is checked on the real clock[^»]*»\)/
     );
   });
 });

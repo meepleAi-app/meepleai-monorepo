@@ -73,7 +73,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         var first = await PersistPublishedAnalysisAsync(sharedGameId);
 
         // Suppress the first → frees the unique slot.
-        var actorId = Guid.NewGuid();
+        var actorId = await SeedAdminAsync();
         first.Suppress(actorId, "Takedown", SuppressionRequestSource.Legal, DateTime.UtcNow, DateTime.UtcNow);
         _repository.Update(first);
         await _dbContext.SaveChangesAsync();
@@ -160,7 +160,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         // Act: suppress → MechanicAnalysisSuppressedEvent → suppression audit row.
         _dbContext.ChangeTracker.Clear();
         var loaded = await _repository.GetByIdAsync(published.Id);
-        var actor = Guid.NewGuid();
+        var actor = await SeedAdminAsync();
         loaded!.Suppress(actor, "Copyright claim", SuppressionRequestSource.Legal, DateTime.UtcNow, DateTime.UtcNow);
         _repository.Update(loaded);
         await _dbContext.SaveChangesAsync();
@@ -189,7 +189,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
 
         _dbContext.ChangeTracker.Clear();
         var loaded = await _repository.GetByIdAsync(analysis.Id);
-        loaded!.Suppress(Guid.NewGuid(), "T5 takedown", SuppressionRequestSource.Email, DateTime.UtcNow, DateTime.UtcNow);
+        loaded!.Suppress(await SeedAdminAsync(), "T5 takedown", SuppressionRequestSource.Email, DateTime.UtcNow, DateTime.UtcNow);
         _repository.Update(loaded);
         await _dbContext.SaveChangesAsync();
         _dbContext.ChangeTracker.Clear();
@@ -233,7 +233,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         // InReview #2: newer creation time, and suppressed — must still appear in queue.
         var inReviewSuppressed = BuildDraftAnalysisWithClaim(sharedGameId3, createdAt: DateTime.UtcNow.AddMinutes(-1));
         inReviewSuppressed.SubmitForReview(Guid.NewGuid(), DateTime.UtcNow);
-        inReviewSuppressed.Suppress(Guid.NewGuid(), "mod hold", SuppressionRequestSource.Other, DateTime.UtcNow, DateTime.UtcNow);
+        inReviewSuppressed.Suppress(await SeedAdminAsync(), "mod hold", SuppressionRequestSource.Other, DateTime.UtcNow, DateTime.UtcNow);
         await _repository.AddAsync(inReviewSuppressed);
 
         await _dbContext.SaveChangesAsync();
@@ -420,7 +420,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         reloaded.Claims[0].Citations[0].IsNew.Should().BeFalse();
 
         // Act: move through the lifecycle that flips claim status (mutates an existing row).
-        var reviewer = Guid.NewGuid();
+        var reviewer = await SeedAdminAsync();
         var now = DateTime.UtcNow;
         reloaded.SubmitForReview(reviewer, now);
         reloaded.ApproveClaim(reloaded.Claims[0].Id, reviewer, now);
@@ -456,7 +456,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
         var reloaded = await _repository.GetByIdWithClaimsAsync(analysis.Id);
         reloaded.Should().NotBeNull();
 
-        var reviewer = Guid.NewGuid();
+        var reviewer = await SeedAdminAsync();
         var now = DateTime.UtcNow;
         reloaded!.SubmitForReview(reviewer, now);
         var claimId = reloaded.Claims.Single().Id;
@@ -473,6 +473,27 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
     // ============================================================
     // Helpers
     // ============================================================
+
+    /// <summary>
+    /// #5515: suppressed_by and mechanic_claims.reviewed_by have a key to users, so the admin who acts is a real
+    /// row. A separate context, so that entities still pending in <c>_dbContext</c> are not saved or detached.
+    /// </summary>
+    private async Task<Guid> SeedAdminAsync()
+    {
+        var id = Guid.NewGuid();
+        await using var db = _fixture.CreateDbContext(_connectionString);
+        db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = $"admin-{id:N}@meepleai.test",
+            DisplayName = "Admin",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
 
     private async Task<Guid> SeedSharedGameAsync()
     {
@@ -542,7 +563,7 @@ public sealed class MechanicAnalysisRepositoryIntegrationTests : IAsyncLifetime
     private async Task<MechanicAnalysis> PersistPublishedAnalysisAsync(Guid sharedGameId)
     {
         var analysis = BuildDraftAnalysisWithClaim(sharedGameId);
-        var reviewer = Guid.NewGuid();
+        var reviewer = await SeedAdminAsync();
         var now = DateTime.UtcNow;
         analysis.SubmitForReview(reviewer, now);
         analysis.ApproveClaim(analysis.Claims[0].Id, reviewer, now);

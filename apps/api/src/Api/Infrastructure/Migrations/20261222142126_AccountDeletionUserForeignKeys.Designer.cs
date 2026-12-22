@@ -12452,8 +12452,6 @@ namespace Api.Infrastructure.Migrations
                     b.HasIndex("PdfDocumentId")
                         .HasDatabaseName("ix_mechanic_analyses_pdf_document_id");
 
-                    b.HasIndex("ReviewedBy");
-
                     b.HasIndex("SharedGameId")
                         .IsUnique()
                         .HasDatabaseName("ux_mechanic_analyses_published_per_game")
@@ -18891,11 +18889,6 @@ namespace Api.Infrastructure.Migrations
                     b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
                         .WithMany()
                         .HasForeignKey("CostCapOverrideBy")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Api.Infrastructure.Entities.UserEntity", null)
-                        .WithMany()
-                        .HasForeignKey("ReviewedBy")
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("Api.Infrastructure.Entities.SharedGameCatalog.SharedGameEntity", "SharedGame")

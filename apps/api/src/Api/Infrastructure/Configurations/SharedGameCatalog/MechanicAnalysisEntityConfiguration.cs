@@ -172,12 +172,6 @@ internal sealed class MechanicAnalysisEntityConfiguration : IEntityTypeConfigura
             .HasForeignKey(e => e.CostCapOverrideBy)
             .OnDelete(DeleteBehavior.SetNull);
 
-        // #5515: SET NULL — l'analisi resta, senza l'admin revisore.
-        builder.HasOne<UserEntity>()
-            .WithMany()
-            .HasForeignKey(e => e.ReviewedBy)
-            .OnDelete(DeleteBehavior.SetNull);
-
         // #5515: SET NULL — l'analisi resta, senza l'admin del takedown.
         builder.HasOne<UserEntity>()
             .WithMany()

@@ -88,7 +88,7 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
         // 3. MUTATE the claim graph (approve it) + Update — Update rebuilds a detached entity and
         //    force-writes EVERY column (EntityState.Modified), so this proves the WRITE mapper still
         //    copies validations after an unrelated mutation (the #526 dropped-mapper regression shape).
-        var reviewer = Guid.NewGuid();
+        var reviewer = await SeedAdminAsync();
         var now = DateTime.UtcNow;
         var claimId = claim.Id;
         afterInsert.ApproveClaim(claimId, reviewer, now);
@@ -108,6 +108,27 @@ public sealed class MechanicAnalysisRepositoryValidationsIntegrationTests : IAsy
     // ============================================================
     // Helpers
     // ============================================================
+
+    /// <summary>
+    /// #5515: mechanic_claims.reviewed_by has a key to users, so the reviewer is a real row. A separate context,
+    /// so that entities still pending in <c>_dbContext</c> are not saved or detached.
+    /// </summary>
+    private async Task<Guid> SeedAdminAsync()
+    {
+        var id = Guid.NewGuid();
+        await using var db = _fixture.CreateDbContext(_connectionString);
+        db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = $"admin-{id:N}@meepleai.test",
+            DisplayName = "Admin",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
 
     private async Task<Guid> SeedSharedGameAsync()
     {

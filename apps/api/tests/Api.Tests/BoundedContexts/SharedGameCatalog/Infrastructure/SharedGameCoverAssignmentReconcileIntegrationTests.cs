@@ -59,6 +59,20 @@ public sealed class SharedGameCoverAssignmentReconcileIntegrationTests : IAsyncL
 
         _dbContext = new MeepleAiDbContext(options, mockMediator.Object, eventCollectorMock.Object);
         await _dbContext.Database.MigrateAsync();
+
+        // #5515: game_cover_assignments.updated_by and shared_games.manual_cover_attested_by have a key to users.
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = AdminId,
+            Email = $"admin-{AdminId:N}@meepleai.test",
+            DisplayName = "Admin",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+
         _repository = new SharedGameRepository(_dbContext, eventCollectorMock.Object);
     }
 

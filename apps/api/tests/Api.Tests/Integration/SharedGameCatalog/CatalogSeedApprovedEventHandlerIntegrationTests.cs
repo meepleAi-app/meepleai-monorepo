@@ -58,11 +58,22 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
         return new CatalogSeedProvenance(fields).ToJson();
     }
 
-    private async Task<(Guid draftId, Guid placeholderId)> InsertApprovedDraftAsync(
+    private async Task<(Guid draftId, Guid placeholderId, Guid approverId)> InsertApprovedDraftAsync(
         int? bggId, string title, string[] designers, string[] publishers)
     {
         await using var ctx = _fx.CreateDbContext(_connStr);
         var placeholder = Guid.NewGuid();
+        // #5515: approved_by_user_id has a key to users, so the approving admin is a real row.
+        var approverId = Guid.NewGuid();
+        ctx.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = approverId,
+            Email = $"approver-{approverId:N}@meepleai.test",
+            DisplayName = "Approver",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         var draft = new CatalogSeedDraftEntity
         {
             Id = Guid.NewGuid(),
@@ -71,13 +82,13 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
             ProvenanceJson = RichProvenance(title, bggId, designers, publishers),
             ResultingSharedGameId = placeholder, // M4.4 placeholder
             ApprovedAt = DateTime.UtcNow,
-            ApprovedByUserId = Guid.NewGuid(),
+            ApprovedByUserId = approverId,
             CreatedByUserId = Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow,
         };
         ctx.Set<CatalogSeedDraftEntity>().Add(draft);
         await ctx.SaveChangesAsync();
-        return (draft.Id, placeholder);
+        return (draft.Id, placeholder, approverId);
     }
 
     // Each dispatch runs in its own DbContext scope, mirroring the real per-request scope.
@@ -98,9 +109,9 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
     [Fact]
     public async Task Handle_DoubleDispatch_NoBggId_MaterialisesExactlyOnce()
     {
-        var (draftId, placeholder) = await InsertApprovedDraftAsync(
+        var (draftId, placeholder, approverId) = await InsertApprovedDraftAsync(
             bggId: null, "Catan", new[] { "Klaus Teuber" }, new[] { "Kosmos" });
-        var evt = new CatalogSeedApprovedEvent(draftId, placeholder, Guid.NewGuid());
+        var evt = new CatalogSeedApprovedEvent(draftId, placeholder, approverId);
 
         await DispatchAsync(evt);
         await DispatchAsync(evt); // re-dispatch must be a no-op
@@ -139,9 +150,9 @@ public sealed class CatalogSeedApprovedEventHandlerIntegrationTests : IAsyncLife
             await seed.SaveChangesAsync();
         }
 
-        var (draftId, placeholder) = await InsertApprovedDraftAsync(
+        var (draftId, placeholder, approverId) = await InsertApprovedDraftAsync(
             bggId: 13, "Catan", new[] { "Klaus Teuber" }, new[] { "Kosmos" });
-        await DispatchAsync(new CatalogSeedApprovedEvent(draftId, placeholder, Guid.NewGuid()));
+        await DispatchAsync(new CatalogSeedApprovedEvent(draftId, placeholder, approverId));
 
         await using var ctx = _fx.CreateDbContext(_connStr);
         (await ctx.SharedGames.CountAsync()).Should().Be(1, "collision reuses the existing game, no new game");

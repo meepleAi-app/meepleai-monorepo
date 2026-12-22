@@ -60,6 +60,22 @@ public sealed class UserBadgeRepositoryIntegrationTests : IAsyncLifetime
         _dbContext = new MeepleAiDbContext(options, mockMediator.Object, eventCollectorMock.Object);
         await _dbContext.Database.MigrateAsync();
 
+        // #5515: user_badges.user_id has a key to users, so both test users are real rows.
+        foreach (var userId in new[] { TestUserId1, TestUserId2 })
+        {
+            _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = userId,
+                Email = $"badge-{userId:N}@meepleai.test",
+                DisplayName = "Badge holder",
+                Role = "user",
+                Tier = "free",
+                CreatedAt = DateTime.UtcNow,
+            });
+        }
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+
         _repository = new UserBadgeRepository(_dbContext, eventCollectorMock.Object);
 
         // Seed test badge

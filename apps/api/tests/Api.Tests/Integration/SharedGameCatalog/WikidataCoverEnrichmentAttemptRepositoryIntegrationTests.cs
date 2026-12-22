@@ -396,6 +396,8 @@ public class WikidataCoverEnrichmentAttemptRepositoryIntegrationTests : IAsyncLi
     [Fact]
     public async Task GetDeadLettersAsync_DefaultExcludesAcknowledgedRows()
     {
+        // #5515: acknowledged_by has a key to users.
+        var admin = SeedUser(displayName: "Acking Admin");
         var g1 = SeedGame(qid: "Q1", title: "Acked Game");
         var g2 = SeedGame(qid: "Q2", title: "Open Game");
         await _dbContext!.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -406,7 +408,7 @@ public class WikidataCoverEnrichmentAttemptRepositoryIntegrationTests : IAsyncLi
         var dl2 = WikidataCoverEnrichmentAttempt.RecordDeadLetter(
             g2.Id, "r2-upload-error", details: null, retryCount: 3,
             attemptedAt: FixedNow.AddDays(-1));
-        dl1.Acknowledge(Guid.NewGuid(), FixedNow.AddDays(-1));
+        dl1.Acknowledge(admin.Id, FixedNow.AddDays(-1));
 
         await _sut.AddAsync(dl1, TestContext.Current.CancellationToken);
         await _sut.AddAsync(dl2, TestContext.Current.CancellationToken);
@@ -425,13 +427,15 @@ public class WikidataCoverEnrichmentAttemptRepositoryIntegrationTests : IAsyncLi
     [Fact]
     public async Task GetDeadLettersAsync_IncludeAcknowledgedTrue_IncludesThem()
     {
+        // #5515: acknowledged_by has a key to users.
+        var admin = SeedUser(displayName: "Acking Admin");
         var g1 = SeedGame(qid: "Q1", title: "Acked Game");
         await _dbContext!.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var dl = WikidataCoverEnrichmentAttempt.RecordDeadLetter(
             g1.Id, "r2-upload-error", details: null, retryCount: 3,
             attemptedAt: FixedNow.AddDays(-1));
-        dl.Acknowledge(Guid.NewGuid(), FixedNow);
+        dl.Acknowledge(admin.Id, FixedNow);
         await _sut.AddAsync(dl, TestContext.Current.CancellationToken);
         await _dbContext.SaveChangesAsync(TestContext.Current.CancellationToken);
 

@@ -143,11 +143,6 @@ namespace Api.Infrastructure.Migrations
                 column: "cost_cap_override_by");
 
             migrationBuilder.CreateIndex(
-                name: "IX_mechanic_analyses_reviewed_by",
-                table: "mechanic_analyses",
-                column: "reviewed_by");
-
-            migrationBuilder.CreateIndex(
                 name: "IX_mechanic_analyses_suppressed_by",
                 table: "mechanic_analyses",
                 column: "suppressed_by");
@@ -689,21 +684,6 @@ namespace Api.Infrastructure.Migrations
                 name: "FK_mechanic_analyses_users_cost_cap_override_by",
                 table: "mechanic_analyses",
                 column: "cost_cap_override_by",
-                principalTable: "users",
-                principalColumn: "Id",
-                onDelete: ReferentialAction.SetNull);
-
-            // #5515: l'id di un utente che non c'è più diventa NULL, come farà la chiave.
-            migrationBuilder.Sql("""
-                UPDATE "mechanic_analyses" AS t SET "reviewed_by" = NULL
-                WHERE t."reviewed_by" IS NOT NULL
-                  AND NOT EXISTS (SELECT 1 FROM users AS u WHERE u."Id" = t."reviewed_by");
-                """);
-
-            migrationBuilder.AddForeignKey(
-                name: "FK_mechanic_analyses_users_reviewed_by",
-                table: "mechanic_analyses",
-                column: "reviewed_by",
                 principalTable: "users",
                 principalColumn: "Id",
                 onDelete: ReferentialAction.SetNull);
@@ -1337,10 +1317,6 @@ namespace Api.Infrastructure.Migrations
                 table: "mechanic_analyses");
 
             migrationBuilder.DropForeignKey(
-                name: "FK_mechanic_analyses_users_reviewed_by",
-                table: "mechanic_analyses");
-
-            migrationBuilder.DropForeignKey(
                 name: "FK_mechanic_analyses_users_suppressed_by",
                 table: "mechanic_analyses");
 
@@ -1574,10 +1550,6 @@ namespace Api.Infrastructure.Migrations
 
             migrationBuilder.DropIndex(
                 name: "IX_mechanic_analyses_cost_cap_override_by",
-                table: "mechanic_analyses");
-
-            migrationBuilder.DropIndex(
-                name: "IX_mechanic_analyses_reviewed_by",
                 table: "mechanic_analyses");
 
             migrationBuilder.DropIndex(

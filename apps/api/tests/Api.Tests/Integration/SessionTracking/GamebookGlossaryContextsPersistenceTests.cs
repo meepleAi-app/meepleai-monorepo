@@ -44,7 +44,20 @@ public sealed class GamebookGlossaryContextsPersistenceTests : IAsyncLifetime
         await TestcontainersWaitHelpers.WaitForPostgresReadyAsync(conn);
         _factory = IntegrationWebApplicationFactory.Create(conn);
         using var scope = _factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>().Database.MigrateAsync();
+        var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+        await db.Database.MigrateAsync();
+
+        // #5515: created_by and updated_by have a key to users.
+        db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = CreatedBy,
+            Email = $"glossary-{CreatedBy:N}@meepleai.test",
+            DisplayName = "Glossary owner",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
     }
 
     public async ValueTask DisposeAsync()

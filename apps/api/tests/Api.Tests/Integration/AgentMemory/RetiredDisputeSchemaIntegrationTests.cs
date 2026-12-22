@@ -91,6 +91,16 @@ public sealed class RetiredDisputeSchemaIntegrationTests : IAsyncLifetime
         // A model that still maps a dropped column fails here, on the INSERT and on every read, with 42703.
         await using (var db = _fixture.CreateDbContext(_connectionString))
         {
+            // #5515: game_memories.owner_id has a key to users.
+            db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = ownerId,
+                Email = $"owner-{ownerId:N}@meepleai.test",
+                DisplayName = "Owner",
+                Role = "user",
+                Tier = "free",
+                CreatedAt = DateTime.UtcNow,
+            });
             await new GameMemoryRepository(db, new DomainEventCollector()).AddAsync(memory, Ct);
             await db.SaveChangesAsync(Ct);
         }

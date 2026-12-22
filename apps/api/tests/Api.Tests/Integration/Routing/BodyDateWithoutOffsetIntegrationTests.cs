@@ -314,7 +314,7 @@ public sealed class BodyDateWithoutOffsetIntegrationTests
     [Fact]
     public async Task LedgerEntryResponse_DatesKeepTheBuiltInShape()
     {
-        var (_, token) = await CreateSessionAsync(admin: true);
+        var (adminId, token) = await CreateSessionAsync(admin: true);
         // Postgres conserva i microsecondi, non i tick: il valore di prova ne ha sei, non sette.
         var date = new DateTime(2026, 1, 1, 10, 30, 15, 123, DateTimeKind.Utc).AddTicks(4560);
 
@@ -322,12 +322,13 @@ public sealed class BodyDateWithoutOffsetIntegrationTests
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            // #5515: created_by_user_id has a key to users; the admin writes the manual entry.
             var entry = Api.BoundedContexts.BusinessSimulations.Domain.Entities.LedgerEntry.CreateManualEntry(
                 date,
                 Api.BoundedContexts.BusinessSimulations.Domain.Enums.LedgerEntryType.Expense,
                 Api.BoundedContexts.BusinessSimulations.Domain.Enums.LedgerCategory.Operational,
                 12.5m,
-                Guid.NewGuid(),
+                adminId,
                 "EUR",
                 "#4519 response shape");
             db.LedgerEntries.Add(entry);

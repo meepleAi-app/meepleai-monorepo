@@ -65,10 +65,9 @@ public sealed class ProposalMigrationXminConcurrencyTests : IAsyncLifetime
         new(dbContext, new Mock<IDomainEventCollector>().Object);
 
     /// <summary>
-    /// `PrivateGameId` è l'unica FK reale della tabella (<c>HasOne(e =&gt; e.PrivateGame)</c>,
-    /// DeleteBehavior.Restrict): senza la riga referenziata l'INSERT fallisce con 23503 e il test
-    /// rosso direbbe la cosa sbagliata (pitfall #2620). `ShareRequestId`, `SharedGameId` e `UserId`
-    /// sono solo `IsRequired()`, senza vincolo referenziale.
+    /// `PrivateGameId` e `UserId` (#5515) sono le FK reali della tabella: senza le righe
+    /// referenziate l'INSERT fallisce con 23503 e il test rosso direbbe la cosa sbagliata (pitfall
+    /// #2620). `ShareRequestId` e `SharedGameId` sono solo `IsRequired()`, senza vincolo referenziale.
     /// </summary>
     private async Task<Guid> SeedMigrationAsync()
     {
@@ -99,7 +98,7 @@ public sealed class ProposalMigrationXminConcurrencyTests : IAsyncLifetime
             shareRequestId: Guid.NewGuid(),
             privateGameId: privateGameId,
             sharedGameId: Guid.NewGuid(),
-            userId: Guid.NewGuid());
+            userId: ownerId);
 
         await CreateRepository(_dbContext).AddAsync(migration);
         await _dbContext.SaveChangesAsync();

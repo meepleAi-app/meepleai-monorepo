@@ -62,6 +62,16 @@ public sealed class GameNightVotingRepositoryTests : IAsyncLifetime
         var gameA = Guid.NewGuid();
         var gameB = Guid.NewGuid();
 
+        // #5515: game_night_votes.voter_user_id has a key to users.
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = voter,
+            Email = $"voter-{voter:N}@meepleai.test",
+            DisplayName = "Voter",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         _dbContext.GameNightEvents.Add(new GameNightEventEntity
         {
             Id = eventId,

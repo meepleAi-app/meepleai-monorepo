@@ -52,6 +52,19 @@ public sealed class EnrichmentQueueIntegrationTests : IAsyncLifetime
         _dbContext = new MeepleAiDbContext(options, mockMediator.Object, eventCollectorMock.Object);
         await _dbContext.Database.MigrateAsync();
 
+        // #5515: BggImportQueue.RequestedByUserId has a key to users, so the admin who enqueues is a real row.
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = AdminUserId,
+            Email = $"admin-{AdminUserId:N}@meepleai.test",
+            DisplayName = "Admin",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _dbContext.SaveChangesAsync();
+        _dbContext.ChangeTracker.Clear();
+
         _mockTimeProvider = new Mock<TimeProvider>();
         _mockTimeProvider.Setup(tp => tp.GetUtcNow())
             .Returns(new DateTimeOffset(2026, 3, 14, 12, 0, 0, TimeSpan.Zero));

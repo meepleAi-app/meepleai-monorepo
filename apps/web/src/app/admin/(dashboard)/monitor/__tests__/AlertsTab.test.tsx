@@ -20,6 +20,14 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
+// AlertKpiStrip and CanaliDrawer read the channels (GET /api/v1/admin/alert-channels), which
+// these tests never declared (#5548): none configured, as the failed request left it.
+vi.mock('@/lib/api/alert-channels.api', () => ({
+  alertChannelsApi: {
+    getAll: vi.fn(async () => []),
+  },
+}));
+
 vi.mock('@/components/admin/AlertsBanner', () => ({
   AlertsBanner: (props: Record<string, unknown>) => (
     <div data-testid="alerts-banner" data-metrics={JSON.stringify(props.metrics)} />
@@ -36,8 +44,10 @@ vi.mock('@/components/admin/alert-rules/AlertRuleList', () => ({
 }));
 
 import { screen, waitFor, fireEvent } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 
 import { AlertsTab } from '../AlertsTab';
+import { server } from '@/__tests__/mocks/server';
 import { renderWithQuery } from '@/__tests__/utils/query-test-utils';
 
 vi.mock('../CreateAlertRuleDialog', () => ({
@@ -48,6 +58,9 @@ vi.mock('../CreateAlertRuleDialog', () => ({
 describe('AlertsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // AlertActivityFeed's backfill: fails as it did in CI. A success would make the hook open an
+    // EventSource, which jsdom does not have.
+    server.use(http.get('/api/v1/admin/events', () => HttpResponse.error()));
     mockGetAll.mockResolvedValue([]);
     mockGetAnalytics.mockResolvedValue(null);
     mockGetInfrastructureDetails.mockResolvedValue({

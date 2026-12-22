@@ -9,9 +9,10 @@
  *   - KbGlobaleView orchestrator (Task 6)
  *   - KbHomeDesktop (Task 4) and KbSearchResultsDesktop (Task 5)
  *
- * MSW v2 — the global server is started by vitest.setup.tsx with
- * `onUnhandledRequest: 'bypass'`. Per-test handlers are added via
- * `server.use()` and reset via the global `afterEach(() => server.resetHandlers())`.
+ * MSW v2 — the global server is started by vitest.setup.tsx, which refuses a
+ * request that no handler takes and fails the test that made it (#5548). Per-test
+ * handlers are added via `server.use()` and reset via the global
+ * `afterEach(() => server.resetHandlers())`.
  *
  * Navigation mocks: next/navigation (useRouter + useSearchParams) are controlled
  * via mutable state objects so each test can set the URL independently.

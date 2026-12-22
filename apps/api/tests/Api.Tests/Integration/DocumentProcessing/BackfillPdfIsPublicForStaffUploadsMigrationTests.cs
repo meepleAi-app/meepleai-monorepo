@@ -16,11 +16,12 @@ namespace Api.Tests.Integration.DocumentProcessing;
 /// leaves every other PDF as it was.
 /// </summary>
 /// <remarks>
-/// The rows are written with the EF model of today at the schema of the migration before, except the catalog game:
-/// <c>AddGameTint</c> (#5305), a later migration, added columns to <c>shared_games</c> that the EF model writes and the
-/// schema of the migration before does not have (#5318). That row is written with SQL, as
-/// <c>TruncateLivePlayerNamesMigrationTests</c> does, with the columns that have no default. Any later migration that
-/// adds a column to the other tables here asks the same of their rows.
+/// The rows are written with the EF model of today at the schema of the migration before, except the catalog game and
+/// the users: <c>AddGameTint</c> (#5305), a later migration, added columns to <c>shared_games</c> that the EF model
+/// writes and the schema of the migration before does not have (#5318), and <c>AddPlayerFindability</c> (#5447) did the
+/// same to <c>users</c> (#5553). Those rows are written with SQL, as <c>TruncateLivePlayerNamesMigrationTests</c> does,
+/// with the columns that have no default. Any later migration that adds a column to the other tables here asks the
+/// same of their rows.
 /// </remarks>
 [Collection("Integration-GroupA")]
 [Trait("Category", TestCategories.Integration)]
@@ -54,13 +55,15 @@ public sealed class BackfillPdfIsPublicForStaffUploadsMigrationTests(SharedTestc
             {
                 var id = Guid.NewGuid();
                 uploaders[role] = id;
-                context.Users.Add(new UserEntity
-                {
-                    Id = id, Email = $"{role}-{id:N}@test.com", DisplayName = role, Role = role, Tier = "free",
-                    CreatedAt = DateTime.UtcNow,
-                });
+                // users keeps the quoted PascalCase column names of the entity (#5553: see the remarks).
+                await context.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO users ("Id", "Email", "DisplayName", "Role", "Tier", "Status", "CreatedAt",
+                                       "IsContributor", "IsDemoAccount", "IsSuspended", "OnboardingCompleted",
+                                       "OnboardingSkipped")
+                    VALUES ({id}, {$"{role}-{id:N}@test.com"}, {role}, {role}, 'free', 'Active', now(),
+                            false, false, false, true, false);
+                    """, ct);
             }
-            await context.SaveChangesAsync(ct);
 
             var privateGame = Guid.NewGuid();
             context.PrivateGames.Add(new PrivateGameEntity

@@ -22,8 +22,10 @@ namespace Api.Tests.Integration.KnowledgeBase;
 /// <remarks>
 /// The matrix runs the very SQL of the migration (<c>BackfillSql</c>) on a database at today's schema, so a later
 /// migration on these tables does not break it. One more test goes through the migrator, from the migration before,
-/// to prove the migration runs it: there the vector_documents row is written with SQL, because the EF model of today
-/// writes the new column, which the schema before does not have.
+/// to prove the migration runs it: there the vector_documents row and the user are written with SQL, because the EF
+/// model of today writes columns the schema before does not have — the new column, and those later migrations added to
+/// <c>users</c> (#5553). A later migration that adds a column to the other tables written there asks the same of their
+/// rows.
 /// </remarks>
 [Collection("Integration-GroupA")]
 [Trait("Category", TestCategories.Integration)]
@@ -105,7 +107,7 @@ public sealed class FirstIndexedAtBackfillIntegrationTests(SharedTestcontainersF
             await using var db = fixture.CreateDbContext(connectionString);
             var migrator = db.GetService<IMigrator>();
             await migrator.MigrateAsync(Previous, Ct);
-            var user = AddUser(db);
+            var user = await InsertUserWithSqlAsync(db);
             var pdf = AddPdf(db, user);
             AddJob(db, user, pdf, "Completed", Spring);
             await db.SaveChangesAsync(Ct);
@@ -124,6 +126,24 @@ public sealed class FirstIndexedAtBackfillIntegrationTests(SharedTestcontainersF
         {
             await fixture.DropIsolatedDatabaseAsync(databaseName);
         }
+    }
+
+    /// <summary>
+    /// The user of the test that starts at the migration before: written with SQL, because the EF model of today writes
+    /// the columns later migrations added to <c>users</c> (<c>"FindableByName"</c>, #5447), which the schema before does
+    /// not have (#5553). The columns are the ones with no default, as in the other migration tests.
+    /// </summary>
+    private static async Task<Guid> InsertUserWithSqlAsync(MeepleAiDbContext db)
+    {
+        var id = Guid.NewGuid();
+        // users keeps the quoted PascalCase column names of the entity.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO users ("Id", "Email", "DisplayName", "Role", "Tier", "Status", "CreatedAt", "IsContributor",
+                               "IsDemoAccount", "IsSuspended", "OnboardingCompleted", "OnboardingSkipped")
+            VALUES ({id}, {$"backfill-{id:N}@test.local"}, 'Backfill', 'admin', 'free', 'Active', now(), false,
+                    false, false, true, false);
+            """, Ct);
+        return id;
     }
 
     private static Guid AddUser(MeepleAiDbContext db)

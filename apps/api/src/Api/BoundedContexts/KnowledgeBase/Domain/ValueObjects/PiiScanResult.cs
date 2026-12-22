@@ -49,8 +49,8 @@ public enum PiiType
     CreditCard,
 
     /// <summary>
-    /// #5471: an IBAN of a country of the SWIFT registry, of that country's length, that passes the mod 97, compact
-    /// or spaced.
+    /// #5471: an IBAN of a country that uses the IBAN, in the format of that country's account number, that passes the
+    /// mod 97, compact or spaced.
     /// </summary>
     Iban,
 

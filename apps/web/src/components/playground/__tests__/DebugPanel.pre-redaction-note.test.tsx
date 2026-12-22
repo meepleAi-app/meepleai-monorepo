@@ -104,11 +104,19 @@ describe('the note says what is replaced and what is not (#5471)', () => {
     }
   });
 
-  it('says that names, addresses and other formats pass unchanged', () => {
+  it('says that names and addresses pass unchanged, and numbers in other formats can, in whole or in part', () => {
     render(<PreRedactionNote />);
 
     expect(screen.getByText(NOTE).textContent).toMatch(
-      /names, addresses and numbers written in other formats pass unchanged/i
+      /names and addresses pass unchanged, and so can numbers written in other formats, in whole or in part/i
+    );
+  });
+
+  it('limits the cards to those of the major networks, which is what the first-digit check keeps', () => {
+    render(<PreRedactionNote />);
+
+    expect(screen.getByText(NOTE).textContent).toMatch(
+      /card numbers of the major networks that pass their check digit/
     );
   });
 

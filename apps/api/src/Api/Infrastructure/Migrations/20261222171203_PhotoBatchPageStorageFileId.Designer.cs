@@ -14,7 +14,7 @@ using Pgvector;
 namespace Api.Infrastructure.Migrations
 {
     [DbContext(typeof(MeepleAiDbContext))]
-    [Migration("20261222151904_PhotoBatchPageStorageFileId")]
+    [Migration("20261222171203_PhotoBatchPageStorageFileId")]
     partial class PhotoBatchPageStorageFileId
     {
         /// <inheritdoc />

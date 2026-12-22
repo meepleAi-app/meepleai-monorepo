@@ -36,10 +36,9 @@ namespace Api.Tests.Integration.DocumentProcessing;
 /// <c>PathSecurity.ValidateIdentifier</c> rifiuta per il punto. Ogni pagina veniva saltata.
 /// </para>
 /// <para>
-/// L'OCR e l'indicizzazione nella KB sono doppi: l'OCR perché è un servizio HTTP esterno, la KB
-/// perché la destinazione del testo di un lotto è ancora da decidere (#5543, fase 2). Il doppio
-/// dell'OCR ricava il testo dai byte che riceve, così il testo di ogni pagina dimostra quale foto ha
-/// letto il processore.
+/// L'OCR è un doppio, perché è un servizio HTTP esterno. Ricava il testo dai byte che riceve, così
+/// il testo di ogni pagina dimostra quale foto ha letto il processore. Il testo di un lotto resta in
+/// <c>photo_batch_pages</c>: non va nella KB (#5543).
 /// </para>
 /// </remarks>
 public abstract class PhotoBatchProcessingIntegrationTestsBase : IAsyncLifetime
@@ -57,7 +56,6 @@ public abstract class PhotoBatchProcessingIntegrationTestsBase : IAsyncLifetime
     private readonly SharedTestcontainersFixture _fixture;
     private readonly CapturingBackgroundTaskService _background = new();
     private readonly TextFromBytesOcr _ocr = new();
-    private readonly RecordingKnowledgeBaseIndexer _kb = new();
     private readonly ErrorLogCapture _errors = new();
     private string _databaseName = string.Empty;
     private ServiceProvider? _provider;
@@ -95,8 +93,6 @@ public abstract class PhotoBatchProcessingIntegrationTestsBase : IAsyncLifetime
         services.AddScoped<IPhotoBatchUploadRepository, PhotoBatchUploadRepository>();
         services.AddSingleton<IBackgroundTaskService>(_background);
         services.AddSingleton<IPhotoPreprocessor>(_ocr);
-        services.AddScoped<IDocumentChunker, PageTextChunker>();
-        services.AddSingleton<IKnowledgeBaseIndexer>(_kb);
         services.AddSingleton<IParagraphNumberExtractor, RegexParagraphNumberExtractor>();
         services.AddScoped<IPhotoBatchProcessor, PhotoBatchProcessor>();
         if (Storage is not null)
@@ -169,9 +165,38 @@ public abstract class PhotoBatchProcessingIntegrationTestsBase : IAsyncLifetime
                 "la pagina N porta il testo della foto N: il processore ha letto il file giusto per ciascuna");
             pages.Should().OnlyContain(p => !string.IsNullOrWhiteSpace(p.StorageFileId),
                 "il FileId dello storage è ciò con cui la pagina si rilegge");
-            _kb.IndexedTexts.Should().BeEquivalentTo(PageTexts,
-                "il testo letto arriva all'indicizzazione, qualunque sia la sua destinazione");
+            errors.Should().BeEmpty();
         }
+    }
+
+    // Un lotto caricato prima di #5543 non ha righe di pagina: il caricamento perdeva i FileId, e le pagine
+    // del processore non venivano scritte. Al rilancio il lotto finisce Failed, e lo stato si salva.
+    [Fact]
+    public async Task BatchUploadedWithoutTheFileIds_EndsFailed_WhenProcessedAgain()
+    {
+        RequireStorage();
+        var legacy = PhotoBatchUpload.Create(TestUserId, TestGameId, "it", totalPages: 2);
+        using (var scope = _provider!.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
+            db.PhotoBatchUploads.Add(legacy);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        using (var scope = _provider!.CreateScope())
+        {
+            var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+            await mediator.Send(new EnqueuePhotoBatchProcessingCommand(legacy.Id), Ct);
+        }
+
+        await _background.RunAllAsync(Ct);
+
+        var (batch, pages) = await ReadBatchAsync(legacy.Id);
+        batch.Status.Should().Be(PhotoBatchStatus.Failed,
+            "errori nei log: {0}", string.Join(Environment.NewLine, _errors.Entries.Skip(_errorsBeforeTheTest)));
+        batch.FailureReason.Should().Be(PhotoBatchProcessor.PagesWithoutStorageFileIdReason);
+        pages.Should().BeEmpty();
+        _ocr.Received.Should().BeEmpty();
     }
 
     [Fact]
@@ -271,31 +296,5 @@ public abstract class PhotoBatchProcessingIntegrationTestsBase : IAsyncLifetime
                 IsBlankPage: false,
                 Warnings: []));
         }
-    }
-
-    /// <summary>Registra i testi che il processore manda alla KB, senza scriverli da nessuna parte.</summary>
-    private sealed class RecordingKnowledgeBaseIndexer : IKnowledgeBaseIndexer
-    {
-        private readonly ConcurrentQueue<string> _texts = new();
-
-        public IReadOnlyCollection<string> IndexedTexts => _texts;
-
-        public Task<int> IndexBatchAsync(
-            Guid photoBatchUploadId,
-            Guid gameId,
-            IReadOnlyList<KnowledgeChunk> chunks,
-            IProgress<int>? progress = null,
-            CancellationToken ct = default)
-        {
-            foreach (var chunk in chunks)
-            {
-                _texts.Enqueue(chunk.TextContent);
-            }
-
-            return Task.FromResult(chunks.Count);
-        }
-
-        public Task<int> DeleteBatchAsync(Guid photoBatchUploadId, Guid gameId, CancellationToken ct = default) =>
-            Task.FromResult(0);
     }
 }

@@ -10,14 +10,13 @@ using FluentAssertions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 using Xunit;
 
 namespace Api.Tests.BoundedContexts.DocumentProcessing.Infrastructure.Services;
 
 /// <summary>
 /// Unit tests for <see cref="PhotoBatchProcessor"/>.
-/// Libro Game AI Assistant MVP Phase 1 — Task 1.6 / Phase 2 — Task 2.3.
+/// Libro Game AI Assistant MVP Phase 1 — Task 1.6.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "DocumentProcessing")]
@@ -26,8 +25,6 @@ public class PhotoBatchProcessorTests
     private readonly IPhotoBatchUploadRepository _repo = Substitute.For<IPhotoBatchUploadRepository>();
     private readonly IBlobStorageService _blob = Substitute.For<IBlobStorageService>();
     private readonly IPhotoPreprocessor _preprocessor = Substitute.For<IPhotoPreprocessor>();
-    private readonly IDocumentChunker _chunker = Substitute.For<IDocumentChunker>();
-    private readonly IKnowledgeBaseIndexer _kbIndexer = Substitute.For<IKnowledgeBaseIndexer>();
     // Issue #747 PR-C: real (regex) extractor used here — it's pure, stateless,
     // and the OCR text fed by these tests doesn't carry paragraph headers, so
     // the extractor returns empty arrays without polluting the test's
@@ -49,8 +46,6 @@ public class PhotoBatchProcessorTests
             _repo,
             _blob,
             _preprocessor,
-            _chunker,
-            _kbIndexer,
             _paragraphExtractor,
             _uow,
             config,
@@ -68,9 +63,6 @@ public class PhotoBatchProcessorTests
             DetectedOrientation: PageOrientation.Portrait,
             IsBlankPage: isBlank,
             Warnings: Array.Empty<string>());
-
-    private static KnowledgeChunk MakeChunk(Guid batchId, Guid pageId, int pageNumber = 1)
-        => KnowledgeChunk.Create(batchId, pageId, pageNumber, "test chunk text", 0, 0, 16, "en", 0.9f);
 
     /// <summary>
     /// #5543: a batch as the upload leaves it — one stored page per photo, each with the file id the storage returned
@@ -102,11 +94,6 @@ public class PhotoBatchProcessorTests
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult());
 
-        // Chunker returns empty list by default (no chunks → indexer not called)
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
-
         var sut = CreateSut(maxParallelism: 4);
 
         // Act
@@ -135,10 +122,6 @@ public class PhotoBatchProcessorTests
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult());
 
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
-
         var sut = CreateSut();
 
         // Act — should NOT throw even though StartProcessing would throw on Processing status
@@ -166,10 +149,6 @@ public class PhotoBatchProcessorTests
 
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult());
-
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
 
         // Use parallelism=1 for deterministic page ordering
         var sut = CreateSut(maxParallelism: 1);
@@ -211,10 +190,6 @@ public class PhotoBatchProcessorTests
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult(confidence: 0.95));
 
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
-
         var sut = CreateSut();
 
         // Act
@@ -238,14 +213,10 @@ public class PhotoBatchProcessorTests
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult());
 
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
-
         // Empty config → no MaxParallelism key
         var config = new ConfigurationBuilder().Build();
         var sut = new PhotoBatchProcessor(
-            _repo, _blob, _preprocessor, _chunker, _kbIndexer, _paragraphExtractor, _uow, config,
+            _repo, _blob, _preprocessor, _paragraphExtractor, _uow, config,
             NullLogger<PhotoBatchProcessor>.Instance);
 
         // Act — should not throw, default parallelism applied
@@ -256,106 +227,22 @@ public class PhotoBatchProcessorTests
         batch.Status.Should().Be(PhotoBatchStatus.Completed);
     }
 
-    // ── New tests: G2 wiring (IDocumentChunker + IKnowledgeBaseIndexer) ──────────────────
-
     [Fact]
-    public async Task ProcessAsync_WithExtractedText_CallsChunkerAndIndexer()
+    public async Task ProcessAsync_WithBlankPage_RecordsItAndCompletes()
     {
-        // Arrange: 1 non-blank page with extracted text
         var batch = StoredBatch("en", 1);
-        var batchId = batch.Id;
-
-        _repo.FindByIdWithPagesAsync(batchId, Arg.Any<CancellationToken>()).Returns(batch);
-        _blob.RetrieveAsync(Arg.Any<string>(), Arg.Any<BlobCategory>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => (Stream)new MemoryStream(new byte[] { 1, 2, 3 }));
-        _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
-            .Returns(MakePreprocessResult(text: "Move your piece forward three spaces.", confidence: 0.9, isBlank: false));
-
-        // Chunker returns 1 chunk → indexer should be called
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(ci => new[] { MakeChunk(ci.ArgAt<Guid>(0), ci.ArgAt<Guid>(1)) });
-
-        _kbIndexer.IndexBatchAsync(Arg.Any<Guid>(), Arg.Any<Guid>(),
-                Arg.Any<IReadOnlyList<KnowledgeChunk>>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>())
-            .Returns(1);
-
-        var sut = CreateSut(maxParallelism: 1);
-
-        // Act
-        await sut.ProcessAsync(batchId, CancellationToken.None);
-
-        // Assert: chunker called once, indexer called once
-        _chunker.Received(1).ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>());
-        await _kbIndexer.Received(1).IndexBatchAsync(Arg.Any<Guid>(), Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyList<KnowledgeChunk>>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>());
-
-        // Batch still completes normally
-        batch.Status.Should().Be(PhotoBatchStatus.Completed);
-        batch.IndexedPages.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task ProcessAsync_WithBlankPage_DoesNotCallChunkerOrIndexer()
-    {
-        // Arrange: 1 page where IsBlankPage=true
-        var batch = StoredBatch("en", 1);
-        var batchId = batch.Id;
-
-        _repo.FindByIdWithPagesAsync(batchId, Arg.Any<CancellationToken>()).Returns(batch);
+        _repo.FindByIdWithPagesAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
         _blob.RetrieveAsync(Arg.Any<string>(), Arg.Any<BlobCategory>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => (Stream)new MemoryStream(new byte[] { 1 }));
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult(text: "", confidence: 0.3, isBlank: true));
 
-        var sut = CreateSut(maxParallelism: 1);
+        await CreateSut(maxParallelism: 1).ProcessAsync(batch.Id, CancellationToken.None);
 
-        // Act
-        await sut.ProcessAsync(batchId, CancellationToken.None);
-
-        // Assert: neither chunker nor indexer called
-        _chunker.DidNotReceive().ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>());
-        await _kbIndexer.DidNotReceive().IndexBatchAsync(Arg.Any<Guid>(), Arg.Any<Guid>(),
-            Arg.Any<IReadOnlyList<KnowledgeChunk>>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>());
-
-        // Batch still completes (blank page still recorded via RecordPageIndexed)
+        batch.Pages.Single().IsBlank.Should().BeTrue();
+        batch.Pages.Single().ParagraphNumbers.Should().BeEmpty();
         batch.IndexedPages.Should().Be(1);
         batch.Status.Should().Be(PhotoBatchStatus.Completed);
-    }
-
-    [Fact]
-    public async Task ProcessAsync_KbIndexingThrows_DoesNotAbortBatch()
-    {
-        // Arrange: chunker returns 1 chunk, indexer throws a non-cancellation exception
-        var batch = StoredBatch("en", 1);
-        var batchId = batch.Id;
-
-        _repo.FindByIdWithPagesAsync(batchId, Arg.Any<CancellationToken>()).Returns(batch);
-        _blob.RetrieveAsync(Arg.Any<string>(), Arg.Any<BlobCategory>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(_ => (Stream)new MemoryStream(new byte[] { 1, 2, 3 }));
-        _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
-            .Returns(MakePreprocessResult(text: "Some board game text.", confidence: 0.85));
-
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(ci => new[] { MakeChunk(ci.ArgAt<Guid>(0), ci.ArgAt<Guid>(1)) });
-
-        // Indexer throws a transient infrastructure error
-        _kbIndexer.IndexBatchAsync(Arg.Any<Guid>(), Arg.Any<Guid>(),
-                Arg.Any<IReadOnlyList<KnowledgeChunk>>(), Arg.Any<IProgress<int>?>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new InvalidOperationException("Embedding service unavailable"));
-
-        var sut = CreateSut(maxParallelism: 1);
-
-        // Act — must not propagate the indexer exception
-        Func<Task> act = () => sut.ProcessAsync(batchId, CancellationToken.None);
-        await act.Should().NotThrowAsync();
-
-        // Assert: batch still reaches Completed (graceful degradation)
-        batch.Status.Should().Be(PhotoBatchStatus.Completed);
-        batch.IndexedPages.Should().Be(1);
     }
 
     // ── #5543: the pages are read by the file id the upload saved, and the result is written ─────────
@@ -369,9 +256,6 @@ public class PhotoBatchProcessorTests
             .Returns(_ => (Stream)new MemoryStream(new byte[] { 1 }));
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult(text: "Il cavaliere entra nella foresta.", confidence: 0.6));
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
 
         await CreateSut().ProcessAsync(batch.Id, CancellationToken.None);
 
@@ -395,9 +279,6 @@ public class PhotoBatchProcessorTests
             .Returns(_ => (Stream)new MemoryStream(new byte[] { 1 }));
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult());
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
 
         await CreateSut().ProcessAsync(batch.Id, CancellationToken.None);
 
@@ -424,9 +305,6 @@ public class PhotoBatchProcessorTests
             .Returns(_ => (Stream)new MemoryStream(new byte[] { 1 }));
         _preprocessor.PreprocessAsync(Arg.Any<byte[]>(), Arg.Any<CancellationToken>())
             .Returns(MakePreprocessResult(text: "second"));
-        _chunker.ChunkPage(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(),
-                Arg.Any<string>(), Arg.Any<string>(), Arg.Any<float>())
-            .Returns(Array.Empty<KnowledgeChunk>());
 
         await CreateSut().ProcessAsync(batch.Id, CancellationToken.None);
 
@@ -434,5 +312,34 @@ public class PhotoBatchProcessorTests
         await _blob.Received(1).RetrieveAsync("file-2", Arg.Any<BlobCategory>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         batch.Pages.OrderBy(p => p.PageNumber).Select(p => p.ExtractedText).Should().Equal("first", "second");
         batch.Status.Should().Be(PhotoBatchStatus.Completed);
+    }
+
+    // A batch uploaded before #5543 has no page rows: the upload stored the photos and dropped their file ids, and the
+    // processor's own pages were never written. Nothing says which stored file is which page.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProcessAsync_ABatchWithoutTheStorageFileIdOfItsPages_EndsFailed_WithoutReadingTheStorage(bool alreadyProcessing)
+    {
+        var batch = PhotoBatchUpload.Create(Guid.NewGuid(), Guid.NewGuid(), "it", totalPages: 2);
+        if (alreadyProcessing)
+        {
+            batch.StartProcessing();
+        }
+
+        _repo.FindByIdWithPagesAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
+
+        await CreateSut().ProcessAsync(batch.Id, CancellationToken.None);
+
+        batch.Status.Should().Be(PhotoBatchStatus.Failed);
+        batch.FailureReason.Should().Be(PhotoBatchProcessor.PagesWithoutStorageFileIdReason);
+        await _blob.DidNotReceiveWithAnyArgs().RetrieveAsync(default!, default, default!, default);
+        await _preprocessor.DidNotReceiveWithAnyArgs().PreprocessAsync(default!, default);
+        Received.InOrder(() =>
+        {
+            _ = _repo.UpdateAsync(batch, Arg.Any<CancellationToken>());
+            _ = _uow.SaveChangesAsync(Arg.Any<CancellationToken>());
+        });
+        await _uow.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -9,8 +9,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Infrastructure.Persistence;
 
 /// <summary>
 /// #5324: <c>FirstIndexedAt</c> goes through the mapper in both directions. <c>VectorDocumentRepository.UpdateAsync</c>
-/// writes the whole row from <c>ToEntity</c>, so a field the mapper drops comes back as null; and the photo-batch ingest
-/// adds its rows through <c>ToEntity</c>, a first index like any other.
+/// writes the whole row from <c>ToEntity</c>, so a field the mapper drops comes back as null; and a new row is added
+/// through <c>ToEntity</c> too, a first index like any other.
 /// </summary>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
@@ -23,7 +23,7 @@ public sealed class KnowledgeBaseMappersFirstIndexedAtTests
         var doc = VectorDocument.Create(pdfDocumentId: Guid.NewGuid(), gameId: Guid.NewGuid(), totalChunks: 3, language: "en");
 
         doc.FirstIndexedAt.Should().Be(doc.IndexedAt);
-        doc.ToEntity().FirstIndexedAt.Should().Be(doc.IndexedAt, "the photo-batch ingest adds its rows through the mapper");
+        doc.ToEntity().FirstIndexedAt.Should().Be(doc.IndexedAt, "a new row is written through the mapper");
     }
 
     [Fact]

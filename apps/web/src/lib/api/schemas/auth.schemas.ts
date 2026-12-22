@@ -222,6 +222,9 @@ export const UserPreferencesSchema = z.object({
   showProfile: z.boolean().optional().default(true),
   showActivity: z.boolean().optional().default(true),
   showLibrary: z.boolean().optional().default(true),
+  // #5447: «they can find me by name». Off by default, and required: `GET /users/preferences` always sends it
+  // (tests/fixtures/contracts/user-preferences.json), and a response without it would read as «off» in silence.
+  findableByName: z.boolean(),
 });
 
 export type UserPreferences = z.infer<typeof UserPreferencesSchema>;

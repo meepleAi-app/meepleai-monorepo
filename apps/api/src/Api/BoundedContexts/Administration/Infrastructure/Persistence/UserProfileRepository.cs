@@ -4,6 +4,7 @@ using Api.BoundedContexts.Administration.Domain.Repositories;
 using Api.BoundedContexts.Authentication.Domain.Constants;
 using Api.Infrastructure;
 using Api.SharedKernel.Domain.Enums;
+using Api.SharedKernel.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Api.BoundedContexts.Administration.Infrastructure.Persistence;
@@ -39,10 +40,14 @@ internal sealed class UserProfileRepository : IUserProfileRepository
     /// <summary>The value of <see cref="UserProfile.Status"/> for an account that can sign in and play.</summary>
     private const string ActiveStatus = nameof(UserAccountStatus.Active);
 
-    public async Task<IReadOnlyList<UserProfile>> SearchByDisplayNameAsync(string searchTerm, int? maxResults = null, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<UserProfile>> SearchByDisplayNameAsync(Guid searcherId, string searchTerm, int? maxResults = null, CancellationToken cancellationToken = default)
     {
         var exact = EscapeLikePattern(searchTerm);
         var pattern = $"%{exact}%";
+
+        // #5447: the accounts the searcher can reach by name, as a subquery of the same statement: filtered before the
+        // order and the limit, so a match the searcher cannot reach never takes a place of the limit.
+        var findable = PlayerFindability.FindableBy(_dbContext, searcherId);
 
         // #5374: «Pl» matched every generated name, the whole population that never chose one, fifty a call. A
         // generated name is found only written whole (ILIKE without % is a case-insensitive equality); `~` is
@@ -53,6 +58,7 @@ internal sealed class UserProfileRepository : IUserProfileRepository
             .AsNoTracking()
             .Where(u => u.DisplayName != null
                 && u.Status == ActiveStatus
+                && findable.Contains(u.Id)
                 && EF.Functions.ILike(u.DisplayName, pattern, LikeEscape)
                 && (!Regex.IsMatch(u.DisplayName, GeneratedDisplayName.SqlPattern)
                     || EF.Functions.ILike(u.DisplayName, exact, LikeEscape)))

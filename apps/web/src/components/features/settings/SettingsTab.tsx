@@ -8,6 +8,7 @@ import { NotificationPreferences } from '@/components/notifications/Notification
 import { api } from '@/lib/api';
 
 import { AiConsentSection } from './sections/AiConsentSection';
+import { FindableByNameCard } from './sections/FindableByNameCard';
 import { PreferencesSection } from './sections/PreferencesSection';
 import { ProfileSection } from './sections/ProfileSection';
 import { SectionPlaceholder } from './sections/SectionPlaceholder';
@@ -39,7 +40,11 @@ export function SettingsTab({ activeSection, onChangeSection }: Props): React.JS
         ) : activeSection === 'security' ? (
           <SecuritySection />
         ) : activeSection === 'profile' ? (
-          <ProfileSection />
+          // #5447: who can find this account by name sits with the profile, its name being what they search.
+          <div className="space-y-6">
+            <ProfileSection />
+            <FindableByNameCard />
+          </div>
         ) : activeSection === 'preferences' ? (
           <PreferencesSection />
         ) : activeSection === 'ai-consent' ? (

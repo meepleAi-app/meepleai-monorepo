@@ -236,6 +236,8 @@ async function setupSettingsMocks(
           language: user.language,
           emailNotifications: user.emailNotifications,
           dataRetentionDays: 365,
+          // #5447: required by UserPreferencesSchema; the profile section reads it («possono trovarmi per nome»).
+          findableByName: false,
         }),
       });
     }

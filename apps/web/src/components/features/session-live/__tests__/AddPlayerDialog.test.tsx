@@ -11,6 +11,7 @@
  *   - onClose called on success (via mutation callback)
  *   - 409 error with "name" → shows errorDuplicateName
  *   - 409 seat_proposal_declined → shows errorProposalDeclined (#5368)
+ *   - Registered mode, nobody found: the hint and «add as a guest» with the typed name (#5447)
  *   - Cancel button calls onClose
  *   - ESC key calls onClose
  */
@@ -47,10 +48,14 @@ vi.mock('@/lib/game-nights/hooks/usePlayerSearch', () => ({
               email: 'l@example.com',
             },
           ]
-        : query.length > 0
-          ? [{ id: 'user-uuid-001', displayName: 'Giulia', email: 'giulia@example.com' }]
-          : [],
+        : query === 'Zaira Nuova'
+          ? []
+          : query.length > 0
+            ? [{ id: 'user-uuid-001', displayName: 'Giulia', email: 'giulia@example.com' }]
+            : [],
     isFetching: false,
+    // #5447: the search for this term ran and found nobody.
+    foundNobody: query === 'Zaira Nuova',
   }),
 }));
 
@@ -74,6 +79,8 @@ const LABELS: AddPlayerDialogLabels = {
   confirmCta: 'Aggiungi',
   cancelCta: 'Annulla',
   awaitingConfirmationHint: 'Gli chiediamo di confermare.',
+  searchNoResultsHint: 'Nessuno trovato: aggiungilo come ospite.',
+  addAsGuestCta: 'Aggiungi come ospite',
   errorProposalDeclined: 'Ha già rifiutato.',
   errorNoColorAvailable: 'Nessun colore disponibile.',
   errorDuplicateName: 'Nome duplicato.',
@@ -287,6 +294,60 @@ describe('AddPlayerDialog (#2505)', () => {
   });
 
   // #5150: a seat takes 50 characters, a profile name up to 128. Sent whole, the server refuses it.
+  // #5447: the search finds only who played with the host or chose to be found; everyone else is a guest, by name.
+  it('registered mode, nobody found: points at the guest seat, with the name typed so far', async () => {
+    mutateMock.mockImplementation((_req, { onSuccess }) => onSuccess?.());
+    render(
+      <AddPlayerDialog
+        sessionId={SESSION_ID}
+        players={[]}
+        open={true}
+        onClose={vi.fn()}
+        labels={LABELS}
+      />,
+      { wrapper: makeWrapper(new QueryClient()) }
+    );
+
+    fireEvent.click(screen.getByText('Utente registrato'));
+    fireEvent.change(screen.getByPlaceholderText('Cerca per nome…'), {
+      target: { value: 'Zaira Nuova' },
+    });
+
+    expect(screen.getByText('Nessuno trovato: aggiungilo come ospite.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi come ospite' }));
+
+    expect(screen.getByRole('tab', { name: 'Ospite' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByPlaceholderText('Es. Marco')).toHaveValue('Zaira Nuova');
+
+    fireEvent.click(screen.getByText('Aggiungi'));
+    await waitFor(() => expect(mutateMock).toHaveBeenCalledOnce());
+    expect(mutateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ displayName: 'Zaira Nuova', userId: undefined }),
+      expect.anything()
+    );
+  });
+
+  it('registered mode: no hint when the search found somebody', () => {
+    render(
+      <AddPlayerDialog
+        sessionId={SESSION_ID}
+        players={[]}
+        open={true}
+        onClose={vi.fn()}
+        labels={LABELS}
+      />,
+      { wrapper: makeWrapper(new QueryClient()) }
+    );
+
+    fireEvent.click(screen.getByText('Utente registrato'));
+    fireEvent.change(screen.getByPlaceholderText('Cerca per nome…'), {
+      target: { value: 'Giulia' },
+    });
+
+    expect(screen.queryByText('Nessuno trovato: aggiungilo come ospite.')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aggiungi come ospite' })).not.toBeInTheDocument();
+  });
+
   it('registered mode: a profile name over the limit is cut to the seat limit', async () => {
     mutateMock.mockImplementation((_req, { onSuccess }) => onSuccess?.());
     render(

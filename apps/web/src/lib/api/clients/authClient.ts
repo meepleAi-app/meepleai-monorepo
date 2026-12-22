@@ -86,6 +86,8 @@ export interface UpdatePreferencesRequest {
   showProfile?: boolean;
   showActivity?: boolean;
   showLibrary?: boolean;
+  /** #5447: whether the accounts that never played with this user find them by name. */
+  findableByName?: boolean;
 }
 
 export interface ChangePasswordRequest {

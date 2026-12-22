@@ -1,0 +1,10 @@
+{
+  "language": "en",
+  "theme": "system",
+  "emailNotifications": true,
+  "dataRetentionDays": 90,
+  "showProfile": true,
+  "showActivity": true,
+  "showLibrary": true,
+  "findableByName": true
+}

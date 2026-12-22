@@ -18,5 +18,7 @@ internal record UserProfileDto(
     int DataRetentionDays,
     bool ShowProfile = true,
     bool ShowActivity = true,
-    bool ShowLibrary = true
+    bool ShowLibrary = true,
+    // #5447: «they can find me by name», off by default.
+    bool FindableByName = false
 );

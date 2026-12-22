@@ -35,6 +35,11 @@ export interface PlayerInviteAutocompleteLabels {
    * `searchAriaLabel`, which is an input *label*, not a status announcement.
    */
   readonly searching: string;
+  /**
+   * #5447: shown when a search by name came back empty. The search finds only who already played with the organizer
+   * or chose to be found by name: everyone else is invited by email, and the hint says so.
+   */
+  readonly noResults: string;
 }
 
 export interface PlayerInviteAutocompleteProps {
@@ -46,6 +51,8 @@ export interface PlayerInviteAutocompleteProps {
   readonly onAddInvitee: (invitee: Invitee) => void;
   readonly onRemoveInvitee: (key: string) => void;
   readonly isSearching?: boolean;
+  /** #5447: a search for the term shown ran and found nobody (`usePlayerSearch().foundNobody`). */
+  readonly foundNobody?: boolean;
   readonly maxCombinedInvitees?: number;
   readonly labels: PlayerInviteAutocompleteLabels;
 }
@@ -65,6 +72,7 @@ export function PlayerInviteAutocomplete({
   onAddInvitee,
   onRemoveInvitee,
   isSearching = false,
+  foundNobody = false,
   maxCombinedInvitees = 49,
   labels,
 }: PlayerInviteAutocompleteProps): ReactElement {
@@ -206,6 +214,17 @@ export function PlayerInviteAutocomplete({
         // not the input's aria-label.
         <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
           {labels.searching}
+        </p>
+      )}
+
+      {foundNobody && !queryLooksLikeEmail && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-xs text-muted-foreground"
+          data-slot="game-night-create-step3-no-results"
+        >
+          {labels.noResults}
         </p>
       )}
 

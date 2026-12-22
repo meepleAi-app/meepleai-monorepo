@@ -36,6 +36,8 @@ interface Preferences {
   emailNotifications: boolean;
   theme: 'light' | 'dark' | 'system';
   dataRetentionDays: number;
+  /** #5447: required by UserPreferencesSchema; the backend always sends it. */
+  findableByName: boolean;
 }
 
 /**
@@ -64,6 +66,7 @@ async function setupAppearanceMocks(page: Page) {
     emailNotifications: true,
     theme: 'system',
     dataRetentionDays: 365,
+    findableByName: false,
   };
   const savedPayloads: Record<string, unknown>[] = [];
 

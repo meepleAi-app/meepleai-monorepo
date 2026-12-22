@@ -47,6 +47,8 @@ internal class UpdatePreferencesCommandHandler : ICommandHandler<UpdatePreferenc
             command.ShowActivity ?? user.ShowActivity,
             command.ShowLibrary ?? user.ShowLibrary);
 
+        user.SetFindableByName(command.FindableByName ?? user.FindableByName);
+
         // Persist updates
         await _userRepository.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -66,7 +68,8 @@ internal class UpdatePreferencesCommandHandler : ICommandHandler<UpdatePreferenc
             user.DataRetentionDays,
             user.ShowProfile,
             user.ShowActivity,
-            user.ShowLibrary
+            user.ShowLibrary,
+            user.FindableByName
         );
     }
 }

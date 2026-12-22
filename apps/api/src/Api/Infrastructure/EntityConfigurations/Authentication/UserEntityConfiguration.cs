@@ -31,6 +31,8 @@ internal class UserEntityConfiguration : IEntityTypeConfiguration<UserEntity>
         builder.Property(e => e.EmailNotifications).IsRequired().HasDefaultValue(true);
         builder.Property(e => e.Theme).IsRequired().HasMaxLength(20).HasDefaultValue("system");
         builder.Property(e => e.DataRetentionDays).IsRequired().HasDefaultValue(90);
+        // #5447: off by default, for the rows that exist too: nobody chose to be found before the setting existed.
+        builder.Property(e => e.FindableByName).IsRequired().HasDefaultValue(false);
 
         // AUTH-07: Two-Factor Authentication
         builder.Property(e => e.TotpSecretEncrypted).HasMaxLength(512);

@@ -1026,8 +1026,9 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
-            latecomer = SeedUser(db, "Arriva Tardi");
-            watcher = SeedUser(db, "Guarda Soltanto");
+            // #5447: neither sat at the night, so the organizer can propose them a seat only if they chose to be found.
+            latecomer = SeedUser(db, "Arriva Tardi", findableByName: true);
+            watcher = SeedUser(db, "Guarda Soltanto", findableByName: true);
             await db.SaveChangesAsync();
         }
 
@@ -1483,7 +1484,7 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
         return (organizer, friend, gameId);
     }
 
-    private static Guid SeedUser(MeepleAiDbContext db, string displayName)
+    private static Guid SeedUser(MeepleAiDbContext db, string displayName, bool findableByName = false)
     {
         var userId = Guid.NewGuid();
         db.Users.Add(new UserEntity
@@ -1497,6 +1498,7 @@ public sealed class GameNightLiveGameBridgeIntegrationTests
             Status = "Active",
             EmailVerified = true,
             CreatedAt = DateTime.UtcNow,
+            FindableByName = findableByName,
         });
         return userId;
     }

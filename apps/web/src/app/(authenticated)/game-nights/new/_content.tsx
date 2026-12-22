@@ -115,6 +115,7 @@ export function buildWizardLabels(
       inviteeCount: count => t('gameNightCreate.step3.inviteeCount', { count }),
       limitWarning: max => t('gameNightCreate.step3.limitWarning', { max }),
       searching: t('gameNightCreate.step3.searching'),
+      noResults: t('gameNightCreate.step3.noResults'),
     },
     step4: {
       label: t('gameNightCreate.step4.label'),
@@ -375,6 +376,7 @@ export function NewGameNightContent(): ReactElement {
         onPlayerSearchQueryChange={setPlayerSearchQuery}
         playerSearchResults={playerSearch.data ?? []}
         isSearchingPlayers={playerSearch.isFetching}
+        playerSearchFoundNobody={playerSearch.foundNobody}
         regulars={regularsQuery.data ?? []}
         libraryGames={libraryGames}
         gameSearch={gameSearch}

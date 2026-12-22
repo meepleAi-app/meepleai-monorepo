@@ -208,6 +208,7 @@ describe('AuthClient - Profile & Preferences', () => {
           showProfile: true,
           showActivity: true,
           showLibrary: true,
+          findableByName: false, // #5447: required, the backend always sends it
         };
 
         mockFetch.mockResolvedValueOnce({

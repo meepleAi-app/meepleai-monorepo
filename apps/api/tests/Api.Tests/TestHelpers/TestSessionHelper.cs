@@ -128,6 +128,25 @@ internal static class TestSessionHelper
     }
 
     /// <summary>
+    /// #5447: turns on «they can find me by name» for <paramref name="userId"/>. A seat of a live game is proposed only to
+    /// an account the host can find (<c>PlayerFindability</c>): a test about the proposal, not about the reach, proposes to
+    /// an account that chose to be found. The reach itself is <c>UserSearchFindabilityEndpointTests</c>'.
+    /// </summary>
+    public static async Task MakeFindableByNameAsync(
+        MeepleAiDbContext dbContext,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        // An update statement, not a tracked entity: the context's default is NoTracking (PERF-06), and a property set on
+        // an untracked entity is saved by nobody.
+        var updated = await dbContext.Set<UserEntity>()
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(set => set.SetProperty(u => u.FindableByName, true), cancellationToken);
+        if (updated != 1)
+            throw new InvalidOperationException($"No account {userId} to make findable by name.");
+    }
+
+    /// <summary>
     /// Creates a user and session in the database with the specified role.
     /// </summary>
     private static async Task<(Guid UserId, string RawToken)> CreateSessionAsync(

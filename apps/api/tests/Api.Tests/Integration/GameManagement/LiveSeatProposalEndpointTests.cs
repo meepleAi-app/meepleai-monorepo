@@ -364,7 +364,9 @@ public sealed class LiveSeatProposalEndpointTests : IClassFixture<LiveSeatPropos
         return await WithDbAsync(async db =>
         {
             var hostId = await SeedUserAsync(db, $"anna.verdi@{domain}", hostName);
-            var strangerId = await SeedUserAsync(db, $"marta.rossi@{domain}", ProfileName);
+            // #5447: a seat is proposed only to an account the host can find by name. The stranger never played with
+            // the host, so they chose to be found: these tests are about the proposal, the reach is UserSearchFindability's.
+            var strangerId = await SeedUserAsync(db, $"marta.rossi@{domain}", ProfileName, findableByName: true);
             var nobodyId = await SeedUserAsync(db, $"terzo@{domain}", "Terzo");
             var (_, hostToken) = await TestSessionHelper.CreateUserSessionAsync(db, hostId, Ct);
             var (_, strangerToken) = await TestSessionHelper.CreateUserSessionAsync(db, strangerId, Ct);
@@ -467,7 +469,8 @@ public sealed class LiveSeatProposalEndpointTests : IClassFixture<LiveSeatPropos
 
     private Task<T> WithDbAsync<T>(Func<MeepleAiDbContext, Task<T>> work) => ReadAsync(work);
 
-    private static async Task<Guid> SeedUserAsync(MeepleAiDbContext db, string email, string displayName)
+    private static async Task<Guid> SeedUserAsync(
+        MeepleAiDbContext db, string email, string displayName, bool findableByName = false)
     {
         var userId = Guid.NewGuid();
         db.Users.Add(new UserEntity
@@ -481,6 +484,7 @@ public sealed class LiveSeatProposalEndpointTests : IClassFixture<LiveSeatPropos
             Status = "Active",
             EmailVerified = true,
             CreatedAt = DateTime.UtcNow,
+            FindableByName = findableByName,
         });
         await db.SaveChangesAsync();
         return userId;

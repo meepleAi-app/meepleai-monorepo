@@ -110,7 +110,8 @@ internal sealed class StartImprovvisataSessionCommandHandler
             displayName: "Host",
             color: PlayerColor.Red,
             timeProvider: _timeProvider,
-            role: PlayerRole.Host);
+            role: PlayerRole.Host,
+            linkedByTheAccount: true); // #5447: the caller seats themselves
 
         // 5. Stage the LiveGameSession via repository (mapper populates the full entity
         //    including child collections + all jsonb columns). Previously a second manual

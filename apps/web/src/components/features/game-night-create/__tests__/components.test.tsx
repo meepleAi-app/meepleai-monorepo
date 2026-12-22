@@ -70,6 +70,7 @@ const playerLabels = {
   inviteeCount: (n: number) => `${n} invitati`,
   limitWarning: (max: number) => `Max ${max} invitati`,
   searching: 'Ricerca…',
+  noResults: 'Nessuno trovato: invita per email.',
 };
 
 const gameLabels = {
@@ -327,6 +328,59 @@ describe('PlayerInviteAutocomplete', () => {
         labels={playerLabels}
       />
     );
+    expect(screen.getByRole('button', { name: playerLabels.addEmail })).toBeInTheDocument();
+  });
+
+  // #5447: the search finds only who played with the organizer or chose to be found; everyone else is invited by email.
+  it('points at the email invitation when the search by name found nobody', () => {
+    render(
+      <PlayerInviteAutocomplete
+        invitees={[]}
+        searchResults={[]}
+        regulars={[]}
+        query="Zaira"
+        onQueryChange={vi.fn()}
+        onAddInvitee={vi.fn()}
+        onRemoveInvitee={vi.fn()}
+        foundNobody
+        labels={playerLabels}
+      />
+    );
+    expect(screen.getByText(playerLabels.noResults)).toBeInTheDocument();
+  });
+
+  it('says nothing while the search has not come back empty', () => {
+    render(
+      <PlayerInviteAutocomplete
+        invitees={[]}
+        searchResults={[]}
+        regulars={[]}
+        query="Zaira"
+        onQueryChange={vi.fn()}
+        onAddInvitee={vi.fn()}
+        onRemoveInvitee={vi.fn()}
+        isSearching
+        labels={playerLabels}
+      />
+    );
+    expect(screen.queryByText(playerLabels.noResults)).not.toBeInTheDocument();
+  });
+
+  it('does not repeat the hint once the term is an address: the email button is there', () => {
+    render(
+      <PlayerInviteAutocomplete
+        invitees={[]}
+        searchResults={[]}
+        regulars={[]}
+        query="zaira@example.com"
+        onQueryChange={vi.fn()}
+        onAddInvitee={vi.fn()}
+        onRemoveInvitee={vi.fn()}
+        foundNobody
+        labels={playerLabels}
+      />
+    );
+    expect(screen.queryByText(playerLabels.noResults)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: playerLabels.addEmail })).toBeInTheDocument();
   });
 });

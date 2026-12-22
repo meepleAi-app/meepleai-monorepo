@@ -152,7 +152,9 @@ internal class AddPlayerToLiveSessionCommandHandler : ICommandHandler<AddPlayerT
                 command.Color,
                 _timeProvider,
                 command.Role,
-                command.AvatarUrl);
+                command.AvatarUrl,
+                // #5447: the caller linking their own account consents to the seat; an internal caller seats others.
+                linkedByTheAccount: command is { RequestedByUserId: { } requester, UserId: { } target } && target == requester);
     }
 }
 

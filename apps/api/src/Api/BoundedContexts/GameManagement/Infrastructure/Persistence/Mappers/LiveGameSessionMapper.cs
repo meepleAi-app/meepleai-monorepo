@@ -85,6 +85,7 @@ internal static class LiveGameSessionMapper
                 ProposedUserId = player.ProposedUserId, // #5368
                 ProposedAt = player.ProposedAt,
                 DeclinedByUserId = player.DeclinedByUserId,
+                ConsentedAt = player.ConsentedAt, // #5447
                 DisplayName = player.DisplayName,
                 Color = player.Color.ToString(),
                 Role = player.Role.ToString(),
@@ -217,6 +218,8 @@ internal static class LiveGameSessionMapper
             // #5368: after Deactivate, which drops a proposal (an inactive seat never keeps one).
             domainPlayer.RestoreProposal(
                 entityPlayer.ProposedUserId, entityPlayer.ProposedAt, entityPlayer.DeclinedByUserId);
+            // #5447: without it, the next save of the session would write the consent back as null.
+            domainPlayer.RestoreConsent(entityPlayer.ConsentedAt);
         }
 
         var teams = entity.Teams.Select(t => new LiveSessionTeam(

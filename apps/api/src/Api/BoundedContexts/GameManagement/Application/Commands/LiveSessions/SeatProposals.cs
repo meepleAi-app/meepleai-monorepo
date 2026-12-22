@@ -29,8 +29,8 @@ internal static class SeatProposals
 
     /// <summary>
     /// Il controllo che precede ogni proposta, prima di scrivere qualunque cosa: tutti gli account di
-    /// <paramref name="userIds"/> devono potersi proporre (<see cref="CanProposeSeatsQuery"/>, il punto in cui #5447 metterà
-    /// chi si può proporre). Altrimenti un 422 <see cref="PlayerNotFoundErrorCode"/>, uguale per un id inesistente e per uno
+    /// <paramref name="userIds"/> devono potersi proporre (<see cref="CanProposeSeatsQuery"/>: #5447, chi il proponente può
+    /// trovare per nome). Altrimenti un 422 <see cref="PlayerNotFoundErrorCode"/>, uguale per un id inesistente e per uno
     /// che non si può proporre.
     /// </summary>
     public static async Task EnsureProposableAsync(

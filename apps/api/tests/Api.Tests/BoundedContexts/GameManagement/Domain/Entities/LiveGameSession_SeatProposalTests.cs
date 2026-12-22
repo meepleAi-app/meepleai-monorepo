@@ -218,4 +218,65 @@ public sealed class LiveGameSession_SeatProposalTests
 
         session.AddProposedPlayer(other, "Paolo", PlayerColor.Green, _time).ProposedUserId.Should().Be(other);
     }
+
+    // ── #5447: the account's consent to the seat ──────────────────────────────────────
+
+    [Fact]
+    [Trait("Issue", "5447")]
+    public void AcceptSeatProposal_WritesTheConsent_AtTheTimeOfTheAnswer()
+    {
+        var session = NewSession();
+        var seat = session.AddProposedPlayer(_stranger, "Luca", PlayerColor.Blue, _time);
+        seat.ConsentedAt.Should().BeNull("a proposal is the creator's word alone");
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        var accepted = session.AcceptSeatProposal(_stranger, "Luca Bianchi", _time);
+
+        accepted.ConsentedAt.Should().Be(_time.GetUtcNow().UtcDateTime,
+            "after the answer the proposal is gone, and this is what tells an acceptance from a direct link");
+    }
+
+    [Fact]
+    [Trait("Issue", "5447")]
+    public void DeclineSeatProposal_WritesNoConsent()
+    {
+        var session = NewSession();
+        session.AddProposedPlayer(_stranger, "Luca", PlayerColor.Blue, _time);
+
+        session.DeclineSeatProposal(_stranger, _time).ConsentedAt.Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Issue", "5447")]
+    public void AddPlayer_LinkedByTheAccountItself_CarriesTheConsent()
+    {
+        var session = LiveGameSession.Create(Guid.NewGuid(), _creator, "Catan", _time);
+
+        var own = session.AddPlayer(_creator, "Anna", PlayerColor.Red, _time, linkedByTheAccount: true);
+
+        own.ConsentedAt.Should().Be(_time.GetUtcNow().UtcDateTime);
+    }
+
+    [Fact]
+    [Trait("Issue", "5447")]
+    public void AddPlayer_LinkedBySomebodyElse_CarriesNoConsent()
+    {
+        var session = NewSession();
+
+        // The internal path that seats others on their behalf (a night that starts), and every link older than #5368.
+        var linked = session.AddPlayer(_stranger, "Luca", PlayerColor.Blue, _time);
+
+        linked.UserId.Should().Be(_stranger);
+        linked.ConsentedAt.Should().BeNull();
+    }
+
+    [Fact]
+    [Trait("Issue", "5447")]
+    public void AddPlayer_AGuestCannotConsent()
+    {
+        var session = NewSession();
+
+        FluentActions.Invoking(() => session.AddPlayer(null, "Ospite", PlayerColor.Blue, _time, linkedByTheAccount: true))
+            .Should().Throw<ValidationException>();
+    }
 }

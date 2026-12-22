@@ -42,7 +42,8 @@ internal class GetUserProfileQueryHandler : IQueryHandler<GetUserProfileQuery, U
             DataRetentionDays: user.DataRetentionDays,
             ShowProfile: user.ShowProfile,
             ShowActivity: user.ShowActivity,
-            ShowLibrary: user.ShowLibrary
+            ShowLibrary: user.ShowLibrary,
+            FindableByName: user.FindableByName
         );
     }
 }

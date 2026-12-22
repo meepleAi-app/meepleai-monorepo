@@ -23,4 +23,7 @@ internal record UpdatePreferencesCommand : ICommand<UserProfileDto>
     public bool? ShowProfile { get; init; }
     public bool? ShowActivity { get; init; }
     public bool? ShowLibrary { get; init; }
+
+    /// <summary>#5447: «they can find me by name»; <c>null</c> keeps the saved value.</summary>
+    public bool? FindableByName { get; init; }
 }

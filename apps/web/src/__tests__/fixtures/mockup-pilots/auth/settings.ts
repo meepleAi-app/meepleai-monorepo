@@ -19,6 +19,7 @@ export function mswForSettingsState(state: SettingsState) {
     return [
       http.get('*/api/v1/auth/2fa/status', () => new Promise<Response>(() => {})),
       http.get('*/api/v1/users/me/preferences', () => new Promise<Response>(() => {})),
+      http.get('*/api/v1/users/preferences', () => new Promise<Response>(() => {})),
     ];
   }
   if (state === 'error') {
@@ -35,6 +36,19 @@ export function mswForSettingsState(state: SettingsState) {
         theme: 'light',
         language: 'it',
         timezone: 'Europe/Rome',
+      })
+    ),
+    // #5447: the profile section reads «they can find me by name» from here (UserPreferencesDto).
+    http.get('*/api/v1/users/preferences', () =>
+      HttpResponse.json({
+        language: 'it',
+        theme: 'light',
+        emailNotifications: true,
+        dataRetentionDays: 90,
+        showProfile: true,
+        showActivity: true,
+        showLibrary: true,
+        findableByName: false,
       })
     ),
     http.get('*/api/v1/auth/me', () =>

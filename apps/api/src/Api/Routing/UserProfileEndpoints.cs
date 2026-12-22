@@ -267,7 +267,8 @@ internal static class UserProfileEndpoints
                 DataRetentionDays = payload.DataRetentionDays,
                 ShowProfile = payload.ShowProfile,
                 ShowActivity = payload.ShowActivity,
-                ShowLibrary = payload.ShowLibrary
+                ShowLibrary = payload.ShowLibrary,
+                FindableByName = payload.FindableByName
             };
 
             var updatedProfile = await mediator.Send(command, ct).ConfigureAwait(false);
@@ -286,7 +287,9 @@ internal static class UserProfileEndpoints
 
 **Authorization**: Requires active session (cookie-based authentication).
 
-**Request Body**: UpdatePreferencesPayload with any of language, theme, emailNotifications, dataRetentionDays, showProfile, showActivity, showLibrary.
+**Request Body**: UpdatePreferencesPayload with any of language, theme, emailNotifications, dataRetentionDays, showProfile, showActivity, showLibrary, findableByName.
+
+**findableByName** (#5447): «they can find me by name», off by default. Off, `GET /users/search` shows the account only to who already played with it.
 
 **Response**: Updated UserProfileDto with all profile information including new preferences.")
         .Produces<UserProfileDto>(200)
@@ -315,18 +318,7 @@ internal static class UserProfileEndpoints
             logger.LogInformation("Preferences retrieved for user {UserId}", session.Principal!.Subject.Id);
 
             // Extract preferences from full profile
-            var preferences = new
-            {
-                language = userProfile!.Language,
-                theme = userProfile.Theme,
-                emailNotifications = userProfile.EmailNotifications,
-                dataRetentionDays = userProfile.DataRetentionDays,
-                showProfile = userProfile.ShowProfile,
-                showActivity = userProfile.ShowActivity,
-                showLibrary = userProfile.ShowLibrary
-            };
-
-            return Results.Json(preferences);
+            return Results.Json(UserPreferencesDto.From(userProfile!));
         })
         .RequireSession()
         .RequireAuthorization()
@@ -337,8 +329,8 @@ internal static class UserProfileEndpoints
 
 **Authorization**: Requires active session (cookie-based authentication).
 
-**Response**: UserPreferences object with current settings.")
-        .Produces(200)
+**Response**: UserPreferencesDto with current settings, findableByName (#5447) included.")
+        .Produces<UserPreferencesDto>(200)
         .Produces(401);
     }
 
@@ -664,4 +656,5 @@ internal record UpdatePreferencesPayload(
     int? DataRetentionDays = null,
     bool? ShowProfile = null,
     bool? ShowActivity = null,
-    bool? ShowLibrary = null);
+    bool? ShowLibrary = null,
+    bool? FindableByName = null);

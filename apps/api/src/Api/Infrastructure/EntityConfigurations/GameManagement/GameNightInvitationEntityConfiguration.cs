@@ -19,6 +19,9 @@ namespace Api.Infrastructure.EntityConfigurations.GameManagement;
 ///         in <c>CreateGameNightInvitationByEmailCommand</c>.</item>
 ///   <item><c>IX_game_night_invitations_event_status</c> — composite on
 ///         (GameNightId, Status), supports the AcceptedSoFar count.</item>
+///   <item><c>IX_game_night_invitations_responded_by_user_id</c> — on RespondedByUserId, only where
+///         there is one: #5447, the nights where an account sits as an email guest
+///         (<c>PlayerFindability</c>, at every user search).</item>
 /// </list>
 /// </para>
 /// <para>
@@ -71,6 +74,12 @@ internal class GameNightInvitationEntityConfiguration
 
         builder.HasIndex(i => new { i.GameNightId, i.Status })
             .HasDatabaseName("IX_game_night_invitations_event_status");
+
+        // #5447: the user search starts from the nights of the caller, and an email guest's nights are found by the
+        // account that answered. Most invitations are never answered by an account: the index holds only those that are.
+        builder.HasIndex(i => i.RespondedByUserId)
+            .HasDatabaseName("IX_game_night_invitations_responded_by_user_id")
+            .HasFilter("responded_by_user_id IS NOT NULL");
 
         builder.HasOne<GameNightEventEntity>()
             .WithMany()

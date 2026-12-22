@@ -310,6 +310,11 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
 
     /// <summary>
     /// Adds a player to the session. The first player is automatically assigned Host role.
+    /// <para>
+    /// #5447: <paramref name="linkedByTheAccount"/> says that whoever asks is the owner of <paramref name="userId"/>, so
+    /// the seat carries the account's consent (<see cref="LiveSessionPlayer.ConsentedAt"/>). Without it a linked seat is
+    /// a relation somebody else wrote: the internal senders that seat others on their behalf (the start of a night).
+    /// </para>
     /// </summary>
     public LiveSessionPlayer AddPlayer(
         Guid? userId,
@@ -317,8 +322,12 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
         PlayerColor color,
         TimeProvider? timeProvider = null,
         PlayerRole? role = null,
-        string? avatarUrl = null)
+        string? avatarUrl = null,
+        bool linkedByTheAccount = false)
     {
+        if (linkedByTheAccount && userId is null)
+            throw new ValidationException("A guest seat has no account to link itself");
+
         if (Status == LiveSessionStatus.Completed)
             throw StatusConflict("Cannot add players to a completed session");
 
@@ -348,6 +357,9 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
             assignedRole,
             now,
             avatarUrl);
+
+        if (linkedByTheAccount)
+            player.RecordOwnLink(now);
 
         _players.Add(player);
         _turnOrder.Add(playerId);
@@ -431,9 +443,10 @@ internal sealed class LiveGameSession : AggregateRoot<Guid>
                 && string.Equals(p.DisplayName.Trim().ToLowerInvariant(), normalizedName, StringComparison.Ordinal)))
             throw new DomainException($"Player with display name '{displayName}' already exists in this session");
 
-        player.AcceptProposal(displayName!);
+        var now = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        player.AcceptProposal(displayName!, now);
 
-        UpdatedAt = (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+        UpdatedAt = now;
         AddDomainEvent(new LiveSessionSeatLinkedEvent(Id, player.Id, userId, player.DisplayName));
 
         return player;

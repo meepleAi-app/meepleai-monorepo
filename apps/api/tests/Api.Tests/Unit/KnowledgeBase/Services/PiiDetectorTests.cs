@@ -473,6 +473,47 @@ public class PiiDetectorTests
                 m.OriginalValue == "3782 822463 10005");
     }
 
+    [Theory]
+    [InlineData("4190 6212 9269 7563 457")]
+    [InlineData("6214 8301 2345 6789 012")]
+    [InlineData("6759-4123-4567-8901-238")]
+    [InlineData("4000 0012 3456 7899 000")]
+    public void Scan_ANineteenDigitCardInGroupsOfFourThenThree_IsRedactedWhole(string number)
+    {
+        // Visa, UnionPay and Maestro issue cards of 19 digits. The pattern took only the first four groups, and with
+        // the Luhn check over those 16 digits the first three rows were left whole in clear: on main-dev, which took
+        // the groups without a check, only the last three digits were. In the last row the first 16 digits are a card
+        // too (recomputed), and the 19 are still taken whole.
+        var result = _detector.Scan($"Carta {number} grazie");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == number);
+    }
+
+    [Theory]
+    [InlineData("4111 1111 1111 1111 123", "4111 1111 1111 1111")]
+    [InlineData("5500-0000-0000-0004-737", "5500-0000-0000-0004")]
+    public void Scan_ACardOfSixteenDigitsFollowedByThreeMore_IsTakenForItsSixteen(string text, string card)
+    {
+        // The 19 digits fail the Luhn check and the first 16 pass it (recomputed): the card is the first four groups.
+        var result = _detector.Scan($"Carta {text} grazie");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == card);
+    }
+
+    [Theory]
+    [InlineData("4111111111111111123")]
+    [InlineData("8000 0000 0000 0003 123")]
+    public void Scan_NineteenDigitsThatFailTheCheck_AreNotACardUnlessTheirFourGroupsAre(string number)
+    {
+        // Both fail the Luhn check, and in both the first 16 digits pass it (recomputed). Only digits in groups are
+        // checked again on their first four, and those must start like a card too: 8 is no network's.
+        var result = _detector.Scan($"Ordine {number} spedito");
+
+        result.Matches.Should().NotContain(m => m.Type == PiiType.CreditCard);
+    }
+
     [Fact]
     public void ScanAndRedact_AfterARejectedCandidate_TheSearchStartsAgainRightAfterItsStart()
     {

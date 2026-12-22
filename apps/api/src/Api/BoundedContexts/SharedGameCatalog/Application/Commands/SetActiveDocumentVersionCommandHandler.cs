@@ -70,8 +70,10 @@ internal sealed class SetActiveDocumentVersionCommandHandler : ICommandHandler<S
 
         // Update repository with race condition protection
         // The unique partial index ix_shared_game_documents_single_active ensures
-        // only ONE active document per (shared_game_id, document_type) at DB level
-        _repository.Update(document);
+        // only ONE active document per (shared_game_id, document_type) at DB level.
+        // #5544: UpdateAsync writes the fields the domain changes onto the stored row; the old Update rewrote the
+        // whole row from the mapper, which reset the approval of the version being activated.
+        await _repository.UpdateAsync(document, cancellationToken).ConfigureAwait(false);
 
         try
         {

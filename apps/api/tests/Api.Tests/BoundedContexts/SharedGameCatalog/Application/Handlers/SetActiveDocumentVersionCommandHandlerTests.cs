@@ -71,7 +71,7 @@ public class SetActiveDocumentVersionCommandHandlerTests
             Times.Once);
 
         _repositoryMock.Verify(
-            r => r.Update(document),
+            r => r.UpdateAsync(document, It.IsAny<CancellationToken>()),
             Times.Once);
 
         _unitOfWorkMock.Verify(
@@ -142,7 +142,7 @@ public class SetActiveDocumentVersionCommandHandlerTests
             Times.Never);
 
         _repositoryMock.Verify(
-            r => r.Update(It.IsAny<SharedGameDocument>()),
+            r => r.UpdateAsync(It.IsAny<SharedGameDocument>(), It.IsAny<CancellationToken>()),
             Times.Never);
 
         _unitOfWorkMock.Verify(

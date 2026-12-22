@@ -140,6 +140,64 @@ public class ApproveDocumentForRagProcessingCommandHandlerTests
     }
 
     [Fact]
+    [Trait("Issue", "5544")]
+    public async Task Handle_WithPendingDocument_WritesTheApprovalOnTheRow_ThenSaves_ThenPublishes()
+    {
+        // #5544: the document is read detached, so SaveChangesAsync alone writes nothing. The approval reaches the
+        // row through UpdateAsync, before the save; the event goes out only after it.
+        var document = CreatePendingDocument();
+        var command = new ApproveDocumentForRagProcessingCommand(DocumentId: document.Id, ApprovedBy: TestAdminId);
+        var calls = new List<string>();
+
+        _documentRepositoryMock
+            .Setup(r => r.GetByIdAsync(document.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(document);
+        _documentRepositoryMock
+            .Setup(r => r.UpdateAsync(It.IsAny<SharedGameDocument>(), It.IsAny<CancellationToken>()))
+            .Callback<SharedGameDocument, CancellationToken>((written, _) =>
+            {
+                written.ApprovalStatus.Should().Be(DocumentApprovalStatus.Approved, "the row gets the approved document");
+                calls.Add("update");
+            })
+            .Returns(Task.CompletedTask);
+        _unitOfWorkMock
+            .Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => calls.Add("save"))
+            .ReturnsAsync(1);
+        _mediatorMock
+            .Setup(m => m.Publish(It.IsAny<DocumentApprovedForRagEvent>(), It.IsAny<CancellationToken>()))
+            .Callback(() => calls.Add("publish"))
+            .Returns(Task.CompletedTask);
+
+        await _handler.Handle(command, CancellationToken.None);
+
+        calls.Should().Equal("update", "save", "publish");
+        _documentRepositoryMock.Verify(r => r.UpdateAsync(document, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    [Trait("Issue", "5544")]
+    public async Task Handle_WhenTheSaveFails_DoesNotPublishTheEvent()
+    {
+        var document = CreatePendingDocument();
+        var command = new ApproveDocumentForRagProcessingCommand(DocumentId: document.Id, ApprovedBy: TestAdminId);
+
+        _documentRepositoryMock
+            .Setup(r => r.GetByIdAsync(document.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(document);
+        _unitOfWorkMock
+            .Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("save failed"));
+
+        var act = () => _handler.Handle(command, CancellationToken.None);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("save failed");
+        _mediatorMock.Verify(
+            m => m.Publish(It.IsAny<DocumentApprovedForRagEvent>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
     public async Task Handle_WithoutNotes_ApprovesWithNullNotes()
     {
         // Arrange
@@ -203,6 +261,9 @@ public class ApproveDocumentForRagProcessingCommandHandlerTests
         var exception = (await act.Should().ThrowAsync<ConflictException>()).Which;
 
         exception.Message.Should().Contain("Document approval failed");
+        _documentRepositoryMock.Verify(
+            r => r.UpdateAsync(It.IsAny<SharedGameDocument>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]

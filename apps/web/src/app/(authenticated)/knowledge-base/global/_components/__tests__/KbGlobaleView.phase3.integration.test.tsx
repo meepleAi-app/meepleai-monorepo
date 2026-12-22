@@ -159,7 +159,7 @@ const DOC_FIXTURE = {
 
 // Single-doc detail envelope (KbDocDetailSchema) returned by GET /kb-docs/:id.
 // Mounting with ?docId triggers useKbDocDetail → GET /kb-docs/:id; without a
-// handler MSW lets it hit the network → "network error" → the app's resilience
+// handler the setup refuses it (#5548) → "network error" → the app's resilience
 // retry (3×, ~1s backoff) delays the editor mount past the waitFor timeout,
 // making S4 flaky in-file and deterministically failing in isolation (#2537).
 const DOC_DETAIL_FIXTURE = {

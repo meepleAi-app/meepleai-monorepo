@@ -26,6 +26,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => mockPathname }));
 const getInProgress = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/api', () => ({ api: { liveSessions: { getInProgress } } }));
 
+// The SLO beacon `SafeImg` fires for a blocked BGG cover (ADR-059 §5): recorded here, so its POST to
+// /api/metrics/bgg-attempt never leaves the process (#5548).
+const reportBggAttempt = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/images/bgg-attempt-beacon', () => ({ reportBggAttempt }));
+
 const NOW = new Date('2026-12-20T20:00:00.000Z');
 const MIN = 60_000;
 const minutesAgo = (minutes: number): string =>
@@ -87,6 +92,7 @@ const bar = (): HTMLElement | null =>
 beforeEach(() => {
   mockPathname = '/library';
   getInProgress.mockReset();
+  reportBggAttempt.mockClear();
 });
 
 afterEach(() => {
@@ -239,6 +245,8 @@ describe('LiveSessionBar — cosa mostra', () => {
     await screen.findByRole('complementary', { name: 'Partita in corso' });
     expect(document.querySelector('img')).toBeNull();
     expect(document.querySelector('[data-slot="live-session-bar-thumb"]')).toHaveClass('bg-tint');
+    // Blocked is half of the guard's contract: the attempt is also counted, for the SLO=0 metric.
+    expect(reportBggAttempt).toHaveBeenCalledWith('https://cf.geekdo-images.com/abc/pic1.jpg');
   });
 });
 

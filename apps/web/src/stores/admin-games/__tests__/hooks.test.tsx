@@ -314,8 +314,11 @@ describe('Admin Games Data Fetching Hooks', () => {
       useAdminGamesStore.getState().reset();
     });
 
-    // Set up default handlers
+    // Set up default handlers. useAdminGamesInit also reads the pending deletes for the badge (#5548): none.
     server.use(
+      http.get(`${API_BASE}/api/v1/admin/shared-games/pending-deletes`, () =>
+        HttpResponse.json({ items: [], total: 0, page: 1, pageSize: 100 })
+      ),
       http.get(`${API_BASE}/api/v1/admin/shared-games`, () => {
         return HttpResponse.json({
           items: [createMockSharedGame()],

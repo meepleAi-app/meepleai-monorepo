@@ -1,41 +1,40 @@
 /**
  * Unit tests for logger service
  *
- * Vitest Migration (Issue #1503):
- * - ✅ Migrated from Jest to Vitest
- * - ✅ Uses MSW 2.x for API mocking
- * - ✅ Test isolation via server.resetHandlers()
+ * Vitest Migration (Issue #1503): migrated from Jest to Vitest.
+ *
+ * The remote POST to /api/v1/logs is answered by the fetch spy in beforeEach, not by MSW; every other request goes on
+ * to MSW (#5548).
  */
 
-import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { server } from '@/__tests__/mocks/server';
 import { getLogger, resetLogger, LogLevel } from '../logger';
 import { ApiError } from '../errors';
-import { server } from '@/__tests__/mocks/server';
-import { http, HttpResponse } from 'msw';
+
+// MSW's fetch: the setup patched it before this module loaded. Taken here rather than in beforeEach, where a spy left
+// by an afterEach that threw would be taken instead, and would call itself.
+const mswFetch = global.fetch;
 
 describe('Logger', () => {
   let fetchSpy: any;
-
-  // Setup MSW handler for logging endpoint
-  beforeAll(() => {
-    server.use(
-      http.post('*/api/v1/logs', () => {
-        return HttpResponse.json({}, {
-          status: 204,
-          headers: {
-            'X-Correlation-Id': `test-correlation-${Date.now()}`,
-          },
-        });
-      })
-    );
-  });
 
   beforeEach(() => {
     resetLogger();
     vi.clearAllMocks();
     vi.useFakeTimers();
-    // Spy on fetch to track calls (MSW intercepts but doesn't spy by default)
-    fetchSpy = vi.spyOn(global, 'fetch');
+    // The spy records the POST to /api/v1/logs and answers it with a 204; the logger ignores the answer (fire and
+    // forget). The MSW handler this file had in beforeAll lasted one test, since the global afterEach resets runtime
+    // handlers, and the other POSTs went out (#5548). Every other request goes on to MSW, whose setup refuses it if no
+    // handler takes it.
+    fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation((input, init) =>
+        String(input) === '/api/v1/logs' && init?.method === 'POST'
+          ? Promise.resolve(new Response(null, { status: 204 }))
+          : mswFetch(input, init)
+      );
   });
 
   afterEach(() => {
@@ -48,6 +47,14 @@ describe('Logger', () => {
     it('should create logger with default config', () => {
       const logger = getLogger();
       expect(logger).toBeDefined();
+    });
+
+    it('passes every request other than the log POST on to MSW (#5548)', async () => {
+      server.use(http.get('/api/v1/version', () => HttpResponse.json({ version: 'test' })));
+
+      const response = await fetch('/api/v1/version');
+
+      await expect(response.json()).resolves.toEqual({ version: 'test' });
     });
 
     it('should return same instance on multiple calls', () => {
@@ -159,8 +166,8 @@ describe('Logger', () => {
         expect.any(String),
         expect.objectContaining({
           headers: expect.objectContaining({
-            'X-Correlation-Id': 'test-corr-123'
-          })
+            'X-Correlation-Id': 'test-corr-123',
+          }),
         })
       );
     });
@@ -182,7 +189,7 @@ describe('Logger', () => {
       expect(fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          keepalive: true
+          keepalive: true,
         })
       );
     });
@@ -292,7 +299,7 @@ describe('Logger', () => {
       expect(fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          body: expect.stringContaining('{id}')
+          body: expect.stringContaining('{id}'),
         })
       );
     });

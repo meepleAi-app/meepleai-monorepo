@@ -270,12 +270,11 @@ describe('ServicesDashboard', () => {
     mockGetServiceDashboard.mockResolvedValue(createMockDashboard());
     render(<ServicesDashboard />);
 
+    // Default is expanded — shows Last Incident and Error columns. Waited for: the toggle is in the toolbar while the
+    // dashboard is still loading, so its presence does not mean the table is there.
     await waitFor(() => {
-      expect(screen.getByTestId('compact-toggle')).toBeInTheDocument();
+      expect(screen.getAllByText('Last Incident').length).toBeGreaterThan(0);
     });
-
-    // Default is expanded — shows Last Incident and Error columns
-    expect(screen.getAllByText('Last Incident').length).toBeGreaterThan(0);
 
     await user.click(screen.getByTestId('compact-toggle'));
 

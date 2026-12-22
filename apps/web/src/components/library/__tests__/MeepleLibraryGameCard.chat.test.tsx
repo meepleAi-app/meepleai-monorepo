@@ -8,8 +8,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
+import { server } from '@/__tests__/mocks/server';
 import type { UserLibraryEntry } from '@/lib/api';
 import { makeQueryClient } from '@/lib/queryClient';
 
@@ -117,6 +119,12 @@ describe('MeepleLibraryGameCard — gli altri slot dei collegamenti (#5367)', ()
   // Passare l'id del gioco al costruttore accende l'href di ogni slot, non solo quello della chat. Con documenti, il
   // chip KB è un <Link>: Ctrl/Cmd/Shift-clic apre l'href, che deve essere una pagina che c'è (`/games/{id}/kb` no).
   it('con documenti, «KB» è un collegamento alla pagina dei documenti del gioco, che esiste', () => {
+    // Con documenti la scheda li legge (GET /games/{id}/pdfs), e questo test non lo dichiarava (#5548). Nessun
+    // documento: la risposta non entra nel chip, che conta `kbCardCount`.
+    const apiBase = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
+    server.use(
+      http.get(`${apiBase}/api/v1/games/game-42/pdfs`, () => HttpResponse.json({ pdfs: [] }))
+    );
     renderCard({ ...GAME, hasKb: true, kbCardCount: 3 });
 
     expect(screen.getByRole('link', { name: '3 KB' })).toHaveAttribute(

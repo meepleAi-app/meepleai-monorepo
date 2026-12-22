@@ -44,6 +44,12 @@ vi.mock('@/lib/domain-hooks/useGameSearch', () => ({
   useGameSearch: () => ({ data: [], isLoading: false }),
 }));
 
+// The size limit comes from GET /api/v1/ingest/pdf/limits, which these tests never declared (#5548).
+vi.mock(
+  '@/hooks/queries/usePdfUploadLimits',
+  () => import('@/__tests__/utils/pdf-upload-limits-mock')
+);
+
 import { UploadZone } from '@/components/admin/knowledge-base/upload-zone';
 
 const SELECTED_GAME_ID = '11111111-1111-1111-1111-111111111111';

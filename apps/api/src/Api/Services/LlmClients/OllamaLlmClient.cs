@@ -31,6 +31,14 @@ internal class OllamaLlmClient : ILlmClient
 
     public string ProviderName => "Ollama";
 
+    /// <summary>
+    /// #5466: local, so the gateway sends it the text as written. This assumes that <c>OLLAMA_URL</c> (or
+    /// <c>OllamaUrl</c>) points at an Ollama we run, as the default <c>http://ollama:11434</c> of the compose stack
+    /// does: no configuration in the repository points it at an external host. An Ollama run by someone else would
+    /// receive personal data unredacted.
+    /// </summary>
+    public bool IsLocal => true;
+
     public OllamaLlmClient(
         IHttpClientFactory httpClientFactory,
         IConfiguration config,

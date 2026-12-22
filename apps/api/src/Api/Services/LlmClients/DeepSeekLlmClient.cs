@@ -44,6 +44,9 @@ internal class DeepSeekLlmClient : ILlmClient, ILlmReasoningSwitch
 
     public string ProviderName => "DeepSeek";
 
+    /// <summary>#5466: an external service, so the gateway removes personal data from the text it sends here.</summary>
+    public bool IsLocal => false;
+
     public DeepSeekLlmClient(
         IHttpClientFactory httpClientFactory,
         IServiceScopeFactory scopeFactory,

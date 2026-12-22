@@ -31,7 +31,7 @@ internal class HybridLlmService : ILlmService
     private readonly ICircuitBreakerRegistry _circuitBreakerRegistry;
     private readonly ILlmCostService _costService;
     private readonly ILogger<HybridLlmService> _logger;
-    private readonly IPiiDetector? _piiDetector; // bdf3a30f42, #5462: i dati personali tolti dal testo per OpenRouter (RedactsFor)
+    private readonly IPiiDetector? _piiDetector; // bdf3a30f42, #5462, #5466: i dati personali tolti dal testo per ogni client non locale (RedactsFor)
     private readonly ILlmCallerAccessor? _callerAccessor; // #4164: attribuzione del costo all'utente della richiesta
     private readonly ILlmBudgetGate? _budgetGate; // #4166: tetto di spesa e fail closed, prima di ogni chiamata
     private readonly IAgentReserveModelProvider? _reserveModels; // #4166: modello di riserva per il degrado
@@ -338,8 +338,8 @@ internal class HybridLlmService : ILlmService
     }
 
     /// <summary>
-    /// Una chiamata in streaming a un client già scelto: redazione dei dati personali per OpenRouter,
-    /// verifica del budget, registrazione del costo.
+    /// Una chiamata in streaming a un client già scelto: redazione dei dati personali per un client non locale
+    /// (<see cref="RedactsFor"/>), verifica del budget, registrazione del costo.
     /// </summary>
     private async IAsyncEnumerable<StreamChunk> StreamRoutedAsync(
         ILlmClient client,
@@ -1017,12 +1017,13 @@ internal class HybridLlmService : ILlmService
 
     /// <summary>
     /// #5462: il solo criterio con cui il gateway decide se un testo esce ripulito dai dati personali, per
-    /// ogni metodo e per ogni tentativo. Oggi solo OpenRouter: Ollama è locale, DeepSeek si decide in #5466.
+    /// ogni metodo e per ogni tentativo. #5466: vale per ogni client che non è locale (<see cref="ILlmClient.IsLocal"/>),
+    /// quindi oggi per OpenRouter e DeepSeek; Ollama è locale. Il criterio è la proprietà del client, non un elenco
+    /// di nomi di provider: un secondo elenco sarebbe un secondo criterio.
     /// La rimozione nasce con <c>bdf3a30f42</c>, che la chiamava «#5510» da una numerazione delle issue precedente.
     /// Ogni tentativo parte dal testo originale, così un salto verso un provider locale non riceve quello ripulito.
     /// </summary>
-    private bool RedactsFor(ILlmClient client) =>
-        _piiDetector != null && string.Equals(client.ProviderName, "OpenRouter", StringComparison.Ordinal);
+    private bool RedactsFor(ILlmClient client) => _piiDetector != null && !client.IsLocal;
 
     /// <summary>#5462: i prompt come partono verso <paramref name="client"/> (<see cref="RedactsFor"/>).</summary>
     private (string SystemPrompt, string UserPrompt) RedactFor(ILlmClient client, string systemPrompt, string userPrompt) =>

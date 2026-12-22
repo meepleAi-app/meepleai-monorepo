@@ -1,7 +1,7 @@
 /**
- * #5462 — the debug panel shows the text as the playground composed it. On its way to OpenRouter the gateway replaces
- * emails, phone numbers, tax codes and card-like numbers, so where the panel shows text that goes to the model, it says
- * that the model may receive something else.
+ * #5462 — the debug panel shows the text as the playground composed it. On its way to any provider other than the local
+ * Ollama (#5466: DeepSeek too, not only OpenRouter) the gateway replaces emails, phone numbers, tax codes and card-like
+ * numbers, so where the panel shows text that goes to the model, it says that the model may receive something else.
  *
  * #5471 — the note names what `PiiDetector` replaces, IBANs and VAT numbers included, and says that names and
  * addresses pass: redacted does not mean anonymous.
@@ -118,6 +118,14 @@ describe('the note says what is replaced and what is not (#5471)', () => {
     expect(screen.getByText(NOTE).textContent).toMatch(
       /card numbers of the major networks that pass their check digit/
     );
+  });
+
+  it('says the redaction applies to every provider but the local Ollama, not only to OpenRouter (#5466)', () => {
+    render(<PreRedactionNote />);
+    const note = screen.getByText(NOTE).textContent ?? '';
+
+    expect(note).toMatch(/on its way to any provider other than the local Ollama/);
+    expect(note).not.toMatch(/OpenRouter/);
   });
 
   it('no longer limits the phones to those starting with + or 0, now that mobiles need no prefix', () => {

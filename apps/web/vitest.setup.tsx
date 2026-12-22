@@ -17,11 +17,18 @@ import { toHaveNoViolations } from 'jest-axe';
 // that might instantiate HttpClient/api singletons. This ensures MSW patches global.fetch
 // before any code captures a reference to it.
 import { server } from './src/__tests__/mocks/server';
+import {
+  failOnUnhandledRequests,
+  refuseUnhandledRequest,
+} from './src/__tests__/mocks/unhandled-requests';
 
 // Start MSW server IMMEDIATELY at setup file load (not in beforeAll)
 // This ensures fetch is patched before any test module imports api/HttpClient
+// #5548: a request that no handler takes does not leave the process. It fails as on a closed port, and the hooks
+// below fail the test that made it. With 'bypass' it went to whatever listened on that port: another stack's API on
+// :8080, a dev server on :3000.
 server.listen({
-  onUnhandledRequest: 'bypass', // Don't fail on unhandled requests (allows real API calls in integration tests)
+  onUnhandledRequest: refuseUnhandledRequest,
 });
 
 // CRITICAL: Ensure window.fetch points to the MSW-patched globalThis.fetch
@@ -36,9 +43,17 @@ afterEach(() => {
   server.resetHandlers();
 });
 
-// Close server after all tests
+// #5548: the check on refused requests runs when the test has finished, after every afterEach hook. Thrown from an
+// afterEach, it would skip the hooks still to run (Testing Library's cleanup among them), and the next tests would
+// fail on the trees left mounted.
+beforeEach(({ onTestFinished }) => {
+  onTestFinished(failOnUnhandledRequests);
+});
+
+// Close server after all tests. A request refused after the last test's hooks fails the file.
 afterAll(() => {
   server.close();
+  failOnUnhandledRequests();
 });
 
 // Extend Vitest matchers with jest-axe for accessibility testing

@@ -316,8 +316,15 @@ public class PiiDetectorTests
         "the fastest of several PII scans should stay under the budget; if this fails the " +
         "scan itself became slow, because no single stalled sample can cause it (#4274)";
 
-    private double FastestScanMs(string text) =>
-        BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
+    // #5551: the value is written, so that a run shows how far from the budget it is. In the full unit suite these two
+    // stay one or two orders of magnitude under it, and they run with the rest; the budgets close to what the code
+    // takes run alone, in TimingBudgetCollection.
+    private double FastestScanMs(string text)
+    {
+        var fastest = BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
+        _output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"#5551 fastest scan {fastest:F3} ms"));
+        return fastest;
+    }
 
     // #5551: how the time grows with the matches, not a duration. The budget this replaces, 1,500 ms on the fastest of
     // three scans of 200,000 matches, sat between the binary search (about 0.26 s in Release) and a scalar pass over

@@ -1,7 +1,10 @@
-using System.Runtime.CompilerServices;
+using Api.BoundedContexts.KnowledgeBase.Domain.Services;
 using Api.Services.LlmClients;
 using Api.Tests.Constants;
 using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using Xunit;
 
 namespace Api.Tests.Services.LlmClients;
@@ -40,13 +43,25 @@ public sealed class LlmClientLocalityTests
         names.Except(Expected.Keys, StringComparer.Ordinal).Should().BeEmpty(
             "a new client has to say here whether it is local: the gateway removes personal data for every client that is not");
         Expected.Keys.Except(names, StringComparer.Ordinal).Should().BeEmpty("a row names a client the assembly no longer has");
-        clients.ToDictionary(t => t.FullName!, IsLocal, StringComparer.Ordinal).Should().Equal(Expected);
+
+        using var services = Dependencies();
+        clients.ToDictionary(t => t.FullName!, t => ((ILlmClient)ActivatorUtilities.CreateInstance(services, t)).IsLocal, StringComparer.Ordinal)
+            .Should().Equal(Expected);
     }
 
     /// <summary>
-    /// Il valore si legge su un'istanza non inizializzata, perché i costruttori vogliono HTTP e configurazione, e oggi
-    /// <c>IsLocal</c> è una costante del tipo. Un client che lo calcolasse dai suoi campi qui li troverebbe vuoti: il
-    /// test non saprebbe provarlo, e andrebbe riscritto con un'istanza vera.
+    /// Ogni client si costruisce con il suo costruttore vero, così un <c>IsLocal</c> deciso nel costruttore si legge
+    /// com'è in produzione e non come il default di un campo. Le dipendenze sono doppi e la configurazione è vuota:
+    /// nessuna chiamata parte. Un client nuovo con una dipendenza che qui manca fa fallire il test, e la dipendenza va
+    /// aggiunta qui. Un client che decidesse la località dalla configurazione va provato anche con quella.
     /// </summary>
-    private static bool IsLocal(Type type) => ((ILlmClient)RuntimeHelpers.GetUninitializedObject(type)).IsLocal;
+    private static ServiceProvider Dependencies()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddHttpClient();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton(new Mock<ILlmCostCalculator>().Object);
+        return services.BuildServiceProvider();
+    }
 }

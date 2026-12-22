@@ -13,7 +13,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 /// <summary>
 /// Regex-based PII detector for GDPR compliance: what it matches is replaced with a placeholder. The gateway runs it
 /// on the text bound for every client that is not local (<c>HybridLlmService.RedactsFor</c>): since #5466 that is
-/// OpenRouter and DeepSeek, and only Ollama receives the text as written.
+/// OpenRouter and DeepSeek, and only Ollama receives the text as written. The arguments of tool calls pass unchanged
+/// to every client (ADR-097).
 /// Issue #5510 (an earlier numbering of the issues): emails, phones, Italian fiscal codes and card numbers.
 /// Performance target: &lt;5ms per scan.
 /// <para>

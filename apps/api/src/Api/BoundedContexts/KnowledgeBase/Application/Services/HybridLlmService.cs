@@ -31,7 +31,7 @@ internal class HybridLlmService : ILlmService
     private readonly ICircuitBreakerRegistry _circuitBreakerRegistry;
     private readonly ILlmCostService _costService;
     private readonly ILogger<HybridLlmService> _logger;
-    private readonly IPiiDetector? _piiDetector; // bdf3a30f42, #5462, #5466: i dati personali tolti dal testo per ogni client non locale (RedactsFor)
+    private readonly IPiiDetector? _piiDetector; // bdf3a30f42, #5462, #5466: ciò che riconosce, tolto dal testo per ogni client non locale (RedactsFor)
     private readonly ILlmCallerAccessor? _callerAccessor; // #4164: attribuzione del costo all'utente della richiesta
     private readonly ILlmBudgetGate? _budgetGate; // #4166: tetto di spesa e fail closed, prima di ogni chiamata
     private readonly IAgentReserveModelProvider? _reserveModels; // #4166: modello di riserva per il degrado

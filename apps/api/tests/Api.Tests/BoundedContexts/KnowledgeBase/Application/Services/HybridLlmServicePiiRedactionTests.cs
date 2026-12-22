@@ -47,6 +47,7 @@ public sealed class HybridLlmServicePiiRedactionTests
     private const string OpenRouterModel = "meta-llama/llama-3.3-70b-instruct";
     private const string LocalModel = "llama3.2:3b";
     private const string DeepSeekModel = "deepseek-flash";
+    private const string ProbeModel = "probe-model:1b";
     private const string CleanSystem = "Sei l'arbitro del gioco.";
     private const string CleanUser = "Chi inizia il turno?";
     private const string UserWithEmail = "Scrivimi a " + Email + " quando tocca a me.";
@@ -367,6 +368,49 @@ public sealed class HybridLlmServicePiiRedactionTests
         call.User.Should().Be(UserRedacted);
     }
 
+    /// <summary>
+    /// Gli altri doppi danno al nome e alla località la stessa risposta, quindi un criterio tornato a un elenco di nomi
+    /// passerebbe tutti i loro test. Qui il nome e la località non coincidono: un client nuovo che non è locale, e due
+    /// nomi noti con la località opposta. Conta solo <see cref="ILlmClient.IsLocal"/> (#5466).
+    /// </summary>
+    public static TheoryData<string, string, bool> ClientsWhoseNameDoesNotTellTheirLocality()
+    {
+        var data = new TheoryData<string, string, bool>();
+        foreach (var path in Paths.Keys.Order(StringComparer.Ordinal))
+        {
+            data.Add(path, "Mistral", false);
+            data.Add(path, "Ollama", false);
+            data.Add(path, "OpenRouter", true);
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(ClientsWhoseNameDoesNotTellTheirLocality))]
+    [Trait("Issue", "5466")]
+    public async Task TheText_IsRedactedByTheLocalityOfTheClient_NotByItsName(string path, string provider, bool local)
+    {
+        var probe = new Mock<ILlmClient>();
+        Wire(probe, provider, ProbeModel, vision: true, local);
+        RouteTo(probe, provider, ProbeModel);
+
+        await Paths[path](CreateSut(probe), ProbeModel, CleanSystem, UserWithEmail);
+
+        var users = _calls.Select(c => c.User).ToList();
+        users.Should().NotBeEmpty("the call has to reach the client, or this proves nothing");
+        if (local)
+        {
+            users.Should().OnlyContain(u => u.Contains(Email, StringComparison.Ordinal), "a local client receives the text as written");
+        }
+        else
+        {
+            users.Should().OnlyContain(
+                u => u.Contains(Placeholder, StringComparison.Ordinal) && !u.Contains(Email, StringComparison.Ordinal),
+                "a client that is not local receives the text redacted, whatever its name");
+        }
+    }
+
     /// <summary>Il tetto conta il testo che parte verso DeepSeek, non quello scritto: il segnaposto è più corto dell'indirizzo.</summary>
     [Theory]
     [MemberData(nameof(AllPaths))]
@@ -531,6 +575,13 @@ public sealed class HybridLlmServicePiiRedactionTests
         new([_openRouter.Object, _local.Object, _deepSeek.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
             NullLogger<HybridLlmService>.Instance,
             piiDetector: piiDetector,
+            budgetGate: _gate.Object);
+
+    /// <summary>Il gateway con un client in più, in coda agli altri.</summary>
+    private HybridLlmService CreateSut(Mock<ILlmClient> extra) =>
+        new([_openRouter.Object, _local.Object, _deepSeek.Object, extra.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
+            NullLogger<HybridLlmService>.Instance,
+            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
             budgetGate: _gate.Object);
 
     private void RouteTo(Mock<ILlmClient> client, string provider, string model) =>

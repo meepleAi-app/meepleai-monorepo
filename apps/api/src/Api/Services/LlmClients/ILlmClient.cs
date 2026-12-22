@@ -14,8 +14,9 @@ internal interface ILlmClient
     string ProviderName { get; }
 
     /// <summary>
-    /// #5466: whether the provider runs on machines we control. The gateway removes personal data from the text it sends
-    /// to every client that is not local (<c>HybridLlmService.RedactsFor</c>), so each client has to say which it is.
+    /// #5466: whether the provider runs on machines we control. The gateway replaces what <c>PiiDetector</c> matches in
+    /// the text it sends to every client that is not local (<c>HybridLlmService.RedactsFor</c>), so each client has to
+    /// say which it is.
     /// There is no default body: a default would decide for a new client. <c>LlmClientLocalityTests</c> holds the value
     /// of every client.
     /// </summary>

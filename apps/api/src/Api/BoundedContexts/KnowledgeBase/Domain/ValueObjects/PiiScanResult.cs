@@ -2,7 +2,8 @@ namespace Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 
 /// <summary>
 /// Result of a PII scan on text content.
-/// Issue #5510 (an earlier numbering of the issues): GDPR compliance — PII detection before OpenRouter calls.
+/// Issue #5510 (an earlier numbering of the issues): GDPR compliance — PII detection, at first only before OpenRouter
+/// calls.
 /// </summary>
 public sealed class PiiScanResult
 {

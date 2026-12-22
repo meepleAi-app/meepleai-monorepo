@@ -46,7 +46,10 @@ internal class OpenRouterLlmClient : ILlmClient
 
     public string ProviderName => "OpenRouter";
 
-    /// <summary>#5466: an external service, so the gateway removes personal data from the text it sends here.</summary>
+    /// <summary>
+    /// #5466: an external service, so the gateway replaces what <c>PiiDetector</c> matches in the text it sends here.
+    /// Names and addresses pass unchanged.
+    /// </summary>
     public bool IsLocal => false;
 
     public OpenRouterLlmClient(

@@ -1,8 +1,10 @@
 using Api.BoundedContexts.Authentication.Application.Commands;
 using Api.BoundedContexts.Authentication.Domain.Entities;
+using Api.BoundedContexts.Authentication.Domain.Repositories;
 using Api.BoundedContexts.Authentication.Domain.ValueObjects;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.SharedKernel.Domain.ValueObjects;
+using Api.Services;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.Authentication.Application.Validators;
 using Api.Tests.Constants;
@@ -85,6 +87,10 @@ public class UpdateUserProfileDisplayNameTests
         {
             services.AddSingleton(users.Object);
             services.AddSingleton(new Mock<IUnitOfWork>().Object);
+            // #5449: what the handler needs for an email change, which these tests never start.
+            services.AddSingleton(new Mock<IEmailChangeRequestRepository>().Object);
+            services.AddSingleton(new Mock<IRateLimitService>().Object);
+            services.AddSingleton(new Mock<IEmailService>().Object);
         });
 
         return (user, users, () => provider.SendAsync(

@@ -194,6 +194,12 @@ export const UserProfileSchema = z.object({
   dataRetentionDays: z.number().int().positive(),
   // Avatar URL (Issue #2882)
   avatarUrl: z.string().url().nullable().optional(),
+  // #5449: whether the account has a password (an account made with OAuth alone has none). Optional: absent,
+  // the client asks for it, which is the safe reading.
+  hasPassword: z.boolean().optional(),
+  // #5449: the address waiting for its owner to follow the confirmation link; the account stays on `email` until
+  // then. Not checked as an email: it is shown, never sent back.
+  pendingEmail: z.string().nullable().optional(),
 });
 
 export type UserProfile = z.infer<typeof UserProfileSchema>;
@@ -201,6 +207,9 @@ export type UserProfile = z.infer<typeof UserProfileSchema>;
 export const UpdateProfileResponseSchema = z.object({
   ok: z.boolean(),
   message: z.string(),
+  // #5449: true when the request asked for a new address. The same for a free address and for one that belongs to
+  // another account: the client must not tell them apart, and cannot.
+  emailChangePending: z.boolean().optional(),
 });
 
 export type UpdateProfileResponse = z.infer<typeof UpdateProfileResponseSchema>;

@@ -143,6 +143,9 @@ public sealed class HybridLlmServicePiiRedactionTests
         };
 
     private const string AnswerPath = "GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)";
+    private const string ChatPath = "ChatAsync(LlmChatRequest, CancellationToken)";
+    private const string RoutedPath = "GenerateCompletionAsync(String, String, RequestSource, CancellationToken)";
+    private const string RoutedJsonPath = "GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)";
     private const string AnswerStreamPath = "GenerateAnswerStreamAsync(LlmAnswerRequest, CancellationToken)";
     private const string WithModel = "GenerateCompletionWithModelAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
     private const string StreamWithModel = "GenerateCompletionStreamWithModelAsync(String, String, String, RequestSource, Nullable<Double>, Nullable<Int32>, CancellationToken)";
@@ -346,6 +349,68 @@ public sealed class HybridLlmServicePiiRedactionTests
         await CreateSut().GenerateCompletionWithModelFallbackAsync(DeepSeekModel, CleanSystem, UserWithEmail, RequestSource.Manual);
 
         _calls.Select(c => (c.Provider, c.User)).Should().Equal(("DeepSeek", UserRedacted), ("Ollama", UserWithEmail));
+    }
+
+    /// <summary>
+    /// I posti, oltre al fallback con modello esplicito, in cui il gateway passa a un secondo client quando il primo
+    /// fallisce, con il modo di arrivarci: (gateway, modello del primo, modello del secondo). Nei metodi instradati, e nel
+    /// JSON che li usa, il secondo lo sceglie il selettore (<c>GetNextFallbackAsync</c>); nelle risposte e nella chat è
+    /// il modello di riserva della richiesta.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, Task>> Hops =
+        new Dictionary<string, Func<HybridLlmService, string, string, Task>>(StringComparer.Ordinal)
+        {
+            [RoutedPath] = (sut, _, _) => sut.GenerateCompletionAsync(CleanSystem, UserWithEmail, RequestSource.Manual),
+            [RoutedJsonPath] = (sut, _, _) => sut.GenerateJsonAsync<JsonProbe>(CleanSystem, UserWithEmail, RequestSource.Manual),
+            [AnswerPath] = (sut, first, second) =>
+                sut.GenerateAnswerAsync(Answer(first, CleanSystem, UserWithEmail) with { FallbackModelId = second }),
+            [AnswerStreamPath] = (sut, first, second) =>
+                Drain(sut.GenerateAnswerStreamAsync(Answer(first, CleanSystem, UserWithEmail) with { FallbackModelId = second })),
+            [ChatPath] = (sut, first, second) =>
+                sut.ChatAsync(Chat(first, CleanSystem, UserWithEmail) with { FallbackModelId = second }),
+        };
+
+    /// <summary>Ogni posto, nelle due direzioni: dal client locale a uno esterno, e da uno esterno a quello locale.</summary>
+    public static TheoryData<string, bool> HopsInBothDirections()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var path in Hops.Keys.Order(StringComparer.Ordinal))
+        {
+            data.Add(path, true);
+            data.Add(path, false);
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// #5466: dopo un primo client che fallisce, il secondo riceve il testo originale ripulito per sé. Dal client locale a
+    /// DeepSeek il testo arriva ripulito, anche se il primo l'aveva ricevuto com'era; da OpenRouter al client locale
+    /// arriva com'era, anche se il primo l'aveva ricevuto ripulito.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(HopsInBothDirections))]
+    [Trait("Issue", "5466")]
+    public async Task EveryHop_RedactsTheOriginalText_ForTheClientItCalls(string path, bool fromTheLocalClient)
+    {
+        var (first, firstName, firstModel) = fromTheLocalClient
+            ? (_local, "Ollama", LocalModel)
+            : (_openRouter, "OpenRouter", OpenRouterModel);
+        var (second, secondName, secondModel) = fromTheLocalClient
+            ? (_deepSeek, "DeepSeek", DeepSeekModel)
+            : (_local, "Ollama", LocalModel);
+        FailsEverywhereOn(first, firstName, firstModel);
+        RouteTo(first, firstName, firstModel);
+        _selector
+            .Setup(s => s.GetNextFallbackAsync(firstName, It.IsAny<HashSet<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProviderSelectionResult(second.Object, new LlmRoutingDecision(secondName, secondModel, "fallback")));
+
+        await Hops[path](CreateSut(), firstModel, secondModel);
+
+        var expected = fromTheLocalClient
+            ? new[] { (firstName, UserWithEmail), (secondName, UserRedacted) }
+            : new[] { (firstName, UserRedacted), (secondName, UserWithEmail) };
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(expected);
     }
 
     /// <summary>
@@ -669,6 +734,31 @@ public sealed class HybridLlmServicePiiRedactionTests
                 _calls.Add(new ReceivedCall(provider, systemText, userText)))
             .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
 
+    /// <summary>
+    /// Come <see cref="FailsOn"/>, su ogni chiamata di testo con quel modello: il completamento, lo stream, che finisce
+    /// senza testo, e la chat.
+    /// </summary>
+    private void FailsEverywhereOn(Mock<ILlmClient> client, string provider, string model)
+    {
+        FailsOn(client, provider, model);
+        client
+            .Setup(c => c.GenerateCompletionStreamAsync(
+                model, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, string, string, double, int, CancellationToken>((_, systemText, userText, _, _, _) =>
+                _calls.Add(new ReceivedCall(provider, systemText, userText)))
+            .Returns(() => EmptyStream());
+        client
+            .Setup(c => c.ChatAsync(
+                model, It.IsAny<IReadOnlyList<LlmChatMessage>>(), It.IsAny<IReadOnlyList<LlmToolDefinition>>(),
+                It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmChatMessage>, IReadOnlyList<LlmToolDefinition>, double, int, CancellationToken>(
+                (_, messages, _, _, _, _) => _calls.Add(new ReceivedCall(
+                    provider,
+                    string.Join("\n", messages.Where(m => m.Role == LlmChatRoles.System).Select(m => m.Content)),
+                    string.Join("\n", messages.Where(m => m.Role == LlmChatRoles.User).Select(m => m.Content)))))
+            .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
+    }
+
     private List<string> TextsReceivedBy(string provider) =>
         _calls.Where(c => c.Provider == provider).SelectMany(c => new[] { c.System, c.User }).ToList();
 
@@ -707,6 +797,12 @@ public sealed class HybridLlmServicePiiRedactionTests
             new LlmUsage(10, 5, 15),
             new LlmCost { InputCost = 0.0001m, OutputCost = 0.0002m, ModelId = model, Provider = provider },
             IsFinal: true);
+    }
+
+    private static async IAsyncEnumerable<StreamChunk> EmptyStream([EnumeratorCancellation] CancellationToken ct = default)
+    {
+        await Task.Yield();
+        yield break;
     }
 
     private static async Task Drain(IAsyncEnumerable<StreamChunk> stream)

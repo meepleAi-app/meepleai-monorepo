@@ -318,19 +318,27 @@ public class PiiDetectorTests
         BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
 
     [Fact]
-    public void Scan_ATextWithManyMatches_StaysWithinABudgetThatAQuadraticCheckExceeds()
+    public void Scan_ATextWithManyMatches_StaysWithinABudgetThatAPassOverTheMatchesExceeds()
     {
         // #5471: every candidate is checked against what the earlier scans took. Each of these 11-digit runs is a VAT
         // number and has the shape of a landline (the same run with a wrong check digit is a phone), so every phone
-        // candidate overlaps a VAT number. With 100,000 matches the binary search took about 0.24 s here in Release,
-        // on a loaded machine; a pass over the matches for each candidate, even over two arrays of ints, took 3.3 s,
-        // and the budget sits between the two.
+        // candidate overlaps a VAT number. With 200,000 matches the binary search took about 0.26 s here in Release; a
+        // pass over the matches for each candidate took 7.7 s even over two arrays of ints, backwards, and the budget
+        // sits between the two. A vectorised pass (LastIndexOfAnyInRange) is quadratic too, but at this size it took
+        // about as long as the budget: this test does not tell it apart.
         _detector.Scan("Tel. 01234567898 ok").Matches.Should().ContainSingle(m => m.Type == PiiType.Phone);
-        var text = string.Concat(Enumerable.Repeat("01234567897 ", 100_000));
-        _detector.Scan(text).Matches.Should().HaveCount(100_000).And.OnlyContain(m => m.Type == PiiType.VatNumber);
+        var text = string.Concat(Enumerable.Repeat("01234567897 ", 200_000));
+        PiiScanResult? last = null;
 
-        var fastest = BestDuration.Of(() => _detector.Scan(text).ScanDuration, samples: 3);
+        var fastest = BestDuration.Of(
+            () =>
+            {
+                last = _detector.Scan(text);
+                return last.ScanDuration;
+            },
+            samples: 3);
 
+        last!.Matches.Should().HaveCount(200_000).And.OnlyContain(m => m.Type == PiiType.VatNumber);
         fastest.TotalMilliseconds.Should().BeLessThan(1_500, ScanBudgetReason);
     }
 
@@ -764,8 +772,9 @@ public class PiiDetectorTests
     [Fact]
     public void Scan_AnIbanAfterAVatNumberAndTwoWords_IsFound()
     {
-        // Up to «IT50» the text has the 27 characters of an Italian IBAN and passes the mod 97 (recomputed): only the
-        // format of the account number, which starts with a letter, keeps it from taking the start of the IBAN.
+        // Up to «IT50» the text has the 27 characters of an Italian IBAN and passes the mod 97 (recomputed). The format
+        // of the account number rules it out: it starts with a letter, the CIN, and «CO» falls where the bank code
+        // wants digits. Without the format the run would be taken with the IBAN, and the VAT number with it.
         var result = _detector.Scan("P.IVA IT92178771983 codice IBAN IT50 X361 3749 2944 4681 6268 466");
 
         result.Matches.Select(m => (m.Type, m.OriginalValue)).Should().BeEquivalentTo(new[]
@@ -776,24 +785,63 @@ public class PiiDetectorTests
     }
 
     [Theory]
-    [InlineData("Pratica LU22 345 conto IBAN IT50 X361 3749 2944 4681 6268 466", "IT50 X361 3749 2944 4681 6268 466")]
-    [InlineData("Pratica LU47 345 la sua IBAN IT50 X361 3749 2944 4681 6268 466", "IT50 X361 3749 2944 4681 6268 466")]
     [InlineData(
-        "Vedi RO95 SALA riunioni IT60 X054 2811 1010 0000 0123 456 grazie", "IT60 X054 2811 1010 0000 0123 456")]
+        "Pratica LU22 345 conto IBAN IT50 X361 3749 2944 4681 6268 466",
+        "LU22", "IT50 X361 3749 2944 4681 6268 466")]
     [InlineData(
-        "Vedi RO29 NOTA IBAN IT60 X054 2811 1010 0000 0123 456 grazie", "IT60 X054 2811 1010 0000 0123 456")]
+        "Pratica LU47 345 la sua IBAN IT50 X361 3749 2944 4681 6268 466",
+        "LU47", "IT50 X361 3749 2944 4681 6268 466")]
     [InlineData(
-        "Pratica LU22 345 conto IBAN\u00A0IT50 X361 3749 2944 4681 6268 466", "IT50 X361 3749 2944 4681 6268 466")]
-    public void Scan_ARunThatTakesTheStartOfAnIban_YieldsToIt(string text, string iban)
+        "Vedi RO95 SALA riunioni IT60 X054 2811 1010 0000 0123 456 grazie",
+        "RO95", "IT60 X054 2811 1010 0000 0123 456")]
+    [InlineData(
+        "Vedi RO29 NOTA IBAN IT60 X054 2811 1010 0000 0123 456 grazie",
+        "RO29", "IT60 X054 2811 1010 0000 0123 456")]
+    [InlineData(
+        "Pratica LU22 345 conto IBAN\u00A0IT50 X361 3749 2944 4681 6268 466",
+        "LU22", "IT50 X361 3749 2944 4681 6268 466")]
+    [InlineData(
+        "Bonifico su BJ66 BJ06 1010 0100 1443 9000 0769 0046 euro",
+        "BJ66", "BJ06 1010 0100 1443 9000 0769 0046")]
+    [InlineData(
+        "IBAN IT93 X054 2811 1010 GR71 1234 567 LU76 1234 ABCD EFGH 5678 fine",
+        "IT93", "LU76 1234 ABCD EFGH 5678")]
+    public void Scan_AnIbanThatStartsInsideARunAndEndsPastIt_IsTakenWithTheRun(string text, string code, string iban)
     {
-        // Up to a word of the IBAN, the code and the words have the length of an IBAN of LU or RO, fit its format and
-        // pass the mod 97 (recomputed). The account of those countries takes letters, so the format cannot rule the
-        // words out, and in the fourth row they are even in groups of four. In the last, a no-break space comes before
-        // the IBAN.
+        // Up to a word of the second IBAN, the code and the words before it have the length of an IBAN of their
+        // country, fit its format and pass the mod 97 (recomputed). Which of the two is real cannot be told, and either
+        // one alone leaves the other in clear: the run is taken from the code to the end of the IBAN. In the first five
+        // rows the account of LU or RO takes letters, so the format cannot rule out the words (in the fourth they are
+        // even in groups of four, in the fifth a no-break space comes before the IBAN). In the sixth the second group
+        // of an IBAN of Benin is always BJ and two digits, and four digits after the IBAN make it start a second one.
+        // In the last, an Italian IBAN ends with the start of a Greek one, which ends with the start of one of LU.
         var result = _detector.Scan(text);
 
+        var start = text.IndexOf(code, StringComparison.Ordinal);
+        var run = text[start..(text.IndexOf(iban, StringComparison.Ordinal) + iban.Length)];
         result.Matches.Should().ContainSingle()
-            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == iban);
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == run);
+    }
+
+    [Theory]
+    [InlineData(
+        "Conto BF42 BF08 4010 1300 4635 7400 0390 0046@x.org", "BF42 BF08 4010 1300 4635 7400 0390",
+        PiiType.Email, "0046@x.org")]
+    [InlineData(
+        "IBAN IT86 X054 2811 1010 GR65 1234 567 RSSMRA85T10A562S", "IT86 X054 2811 1010 GR65 1234 567",
+        PiiType.ItalianFiscalCode, "RSSMRA85T10A562S")]
+    public void Scan_AnIbanWhoseInnerIbanRunsIntoATakenValue_IsTakenOnItsOwn(
+        string text, string iban, PiiType other, string value)
+    {
+        // An IBAN starts at a word of each (BF08 … 0046, GR65 … A562S), and runs into an email or a fiscal code, which
+        // are scanned first: the run would overlap them, so the first IBAN is taken on its own, and both are redacted.
+        var result = _detector.Scan(text);
+
+        result.Matches.Select(m => (m.Type, m.OriginalValue)).Should().BeEquivalentTo(new[]
+        {
+            (PiiType.Iban, iban),
+            (other, value),
+        });
     }
 
     [Fact]
@@ -843,13 +891,15 @@ public class PiiDetectorTests
     [Fact]
     public void Scan_AnIbanOfEachCountry_IsRedactedCompactAndInGroupsOfFour()
     {
-        // One sample per country, built from a copy of the table: it catches an entry of the detector's table that is
-        // missing, or different from this copy in length or in the kind of a character the sample has. Both copies come
-        // from the same source, so neither catches an error of the source.
+        // Two samples per country, built from a copy of the table, with a letter in one and a digit in the other where
+        // either goes: they catch an entry of the detector's table that is missing, or that is shorter, longer or
+        // narrower than this copy at any position. Both copies come from the same source, so neither catches an error
+        // of the source.
         var failures = new List<string>();
-        foreach (var (country, kinds) in IbanFormats())
+        var samples = IbanFormats().SelectMany(format => new[] { (format, Phase: 0), (format, Phase: 1) });
+        foreach (var ((country, kinds), phase) in samples)
         {
-            var compact = WithCheckDigits(country, SampleOf(kinds));
+            var compact = WithCheckDigits(country, SampleOf(kinds, phase));
             var inGroups = string.Join(' ', compact.Chunk(4).Select(group => new string(group)));
             foreach (var iban in new[] { compact, inGroups })
             {
@@ -874,7 +924,7 @@ public class PiiDetectorTests
         var failures = new List<string>();
         foreach (var (country, kinds) in IbanFormats())
         {
-            var sample = SampleOf(kinds);
+            var sample = SampleOf(kinds, phase: 0);
             for (var i = 0; i < kinds.Length; i++)
             {
                 if (kinds[i] == 'c')
@@ -1033,12 +1083,13 @@ public class PiiDetectorTests
             s_bbanField.Matches(line[3..]).Select(m => new string(
                 m.Groups["kind"].Value[0], int.Parse(m.Groups["count"].Value, CultureInfo.InvariantCulture))))));
 
-    // A digit where the format wants a digit, a letter where it wants a letter, and both in turn where either goes.
-    private static string SampleOf(string kinds) => string.Concat(kinds.Select((kind, i) => kind switch
+    // A digit where the format wants a digit, a letter where it wants a letter, and both in turn where either goes:
+    // with phase 0 a letter comes first, with phase 1 a digit.
+    private static string SampleOf(string kinds, int phase) => string.Concat(kinds.Select((kind, i) => kind switch
     {
         'n' => (char)('0' + (i % 10)),
         'a' => (char)('A' + (i % 26)),
-        _ => "A1B2C3D4E5F6G7H8J9K0"[i % 20],
+        _ => "A1B2C3D4E5F6G7H8J9K0"[(i + phase) % 20],
     }));
 
     // ISO 7064 mod 97-10, computed here on its own: the check digits that make country + BBAN an IBAN.

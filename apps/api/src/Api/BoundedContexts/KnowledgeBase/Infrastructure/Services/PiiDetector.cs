@@ -207,15 +207,17 @@ internal sealed partial class PiiDetector : IPiiDetector
             ScanWithRegex(text, ItalianFiscalCodePattern(), PiiType.ItalianFiscalCode, matches);
 
         // #5471: before the cards, because a spaced IBAN can hold a valid card number in its middle.
-        ScanWithRegex(text, IbanPattern(), PiiType.Iban, matches, candidate => AcceptIban(text, candidate));
+        ScanWithRegex(
+            text, IbanPattern(), PiiType.Iban, matches, (candidate, taken) => AcceptIban(text, candidate, taken));
 
         if (_options.DetectCreditCards)
             ScanWithRegex(
-                text, CreditCardPattern(), PiiType.CreditCard, matches, candidate => AcceptCardNumber(candidate.Value));
+                text, CreditCardPattern(), PiiType.CreditCard, matches,
+                (candidate, _) => AcceptCardNumber(candidate.Value));
 
         // #5471: before the phones, because a VAT number starting with 0 has the shape of a landline.
         ScanWithRegex(
-            text, VatNumberPattern(), PiiType.VatNumber, matches, candidate => AcceptVatNumber(candidate.Value));
+            text, VatNumberPattern(), PiiType.VatNumber, matches, (candidate, _) => AcceptVatNumber(candidate.Value));
 
         if (_options.DetectPhones)
             ScanWithRegex(text, PhonePattern(), PiiType.Phone, matches);
@@ -266,7 +268,8 @@ internal sealed partial class PiiDetector : IPiiDetector
 
     /// <summary>
     /// Adds the matches of <paramref name="pattern"/>. With <paramref name="accept"/>, a candidate counts for the
-    /// length it returns, and 0 rejects it. A candidate that overlaps a match already in <paramref name="matches"/>
+    /// length it returns from its start, which can be longer than the candidate (an IBAN is taken with the IBAN that
+    /// starts inside it), and 0 rejects it. A candidate that overlaps a match already in <paramref name="matches"/>
     /// is rejected too: the scans run in priority order (Email, FiscalCode, Iban, CreditCard, VatNumber, Phone), and
     /// what an earlier one took wins. After a rejected candidate the search starts again one character after its
     /// start, not after its end, because a valid value can begin inside it (#5471: in «1234 4111 1111 1111 1111» the
@@ -274,7 +277,7 @@ internal sealed partial class PiiDetector : IPiiDetector
     /// and runs into the next line must not hide the phone written there).
     /// </summary>
     private static void ScanWithRegex(
-        string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<Match, int>? accept = null)
+        string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<Match, TakenSpans, int>? accept = null)
     {
         // The matches this scan adds never overlap the candidates after them, because the search goes on from where
         // each one ends: only what the earlier scans took has to be checked.
@@ -282,14 +285,14 @@ internal sealed partial class PiiDetector : IPiiDetector
         var match = pattern.Match(text);
         while (match.Success)
         {
-            var length = accept is null ? match.Length : accept(match);
+            var length = accept is null ? match.Length : accept(match, taken);
             if (length == 0 || taken.Overlap(match.Index, length))
             {
                 match = pattern.Match(text, match.Index + 1);
                 continue;
             }
 
-            matches.Add(new PiiMatch(type, match.Index, length, match.Value[..length]));
+            matches.Add(new PiiMatch(type, match.Index, length, text.Substring(match.Index, length)));
             match = pattern.Match(text, match.Index + length);
         }
     }
@@ -333,26 +336,35 @@ internal sealed partial class PiiDetector : IPiiDetector
     private static int AcceptVatNumber(string candidate) =>
         IsLuhnValid(DigitsOf(candidate)) ? candidate.Length : 0;
 
-    // #5471: a candidate that passes for an IBAN yields to an IBAN that starts at one of its words and ends past it.
-    // The format cannot rule out words where the account of the country takes letters (LU, RO, MD…): there a code and
-    // the words after it pass for an IBAN about once in 97, and took the start of the real one. In «Pratica LU22 345
-    // conto IBAN IT50 X361 …» they end at «IT50», and bank, branch and account were left in clear. An IBAN that ends
-    // inside the candidate does not make it yield: the candidate is redacted whole, and nothing is left in clear,
-    // whichever of the two is the real one.
-    private static int AcceptIban(string text, Match candidate)
+    // #5471: a candidate that passes for an IBAN is taken together with an IBAN that starts at one of its words and
+    // ends past it, and so on while one does. The format cannot rule out words where the account of the country takes
+    // letters (LU, RO, MD…): there a code and the words after it pass for an IBAN about once in 97, and took the start
+    // of the real one. In «Pratica LU22 345 conto IBAN IT50 X361 …» they end at «IT50», and bank, branch and account
+    // were left in clear. Which of the two is real cannot be told, and taking one alone leaves the other in clear: a
+    // candidate that yielded to the IBAN inside it was left whole in clear when that IBAN was refused in turn, because
+    // it ran into an email or yielded itself. Taking the run leaves neither, at the cost of the words between them.
+    // The run grows only while it overlaps nothing an earlier scan took. An IBAN that ends inside the candidate adds
+    // nothing: it is redacted with it.
+    private static int AcceptIban(string text, Match candidate, TakenSpans taken)
     {
         var length = IbanLengthOf(candidate.Value);
-        for (var i = 0; length > 0 && i < length; i++)
+        if (length == 0)
+            return 0;
+
+        var start = candidate.Index;
+        var end = start + length;
+        for (var i = start; i < end; i++)
         {
-            if (!IsIbanSeparator(candidate.Value[i]))
+            if (!IsIbanSeparator(text[i]))
                 continue;
 
-            var inner = IbanAtPattern().Match(text, candidate.Index + i + 1);
-            if (inner.Success && IbanLengthOf(inner.Value) > length - (i + 1))
-                return 0;
+            var inner = IbanAtPattern().Match(text, i + 1);
+            var innerEnd = inner.Success ? i + 1 + IbanLengthOf(inner.Value) : end;
+            if (innerEnd > end && !taken.Overlap(start, innerEnd - start))
+                end = innerEnd;
         }
 
-        return length;
+        return end - start;
     }
 
     // #5471: the pattern takes the longest run that could be an IBAN, so it can take the words after it too
@@ -361,8 +373,8 @@ internal sealed partial class PiiDetector : IPiiDetector
     // whole the mod 97. The mod 97 alone passes by chance about once in 97: trying every end let an IBAN take the word
     // after it, and a fixed length alone let a run that is not an IBAN take the start of the IBAN after it («P.IVA
     // IT92178771983 codice IBAN IT50 …» is 27 characters up to «IT50», and passes). The format rules that one out,
-    // since after IT comes a letter, never the third digit of a VAT number; what it cannot rule out yields in
-    // AcceptIban.
+    // since after IT comes a letter, never the third digit of a VAT number; what it cannot rule out is taken with the
+    // IBAN in AcceptIban.
     private static int IbanLengthOf(string candidate)
     {
         if (!s_bbanKindsByCountry.TryGetValue(candidate[..2], out var bbanKinds))
@@ -537,8 +549,8 @@ internal sealed partial class PiiDetector : IPiiDetector
     // - Italian mobile (#5471): 3 and two digits, then 7 digits, or 3-4 or 4-3 with a separator, no prefix needed.
     // A number right after an ISBN label is not a phone (#5471: «ISBN 0306406152» has the shape of a Brescia
     // landline). The label: ISBN, then optionally 10 or 13 after a dash or a space, a colon, up to two spaces or tabs,
-    // and the 978 an ISBN-13 starts with («ISBN-13: 978-0306406157»). After 979 an ISBN goes on with 8 or 1 (the
-    // groups 8, 10, 11, 12), which no phone starts with.
+    // and the 978 an ISBN-13 starts with («ISBN-13: 978-0306406157»). After 979 comes 0 for the ISMN of printed music,
+    // and for an ISBN a group that, among those allocated so far, starts with 8 or 1, which no phone starts with.
     [GeneratedRegex(
         @"(?<!(?i:ISBN)(?:[ \-]?1[03])?:?[ \t]{0,2}(?:978[ \-]?)?)" +
         @"(?:(?:\+|\b00)\d{1,3}[\s\-]?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}\b" +

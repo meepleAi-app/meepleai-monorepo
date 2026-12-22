@@ -23,6 +23,11 @@ namespace Api.Tests.Integration.Administration;
 /// typed by the caller are characters, not wildcards (a two-character <c>__</c> used to match every account).
 /// #5374: a partial match leaves out the generated names and the accounts that are not active. «Pl» matched every
 /// generated name, fifty a call: term after term, that listed the accounts of everyone who never chose a name.
+/// <para>
+/// #5447: the search is among the accounts the searcher can reach. These tests are about the match on the name, so
+/// every account they seed has «they can find me by name» on, and the searcher is nobody in particular
+/// (<see cref="Searcher"/>); the reach itself is tested through the endpoint, in <c>UserSearchFindabilityEndpointTests</c>.
+/// </para>
 /// </summary>
 [Collection("Integration-GroupD")]
 [Trait("Category", TestCategories.Integration)]
@@ -95,19 +100,22 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
         }
     }
 
+    /// <summary>#5447: the searcher of every search here; no account, so the reach is the setting alone.</summary>
+    private static readonly Guid Searcher = Guid.Parse("5447aaaa-0000-4000-8000-000000000001");
+
     private async Task SeedAsync(params (string Email, string DisplayName)[] people)
     {
         foreach (var (email, displayName) in people)
         {
-            await _users!.AddAsync(
-                new User(
-                    id: Guid.NewGuid(),
-                    email: new Email(email),
-                    displayName: displayName,
-                    passwordHash: PasswordHash.Create("UniqueT3stPwd!"),
-                    role: Role.User,
-                    tier: UserTier.Free),
-                Ct);
+            var user = new User(
+                id: Guid.NewGuid(),
+                email: new Email(email),
+                displayName: displayName,
+                passwordHash: PasswordHash.Create("UniqueT3stPwd!"),
+                role: Role.User,
+                tier: UserTier.Free);
+            user.SetFindableByName(true);
+            await _users!.AddAsync(user, Ct);
         }
 
         await _unitOfWork!.SaveChangesAsync(Ct);
@@ -118,7 +126,7 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
     {
         await SeedAsync(("carla@example.com", "Carla Bianchi"), ("dario@example.com", "Dario Verdi"));
 
-        var result = await _sut!.SearchByDisplayNameAsync("CARL", 10, Ct);
+        var result = await _sut!.SearchByDisplayNameAsync(Searcher, "CARL", 10, Ct);
 
         result.Select(u => u.DisplayName).Should().Equal("Carla Bianchi");
     }
@@ -128,9 +136,9 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
     {
         await SeedAsync(("mario.rossi@gmail.com", "Mario"), ("anna@gmail.com", "Anna"));
 
-        (await _sut!.SearchByDisplayNameAsync("gmail", 10, Ct)).Should().BeEmpty();
-        (await _sut.SearchByDisplayNameAsync("rossi", 10, Ct)).Should().BeEmpty();
-        (await _sut.SearchByDisplayNameAsync("mario.rossi@gmail.com", 10, Ct)).Should().BeEmpty();
+        (await _sut!.SearchByDisplayNameAsync(Searcher, "gmail", 10, Ct)).Should().BeEmpty();
+        (await _sut.SearchByDisplayNameAsync(Searcher, "rossi", 10, Ct)).Should().BeEmpty();
+        (await _sut.SearchByDisplayNameAsync(Searcher, "mario.rossi@gmail.com", 10, Ct)).Should().BeEmpty();
     }
 
     [Fact]
@@ -143,12 +151,12 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
             ("trattino@example.com", "Sotto_linea"));
 
         // Two characters that used to be two wildcards, and so matched every name.
-        (await _sut!.SearchByDisplayNameAsync("__", 10, Ct)).Should().BeEmpty();
-        (await _sut.SearchByDisplayNameAsync("%%", 10, Ct)).Should().BeEmpty();
+        (await _sut!.SearchByDisplayNameAsync(Searcher, "__", 10, Ct)).Should().BeEmpty();
+        (await _sut.SearchByDisplayNameAsync(Searcher, "%%", 10, Ct)).Should().BeEmpty();
 
         // The same characters still find the names that really contain them.
-        (await _sut.SearchByDisplayNameAsync("100%", 10, Ct)).Select(u => u.DisplayName).Should().Equal("100%Sicuro");
-        (await _sut.SearchByDisplayNameAsync("o_l", 10, Ct)).Select(u => u.DisplayName).Should().Equal("Sotto_linea");
+        (await _sut.SearchByDisplayNameAsync(Searcher, "100%", 10, Ct)).Select(u => u.DisplayName).Should().Equal("100%Sicuro");
+        (await _sut.SearchByDisplayNameAsync(Searcher, "o_l", 10, Ct)).Select(u => u.DisplayName).Should().Equal("Sotto_linea");
     }
 
     [Fact]
@@ -156,7 +164,7 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
     {
         await SeedAsync(("c@example.com", "Utente C"), ("a@example.com", "Utente A"), ("b@example.com", "Utente B"));
 
-        var result = await _sut!.SearchByDisplayNameAsync("utente", 2, Ct);
+        var result = await _sut!.SearchByDisplayNameAsync(Searcher, "utente", 2, Ct);
 
         result.Select(u => u.DisplayName).Should().Equal("Utente A", "Utente B");
     }
@@ -190,18 +198,18 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
         await SeedAsync(("attiva@example.com", "Carla Attiva"));
         await SeedUserAsync("sospesa@example.com", "Carla Sospesa", u => u.Suspend("test"));
         await SeedUserAsync("bandita@example.com", "Carla Bandita", u => u.Ban("test"));
-        await _users!.AddAsync(
-            User.CreatePending(
-                new Email("attesa@example.com"), "Carla In Attesa", Role.User, UserTier.Free,
-                invitedByUserId: Guid.NewGuid(), expiresAt: DateTime.UtcNow.AddDays(7), TimeProvider.System),
-            Ct);
+        var pending = User.CreatePending(
+            new Email("attesa@example.com"), "Carla In Attesa", Role.User, UserTier.Free,
+            invitedByUserId: Guid.NewGuid(), expiresAt: DateTime.UtcNow.AddDays(7), TimeProvider.System);
+        pending.SetFindableByName(true); // #5447: left out for its status, not for the reach
+        await _users!.AddAsync(pending, Ct);
         await _unitOfWork!.SaveChangesAsync(Ct);
 
         (await NamesFoundAsync("carla")).Should().Equal("Carla Attiva");
     }
 
     private async Task<List<string?>> NamesFoundAsync(string term) =>
-        (await _sut!.SearchByDisplayNameAsync(term, 10, Ct)).Select(u => u.DisplayName).ToList();
+        (await _sut!.SearchByDisplayNameAsync(Searcher, term, 10, Ct)).Select(u => u.DisplayName).ToList();
 
     private async Task SeedUserAsync(string email, string displayName, Action<User> change)
     {
@@ -212,6 +220,7 @@ public sealed class UserProfileRepositorySearchIntegrationTests : IAsyncLifetime
             passwordHash: PasswordHash.Create("UniqueT3stPwd!"),
             role: Role.User,
             tier: UserTier.Free);
+        user.SetFindableByName(true);
         change(user);
         await _users!.AddAsync(user, Ct);
         await _unitOfWork!.SaveChangesAsync(Ct);

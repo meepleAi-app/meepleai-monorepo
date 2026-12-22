@@ -3776,6 +3776,8 @@
         "confirmCta": "Aggiungi",
         "cancelCta": "Annulla",
         "awaitingConfirmationHint": "Gli chiediamo di confermare: finché non accetta, il posto resta un ospite con questo nome.",
+        "searchNoResultsHint": "Nessuno trovato. La ricerca mostra solo chi ha già giocato con te o ha scelto di farsi trovare per nome. Gli altri si aggiungono come ospiti, col nome.",
+        "addAsGuestCta": "Aggiungi come ospite",
         "awaitingConfirmationBadge": "in attesa di conferma",
         "errorProposalDeclined": "Ha già rifiutato un posto in questa partita: non glielo riproponiamo.",
         "errorNoColorAvailable": "Nessun colore disponibile (tutti i 10 slot sono occupati).",
@@ -4969,7 +4971,8 @@
       "inviteeCount": "{count} {count, plural, =1 {invitato} other {invitati}}",
       "limitWarning": "Massimo {max} invitati totali.",
       "limitExceeded": "Hai raggiunto il limite di {max} invitati.",
-      "searching": "Ricerca in corso…"
+      "searching": "Ricerca in corso…",
+      "noResults": "Nessuno trovato. La ricerca mostra solo chi ha già giocato con te o ha scelto di farsi trovare per nome. Per invitare qualcun altro, scrivi il suo indirizzo email."
     },
     "step4": {
       "label": "Cosa giocate",

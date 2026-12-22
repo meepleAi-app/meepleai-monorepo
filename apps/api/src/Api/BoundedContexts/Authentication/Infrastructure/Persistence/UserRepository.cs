@@ -92,6 +92,7 @@ public class UserRepository : RepositoryBase, IUserRepository
             EmailNotifications = entity.EmailNotifications,
             Theme = entity.Theme,
             DataRetentionDays = entity.DataRetentionDays,
+            FindableByName = entity.FindableByName, // #5447
             // ISSUE-2886: Suspension fields
             IsSuspended = entity.IsSuspended,
             SuspendedAt = entity.SuspendedAt,
@@ -183,6 +184,7 @@ public class UserRepository : RepositoryBase, IUserRepository
         existingUser.EmailNotifications = entity.EmailNotifications;
         existingUser.Theme = entity.Theme;
         existingUser.DataRetentionDays = entity.DataRetentionDays;
+        existingUser.FindableByName = entity.FindableByName; // #5447
 
         // ISSUE-2886: Update suspension state
         existingUser.IsSuspended = entity.IsSuspended;
@@ -381,6 +383,9 @@ public class UserRepository : RepositoryBase, IUserRepository
             entity.Theme,
             entity.EmailNotifications,
             entity.DataRetentionDays);
+
+        // #5447: restored, or an update of anything else would write the setting back as off.
+        user.SetFindableByName(entity.FindableByName);
 
         // S3011 fix: Use internal hydration methods instead of reflection
         // Reconstruct 2FA state + backup codes.

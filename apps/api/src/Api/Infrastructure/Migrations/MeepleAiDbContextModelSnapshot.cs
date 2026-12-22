@@ -5656,6 +5656,10 @@ namespace Api.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("RespondedByUserId")
+                        .HasDatabaseName("IX_game_night_invitations_responded_by_user_id")
+                        .HasFilter("responded_by_user_id IS NOT NULL");
+
                     b.HasIndex("Token")
                         .IsUnique()
                         .HasDatabaseName("IX_game_night_invitations_token");
@@ -7100,6 +7104,10 @@ namespace Api.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("color");
+
+                    b.Property<DateTime?>("ConsentedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consented_at");
 
                     b.Property<int>("CurrentRank")
                         .ValueGeneratedOnAdd()
@@ -14958,6 +14966,11 @@ namespace Api.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0);
+
+                    b.Property<bool>("FindableByName")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.PrimitiveCollection<string>("Interests")
                         .HasColumnType("jsonb");

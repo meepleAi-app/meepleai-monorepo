@@ -75,6 +75,8 @@ export interface GameNightCreateWizardProps {
   readonly playerSearchQuery: string;
   readonly onPlayerSearchQueryChange: (q: string) => void;
   readonly playerSearchResults: readonly UserSearchResult[];
+  /** #5447: the player search for the term shown came back empty. */
+  readonly playerSearchFoundNobody?: boolean;
   readonly isSearchingPlayers?: boolean;
   readonly regulars: readonly RegularDto[];
 
@@ -103,6 +105,7 @@ export function GameNightCreateWizard({
   playerSearchQuery,
   onPlayerSearchQueryChange,
   playerSearchResults,
+  playerSearchFoundNobody = false,
   isSearchingPlayers = false,
   regulars,
   libraryGames,
@@ -219,6 +222,7 @@ export function GameNightCreateWizard({
               onAddInvitee={invitee => dispatch({ type: 'addInvitee', invitee })}
               onRemoveInvitee={key => dispatch({ type: 'removeInvitee', key })}
               isSearching={isSearchingPlayers}
+              foundNobody={playerSearchFoundNobody}
               labels={labels.step3}
             />
           )}

@@ -61,7 +61,8 @@ internal class GetUserProfileQueryHandler : IQueryHandler<GetUserProfileQuery, U
             ShowActivity: user.ShowActivity,
             ShowLibrary: user.ShowLibrary,
             HasPassword: user.PasswordHash is not null,
-            PendingEmail: pendingEmail
+            PendingEmail: pendingEmail,
+            FindableByName: user.FindableByName
         );
     }
 }

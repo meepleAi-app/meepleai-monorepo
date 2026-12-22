@@ -238,6 +238,8 @@ export const MOCK_SP7_CREATE_LABELS: GameNightCreateWizardLabels = {
     inviteeCount: count => `${count} ${plural(count, 'invitato', 'invitati')}`,
     limitWarning: max => `Massimo ${max} invitati totali.`,
     searching: 'Ricerca in corso…',
+    noResults:
+      'Nessuno trovato. La ricerca mostra solo chi ha già giocato con te o ha scelto di farsi trovare per nome. Per invitare qualcun altro, scrivi il suo indirizzo email.',
   },
   step4: {
     label: 'Cosa giocate',

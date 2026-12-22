@@ -40,6 +40,10 @@ internal sealed class SessionPlayerEntityConfiguration : IEntityTypeConfiguratio
         builder.Property(e => e.DeclinedByUserId)
             .HasColumnName("declined_by_user_id");
 
+        // #5447: the account's consent to the seat; the user search counts only a seat with it as «played together».
+        builder.Property(e => e.ConsentedAt)
+            .HasColumnName("consented_at");
+
         builder.Property(e => e.DisplayName)
             .HasColumnName("display_name")
             .HasMaxLength(100)

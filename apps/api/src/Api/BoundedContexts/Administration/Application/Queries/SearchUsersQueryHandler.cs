@@ -64,7 +64,7 @@ internal class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, IReadOn
             // The address is masked (j***@e***.com): enough to tell two people of the same name apart, not enough
             // to write to them. The name is one fit to show (#5333): not the masked address, which AddPlayerDialog
             // would copy into a seat.
-            var results = await SearchByNameAsync(term, query.MaxResults, cancellationToken).ConfigureAwait(false);
+            var results = await SearchByNameAsync(query.SearcherId, term, query.MaxResults, cancellationToken).ConfigureAwait(false);
 
             // The term is not logged: it may be somebody's name.
             _logger.LogInformation("Found {Count} users matching a user search", results.Count);
@@ -93,12 +93,12 @@ internal class SearchUsersQueryHandler : IQueryHandler<SearchUsersQuery, IReadOn
     /// The repository is asked for a longer start of the same order until it holds the limit's visible users or the
     /// matches run out.
     /// </remarks>
-    private async Task<List<UserSearchResultDto>> SearchByNameAsync(string term, int maxResults, CancellationToken cancellationToken)
+    private async Task<List<UserSearchResultDto>> SearchByNameAsync(Guid searcherId, string term, int maxResults, CancellationToken cancellationToken)
     {
         var take = Math.Max(maxResults, 1);
         while (true)
         {
-            var users = await _userProfileRepository.SearchByDisplayNameAsync(term, take, cancellationToken).ConfigureAwait(false);
+            var users = await _userProfileRepository.SearchByDisplayNameAsync(searcherId, term, take, cancellationToken).ConfigureAwait(false);
             var visible = users
                 .Select(u => (User: u, Name: NameToShow(u)))
                 .Where(x => x.Name.Length > 0)

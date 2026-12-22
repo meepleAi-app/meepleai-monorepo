@@ -33,6 +33,9 @@ public class UserEntity
     public string Theme { get; set; } = "system";
     public int DataRetentionDays { get; set; } = 90;
 
+    /// <summary>#5447: «they can find me by name», off by default (<c>PlayerFindability</c>).</summary>
+    public bool FindableByName { get; set; }
+
     // Two-Factor Authentication
     [SensitiveData]
     public string? TotpSecretEncrypted { get; set; }

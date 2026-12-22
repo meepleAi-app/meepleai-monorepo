@@ -299,7 +299,11 @@ internal class CreateLiveSessionCommandHandler : ICommandHandler<CreateLiveSessi
             if (seatsNeedConsent && player.UserId is { } other && other != command.UserId)
                 session.AddProposedPlayer(other, name, colors[colorIndex++], _timeProvider);
             else
-                session.AddPlayer(player.UserId, name, colors[colorIndex++], _timeProvider);
+                // #5447: the caller's own account is linked with its consent; another account, only on the internal
+                // path (a night that starts), is linked without it.
+                session.AddPlayer(
+                    player.UserId, name, colors[colorIndex++], _timeProvider,
+                    linkedByTheAccount: player.UserId is { } own && own == command.UserId);
         }
 
         if (excluded > 0)

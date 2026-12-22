@@ -158,7 +158,8 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
     public async Task Create_CatalogGame_WithRoster_StartImmediately_StartsTheGame_AndCreatesTheCompanion()
     {
         var (userId, token) = await CreateCallerAsync();
-        var companionId = await SeedUserAsync();
+        // #5447: a seat is proposed only to an account the caller can find by name.
+        var companionId = await SeedUserAsync(findableByName: true);
         var gameId = await SeedSharedGameAsync();
 
         var response = await PostAsync(token, new
@@ -318,7 +319,7 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
         await uow.SaveChangesAsync(Ct);
     }
 
-    private async Task<Guid> SeedUserAsync()
+    private async Task<Guid> SeedUserAsync(bool findableByName = false)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
@@ -335,6 +336,7 @@ public sealed class CreateLiveSessionAtomicStartTests : IClassFixture<CreateLive
             Status = "Active",
             EmailVerified = true,
             CreatedAt = DateTime.UtcNow,
+            FindableByName = findableByName,
         });
 
         await db.SaveChangesAsync(Ct);

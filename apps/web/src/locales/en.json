@@ -3699,6 +3699,8 @@
         "confirmCta": "Add",
         "cancelCta": "Cancel",
         "awaitingConfirmationHint": "We ask them to confirm: until they accept, the seat stays a guest with this name.",
+        "searchNoResultsHint": "Nobody found. The search shows only people who already played with you or chose to be found by name. Anyone else joins as a guest, by name.",
+        "addAsGuestCta": "Add as a guest",
         "awaitingConfirmationBadge": "awaiting confirmation",
         "errorProposalDeclined": "They already declined a seat in this game: we won't propose it again.",
         "errorNoColorAvailable": "No color available (all 10 slots are taken).",
@@ -4957,7 +4959,8 @@
       "inviteeCount": "{count} {count, plural, =1 {invitee} other {invitees}}",
       "limitWarning": "Maximum {max} invitees total.",
       "limitExceeded": "You've hit the {max} invitees limit.",
-      "searching": "Searching…"
+      "searching": "Searching…",
+      "noResults": "Nobody found. The search shows only people who already played with you or chose to be found by name. To invite anyone else, type their email address."
     },
     "step4": {
       "label": "What to play",

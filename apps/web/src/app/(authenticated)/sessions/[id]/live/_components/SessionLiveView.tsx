@@ -1674,6 +1674,8 @@ export function SessionLiveView(): ReactElement {
               confirmCta: t('pages.sessionLive.roster.confirmCta'),
               cancelCta: t('pages.sessionLive.roster.cancelCta'),
               awaitingConfirmationHint: t('pages.sessionLive.roster.awaitingConfirmationHint'),
+              searchNoResultsHint: t('pages.sessionLive.roster.searchNoResultsHint'),
+              addAsGuestCta: t('pages.sessionLive.roster.addAsGuestCta'),
               errorProposalDeclined: t('pages.sessionLive.roster.errorProposalDeclined'),
               errorNoColorAvailable: t('pages.sessionLive.roster.errorNoColorAvailable'),
               errorDuplicateName: t('pages.sessionLive.roster.errorDuplicateName'),

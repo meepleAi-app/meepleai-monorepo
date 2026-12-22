@@ -43,6 +43,12 @@ public sealed class User : AggregateRoot<Guid>
     public bool ShowActivity { get; private set; } = true;
     public bool ShowLibrary { get; private set; } = true;
 
+    /// <summary>
+    /// #5447: «they can find me by name». Off by default: the user search finds the account only for who already played
+    /// with it (<c>PlayerFindability</c>). On, anyone with an account finds it by name, and can propose it a seat.
+    /// </summary>
+    public bool FindableByName { get; private set; }
+
     // Gamification properties (Issue #3141)
     public int Level { get; private set; }
     public int ExperiencePoints { get; private set; }
@@ -973,6 +979,12 @@ public sealed class User : AggregateRoot<Guid>
         ShowProfile = showProfile;
         ShowActivity = showActivity;
         ShowLibrary = showLibrary;
+    }
+
+    /// <summary>#5447: whether the accounts that never played with this user find it by name (<see cref="FindableByName"/>).</summary>
+    public void SetFindableByName(bool findableByName)
+    {
+        FindableByName = findableByName;
     }
 
     /// <summary>

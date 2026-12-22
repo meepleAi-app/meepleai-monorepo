@@ -23,5 +23,7 @@ internal record UserProfileDto(
     // has none). True by default, the reading that asks.
     bool HasPassword = true,
     // #5449: the address waiting for its owner to follow the confirmation link; the account stays on Email until then.
-    string? PendingEmail = null
+    string? PendingEmail = null,
+    // #5447: «they can find me by name», off by default.
+    bool FindableByName = false
 );

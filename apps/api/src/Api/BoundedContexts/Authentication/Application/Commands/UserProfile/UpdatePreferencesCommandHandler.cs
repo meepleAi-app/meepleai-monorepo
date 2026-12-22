@@ -47,6 +47,8 @@ internal class UpdatePreferencesCommandHandler : ICommandHandler<UpdatePreferenc
             command.ShowActivity ?? user.ShowActivity,
             command.ShowLibrary ?? user.ShowLibrary);
 
+        user.SetFindableByName(command.FindableByName ?? user.FindableByName);
+
         // Persist updates
         await _userRepository.UpdateAsync(user, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
@@ -67,6 +69,7 @@ internal class UpdatePreferencesCommandHandler : ICommandHandler<UpdatePreferenc
             user.ShowProfile,
             user.ShowActivity,
             user.ShowLibrary,
+            FindableByName: user.FindableByName,
             // #5449: PendingEmail is not read here; GET /users/profile carries it.
             HasPassword: user.PasswordHash is not null
         );

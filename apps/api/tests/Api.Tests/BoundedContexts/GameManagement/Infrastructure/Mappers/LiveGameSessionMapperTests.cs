@@ -229,4 +229,32 @@ public class LiveGameSessionMapperTests
             .Should().Throw<Api.Middleware.Exceptions.ConflictException>()
             .Which.ErrorCode.Should().Be(LiveGameSession.SeatProposalDeclinedErrorCode);
     }
+
+    [Fact]
+    [Trait("Issue", "5447")]
+    public void Mapper_RoundTrips_TheConsent_OfAnAcceptedSeat_AndOfTheAccountsOwnSeat()
+    {
+        // #5447: the update writes every mapped column of a seat (SyncPlayersAsync), so a consent the mapper dropped would
+        // be written back as null at the next save of the session, and the user search would forget that the two played.
+        var creator = Guid.NewGuid();
+        var accepting = Guid.NewGuid();
+        var linkedWithout = Guid.NewGuid();
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(2026, 12, 21, 18, 0, 0, TimeSpan.Zero));
+        var domain = LiveGameSession.Create(Guid.NewGuid(), creator, "Catan", time);
+        var own = domain.AddPlayer(creator, "Anna", PlayerColor.Red, time, linkedByTheAccount: true);
+        domain.AddProposedPlayer(accepting, "Luca", PlayerColor.Blue, time);
+        time.Advance(TimeSpan.FromMinutes(3));
+        var accepted = domain.AcceptSeatProposal(accepting, "Luca", time);
+        var linked = domain.AddPlayer(linkedWithout, "Paolo", PlayerColor.Green, time);
+
+        var entity = LiveGameSessionMapper.ToEntity(domain);
+        var back = LiveGameSessionMapper.ToDomain(entity);
+
+        entity.Players.Single(p => p.Id == own.Id).ConsentedAt.Should().Be(own.ConsentedAt);
+        entity.Players.Single(p => p.Id == accepted.Id).ConsentedAt.Should().Be(accepted.ConsentedAt);
+        entity.Players.Single(p => p.Id == linked.Id).ConsentedAt.Should().BeNull();
+        back.Players.Single(p => p.Id == own.Id).ConsentedAt.Should().Be(time.Start.UtcDateTime);
+        back.Players.Single(p => p.Id == accepted.Id).ConsentedAt.Should().Be(time.GetUtcNow().UtcDateTime);
+        back.Players.Single(p => p.Id == linked.Id).ConsentedAt.Should().BeNull("a seat linked by somebody else has no consent");
+    }
 }

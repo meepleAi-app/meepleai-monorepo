@@ -248,6 +248,7 @@ describe('AuthClient - Remaining Methods (Issue #2309)', () => {
         emailNotifications: true,
         theme: 'dark',
         dataRetentionDays: 90,
+        findableByName: false,
       };
 
       mockHttpClient.get.mockResolvedValueOnce(mockPrefs);

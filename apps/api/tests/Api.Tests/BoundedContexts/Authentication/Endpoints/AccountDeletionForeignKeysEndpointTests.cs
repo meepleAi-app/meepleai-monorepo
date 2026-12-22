@@ -275,6 +275,8 @@ public sealed class AccountDeletionForeignKeysEndpointTests
     {
         var (departingId, departingToken) = await WithDbAsync(db => TestSessionHelper.CreateUserSessionAsync(db));
         var (otherId, otherToken) = await WithDbAsync(db => TestSessionHelper.CreateUserSessionAsync(db));
+        // #5447: a seat is proposed only to an account the host can find by name.
+        await WithDbAsync(async db => { await TestSessionHelper.MakeFindableByNameAsync(db, otherId); return 0; });
         var (staffId, _) = await WithDbAsync(db => TestSessionHelper.CreateEditorSessionAsync(db));
 
         // A live game created by U, with V seated.

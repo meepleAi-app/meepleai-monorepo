@@ -16,6 +16,9 @@ vi.mock('../sections/SecuritySection', () => ({
 vi.mock('../sections/ProfileSection', () => ({
   ProfileSection: () => <div data-testid="sec-profile" />,
 }));
+vi.mock('../sections/FindableByNameCard', () => ({
+  FindableByNameCard: () => <div data-testid="sec-findable-by-name" />,
+}));
 vi.mock('../sections/PreferencesSection', () => ({
   PreferencesSection: () => <div data-testid="sec-preferences" />,
 }));
@@ -40,6 +43,8 @@ describe('SettingsTab router', () => {
   it('renders Profile section when section=profile', () => {
     wrap(<SettingsTab activeSection="profile" onChangeSection={() => {}} />);
     expect(screen.getByTestId('sec-profile')).toBeInTheDocument();
+    // #5447: «they can find me by name» sits with the profile.
+    expect(screen.getByTestId('sec-findable-by-name')).toBeInTheDocument();
   });
   it('renders the real preferences for notifications (#3961)', () => {
     // Was a placeholder while the panel lived at /notifications/preferences.

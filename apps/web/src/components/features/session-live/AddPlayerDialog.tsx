@@ -43,6 +43,13 @@ export interface AddPlayerDialogLabels {
    * name until the account accepts.
    */
   readonly awaitingConfirmationHint: string;
+  /**
+   * #5447: under the search when it found nobody. The search finds only who already played with the host or chose to
+   * be found by name: everyone else takes a guest seat, by name.
+   */
+  readonly searchNoResultsHint: string;
+  /** #5447: the button next to {@link searchNoResultsHint}: the guest tab, with the name typed so far. */
+  readonly addAsGuestCta: string;
   /** #5368: the account already declined a seat in this game, and the server refuses to propose it again (409). */
   readonly errorProposalDeclined: string;
   readonly errorNoColorAvailable: string;
@@ -101,7 +108,11 @@ export function AddPlayerDialog({
 
   const { mutate, isPending } = useAddLivePlayer(sessionId);
 
-  const { data: searchResults = [], isFetching: isSearching } = usePlayerSearch({
+  const {
+    data: searchResults = [],
+    isFetching: isSearching,
+    foundNobody,
+  } = usePlayerSearch({
     query: searchQuery,
     limit: 10,
     enabled: mode === 'registered',
@@ -227,6 +238,13 @@ export function AddPlayerDialog({
     setSelectedUserId(undefined);
     setErrorMessage(null);
   }, []);
+
+  // #5447: nobody found by name — a guest seat, with the name typed so far.
+  const handleAddAsGuest = useCallback(() => {
+    const typed = clampPlayerName(searchQuery.trim());
+    handleModeSwitch('guest');
+    setDisplayName(typed);
+  }, [searchQuery, handleModeSwitch]);
 
   if (!open) return null;
 
@@ -395,6 +413,27 @@ export function AddPlayerDialog({
                 <p role="status" aria-live="polite" className="mt-1 text-xs text-muted-foreground">
                   …
                 </p>
+              )}
+
+              {/* #5447: the search shows only who played with the host or chose to be found. */}
+              {foundNobody && selectedUserId == null && (
+                <div className="mt-2 flex flex-col gap-2" data-slot="add-player-search-no-results">
+                  <p role="status" aria-live="polite" className="text-xs text-muted-foreground">
+                    {labels.searchNoResultsHint}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleAddAsGuest}
+                    disabled={isPending}
+                    data-slot="add-player-add-as-guest"
+                    className="self-start rounded-md border border-border px-3 py-1.5 text-xs font-medium
+                      text-foreground hover:bg-muted
+                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring
+                      disabled:opacity-50"
+                  >
+                    {labels.addAsGuestCta}
+                  </button>
+                </div>
               )}
             </div>
           )}

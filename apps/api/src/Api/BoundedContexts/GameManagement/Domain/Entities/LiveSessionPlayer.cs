@@ -96,6 +96,17 @@ internal sealed class LiveSessionPlayer : Entity<Guid>
     /// </summary>
     public Guid? DeclinedByUserId { get; private set; }
 
+    /// <summary>
+    /// #5447: quando l'account di <see cref="UserId"/> ha acconsentito a sedere qui: accettando la proposta
+    /// (<see cref="AcceptProposal"/>) o collegando sé stesso (<see cref="LiveGameSession.AddPlayer"/> con
+    /// <c>linkedByTheAccount</c>). <c>null</c> per un ospite, e per un posto collegato da altri senza chiederlo: ogni posto
+    /// collegato a un altro account prima di #5368, e quelli che oggi collega un mittente interno (l'avvio di una serata).
+    /// È ciò che distingue un'accettazione da un collegamento diretto: dopo l'accettazione la proposta si cancella, e
+    /// <see cref="UserId"/> da solo non dice chi l'ha scritto. La ricerca degli utenti conta come «abbiamo giocato
+    /// insieme» solo un posto con questo segno (<c>PlayerFindability</c>).
+    /// </summary>
+    public DateTime? ConsentedAt { get; private set; }
+
     public string DisplayName { get; private set; }
     public string? AvatarUrl { get; private set; }
     public PlayerColor Color { get; private set; }
@@ -144,16 +155,34 @@ internal sealed class LiveSessionPlayer : Entity<Guid>
 
     /// <summary>
     /// #5368: l'account proposto accetta. Il posto si collega a lui e prende <paramref name="displayName"/>, il nome del
-    /// profilo che il server ha già reso unico al tavolo.
+    /// profilo che il server ha già reso unico al tavolo. #5447: l'accettazione resta scritta in <see cref="ConsentedAt"/>.
     /// </summary>
-    internal void AcceptProposal(string displayName)
+    internal void AcceptProposal(string displayName, DateTime acceptedAt)
     {
         if (ProposedUserId is not { } proposed)
             throw new DomainException("The seat has no pending proposal");
 
         UpdateDisplayName(displayName);
         UserId = proposed;
+        ConsentedAt = acceptedAt;
         ClearProposal();
+    }
+
+    /// <summary>
+    /// #5447: l'account di <see cref="UserId"/> ha collegato sé stesso a questo posto, quindi ha acconsentito a sedere qui.
+    /// </summary>
+    internal void RecordOwnLink(DateTime linkedAt)
+    {
+        if (UserId is null)
+            throw new DomainException("A guest seat has no account to consent");
+
+        ConsentedAt = linkedAt;
+    }
+
+    /// <summary>#5447: ricostruisce dal database il consenso dell'account (il mapper); non solleva eventi.</summary>
+    internal void RestoreConsent(DateTime? consentedAt)
+    {
+        ConsentedAt = UserId.HasValue ? consentedAt : null;
     }
 
     /// <summary>

@@ -21,6 +21,10 @@ public class SessionPlayerEntity
     // #5368: the account that declined this seat, so the host does not propose it again in the same game.
     public Guid? DeclinedByUserId { get; set; }
 
+    // #5447: when the account of UserId agreed to sit here (an accepted proposal, or linking itself). Null for a guest and
+    // for a seat somebody else linked: every seat linked to another account before #5368.
+    public DateTime? ConsentedAt { get; set; }
+
     public string DisplayName { get; set; } = default!;
     public string? AvatarUrl { get; set; }
 

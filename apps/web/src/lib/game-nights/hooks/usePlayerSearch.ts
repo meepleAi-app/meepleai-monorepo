@@ -13,6 +13,13 @@
  * #5374: the BE answers a term with an «@» with an empty array too — the search
  * no longer says whether an address has an account — and the hook does not send
  * one. Inviting by email is the wizard's own button.
+ *
+ * #5447: the BE finds only who already played with the caller, or chose to be
+ * found by name. `foundNobody` says that a search for the term being shown ran
+ * and came back empty, so that the two consumers can point at the way to reach
+ * everyone else: the email invitation (wizard), the guest seat by name
+ * (`AddPlayerDialog`). It is false while the term is still being debounced or
+ * fetched, so the hint does not flash on every keystroke.
  */
 
 import { useEffect, useState } from 'react';
@@ -73,6 +80,7 @@ export function usePlayerSearch({
   enabled = true,
 }: UsePlayerSearchOptions): UseQueryResult<UserSearchResult[], Error> & {
   debouncedQuery: string;
+  foundNobody: boolean;
 } {
   // PR #1296 review-fix: clamp limit client-side so cache keys stay stable
   // and the UI doesn't silently receive fewer results than the caller asked
@@ -96,5 +104,12 @@ export function usePlayerSearch({
     staleTime: 30_000,
   });
 
-  return Object.assign(result, { debouncedQuery });
+  const foundNobody =
+    shouldFetch &&
+    debouncedQuery === trimmed &&
+    result.isSuccess &&
+    !result.isFetching &&
+    result.data.length === 0;
+
+  return Object.assign(result, { debouncedQuery, foundNobody });
 }

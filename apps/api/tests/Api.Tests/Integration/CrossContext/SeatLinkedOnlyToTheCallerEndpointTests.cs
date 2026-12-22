@@ -292,6 +292,7 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
         Guid removedSeat = Guid.Empty;
         foreach (var (name, userId, token, color) in new[] { ("Seduta", seatedId, seated, "Red"), ("Tolto", removedId, removed, "Blue") })
         {
+            await MakeFindableAsync(userId); // #5447: a seat is proposed only to an account the host can find
             var added = await SendAsync(host, HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/players",
                 new { displayName = name, color, userId });
             added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync());
@@ -350,6 +351,12 @@ public sealed class SeatLinkedOnlyToTheCallerEndpointTests : IClassFixture<SeatL
     /// <summary>The id of another account, or an id no account has: the answer must not tell them apart.</summary>
     private async Task<Guid> SomeoneElseAsync(bool theIdHasAnAccount) =>
         theIdHasAnAccount ? (await NewUserAsync()).Id : Guid.NewGuid();
+
+    private async Task MakeFindableAsync(Guid userId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        await TestSessionHelper.MakeFindableByNameAsync(scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>(), userId);
+    }
 
     private async Task<(Guid Id, string Token)> NewUserAsync()
     {

@@ -219,8 +219,9 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
         {
             var db = scope.ServiceProvider.GetRequiredService<MeepleAiDbContext>();
             var hostId = await SeedUserAsync(db, $"anna.verdi@{domain}", "Anna");
-            martaId = await SeedUserAsync(db, $"marta.rossi@{domain}", "Marta");        // a name fit to show
-            paoloId = await SeedUserAsync(db, $"paolo.neri@{domain}", "paolo.neri");    // the part before the @
+            // #5447: a seat is proposed only to an account the host can find by name.
+            martaId = await SeedUserAsync(db, $"marta.rossi@{domain}", "Marta", findableByName: true);     // a name fit to show
+            paoloId = await SeedUserAsync(db, $"paolo.neri@{domain}", "paolo.neri", findableByName: true); // the part before the @
             (_, hostToken) = await TestSessionHelper.CreateUserSessionAsync(db, hostId);
             (_, martaToken) = await TestSessionHelper.CreateUserSessionAsync(db, martaId);
             (_, paoloToken) = await TestSessionHelper.CreateUserSessionAsync(db, paoloId);
@@ -372,7 +373,7 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
     }
 
     private static async Task<Guid> SeedUserAsync(
-        MeepleAiDbContext db, string email, string displayName, Guid? id = null)
+        MeepleAiDbContext db, string email, string displayName, Guid? id = null, bool findableByName = false)
     {
         var userId = id ?? Guid.NewGuid();
         db.Users.Add(new UserEntity
@@ -385,7 +386,8 @@ public sealed class LiveSessionByCodePublicEndpointTests : IClassFixture<LiveSes
             Tier = "free",
             Status = "Active",
             EmailVerified = true,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = DateTime.UtcNow,
+            FindableByName = findableByName,
         });
         await db.SaveChangesAsync();
         return userId;

@@ -28,7 +28,7 @@ internal static class AdminUserSearchCrudEndpoints
         .RequireRateLimiting("UsersSearch") // Issue #950 (W1-PR2): bound enumeration
         .WithName("SearchUsers")
         .WithTags("Users")
-        .WithDescription("Search active users by display name; a generated name (Player- and seven hex digits) is found only written whole, and a term with an @ finds nobody (#5374). The email in the result is masked, domain included (#4727, #5374). Issue #950 W1-PR2: player invite autocomplete; default limit=10, max=50, rate-limited 10 req/s per user")
+        .WithDescription("Search active users by display name, among those the caller can reach (#5447): who already played with them (a night where both are seated, a live game both agreed to) or turned on findableByName; never the caller. A generated name (Player- and seven hex digits) is found only written whole, and a term with an @ finds nobody (#5374). The email in the result is masked, domain included (#4727, #5374). Issue #950 W1-PR2: player invite autocomplete; default limit=10, max=50, rate-limited 10 req/s per user")
         .Produces<IEnumerable<UserSearchResultDto>>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status429TooManyRequests);
@@ -75,7 +75,8 @@ internal static class AdminUserSearchCrudEndpoints
             session!.Principal!.Subject.Id,
             clamped);
 
-        var searchQuery = new SearchUsersQuery(query, MaxResults: clamped);
+        // #5447: the search is relative to the caller: who played with them, or chose to be found by name.
+        var searchQuery = new SearchUsersQuery(session.Principal!.Subject.Id, query, MaxResults: clamped);
         var users = await mediator.Send(searchQuery, ct).ConfigureAwait(false);
 
         return Results.Ok(users);

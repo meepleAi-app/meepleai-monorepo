@@ -16,6 +16,10 @@ namespace Api.BoundedContexts.GameManagement.Application.Services;
 /// the match goes with it. Every query that admits an email guest — the lists and the detail gate
 /// in <c>GameNightEventRepository</c>, the calendar conflicts — composes this, so the lists and the
 /// detail cannot disagree about who sits at the table.
+/// <para>
+/// #5447: <c>PlayerFindability</c> (the user search) reads the same seats for every night at once, in SQL, with an RSVP
+/// counted only when <c>Accepted</c>: change the binding here, change it there.
+/// </para>
 /// </summary>
 internal static class GameNightInvitationQueries
 {

@@ -201,6 +201,14 @@ http.post('http://localhost:8080/api/v1/endpoint', ...)
 fetch('http://localhost:8080/api/v1/endpoint', ...)
 ```
 
+### "MSW refused requests that no handler takes (#5548)"
+
+A request that no handler takes does not leave the test process: `vitest.setup.tsx` ends it as a network error and
+fails the test that made it, even when the code under test swallows the error. The message lists each request with
+the test it came from. Declare it with a handler (`server.use(http.get(...))`, with the request's method) or mock the
+module that makes it; a test about the failure path answers with `HttpResponse.error()`. HttpClient retries a refused
+request, so the same request can appear again in the tests that follow: fix the first one listed.
+
 ## Performance Comparison
 
 | Metric | Jest | Vitest | Improvement |

@@ -18,8 +18,10 @@ import { toHaveNoViolations } from 'jest-axe';
 // before any code captures a reference to it.
 import { server } from './src/__tests__/mocks/server';
 import {
-  failOnUnhandledRequests,
+  finishFile,
+  finishTest,
   refuseUnhandledRequest,
+  startTest,
 } from './src/__tests__/mocks/unhandled-requests';
 
 // Start MSW server IMMEDIATELY at setup file load (not in beforeAll)
@@ -44,16 +46,20 @@ afterEach(() => {
 });
 
 // #5548: the check on refused requests runs when the test has finished, after every afterEach hook. Thrown from an
-// afterEach, it would skip the hooks still to run (Testing Library's cleanup among them), and the next tests would
-// fail on the trees left mounted.
+// afterEach, it would skip the hooks still to run (server.resetHandlers() above, and Testing Library's cleanup), and
+// the next tests would fail on the handlers and trees left behind.
 beforeEach(({ onTestFinished }) => {
-  onTestFinished(failOnUnhandledRequests);
+  startTest();
+  onTestFinished(finishTest);
 });
 
-// Close server after all tests. A request refused after the last test's hooks fails the file.
-afterAll(() => {
-  server.close();
-  failOnUnhandledRequests();
+// Close server after all tests. A request refused after the last test's check fails the file.
+afterAll(async () => {
+  try {
+    await finishFile();
+  } finally {
+    server.close();
+  }
 });
 
 // Extend Vitest matchers with jest-axe for accessibility testing

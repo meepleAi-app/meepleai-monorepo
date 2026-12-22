@@ -3,10 +3,13 @@
  *
  * Vitest Migration (Issue #1503): migrated from Jest to Vitest.
  *
- * The remote POST to /api/v1/logs is answered by the fetch spy in beforeEach, not by MSW (#5548).
+ * The remote POST to /api/v1/logs is answered by the fetch spy in beforeEach, not by MSW; every other request goes on
+ * to MSW (#5548).
  */
 
+import { http, HttpResponse } from 'msw';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { server } from '@/__tests__/mocks/server';
 import { getLogger, resetLogger, LogLevel } from '../logger';
 import { ApiError } from '../errors';
 
@@ -19,13 +22,15 @@ describe('Logger', () => {
     vi.useFakeTimers();
     // The spy records the POST to /api/v1/logs and answers it with a 204; the logger ignores the answer (fire and
     // forget). The MSW handler this file had in beforeAll lasted one test, since the global afterEach resets runtime
-    // handlers, and the other POSTs went out (#5548). Any other request fails as on a closed port.
+    // handlers, and the other POSTs went out (#5548). Every other request goes on to MSW (the afterEach restores the
+    // spy, so this is MSW's fetch), whose setup refuses it if no handler takes it.
+    const mswFetch = global.fetch;
     fetchSpy = vi
       .spyOn(global, 'fetch')
-      .mockImplementation(async (input, init) =>
+      .mockImplementation((input, init) =>
         String(input) === '/api/v1/logs' && init?.method === 'POST'
-          ? new Response(null, { status: 204 })
-          : Promise.reject(new TypeError('Failed to fetch'))
+          ? Promise.resolve(new Response(null, { status: 204 }))
+          : mswFetch(input, init)
       );
   });
 
@@ -39,6 +44,14 @@ describe('Logger', () => {
     it('should create logger with default config', () => {
       const logger = getLogger();
       expect(logger).toBeDefined();
+    });
+
+    it('leaves every request other than the log POST to MSW, so the setup still refuses an undeclared one (#5548)', async () => {
+      server.use(http.get('/api/v1/version', () => HttpResponse.json({ version: 'test' })));
+
+      const response = await fetch('/api/v1/version');
+
+      await expect(response.json()).resolves.toEqual({ version: 'test' });
     });
 
     it('should return same instance on multiple calls', () => {

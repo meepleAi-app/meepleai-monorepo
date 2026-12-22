@@ -10,15 +10,15 @@
  * the setup's check does not fail them.
  *
  * In MSW 2.15 `print.error()`, called from a callback, only prints: the request still goes out
- * (`lib/core/experimental/on-unhandled-frame.mjs`). If an upgrade of MSW changes how a refused request ends, the first
- * test turns red.
+ * (`lib/core/experimental/on-unhandled-frame.mjs`). If an upgrade of MSW changes how a refused request ends, the fetch
+ * and XMLHttpRequest tests turn red.
  */
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import { render } from '@testing-library/react';
 import { http, HttpResponse, passthrough } from 'msw';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../server';
 import { failOnUnhandledRequests, takeUnhandledRequests } from '../unhandled-requests';
@@ -67,6 +67,7 @@ describe('requests without an MSW handler (#5548)', () => {
         method: 'GET',
         url: `${origin}/api/v1/gamebooks`,
         test: expect.stringContaining('a fetch without a handler does not reach the network'),
+        betweenTests: false,
       },
     ]);
   });
@@ -83,7 +84,12 @@ describe('requests without an MSW handler (#5548)', () => {
     expect(outcome).toBe('error');
     expect(hits).toEqual([]);
     expect(takeUnhandledRequests()).toEqual([
-      { method: 'POST', url: `${origin}/api/v1/logs`, test: expect.any(String) },
+      {
+        method: 'POST',
+        url: `${origin}/api/v1/logs`,
+        test: expect.any(String),
+        betweenTests: false,
+      },
     ]);
   });
 
@@ -138,8 +144,65 @@ describe('requests without an MSW handler (#5548)', () => {
     onTestFinished(() => {
       expect(document.body.textContent).not.toContain('still mounted?');
       expect(takeUnhandledRequests()).toEqual([
-        { method: 'GET', url: `${origin}/api/v1/gamebooks`, test: expect.any(String) },
+        {
+          method: 'GET',
+          url: `${origin}/api/v1/gamebooks`,
+          test: expect.any(String),
+          betweenTests: false,
+        },
       ]);
     });
+  });
+});
+
+describe('requests the test does not wait for (#5548)', () => {
+  // MSW refuses a request only after going through every handler, hundreds of microtasks after the request started.
+  // The vitest hooks from the end of a test to its check take fewer, so the check has to wait one turn of the event
+  // loop: without it, the refusal lands after the check and fails the next test, or no test if it was the last one.
+  it.fails('a request the test fires without waiting for it still fails the test', () => {
+    void fetch(`${origin}/api/v1/gamebooks`).catch(() => undefined);
+  });
+
+  describe('a request fired by an afterEach hook', () => {
+    afterEach(() => {
+      void fetch(`${origin}/api/v1/gamebooks`).catch(() => undefined);
+    });
+
+    it.fails('fails the test the hook ran after', () => {});
+  });
+});
+
+describe('a test that leaves fake timers on (#5548)', () => {
+  // Restored only after the setup's check of the test below has run: the describe's afterAll comes after it.
+  afterAll(() => {
+    vi.useRealTimers();
+  });
+
+  it('is checked on the real clock: the check does not wait for a fake one that nobody advances', () => {
+    // The setup's check waits one turn of the event loop. On the fake clock that turn would never come, and the check
+    // would fail the test on the hook timeout.
+    vi.useFakeTimers();
+  });
+});
+
+describe('a request refused between tests (#5548)', () => {
+  let message = '';
+
+  // No test runs during a beforeAll. Vitest's `currentTestName` still holds the last test that ran, so the request
+  // would be reported as made by that test.
+  beforeAll(async () => {
+    await fetch(`${origin}/api/v1/gamebooks`).catch(() => undefined);
+    try {
+      failOnUnhandledRequests();
+      message = 'the check did not throw';
+    } catch (error) {
+      message = (error as Error).message;
+    }
+  });
+
+  it('is reported after the test that ran last, not as made by it', () => {
+    expect(message).toMatch(
+      /GET http:\/\/127\.0\.0\.1:\d+\/api\/v1\/gamebooks {2}\(between tests, after «.+»\)/
+    );
   });
 });

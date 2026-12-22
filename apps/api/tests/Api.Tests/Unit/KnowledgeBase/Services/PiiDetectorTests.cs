@@ -318,14 +318,14 @@ public class PiiDetectorTests
         BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
 
     [Fact]
-    public void Scan_ATextWithManyMatches_StaysWithinABudgetThatAPassOverTheMatchesExceeds()
+    public void Scan_ATextWithManyMatches_StaysWithinABudgetThatAScalarPassOverTheMatchesExceeds()
     {
         // #5471: every candidate is checked against what the earlier scans took. Each of these 11-digit runs is a VAT
         // number and has the shape of a landline (the same run with a wrong check digit is a phone), so every phone
         // candidate overlaps a VAT number. With 200,000 matches the binary search took about 0.26 s here in Release; a
-        // pass over the matches for each candidate took 7.7 s even over two arrays of ints, backwards, and the budget
-        // sits between the two. A vectorised pass (LastIndexOfAnyInRange) is quadratic too, but at this size it took
-        // about as long as the budget: this test does not tell it apart.
+        // scalar pass over the matches for each candidate, even backwards over two arrays of ints, took 7.7 s, and the
+        // budget sits between the two. A vectorised pass (LastIndexOfAnyInRange) is quadratic too, but at this size it
+        // took about as long as the budget: this test does not tell it apart.
         _detector.Scan("Tel. 01234567898 ok").Matches.Should().ContainSingle(m => m.Type == PiiType.Phone);
         var text = string.Concat(Enumerable.Repeat("01234567897 ", 200_000));
         PiiScanResult? last = null;
@@ -773,8 +773,8 @@ public class PiiDetectorTests
     public void Scan_AnIbanAfterAVatNumberAndTwoWords_IsFound()
     {
         // Up to «IT50» the text has the 27 characters of an Italian IBAN and passes the mod 97 (recomputed). The format
-        // of the account number rules it out: it starts with a letter, the CIN, and «CO» falls where the bank code
-        // wants digits. Without the format the run would be taken with the IBAN, and the VAT number with it.
+        // of the account number rules it out: it starts with a letter, the CIN, and «CO» falls in the branch code
+        // (CAB), which wants digits. Without the format the run would be taken with the IBAN, and the VAT number too.
         var result = _detector.Scan("P.IVA IT92178771983 codice IBAN IT50 X361 3749 2944 4681 6268 466");
 
         result.Matches.Select(m => (m.Type, m.OriginalValue)).Should().BeEquivalentTo(new[]
@@ -806,6 +806,9 @@ public class PiiDetectorTests
     [InlineData(
         "IBAN IT93 X054 2811 1010 GR71 1234 567 LU76 1234 ABCD EFGH 5678 fine",
         "IT93", "LU76 1234 ABCD EFGH 5678")]
+    [InlineData(
+        "Conto LU48 123 LC08 ABCD BE16 5 391 1754 7134 1234 5678 fine",
+        "LU48", "LC08 ABCD BE16 5 391 1754 7134 1234 5678")]
     public void Scan_AnIbanThatStartsInsideARunAndEndsPastIt_IsTakenWithTheRun(string text, string code, string iban)
     {
         // Up to a word of the second IBAN, the code and the words before it have the length of an IBAN of their
@@ -813,8 +816,10 @@ public class PiiDetectorTests
         // one alone leaves the other in clear: the run is taken from the code to the end of the IBAN. In the first five
         // rows the account of LU or RO takes letters, so the format cannot rule out the words (in the fourth they are
         // even in groups of four, in the fifth a no-break space comes before the IBAN). In the sixth the second group
-        // of an IBAN of Benin is always BJ and two digits, and four digits after the IBAN make it start a second one.
-        // In the last, an Italian IBAN ends with the start of a Greek one, which ends with the start of one of LU.
+        // of an IBAN of Benin is always BJ and two digits, and about once in 97 the four digits after the IBAN make it
+        // start a second one, as «0046» does here. In the seventh an Italian IBAN ends with the start of a Greek one,
+        // which ends with the start of one of LU. In the last an IBAN of LU ends with the start of one of St Lucia,
+        // and a Belgian IBAN starts and ends inside that one: the run goes to the end of the longer.
         var result = _detector.Scan(text);
 
         var start = text.IndexOf(code, StringComparison.Ordinal);
@@ -830,11 +835,16 @@ public class PiiDetectorTests
     [InlineData(
         "IBAN IT86 X054 2811 1010 GR65 1234 567 RSSMRA85T10A562S", "IT86 X054 2811 1010 GR65 1234 567",
         PiiType.ItalianFiscalCode, "RSSMRA85T10A562S")]
-    public void Scan_AnIbanWhoseInnerIbanRunsIntoATakenValue_IsTakenOnItsOwn(
+    [InlineData(
+        "Rif LU83 123 GT35 NO28 12345 678901 ab12 34567@x.org", "LU83 123 GT35 NO28 12345 678901",
+        PiiType.Email, "34567@x.org")]
+    public void Scan_AnInnerIbanThatRunsIntoATakenValue_DoesNotGrowTheRun(
         string text, string iban, PiiType other, string value)
     {
-        // An IBAN starts at a word of each (BF08 … 0046, GR65 … A562S), and runs into an email or a fiscal code, which
-        // are scanned first: the run would overlap them, so the first IBAN is taken on its own, and both are redacted.
+        // An IBAN starts at a word of each (BF08 … 0046, GR65 … A562S, GT35 … 34567), and runs into an email or a
+        // fiscal code, which are scanned first: the run would overlap them, so it does not grow to that IBAN, and both
+        // are redacted. In the last row a Norwegian IBAN starts after it and ends before the email: the run still grows
+        // to that one, so no digit of it is left in clear.
         var result = _detector.Scan(text);
 
         result.Matches.Select(m => (m.Type, m.OriginalValue)).Should().BeEquivalentTo(new[]
@@ -844,17 +854,18 @@ public class PiiDetectorTests
         });
     }
 
-    [Fact]
-    public void Scan_ARunThatEndsWhereAnIbanInsideItEnds_IsTakenWhole()
+    [Theory]
+    [InlineData("Ordine MT34 ABCD 12345 ABC NO9386011117947 fine", "MT34 ABCD 12345 ABC NO9386011117947")]
+    [InlineData("Ordine MT87 ABCD 12345 NO9386011117947 XYZ fine", "MT87 ABCD 12345 NO9386011117947 XYZ")]
+    public void Scan_ARunWithAnIbanThatEndsWithinIt_IsTakenWhole(string text, string iban)
     {
-        // «MT34 ABCD 12345 ABC NO9386011117947» is an IBAN of Malta (recomputed) that ends with a Norwegian one. It
-        // may be the code and the words in front of the Norwegian IBAN, or an IBAN of Malta: taking it whole leaves
-        // nothing in clear either way.
-        var result = _detector.Scan("Ordine MT34 ABCD 12345 ABC NO9386011117947 fine");
+        // Both are IBANs of Malta (recomputed) with a Norwegian one inside: in the first it ends where the Maltese one
+        // ends, in the second before. Each may be the code and the words in front of the Norwegian IBAN, or an IBAN of
+        // Malta: taking it whole leaves nothing in clear either way.
+        var result = _detector.Scan(text);
 
         result.Matches.Should().ContainSingle()
-            .Which.Should().Match<PiiMatch>(m =>
-                m.Type == PiiType.Iban && m.OriginalValue == "MT34 ABCD 12345 ABC NO9386011117947");
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == iban);
     }
 
     [Theory]

@@ -337,14 +337,16 @@ internal sealed partial class PiiDetector : IPiiDetector
         IsLuhnValid(DigitsOf(candidate)) ? candidate.Length : 0;
 
     // #5471: a candidate that passes for an IBAN is taken together with an IBAN that starts at one of its words and
-    // ends past it, and so on while one does. The format cannot rule out words where the account of the country takes
-    // letters (LU, RO, MD…): there a code and the words after it pass for an IBAN about once in 97, and took the start
-    // of the real one. In «Pratica LU22 345 conto IBAN IT50 X361 …» they end at «IT50», and bank, branch and account
-    // were left in clear. Which of the two is real cannot be told, and taking one alone leaves the other in clear: a
-    // candidate that yielded to the IBAN inside it was left whole in clear when that IBAN was refused in turn, because
-    // it ran into an email or yielded itself. Taking the run leaves neither, at the cost of the words between them.
-    // The run grows only while it overlaps nothing an earlier scan took. An IBAN that ends inside the candidate adds
-    // nothing: it is redacted with it.
+    // ends past the run so far, and so on while one does. The format cannot rule out words where the account of the
+    // country takes letters (LU, RO, MD…): there a code and the words after it pass for an IBAN about once in 97, and
+    // took the start of the real one. In «Pratica LU22 345 conto IBAN IT50 X361 …» they end at «IT50», and bank,
+    // branch and account were left in clear. Which of the two is real cannot be told, and taking one alone leaves the
+    // other in clear: a candidate that yielded to the IBAN inside it was left whole in clear when that IBAN was refused
+    // in turn, because it ran into an email or yielded itself. Taking the run leaves neither, at the cost of the words
+    // between them; and when the IBAN inside is a fake one, the run can cover the start of a card or a phone written
+    // right after it, whose rest then stays in clear. An IBAN inside that would make the run overlap a value an earlier
+    // scan took is skipped, and the ones after it are still tried. An IBAN that ends within the run adds nothing: it is
+    // redacted with it.
     private static int AcceptIban(string text, Match candidate, TakenSpans taken)
     {
         var length = IbanLengthOf(candidate.Value);

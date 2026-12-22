@@ -460,9 +460,6 @@ internal static class KnowledgeBaseServiceExtensions
         services.AddScoped<IKbUserFeedbackRepository, KbUserFeedbackRepository>(); // KB-06: User feedback on KB chat responses
         services.AddScoped<IReferenceQuestionRepository, ReferenceQuestionRepository>(); // #4470: domande di riferimento
 
-        // Gap G3: ACL for cross-BC chunk + embedding ingestion (DocumentProcessing → KnowledgeBase)
-        services.AddScoped<IKnowledgeBaseIngestService, KnowledgeBaseIngestService>();
-
         // Infrastructure - Adapters (Scoped - uses MeepleAiDbContext for pgvector operations)
         services.AddScoped<IVectorStoreAdapter, PgVectorStoreAdapter>();
         // Infrastructure - In-Memory Repository (Singleton - shared in-memory store)

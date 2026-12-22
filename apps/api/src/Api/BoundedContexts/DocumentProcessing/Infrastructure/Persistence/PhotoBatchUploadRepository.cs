@@ -76,6 +76,14 @@ internal sealed class PhotoBatchUploadRepository : RepositoryBase, IPhotoBatchUp
         return Task.CompletedTask;
     }
 
+    /// <inheritdoc/>
+    public Task AddPagesAsync(IReadOnlyCollection<PhotoBatchPage> pages, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(pages);
+        DbContext.PhotoBatchPages.AddRange(pages);
+        return Task.CompletedTask;
+    }
+
     public Task DeleteAsync(PhotoBatchUpload entity, CancellationToken cancellationToken = default)
     {
         DbContext.Set<PhotoBatchUpload>().Remove(entity);

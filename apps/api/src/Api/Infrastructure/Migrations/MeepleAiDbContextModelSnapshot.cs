@@ -1007,7 +1007,7 @@ namespace Api.Infrastructure.Migrations
                         .HasColumnType("text")
                         .HasColumnName("extracted_text");
 
-                    b.Property<DateTime>("IndexedAt")
+                    b.Property<DateTime?>("IndexedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("indexed_at");
 
@@ -1035,6 +1035,11 @@ namespace Api.Infrastructure.Migrations
                     b.Property<Guid>("PhotoBatchUploadId")
                         .HasColumnType("uuid")
                         .HasColumnName("photo_batch_upload_id");
+
+                    b.Property<string>("StorageFileId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("storage_file_id");
 
                     b.PrimitiveCollection<string[]>("Warnings")
                         .IsRequired()

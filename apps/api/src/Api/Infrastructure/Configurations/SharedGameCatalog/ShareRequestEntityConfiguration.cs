@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -154,5 +155,11 @@ internal sealed class ShareRequestEntityConfiguration : IEntityTypeConfiguration
             .WithOne(d => d.ShareRequest)
             .HasForeignKey(d => d.ShareRequestId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — la richiesta resta, senza chi l'ha toccata per ultimo.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ModifiedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -31,5 +32,11 @@ internal class GameCategoryEntityConfiguration : IEntityTypeConfiguration<GameCa
                 j => j.HasOne<SharedGameEntity>().WithMany().HasForeignKey("shared_game_id").OnDelete(DeleteBehavior.Cascade),
                 j => j.HasOne<GameCategoryEntity>().WithMany().HasForeignKey("game_category_id").OnDelete(DeleteBehavior.Cascade),
                 j => j.ToTable("shared_game_categories"));
+
+        // #5515: SET NULL — la categoria resta, senza l'admin che l'ha modificata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

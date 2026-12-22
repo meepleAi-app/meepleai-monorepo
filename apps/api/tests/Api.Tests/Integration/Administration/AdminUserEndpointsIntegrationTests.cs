@@ -47,6 +47,8 @@ public sealed class AdminUserEndpointsIntegrationTests : IAsyncLifetime
         var services = IntegrationServiceCollectionBuilder.CreateBase(connectionString);
         services.AddScoped<Api.BoundedContexts.Authentication.Infrastructure.Persistence.IUserRepository,
             Api.BoundedContexts.Authentication.Infrastructure.Persistence.UserRepository>();
+        // #5515: DeleteUserCommandHandler sends DeleteUserLlmDataCommand.
+        IntegrationServiceCollectionBuilder.AddUserLlmDataErasure(services);
 
         var serviceProvider = services.BuildServiceProvider();
         _dbContext = serviceProvider.GetRequiredService<MeepleAiDbContext>();

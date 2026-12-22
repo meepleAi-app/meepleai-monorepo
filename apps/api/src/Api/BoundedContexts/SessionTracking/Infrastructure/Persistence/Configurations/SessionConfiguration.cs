@@ -172,5 +172,11 @@ public class SessionConfiguration : IEntityTypeConfiguration<SessionEntity>
             .WithMany()
             .HasForeignKey(s => s.GameId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // #5515: SET NULL — la sessione resta ai partecipanti, senza l'ultimo che ha scritto un punteggio.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

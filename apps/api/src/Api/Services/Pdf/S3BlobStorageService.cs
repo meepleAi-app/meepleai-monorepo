@@ -247,6 +247,51 @@ internal sealed class S3BlobStorageService : IBlobStorageService
 #pragma warning restore CA1031 // Do not catch general exception types
     }
 
+    /// <inheritdoc />
+    public async Task<int> DeleteByNamePrefixAsync(
+        BlobCategory category, string resourceKey, string namePrefix, CancellationToken ct = default)
+    {
+        // SECURITY: both end up in a key (SEC-738, CWE-22, CWE-73).
+        PathSecurity.ValidateIdentifier(resourceKey, nameof(resourceKey));
+        PathSecurity.ValidateIdentifier(namePrefix, nameof(namePrefix));
+
+        // The file id comes first in the key, so the listing is by folder and the name is checked after it.
+        var folder = $"{category.ToS3Folder()}/{resourceKey}/";
+        var deleted = 0;
+        string? continuationToken = null;
+        do
+        {
+            var page = await _s3Client.ListObjectsV2Async(new ListObjectsV2Request
+            {
+                BucketName = _options.BucketName,
+                Prefix = folder,
+                ContinuationToken = continuationToken,
+            }, ct).ConfigureAwait(false);
+
+            // #5213: AWSSDK.S3 4 may leave the collection null when nothing matches.
+            foreach (var s3Object in page.S3Objects ?? [])
+            {
+                if (!BlobStoredName.HasNamePrefix(s3Object.Key[folder.Length..], namePrefix))
+                {
+                    continue;
+                }
+
+                await _s3Client.DeleteObjectAsync(new DeleteObjectRequest
+                {
+                    BucketName = _options.BucketName,
+                    Key = s3Object.Key,
+                }, ct).ConfigureAwait(false);
+                _logger.LogInformation("Deleted file from S3: {Key}", s3Object.Key);
+                deleted++;
+            }
+
+            continuationToken = page.IsTruncated == true ? page.NextContinuationToken : null;
+        }
+        while (continuationToken is not null);
+
+        return deleted;
+    }
+
     public string GetStoragePath(string fileId, BlobCategory category, string resourceKey, string fileName)
     {
         // SECURITY: Validate resourceKey to prevent path traversal

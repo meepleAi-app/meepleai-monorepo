@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.Administration;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -61,5 +62,17 @@ internal class StagingAllowlistEntityConfiguration : IEntityTypeConfiguration<St
         // Repository methods that need to read soft-deleted rows (e.g. UpdateAsync
         // soft-delete path) must use .IgnoreQueryFilters() to bypass this filter.
         builder.HasQueryFilter(e => !e.IsDeleted);
+
+        // #5515: SET NULL — la voce resta, senza l'admin che l'ha aggiunta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.AddedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — la voce resta, senza l'admin che l'ha tolta.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.DeletedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

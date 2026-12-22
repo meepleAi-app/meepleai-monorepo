@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -47,5 +48,11 @@ internal class TranslatedParagraphEntityConfiguration : IEntityTypeConfiguration
         builder.HasIndex(e => new { e.CampaignId, e.GameBookId, e.ParagraphNumber })
             .IsUnique()
             .HasDatabaseName("ux_translated_paragraphs_campaign_book_paragraph");
+
+        // #5515: CASCADE — la traduzione della campagna dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

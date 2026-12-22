@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -84,5 +85,11 @@ internal sealed class SessionSnapshotEntityConfiguration : IEntityTypeConfigurat
             .IsUnique()
             .HasDatabaseName("UX_session_snapshots_source_event_id")
             .HasFilter("source_event_id IS NOT NULL");
+
+        // #5515: SET NULL — lo snapshot resta alla partita; nonostante il nome, la colonna tiene l'id dell'utente.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedByPlayerId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

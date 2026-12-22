@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -29,5 +30,11 @@ internal class GameNightVoteEntityConfiguration : IEntityTypeConfiguration<GameN
         // Tally lookups scan by candidate within an event.
         builder.HasIndex(v => new { v.EventId, v.CandidateGameId })
             .HasDatabaseName("IX_game_night_votes_event_candidate");
+
+        // #5515: CASCADE — il voto dell'utente: se ne va con l'account, e il conteggio della serata cambia.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.VoterUserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

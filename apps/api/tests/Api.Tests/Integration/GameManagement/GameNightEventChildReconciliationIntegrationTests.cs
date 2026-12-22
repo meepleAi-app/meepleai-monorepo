@@ -284,11 +284,22 @@ public sealed class GameNightEventChildReconciliationIntegrationTests : IAsyncLi
         var voteId = Guid.NewGuid();
         await using (var dbVote = _fixture.CreateDbContext(_connectionString))
         {
+            // #5515: voter_user_id has a key to users.
+            var voterId = Guid.NewGuid();
+            dbVote.Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = voterId,
+                Email = $"voter-{voterId:N}@meepleai.test",
+                DisplayName = "Voter",
+                Role = "user",
+                Tier = "free",
+                CreatedAt = DateTime.UtcNow,
+            });
             dbVote.GameNightVotes.Add(new GameNightVoteEntity
             {
                 Id = voteId,
                 EventId = eventId,
-                VoterUserId = Guid.NewGuid(),
+                VoterUserId = voterId,
                 CandidateGameId = Guid.NewGuid(),
                 CreatedAt = DateTimeOffset.UtcNow
             });

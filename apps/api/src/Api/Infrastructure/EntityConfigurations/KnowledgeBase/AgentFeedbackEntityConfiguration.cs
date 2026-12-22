@@ -24,5 +24,11 @@ internal class AgentFeedbackEntityConfiguration : IEntityTypeConfiguration<Agent
         builder.HasIndex(e => e.Endpoint);
         builder.HasIndex(e => e.UserId);
         builder.HasIndex(e => e.GameId);
+
+        // #5515: CASCADE — il feedback dell'utente su un messaggio: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SessionTracking;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -53,6 +54,12 @@ public class SessionNoteConfiguration : IEntityTypeConfiguration<SessionNoteEnti
         builder.HasOne(e => e.Session)
             .WithMany()
             .HasForeignKey(e => e.SessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: CASCADE — la nota privata dell'utente; nonostante il nome, l'endpoint ci scrive l'id dell'utente autenticato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ParticipantId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

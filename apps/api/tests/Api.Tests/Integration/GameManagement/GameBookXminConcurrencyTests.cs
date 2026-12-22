@@ -73,6 +73,24 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
         physicalOnly: false,
         createdBy: Guid.NewGuid());
 
+    /// <summary>#5515: <c>game_books.updated_by</c> has a key to users, so whoever renames the book is one.</summary>
+    private async Task<Guid> SeedEditorAsync()
+    {
+        var id = Guid.NewGuid();
+        await using var db = _fixture.CreateDbContext(_connectionString);
+        db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = $"editor-{id:N}@meepleai.test",
+            DisplayName = "Editor",
+            Role = "editor",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
     [Fact(DisplayName = "GameBook: un solo scrittore riesce — il token non blocca chi non ha rivali")]
     public async Task Update_WithNoConcurrentWriter_Succeeds()
     {
@@ -87,7 +105,7 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
         var loaded = await repository.GetByIdAsync(book.Id, CancellationToken.None);
         loaded.Should().NotBeNull();
 
-        loaded!.Rename("Regolamento base — 2ª edizione", Guid.NewGuid());
+        loaded!.Rename("Regolamento base — 2ª edizione", await SeedEditorAsync());
         await repository.UpdateAsync(loaded, CancellationToken.None);
 
         Func<Task> act = async () => await _dbContext.SaveChangesAsync();
@@ -122,11 +140,13 @@ public sealed class GameBookXminConcurrencyTests : IAsyncLifetime
         bookA.Should().NotBeSameAs(bookB, "sono due scope indipendenti sulla stessa riga");
 
         // ── Act: A committa per primo, B resta con un token vecchio ───────────────
-        bookA!.Rename("Rinominato da A", Guid.NewGuid());
+        var editorA = await SeedEditorAsync();
+        var editorB = await SeedEditorAsync();
+        bookA!.Rename("Rinominato da A", editorA);
         await repoA.UpdateAsync(bookA, CancellationToken.None);
         await dbA.SaveChangesAsync();
 
-        bookB!.Rename("Rinominato da B", Guid.NewGuid());
+        bookB!.Rename("Rinominato da B", editorB);
         await repoB.UpdateAsync(bookB, CancellationToken.None);
         Func<Task> act = async () => await dbB.SaveChangesAsync();
 

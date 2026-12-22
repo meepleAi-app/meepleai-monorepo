@@ -1,4 +1,5 @@
 using Api.BoundedContexts.GameManagement.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -74,5 +75,17 @@ internal class GameBookEntityConfiguration : IEntityTypeConfiguration<GameBook>
         builder.ToTable(t => t.HasCheckConstraint(
             "chk_game_books_physical_kb_coherence",
             "(physical_only = true AND kb_source_doc_id IS NULL) OR (physical_only = false)"));
+
+        // #5515: CASCADE — il libro personale se ne va con l'account. Non SET NULL: NULL vuol dire libro comunitario, e lo pubblicherebbe.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.OwnerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — il libro resta, senza chi l'ha modificato per ultimo.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

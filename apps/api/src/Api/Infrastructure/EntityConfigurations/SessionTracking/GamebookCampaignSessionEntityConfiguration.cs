@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -53,5 +54,23 @@ internal class GamebookCampaignSessionEntityConfiguration : IEntityTypeConfigura
         // the same migration. See migration RefactorGamebookGameIdToGameRef.
 
         builder.HasQueryFilter(e => !e.IsDeleted);
+
+        // #5515: CASCADE — la campagna dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.OwnerUserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: CASCADE — sempre il proprietario della campagna, come owner_user_id.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: CASCADE — sempre il proprietario: ogni comando sulla campagna lo controlla.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

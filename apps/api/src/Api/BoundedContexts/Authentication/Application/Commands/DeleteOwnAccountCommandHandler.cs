@@ -66,7 +66,12 @@ internal sealed class DeleteOwnAccountCommandHandler
         //    una transazione: ogni PDF fa commit da solo, prima della riga dell'utente.
         await _mediator.Send(new DeleteDepartingUserPdfsCommand(command.UserId), cancellationToken).ConfigureAwait(false);
 
-        // 4. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
+        // 4. #5515: i suoi lotti di foto, righe e file. La riga dell'utente li porterebbe via per cascata, ma i file
+        //    resterebbero nello storage.
+        await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(command.UserId), cancellationToken)
+            .ConfigureAwait(false);
+
+        // 5. Delete the user row. #5369: every foreign key to users is CASCADE or SET NULL (gate:
         //    UserForeignKeyDeleteBehaviorArchitectureTests). What is the user's own goes with them; what the other users
         //    keep (the games they played, the comments on the rules) stays with the author set to null, and so does the
         //    trail of the admin tools (prompts, configuration, catalog jobs).

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -158,5 +159,23 @@ internal sealed class MechanicAnalysisEntityConfiguration : IEntityTypeConfigura
 
         // === Suppression global query filter (T5) ===
         builder.HasQueryFilter(a => !a.IsSuppressed);
+
+        // #5515: SET NULL — l'analisi resta, senza l'admin che ha forzato la certificazione.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CertifiedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — l'analisi resta, senza l'admin che ha superato il tetto di spesa.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CostCapOverrideBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — l'analisi resta, senza l'admin del takedown.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.SuppressedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -39,6 +39,28 @@ public sealed class AssistantProposalRepositoryIntegrationTests(AssistantProposa
     private static AssistantProposal NewScore(Guid session, Guid thread) =>
         AssistantProposal.ForScore(session, thread, Guid.NewGuid(), Guid.NewGuid(), Marco, "Marco", "punti", 2, 5, 7, DateTime.UtcNow);
 
+    /// <summary>#5515: <c>assistant_proposals.resolved_by</c> has a key to users, so whoever confirms is one.</summary>
+    private async Task<Guid> UserAsync(Guid id)
+    {
+        await using var scope = host.Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<Api.Infrastructure.MeepleAiDbContext>();
+        if (!await db.Users.AnyAsync(u => u.Id == id, Ct))
+        {
+            db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+            {
+                Id = id,
+                Email = $"host-{id:N}@meepleai.test",
+                DisplayName = "Host",
+                Role = "user",
+                Tier = "free",
+                CreatedAt = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync(Ct);
+        }
+
+        return id;
+    }
+
     private async Task<Guid> SaveAsync(AssistantProposal proposal)
     {
         await using var scope = host.Factory.Services.CreateAsyncScope();
@@ -74,7 +96,7 @@ public sealed class AssistantProposalRepositoryIntegrationTests(AssistantProposa
         await using (var scope = host.Factory.Services.CreateAsyncScope())
         {
             var proposal = await scope.ServiceProvider.GetRequiredService<IAssistantProposalRepository>().GetAsync(id, Ct);
-            proposal!.BeginApplying(HostUser);
+            proposal!.BeginApplying(await UserAsync(HostUser));
             proposal.MarkEdited(3, DateTime.UtcNow);
             await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         }
@@ -101,8 +123,8 @@ public sealed class AssistantProposalRepositoryIntegrationTests(AssistantProposa
         await using var second = host.Factory.Services.CreateAsyncScope();
         var a = await first.ServiceProvider.GetRequiredService<IAssistantProposalRepository>().GetAsync(id, Ct);
         var b = await second.ServiceProvider.GetRequiredService<IAssistantProposalRepository>().GetAsync(id, Ct);
-        a!.BeginApplying(HostUser);
-        b!.BeginApplying(Guid.NewGuid());
+        a!.BeginApplying(await UserAsync(HostUser));
+        b!.BeginApplying(await UserAsync(Guid.NewGuid()));
 
         await first.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
         var act = () => second.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(Ct);
@@ -140,7 +162,7 @@ public sealed class AssistantProposalRepositoryIntegrationTests(AssistantProposa
         var session = Guid.NewGuid();
         var pendingId = await SaveAsync(NewScore(session, Guid.NewGuid()));
         var reserved = NewScore(session, Guid.NewGuid());
-        reserved.BeginApplying(HostUser);
+        reserved.BeginApplying(await UserAsync(HostUser));
         var reservedId = await SaveAsync(reserved);
         var otherSessionId = await SaveAsync(NewScore(Guid.NewGuid(), Guid.NewGuid()));
         var now = new DateTime(2026, 10, 12, 21, 0, 0, DateTimeKind.Utc);

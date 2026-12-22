@@ -1,3 +1,4 @@
+using Api.BoundedContexts.DocumentProcessing.Application.Services;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
 using Api.Middleware.Exceptions;
@@ -66,7 +67,8 @@ internal sealed class UploadPhotoBatchCommandHandler
         {
             var photo = cmd.Photos[i];
             var photoBytes = Convert.FromBase64String(photo.Base64Content);
-            var fileName = $"photo-batch-{batch.Id}-page-{i:D3}.jpg";
+            // #5515: the account deletion finds the pages again by this name.
+            var fileName = PhotoBatchFileName.Page(batch.Id, i);
 
             BlobStorageResult result;
             using (var stream = new MemoryStream(photoBytes))

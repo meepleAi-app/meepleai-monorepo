@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameManagement;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -47,5 +48,11 @@ internal sealed class GameReviewEntityConfiguration : IEntityTypeConfiguration<G
 
         builder.HasIndex(e => e.SharedGameId)
             .HasDatabaseName("IX_GameReviews_SharedGameId");
+
+        // #5515: CASCADE — la recensione dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.GameToolkit;
 using Api.Infrastructure.Entities.UserLibrary;
 using Microsoft.EntityFrameworkCore;
@@ -95,5 +96,11 @@ internal class GameToolkitEntityConfiguration : IEntityTypeConfiguration<GameToo
             .HasFilter("\"PrivateGameId\" IS NOT NULL")
             .HasDatabaseName("IX_GameToolkits_PrivateGameId_Version");
 #pragma warning restore CS0618
+
+        // #5515: SET NULL — il toolkit resta, senza l'admin che l'ha revisionato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ReviewedByUserId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

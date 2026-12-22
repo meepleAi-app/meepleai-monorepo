@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -49,5 +50,11 @@ internal class NotificationPreferencesEntityConfiguration : IEntityTypeConfigura
         builder.Property(e => e.SlackOnShareRequestCreated).IsRequired().HasDefaultValue(true);
         builder.Property(e => e.SlackOnShareRequestApproved).IsRequired().HasDefaultValue(true);
         builder.Property(e => e.SlackOnBadgeEarned).IsRequired().HasDefaultValue(true);
+
+        // #5515: CASCADE — preferenze e chiavi push dell'utente: se ne vanno con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

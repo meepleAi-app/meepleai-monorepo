@@ -3,6 +3,7 @@ using Api.BoundedContexts.Administration.Application.Queries;
 using Api.BoundedContexts.Authentication.Domain.Entities;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
+using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Infrastructure.Persistence;
 using Api.Tests.BoundedContexts.Authentication.TestHelpers;
@@ -33,8 +34,14 @@ public class DeleteUserCommandHandlerTests
         _unitOfWorkMock = new Mock<IUnitOfWork>();
         _mediatorMock = new Mock<IMediator>();
         _mediatorMock
+            .Setup(m => m.Send(It.IsAny<DeleteUserLlmDataCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DeleteUserLlmDataResult(0, 0, true, DateTime.UtcNow));
+        _mediatorMock
             .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new DepartingUserPdfs([], []));
+        _mediatorMock
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(0);
         _handler = new DeleteUserCommandHandler(
             _userRepositoryMock.Object,
             _unitOfWorkMock.Object,
@@ -42,11 +49,13 @@ public class DeleteUserCommandHandlerTests
     }
 
     [Fact]
-    public async Task Handle_DeletesTheUsersPdfs_BeforeTheUserRow()
+    public async Task Handle_DeletesTheUsersLlmDataPdfsAndPhotoBatches_BeforeTheUserRow()
     {
         // #5369: i PDF passano dalla cancellazione canonica prima della riga dell'utente; dopo, la chiave esterna li
-        // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato.
+        // avrebbe solo scollegati, lasciando passaggi, embedding e file di un PDF privato. #5515: prima ancora i dati
+        // LLM, come dalla cancellazione del proprio account, e dopo i lotti di foto, i cui file la cascata lascerebbe.
         var userId = Guid.NewGuid();
+        var requestingUserId = Guid.NewGuid();
         var user = new UserBuilder().WithId(userId).WithEmail("leaving@example.com").Build();
         _userRepositoryMock
             .Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
@@ -54,28 +63,47 @@ public class DeleteUserCommandHandlerTests
 
         var order = new List<string>();
         _mediatorMock
+            .Setup(m => m.Send(It.IsAny<DeleteUserLlmDataCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("llm"))
+            .ReturnsAsync(new DeleteUserLlmDataResult(0, 0, true, DateTime.UtcNow));
+        _mediatorMock
             .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("pdfs"))
             .ReturnsAsync(new DepartingUserPdfs([], []));
+        _mediatorMock
+            .Setup(m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()))
+            .Callback(() => order.Add("photos"))
+            .ReturnsAsync(0);
         _userRepositoryMock
             .Setup(r => r.DeleteAsync(user, It.IsAny<CancellationToken>()))
             .Callback(() => order.Add("user"))
             .Returns(Task.CompletedTask);
 
         await _handler.Handle(
-            new DeleteUserCommand(UserId: userId.ToString(), RequestingUserId: Guid.NewGuid().ToString()),
+            new DeleteUserCommand(UserId: userId.ToString(), RequestingUserId: requestingUserId.ToString()),
             TestContext.Current.CancellationToken);
 
         _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<DeleteUserLlmDataCommand>(c =>
+                    c.UserId == userId && c.RequestedByUserId == requestingUserId && c.IsAdminRequest),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+        _mediatorMock.Verify(
             m => m.Send(It.Is<DeleteDepartingUserPdfsCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
             Times.Once);
-        order.Should().Equal("pdfs", "user");
+        _mediatorMock.Verify(
+            m => m.Send(
+                It.Is<DeleteDepartingUserPhotoBatchesCommand>(c => c.UserId == userId), It.IsAny<CancellationToken>()),
+            Times.Once);
+        order.Should().Equal("llm", "pdfs", "photos", "user");
     }
 
     [Fact]
     public async Task Handle_RefusedDeletion_LeavesThePdfsAlone()
     {
-        // #5369: il controllo dell'ultimo admin viene prima: una cancellazione rifiutata non tocca i PDF.
+        // #5369: il controllo dell'ultimo admin viene prima: una cancellazione rifiutata non tocca i PDF. #5515: né i
+        // dati LLM né i lotti di foto.
         var userId = Guid.NewGuid();
         var lastAdmin = new UserBuilder().WithId(userId).WithEmail("last@example.com").AsAdmin().Build();
         _userRepositoryMock
@@ -92,6 +120,12 @@ public class DeleteUserCommandHandlerTests
         await act.Should().ThrowAsync<DomainException>();
         _mediatorMock.Verify(
             m => m.Send(It.IsAny<DeleteDepartingUserPdfsCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _mediatorMock.Verify(
+            m => m.Send(It.IsAny<DeleteUserLlmDataCommand>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _mediatorMock.Verify(
+            m => m.Send(It.IsAny<DeleteDepartingUserPhotoBatchesCommand>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
     [Fact]

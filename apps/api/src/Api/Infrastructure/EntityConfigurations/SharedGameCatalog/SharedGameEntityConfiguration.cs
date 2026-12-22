@@ -1,4 +1,5 @@
 using Api.BoundedContexts.KnowledgeBase.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -281,5 +282,17 @@ internal class SharedGameEntityConfiguration : IEntityTypeConfiguration<SharedGa
             t.HasCheckConstraint("chk_shared_games_rating",
                 "average_rating IS NULL OR (average_rating >= 1.0 AND average_rating <= 10.0)");
         });
+
+        // #5515: SET NULL — il gioco resta, senza l'admin che ha attestato la licenza della copertina.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ManualCoverAttestedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — il gioco resta, senza l'admin o l'editor che l'ha modificato.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ModifiedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

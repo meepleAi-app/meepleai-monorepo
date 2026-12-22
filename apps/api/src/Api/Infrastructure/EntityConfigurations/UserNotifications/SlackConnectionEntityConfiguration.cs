@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.UserNotifications;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -60,5 +61,11 @@ internal class SlackConnectionEntityConfiguration : IEntityTypeConfiguration<Sla
         builder.HasIndex(e => e.IsActive)
             .HasDatabaseName("IX_slack_connections_is_active")
             .HasFilter("is_active = true");
+
+        // #5515: CASCADE — il collegamento Slack dell'utente, con il token del bot: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

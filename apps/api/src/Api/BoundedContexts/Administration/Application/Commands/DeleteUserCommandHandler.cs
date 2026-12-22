@@ -1,6 +1,7 @@
 using Api.BoundedContexts.Administration.Application.Commands;
 using Api.BoundedContexts.Authentication.Infrastructure.Persistence;
 using Api.BoundedContexts.DocumentProcessing.Application.Commands;
+using Api.BoundedContexts.KnowledgeBase.Application.Commands;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Domain.Exceptions;
 using Api.SharedKernel.Guards;
@@ -38,7 +39,7 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
         Guard.AgainstNullOrWhiteSpace(command.RequestingUserId, nameof(command.RequestingUserId));
         if (!Guid.TryParse(command.UserId, out var userId))
             throw new ValidationException($"Invalid UserId format: {command.UserId}");
-        if (!Guid.TryParse(command.RequestingUserId, out _))
+        if (!Guid.TryParse(command.RequestingUserId, out var requestingUserId))
             throw new ValidationException($"Invalid RequestingUserId format: {command.RequestingUserId}");
 
         // Prevent self-deletion
@@ -58,10 +59,21 @@ internal class DeleteUserCommandHandler : ICommandHandler<DeleteUserCommand>
                 throw new DomainException("Cannot delete the last admin user");
         }
 
+        // #5515: i suoi dati LLM (log delle richieste, memorie delle conversazioni, chiavi Redis), come dalla cancellazione
+        // del proprio account. llm_request_logs.user_id non ha una chiave verso users: senza questo passo le righe
+        // restavano con l'id di un utente che non c'è più. Per primo, prima di ogni modifica tracciata: il suo audit,
+        // best-effort, salva il contesto, ed entra in questa transazione.
+        await _mediator.Send(
+            new DeleteUserLlmDataCommand(userId, requestingUserId, IsAdminRequest: true),
+            cancellationToken).ConfigureAwait(false);
+
         // #5369: i suoi PDF, dalla cancellazione canonica; restano, senza uploader, quelli del catalogo che un altro utente
         // usa (DeleteDepartingUserPdfsCommandHandler). Il comando è [AtomicAudit]: tutto sta nella sua transazione, e i
         // file si cancellano dopo il commit.
         await _mediator.Send(new DeleteDepartingUserPdfsCommand(userId), cancellationToken).ConfigureAwait(false);
+
+        // #5515: i suoi lotti di foto; i file, dopo il commit.
+        await _mediator.Send(new DeleteDepartingUserPhotoBatchesCommand(userId), cancellationToken).ConfigureAwait(false);
 
         // Delete user. #5369: every foreign key to users is CASCADE or SET NULL (gate:
         // UserForeignKeyDeleteBehaviorArchitectureTests).

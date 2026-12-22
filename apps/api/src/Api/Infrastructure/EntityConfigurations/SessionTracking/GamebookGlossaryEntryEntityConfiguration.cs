@@ -1,4 +1,5 @@
 using Api.BoundedContexts.SessionTracking.Domain.Entities;
+using Api.Infrastructure.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -35,5 +36,17 @@ internal class GamebookGlossaryEntryEntityConfiguration : IEntityTypeConfigurati
         builder.HasIndex(e => new { e.CampaignId, e.TermEn })
             .IsUnique()
             .HasDatabaseName("uq_gamebook_glossary_entries_campaign_term_en");
+
+        // #5515: CASCADE — il glossario della campagna dell'utente: se ne va con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CreatedBy)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: CASCADE — sempre il proprietario della campagna.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

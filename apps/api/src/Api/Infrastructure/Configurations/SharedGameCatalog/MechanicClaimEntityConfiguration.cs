@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Api.BoundedContexts.SharedGameCatalog.Domain.ValueObjects;
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -104,5 +105,11 @@ internal sealed class MechanicClaimEntityConfiguration : IEntityTypeConfiguratio
             .WithOne(ci => ci.Claim)
             .HasForeignKey(ci => ci.ClaimId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // #5515: SET NULL — il claim resta, senza l'admin revisore.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.ReviewedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

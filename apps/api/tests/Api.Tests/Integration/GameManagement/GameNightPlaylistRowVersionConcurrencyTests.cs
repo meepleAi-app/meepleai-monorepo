@@ -53,11 +53,22 @@ public sealed class GameNightPlaylistRowVersionConcurrencyTests : IAsyncLifetime
     {
         // ── Arrange: seed a minimal playlist row ──────────────────────────────
         var playlistId = Guid.NewGuid();
+        // #5515: creator_user_id has a key to users.
+        var creatorId = Guid.NewGuid();
+        _dbContext.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = creatorId,
+            Email = $"creator-{creatorId:N}@meepleai.test",
+            DisplayName = "Creator",
+            Role = "user",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
         _dbContext.GameNightPlaylists.Add(new GameNightPlaylistEntity
         {
             Id = playlistId,
             Name = "Friday Night Games",
-            CreatorUserId = Guid.NewGuid(),
+            CreatorUserId = creatorId,
             GamesJson = "[]",
             IsShared = false,
             IsDeleted = false,

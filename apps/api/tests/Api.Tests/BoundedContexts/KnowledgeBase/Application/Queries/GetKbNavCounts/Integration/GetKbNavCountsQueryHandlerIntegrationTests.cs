@@ -102,9 +102,9 @@ public sealed class GetKbNavCountsQueryHandlerIntegrationTests : IAsyncLifetime
         var withinWindow = new[] { 0, 1, 3, 5, 6 };
         var outsideWindow = new[] { 10, 30 };
         foreach (var dayOffset in withinWindow)
-            _dbContext.KbUserFeedbacks.Add(MakeFeedback(now.AddDays(-dayOffset)));
+            _dbContext.KbUserFeedbacks.Add(MakeFeedback(userId, now.AddDays(-dayOffset)));
         foreach (var dayOffset in outsideWindow)
-            _dbContext.KbUserFeedbacks.Add(MakeFeedback(now.AddDays(-dayOffset)));
+            _dbContext.KbUserFeedbacks.Add(MakeFeedback(userId, now.AddDays(-dayOffset)));
 
         await _dbContext.SaveChangesAsync(Token);
 
@@ -164,10 +164,11 @@ public sealed class GetKbNavCountsQueryHandlerIntegrationTests : IAsyncLifetime
             CreatedAt = new DateTimeOffset(createdAt, TimeSpan.Zero),
         };
 
-    private static KbUserFeedback MakeFeedback(DateTime createdAt)
+    // #5515: kb_user_feedback.user_id has a key to users, so the feedback is the seeded user's.
+    private static KbUserFeedback MakeFeedback(Guid userId, DateTime createdAt)
     {
         var feedback = KbUserFeedback.Create(
-            userId: Guid.NewGuid(),
+            userId: userId,
             gameId: Guid.NewGuid(),
             chatSessionId: Guid.NewGuid(),
             messageId: Guid.NewGuid(),

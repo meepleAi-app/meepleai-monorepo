@@ -315,5 +315,17 @@ internal class PdfDocumentEntityConfiguration : IEntityTypeConfiguration<PdfDocu
 
         builder.HasIndex(e => e.CoverGenerationStatus)
             .HasDatabaseName("ix_pdf_documents_cover_generation_status");
+
+        // #5515: SET NULL — l'accettazione resta, letta da copyright_disclaimer_accepted_at; si perde solo chi l'ha accettata.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.CopyrightDisclaimerAcceptedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // #5515: SET NULL — il documento resta, senza chi ne ha modificato i metadati.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UpdatedBy)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

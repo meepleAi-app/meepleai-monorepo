@@ -84,6 +84,24 @@ public sealed class ShareRequestXminConcurrencyTests : IAsyncLifetime
             userNotes: "Proposta iniziale");
     }
 
+    /// <summary>#5515: <c>share_requests.modified_by</c> ha una chiave verso users, quindi l'admin che prende in carico è una riga vera.</summary>
+    private async Task<Guid> SeedAdminAsync()
+    {
+        var id = Guid.NewGuid();
+        await using var db = _fixture.CreateDbContext(_connectionString);
+        db.Users.Add(new Api.Infrastructure.Entities.UserEntity
+        {
+            Id = id,
+            Email = $"admin-{id:N}@meepleai.test",
+            DisplayName = "Admin",
+            Role = "admin",
+            Tier = "free",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
     [Fact(DisplayName = "ShareRequest: un solo scrittore riesce — il token non blocca chi non ha rivali")]
     public async Task Update_WithNoConcurrentWriter_Succeeds()
     {
@@ -98,7 +116,7 @@ public sealed class ShareRequestXminConcurrencyTests : IAsyncLifetime
         var loaded = await repository.GetByIdAsync(request.Id);
         loaded.Should().NotBeNull();
 
-        loaded!.StartReview(Guid.NewGuid());
+        loaded!.StartReview(await SeedAdminAsync());
         repository.Update(loaded);
 
         Func<Task> act = async () => await _dbContext.SaveChangesAsync();
@@ -129,11 +147,11 @@ public sealed class ShareRequestXminConcurrencyTests : IAsyncLifetime
         requestA.Should().NotBeSameAs(requestB, "sono due scope indipendenti sulla stessa riga");
 
         // ── Act: due admin la prendono in carico nello stesso momento ─────────────
-        requestA!.StartReview(Guid.NewGuid());
+        requestA!.StartReview(await SeedAdminAsync());
         repoA.Update(requestA);
         await dbA.SaveChangesAsync();
 
-        requestB!.StartReview(Guid.NewGuid());
+        requestB!.StartReview(await SeedAdminAsync());
         repoB.Update(requestB);
         Func<Task> act = async () => await dbB.SaveChangesAsync();
 

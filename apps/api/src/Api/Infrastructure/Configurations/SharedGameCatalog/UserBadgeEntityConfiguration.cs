@@ -1,3 +1,4 @@
+using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.SharedGameCatalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -70,5 +71,11 @@ internal sealed class UserBadgeEntityConfiguration : IEntityTypeConfiguration<Us
             .WithMany()
             .HasForeignKey(e => e.BadgeId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // #5515: CASCADE — i badge dell'utente: se ne vanno con l'account.
+        builder.HasOne<UserEntity>()
+            .WithMany()
+            .HasForeignKey(e => e.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

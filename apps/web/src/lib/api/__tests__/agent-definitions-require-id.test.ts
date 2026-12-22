@@ -14,14 +14,19 @@
  * interpolando il valore, quindi un controllo di sola verità (`if (!id)`) non lo vedrebbe.
  */
 
+import { http, HttpResponse } from 'msw';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+
+import { server } from '@/__tests__/mocks/server';
 
 import { agentDefinitionsApi } from '../agent-definitions.api';
 
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
+
 describe("agentDefinitionsApi — guardia sull'id (#4059)", () => {
   beforeEach(() => {
-    // Qualunque chiamata di rete qui sarebbe un fallimento del test: la guardia deve scattare
-    // prima. Lo stub serve proprio a renderlo osservabile.
+    // Qualunque chiamata di rete qui fa fallire il test: la guardia deve scattare prima, e il
+    // setup rifiuta ogni richiesta che nessun handler prende (#5548).
     vi.restoreAllMocks();
   });
 
@@ -76,19 +81,28 @@ describe("agentDefinitionsApi — guardia sull'id (#4059)", () => {
     // 🔴 Il controllo di non-vacuità al rovescio, e serve: una guardia che rifiutasse *tutto*
     // passerebbe ogni test qui sopra e romperebbe l'applicazione.
     //
-    // ⚠️ L'asserzione è sul MOTIVO del rifiuto, non sul fatto che la richiesta parta. Un primo
-    // tentativo spiava `globalThis.fetch` e falliva: `HttpClient` lega `fetchImpl` nel
-    // costruttore, e `httpClient` è un singleton creato all'import del modulo, quindi una spia
-    // installata dopo non intercetta nulla. Il motivo del rifiuto è comunque l'invariante che
-    // interessa — un id valido deve superare la guardia, non deve necessariamente trovare un
-    // server in un test unit.
+    // ⚠️ Una spia su `globalThis.fetch` qui non vede nulla: `HttpClient` lega `fetchImpl` nel
+    // costruttore, e `httpClient` è un singleton creato all'import del modulo. Un handler MSW sta
+    // sotto quel `fetch` legato, quindi registra la richiesta. Prima di #5548 la richiesta andava
+    // alla rete vera, e si poteva controllare solo il motivo del fallimento. L'handler risponde
+    // 200, quindi `getById` si risolve: l'id ha superato la guardia ed è arrivato al server.
+    const requested: string[] = [];
+    server.use(
+      http.get(`${API_BASE}/api/v1/admin/agent-definitions/:id`, ({ request, params }) => {
+        requested.push(`${request.method} ${new URL(request.url).pathname}`);
+        return HttpResponse.json({ id: params.id });
+      })
+    );
+
     const outcome = await agentDefinitionsApi
       .getById('4496601f-060d-48ce-bdf0-5c3567a33acf')
       .then(() => null)
       .catch((error: unknown) => (error instanceof Error ? error.message : String(error)));
 
-    if (outcome !== null) {
-      expect(outcome).not.toMatch(/id non utilizzabile/);
-    }
+    expect(requested).toEqual([
+      'GET /api/v1/admin/agent-definitions/4496601f-060d-48ce-bdf0-5c3567a33acf',
+    ]);
+    // Più forte di «non rifiutato con "id non utilizzabile"»: non rifiutato affatto.
+    expect(outcome).toBeNull();
   });
 });

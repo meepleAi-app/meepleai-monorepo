@@ -10,9 +10,11 @@
  */
 
 import React from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { http, HttpResponse } from 'msw';
+import { server } from '@/__tests__/mocks/server';
 import { ItalianIntl } from '@/test-utils/intl-wrapper';
 
 import { PublicLayout, type PublicUser } from '../PublicLayout';
@@ -102,6 +104,8 @@ const renderWithQueryClient = (ui: React.ReactElement) => {
   );
 };
 
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
+
 describe('PublicLayout', () => {
   const mockUser: PublicUser = {
     name: 'Test User',
@@ -109,6 +113,17 @@ describe('PublicLayout', () => {
   };
 
   const mockOnLogout = vi.fn();
+
+  // With a signed-in user the header mounts NotificationBell, which fetches the unread count. No
+  // unread notification: the badge stays hidden, as when that request failed and the store kept 0
+  // (#5548).
+  beforeEach(() => {
+    server.use(
+      http.get(`${API_BASE}/api/v1/notifications/unread-count`, () =>
+        HttpResponse.json({ count: 0 })
+      )
+    );
+  });
 
   describe('Base Rendering', () => {
     it('renders layout with children', () => {

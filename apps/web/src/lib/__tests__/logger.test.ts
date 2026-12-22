@@ -1,41 +1,32 @@
 /**
  * Unit tests for logger service
  *
- * Vitest Migration (Issue #1503):
- * - ✅ Migrated from Jest to Vitest
- * - ✅ Uses MSW 2.x for API mocking
- * - ✅ Test isolation via server.resetHandlers()
+ * Vitest Migration (Issue #1503): migrated from Jest to Vitest.
+ *
+ * The remote POST to /api/v1/logs is answered by the fetch spy in beforeEach, not by MSW (#5548).
  */
 
-import { describe, it, expect, beforeEach, afterEach, beforeAll, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getLogger, resetLogger, LogLevel } from '../logger';
 import { ApiError } from '../errors';
-import { server } from '@/__tests__/mocks/server';
-import { http, HttpResponse } from 'msw';
 
 describe('Logger', () => {
   let fetchSpy: any;
-
-  // Setup MSW handler for logging endpoint
-  beforeAll(() => {
-    server.use(
-      http.post('*/api/v1/logs', () => {
-        return HttpResponse.json({}, {
-          status: 204,
-          headers: {
-            'X-Correlation-Id': `test-correlation-${Date.now()}`,
-          },
-        });
-      })
-    );
-  });
 
   beforeEach(() => {
     resetLogger();
     vi.clearAllMocks();
     vi.useFakeTimers();
-    // Spy on fetch to track calls (MSW intercepts but doesn't spy by default)
-    fetchSpy = vi.spyOn(global, 'fetch');
+    // The spy records the POST to /api/v1/logs and answers it with a 204; the logger ignores the answer (fire and
+    // forget). The MSW handler this file had in beforeAll lasted one test, since the global afterEach resets runtime
+    // handlers, and the other POSTs went out (#5548). Any other request fails as on a closed port.
+    fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input, init) =>
+        String(input) === '/api/v1/logs' && init?.method === 'POST'
+          ? new Response(null, { status: 204 })
+          : Promise.reject(new TypeError('Failed to fetch'))
+      );
   });
 
   afterEach(() => {
@@ -159,8 +150,8 @@ describe('Logger', () => {
         expect.any(String),
         expect.objectContaining({
           headers: expect.objectContaining({
-            'X-Correlation-Id': 'test-corr-123'
-          })
+            'X-Correlation-Id': 'test-corr-123',
+          }),
         })
       );
     });
@@ -182,7 +173,7 @@ describe('Logger', () => {
       expect(fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          keepalive: true
+          keepalive: true,
         })
       );
     });
@@ -292,7 +283,7 @@ describe('Logger', () => {
       expect(fetch).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          body: expect.stringContaining('{id}')
+          body: expect.stringContaining('{id}'),
         })
       );
     });

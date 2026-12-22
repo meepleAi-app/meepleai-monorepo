@@ -303,6 +303,20 @@ public class PiiDetectorTests
         BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
 
     [Fact]
+    public void Scan_ATextWithManyMatches_CostsTimeLinearInTheirNumber()
+    {
+        // #5471: every candidate is checked against what the earlier scans took. Each of these 11-digit runs is a VAT
+        // number and has the shape of a landline, so every phone candidate overlaps a VAT number. A check that passes
+        // over all the matches costs time quadratic in their number: from 1.6 to 2.4 s here in Release, against about
+        // 50 ms with a binary search, and the budget sits between the two.
+        var text = string.Concat(Enumerable.Repeat("01234567897 ", 25_000));
+
+        var fastest = BestDuration.Of(() => _detector.Scan(text).ScanDuration, samples: 3);
+
+        fastest.TotalMilliseconds.Should().BeLessThan(500, ScanBudgetReason);
+    }
+
+    [Fact]
     public void Scan_ShortPromptPerformance()
     {
         // Generate a realistic prompt with some PII
@@ -527,6 +541,27 @@ public class PiiDetectorTests
         var result = _detector.Scan(text);
 
         result.ContainsPii.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Scan_ACandidateThatRunsIntoATakenMatch_IsNotTaken()
+    {
+        // «06 4000 0012» has the shape of a landline and starts before the card: it overlaps the card all the same.
+        var result = _detector.Scan("Rif. 06 4000 0012 3456 7899 ok");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard &&
+                m.OriginalValue == "4000 0012 3456 7899");
+    }
+
+    [Fact]
+    public void Scan_AValueRightAgainstTheEndOfAnother_IsFoundToo()
+    {
+        // Spans are half-open: a phone that starts where an email ends does not overlap it.
+        var result = _detector.Scan("Scrivi a mario@test.com+39 347 1234567 grazie");
+
+        result.Matches.Select(m => (m.Type, m.OriginalValue)).Should().Equal(
+            (PiiType.Email, "mario@test.com"), (PiiType.Phone, "+39 347 1234567"));
     }
 
     [Theory]

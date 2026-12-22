@@ -239,11 +239,14 @@ internal sealed partial class PiiDetector : IPiiDetector
     private static void ScanWithRegex(
         string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<string, int>? accept = null)
     {
+        // The matches this scan adds never overlap the candidates after them, because the search goes on from where
+        // each one ends: only what the earlier scans took has to be checked.
+        var taken = new TakenSpans(matches);
         var match = pattern.Match(text);
         while (match.Success)
         {
             var length = accept is null ? match.Length : accept(match.Value);
-            if (length == 0 || OverlapsATakenMatch(matches, match.Index, length))
+            if (length == 0 || taken.Overlap(match.Index, length))
             {
                 match = pattern.Match(text, match.Index + 1);
                 continue;
@@ -254,8 +257,30 @@ internal sealed partial class PiiDetector : IPiiDetector
         }
     }
 
-    private static bool OverlapsATakenMatch(List<PiiMatch> matches, int start, int length) =>
-        matches.Exists(taken => start < taken.StartIndex + taken.Length && start + length > taken.StartIndex);
+    /// <summary>
+    /// The spans the earlier scans took, sorted by start. They never overlap one another, so the span that starts last
+    /// before a candidate ends is the only one the candidate can overlap: one binary search per candidate, instead of a
+    /// pass over every match (#5471: a pass made a text with many matches cost time quadratic in their number).
+    /// </summary>
+    private sealed class TakenSpans
+    {
+        private readonly int[] _starts;
+        private readonly int[] _ends;
+
+        public TakenSpans(List<PiiMatch> matches)
+        {
+            var sorted = matches.OrderBy(m => m.StartIndex).ToArray();
+            _starts = Array.ConvertAll(sorted, m => m.StartIndex);
+            _ends = Array.ConvertAll(sorted, m => m.StartIndex + m.Length);
+        }
+
+        public bool Overlap(int start, int length)
+        {
+            var found = Array.BinarySearch(_starts, start + length);
+            var last = (found >= 0 ? found : ~found) - 1;
+            return last >= 0 && _ends[last] > start;
+        }
+    }
 
     // #5471: card networks use first digits 2 to 6 (2 and 5 Mastercard, 3 Amex, Diners and JCB, 4 Visa, 6 Discover,
     // Maestro and UnionPay). A random number passes the Luhn check once in ten: together the two rule out most

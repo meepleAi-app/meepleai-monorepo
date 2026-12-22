@@ -397,8 +397,10 @@ public sealed class HybridLlmServicePiiRedactionTests
 
         await Paths[path](CreateSut(probe), ProbeModel, CleanSystem, UserWithEmail);
 
+        // Il registro porta il nome passato a Wire, uguale a quello di un altro doppio: chi ha ricevuto lo dicono i doppi.
+        TextCalls(probe).Should().BePositive("the text has to reach the client under test, or this proves nothing");
+        new[] { _openRouter, _local, _deepSeek }.Sum(TextCalls).Should().Be(0, "a double with the same name must not stand in for it");
         var users = _calls.Select(c => c.User).ToList();
-        users.Should().NotBeEmpty("the call has to reach the client, or this proves nothing");
         if (local)
         {
             users.Should().OnlyContain(u => u.Contains(Email, StringComparison.Ordinal), "a local client receives the text as written");
@@ -576,6 +578,11 @@ public sealed class HybridLlmServicePiiRedactionTests
             NullLogger<HybridLlmService>.Instance,
             piiDetector: piiDetector,
             budgetGate: _gate.Object);
+
+    /// <summary>Le chiamate che portano testo al provider, non le letture del nome, della località o delle capacità.</summary>
+    private static int TextCalls(Mock<ILlmClient> client) =>
+        client.Invocations.Count(i =>
+            i.Method.Name.StartsWith("Generate", StringComparison.Ordinal) || i.Method.Name == nameof(ILlmClient.ChatAsync));
 
     /// <summary>Il gateway con un client in più, in coda agli altri.</summary>
     private HybridLlmService CreateSut(Mock<ILlmClient> extra) =>

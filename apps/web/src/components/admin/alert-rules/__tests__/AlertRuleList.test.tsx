@@ -4,6 +4,13 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { AlertRuleList } from '../AlertRuleList';
 
+// The channel chips read GET /api/v1/admin/alert-channels, which these tests never declared (#5548): no channel,
+// as the failed request left it. The same double as CreateAlertRuleDialog.test.tsx.
+vi.mock('@/hooks/useAlertChannels', () => ({
+  useAlertChannels: () => ({ channels: [], isLoading: false, isError: false }),
+  ALERT_CHANNELS_QUERY_KEY: ['admin', 'alert-channels'],
+}));
+
 import type { AlertRule } from '@/lib/api/schemas/alert-rules.schemas';
 
 const sampleRule: AlertRule = {

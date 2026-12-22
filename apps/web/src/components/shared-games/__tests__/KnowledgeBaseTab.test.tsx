@@ -19,6 +19,16 @@ import { KnowledgeBaseTab } from '../KnowledgeBaseTab';
 import * as useDocumentsByGameModule from '@/hooks/queries/useDocumentsByGame';
 import type { PdfDocumentDto } from '@/lib/api/schemas/pdf.schemas';
 
+// #5548: each card's PdfIndexingStatus polls GET /pdfs/{id}/progress, which these tests do not
+// exercise (its own suite does). Stubbed as in SharedGameExtraMeepleCard.test.tsx; like the
+// loading card the real one showed while that request failed, the stub has no `data-state`, so a
+// card's `[data-state]` is still only its PdfStatusBadge.
+vi.mock('@/components/admin/shared-games/PdfIndexingStatus', () => ({
+  PdfIndexingStatus: ({ pdfId }: { pdfId: string }) => (
+    <div data-testid={`pdf-indexing-status-${pdfId}`} />
+  ),
+}));
+
 // ============================================================================
 // Test Setup
 // ============================================================================

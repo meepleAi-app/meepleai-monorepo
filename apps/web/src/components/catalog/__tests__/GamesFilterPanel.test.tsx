@@ -11,7 +11,10 @@
  */
 
 import { render, screen, fireEvent } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+import { server } from '@/__tests__/mocks/server';
 
 import { GamesFilterPanel } from '../GamesFilterPanel';
 
@@ -89,6 +92,12 @@ describe('GamesFilterPanel', () => {
     vi.clearAllMocks();
     mockPathname = '/games';
     mockSearchParams = new URLSearchParams();
+    // Opening the advanced panel fetches the reference data with relative URLs (#5548). Empty
+    // lists end where the old connection error did: no category or mechanic list, loading done.
+    server.use(
+      http.get('/api/v1/shared-games/categories', () => HttpResponse.json([])),
+      http.get('/api/v1/shared-games/mechanics', () => HttpResponse.json([]))
+    );
   });
 
   // ── Quick Filter Links ─────────────────────────────────────────────────

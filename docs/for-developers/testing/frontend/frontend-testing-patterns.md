@@ -30,22 +30,24 @@ npx msw init public/
 // __tests__/hooks/queries/useLibrary.test.ts
 import { renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { setupServer } from 'msw/node';
+import { server } from '@/__tests__/mocks/server';
 
-const handlers = [
-  http.get('/api/v1/library', ({ request }) => {
-    const url = new URL(request.url);
-    return HttpResponse.json({
-      items: [{ id: '1', gameId: 'catan-1', name: 'Catan', status: 'owned' }],
-      totalCount: 2, page: parseInt(url.searchParams.get('page') || '1'), pageSize: 20
-    });
-  })
-];
+// The API clients call the backend's absolute URL; a handler on another URL does not take the request, and the
+// setup refuses it (#5548).
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || 'http://localhost:8080';
 
-const server = setupServer(...handlers);
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
-afterEach(() => server.resetHandlers());
-afterAll(() => server.close());
+// One MSW server for the whole suite: vitest.setup.tsx starts it, and resets the handlers added here after each test.
+beforeEach(() => {
+  server.use(
+    http.get(`${API_BASE}/api/v1/library`, ({ request }) => {
+      const url = new URL(request.url);
+      return HttpResponse.json({
+        items: [{ id: '1', gameId: 'catan-1', name: 'Catan', status: 'owned' }],
+        totalCount: 2, page: parseInt(url.searchParams.get('page') || '1'), pageSize: 20
+      });
+    })
+  );
+});
 
 describe('useLibrary', () => {
   it('fetches library items', async () => {
@@ -163,11 +165,13 @@ it('receives chunks and completes', async () => {
 
 ```typescript
 // __tests__/components/catalog/CatalogFilters.integration.test.tsx
-const server = setupServer(
-  http.get('/api/v1/games/categories', () => HttpResponse.json([
-    { id: 'strategy', name: 'Strategy', count: 150 }
-  ]))
-);
+beforeEach(() => {
+  server.use(
+    http.get(`${API_BASE}/api/v1/games/categories`, () => HttpResponse.json([
+      { id: 'strategy', name: 'Strategy', count: 150 }
+    ]))
+  );
+});
 
 it('loads and applies filters', async () => {
   const onFilterChange = vi.fn();

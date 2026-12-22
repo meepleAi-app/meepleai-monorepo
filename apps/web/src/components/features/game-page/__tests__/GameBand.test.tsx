@@ -6,6 +6,10 @@ import { textColourClasses } from '@/test-utils/text-colour-classes';
 
 import { GameBand } from '../GameBand';
 
+// SafeImg reports a blocked BGG cover with a beacon to /api/metrics/bgg-attempt (#5548: it went out).
+const reportBggAttempt = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/images/bgg-attempt-beacon', () => ({ reportBggAttempt }));
+
 const ALLOWED_COVER = 'https://covers.meepleai.app/wingspan/card.webp';
 
 function renderBand(overrides: Partial<Parameters<typeof GameBand>[0]> = {}) {
@@ -216,7 +220,9 @@ describe('GameBand (#5305)', () => {
   });
 
   it('non mostra una copertina da un host BGG', () => {
+    reportBggAttempt.mockClear();
     renderBand({ coverUrl: 'https://cf.geekdo-images.com/abc/pic1.jpg' });
+    expect(reportBggAttempt).toHaveBeenCalledWith('https://cf.geekdo-images.com/abc/pic1.jpg');
     const img = screen.queryByRole('img', { name: 'Wingspan' });
     expect(img?.getAttribute('src') ?? '').not.toContain('geekdo');
   });

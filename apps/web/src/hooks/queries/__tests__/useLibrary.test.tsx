@@ -40,6 +40,12 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
+// useLibraryGameDetail reads the gamebook counters outside `@/lib/api`. No gamebook: the `[]` its
+// `.catch(() => [])` gave when the request failed (#5548).
+vi.mock('@/lib/api/gamebooks-list', () => ({
+  fetchUserGamebooks: vi.fn(async () => []),
+}));
+
 vi.mock('@/hooks/queries/useCurrentUser', () => ({
   useCurrentUser: vi.fn(() => ({ data: { id: 'u1' } })),
 }));

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Api.BoundedContexts.KnowledgeBase.Domain.ValueObjects;
 using Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 using Api.Tests.Constants;
@@ -316,17 +318,20 @@ public class PiiDetectorTests
         BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
 
     [Fact]
-    public void Scan_ATextWithManyMatches_CostsTimeLinearInTheirNumber()
+    public void Scan_ATextWithManyMatches_StaysWithinABudgetThatAQuadraticCheckExceeds()
     {
         // #5471: every candidate is checked against what the earlier scans took. Each of these 11-digit runs is a VAT
-        // number and has the shape of a landline, so every phone candidate overlaps a VAT number. A check that passes
-        // over all the matches costs time quadratic in their number: from 1.6 to 2.4 s here in Release, against about
-        // 50 ms with a binary search, and the budget sits between the two.
-        var text = string.Concat(Enumerable.Repeat("01234567897 ", 25_000));
+        // number and has the shape of a landline (the same run with a wrong check digit is a phone), so every phone
+        // candidate overlaps a VAT number. With 100,000 matches the binary search took about 0.24 s here in Release,
+        // on a loaded machine; a pass over the matches for each candidate, even over two arrays of ints, took 3.3 s,
+        // and the budget sits between the two.
+        _detector.Scan("Tel. 01234567898 ok").Matches.Should().ContainSingle(m => m.Type == PiiType.Phone);
+        var text = string.Concat(Enumerable.Repeat("01234567897 ", 100_000));
+        _detector.Scan(text).Matches.Should().HaveCount(100_000).And.OnlyContain(m => m.Type == PiiType.VatNumber);
 
         var fastest = BestDuration.Of(() => _detector.Scan(text).ScanDuration, samples: 3);
 
-        fastest.TotalMilliseconds.Should().BeLessThan(500, ScanBudgetReason);
+        fastest.TotalMilliseconds.Should().BeLessThan(1_500, ScanBudgetReason);
     }
 
     [Fact]
@@ -538,10 +543,12 @@ public class PiiDetectorTests
     [Theory]
     [InlineData("ISBN-13: 978-0306406157")]
     [InlineData("ISBN 13: 978-0306406157")]
-    [InlineData("ISBN 979 0306406157")]
+    [InlineData("ISBN-13: 978-3161484100")]
+    [InlineData("ISBN 978 0306406157")]
     public void Scan_AnIsbn13AfterItsLabel_IsNotAPhone(string text)
     {
-        // After 978- the ten digits have the shape of a landline, and the label is not right before them.
+        // After 978- the ten digits can have the shape of a landline (group 0) or of a mobile (group 3), and the label
+        // is not right before them, which a space can separate too. Both ISBN-13s are valid (recomputed).
         var result = _detector.Scan($"Regolamento, {text}, seconda edizione");
 
         result.ContainsPii.Should().BeFalse();
@@ -718,14 +725,24 @@ public class PiiDetectorTests
     [InlineData("AC86X0542811101000000123456")]
     [InlineData("IT90X054281110100000012345")]
     [InlineData("IT60X05428111010000001234567")]
-    [InlineData("IT2910542811101000000123456")]
-    [InlineData("DE81RECHNUNG2024010100")]
+    [InlineData("GF0630006000011234567890189")]
     public void Scan_AnIbanShapeOfTheWrongCountryOrLength_IsNotRedacted(string candidate)
     {
         // The first two pass the mod 97 (recomputed): AC uses no IBAN, and an Italian IBAN has 27 characters, not 26.
-        // The third is a valid Italian IBAN with one more digit glued to it. The last two pass the mod 97 and have the
-        // length of their country, but the Italian account number starts with a letter, the CIN, and the German one
-        // is all digits.
+        // The third is a valid Italian IBAN with one more digit glued to it. The fourth passes the mod 97, but French
+        // Guiana uses the IBANs of France, which start with FR.
+        var result = _detector.Scan($"Codice {candidate} fine");
+
+        result.ContainsPii.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("IT2910542811101000000123456")]
+    [InlineData("DE81RECHNUNG2024010100")]
+    public void Scan_AnIbanShapeWhoseAccountDoesNotFitTheFormatOfItsCountry_IsNotRedacted(string candidate)
+    {
+        // Both pass the mod 97 (recomputed) and have the length of their country, but the Italian account number
+        // starts with a letter, the CIN, and the German one is all digits.
         var result = _detector.Scan($"Codice {candidate} fine");
 
         result.ContainsPii.Should().BeFalse();
@@ -759,6 +776,55 @@ public class PiiDetectorTests
     }
 
     [Theory]
+    [InlineData("Pratica LU22 345 conto IBAN IT50 X361 3749 2944 4681 6268 466", "IT50 X361 3749 2944 4681 6268 466")]
+    [InlineData("Pratica LU47 345 la sua IBAN IT50 X361 3749 2944 4681 6268 466", "IT50 X361 3749 2944 4681 6268 466")]
+    [InlineData(
+        "Vedi RO95 SALA riunioni IT60 X054 2811 1010 0000 0123 456 grazie", "IT60 X054 2811 1010 0000 0123 456")]
+    [InlineData(
+        "Vedi RO29 NOTA IBAN IT60 X054 2811 1010 0000 0123 456 grazie", "IT60 X054 2811 1010 0000 0123 456")]
+    [InlineData(
+        "Pratica LU22 345 conto IBAN\u00A0IT50 X361 3749 2944 4681 6268 466", "IT50 X361 3749 2944 4681 6268 466")]
+    public void Scan_ARunThatTakesTheStartOfAnIban_YieldsToIt(string text, string iban)
+    {
+        // Up to a word of the IBAN, the code and the words have the length of an IBAN of LU or RO, fit its format and
+        // pass the mod 97 (recomputed). The account of those countries takes letters, so the format cannot rule the
+        // words out, and in the fourth row they are even in groups of four. In the last, a no-break space comes before
+        // the IBAN.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == iban);
+    }
+
+    [Fact]
+    public void Scan_ARunThatEndsWhereAnIbanInsideItEnds_IsTakenWhole()
+    {
+        // «MT34 ABCD 12345 ABC NO9386011117947» is an IBAN of Malta (recomputed) that ends with a Norwegian one. It
+        // may be the code and the words in front of the Norwegian IBAN, or an IBAN of Malta: taking it whole leaves
+        // nothing in clear either way.
+        var result = _detector.Scan("Ordine MT34 ABCD 12345 ABC NO9386011117947 fine");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m =>
+                m.Type == PiiType.Iban && m.OriginalValue == "MT34 ABCD 12345 ABC NO9386011117947");
+    }
+
+    [Theory]
+    [InlineData("IT60 X 05428 11101 000000123456")]
+    [InlineData("IT60 X0542811101000000123456")]
+    [InlineData("FR76 30006 00001 12345678901 89")]
+    [InlineData("GB29 NWBK 601613 31926819")]
+    public void Scan_AnIbanWrittenByTheFieldsOfItsAccount_IsOneIban(string iban)
+    {
+        // Besides compact and in groups of four, an IBAN is written with the fields of its account apart: CIN, ABI, CAB
+        // and account in Italy, bank, branch, account and key in France, bank, sort code and account in the UK.
+        var result = _detector.Scan($"IBAN {iban} grazie");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == iban);
+    }
+
+    [Theory]
     [InlineData("MA64011519000001205000534921")]
     [InlineData("SN08 SN01 0015 2000 0485 0000 3035")]
     [InlineData("CI93 CI00 8011 1301 1342 9120 0589")]
@@ -775,15 +841,17 @@ public class PiiDetectorTests
     }
 
     [Fact]
-    public void Scan_AnIbanOfEachCountry_IsRedactedCompactAndSpaced()
+    public void Scan_AnIbanOfEachCountry_IsRedactedCompactAndInGroupsOfFour()
     {
-        // One sample per country, built from the format of its account number: it catches a changed or missing entry
-        // of the table, not an error in the source the table was taken from.
+        // One sample per country, built from a copy of the table: it catches an entry of the detector's table that is
+        // missing, or different from this copy in length or in the kind of a character the sample has. Both copies come
+        // from the same source, so neither catches an error of the source.
         var failures = new List<string>();
-        foreach (var compact in s_ibanOfEachCountry)
+        foreach (var (country, kinds) in IbanFormats())
         {
-            var spaced = string.Join(' ', compact.Chunk(4).Select(group => new string(group)));
-            foreach (var iban in new[] { compact, spaced })
+            var compact = WithCheckDigits(country, SampleOf(kinds));
+            var inGroups = string.Join(' ', compact.Chunk(4).Select(group => new string(group)));
+            foreach (var iban in new[] { compact, inGroups })
             {
                 var result = _detector.Scan($"IBAN {iban} grazie");
                 if (result.Matches.Count != 1 || result.Matches[0].Type != PiiType.Iban
@@ -797,13 +865,41 @@ public class PiiDetectorTests
         failures.Should().BeEmpty();
     }
 
+    [Fact]
+    public void Scan_AnIbanWithACharacterOfTheWrongKind_IsNotAnIban()
+    {
+        // For each country and each position that must be a digit or a letter, the sample with the other kind there,
+        // and the check digits recomputed so that it passes the mod 97: only the format rejects it. An entry of the
+        // detector's table that allows more than this copy (a letter where only digits go) lets one through.
+        var failures = new List<string>();
+        foreach (var (country, kinds) in IbanFormats())
+        {
+            var sample = SampleOf(kinds);
+            for (var i = 0; i < kinds.Length; i++)
+            {
+                if (kinds[i] == 'c')
+                    continue;
+
+                var wrong = string.Concat(sample[..i], kinds[i] == 'n' ? "X" : "7", sample[(i + 1)..]);
+                var iban = WithCheckDigits(country, wrong);
+                if (_detector.Scan($"Codice {iban} fine").Matches.Any(m => m.Type == PiiType.Iban))
+                    failures.Add(iban);
+            }
+        }
+
+        failures.Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData('\u00A0')]
     [InlineData('\u202F')]
-    public void Scan_AnIbanGroupedWithNoBreakSpaces_IsOneIban(char separator)
+    [InlineData('\u2009')]
+    [InlineData('\u2007')]
+    public void Scan_AnIbanGroupedWithOtherSpaces_IsOneIban(char separator)
     {
-        // A web page groups an IBAN with no-break spaces: the bank and branch codes must not be left out. The word
-        // after it is joined the same way, so the IBAN must end at a no-break space too.
+        // A web page or a typeset text groups an IBAN with other space characters (no-break, narrow no-break, thin,
+        // figure space): the bank and branch codes must not be left out. The word after it is joined the same way, so
+        // the IBAN must end at such a space too.
         var iban = string.Join(separator, "IT60", "X054", "2811", "1010", "0000", "0123", "456");
 
         var result = _detector.Scan($"IBAN {iban}{separator}grazie");
@@ -812,136 +908,152 @@ public class PiiDetectorTests
             .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban && m.OriginalValue == iban);
     }
 
-    private static readonly string[] s_ibanOfEachCountry =
+    // The formats of the detector's table, copied: country and BBAN format, in the notation of the SWIFT registry.
+    private static readonly string[] s_ibanFormatOfEachCountry =
     [
-        "AD3312345678E5F6G7H8J9K0",
-        "AE841234567890123456789",
-        "AL6512345678E5F6G7H8J9K0A1B2",
-        "AO69123456789012345678901",
-        "AT111234567890123456",
-        "AX5512345678901234",
-        "AZ14ABCDC3D4E5F6G7H8J9K0A1B2",
-        "BA591234567890123456",
-        "BE53123456789012",
-        "BF19A13456789012345678901234",
-        "BG34ABCD567890F6G7H8J9",
-        "BH73ABCDC3D4E5F6G7H8J9",
-        "BI1412345678901234567890123",
-        "BJ07A13456789012345678901234",
-        "BL071234567890F6G7H8J9K0A23",
-        "BR78A1B2C3D49012345678901232C",
-        "BY53A1B25678E5F6G7H8J9K0A1B2",
-        "CF1412345678901234567890123",
-        "CG1112345678901234567890123",
-        "CH11123453D4E5F6G7H8J",
-        "CI52AB3456789012345678901234",
-        "CM9012345678901234567890123",
-        "CR13123456789012345678",
-        "CV30123456789012345678901",
-        "CY0812345678E5F6G7H8J9K0A1B2",
-        "CZ9512345678901234567890",
-        "DE43123456789012345678",
-        "DJ9012345678901234567890123",
-        "DK6712345678901234",
-        "DO28A1B256789012345678901234",
-        "DZ851234567890123456789012",
-        "EE201234567890123456",
-        "EG801234567890123456789012345",
-        "ES9812345678901234567890",
-        "FI5512345678901234",
-        "FK87AB345678901234",
-        "FO3712345678901234",
-        "FR501234567890F6G7H8J9K0A23",
-        "GA9012345678901234567890123",
-        "GB35ABCD56789012345678",
-        "GE67AB3456789012345678",
-        "GF771234567890F6G7H8J9K0A23",
-        "GG20ABCD56789012345678",
-        "GI26ABCDC3D4E5F6G7H8J9K",
-        "GL3712345678901234",
-        "GP471234567890F6G7H8J9K0A23",
-        "GQ4212345678901234567890123",
-        "GR0212345674E5F6G7H8J9K0A1B",
-        "GT48A1B2C3D4E5F6G7H8J9K0A1B2",
-        "GW74A13456789012345678901",
-        "HN49ABCD56789012345678901234",
-        "HR9012345678901234567",
-        "HU49123456789012345678901234",
-        "IE08ABCD56789012345678",
-        "IL881234567890123456789",
-        "IM81ABCD56789012345678",
-        "IQ76ABCD567890123456789",
-        "IR641234567890123456789012",
-        "IS611234567890123456789012",
-        "IT88A23456789016G7H8J9K0A1B",
-        "JE96ABCD56789012345678",
-        "JO29ABCD5678E5F6G7H8J9K0A1B2C3",
-        "KM1812345678901234567890123",
-        "KW25ABCDC3D4E5F6G7H8J9K0A1B2C3",
-        "KZ111232C3D4E5F6G7H8",
-        "LB461234C3D4E5F6G7H8J9K0A1B2",
-        "LC17ABCDC3D4E5F6G7H8J9K0A1B2C3D4",
-        "LI24123453D4E5F6G7H8J",
-        "LT091234567890123456",
-        "LU171232C3D4E5F6G7H8",
-        "LV08ABCDC3D4E5F6G7H8J",
-        "LY37123456789012345678901",
-        "MA64123456789012345678901234",
-        "MC321234567890F6G7H8J9K0A23",
-        "MD53A1B2C3D4E5F6G7H8J9K0",
-        "ME59123456789012345678",
-        "MF231234567890F6G7H8J9K0A23",
-        "MG1812345678901234567890123",
-        "MK491232C3D4E5F6G45",
-        "ML96A13456789012345678901234",
-        "MN181234567890123456",
-        "MQ871234567890F6G7H8J9K0A23",
-        "MR8212345678901234567890123",
-        "MT62ABCD567895F6G7H8J9K0A1B2C3D",
-        "MU93ABCD5678901234567890123XYZ",
-        "MZ25123456789012345678901",
-        "NC231234567890F6G7H8J9K0A23",
-        "NE62AB3456789012345678901234",
-        "NI10ABCD56789012345678901234",
-        "NL29ABCD5678901234",
-        "NO2812345678901",
-        "OM071232C3D4E5F6G7H8J9K",
-        "PF931234567890F6G7H8J9K0A23",
-        "PK06ABCDC3D4E5F6G7H8J9K0",
-        "PL04123456789012345678901234",
-        "PM721234567890F6G7H8J9K0A23",
-        "PS89ABCDC3D4E5F6G7H8J9K0A1B2C",
-        "PT16123456789012345678901",
-        "QA37ABCDC3D4E5F6G7H8J9K0A1B2C",
-        "RE781234567890F6G7H8J9K0A23",
-        "RO73ABCDC3D4E5F6G7H8J9K0",
-        "RS69123456789012345678",
-        "RU6612345678901234H8J9K0A1B2C3D4E",
-        "SA7512B2C3D4E5F6G7H8J9K0",
-        "SC98ABCD56789012345678901234YZA",
-        "SD5012345678901234",
-        "SE1412345678901234567890",
-        "SI50123456789012345",
-        "SK9312345678901234567890",
-        "SM19A23456789016G7H8J9K0A1B",
-        "SN87AB3456789012345678901234",
-        "SO861234567890123456789",
-        "ST86123456789012345678901",
-        "SV23ABCD56789012345678901234",
-        "TD6112345678901234567890123",
-        "TF571234567890F6G7H8J9K0A23",
-        "TG02AB3456789012345678901234",
-        "TL861234567890123456789",
-        "TN7512345678901234567890",
-        "TR40123456D4E5F6G7H8J9K0A1",
-        "UA54123456D4E5F6G7H8J9K0A1B2C",
-        "VA87123456789012345678",
-        "VG11ABCD5678901234567890",
-        "WF301234567890F6G7H8J9K0A23",
-        "XK251234567890123456",
-        "YE21ABCD5678E5F6G7H8J9K0A1B2C3",
-        "YT671234567890F6G7H8J9K0A23",
+        "AD 4!n4!n12!c",
+        "AE 3!n16!n",
+        "AL 8!n16!c",
+        "AO 21!n",
+        "AT 5!n11!n",
+        "AZ 4!a20!c",
+        "BA 3!n3!n8!n2!n",
+        "BE 3!n7!n2!n",
+        "BF 2!c22!n",
+        "BG 4!a4!n2!n8!c",
+        "BH 4!a14!c",
+        "BI 5!n5!n11!n2!n",
+        "BJ 2!c22!n",
+        "BR 8!c5!n10!n1!c1!c",
+        "BY 4!c4!n16!c",
+        "CF 23!n",
+        "CG 23!n",
+        "CH 5!n12!c",
+        "CI 2!a22!n",
+        "CM 23!n",
+        "CR 4!n14!n",
+        "CV 21!n",
+        "CY 3!n5!n16!c",
+        "CZ 4!n6!n10!n",
+        "DE 8!n10!n",
+        "DJ 23!n",
+        "DK 4!n9!n1!n",
+        "DO 4!c20!n",
+        "DZ 22!n",
+        "EE 2!n2!n11!n1!n",
+        "EG 4!n4!n17!n",
+        "ES 4!n4!n1!n1!n10!n",
+        "FI 3!n11!n",
+        "FK 2!a12!n",
+        "FO 4!n9!n1!n",
+        "FR 5!n5!n11!c2!n",
+        "GA 23!n",
+        "GB 4!a6!n8!n",
+        "GE 2!a16!n",
+        "GI 4!a15!c",
+        "GL 4!n9!n1!n",
+        "GQ 23!n",
+        "GR 3!n4!n16!c",
+        "GT 4!c20!c",
+        "GW 2!c19!n",
+        "HN 4!a20!n",
+        "HR 7!n10!n",
+        "HU 3!n4!n1!n15!n1!n",
+        "IE 4!a6!n8!n",
+        "IL 3!n3!n13!n",
+        "IQ 4!a3!n12!n",
+        "IR 22!n",
+        "IS 4!n2!n6!n10!n",
+        "IT 1!a5!n5!n12!c",
+        "JO 4!a4!n18!c",
+        "KM 23!n",
+        "KW 4!a22!c",
+        "KZ 3!n13!c",
+        "LB 4!n20!c",
+        "LC 4!a24!c",
+        "LI 5!n12!c",
+        "LT 5!n11!n",
+        "LU 3!n13!c",
+        "LV 4!a13!c",
+        "LY 3!n3!n15!n",
+        "MA 24!n",
+        "MC 5!n5!n11!c2!n",
+        "MD 2!c18!c",
+        "ME 3!n13!n2!n",
+        "MG 23!n",
+        "MK 3!n10!c2!n",
+        "ML 2!c22!n",
+        "MN 4!n12!n",
+        "MR 5!n5!n11!n2!n",
+        "MT 4!a5!n18!c",
+        "MU 4!a2!n2!n12!n3!n3!a",
+        "MZ 21!n",
+        "NE 2!a22!n",
+        "NI 4!a20!n",
+        "NL 4!a10!n",
+        "NO 4!n6!n1!n",
+        "OM 3!n16!c",
+        "PK 4!a16!c",
+        "PL 8!n16!n",
+        "PS 4!a21!c",
+        "PT 4!n4!n11!n2!n",
+        "QA 4!a21!c",
+        "RO 4!a16!c",
+        "RS 3!n13!n2!n",
+        "RU 9!n5!n15!c",
+        "SA 2!n18!c",
+        "SC 4!a2!n2!n16!n3!a",
+        "SD 2!n12!n",
+        "SE 3!n16!n1!n",
+        "SI 5!n8!n2!n",
+        "SK 4!n6!n10!n",
+        "SM 1!a5!n5!n12!c",
+        "SN 2!a22!n",
+        "SO 4!n3!n12!n",
+        "ST 4!n4!n11!n2!n",
+        "SV 4!a20!n",
+        "TD 23!n",
+        "TG 2!a3!n5!n12!n2!n",
+        "TL 3!n14!n2!n",
+        "TN 2!n3!n13!n2!n",
+        "TR 5!n1!n16!c",
+        "UA 6!n19!c",
+        "VA 3!n15!n",
+        "VG 4!a16!n",
+        "XK 4!n10!n2!n",
+        "YE 4!a4!n18!c",
     ];
+
+    // One field of a format: «12!c» is twelve letters or digits.
+    private static readonly Regex s_bbanField =
+        new(@"(?<count>\d+)!(?<kind>[nac])", RegexOptions.ExplicitCapture, TimeSpan.FromSeconds(1));
+
+    private static IEnumerable<(string Country, string Kinds)> IbanFormats() =>
+        s_ibanFormatOfEachCountry.Select(line => (line[..2], string.Concat(
+            s_bbanField.Matches(line[3..]).Select(m => new string(
+                m.Groups["kind"].Value[0], int.Parse(m.Groups["count"].Value, CultureInfo.InvariantCulture))))));
+
+    // A digit where the format wants a digit, a letter where it wants a letter, and both in turn where either goes.
+    private static string SampleOf(string kinds) => string.Concat(kinds.Select((kind, i) => kind switch
+    {
+        'n' => (char)('0' + (i % 10)),
+        'a' => (char)('A' + (i % 26)),
+        _ => "A1B2C3D4E5F6G7H8J9K0"[i % 20],
+    }));
+
+    // ISO 7064 mod 97-10, computed here on its own: the check digits that make country + BBAN an IBAN.
+    private static string WithCheckDigits(string country, string bban)
+    {
+        var remainder = 0;
+        foreach (var c in bban + country + "00")
+        {
+            remainder = char.IsAsciiDigit(c)
+                ? ((remainder * 10) + (c - '0')) % 97
+                : ((remainder * 100) + (c - 'A' + 10)) % 97;
+        }
+
+        return country + (98 - remainder).ToString("00", CultureInfo.InvariantCulture) + bban;
+    }
 
     [Fact]
     public void Scan_AnIbanWithTheWrongCheckDigits_IsNotRedacted()

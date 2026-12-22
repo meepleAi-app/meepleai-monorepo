@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services;
@@ -21,7 +22,7 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 /// check digit. The fiscal code is matched by its shape only: its check letter is not verified.
 /// Phones: international with + or 00, Italian landlines starting with 0 (spaces, dashes or dots), Italian mobiles
 /// starting with 3 with no prefix. A number right after an ISBN label («ISBN», «ISBN-10», «ISBN 13», a colon, up to
-/// two spaces or tabs, and for an ISBN-13 its 978 or 979) is not a phone; a bare 0306406152 is, because it is also a
+/// two spaces or tabs, and for an ISBN-13 its 978) is not a phone; a bare 0306406152 is, because it is also a
 /// landline.
 /// </para>
 /// <para>
@@ -60,10 +61,12 @@ internal sealed partial class PiiDetector : IPiiDetector
     // #5471: the format of the account number (BBAN) of each country that uses the IBAN, in the notation of the SWIFT
     // IBAN registry: 4!n is four digits, 1!a an uppercase letter, 12!c twelve letters or digits. The IBAN is the
     // country, two check digits and the BBAN, so the format also fixes its length. Taken from schwifty 2026.11.4
-    // (generated.json with its overwrite.json): the countries of the SWIFT registry, release 101, the territories it
-    // lists, and the countries that use the IBAN outside the registry (MA, SN, CI, DZ…). For every country of the
-    // registry the length agrees with python-stdnum 2.2, which is generated from the registry on its own. A candidate
-    // whose country is not here is not an IBAN.
+    // (generated.json with its overwrite.json): the countries of the SWIFT registry, release 101, and the countries
+    // that use the IBAN outside it (MA, SN, CI, DZ…). schwifty also lists territories, but their IBANs start with the
+    // code of their country (FR for Réunion, GB for Jersey, FI for Åland), so they are no keys here. For every country
+    // of the registry the length agrees with python-stdnum 2.2, which is generated from the registry on its own; where
+    // the two give different formats of the same length (BR, CZ, DJ, EE), this is schwifty's, which for BR is the
+    // looser. A candidate whose country is not here is not an IBAN.
     private static readonly FrozenDictionary<string, string> s_bbanKindsByCountry =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -72,7 +75,6 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["AL"] = "8!n16!c",
             ["AO"] = "21!n",
             ["AT"] = "5!n11!n",
-            ["AX"] = "3!n11!n",
             ["AZ"] = "4!a20!c",
             ["BA"] = "3!n3!n8!n2!n",
             ["BE"] = "3!n7!n2!n",
@@ -81,7 +83,6 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["BH"] = "4!a14!c",
             ["BI"] = "5!n5!n11!n2!n",
             ["BJ"] = "2!c22!n",
-            ["BL"] = "5!n5!n11!c2!n",
             ["BR"] = "8!c5!n10!n1!c1!c",
             ["BY"] = "4!c4!n16!c",
             ["CF"] = "23!n",
@@ -108,11 +109,8 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["GA"] = "23!n",
             ["GB"] = "4!a6!n8!n",
             ["GE"] = "2!a16!n",
-            ["GF"] = "5!n5!n11!c2!n",
-            ["GG"] = "4!a6!n8!n",
             ["GI"] = "4!a15!c",
             ["GL"] = "4!n9!n1!n",
-            ["GP"] = "5!n5!n11!c2!n",
             ["GQ"] = "23!n",
             ["GR"] = "3!n4!n16!c",
             ["GT"] = "4!c20!c",
@@ -122,12 +120,10 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["HU"] = "3!n4!n1!n15!n1!n",
             ["IE"] = "4!a6!n8!n",
             ["IL"] = "3!n3!n13!n",
-            ["IM"] = "4!a6!n8!n",
             ["IQ"] = "4!a3!n12!n",
             ["IR"] = "22!n",
             ["IS"] = "4!n2!n6!n10!n",
             ["IT"] = "1!a5!n5!n12!c",
-            ["JE"] = "4!a6!n8!n",
             ["JO"] = "4!a4!n18!c",
             ["KM"] = "23!n",
             ["KW"] = "4!a22!c",
@@ -143,30 +139,24 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["MC"] = "5!n5!n11!c2!n",
             ["MD"] = "2!c18!c",
             ["ME"] = "3!n13!n2!n",
-            ["MF"] = "5!n5!n11!c2!n",
             ["MG"] = "23!n",
             ["MK"] = "3!n10!c2!n",
             ["ML"] = "2!c22!n",
             ["MN"] = "4!n12!n",
-            ["MQ"] = "5!n5!n11!c2!n",
             ["MR"] = "5!n5!n11!n2!n",
             ["MT"] = "4!a5!n18!c",
             ["MU"] = "4!a2!n2!n12!n3!n3!a",
             ["MZ"] = "21!n",
-            ["NC"] = "5!n5!n11!c2!n",
             ["NE"] = "2!a22!n",
             ["NI"] = "4!a20!n",
             ["NL"] = "4!a10!n",
             ["NO"] = "4!n6!n1!n",
             ["OM"] = "3!n16!c",
-            ["PF"] = "5!n5!n11!c2!n",
             ["PK"] = "4!a16!c",
             ["PL"] = "8!n16!n",
-            ["PM"] = "5!n5!n11!c2!n",
             ["PS"] = "4!a21!c",
             ["PT"] = "4!n4!n11!n2!n",
             ["QA"] = "4!a21!c",
-            ["RE"] = "5!n5!n11!c2!n",
             ["RO"] = "4!a16!c",
             ["RS"] = "3!n13!n2!n",
             ["RU"] = "9!n5!n15!c",
@@ -182,7 +172,6 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["ST"] = "4!n4!n11!n2!n",
             ["SV"] = "4!a20!n",
             ["TD"] = "23!n",
-            ["TF"] = "5!n5!n11!c2!n",
             ["TG"] = "2!a3!n5!n12!n2!n",
             ["TL"] = "3!n14!n2!n",
             ["TN"] = "2!n3!n13!n2!n",
@@ -190,10 +179,8 @@ internal sealed partial class PiiDetector : IPiiDetector
             ["UA"] = "6!n19!c",
             ["VA"] = "3!n15!n",
             ["VG"] = "4!a16!n",
-            ["WF"] = "5!n5!n11!c2!n",
             ["XK"] = "4!n10!n2!n",
-            ["YE"] = "4!a4!n18!c",
-            ["YT"] = "5!n5!n11!c2!n"
+            ["YE"] = "4!a4!n18!c"
         }.ToFrozenDictionary(entry => entry.Key, entry => KindsOf(entry.Value), StringComparer.OrdinalIgnoreCase);
 
     public PiiDetector(IOptions<PiiDetectorOptions> options, ILogger<PiiDetector> logger)
@@ -220,13 +207,15 @@ internal sealed partial class PiiDetector : IPiiDetector
             ScanWithRegex(text, ItalianFiscalCodePattern(), PiiType.ItalianFiscalCode, matches);
 
         // #5471: before the cards, because a spaced IBAN can hold a valid card number in its middle.
-        ScanWithRegex(text, IbanPattern(), PiiType.Iban, matches, AcceptIban);
+        ScanWithRegex(text, IbanPattern(), PiiType.Iban, matches, candidate => AcceptIban(text, candidate));
 
         if (_options.DetectCreditCards)
-            ScanWithRegex(text, CreditCardPattern(), PiiType.CreditCard, matches, AcceptCardNumber);
+            ScanWithRegex(
+                text, CreditCardPattern(), PiiType.CreditCard, matches, candidate => AcceptCardNumber(candidate.Value));
 
         // #5471: before the phones, because a VAT number starting with 0 has the shape of a landline.
-        ScanWithRegex(text, VatNumberPattern(), PiiType.VatNumber, matches, AcceptVatNumber);
+        ScanWithRegex(
+            text, VatNumberPattern(), PiiType.VatNumber, matches, candidate => AcceptVatNumber(candidate.Value));
 
         if (_options.DetectPhones)
             ScanWithRegex(text, PhonePattern(), PiiType.Phone, matches);
@@ -285,7 +274,7 @@ internal sealed partial class PiiDetector : IPiiDetector
     /// and runs into the next line must not hide the phone written there).
     /// </summary>
     private static void ScanWithRegex(
-        string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<string, int>? accept = null)
+        string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<Match, int>? accept = null)
     {
         // The matches this scan adds never overlap the candidates after them, because the search goes on from where
         // each one ends: only what the earlier scans took has to be checked.
@@ -293,7 +282,7 @@ internal sealed partial class PiiDetector : IPiiDetector
         var match = pattern.Match(text);
         while (match.Success)
         {
-            var length = accept is null ? match.Length : accept(match.Value);
+            var length = accept is null ? match.Length : accept(match);
             if (length == 0 || taken.Overlap(match.Index, length))
             {
                 match = pattern.Match(text, match.Index + 1);
@@ -306,9 +295,10 @@ internal sealed partial class PiiDetector : IPiiDetector
     }
 
     /// <summary>
-    /// The spans the earlier scans took, sorted by start. They never overlap one another, so the span that starts last
-    /// before a candidate ends is the only one the candidate can overlap: one binary search per candidate, instead of a
-    /// pass over every match (#5471: a pass made a text with many matches cost time quadratic in their number).
+    /// The spans the earlier scans took, sorted by start. They never overlap one another, so their ends are sorted
+    /// too: a candidate that overlaps any of them overlaps the last one that starts before the candidate ends, and
+    /// that is the only one to check. One binary search per candidate, instead of a pass over every match (#5471: a
+    /// pass made a text with many matches cost time quadratic in their number).
     /// </summary>
     private sealed class TakenSpans
     {
@@ -343,14 +333,37 @@ internal sealed partial class PiiDetector : IPiiDetector
     private static int AcceptVatNumber(string candidate) =>
         IsLuhnValid(DigitsOf(candidate)) ? candidate.Length : 0;
 
+    // #5471: a candidate that passes for an IBAN yields to an IBAN that starts at one of its words and ends past it.
+    // The format cannot rule out words where the account of the country takes letters (LU, RO, MD…): there a code and
+    // the words after it pass for an IBAN about once in 97, and took the start of the real one. In «Pratica LU22 345
+    // conto IBAN IT50 X361 …» they end at «IT50», and bank, branch and account were left in clear. An IBAN that ends
+    // inside the candidate does not make it yield: the candidate is redacted whole, and nothing is left in clear,
+    // whichever of the two is the real one.
+    private static int AcceptIban(string text, Match candidate)
+    {
+        var length = IbanLengthOf(candidate.Value);
+        for (var i = 0; length > 0 && i < length; i++)
+        {
+            if (!IsIbanSeparator(candidate.Value[i]))
+                continue;
+
+            var inner = IbanAtPattern().Match(text, candidate.Index + i + 1);
+            if (inner.Success && IbanLengthOf(inner.Value) > length - (i + 1))
+                return 0;
+        }
+
+        return length;
+    }
+
     // #5471: the pattern takes the longest run that could be an IBAN, so it can take the words after it too
     // («IT60 X054 … 456 GRAZIE»). The country fixes the length: the IBAN ends at that many characters, separators not
     // counted, and only if a word ends there. Then each character must fit the BBAN format of the country, and the
     // whole the mod 97. The mod 97 alone passes by chance about once in 97: trying every end let an IBAN take the word
-    // after it, and a fixed length alone still let a run that is not an IBAN take the start of the IBAN after it
-    // («P.IVA IT92178771983 codice IBAN IT50 …» is 27 characters up to «IT50», and passes). The format rules those out:
-    // after IT comes a letter, never the third digit of a VAT number.
-    private static int AcceptIban(string candidate)
+    // after it, and a fixed length alone let a run that is not an IBAN take the start of the IBAN after it («P.IVA
+    // IT92178771983 codice IBAN IT50 …» is 27 characters up to «IT50», and passes). The format rules that one out,
+    // since after IT comes a letter, never the third digit of a VAT number; what it cannot rule out yields in
+    // AcceptIban.
+    private static int IbanLengthOf(string candidate)
     {
         if (!s_bbanKindsByCountry.TryGetValue(candidate[..2], out var bbanKinds))
             return 0;
@@ -373,8 +386,9 @@ internal sealed partial class PiiDetector : IPiiDetector
         return 0;
     }
 
-    // An IBAN is printed in groups of four, with a space, or with a no-break space when it comes from a web page.
-    private static bool IsIbanSeparator(char c) => c is ' ' or '\u00A0' or '\u202F';
+    // The groups of an IBAN are separated by a space, or by another space character when the IBAN comes from a web
+    // page or a typeset text (no-break, narrow no-break, thin, figure space): the separators of the pattern, \p{Zs}.
+    private static bool IsIbanSeparator(char c) => char.GetUnicodeCategory(c) == UnicodeCategory.SpaceSeparator;
 
     // «4!n4!n12!c» becomes «nnnnnnnncccccccccccc»: the kind of each character of the BBAN.
     private static string KindsOf(string bbanFormat)
@@ -484,13 +498,22 @@ internal sealed partial class PiiDetector : IPiiDetector
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex ItalianFiscalCodePattern();
 
-    // #5471 IBAN: country code, check digits, then 11 to 30 letters or digits, compact or with single spaces (also
-    // no-break ones). The country, its format and the mod 97 are checked by AcceptIban.
+    // #5471 IBAN: country code, check digits, then 11 to 30 letters or digits, compact or with single spaces (any
+    // Unicode space). The country, its format and the mod 97 are checked by AcceptIban.
+    private const string IbanShape = @"[A-Z]{2}\d{2}(?:\p{Zs}?[A-Z0-9]){11,30}\b";
+
     [GeneratedRegex(
-        @"\b[A-Z]{2}\d{2}(?:[ \u00A0\u202F]?[A-Z0-9]){11,30}\b",
+        @"\b" + IbanShape,
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex IbanPattern();
+
+    // #5471: the same shape, only where the search starts (\G): the IBAN that starts at a word of a candidate.
+    [GeneratedRegex(
+        @"\G" + IbanShape,
+        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex IbanAtPattern();
 
     // Credit card: 4 groups of 4 digits separated by spaces or dashes, the Amex grouping 4-6-5, or 13-19 continuous
     // digits. The first digit and the Luhn check are checked by AcceptCardNumber (#5471).
@@ -514,9 +537,10 @@ internal sealed partial class PiiDetector : IPiiDetector
     // - Italian mobile (#5471): 3 and two digits, then 7 digits, or 3-4 or 4-3 with a separator, no prefix needed.
     // A number right after an ISBN label is not a phone (#5471: «ISBN 0306406152» has the shape of a Brescia
     // landline). The label: ISBN, then optionally 10 or 13 after a dash or a space, a colon, up to two spaces or tabs,
-    // and the 978 or 979 an ISBN-13 starts with («ISBN-13: 978-0306406157»).
+    // and the 978 an ISBN-13 starts with («ISBN-13: 978-0306406157»). After 979 an ISBN goes on with 8 or 1 (the
+    // groups 8, 10, 11, 12), which no phone starts with.
     [GeneratedRegex(
-        @"(?<!(?i:ISBN)(?:[ \-]?1[03])?:?[ \t]{0,2}(?:97[89][ \-]?)?)" +
+        @"(?<!(?i:ISBN)(?:[ \-]?1[03])?:?[ \t]{0,2}(?:978[ \-]?)?)" +
         @"(?:(?:\+|\b00)\d{1,3}[\s\-]?\(?\d{2,4}\)?[\s\-]?\d{3,4}[\s\-]?\d{3,4}\b" +
         @"|\b0\d{1,3}[\s.\-]?\d{3,4}[\s.\-]?\d{3,4}\b" +
         @"|\b3\d{2}(?:[ .\-]?\d{7}|[ .\-]\d{3}[ .\-]\d{4}|[ .\-]\d{4}[ .\-]\d{3})\b)",

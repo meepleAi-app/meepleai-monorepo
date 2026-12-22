@@ -12,6 +12,7 @@ using Api.Tests.Constants;
 using FluentAssertions;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Xunit;
@@ -30,10 +31,8 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Application.Commands;
 [Trait("Issue", "5341")]
 public sealed class RebuildRaptorCommandHandlerTests : IDisposable
 {
-    private readonly MeepleAiDbContext _db = new(
-        new DbContextOptionsBuilder<MeepleAiDbContext>().UseInMemoryDatabase($"RebuildRaptor_{Guid.NewGuid()}").Options,
-        Mock.Of<IMediator>(),
-        Mock.Of<IDomainEventCollector>());
+    private readonly SummarySaveFailer _failer = new();
+    private readonly MeepleAiDbContext _db;
     private readonly Mock<ITierEnforcementService> _tier = new();
     private readonly Mock<IRaptorIndexer> _indexer = new();
     private readonly ErrorLogger _logger = new();
@@ -41,6 +40,13 @@ public sealed class RebuildRaptorCommandHandlerTests : IDisposable
 
     public RebuildRaptorCommandHandlerTests()
     {
+        _db = new MeepleAiDbContext(
+            new DbContextOptionsBuilder<MeepleAiDbContext>()
+                .UseInMemoryDatabase($"RebuildRaptor_{Guid.NewGuid()}")
+                .AddInterceptors(_failer)
+                .Options,
+            Mock.Of<IMediator>(),
+            Mock.Of<IDomainEventCollector>());
         _tier.Setup(t => t.CanPerformAsync(It.IsAny<Guid>(), TierAction.RaptorRebuild, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         _indexer.Setup(i => i.BuildTreeAsync(
@@ -147,6 +153,30 @@ public sealed class RebuildRaptorCommandHandlerTests : IDisposable
         _indexer.VerifyNoOtherCalls();
     }
 
+    /// <summary>
+    /// #5477: a PDF whose summaries cannot be saved (here as when it is deleted during the run, a foreign key that
+    /// fails every time) is logged and skipped, and the next one is rebuilt. The failed save used to leave its rows in
+    /// the change tracker, so the next PDF's save sent them again and failed too, and so on to the last PDF, while the
+    /// response still said "completed".
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5477")]
+    public async Task APdfWhoseSummariesCannotBeSaved_DoesNotStopTheNextOne()
+    {
+        var game = SeedCatalogGame(publicPdfs: 2);
+        _failer.Enabled = true;
+
+        var result = await Sut().Handle(new RebuildRaptorCommand(game.Id, _userId, "Editor"), TestContext.Current.CancellationToken);
+
+        result.Status.Should().Be("completed");
+        _failer.FailingPdf.Should().NotBeNull("the case means something only if a save failed");
+        var other = game.PublicPdfs.Single(pdf => pdf != _failer.FailingPdf);
+        _logger.Errors.Should().ContainSingle("only the PDF whose save fails is skipped");
+        var summaries = await _db.RaptorSummaries.AsNoTracking().ToListAsync(TestContext.Current.CancellationToken);
+        summaries.Where(s => s.PdfDocumentId == other).Select(s => s.SummaryText)
+            .Should().Equal(new[] { "Fresh summary." }, "the next PDF loses its old summary and gets the new one");
+    }
+
     private void ShouldHaveDoneNothing()
     {
         _tier.Verify(
@@ -156,7 +186,40 @@ public sealed class RebuildRaptorCommandHandlerTests : IDisposable
         _indexer.VerifyNoOtherCalls();
     }
 
-    private sealed record CatalogGame(Guid Id, Guid PublicPdf, Guid PrivateUpload);
+    private sealed record CatalogGame(Guid Id, IReadOnlyList<Guid> PublicPdfs, Guid PrivateUpload)
+    {
+        public Guid PublicPdf => PublicPdfs.Single();
+    }
+
+    /// <summary>
+    /// When enabled, fails every save that adds the summaries of one PDF, the first whose summaries are saved: as a
+    /// foreign key does when that PDF is deleted during the run. Inert otherwise.
+    /// </summary>
+    private sealed class SummarySaveFailer : SaveChangesInterceptor
+    {
+        public bool Enabled { get; set; }
+
+        public Guid? FailingPdf { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Enabled && eventData.Context is { } context)
+            {
+                var added = context.ChangeTracker.Entries<RaptorSummaryEntity>()
+                    .Where(e => e.State == EntityState.Added)
+                    .Select(e => e.Entity.PdfDocumentId)
+                    .ToList();
+                FailingPdf ??= added.Count > 0 ? added[0] : null;
+                if (FailingPdf is { } failing && added.Contains(failing))
+                {
+                    throw new DbUpdateException("foreign key violation injected by the test");
+                }
+            }
+
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
 
     /// <summary>The handler logs and skips a PDF that fails: the errors it logged, with their exception.</summary>
     private sealed class ErrorLogger : ILogger<RebuildRaptorCommandHandler>
@@ -177,8 +240,8 @@ public sealed class RebuildRaptorCommandHandlerTests : IDisposable
         }
     }
 
-    /// <summary>A catalog game with public RAG: a public PDF and another user's private upload, both with chunks and an old summary.</summary>
-    private CatalogGame SeedCatalogGame()
+    /// <summary>A catalog game with public RAG: public PDFs and another user's private upload, all with chunks and an old summary.</summary>
+    private CatalogGame SeedCatalogGame(int publicPdfs = 1)
     {
         var gameId = Guid.NewGuid();
         _db.SharedGames.Add(new SharedGameEntity
@@ -192,9 +255,11 @@ public sealed class RebuildRaptorCommandHandlerTests : IDisposable
             CreatedBy = Guid.NewGuid(),
             CreatedAt = DateTime.UtcNow,
         });
-        var publicPdf = AddPdf(sharedGameId: gameId, privateGameId: null, isPublic: true);
+        var publicPdfIds = Enumerable.Range(0, publicPdfs)
+            .Select(_ => AddPdf(sharedGameId: gameId, privateGameId: null, isPublic: true))
+            .ToList();
         var privateUpload = AddPdf(sharedGameId: gameId, privateGameId: null, isPublic: false);
-        foreach (var pdf in new[] { publicPdf, privateUpload })
+        foreach (var pdf in publicPdfIds.Append(privateUpload))
         {
             _db.RaptorSummaries.Add(new RaptorSummaryEntity
             {
@@ -211,7 +276,7 @@ public sealed class RebuildRaptorCommandHandlerTests : IDisposable
         _db.SaveChanges();
         // The handler reads with a context of its own request: none of these rows tracked.
         _db.ChangeTracker.Clear();
-        return new CatalogGame(gameId, publicPdf, privateUpload);
+        return new CatalogGame(gameId, publicPdfIds, privateUpload);
     }
 
     private Guid SeedPrivateGame(Guid ownerId)

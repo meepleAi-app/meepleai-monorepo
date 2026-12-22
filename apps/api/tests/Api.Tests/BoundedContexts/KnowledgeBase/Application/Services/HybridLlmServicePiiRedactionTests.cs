@@ -145,6 +145,7 @@ public sealed class HybridLlmServicePiiRedactionTests
     private const string AnswerPath = "GenerateAnswerAsync(LlmAnswerRequest, CancellationToken)";
     private const string ChatPath = "ChatAsync(LlmChatRequest, CancellationToken)";
     private const string RoutedPath = "GenerateCompletionAsync(String, String, RequestSource, CancellationToken)";
+    private const string RoutedStreamPath = "GenerateCompletionStreamAsync(String, String, RequestSource, CancellationToken)";
     private const string RoutedJsonPath = "GenerateJsonAsync<T>(String, String, RequestSource, CancellationToken)";
     private const string AnswerStreamPath = "GenerateAnswerStreamAsync(LlmAnswerRequest, CancellationToken)";
     private const string WithModel = "GenerateCompletionWithModelAsync(String, String, String, RequestSource, Nullable<Int32>, CancellationToken)";
@@ -352,10 +353,14 @@ public sealed class HybridLlmServicePiiRedactionTests
     }
 
     /// <summary>
-    /// I posti, oltre al fallback con modello esplicito, in cui il gateway passa a un secondo client quando il primo
-    /// fallisce, con il modo di arrivarci: (gateway, modello del primo, modello del secondo). Nei metodi instradati, e nel
-    /// JSON che li usa, il secondo lo sceglie il selettore (<c>GetNextFallbackAsync</c>); nelle risposte e nella chat è
-    /// il modello di riserva della richiesta.
+    /// I salti in cui il secondo client lo sceglie il fallback, con il modo di arrivarci: (gateway, modello del primo,
+    /// modello del secondo). Nei metodi instradati, e nel JSON che li usa, lo sceglie il selettore
+    /// (<c>GetNextFallbackAsync</c>); nelle risposte e nella chat è il modello di riserva della richiesta. Gli altri salti
+    /// del gateway hanno i loro test: il fallback con modello esplicito (<c>TheFallback_*</c>), il ritorno dalla riserva
+    /// del degrado al modello instradato (<see cref="TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls"/>)
+    /// e la chiamata con la foto che ripiega sul testo
+    /// (<see cref="AFailedVisionCall_FallsBackToTheText_FromTheOriginalMessages"/>). L'elenco non ha un controllo di
+    /// completezza come <see cref="Paths"/>: un salto nuovo va aggiunto a mano.
     /// </summary>
     private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, string, string, Task>> Hops =
         new Dictionary<string, Func<HybridLlmService, string, string, Task>>(StringComparer.Ordinal)
@@ -411,6 +416,85 @@ public sealed class HybridLlmServicePiiRedactionTests
             ? new[] { (firstName, UserWithEmail), (secondName, UserRedacted) }
             : new[] { (firstName, UserRedacted), (secondName, UserWithEmail) };
         _calls.Select(c => (c.Provider, c.User)).Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// Il degrado del budget (#4166) fa rispondere prima il modello di riserva; se la riserva non risponde, il gateway
+    /// torna al modello instradato. Il salto c'è nel ciclo dei metodi instradati e nello streaming instradato, che lo ha
+    /// suo: (gateway).
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, Func<HybridLlmService, Task>> DegradeHops =
+        new Dictionary<string, Func<HybridLlmService, Task>>(StringComparer.Ordinal)
+        {
+            [RoutedPath] = sut => sut.GenerateCompletionAsync(CleanSystem, UserWithEmail, RequestSource.Manual),
+            [RoutedStreamPath] = sut => Drain(sut.GenerateCompletionStreamAsync(CleanSystem, UserWithEmail, RequestSource.Manual)),
+        };
+
+    public static TheoryData<string, bool> DegradeHopsInBothDirections()
+    {
+        var data = new TheoryData<string, bool>();
+        foreach (var path in DegradeHops.Keys.Order(StringComparer.Ordinal))
+        {
+            data.Add(path, true);
+            data.Add(path, false);
+        }
+
+        return data;
+    }
+
+    /// <summary>
+    /// #5466: la riserva fallisce, e il modello instradato riceve il testo originale ripulito per sé. Dalla riserva
+    /// locale a DeepSeek arriva ripulito; dalla riserva su OpenRouter al client locale arriva com'era.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DegradeHopsInBothDirections))]
+    [Trait("Issue", "5466")]
+    public async Task TheDegradeHop_BackToTheRoutedModel_RedactsTheOriginalText_ForTheClientItCalls(string path, bool fromTheLocalClient)
+    {
+        var (reserve, reserveName, reserveModel) = fromTheLocalClient
+            ? (_local, "Ollama", LocalModel)
+            : (_openRouter, "OpenRouter", OpenRouterModel);
+        var (routed, routedName, routedModel) = fromTheLocalClient
+            ? (_deepSeek, "DeepSeek", DeepSeekModel)
+            : (_local, "Ollama", LocalModel);
+        FailsEverywhereOn(reserve, reserveName, reserveModel);
+        RouteTo(routed, routedName, routedModel);
+        var reserveModels = new Mock<IAgentReserveModelProvider>();
+        reserveModels.Setup(r => r.GetReserveModelAsync(It.IsAny<CancellationToken>())).ReturnsAsync(reserveModel);
+        _gate.Setup(g => g.IsDegradedAsync(It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _gate
+            .Setup(g => g.IsCheaperReserveAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        await DegradeHops[path](CreateSut(reserveModels.Object));
+
+        var expected = fromTheLocalClient
+            ? new[] { (reserveName, UserWithEmail), (routedName, UserRedacted) }
+            : new[] { (reserveName, UserRedacted), (routedName, UserWithEmail) };
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(expected);
+    }
+
+    /// <summary>
+    /// #5466: se la chiamata con la foto fallisce, il metodo multimodale ripiega sul testo instradato, e il testo riparte
+    /// dai messaggi originali, non da quelli ripuliti per il client della visione: il client locale lo riceve com'era.
+    /// La direzione opposta non c'è: nei doppi, come in Ollama, il client locale non ha la visione.
+    /// </summary>
+    [Fact]
+    [Trait("Issue", "5466")]
+    public async Task AFailedVisionCall_FallsBackToTheText_FromTheOriginalMessages()
+    {
+        RouteTo(_local, "Ollama", LocalModel); // il client instradato non ha la visione: la foto va a OpenRouter
+        _openRouter
+            .Setup(c => c.GenerateCompletionAsync(
+                It.IsAny<string>(), It.IsAny<IReadOnlyList<LlmMessage>>(), It.IsAny<double>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .Callback<string, IReadOnlyList<LlmMessage>, double, int, CancellationToken>((_, messages, _, _, _) =>
+                _calls.Add(FromMessages("OpenRouter", messages)))
+            .ReturnsAsync(LlmCompletionResult.CreateFailure("502 Bad Gateway"));
+
+        await CreateSut().GenerateMultimodalCompletionAsync(WithImage(CleanSystem, UserWithEmail), RequestSource.Manual);
+
+        _calls.Select(c => (c.Provider, c.User)).Should().Equal(("OpenRouter", UserRedacted), ("Ollama", UserWithEmail));
     }
 
     /// <summary>
@@ -648,6 +732,14 @@ public sealed class HybridLlmServicePiiRedactionTests
     private static int TextCalls(Mock<ILlmClient> client) =>
         client.Invocations.Count(i =>
             i.Method.Name.StartsWith("Generate", StringComparison.Ordinal) || i.Method.Name == nameof(ILlmClient.ChatAsync));
+
+    /// <summary>Il gateway con il modello di riserva del degrado (#4166).</summary>
+    private HybridLlmService CreateSut(IAgentReserveModelProvider reserveModels) =>
+        new([_openRouter.Object, _local.Object, _deepSeek.Object], _selector.Object, _circuitBreakers.Object, _costService.Object,
+            NullLogger<HybridLlmService>.Instance,
+            piiDetector: new PiiDetector(Options.Create(new PiiDetectorOptions()), NullLogger<PiiDetector>.Instance),
+            budgetGate: _gate.Object,
+            reserveModels: reserveModels);
 
     /// <summary>Il gateway con un client in più, in coda agli altri.</summary>
     private HybridLlmService CreateSut(Mock<ILlmClient> extra) =>

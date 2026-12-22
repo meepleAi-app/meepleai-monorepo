@@ -54,6 +54,7 @@ public sealed class LlmResilienceChaosTests
         _selectorLogger = loggerFactory.CreateLogger<LlmProviderSelector>();
 
         _ollamaMock.Setup(c => c.ProviderName).Returns("Ollama");
+        _ollamaMock.Setup(c => c.IsLocal).Returns(true); // come OllamaLlmClient (#5466)
         _ollamaMock.Setup(c => c.SupportsModel(It.IsAny<string>())).Returns(true);
 
         _openRouterMock.Setup(c => c.ProviderName).Returns("OpenRouter");

@@ -65,4 +65,55 @@ public sealed class BestDurationTests
 
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    // #5551: the two measurements of a ratio.
+    [Fact]
+    public void OfEachInTurn_WarmsUpEachOnceAndThenAlternates()
+    {
+        var calls = new List<string>();
+
+        BestDuration.OfEachInTurn(
+            () =>
+            {
+                calls.Add("first");
+                return TimeSpan.FromMilliseconds(1);
+            },
+            () =>
+            {
+                calls.Add("second");
+                return TimeSpan.FromMilliseconds(4);
+            },
+            samples: 3);
+
+        calls.Should().Equal("first", "second", "first", "second", "first", "second", "first", "second");
+    }
+
+    [Fact]
+    public void OfEachInTurn_TheColdFirstCallsAreNotMeasured()
+    {
+        var first = Scripted(500, 3, 4, 3);
+        var second = Scripted(900, 12, 13, 14);
+
+        BestDuration.OfEachInTurn(first, second, samples: 3).Should().Be(
+            (TimeSpan.FromMilliseconds(3), TimeSpan.FromMilliseconds(12)));
+    }
+
+    [Fact]
+    public void OfEachInTurn_TakesTheFastestOfEachOnItsOwn()
+    {
+        // The fastest of the first and the fastest of the second come from different turns.
+        var first = Scripted(20, 9, 4, 30);
+        var second = Scripted(20, 15, 80, 16);
+
+        BestDuration.OfEachInTurn(first, second, samples: 3).Should().Be(
+            (TimeSpan.FromMilliseconds(4), TimeSpan.FromMilliseconds(15)));
+    }
+
+    [Fact]
+    public void OfEachInTurn_NoSamples_IsRefused()
+    {
+        var act = () => BestDuration.OfEachInTurn(() => TimeSpan.Zero, () => TimeSpan.Zero, samples: 0);
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
 }

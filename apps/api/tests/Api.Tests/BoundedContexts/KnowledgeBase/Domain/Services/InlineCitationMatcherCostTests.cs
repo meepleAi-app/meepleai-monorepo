@@ -26,11 +26,14 @@ namespace Api.Tests.BoundedContexts.KnowledgeBase.Domain.Services;
 /// </para>
 /// <para>
 /// In <c>Category=Unit</c> on purpose: no workflow runs <c>Category=Performance</c>. The fastest of a few samples after
-/// a warm-up (<see cref="BestDuration"/>) is a property of the code, so the budget does not race the rest of the suite.
+/// a warm-up (<see cref="BestDuration"/>) leaves out a stalled sample, not a slowdown of the whole measurement: in the
+/// full unit suite, with the other classes running in the same process, it went over the budget (#5551). The class
+/// runs in <see cref="TimingBudgetCollection"/>, alone.
 /// </para>
 /// </remarks>
 [Trait("Category", TestCategories.Unit)]
 [Trait("BoundedContext", "KnowledgeBase")]
+[Collection(TimingBudgetCollection.Name)]
 public class InlineCitationMatcherCostTests
 {
     private const double BudgetMs = 200;

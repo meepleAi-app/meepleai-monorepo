@@ -31,11 +31,13 @@ public class PiiDetectorTests
 {
     private readonly PiiDetector _detector;
     private readonly PiiDetectorOptions _options;
+    private readonly ITestOutputHelper _output;
 
-    public PiiDetectorTests()
+    public PiiDetectorTests(ITestOutputHelper output)
     {
         _options = new PiiDetectorOptions();
         _detector = CreateDetector(_options);
+        _output = output;
     }
 
     private static PiiDetector CreateDetector(PiiDetectorOptions options)
@@ -314,32 +316,15 @@ public class PiiDetectorTests
         "the fastest of several PII scans should stay under the budget; if this fails the " +
         "scan itself became slow, because no single stalled sample can cause it (#4274)";
 
-    private double FastestScanMs(string text) =>
-        BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
-
-    [Fact]
-    public void Scan_ATextWithManyMatches_StaysWithinABudgetThatAScalarPassOverTheMatchesExceeds()
+    // #5551: the value is written, so that a run shows how far from the budget it is. In the full unit suite these two
+    // stayed one or two orders of magnitude under it, and they run with the rest. The tests whose scans are measured
+    // against the regex timeout, and the growth of a scan of many matches, are in PiiDetectorTimingTests, which runs
+    // alone.
+    private double FastestScanMs(string text)
     {
-        // #5471: every candidate is checked against what the earlier scans took. Each of these 11-digit runs is a VAT
-        // number and has the shape of a landline (the same run with a wrong check digit is a phone), so every phone
-        // candidate overlaps a VAT number. With 200,000 matches the binary search took about 0.26 s here in Release; a
-        // scalar pass over the matches for each candidate, even backwards over two arrays of ints, took 7.7 s, and the
-        // budget sits between the two. A vectorised pass (LastIndexOfAnyInRange) is quadratic too, but at this size it
-        // took about as long as the budget: this test does not tell it apart.
-        _detector.Scan("Tel. 01234567898 ok").Matches.Should().ContainSingle(m => m.Type == PiiType.Phone);
-        var text = string.Concat(Enumerable.Repeat("01234567897 ", 200_000));
-        PiiScanResult? last = null;
-
-        var fastest = BestDuration.Of(
-            () =>
-            {
-                last = _detector.Scan(text);
-                return last.ScanDuration;
-            },
-            samples: 3);
-
-        last!.Matches.Should().HaveCount(200_000).And.OnlyContain(m => m.Type == PiiType.VatNumber);
-        fastest.TotalMilliseconds.Should().BeLessThan(1_500, ScanBudgetReason);
+        var fastest = BestDuration.Of(() => _detector.Scan(text).ScanDuration).TotalMilliseconds;
+        _output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"#5551 fastest scan {fastest:F3} ms"));
+        return fastest;
     }
 
     [Fact]
@@ -1451,21 +1436,7 @@ public class PiiDetectorTests
         placeholders.Values.Should().OnlyHaveUniqueItems();
     }
 
-    // #5471 R10: step 0 (#5511) measured the email pattern quadratic on runs without spaces. Before #5471 these
-    // three inputs of 300k characters exceeded the 1000 ms regex timeout (measured in Release: each threw). With
-    // bounded quantifiers the scan is linear: about 25 ms at that length, warm, in Release.
-    [Theory]
-    [InlineData("a.", "")]
-    [InlineData("a-", "a@")]
-    [InlineData("a.", "a@")]
-    public void Scan_ALongRunWithoutSpaces_EndsWellWithinTheRegexTimeout(string unit, string prefix)
-    {
-        var text = prefix + string.Concat(Enumerable.Repeat(unit, 150_000));
-
-        var scan = () => _detector.Scan(text);
-
-        scan.Should().NotThrow().Which.ContainsPii.Should().BeFalse();
-    }
+    // #5471 R10: the runs without spaces measured against the regex timeout are in PiiDetectorTimingTests (#5551).
 
     #endregion
 }

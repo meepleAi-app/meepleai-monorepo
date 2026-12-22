@@ -151,16 +151,6 @@ export const CostTrackingDtoSchema = z.object({
 export type CostTrackingDto = z.infer<typeof CostTrackingDtoSchema>;
 
 /**
- * Usage Report Export Params
- */
-export interface ExportUsageReportParams {
-  modelId?: string;
-  startDate?: string;
-  endDate?: string;
-  format: 'csv' | 'json';
-}
-
-/**
  * Budget Alert Thresholds
  */
 export const BUDGET_ALERT_THRESHOLDS = {

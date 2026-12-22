@@ -11,6 +11,11 @@ internal interface IEmailService
     // ISSUE-3071: Email verification
     Task SendVerificationEmailAsync(string toEmail, string toName, string verificationToken, string? language, CancellationToken ct = default);
 
+    // #5449: an email change. The confirmation goes to the new address, with the link that moves the account; the
+    // notice goes to the address the account is on, with the link that cancels the change.
+    Task SendEmailChangeConfirmationEmailAsync(string toEmail, string toName, string confirmToken, string? language, CancellationToken ct = default);
+    Task SendEmailChangeNoticeEmailAsync(string toEmail, string toName, string newEmail, string cancelToken, string? language, CancellationToken ct = default);
+
     // ISSUE-918: Email delivery integration for reports
     Task SendReportEmailAsync(
         IReadOnlyList<string> recipients,

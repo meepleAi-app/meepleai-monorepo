@@ -158,32 +158,3 @@ export type ExportLedgerParams = {
   type?: number;
   category?: number;
 };
-
-// ========== Dashboard Schemas (Issue #3723) ==========
-
-export const MonthlyRevenueDataSchema = z.object({
-  month: z.string(),
-  revenue: z.number(),
-  costs: z.number(),
-});
-export type MonthlyRevenueData = z.infer<typeof MonthlyRevenueDataSchema>;
-
-export const CategoryBreakdownItemSchema = z.object({
-  category: z.string(),
-  amount: z.number(),
-  percentage: z.number(),
-  type: LedgerEntryTypeSchema,
-});
-export type CategoryBreakdownItem = z.infer<typeof CategoryBreakdownItemSchema>;
-
-export const LedgerDashboardDataSchema = z.object({
-  monthlyData: z.array(MonthlyRevenueDataSchema),
-  categoryBreakdown: z.array(CategoryBreakdownItemSchema),
-  currentMonthBalance: z.number(),
-  currentMonthRevenue: z.number(),
-  currentMonthCosts: z.number(),
-  profitMargin: z.number(),
-  profitMarginTrend: z.number(),
-  recentEntries: z.array(LedgerEntryDtoSchema),
-});
-export type LedgerDashboardData = z.infer<typeof LedgerDashboardDataSchema>;

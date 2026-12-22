@@ -50,7 +50,6 @@ export type {
   AIQuickAction,
   AITabData,
   GameDetailData,
-  PlayerDetailData,
   CollectionDetailData,
   KbDocumentPreview,
   ChatStatus,

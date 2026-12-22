@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { LiveSessionDto } from '@/lib/api/schemas/live-sessions.schemas';
 
@@ -46,6 +46,13 @@ const SESSION = {
     },
   ],
 } as unknown as LiveSessionDto;
+
+// #5527: FlavorRenderer loads each flavor with React.lazy, and the first transform of the Catan module costs about
+// a second, the default timeout of findBy. Loading it here, outside every wait, keeps the findBy below on what the
+// tests are about (the lazy render and the props it forwards), not on how fast the environment transforms a module.
+beforeAll(async () => {
+  await import('../flavors/catan/CatanLiveFlavor');
+}, 60_000);
 
 describe('hasFlavor', () => {
   it('is true for catan and wingspan, false for unknown / null / undefined', () => {

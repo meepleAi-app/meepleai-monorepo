@@ -51,15 +51,6 @@ export const playersHandlers = [
     });
   }),
 
-  // GET /api/v1/players/:id
-  http.get(`${API_BASE}/api/v1/players/:id`, ({ params }) => {
-    const player = players.find(p => p.id === params.id);
-    if (!player) {
-      return HttpResponse.json({ error: 'Player not found' }, { status: 404 });
-    }
-    return HttpResponse.json(player);
-  }),
-
   // POST /api/v1/players - Create
   http.post(`${API_BASE}/api/v1/players`, async ({ request }) => {
     const body = (await request.json()) as { displayName: string };

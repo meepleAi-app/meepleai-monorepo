@@ -76,6 +76,8 @@ export interface RegisterRequest {
 export interface UpdateProfileRequest {
   displayName?: string | null;
   email?: string | null;
+  // #5449: required by the server when `email` is a new address and the account has a password.
+  currentPassword?: string;
 }
 
 export interface UpdatePreferencesRequest {

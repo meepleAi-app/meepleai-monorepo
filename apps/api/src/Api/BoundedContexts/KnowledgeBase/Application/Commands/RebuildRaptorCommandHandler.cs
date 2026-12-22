@@ -1,8 +1,7 @@
-using Api.BoundedContexts.KnowledgeBase.Application.Services;
 using Api.BoundedContexts.KnowledgeBase.Domain.Services.Enhancements;
 using Api.Infrastructure;
-using Api.Infrastructure.Entities;
 using Api.Infrastructure.Entities.KnowledgeBase;
+using Api.Infrastructure.Persistence;
 using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Interfaces;
 using Api.SharedKernel.Services;
@@ -13,8 +12,17 @@ namespace Api.BoundedContexts.KnowledgeBase.Application.Commands;
 /// <summary>
 /// Handler for <see cref="RebuildRaptorCommand"/>.
 ///
-/// Rebuilds the RAPTOR hierarchical summary tree for all indexed PDFs of a game.
-/// Enforces subscription-tier gating: free-tier users are rejected with 403 TIER_FEATURE_LOCKED.
+/// Rebuilds the RAPTOR hierarchical summary tree for the indexed PDFs of a game's KB.
+///
+/// Gates, in order:
+///   0. #5341: only who may rebuild the game's KB (<see cref="KbReindexScope.MayReindexAsync"/>, the rule of the
+///      reindex, #5332): its owner for a private game, the staff (editor or above) for a catalog game. Anyone else gets
+///      403 before any other check. It was the READ gate of the RAG (B6), which lets in everyone on a game with public
+///      RAG and anyone who declares they own the game, which anyone does by themselves.
+///   1. The plan: <see cref="TierAction.RaptorRebuild"/>, 403 TIER_FEATURE_LOCKED on a plan without it.
+///
+/// The PDFs are <see cref="KbReindexScope.Pdfs"/> that have text chunks: the public PDFs of a catalog game, never
+/// another user's private upload on it (#5341). Synchronous, in the request.
 ///
 /// Per-PDF process:
 ///   1. Load existing text chunks (already stored in text_chunks table after indexing)
@@ -33,20 +41,17 @@ internal sealed class RebuildRaptorCommandHandler : ICommandHandler<RebuildRapto
 {
     private readonly MeepleAiDbContext _db;
     private readonly ITierEnforcementService _tierEnforcement;
-    private readonly IRagAccessService _ragAccessService;
     private readonly IRaptorIndexer? _raptorIndexer;
     private readonly ILogger<RebuildRaptorCommandHandler> _logger;
 
     public RebuildRaptorCommandHandler(
         MeepleAiDbContext db,
         ITierEnforcementService tierEnforcement,
-        IRagAccessService ragAccessService,
         ILogger<RebuildRaptorCommandHandler> logger,
         IRaptorIndexer? raptorIndexer = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _tierEnforcement = tierEnforcement ?? throw new ArgumentNullException(nameof(tierEnforcement));
-        _ragAccessService = ragAccessService ?? throw new ArgumentNullException(nameof(ragAccessService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _raptorIndexer = raptorIndexer;
     }
@@ -55,15 +60,18 @@ internal sealed class RebuildRaptorCommandHandler : ICommandHandler<RebuildRapto
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        // Bug B6: user-facing RAPTOR rebuild must enforce per-game RAG access (owner/admin/public only)
-        // BEFORE the tier gate. Without this, any authenticated user could trigger LLM-cost rebuilds on
-        // another user's KB. Mirror AskArbiter/TutorQuery handlers.
-        var userRole = Enum.TryParse<UserRole>(command.UserRole, ignoreCase: true, out var parsedRole)
-            ? parsedRole : UserRole.User;
-        await _ragAccessService.EnsureRagAccessAsync(
-            command.UserId, command.GameId, userRole, cancellationToken).ConfigureAwait(false);
+        // #5341: a write, with LLM calls in the request, guarded by the rule of the reindex (#5332) and before the plan.
+        // B6 used the READ gate of the RAG, which lets in everyone on a game with public RAG and anyone who declares they
+        // own the game; then the plan let every premium user through. A plain 403: RAG_OWNERSHIP_REQUIRED would invite
+        // the caller to declare ownership, which is how anyone got in.
+        if (!await KbReindexScope.MayReindexAsync(
+                _db, command.GameId, command.UserId, command.UserRole, cancellationToken).ConfigureAwait(false))
+        {
+            throw new AccessDeniedException(
+                $"User {command.UserId} may not rebuild the RAPTOR summaries of game {command.GameId}");
+        }
 
-        // === Tier gate ===
+        // === Tier gate === (after the rule above: the staff resolve to the unlimited plan, see TierEnforcementService)
         var canRebuild = await _tierEnforcement
             .CanPerformAsync(command.UserId, TierAction.RaptorRebuild, cancellationToken)
             .ConfigureAwait(false);
@@ -84,13 +92,28 @@ internal sealed class RebuildRaptorCommandHandler : ICommandHandler<RebuildRapto
             return new KbJobResponse(JobId: Guid.NewGuid(), Status: "completed", PdfCount: 0);
         }
 
-        // Load PDFs for the game that have text chunks stored (already indexed)
-        var pdfIds = await _db.TextChunks
+        // #5341: a summary row hangs off a catalog game (RaptorSummaries.GameId is a foreign key to shared_games), so a
+        // private game's summaries cannot be stored. Before #5341 the selection below found no PDF of a private game (its
+        // chunks carry the private game in PrivateGameId, #4244); taking its PDFs now would send their text to the model
+        // and then fail every save. Its owner passes the gate, and nothing is rebuilt, as before.
+        var isPrivateGame = await _db.PrivateGames
             .AsNoTracking()
-            .Where(tc =>
-                tc.SharedGameId == command.GameId || tc.GameId == command.GameId)
-            .Select(tc => tc.PdfDocumentId)
-            .Distinct()
+            .AnyAsync(pg => pg.Id == command.GameId, cancellationToken)
+            .ConfigureAwait(false);
+        if (isPrivateGame)
+        {
+            _logger.LogInformation(
+                "RebuildRaptor: game {GameId} is a private game, whose RAPTOR summaries cannot be stored. Nothing to rebuild.",
+                command.GameId);
+            return new KbJobResponse(JobId: Guid.NewGuid(), Status: "completed", PdfCount: 0);
+        }
+
+        // #5341: the PDFs of the game's KB (KbReindexScope.Pdfs, the reindex's) that have text chunks stored. Not every
+        // chunk on the game's id: that took another user's private upload on a catalog game, and rewrote its summaries.
+        var pdfIds = await KbReindexScope.Pdfs(_db, command.GameId)
+            .AsNoTracking()
+            .Where(p => _db.TextChunks.Any(tc => tc.PdfDocumentId == p.Id))
+            .Select(p => p.Id)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
@@ -133,7 +156,7 @@ internal sealed class RebuildRaptorCommandHandler : ICommandHandler<RebuildRapto
                     continue;
                 }
 
-                // Delete stale summaries for this PDF before LLM calls
+                // Delete stale summaries for this PDF before LLM calls: only the PDFs rebuilt here lose theirs.
                 // (the DB FK also cascades, but we do this explicitly for clarity)
                 var stale = await _db.RaptorSummaries
                     .Where(r => r.PdfDocumentId == pdfId)

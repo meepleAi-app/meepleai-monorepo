@@ -33,6 +33,21 @@ export const ResendVerificationResponseSchema = z.object({
 
 export type ResendVerificationResponse = z.infer<typeof ResendVerificationResponseSchema>;
 
+// ========== Email change (#5449) ==========
+
+/**
+ * Schema for the answer to the two links of an email change
+ * POST /api/v1/auth/email/change/confirm and POST /api/v1/auth/email/change/cancel
+ */
+export const EmailChangeLinkResponseSchema = z.object({
+  ok: z.boolean(),
+  message: z.string(),
+  /** Cancel link only (#5449): true when it brought back an account that had already moved. */
+  reverted: z.boolean().optional(),
+});
+
+export type EmailChangeLinkResponse = z.infer<typeof EmailChangeLinkResponseSchema>;
+
 // ========== Error Types ==========
 
 /**

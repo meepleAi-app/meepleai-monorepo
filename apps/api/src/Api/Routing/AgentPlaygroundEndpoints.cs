@@ -34,7 +34,6 @@ internal static class AgentPlaygroundEndpoints
                 GameId: Guid.TryParse(request.GameId, out var gid) ? gid : null,
                 Strategy: request.Strategy,
                 ModelOverride: request.ModelOverride,
-                ProviderOverride: request.ProviderOverride,
                 SystemMessage: request.SystemMessage);
 
             // #5387: the first event is read before the response starts. The validation (StreamValidationBehavior) runs
@@ -90,7 +89,8 @@ internal static class AgentPlaygroundEndpoints
             "Send message to agent and receive streaming response. " +
             "Uses real AgentDefinition config (model, temperature, prompts) for LLM generation. " +
             "An optional systemMessage replaces the agent's system prompt for this request; the agent's language " +
-            "instruction stays in front (#5423). An unknown field is refused with 400. " +
+            "instruction stays in front (#5423). The model id alone picks the provider; there is no provider field " +
+            "(#5460). An unknown field is refused with 400. " +
             "Returns RagStreamingEvent format: StateUpdate → Token(s) → FollowUpQuestions → Complete.");
     }
 }
@@ -102,6 +102,10 @@ internal static class AgentPlaygroundEndpoints
 /// #5423: the playground sent <c>systemMessage</c> and this record had no field for it, so it was dropped without an
 /// error and the agent's own prompt reached the model. An unknown field is now refused (400), as for the scenarios.
 /// </para>
+/// <para>
+/// #5460: <c>providerOverride</c> was accepted and never read, so the agent's usual provider answered. The model id
+/// alone picks the provider, so the field is gone, and a client that still sends it gets the 400 of any unknown field.
+/// </para>
 /// </remarks>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 internal sealed record PlaygroundChatRequest(
@@ -109,5 +113,4 @@ internal sealed record PlaygroundChatRequest(
     string? GameId = null,
     string? Strategy = null,
     string? ModelOverride = null,
-    string? ProviderOverride = null,
     string? SystemMessage = null);

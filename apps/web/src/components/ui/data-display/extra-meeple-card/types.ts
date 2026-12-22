@@ -263,19 +263,6 @@ export interface GameDetailData {
   pdfDocuments?: PdfDocumentDto[];
 }
 
-/** Player entity detail data */
-export interface PlayerDetailData {
-  id: string;
-  displayName: string;
-  avatarUrl?: string;
-  gamesPlayed: number;
-  winRate: number;
-  totalSessions: number;
-  favoriteGame?: string;
-  achievements: { id: string; name: string; icon: string }[];
-  recentGames: { name: string; date: string; result: 'win' | 'loss' | 'draw' }[];
-}
-
 /** Session entity detail data (drawer view) */
 export interface SessionDetailData {
   /** Id of the GameSession: the drawer loads it from `GET /api/v1/sessions/{id}`. */
@@ -297,27 +284,6 @@ export interface SessionDetailData {
   players: SessionPlayerInfo[];
   toolkit?: ToolkitData;
   timeline: SessionTimelineEvent[];
-}
-
-/** Event entity detail data (drawer view) */
-export interface EventDetailData {
-  id: string;
-  title: string;
-  description?: string;
-  imageUrl?: string;
-  startDate?: string;
-  endDate?: string;
-  location?: string;
-  isOnline: boolean;
-  organizerName?: string;
-  /** True if the current user is the organizer */
-  isOrganizer: boolean;
-  /** Current user's RSVP status */
-  rsvpStatus?: 'confirmed' | 'pending' | 'declined' | null;
-  attendeeCount: number;
-  maxAttendees?: number;
-  /** Scheduled activities/sessions in this event */
-  schedule: { id: string; title: string; scheduledAt: string; gameName?: string }[];
 }
 
 /** Collection entity detail data */
@@ -588,24 +554,6 @@ export interface ToolkitDetailData {
   counterTools: { name: string; minValue: number; maxValue: number; defaultValue: number }[];
   /** Previous versions of this toolkit */
   history: { version: number; updatedAt: string; note?: string }[];
-}
-
-/** Individual tool detail data (drawer view) */
-export interface ToolDetailData {
-  id: string;
-  name: string;
-  /** Tool category: 'dice' | 'card' | 'timer' | 'counter' */
-  toolType: 'dice' | 'card' | 'timer' | 'counter';
-  toolkitId?: string;
-  toolkitName?: string;
-  /** True if the current user owns/can edit this tool */
-  isOwner: boolean;
-  /** True if there is an active session that can use this tool */
-  hasActiveSession: boolean;
-  /** Tool-specific configuration as key-value pairs */
-  config: Record<string, string | number | boolean>;
-  /** Preview description generated from config */
-  previewDescription?: string;
 }
 
 export type SharedGameExtraMeepleCardTab = 'details' | 'documents' | 'kb-cards';

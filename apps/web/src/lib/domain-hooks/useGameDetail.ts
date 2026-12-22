@@ -68,11 +68,6 @@ export interface RecordSessionPayload {
   notes?: string;
 }
 
-export interface UpdateStatePayload {
-  newState: 'Nuovo' | 'InPrestito' | 'Wishlist' | 'Owned';
-  stateNotes?: string;
-}
-
 /**
  * Hook for fetching game detail
  */
@@ -92,62 +87,6 @@ export function useGameDetail(gameId: string) {
     },
     staleTime: 5 * 60 * 1000, // 5 minutes (matches backend cache)
     retry: 2,
-  });
-}
-
-/**
- * Hook for updating game state
- */
-export function useUpdateGameState(gameId: string) {
-  const queryClient = useQueryClient();
-  const setIsUpdatingState = useGameDetailStore(s => s.setIsUpdatingState);
-  const setCurrentState = useGameDetailStore(s => s.setCurrentState);
-  const setError = useGameDetailStore(s => s.setError);
-
-  return useMutation({
-    mutationFn: async (payload: UpdateStatePayload) => {
-      const response = await fetch(`/api/v1/library/games/${gameId}/state`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) throw new Error('Failed to update game state');
-    },
-    onMutate: async payload => {
-      setIsUpdatingState(true);
-
-      // Optimistic update
-      await queryClient.cancelQueries({ queryKey: GAME_DETAIL_QUERY_KEY(gameId) });
-      const previousData = queryClient.getQueryData<GameDetail>(GAME_DETAIL_QUERY_KEY(gameId));
-
-      if (previousData) {
-        queryClient.setQueryData<GameDetail>(GAME_DETAIL_QUERY_KEY(gameId), {
-          ...previousData,
-          currentState: payload.newState,
-          stateNotes: payload.stateNotes ?? previousData.stateNotes,
-        });
-      }
-
-      setCurrentState(payload.newState);
-
-      return { previousData };
-    },
-    onError: (error, _payload, context) => {
-      // Roll back the optimistic cache + store update and release the loading
-      // flag. Without this, a failed update leaves the cache on the optimistic
-      // value and isUpdatingState stuck at true.
-      if (context?.previousData) {
-        queryClient.setQueryData<GameDetail>(GAME_DETAIL_QUERY_KEY(gameId), context.previousData);
-        setCurrentState(context.previousData.currentState);
-      }
-      setIsUpdatingState(false);
-      setError(error instanceof Error ? error.message : 'Failed to update game state');
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: GAME_DETAIL_QUERY_KEY(gameId) });
-      setIsUpdatingState(false);
-      setError(null);
-    },
   });
 }
 

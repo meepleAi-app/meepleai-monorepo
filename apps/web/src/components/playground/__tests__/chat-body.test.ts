@@ -4,13 +4,21 @@
  * The body is compared with tests/fixtures/contracts/playground-chat.json, the file the backend test sends to the real
  * endpoint (PlaygroundChatSystemMessageEndpointTests): the API refuses a field it does not know, so the two sides
  * cannot part again unseen.
+ *
+ * #5460: the body had a provider the API accepted and never read. The model id alone picks the provider, so the body
+ * carries none, whatever the panel's provider filter says.
  */
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { buildChatBody, SYSTEM_MESSAGE_MAX, systemMessageProblem } from '../chat-body';
+import {
+  buildChatBody,
+  chatSettingsOf,
+  SYSTEM_MESSAGE_MAX,
+  systemMessageProblem,
+} from '../chat-body';
 
 const contract = JSON.parse(
   readFileSync(
@@ -24,7 +32,6 @@ const panel = {
   gameId: null,
   strategy: contract.strategy,
   modelOverride: null,
-  providerOverride: null,
 };
 
 describe('buildChatBody', () => {
@@ -58,7 +65,6 @@ describe('buildChatBody', () => {
       gameId: 'game-1',
       strategy: 'SingleModel',
       modelOverride: 'gpt-4o',
-      providerOverride: 'OpenRouter',
     });
 
     expect(body).toEqual({
@@ -66,7 +72,22 @@ describe('buildChatBody', () => {
       gameId: 'game-1',
       strategy: 'SingleModel',
       modelOverride: 'gpt-4o',
-      providerOverride: 'OpenRouter',
+    });
+  });
+
+  it('never sends a provider, with the panel’s provider filter set', () => {
+    const state = {
+      systemMessage: '',
+      currentGameId: null,
+      strategy: 'SingleModel',
+      modelOverride: 'openai/gpt-4o-mini',
+      providerFilter: 'OpenRouter',
+    };
+
+    expect(buildChatBody('Hi', chatSettingsOf(state))).toEqual({
+      message: 'Hi',
+      strategy: 'SingleModel',
+      modelOverride: 'openai/gpt-4o-mini',
     });
   });
 });

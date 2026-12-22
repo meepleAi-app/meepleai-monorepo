@@ -4,7 +4,11 @@
  * The API had no field for the system message and dropped it without an error; it now has one, and refuses a field it
  * does not know. The page and the comparison build the body here, so it is tested against the same file the backend
  * test sends (tests/fixtures/contracts/playground-chat.json).
+ *
+ * #5460: no provider. The API accepted one and never read it; the model id picks the provider, and the panel's provider
+ * only filters the list of models (model-override.ts).
  */
+import type { PlaygroundState } from '@/stores/playground-store';
 
 /** PlaygroundLimits.AgentPromptMaxLength: the system message replaces an agent's prompt, so it has its limit. */
 export const SYSTEM_MESSAGE_MAX = 10_000;
@@ -15,23 +19,17 @@ export interface ChatSettings {
   gameId: string | null;
   strategy: string;
   modelOverride: string | null;
-  providerOverride: string | null;
 }
 
 /** The panel's settings, from the playground store's state. */
-export function chatSettingsOf(state: {
-  systemMessage: string;
-  currentGameId: string | null;
-  strategy: string;
-  modelOverride: string | null;
-  providerOverride: string | null;
-}): ChatSettings {
+export function chatSettingsOf(
+  state: Pick<PlaygroundState, 'systemMessage' | 'currentGameId' | 'strategy' | 'modelOverride'>
+): ChatSettings {
   return {
     systemMessage: state.systemMessage,
     gameId: state.currentGameId,
     strategy: state.strategy,
     modelOverride: state.modelOverride,
-    providerOverride: state.providerOverride,
   };
 }
 
@@ -48,7 +46,6 @@ export interface ChatBody {
   gameId?: string;
   strategy: string;
   modelOverride?: string;
-  providerOverride?: string;
 }
 
 /** The system message a request sends, or null for none. A blank one is none, as the API reads it. */
@@ -72,7 +69,6 @@ export function buildChatBody(
     ...(settings.gameId ? { gameId: settings.gameId } : {}),
     strategy: settings.strategy,
     ...(settings.modelOverride ? { modelOverride: settings.modelOverride } : {}),
-    ...(settings.providerOverride ? { providerOverride: settings.providerOverride } : {}),
   };
 }
 

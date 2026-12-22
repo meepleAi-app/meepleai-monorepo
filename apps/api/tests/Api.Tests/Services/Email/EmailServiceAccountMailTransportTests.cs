@@ -65,8 +65,20 @@ public sealed class EmailServiceAccountMailTransportTests
             "Verifica la tua email di MeepleAI",
             $"{BaseUrl}/verify-email?token=tok-verify",
             "Failed to send verification email"),
+        new(
+            "email_change_confirmation",
+            (s, lang, ct) => s.SendEmailChangeConfirmationEmailAsync(To, "Marco", "tok-confirm", lang, ct),
+            "Conferma la nuova email di MeepleAI",
+            $"{BaseUrl}/confirm-email-change?token=tok-confirm",
+            "Failed to send email change confirmation email"),
 
         // ── Authentication: security notices ──
+        new(
+            "email_change_notice",
+            (s, lang, ct) => s.SendEmailChangeNoticeEmailAsync(To, "Marco", "nuovo@esempio.it", "tok-cancel", lang, ct),
+            "L'email del tuo account MeepleAI sta per cambiare",
+            $"{BaseUrl}/cancel-email-change?token=tok-cancel",
+            "Failed to send email change notice email"),
         new(
             "two_factor_disabled",
             (s, lang, ct) => s.SendTwoFactorDisabledEmailAsync(To, "Marco", false, lang, ct),

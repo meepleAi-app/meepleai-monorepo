@@ -39,7 +39,7 @@ export interface PipelineStep {
   timestamp: number;
 }
 
-interface PlaygroundState {
+export interface PlaygroundState {
   // Core chat state
   messages: Message[];
   sessionId: string | null;
@@ -49,9 +49,9 @@ interface PlaygroundState {
   // Strategy selection
   strategy: PlaygroundStrategy;
 
-  // Model/Provider overrides
+  // Model override, and the provider that filters the list of models
   modelOverride: string | null;
-  providerOverride: string | null;
+  providerFilter: string | null;
 
   // SSE-derived state (per response cycle)
   citations: Snippet[];
@@ -120,7 +120,11 @@ interface PlaygroundState {
 
   // Actions - Model override
   setModelOverride: (model: string | null) => void;
-  setProviderOverride: (provider: string | null) => void;
+  /**
+   * #5460: the provider only filters the list of models. With none, the model goes too, and the agent's own model
+   * answers; with one, a model it does not list goes.
+   */
+  chooseProviderFilter: (provider: string | null, modelsOfProvider: readonly string[]) => void;
   resetOverrides: () => void;
 
   // Actions - SSE state
@@ -150,9 +154,9 @@ export const usePlaygroundStore = create<PlaygroundState>()(
       // Strategy
       strategy: 'SingleModel' as PlaygroundStrategy,
 
-      // Model/Provider overrides
+      // Model override, and the provider that filters the list of models
       modelOverride: null,
-      providerOverride: null,
+      providerFilter: null,
 
       // SSE-derived state
       citations: [],
@@ -321,8 +325,17 @@ export const usePlaygroundStore = create<PlaygroundState>()(
       // ─── Model Override Actions ────────────────────
 
       setModelOverride: model => set({ modelOverride: model }),
-      setProviderOverride: provider => set({ providerOverride: provider }),
-      resetOverrides: () => set({ modelOverride: null, providerOverride: null }),
+      chooseProviderFilter: (provider, modelsOfProvider) =>
+        set(state => ({
+          providerFilter: provider,
+          modelOverride:
+            provider !== null &&
+            state.modelOverride !== null &&
+            modelsOfProvider.includes(state.modelOverride)
+              ? state.modelOverride
+              : null,
+        })),
+      resetOverrides: () => set({ modelOverride: null, providerFilter: null }),
 
       // ─── SSE State Actions ───────────────────────
 

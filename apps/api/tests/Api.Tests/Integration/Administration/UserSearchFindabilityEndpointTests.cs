@@ -18,7 +18,7 @@ namespace Api.Tests.Integration.Administration;
 
 /// <summary>
 /// The host of <see cref="UserSearchFindabilityEndpointTests"/>: host and database per class. Every test seeds its own
-/// users, whose names carry a token of that test only, and searches for that token: the rows of the other tests never
+/// users, whose names carry a tag of that test only, and searches for that tag. The rows of the other tests never
 /// match.
 /// </summary>
 public sealed class UserSearchFindabilityHostFixture(SharedTestcontainersFixture shared)
@@ -35,7 +35,7 @@ public sealed class UserSearchFindabilityHostFixture(SharedTestcontainersFixture
 /// consent (every seat linked to somebody else before #5368), a member of an AgentMemory group.
 /// </para>
 /// <para>
-/// Every «not found» test also searches a control user, found by the setting, with the same token: a search that failed
+/// Every «not found» test also searches a control user, found by the setting, with the same tag. A search that failed
 /// (the handler answers an error with an empty list) would otherwise pass every «not found» for nothing. It is not a
 /// theoretical case: the search reads the view <c>vw_user_profiles</c>, which <c>Program.cs</c> creates at startup, before
 /// this host has migrated its database, so here it never exists unless the test creates it — and without it every search
@@ -135,8 +135,8 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
                 throw new ArgumentOutOfRangeException(nameof(relation), relation, null);
         }
 
-        (await SearchAsync(w.Caller, w.Token)).Should().Contain(w.Target.Id, relation);
-        (await SearchAsync(w.Target, w.Token)).Should().Contain(w.Caller.Id, "the relation goes both ways");
+        (await SearchAsync(w.Caller, w.Tag)).Should().Contain(w.Target.Id, relation);
+        (await SearchAsync(w.Target, w.Tag)).Should().Contain(w.Caller.Id, "the relation goes both ways");
     }
 
     /// <summary>The nights where one of the two is not seated: a relation written by one side.</summary>
@@ -179,7 +179,7 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
                 break;
             case "target answered Accepted from an invitation addressed to someone else":
                 // #4759: a forwarded link answers, it does not seat.
-                await SeedNightAsync(w.Caller.Id, invitations: [($"forwarded@{w.Token}.example.test", "Accepted", w.Target.Id)]);
+                await SeedNightAsync(w.Caller.Id, invitations: [($"forwarded@{w.Tag}.example.test", "Accepted", w.Target.Id)]);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(relation), relation, null);
@@ -200,8 +200,8 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
         var accepted = await SendAsync(w.Target.Token, HttpMethod.Post, $"/api/v1/live-sessions/{sessionId}/seat-proposal/accept");
         accepted.StatusCode.Should().Be(HttpStatusCode.NoContent, await accepted.Content.ReadAsStringAsync(Ct));
 
-        (await SearchAsync(w.Caller, w.Token)).Should().Contain(w.Target.Id, "the target accepted a seat at the caller's game");
-        (await SearchAsync(w.Target, w.Token)).Should().Contain(w.Caller.Id, "the target's seat is accepted, and the caller created the game");
+        (await SearchAsync(w.Caller, w.Tag)).Should().Contain(w.Target.Id, "the target accepted a seat at the caller's game");
+        (await SearchAsync(w.Target, w.Tag)).Should().Contain(w.Caller.Id, "the target's seat is accepted, and the caller created the game");
     }
 
     [Fact(DisplayName = "#5447: two accounts that accepted a seat at a third person's game find each other")]
@@ -217,8 +217,8 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
             accepted.StatusCode.Should().Be(HttpStatusCode.NoContent, await accepted.Content.ReadAsStringAsync(Ct));
         }
 
-        (await SearchAsync(w.Caller, w.Token)).Should().Contain(w.Target.Id);
-        (await SearchAsync(w.Target, w.Token)).Should().Contain(w.Caller.Id);
+        (await SearchAsync(w.Caller, w.Tag)).Should().Contain(w.Target.Id);
+        (await SearchAsync(w.Target, w.Tag)).Should().Contain(w.Caller.Id);
     }
 
     [Theory(DisplayName = "#5447: a seat proposed and not accepted finds nobody")]
@@ -276,7 +276,7 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
     {
         var w = await WorldAsync();
         var created = await SendAsync(w.Caller.Token, HttpMethod.Post, "/api/v1/agent-memory/groups",
-            new { name = $"Gruppo {w.Token}", initialMemberUserIds = new[] { w.Target.Id } });
+            new { name = $"Gruppo {w.Tag}", initialMemberUserIds = new[] { w.Target.Id } });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
 
         await ShouldNotFindEachOtherAsync(w, "anyone adds anyone to a group, without consent");
@@ -290,7 +290,7 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
         var w = await WorldAsync();
         await SetFindableAsync(w.Target, true);
 
-        (await SearchAsync(w.Caller, w.Token)).Should().Contain(w.Target.Id);
+        (await SearchAsync(w.Caller, w.Tag)).Should().Contain(w.Target.Id);
     }
 
     [Fact(DisplayName = "#5447: with the setting off (the default) and no relation, nobody is found; turned off again, the account leaves")]
@@ -301,7 +301,7 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
 
         await SetFindableAsync(w.Target, true);
         await SetFindableAsync(w.Target, false);
-        (await SearchAsync(w.Caller, w.Token)).Should().NotContain(w.Target.Id, "the setting was turned off again");
+        (await SearchAsync(w.Caller, w.Tag)).Should().NotContain(w.Target.Id, "the setting was turned off again");
     }
 
     [Fact(DisplayName = "#5447: the caller does not find themselves, even with the setting on")]
@@ -310,7 +310,7 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
         var w = await WorldAsync();
         await SetFindableAsync(w.Caller, true);
 
-        var found = await SearchAsync(w.Caller, w.Token);
+        var found = await SearchAsync(w.Caller, w.Tag);
 
         found.Should().NotContain(w.Caller.Id).And.Contain(w.Control.Id);
     }
@@ -381,22 +381,22 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
     private sealed record Account(Guid Id, string Name, string Email, string Token);
 
     /// <summary>
-    /// The accounts of one test, all named with <paramref name="Token"/>: the caller, the target, a third person and a
+    /// The accounts of one test, all named with <paramref name="Tag"/>: the caller, the target, a third person and a
     /// control that turned the setting on.
     /// </summary>
-    private sealed record World(string Token, Account Caller, Account Target, Account Third, Account Control);
+    private sealed record World(string Tag, Account Caller, Account Target, Account Third, Account Control);
 
     private async Task<World> WorldAsync()
     {
-        // users.Email is unique and this class shares one database: a token of its own for each test, in the names too.
-        var token = $"{Guid.NewGuid():N}"[..10];
+        // users.Email is unique and this class shares one database: a tag of its own for each test, in the names too.
+        var tag = $"{Guid.NewGuid():N}"[..10];
         var world = await WithDbAsync(async db =>
         {
-            var caller = await SeedAccountAsync(db, $"Carla {token}", $"carla@{token}.example.test");
-            var target = await SeedAccountAsync(db, $"Tobia {token}", $"tobia@{token}.example.test");
-            var third = await SeedAccountAsync(db, $"Terzo {token}", $"terzo@{token}.example.test");
-            var control = await SeedAccountAsync(db, $"Kevin {token}", $"kevin@{token}.example.test");
-            return new World(token, caller, target, third, control);
+            var caller = await SeedAccountAsync(db, $"Carla {tag}", $"carla@{tag}.example.test");
+            var target = await SeedAccountAsync(db, $"Tobia {tag}", $"tobia@{tag}.example.test");
+            var third = await SeedAccountAsync(db, $"Terzo {tag}", $"terzo@{tag}.example.test");
+            var control = await SeedAccountAsync(db, $"Kevin {tag}", $"kevin@{tag}.example.test");
+            return new World(tag, caller, target, third, control);
         });
 
         await SetFindableAsync(world.Control, true);
@@ -429,11 +429,11 @@ public sealed class UserSearchFindabilityEndpointTests : IClassFixture<UserSearc
     /// </summary>
     private async Task ShouldNotFindEachOtherAsync(World w, string because)
     {
-        var byCaller = await SearchAsync(w.Caller, w.Token);
+        var byCaller = await SearchAsync(w.Caller, w.Tag);
         byCaller.Should().Contain(w.Control.Id, "the control is found by the setting: the search ran");
         byCaller.Should().NotContain(w.Target.Id, because);
 
-        var byTarget = await SearchAsync(w.Target, w.Token);
+        var byTarget = await SearchAsync(w.Target, w.Tag);
         byTarget.Should().Contain(w.Control.Id, "the control is found by the setting: the search ran");
         byTarget.Should().NotContain(w.Caller.Id, because);
     }

@@ -3,7 +3,11 @@
  *
  * La chat sta in `/library/[gameId]/agent`. `agent` non ha più un contenuto proprio nel
  * drawer: cade nel ramo «non supportato» di `DrawerEntityRouter`, come ogni tipo che il
- * router non conosce. Il `chat` resta il dettaglio di un thread, senza la chat viva.
+ * router non conosce.
+ *
+ * Ci cadono anche `chat`, `player`, `event` e `tool` (#3954): il loro contenuto si caricava da
+ * rotte che il backend non ha (`/chat/threads/{id}`, `/players/{id}`, `/events/{id}`,
+ * `/tools/{id}`), e nessuna pagina apre il drawer su quelle entità.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -12,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DRAWER_TEST_IDS } from '../drawer-test-ids';
 import { ExtraMeepleCardDrawer } from '../ExtraMeepleCardDrawer';
 
-describe('ExtraMeepleCardDrawer — agent e chat (#5367)', () => {
+describe('ExtraMeepleCardDrawer — agent (#5367) e le entità senza rotta (#3954)', () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
@@ -61,11 +65,29 @@ describe('ExtraMeepleCardDrawer — agent e chat (#5367)', () => {
     expect(drawer).not.toHaveClass('sm:max-w-[800px]');
   });
 
-  it('chat: il drawer mostra il dettaglio del thread', () => {
-    render(<ExtraMeepleCardDrawer entityType="chat" entityId="thread-1" open onClose={vi.fn()} />);
+  it.each(['chat', 'player', 'event', 'tool'] as const)(
+    '%s: «Tipo entità non supportato», e nessuna richiesta',
+    entityType => {
+      render(
+        <ExtraMeepleCardDrawer entityType={entityType} entityId="id-1" open onClose={vi.fn()} />
+      );
+
+      expect(screen.getByTestId(DRAWER_TEST_IDS.ERROR_STATE)).toHaveTextContent(
+        'Tipo entità non supportato'
+      );
+      expect(screen.queryByTestId(DRAWER_TEST_IDS.LOADING_SKELETON)).not.toBeInTheDocument();
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  it('game: un tipo con un contenuto suo resta nel router e chiede il suo dettaglio', () => {
+    // L'altra direzione: il ramo «non supportato» non ha inghiottito i tipi che il drawer sa
+    // ancora mostrare. Senza questo caso, un router che non riconosce più nulla passerebbe i
+    // test sopra.
+    render(<ExtraMeepleCardDrawer entityType="game" entityId="g-1" open onClose={vi.fn()} />);
 
     expect(screen.getByTestId(DRAWER_TEST_IDS.LOADING_SKELETON)).toBeInTheDocument();
     expect(screen.queryByTestId(DRAWER_TEST_IDS.ERROR_STATE)).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/v1/chat/threads/thread-1', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/library/games/g-1', expect.anything());
   });
 });

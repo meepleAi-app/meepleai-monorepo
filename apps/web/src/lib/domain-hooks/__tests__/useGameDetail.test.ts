@@ -10,7 +10,6 @@ import { createElement, type ReactNode } from 'react';
 
 import {
   useGameDetail,
-  useUpdateGameState,
   useRecordGameSession,
   GAME_DETAIL_QUERY_KEY,
   type GameDetail,
@@ -129,103 +128,6 @@ describe('useGameDetail', () => {
       const query = queryClient.getQueryCache().getAll()[0];
       expect(query.options.staleTime).toBe(5 * 60 * 1000);
     });
-  });
-});
-
-describe('useUpdateGameState', () => {
-  let queryClient: QueryClient;
-
-  const createWrapper = () => {
-    return ({ children }: { children: ReactNode }) =>
-      createElement(QueryClientProvider, { client: queryClient }, children);
-  };
-
-  beforeEach(() => {
-    queryClient = createTestQueryClient();
-    vi.clearAllMocks();
-  });
-
-  it('updates game state successfully', async () => {
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      ok: true,
-    } as Response);
-
-    const { result } = renderHook(() => useUpdateGameState('game-456'), {
-      wrapper: createWrapper(),
-    });
-
-    result.current.mutate({ newState: 'Wishlist' });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/v1/library/games/game-456/state',
-      expect.objectContaining({ method: 'PUT' })
-    );
-  });
-
-  it('handles update error', async () => {
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-    } as Response);
-
-    const { result } = renderHook(() => useUpdateGameState('game-456'), {
-      wrapper: createWrapper(),
-    });
-
-    result.current.mutate({ newState: 'Wishlist' });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-
-    expect(result.current.error?.message).toBe('Failed to update game state');
-  });
-
-  it('rolls back the optimistic cache update on error', async () => {
-    // Seed the cache with the pre-mutation state (currentState: 'Owned').
-    queryClient.setQueryData<GameDetail>(GAME_DETAIL_QUERY_KEY('game-456'), mockGameDetail);
-
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-    } as Response);
-
-    const { result } = renderHook(() => useUpdateGameState('game-456'), {
-      wrapper: createWrapper(),
-    });
-
-    result.current.mutate({ newState: 'Wishlist' });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-
-    // Cache must be restored to the previous snapshot, not left on the
-    // optimistic 'Wishlist' value.
-    const cached = queryClient.getQueryData<GameDetail>(GAME_DETAIL_QUERY_KEY('game-456'));
-    expect(cached?.currentState).toBe('Owned');
-  });
-
-  it('clears the updating flag and records the error on failure', async () => {
-    queryClient.setQueryData<GameDetail>(GAME_DETAIL_QUERY_KEY('game-456'), mockGameDetail);
-
-    vi.mocked(global.fetch).mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-    } as Response);
-
-    const { result } = renderHook(() => useUpdateGameState('game-456'), {
-      wrapper: createWrapper(),
-    });
-
-    result.current.mutate({ newState: 'Wishlist' });
-
-    await waitFor(() => expect(result.current.isError).toBe(true));
-
-    // Loading flag must be released (was stuck at true without onError).
-    expect(storeMocks.setIsUpdatingState).toHaveBeenLastCalledWith(false);
-    // Store currentState must be reverted to the previous value.
-    expect(storeMocks.setCurrentState).toHaveBeenLastCalledWith('Owned');
-    // Error must be surfaced to the store.
-    expect(storeMocks.setError).toHaveBeenCalledWith('Failed to update game state');
   });
 });
 

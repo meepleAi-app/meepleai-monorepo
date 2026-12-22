@@ -69,7 +69,9 @@ internal class UpdatePreferencesCommandHandler : ICommandHandler<UpdatePreferenc
             user.ShowProfile,
             user.ShowActivity,
             user.ShowLibrary,
-            user.FindableByName
+            FindableByName: user.FindableByName,
+            // #5449: PendingEmail is not read here; GET /users/profile carries it.
+            HasPassword: user.PasswordHash is not null
         );
     }
 }

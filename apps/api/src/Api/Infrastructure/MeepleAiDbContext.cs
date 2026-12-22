@@ -161,6 +161,7 @@ public class MeepleAiDbContext : DbContext
     public DbSet<PromptAuditLogEntity> PromptAuditLogs => Set<PromptAuditLogEntity>();
     public DbSet<PasswordResetTokenEntity> PasswordResetTokens => Set<PasswordResetTokenEntity>();
     public DbSet<EmailVerificationEntity> EmailVerifications => Set<EmailVerificationEntity>(); // ISSUE-3071: Email verification
+    public DbSet<EmailChangeRequestEntity> EmailChangeRequests => Set<EmailChangeRequestEntity>(); // #5449: email change awaiting confirmation
     public DbSet<CacheStatEntity> CacheStats => Set<CacheStatEntity>();
     public DbSet<SystemConfigurationEntity> SystemConfigurations => Set<SystemConfigurationEntity>();
     // ADMIN-01 Phase 4: Prompt Evaluation Results

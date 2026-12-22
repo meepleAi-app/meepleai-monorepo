@@ -117,6 +117,79 @@ internal partial class EmailService
 #pragma warning restore CA1031
     }
 
+    // #5449: the confirmation of an email change, sent to the new address.
+    public async Task SendEmailChangeConfirmationEmailAsync(
+        string toEmail,
+        string toName,
+        string confirmToken,
+        string? language,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var confirmUrl = $"{FrontendBaseUrl}/confirm-email-change?token={Uri.EscapeDataString(confirmToken)}";
+            var texts = AuthEmailTexts.For(language);
+            var body = BuildEmailChangeConfirmationEmailBody(texts, toName, confirmUrl, _timeProvider.GetUtcNow().Year);
+
+            await SendViaTransportAsync(toEmail, texts.ChangeConfirmSubject, body, "email_change_confirmation", ct, toName).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Email change confirmation sent successfully to {Email}",
+                DataMasking.MaskEmail(toEmail));
+        }
+#pragma warning disable CA1031 // Do not catch general exception types
+#pragma warning disable S125 // Sections of code should not be commented out
+        // ADAPTER PATTERN: Wraps external SMTP service exceptions (authentication, network, timeout) into domain exception
+        // External service integration requires catching all SMTP exceptions to provide consistent error handling
+#pragma warning restore S125
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to send email change confirmation to {Email}",
+                DataMasking.MaskEmail(toEmail));
+            throw new InvalidOperationException("Failed to send email change confirmation email", ex);
+        }
+#pragma warning restore CA1031
+    }
+
+    // #5449: the notice of an email change, sent to the address the account is on, with the link that cancels it.
+    public async Task SendEmailChangeNoticeEmailAsync(
+        string toEmail,
+        string toName,
+        string newEmail,
+        string cancelToken,
+        string? language,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            var cancelUrl = $"{FrontendBaseUrl}/cancel-email-change?token={Uri.EscapeDataString(cancelToken)}";
+            var texts = AuthEmailTexts.For(language);
+            var body = BuildEmailChangeNoticeEmailBody(texts, toName, newEmail, cancelUrl, _timeProvider.GetUtcNow().Year);
+
+            await SendViaTransportAsync(toEmail, texts.ChangeNoticeSubject, body, "email_change_notice", ct, toName).ConfigureAwait(false);
+
+            _logger.LogInformation(
+                "Email change notice sent successfully to {Email}",
+                DataMasking.MaskEmail(toEmail));
+        }
+#pragma warning disable CA1031 // Do not catch general exception types
+#pragma warning disable S125 // Sections of code should not be commented out
+        // ADAPTER PATTERN: Wraps external SMTP service exceptions (authentication, network, timeout) into domain exception
+        // External service integration requires catching all SMTP exceptions to provide consistent error handling
+#pragma warning restore S125
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to send email change notice to {Email}",
+                DataMasking.MaskEmail(toEmail));
+            throw new InvalidOperationException("Failed to send email change notice email", ex);
+        }
+#pragma warning restore CA1031
+    }
+
     // ISSUE-2886: User suspension notification emails
     public async Task SendAccountSuspendedEmailAsync(
         string toEmail,
@@ -394,6 +467,107 @@ internal partial class EmailService
 
     <div style=""margin-top: 20px; text-align: center; font-size: 12px; color: #999;"">
         <p>{t.AutomatedFooter}</p>
+        <p>{t.Copyright(year)}</p>
+    </div>
+</body>
+</html>
+";
+    }
+
+    // #5449: to the new address. Same layout as the verification, whose job it does for the new address.
+    internal static string BuildEmailChangeConfirmationEmailBody(AuthEmailTexts t, string userName, string confirmUrl, int year)
+    {
+        return $@"
+<!DOCTYPE html>
+<html lang=""{t.HtmlLang}"">
+<head>
+    <meta charset=""utf-8"">
+    <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
+    <title>{t.ChangeConfirmTitle}</title>
+</head>
+<body style=""font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;"">
+    <div style=""background-color: #f8f9fa; padding: 20px; border-radius: 5px; margin-bottom: 20px;"">
+        <h1 style=""color: #2c3e50; margin: 0;"">MeepleAI</h1>
+    </div>
+
+    <div style=""background-color: #ffffff; padding: 30px; border-radius: 5px; border: 1px solid #e0e0e0;"">
+        <h2 style=""color: #2c3e50; margin-top: 0;"">{t.ChangeConfirmHeading}</h2>
+
+        <p>{t.Greeting(userName)}</p>
+
+        <p>{t.ChangeConfirmBody}</p>
+
+        <div style=""text-align: center; margin: 30px 0;"">
+            <a href=""{confirmUrl}"" style=""background-color: #28a745; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;"">{t.ChangeConfirmButton}</a>
+        </div>
+
+        <p>{t.CopyLinkPrompt}</p>
+        <p style=""word-break: break-all; color: #3498db;"">{confirmUrl}</p>
+
+        <p style=""margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0; font-size: 14px; color: #666;"">
+            {t.ChangeConfirmExpiry}
+        </p>
+
+        <p style=""font-size: 14px; color: #666;"">
+            {t.ChangeConfirmIgnore}
+        </p>
+    </div>
+
+    <div style=""margin-top: 20px; text-align: center; font-size: 12px; color: #999;"">
+        <p>{t.AutomatedFooter}</p>
+        <p>{t.Copyright(year)}</p>
+    </div>
+</body>
+</html>
+";
+    }
+
+    // #5449: to the address the account is on. The new address is shown masked and encoded: the user chose it.
+    internal static string BuildEmailChangeNoticeEmailBody(AuthEmailTexts t, string userName, string newEmail, string cancelUrl, int year)
+    {
+        var shownNewEmail = WebUtility.HtmlEncode(DataMasking.MaskEmail(newEmail));
+        return $@"
+<!DOCTYPE html>
+<html lang=""{t.HtmlLang}"">
+<head>
+    <meta charset=""utf-8"">
+    <meta name=""viewport"" content=""width=device-width, initial-scale=1.0"">
+    <title>{t.ChangeNoticeTitle}</title>
+</head>
+<body style=""font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;"">
+    <div style=""background-color: #f8f9fa; padding: 20px; border-radius: 5px; margin-bottom: 20px;"">
+        <h1 style=""color: #2c3e50; margin: 0;"">MeepleAI</h1>
+    </div>
+
+    <div style=""background-color: #fff3cd; padding: 20px; border-radius: 5px; border: 2px solid #ffc107; margin-bottom: 20px;"">
+        <h2 style=""color: #856404; margin-top: 0;"">{t.ChangeNoticeHeading}</h2>
+    </div>
+
+    <div style=""background-color: #ffffff; padding: 30px; border-radius: 5px; border: 1px solid #e0e0e0;"">
+        <p>{t.Greeting(userName)}</p>
+
+        <p>{t.ChangeNoticeBody(shownNewEmail)}</p>
+
+        <p>{t.ChangeNoticeCancelPrompt}</p>
+
+        <div style=""text-align: center; margin: 30px 0;"">
+            <a href=""{cancelUrl}"" style=""background-color: #dc3545; color: white; padding: 12px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;"">{t.ChangeNoticeButton}</a>
+        </div>
+
+        <p>{t.CopyLinkPrompt}</p>
+        <p style=""word-break: break-all; color: #3498db;"">{cancelUrl}</p>
+
+        <p style=""margin-top: 30px; padding-top: 20px; border-top: 1px solid #e0e0e0; font-size: 14px; color: #666;"">
+            {t.ChangeNoticeExpiry}
+        </p>
+
+        <p style=""font-size: 14px; color: #666;"">
+            {t.ChangeNoticeIgnore}
+        </p>
+    </div>
+
+    <div style=""margin-top: 20px; text-align: center; font-size: 12px; color: #999;"">
+        <p>{t.AutomatedSecurityFooter}</p>
         <p>{t.Copyright(year)}</p>
     </div>
 </body>

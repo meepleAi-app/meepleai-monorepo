@@ -56,8 +56,9 @@ public sealed class MediatRPipelineArchitectureTests
             .Distinct()
             .ToList();
 
-        // Not vacuous: the commands without a response the defect hid are among them.
-        validated.Should().Contain([typeof(UpdateUserProfileCommand), typeof(DeleteUserCommand)]);
+        // Not vacuous: the commands without a response the defect hid are among them. (UpdateUserProfileCommand was one
+        // until #5449 gave it a response.)
+        validated.Should().Contain([typeof(ChangePasswordCommand), typeof(DeleteUserCommand)]);
         IsInThePipeline(typeof(ValidationBehavior<,>)).Should().BeTrue();
 
         var unreached = validated

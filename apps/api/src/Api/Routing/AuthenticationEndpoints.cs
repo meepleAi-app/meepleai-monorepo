@@ -61,6 +61,7 @@ internal static class AuthenticationEndpoints
         group.MapOAuthEndpoints(CookieHelpers.WriteSessionCookie);
         group.MapPasswordResetEndpoints(CookieHelpers.WriteSessionCookie);
         group.MapEmailVerificationEndpoints(); // ISSUE-3071: Email verification
+        group.MapEmailChangeEndpoints(); // #5449: email change confirmation and cancellation
 
         // ISSUE-124: Invitation acceptance endpoints (public, unauthenticated)
         MapAcceptInvitationEndpoint(group);

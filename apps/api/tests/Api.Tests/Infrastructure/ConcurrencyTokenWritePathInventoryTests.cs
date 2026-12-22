@@ -84,6 +84,7 @@ public sealed class ConcurrencyTokenWritePathInventoryTests
         new Dictionary<string, (WritePathTechnique, string)>(StringComparer.Ordinal)
         {
             ["AlertChannelEntity"] = (WritePathTechnique.OriginalValue, "AlertChannelRepository:78 — il pattern di riferimento"),
+            ["EmailChangeRequestEntity"] = (WritePathTechnique.OriginalValue, "EmailChangeRequestRepository.UpdateAsync — carica la riga AsTracking e fissa l'originale di Xmin a quello letto con la richiesta; nessun Update() su detached. Provato su Postgres in EmailChangeConfirmationEndpointTests: conferma e annullamento simultanei, uno vince e l'altro riceve 409 (#5449)"),
             ["GameNightEventEntity"] = (WritePathTechnique.OriginalValue, "GameNightEventRepository"),
             ["GameToolkitEntity"] = (WritePathTechnique.OriginalValue, "GameToolkitRepository (#3670 — qui il difetto è stato trovato)"),
             ["LiveGameSessionEntity"] = (WritePathTechnique.OriginalValue, "LiveSessionRepository (ADR-060)"),

@@ -18,6 +18,12 @@ internal class NoOpEmailService : IEmailService
     public Task SendVerificationEmailAsync(string toEmail, string toName, string verificationToken, string? language, CancellationToken ct = default)
         => Task.CompletedTask;
 
+    public Task SendEmailChangeConfirmationEmailAsync(string toEmail, string toName, string confirmToken, string? language, CancellationToken ct = default)
+        => Task.CompletedTask;
+
+    public Task SendEmailChangeNoticeEmailAsync(string toEmail, string toName, string newEmail, string cancelToken, string? language, CancellationToken ct = default)
+        => Task.CompletedTask;
+
     public Task SendReportEmailAsync(
         IReadOnlyList<string> recipients,
         string reportName,

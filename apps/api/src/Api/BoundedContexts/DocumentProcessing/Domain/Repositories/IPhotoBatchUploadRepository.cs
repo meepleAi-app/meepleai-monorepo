@@ -21,6 +21,12 @@ internal interface IPhotoBatchUploadRepository : IRepository<PhotoBatchUpload, G
     Task<PhotoBatchUpload?> FindByIdWithPagesAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
+    /// #5543: adds new pages of a batch already saved, as rows to insert. <see cref="IRepository{TEntity, TKey}.UpdateAsync"/>
+    /// cannot: it attaches the batch again with <c>Update()</c>, which treats every page with an id as a row that exists.
+    /// </summary>
+    Task AddPagesAsync(IReadOnlyCollection<PhotoBatchPage> pages, CancellationToken ct = default);
+
+    /// <summary>
     /// Returns the extracted text for a specific page in a batch,
     /// or <c>null</c> if the page does not exist or has no text yet.
     /// Libro Game AI Assistant MVP Phase 3 — G4: GetParagraphQuery.

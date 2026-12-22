@@ -157,6 +157,13 @@ internal sealed class PhotoBatchPageEntityConfiguration
             .HasMaxLength(500)
             .IsRequired();
 
+        // #5543: the file id the storage returned at upload, the one the processor reads the image with. Nullable:
+        // the rows written before it have none.
+        builder.Property(p => p.StorageFileId)
+            .HasColumnName("storage_file_id")
+            .HasMaxLength(64)
+            .IsRequired(false);
+
         builder.Property(p => p.Confidence)
             .HasColumnName("confidence")
             .IsRequired();
@@ -196,9 +203,10 @@ internal sealed class PhotoBatchPageEntityConfiguration
             .HasDefaultValueSql("'{}'::integer[]")
             .IsRequired();
 
+        // #5543: null while the page is stored and not read yet.
         builder.Property(p => p.IndexedAt)
             .HasColumnName("indexed_at")
-            .IsRequired();
+            .IsRequired(false);
 
         // Indices
         builder.HasIndex(p => p.PhotoBatchUploadId)

@@ -114,9 +114,9 @@ internal static class KbManagementEndpoints
     /// <summary>
     /// POST /games/{gameId:guid}/kb/raptor/rebuild
     ///
-    /// Rebuilds the RAPTOR hierarchical summary tree for all PDFs of a game.
-    /// Requires premium subscription tier — free-tier users receive 403 with TIER_FEATURE_LOCKED.
-    /// Returns 202 Accepted with a job descriptor on success.
+    /// Rebuilds the RAPTOR hierarchical summary tree for the PDFs of a game's KB. #5341: only its owner rebuilds a private
+    /// game's, only the staff (editor or above) a catalog game's; anyone else gets 403. Then the plan: one without the
+    /// rebuild gets 403 with TIER_FEATURE_LOCKED. Returns 202 Accepted with a job descriptor on success.
     /// </summary>
     private static void MapRaptorRebuildEndpoint(RouteGroupBuilder group)
     {
@@ -134,7 +134,7 @@ internal static class KbManagementEndpoints
                 var command = new RebuildRaptorCommand(
                     GameId: gameId,
                     UserId: session.Principal!.Subject.Id,
-                    UserRole: session.Principal!.EffectiveActor.Role); // Bug B6: enforce per-game RAG access (admin bypass)
+                    UserRole: session.Principal!.EffectiveActor.Role); // #5341: who acts decides the staff rule
                 var result = await mediator.Send(command, ct).ConfigureAwait(false);
 
                 return Results.Accepted(
@@ -164,8 +164,9 @@ internal static class KbManagementEndpoints
         .WithTags("Games", "KnowledgeBase")
         .WithSummary("Rebuild RAPTOR summary tree for a game's KB")
         .WithDescription(
-            "Rebuilds the hierarchical RAPTOR summary tree for all indexed PDFs of the game. " +
-            "Requires premium subscription tier. Free-tier returns 403 TIER_FEATURE_LOCKED. " +
+            "Rebuilds the hierarchical RAPTOR summary tree for the indexed PDFs of the game's KB. " +
+            "Only the owner of a private game, or the staff (editor or above) for a catalog game: anyone else gets 403. " +
+            "A plan without the rebuild returns 403 TIER_FEATURE_LOCKED. " +
             "Returns 202 Accepted on success. " +
             "Issue #903: SG2 smoke test.");
     }

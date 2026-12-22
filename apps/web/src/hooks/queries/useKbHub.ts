@@ -4,7 +4,8 @@
  * - useUserKbStatus(gameId): KB stats (documentCount, coverageLevel)
  * - useGamePdfs(gameId): PDF list for the game
  * - useReindexKb(gameId): trigger full re-index
- * - useRebuildRaptor(gameId): trigger RAPTOR rebuild (Pro tier only — backend enforces)
+ * - useRebuildRaptor(gameId): trigger RAPTOR rebuild (the private game's owner or, on a catalog
+ *   game, the staff, and a plan with the rebuild — backend enforces, #5341)
  * - useDeletePdf(gameId): delete a PDF (Owner/Admin endpoint)
  *
  * Cache keys isolated under `kbHub.*` namespace to avoid cross-feature

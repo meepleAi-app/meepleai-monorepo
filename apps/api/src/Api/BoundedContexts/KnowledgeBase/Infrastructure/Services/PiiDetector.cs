@@ -29,12 +29,15 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 /// What it does not recognise passes unchanged, or only in part when a piece of it has the shape of something else:
 /// names, addresses, dates, a number in a shape not listed on its pattern (a phone written 347 123 45 67 or
 /// 02/12345678; a card written with dots, of which a group starting with 0 is taken as a phone). Redacted does not
-/// mean anonymous.
+/// mean anonymous. The other way round, a date or a number written right before or after a phone, with one
+/// separator, can go into its placeholder with it.
 /// </para>
 /// <para>
-/// Each pattern is scanned in priority order, and a candidate that overlaps a match already taken is rejected like
-/// an invalid one, so the scan goes on looking right after its start (#5471: a «0000…» group inside an IBAN must not
-/// start a phone that hides the real phone on the next line).
+/// Each pattern is scanned in priority order. A candidate that overlaps a match already taken is taken up to the
+/// next one, when the pattern still matches there, and is otherwise rejected like an invalid one, so the scan goes on
+/// looking right after its start (#5471: a «0000…» group inside an IBAN must not start a phone that hides the real
+/// phone on the next line). A phone runs to the end of the readings that start inside it, and one that starts in the
+/// last group of a value already taken is taken for the rest (see <c>ScanWithRegex</c>).
 /// </para>
 /// <para>
 /// Every pattern has a 1000 ms timeout and the <see cref="RegexMatchTimeoutException"/> is not caught, so no text
@@ -220,7 +223,7 @@ internal sealed partial class PiiDetector : IPiiDetector
             text, VatNumberPattern(), PiiType.VatNumber, matches, (candidate, _) => AcceptVatNumber(candidate.Value));
 
         if (_options.DetectPhones)
-            ScanWithRegex(text, PhonePattern(), PiiType.Phone, matches);
+            ScanWithRegex(text, PhonePattern(), PiiType.Phone, matches, joinsReadings: true);
 
         sw.Stop();
 
@@ -272,17 +275,28 @@ internal sealed partial class PiiDetector : IPiiDetector
     /// starts inside it) or shorter (a card of 16 digits followed by three more), and 0 rejects it. A candidate that
     /// overlaps a match already in <paramref name="matches"/> does not take it: the scans run in priority order (Email,
     /// FiscalCode, Iban, CreditCard, VatNumber, Phone), and what an earlier one took wins. It is taken up to the first
-    /// value taken after its start, if the pattern still matches there from that start, and rejected otherwise
-    /// (#5471: «Tel 005 9102786 4111-1111-1111-1111», where the phone read as international takes the first group of
-    /// the card and read as a landline ends before it; a card of 19 digits whose last three start an email). What is
-    /// left is not checked by <paramref name="accept"/> again: the candidate passed, and the rest of it is in the
-    /// value taken. After a rejected candidate the search starts again one character after its start, not after its
-    /// end, because a valid value can begin inside it (#5471: in «1234 4111 1111 1111 1111» the first candidate fails
-    /// and the card starts at its second group; a phone candidate that starts inside an IBAN and runs into the next
-    /// line must not hide the phone written there).
+    /// value taken after its start, if the pattern still matches there from that start without overlapping a taken
+    /// value, and rejected otherwise (#5471: «Tel 005 9102786 4111-1111-1111-1111», where the phone read as
+    /// international takes the first group of the card and read as a landline ends before it; a card of 19 digits
+    /// whose last three start an email). What is left is not checked by <paramref name="accept"/> again: the
+    /// candidate passed, and the rest of it is in the value taken. After a rejected candidate the search starts again
+    /// one character after its start, not after its end, because a valid value can begin inside it (#5471: in «1234
+    /// 4111 1111 1111 1111» the first candidate fails and the card starts at its second group; a phone candidate that
+    /// starts inside an IBAN and runs into the next line must not hide the phone written there).
+    /// <para>
+    /// With <paramref name="joinsReadings"/> (the phones, #5471), a reading that starts before a phone can take its
+    /// first groups and leave nothing that reads the rest: in «Nato il 03.04.1985», a line break and «0331 206631»,
+    /// «04.1985» and the line break and «0331» are a landline. So a match runs to the end of each reading that starts
+    /// inside it and ends past it, as far as that reading goes without overlapping a taken value. And a candidate that
+    /// starts in the last group of a taken value, with no separator between them, and ends past it is taken for the
+    /// rest, from its first digit, when no reading of the pattern starts in that rest: in «8582 8178 095 1234567» the
+    /// card ends with the area code, and «1234567» is the rest of the phone. A reading of its own is left to the scan,
+    /// which takes it whole.
+    /// </para>
     /// </summary>
     private static void ScanWithRegex(
-        string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<Match, TakenSpans, int>? accept = null)
+        string text, Regex pattern, PiiType type, List<PiiMatch> matches, Func<Match, TakenSpans, int>? accept = null,
+        bool joinsReadings = false)
     {
         // The matches this scan adds never overlap the candidates after them, because the search goes on from where
         // each one ends: only what the earlier scans took has to be checked.
@@ -290,9 +304,13 @@ internal sealed partial class PiiDetector : IPiiDetector
         var match = pattern.Match(text);
         while (match.Success)
         {
+            var start = match.Index;
             var length = accept is null ? match.Length : accept(match, taken);
-            if (length > 0 && taken.Overlap(match.Index, length))
+            if (length > 0 && taken.Overlap(start, length))
                 length = LengthBeforeTheNextTaken(text, pattern, match, taken);
+
+            if (length == 0 && joinsReadings)
+                (start, length) = RestAfterTheTaken(text, pattern, match, taken);
 
             if (length == 0)
             {
@@ -300,9 +318,48 @@ internal sealed partial class PiiDetector : IPiiDetector
                 continue;
             }
 
-            matches.Add(new PiiMatch(type, match.Index, length, text.Substring(match.Index, length)));
-            match = pattern.Match(text, match.Index + length);
+            // Without joinsReadings the next search starts at the end. With it, it starts right after the start, and
+            // the first reading it finds at or past the end is the one the search from the end would find.
+            var end = start + length;
+            var next = pattern.Match(text, joinsReadings ? start + 1 : end);
+            while (joinsReadings && next.Success && next.Index < end)
+            {
+                var nextLength = taken.Overlap(next.Index, next.Length)
+                    ? LengthBeforeTheNextTaken(text, pattern, next, taken)
+                    : next.Length;
+                end = Math.Max(end, next.Index + nextLength);
+                next = pattern.Match(text, next.Index + 1);
+            }
+
+            matches.Add(new PiiMatch(type, start, end - start, text.Substring(start, end - start)));
+            match = next;
         }
+    }
+
+    // The rest of candidate after the taken value it starts in, as (start, length), or (0, 0): see ScanWithRegex.
+    private static (int Start, int Length) RestAfterTheTaken(
+        string text, Regex pattern, Match candidate, TakenSpans taken)
+    {
+        var takenEnd = taken.EndOfTheOneHolding(candidate.Index);
+        var candidateEnd = candidate.Index + candidate.Length;
+        if (takenEnd < 0 || takenEnd >= candidateEnd)
+            return (0, 0);
+
+        for (var i = candidate.Index; i < takenEnd; i++)
+        {
+            if (!char.IsDigit(text[i]))
+                return (0, 0);
+        }
+
+        var start = takenEnd;
+        while (start < candidateEnd && !char.IsDigit(text[start]))
+            start++;
+
+        if (taken.Overlap(start, candidateEnd - start))
+            return (0, 0);
+
+        var own = pattern.Match(text, takenEnd);
+        return own.Success && own.Index < candidateEnd ? (0, 0) : (start, candidateEnd - start);
     }
 
     // The length of the match of pattern at the start of candidate in the text up to the first value taken after
@@ -344,6 +401,14 @@ internal sealed partial class PiiDetector : IPiiDetector
             return last >= 0 && _ends[last] > start;
         }
 
+        // The end of the span that holds index, or -1 when none does.
+        public int EndOfTheOneHolding(int index)
+        {
+            var found = Array.BinarySearch(_starts, index);
+            var last = found >= 0 ? found : ~found - 1;
+            return last >= 0 && _ends[last] > index ? _ends[last] : -1;
+        }
+
         // The start of the first span that starts after index, or -1 when none does.
         public int NextStart(int index)
         {
@@ -358,9 +423,11 @@ internal sealed partial class PiiDetector : IPiiDetector
     // timestamps, ids and ISBN-13s (which start with 9). Nineteen digits in groups that fail are checked again on
     // their first four groups, without the separator and the three digits after them: a card of 16 digits can be
     // followed by three more (a CVV, say), and taking the five groups first must not leave it in clear. Nineteen that
-    // pass are a card of 19, and its four groups are taken without the three when the four pass too and a digit
-    // follows on the same line, because then the three are more likely the start of what follows (a phone, say) than
-    // the end of the card. When the three are in a value an earlier scan took, ScanWithRegex takes the four groups.
+    // pass are a card of 19, and its four groups are taken without the three when the four pass too and the three are
+    // followed by one separator that does not end the line and a digit, because then the three are more likely the
+    // start of what follows (a phone, say) than the end of the card. Anything else after the three (a word, a comma,
+    // two spaces) leaves the card of 19. When the three are in a value an earlier scan took, ScanWithRegex takes the
+    // four groups.
     private static int AcceptCardNumber(string text, Match candidate)
     {
         var digits = DigitsOf(candidate.Value);

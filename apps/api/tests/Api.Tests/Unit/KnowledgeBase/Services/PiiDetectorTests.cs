@@ -658,6 +658,95 @@ public class PiiDetectorTests
         result.Matches.Should().ContainSingle(m => m.Type == PiiType.Email && m.OriginalValue == "456@x.it");
     }
 
+    [Theory]
+    [InlineData("Nato il 03.04.1985\n0331 206631", "04.1985\n0331 206631")]
+    [InlineData("Km 350 0721 859 397", "350 0721 859 397")]
+    [InlineData("cap 00184\n0039 081 7633823", "00184\n0039 081 7633823")]
+    public void Scan_APhoneReadingThatEndsInsideALongerOne_RunsToItsEnd(string text, string phone)
+    {
+        // A reading that starts before the phone takes its first groups («04.1985\n0331», «350 0721 859», «00184\n0039
+        // 081»), and nothing reads the rest: the rest was left in clear, where main-dev redacted the phone whole. The
+        // date, the distance and the postcode go into the placeholder with it.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == phone);
+    }
+
+    [Theory]
+    [InlineData("Carta 4526 0181 5908 3012 363 0039 055 1234567", "4526 0181 5908 3012", "363 0039 055 1234567")]
+    [InlineData("Carta 4000 0012 3456 7899 000 0039 347 1234567", "4000 0012 3456 7899", "000 0039 347 1234567")]
+    public void Scan_TheThreeDigitsACardLeavesBeforeAPhone_AreTakenWithIt(string text, string card, string phone)
+    {
+        // The 19 digits and the first 16 pass the Luhn check (recomputed), and a digit follows the three after a
+        // space: the card is the four groups. The three start a reading that takes the prefix of the phone and the
+        // group after it, and the rest of the phone was left in clear.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard && m.OriginalValue == card);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == phone);
+    }
+
+    [Theory]
+    [InlineData("Ordine 4779 1210 8582 8178 095 1234567", "4779 1210 8582 8178 095", "1234567")]
+    [InlineData("Pratica 4205 5526 6786 9819\t051 5861772", "4205 5526 6786 9819\t051", "5861772")]
+    [InlineData("Rif 6303 6426 2129 9722 081-7654321", "6303 6426 2129 9722 081", "7654321")]
+    [InlineData("Cliente 8509 5127 3042 9931 06 87370272 ok", "5127 3042 9931 06", "87370272")]
+    [InlineData("Cliente 7080 6929 5993 3262\n081 3328705 ok", "6929 5993 3262\n081", "3328705")]
+    public void Scan_APhoneWhoseAreaCodeEndsACard_IsTakenForTheRest(string text, string card, string rest)
+    {
+        // The first 16 digits fail the Luhn check (recomputed). In the first three rows the 19 with the area code pass
+        // it; in the last two the search starts again inside the 16, and the four groups from the second end with the
+        // area code and pass it. The phone starts in the last group of the card and was rejected whole: the number
+        // after the area code was left in clear, where main-dev redacted the phone.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard && m.OriginalValue == card);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == rest);
+    }
+
+    [Fact]
+    public void Scan_APhoneWrittenRightAfterACard_IsTakenWholeWhenAReadingFromTheCardEndsInsideIt()
+    {
+        // «095 347 123» starts in the last group of the card and ends inside the mobile written after it: the mobile is
+        // a reading of its own, and is taken whole, not from where that reading ends.
+        var result = _detector.Scan("Ordine 4779 1210 8582 8178 095 347 123 4567");
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4779 1210 8582 8178 095");
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == "347 123 4567");
+    }
+
+    [Fact]
+    public void Scan_TheRestOfAPhoneThatRunsIntoAnotherTakenValue_IsNotTaken()
+    {
+        // «095 1234 4111» starts in the last group of the first card and runs into the second: its rest, «1234 4111»,
+        // overlaps the second card, and nothing is taken between the two.
+        var result = _detector.Scan("Ordine 4779 1210 8582 8178 095 1234 4111-1111-1111-1111 y");
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4779 1210 8582 8178 095");
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4111-1111-1111-1111");
+    }
+
+    [Fact]
+    public void Scan_AReadingThatStartsInsideAPhoneAndRunsIntoATakenValue_DoesNotGrowIt()
+    {
+        // «0721 859 4111» starts inside «350 0721 859» and runs into the card, and no reading of it ends before the
+        // card: the phone keeps its end.
+        var result = _detector.Scan("Km 350 0721 859 4111-1111-1111-1111 y");
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == "350 0721 859");
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4111-1111-1111-1111");
+    }
+
     #endregion
 
     #region #5471 — phone numbers

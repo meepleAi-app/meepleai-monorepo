@@ -604,6 +604,60 @@ public class PiiDetectorTests
         redacted.Should().Be("rif 1234 [REDACTED_CREDIT_CARD]");
     }
 
+    [Theory]
+    [InlineData("Tel 005 9102786 4111-1111-1111-1111 y", "005 9102786")]
+    [InlineData("Tel 0039 0612345 4111-1111-1111-1111 y", "0039 0612345")]
+    public void Scan_APhoneWhoseLongestReadingRunsIntoACard_IsTakenForAShorterOne(string text, string phone)
+    {
+        // Read as international, the phone takes the first group of the card, which is scanned first; read as a
+        // landline, it ends before it. The longest reading was rejected, and the phone left in clear.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == phone);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4111-1111-1111-1111");
+    }
+
+    [Fact]
+    public void Scan_ACandidateWithNoShorterReadingBeforeATakenValue_IsStillRejected()
+    {
+        // Read as international, «+39 3472» takes the first two groups of the card, and no reading ends before it: the
+        // candidate is still rejected, and nothing before the card is taken.
+        var result = _detector.Scan("Tel +39 3472 4111-1111-1111-1111 y");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard &&
+                m.OriginalValue == "4111-1111-1111-1111");
+    }
+
+    [Fact]
+    public void Scan_APhoneInsideAnEmailBeforeACard_IsNotTakenAgain()
+    {
+        // The mobile in the local part runs into nothing but the email: tried again up to the card, it is still inside
+        // the email, and stays there.
+        var result = _detector.Scan("Scrivi a rossi.3471234567@x.it o paga con 4111-1111-1111-1111");
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Email &&
+            m.OriginalValue == "rossi.3471234567@x.it");
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4111-1111-1111-1111");
+    }
+
+    [Fact]
+    public void Scan_AnIbanWhoseLastGroupIsTheStartOfAnEmail_IsTakenUpToTheEmail()
+    {
+        // The IBAN passes its check, and its last group is the local part of the email, which is scanned first. What
+        // is left before the email is no IBAN of its own: checked again, it would be rejected and left in clear.
+        var result = _detector.Scan("Conto IT60 X054 2811 1010 0000 0123 456@x.it ok");
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Iban &&
+            m.OriginalValue == "IT60 X054 2811 1010 0000 0123");
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Email && m.OriginalValue == "456@x.it");
+    }
+
     #endregion
 
     #region #5471 — phone numbers

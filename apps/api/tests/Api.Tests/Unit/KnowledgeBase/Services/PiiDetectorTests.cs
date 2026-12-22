@@ -735,6 +735,18 @@ public class PiiDetectorTests
     }
 
     [Fact]
+    public void Scan_TheRestOfACardThatFailsItsCheckAfterAnIban_IsNotTaken()
+    {
+        // «3201 4000 1234 5678» starts in the last group of the IBAN and fails the Luhn check (recomputed): the twelve
+        // digits after the IBAN are no card. Only a phone is taken for the rest of a candidate.
+        var result = _detector.Scan("Bonifico AT61 1904 3002 3457 3201 4000 1234 5678");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Iban &&
+                m.OriginalValue == "AT61 1904 3002 3457 3201");
+    }
+
+    [Fact]
     public void Scan_AReadingThatStartsInsideAPhoneAndRunsIntoATakenValue_DoesNotGrowIt()
     {
         // «0721 859 4111» starts inside «350 0721 859» and runs into the card, and no reading of it ends before the
@@ -745,6 +757,19 @@ public class PiiDetectorTests
         result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == "350 0721 859");
         result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
             m.OriginalValue == "4111-1111-1111-1111");
+    }
+
+    [Fact]
+    public void Scan_AReadingThatStartsInsideAJoinedOne_IsJoinedToo()
+    {
+        // Two phones, one after the other: «077 0040 0978» starts in the last group of the first, and the second,
+        // «0040 0978 9153», starts inside that reading. The match runs to the end of each reading that starts inside it
+        // as it grows; stopping at the first one joined left «9153» in clear, where main-dev redacted both phones.
+        var result = _detector.Scan("Fax 010 123 077 0040 0978 9153");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone &&
+                m.OriginalValue == "010 123 077 0040 0978 9153");
     }
 
     #endregion

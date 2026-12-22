@@ -5,7 +5,8 @@
  *   - useUserKbStatus    → documentCount, coverageLevel, coverageScore
  *   - useGamePdfs        → PDF list
  *   - useReindexKb       → full re-index mutation
- *   - useRebuildRaptor   → RAPTOR rebuild mutation (premium plan — backend enforces; not wired in the UI, #5268)
+ *   - useRebuildRaptor   → RAPTOR rebuild mutation (the private game's owner or the catalog's staff, and a plan with
+ *                          the rebuild — backend enforces, #5341; not wired in the UI, #5268)
  *   - useDeletePdf       → delete a PDF (Owner endpoint)
  *
  * Deferred props (P83) — chunks, embeddings, lastReindex, raptorLastRebuild,

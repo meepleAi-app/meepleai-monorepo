@@ -69,13 +69,6 @@ public sealed class KbReindexIntegrationTests : IAsyncLifetime
             Api.BoundedContexts.KnowledgeBase.Infrastructure.Persistence.KbReindexJobRepository>();
         services.AddSingleton<Api.BoundedContexts.KnowledgeBase.Application.Channels.KbReindexChannel>();
 
-        // Bug B6: ReindexGameKb/RebuildRaptor handlers now enforce per-game RAG access via
-        // IRagAccessService. The base builder omits KnowledgeBase infra, so register it here
-        // (RagAccessService only needs MeepleAiDbContext, already provided by CreateBase).
-        services.AddScoped<
-            Api.BoundedContexts.KnowledgeBase.Application.Services.IRagAccessService,
-            Api.BoundedContexts.KnowledgeBase.Infrastructure.Services.RagAccessService>();
-
         _serviceProvider = services.BuildServiceProvider();
         _dbContext = _serviceProvider.GetRequiredService<MeepleAiDbContext>();
 
@@ -106,10 +99,9 @@ public sealed class KbReindexIntegrationTests : IAsyncLifetime
             Id = TestGameId,
             Title = "SG2 KB Reindex Test Game",
             CreatedAt = DateTime.UtcNow,
-            // Bug B6: these smoke tests exercise tier gating / cascade / idempotency, not authz.
-            // Mark the game RAG-public so the (non-owner) test user passes the read gate of the RAPTOR
-            // rebuild, isolating each test to its intended behavior. The reindex has its own rule since
-            // #5332 (a catalog game's KB is the staff's): SG2-T1 asks as an editor.
+            // These smoke tests exercise tier gating / cascade / idempotency, not authz. The reindex (#5332) and the
+            // RAPTOR rebuild (#5341) have their own rule, a catalog game's KB is the staff's: the tests ask as an editor.
+            // The authorization is in KbReindexAuthorizationEndpointTests and RaptorRebuildAuthorizationEndpointTests.
             IsRagPublic = true,
         });
         await _dbContext.SaveChangesAsync(TestCancellationToken);
@@ -200,15 +192,11 @@ public sealed class KbReindexIntegrationTests : IAsyncLifetime
 
         services.AddScoped<ITierEnforcementService>(_ => freeTierMock.Object);
 
-        // Bug B6: RebuildRaptorCommandHandler now depends on IRagAccessService (see InitializeAsync).
-        services.AddScoped<
-            Api.BoundedContexts.KnowledgeBase.Application.Services.IRagAccessService,
-            Api.BoundedContexts.KnowledgeBase.Infrastructure.Services.RagAccessService>();
-
         var freeTierProvider = services.BuildServiceProvider();
         var mediator = freeTierProvider.GetRequiredService<IMediator>();
 
-        var command = new RebuildRaptorCommand(GameId: TestGameId, UserId: TestUserId);
+        // #5341: an editor passes the rule of the rebuild, so the plan is what refuses here.
+        var command = new RebuildRaptorCommand(GameId: TestGameId, UserId: TestUserId, UserRole: "Editor");
 
         // Act & Assert — handler throws TierFeatureLockedException (maps to 403 at endpoint)
         var ex = await Assert.ThrowsAsync<TierFeatureLockedException>(
@@ -316,7 +304,7 @@ public sealed class KbReindexIntegrationTests : IAsyncLifetime
     {
         // Arrange
         var mediator = _serviceProvider!.GetRequiredService<IMediator>();
-        var command = new RebuildRaptorCommand(GameId: TestGameId, UserId: TestUserId);
+        var command = new RebuildRaptorCommand(GameId: TestGameId, UserId: TestUserId, UserRole: "Editor");
 
         // Act — IRaptorIndexer is not in test DI → handler degrades to pdfCount=0 or
         // finds no text chunks → returns completed immediately

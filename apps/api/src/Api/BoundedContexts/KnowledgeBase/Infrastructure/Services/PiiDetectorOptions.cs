@@ -10,6 +10,9 @@ namespace Api.BoundedContexts.KnowledgeBase.Infrastructure.Services;
 /// d'ambiente: lo impediscono <c>HybridLlmServicePiiRedactionTests.TheGdprSection_DoesNotSwitchOffTheRedaction</c>
 /// e <c>PiiDetectorOptionsAreNotConfigurableArchitectureTests</c>.
 /// </para>
+/// <para>
+/// IBAN e partite IVA, riconosciuti da #5471, non hanno un interruttore: il detector li cerca sempre, quando è acceso.
+/// </para>
 /// </summary>
 public sealed class PiiDetectorOptions
 {
@@ -34,7 +37,8 @@ public sealed class PiiDetectorOptions
     public bool DetectFiscalCodes { get; set; } = true;
 
     /// <summary>
-    /// Detect credit card numbers. Default: true.
+    /// Detect credit card numbers. Default: true. Da #5471 un numero conta solo se passa il controllo di Luhn e
+    /// comincia con una cifra da 2 a 6.
     /// </summary>
     public bool DetectCreditCards { get; set; } = true;
 }

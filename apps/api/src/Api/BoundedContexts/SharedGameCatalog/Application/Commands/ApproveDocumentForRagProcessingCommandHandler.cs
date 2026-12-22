@@ -54,10 +54,12 @@ internal sealed class ApproveDocumentForRagProcessingCommandHandler : ICommandHa
             throw new ConflictException($"Document approval failed: {ex.Message}");
         }
 
-        // Save changes
+        // #5544: the document was read detached, so the approval reaches the row only through UpdateAsync. Without it
+        // SaveChangesAsync had nothing to write, and the event below announced an approval the database did not have.
+        await _documentRepository.UpdateAsync(document, cancellationToken).ConfigureAwait(false);
         await _unitOfWork.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        // Publish domain event
+        // Published only once the approval is saved: a failed save throws before this line.
         await _mediator.Publish(
             new DocumentApprovedForRagEvent(
                 command.DocumentId,

@@ -40,13 +40,18 @@ internal sealed class GetPhotoBatchStatusQueryHandler
         if (batch.UserId != query.UserId)
             throw new ForbiddenException("Cannot access another user's photo batch");
 
-        // 3. Build per-page DTOs with parallel pre-signed URL generation
+        // 3. Build per-page DTOs with parallel pre-signed URL generation.
+        //    #5543: the upload writes every page row before the OCR, so a page is listed once it has been read — as
+        //    before, when a row existed only after the OCR. The thumbnail is signed for the file id the storage
+        //    returned: the file name in BlobKey is not a key the storage can find.
         var gameIdString = batch.GameId.ToString();
-        var pageEntries = batch.Pages.OrderBy(p => p.PageNumber).ToArray();
+        var pageEntries = batch.Pages.Where(p => p.IndexedAt is not null).OrderBy(p => p.PageNumber).ToArray();
 
         // Parallel signed URLs — no CancellationToken on GetPresignedDownloadUrlAsync (interface contract)
         var thumbnailUrlTasks = pageEntries
-            .Select(p => _blob.GetPresignedDownloadUrlAsync(p.BlobKey, BlobCategory.PhotoBatch, gameIdString, expirySeconds: 900));
+            .Select(p => p.StorageFileId is { } fileId
+                ? _blob.GetPresignedDownloadUrlAsync(fileId, BlobCategory.PhotoBatch, gameIdString, expirySeconds: 900)
+                : Task.FromResult<string?>(null));
         var thumbnailUrls = await Task.WhenAll(thumbnailUrlTasks).ConfigureAwait(false);
 
         var pageDtos = pageEntries
@@ -63,7 +68,7 @@ internal sealed class GetPhotoBatchStatusQueryHandler
             Status: batch.Status.ToString(),
             TotalPages: batch.TotalPages,
             IndexedPages: batch.IndexedPages,
-            LowConfidencePages: batch.Pages.Count(p => p.Confidence < 0.7),
+            LowConfidencePages: pageEntries.Count(p => p.Confidence < 0.7),
             CreatedAt: batch.CreatedAt,
             CompletedAt: batch.CompletedAt,
             Pages: pageDtos);

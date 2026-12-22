@@ -13,7 +13,7 @@ namespace Api.Tests.Unit.Services;
 /// <summary>
 /// #5515: <see cref="IBlobStorageService.DeleteByNamePrefixAsync"/> cancella i file di una cartella il cui nome, dopo
 /// l'id che lo storage gli mette davanti, comincia con un prefisso. Con l'account se ne vanno così le pagine dei lotti
-/// di foto, il cui id di file non si salva (#5543).
+/// di foto, comprese quelle dei lotti caricati prima di #5543, che l'id di file non lo salvavano.
 /// </summary>
 [Trait("Category", "Unit")]
 [Trait("BoundedContext", "DocumentProcessing")]

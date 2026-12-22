@@ -2,6 +2,7 @@ using Api.BoundedContexts.DocumentProcessing.Application.DTOs;
 using Api.BoundedContexts.DocumentProcessing.Application.Queries;
 using Api.BoundedContexts.DocumentProcessing.Domain.Entities;
 using Api.BoundedContexts.DocumentProcessing.Domain.Repositories;
+using Api.BoundedContexts.DocumentProcessing.Domain.ValueObjects;
 using Api.Middleware.Exceptions;
 using Api.Services.Pdf;
 using Api.Tests.Constants;
@@ -135,5 +136,33 @@ public class GetPhotoBatchStatusQueryHandlerTests
         // Assert — no blob calls when batch has no pages
         await _blob.DidNotReceive().GetPresignedDownloadUrlAsync(
             Arg.Any<string>(), Arg.Any<BlobCategory>(), Arg.Any<string>(), Arg.Any<int?>());
+    }
+
+    // #5543: the upload writes every page before the OCR, and the thumbnail was signed for the file name, which the
+    // storage cannot find. The page is listed once read, and signed for the file id the storage returned.
+    [Fact]
+    public async Task Handle_ListsOnlyThePagesAlreadyRead_AndSignsEachThumbnailForItsStorageFileId()
+    {
+        var userId = Guid.NewGuid();
+        var batch = PhotoBatchUpload.Create(userId, Guid.NewGuid(), "it", 2);
+        var read = PhotoBatchPage.CreateStored(batch.Id, 1, $"photo-batch-{batch.Id}-page-000.jpg", "file-1");
+        var unread = PhotoBatchPage.CreateStored(batch.Id, 2, $"photo-batch-{batch.Id}-page-001.jpg", "file-2");
+        batch.AttachPage(read);
+        batch.AttachPage(unread);
+        batch.StartProcessing();
+        read.RecordOcrResult(0.5, PageOrientation.Portrait, isBlank: false, warnings: [], extractedText: "testo");
+        batch.RecordPageIndexed(1, 0.5, []);
+        _repo.FindByIdWithPagesAsync(batch.Id, Arg.Any<CancellationToken>()).Returns(batch);
+        _blob.GetPresignedDownloadUrlAsync("file-1", BlobCategory.PhotoBatch, batch.GameId.ToString(), Arg.Any<int?>())
+             .Returns(Task.FromResult<string?>("https://blob/file-1"));
+
+        var result = await CreateSut().Handle(new GetPhotoBatchStatusQuery(userId, batch.Id), CancellationToken.None);
+
+        result.Pages.Should().ContainSingle();
+        result.Pages[0].PageNumber.Should().Be(1);
+        result.Pages[0].ThumbnailUrl.Should().Be("https://blob/file-1");
+        result.LowConfidencePages.Should().Be(1, "only the page read counts; the unread one has no confidence yet");
+        await _blob.DidNotReceive().GetPresignedDownloadUrlAsync(
+            Arg.Is<string>(key => key != "file-1"), Arg.Any<BlobCategory>(), Arg.Any<string>(), Arg.Any<int?>());
     }
 }

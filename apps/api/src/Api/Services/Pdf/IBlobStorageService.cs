@@ -114,8 +114,8 @@ internal interface IBlobStorageService
 
     /// <summary>
     /// #5515: deletes every file of the folder of <paramref name="resourceKey"/> whose stored name, the part after
-    /// <c>{fileId}_</c>, starts with <paramref name="namePrefix"/>. For files whose id nobody saved: the photo batches
-    /// (#5543) are found again only by the name chosen at upload.
+    /// <c>{fileId}_</c>, starts with <paramref name="namePrefix"/>. For files whose id was not saved: the photo batches
+    /// uploaded before #5543 have no page rows, and are found again only by the name chosen at upload.
     /// </summary>
     /// <param name="category">Blob category of the folder.</param>
     /// <param name="resourceKey">Opaque resource identifier used as folder key.</param>

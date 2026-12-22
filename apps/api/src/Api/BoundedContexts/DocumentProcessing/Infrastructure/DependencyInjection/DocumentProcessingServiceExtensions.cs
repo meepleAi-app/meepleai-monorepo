@@ -181,10 +181,6 @@ internal static class DocumentProcessingServiceExtensions
         });
         services.AddScoped<ISmolDoclingTableExtractor, SmoldoclingTableExtractor>();
 
-        // Libro Game AI Assistant MVP Phase 2 — Task 2.3a: KB Indexing Services
-        services.AddScoped<IDocumentChunker, PageTextChunker>();
-        services.AddScoped<IKnowledgeBaseIndexer, KnowledgeBaseIndexer>();
-
         // Issue #747 PR-C: narrative paragraph-number extraction from OCR text.
         // Stateless + compiled regex → safe as Singleton; reused across all batches.
         services.AddSingleton<IParagraphNumberExtractor, RegexParagraphNumberExtractor>();

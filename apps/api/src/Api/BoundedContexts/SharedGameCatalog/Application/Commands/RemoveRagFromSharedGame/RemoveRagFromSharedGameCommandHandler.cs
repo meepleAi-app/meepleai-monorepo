@@ -65,8 +65,14 @@ internal sealed class RemoveRagFromSharedGameCommandHandler
 
             if (nextVersion is not null)
             {
-                nextVersion.SetAsActive();
-                _documentRepository.Update(nextVersion);
+                // #5544: the promotion goes through the activation command, which deactivates the other versions
+                // (this one included) and saves before the unlink below. The unlink reads the database and refuses
+                // to delete the active version while others exist: promoting in memory left this one active there,
+                // so every removal of an active version with a successor answered 500. The in-memory promotion also
+                // went through the old Update, which reset the approval of the version promoted.
+                await _mediator.Send(
+                    new SetActiveDocumentVersionCommand(command.SharedGameId, nextVersion.Id),
+                    cancellationToken).ConfigureAwait(false);
 
                 _logger.LogInformation(
                     "Auto-promoted document {NextDocId} (v{Version}) to active for {DocType}",

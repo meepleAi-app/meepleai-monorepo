@@ -18,8 +18,9 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Commands;
 /// spariti tutti e due, e ripetere la richiesta non trova niente.
 /// </para>
 /// <para>
-/// I file si ritrovano per nome (<see cref="PhotoBatchFileName"/>), perché l'id che lo storage mette davanti al nome non
-/// si salva (#5543). La loro cancellazione è best-effort: un errore dello storage si registra e non annulla la
+/// I file si ritrovano per nome (<see cref="PhotoBatchFileName"/>), non per l'id che lo storage mette davanti al nome:
+/// da #5543 le pagine lo salvano, ma i lotti caricati prima non hanno righe di pagina, e il nome è l'unica cosa che li
+/// ritrova tutti. La loro cancellazione è best-effort: un errore dello storage si registra e non annulla la
 /// cancellazione dell'account.
 /// </para>
 /// </remarks>

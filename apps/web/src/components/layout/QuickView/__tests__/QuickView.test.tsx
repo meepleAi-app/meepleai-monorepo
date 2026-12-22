@@ -7,6 +7,13 @@ import { QuickView } from '../QuickView';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/games' }));
 
+// #5548: the Rules and FAQ tabs fetch GET /shared-games/{id}/analysis, which these tests do not
+// read. When the request failed, the tabs reached "non disponibili" only after the client's
+// retries; no analysis gets them there at once, and caches nothing between tests.
+vi.mock('@/lib/api/clients/sharedGamesClient', () => ({
+  createSharedGamesClient: () => ({ getGameAnalysis: vi.fn(async () => []) }),
+}));
+
 describe('QuickView', () => {
   beforeEach(() => {
     useQuickViewStore.setState(useQuickViewStore.getInitialState());

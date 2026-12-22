@@ -62,9 +62,12 @@ public interface ISharedGameDocumentRepository
     Task AddAsync(SharedGameDocument document, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates an existing document.
+    /// Writes onto the stored row what the domain can change on a document: whether it is the active version, its
+    /// tags and its approval. The reads of this repository are detached, so a change made on a document is saved
+    /// only through this call (#5544). The other columns keep the values the row has. Throws a
+    /// <c>NotFoundException</c> (404) when the row no longer exists.
     /// </summary>
-    void Update(SharedGameDocument document);
+    Task UpdateAsync(SharedGameDocument document, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes a document.

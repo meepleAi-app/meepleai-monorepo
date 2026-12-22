@@ -425,7 +425,8 @@ Difetti attivi, in ordine di danno:
    16 file che vogliono backend e LLM reali. In CI le invocazioni sono mirate: **il rischio è locale,
    non in CI**. Il tag `@slow` è documentato come escluso e nessun `--grep` lo implementa.
 6. 🟡 **MSW parte con `onUnhandledRequest: 'bypass'`**: una richiesta non gestita esce dal processo
-   invece di far fallire il test. È la polarità opposta a D2.
+   invece di far fallire il test. È la polarità opposta a D2. *Chiuso in #5548*: il setup rifiuta la
+   richiesta come davanti a una porta chiusa e fa fallire il test che l'ha fatta.
 7. 🟡 **Cinque immagini Testcontainers non esistono**: puntano a `infra-<x>-service:latest` mentre il
    compose costruisce `meepleai-<x>-service`. I test che le usano non girano.
 8. 🟡 **`TEST_PDF_SERVICES` non è mai acceso**: tre suite (28 fatti) non girano né in CI né in locale,

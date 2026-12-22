@@ -2,6 +2,7 @@ using System.Text.Json;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Entities;
 using Api.BoundedContexts.SharedGameCatalog.Domain.Repositories;
 using Api.Infrastructure;
+using Api.Middleware.Exceptions;
 using Api.SharedKernel.Application.Services;
 using Api.SharedKernel.Infrastructure;
 using Api.Infrastructure.Entities.SharedGameCatalog;
@@ -172,10 +173,29 @@ internal sealed class SharedGameDocumentRepository : RepositoryBase, ISharedGame
         await DbContext.SharedGameDocuments.AddAsync(entity, cancellationToken).ConfigureAwait(false);
     }
 
-    public void Update(SharedGameDocument document)
+    public async Task UpdateAsync(SharedGameDocument document, CancellationToken cancellationToken = default)
     {
-        var entity = MapToEntity(document);
-        DbContext.SharedGameDocuments.Update(entity);
+        ArgumentNullException.ThrowIfNull(document);
+
+        // #5544: the reads are AsNoTracking and map to the domain, so a change made on a document reaches the row
+        // only here. It used to be Update(MapToEntity(document)), which marks every column modified: the approval,
+        // which the mapper left out, went back to Pending and NULL on every activation. Now the row is loaded
+        // tracked and gets the fields the domain can change; the others keep theirs. AsTracking, because the
+        // context defaults to NoTracking. The local entries come first: the RAG wizard links a document and
+        // approves it in the same scope, and a second instance with that key could not be attached.
+        var entity = DbContext.SharedGameDocuments.Local.FirstOrDefault(e => e.Id == document.Id)
+            ?? await DbContext.SharedGameDocuments
+                .AsTracking()
+                .FirstOrDefaultAsync(e => e.Id == document.Id, cancellationToken)
+                .ConfigureAwait(false)
+            ?? throw new NotFoundException("SharedGameDocument", document.Id.ToString());
+
+        entity.IsActive = document.IsActive;
+        entity.TagsJson = SerializeTags(document.Tags);
+        entity.ApprovalStatus = (int)document.ApprovalStatus;
+        entity.ApprovedBy = document.ApprovedBy;
+        entity.ApprovedAt = document.ApprovedAt;
+        entity.ApprovalNotes = document.ApprovalNotes;
     }
 
     public void Remove(SharedGameDocument document)
@@ -258,15 +278,20 @@ internal sealed class SharedGameDocumentRepository : RepositoryBase, ISharedGame
             entity.IsActive,
             tags,
             entity.CreatedAt,
-            entity.CreatedBy);
+            entity.CreatedBy,
+            // #5544: without these a document read back was always Pending, so the domain could not refuse a second
+            // approval, and the old Update wrote the defaults over the stored approval.
+            (DocumentApprovalStatus)entity.ApprovalStatus,
+            entity.ApprovedBy,
+            entity.ApprovedAt,
+            entity.ApprovalNotes);
     }
+
+    private static string? SerializeTags(IReadOnlyList<string> tags) =>
+        tags.Count > 0 ? JsonSerializer.Serialize(tags) : null;
 
     private static SharedGameDocumentEntity MapToEntity(SharedGameDocument document)
     {
-        var tagsJson = document.Tags.Any()
-            ? JsonSerializer.Serialize(document.Tags)
-            : null;
-
         return new SharedGameDocumentEntity
         {
             Id = document.Id,
@@ -275,9 +300,13 @@ internal sealed class SharedGameDocumentRepository : RepositoryBase, ISharedGame
             DocumentType = (int)document.DocumentType,
             Version = document.Version,
             IsActive = document.IsActive,
-            TagsJson = tagsJson,
+            TagsJson = SerializeTags(document.Tags),
             CreatedAt = document.CreatedAt,
-            CreatedBy = document.CreatedBy
+            CreatedBy = document.CreatedBy,
+            ApprovalStatus = (int)document.ApprovalStatus,
+            ApprovedBy = document.ApprovedBy,
+            ApprovedAt = document.ApprovedAt,
+            ApprovalNotes = document.ApprovalNotes
         };
     }
 }

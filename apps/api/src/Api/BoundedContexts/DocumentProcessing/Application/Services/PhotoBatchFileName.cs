@@ -6,8 +6,9 @@ namespace Api.BoundedContexts.DocumentProcessing.Application.Services;
 /// <c>DeleteDepartingUserPhotoBatchesCommandHandler</c>.
 /// </summary>
 /// <remarks>
-/// Lo storage mette davanti al nome un id che nessuno salva (#5543): per ritrovare i file di un lotto resta solo questo
-/// nome. Chi lo cambia lo cambia per entrambi.
+/// Lo storage mette davanti al nome un id. Da #5543 le pagine lo salvano, ma i lotti caricati prima non hanno righe di
+/// pagina: per ritrovare i file di ogni lotto resta questo nome. Chi lo cambia lo cambia per entrambi, e i lotti già
+/// salvati col nome vecchio non si ritrovano più.
 /// </remarks>
 internal static class PhotoBatchFileName
 {

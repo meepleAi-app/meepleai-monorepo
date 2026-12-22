@@ -12,6 +12,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { PdfUploadSection } from '../PdfUploadSection';
 
+// The size limit comes from GET /api/v1/ingest/pdf/limits, which these tests never declared (#5548):
+// the single 100 MB limit, which the one-line test PDF is far under.
+vi.mock(
+  '@/hooks/queries/usePdfUploadLimits',
+  () => import('@/__tests__/utils/pdf-upload-limits-mock')
+);
+
 // ============================================================================
 // Test Utilities
 // ============================================================================

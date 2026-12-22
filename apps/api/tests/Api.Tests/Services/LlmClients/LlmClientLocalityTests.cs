@@ -51,9 +51,11 @@ public sealed class LlmClientLocalityTests
 
     /// <summary>
     /// Ogni client si costruisce con il suo costruttore vero, così un <c>IsLocal</c> deciso nel costruttore si legge
-    /// com'è in produzione e non come il default di un campo. Le dipendenze sono doppi e la configurazione è vuota:
-    /// nessuna chiamata parte. Un client nuovo con una dipendenza che qui manca fa fallire il test, e la dipendenza va
-    /// aggiunta qui. Un client che decidesse la località dalla configurazione va provato anche con quella.
+    /// com'è in produzione e non come il default di un campo. Solo il calcolatore dei costi è un doppio: il logging e la
+    /// fabbrica dei client HTTP sono quelli veri, e la configurazione è vuota. Nessuna chiamata parte perché oggi i
+    /// costruttori non ne fanno: un client che ne facesse una nel costruttore la farebbe anche qui. Un client nuovo con
+    /// una dipendenza che qui manca fa fallire il test, e la dipendenza va aggiunta qui. Un client che decidesse la
+    /// località dalla configurazione va provato anche con quella.
     /// </summary>
     private static ServiceProvider Dependencies()
     {

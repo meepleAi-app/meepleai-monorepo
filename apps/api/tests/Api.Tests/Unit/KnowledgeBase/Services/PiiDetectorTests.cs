@@ -478,6 +478,8 @@ public class PiiDetectorTests
     [InlineData("6214 8301 2345 6789 012")]
     [InlineData("6759-4123-4567-8901-238")]
     [InlineData("4000 0012 3456 7899 000")]
+    [InlineData("4190 6212 9269 7563\u00A0457")]
+    [InlineData("6214 8301 2345 6789\t012")]
     public void Scan_ANineteenDigitCardInGroupsOfFourThenThree_IsRedactedWhole(string number)
     {
         // Visa, UnionPay and Maestro issue cards of 19 digits. The pattern took only the first four groups, and with
@@ -500,6 +502,85 @@ public class PiiDetectorTests
 
         result.Matches.Should().ContainSingle()
             .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard && m.OriginalValue == card);
+    }
+
+    [Theory]
+    [InlineData("Dati: 5708 5066 8954 3403 341 8994607 fine", "5708 5066 8954 3403", "341 8994607")]
+    [InlineData("Dati: 5708 5066 8954 3403 341.8994607 fine", "5708 5066 8954 3403", "341.8994607")]
+    [InlineData("Dati: 5708 5066 8954 3403\n341 8994607 fine", "5708 5066 8954 3403", "341 8994607")]
+    [InlineData("Carta 4325 8239 6545 8388\n051 5861772 grazie", "4325 8239 6545 8388", "051 5861772")]
+    [InlineData("Carta 4325 8239 6545 8388 051\t5861772 grazie", "4325 8239 6545 8388", "051\t5861772")]
+    [InlineData("Carta 4325 8239 6545 8388-051-5861772 grazie", "4325 8239 6545 8388", "051-5861772")]
+    [InlineData("Carta 2049 7565 6355 3086\t305-131-0870 grazie", "2049 7565 6355 3086", "305-131-0870")]
+    public void Scan_APhoneRightAfterACardOfSixteenDigits_KeepsItsFirstGroup(string text, string card, string phone)
+    {
+        // In each row the 16 digits pass the Luhn check, and so do the 19 with the first group of the phone
+        // (recomputed). Taken as the fifth group of a card, that group left the rest of the phone in clear.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard && m.OriginalValue == card);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == phone);
+    }
+
+    [Fact]
+    public void Scan_ThreeDigitsOnTheLineAfterSixteen_AreNotTheirFifthGroup()
+    {
+        // The 16 digits are no card, and the 19 with the first group of the next line pass the Luhn check
+        // (recomputed): the five groups were taken as a card, and the rest of the phone was left in clear.
+        var result = _detector.Scan("Ordine 4779 1210 8582 8178\n343 8647137");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.Phone && m.OriginalValue == "343 8647137");
+    }
+
+    [Fact]
+    public void Scan_ANineteenDigitCardFollowedByMoreDigits_IsStillTakenWhole()
+    {
+        // The first 16 digits are no card (recomputed): with digits after the fifth group, the 19 are still the card.
+        var result = _detector.Scan("Carta 4190 6212 9269 7563 457 12/27");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard &&
+                m.OriginalValue == "4190 6212 9269 7563 457");
+    }
+
+    [Fact]
+    public void Scan_ANineteenDigitCardWithDigitsOnTheNextLine_IsTakenWhole()
+    {
+        // The 16 digits and the 19 both pass the Luhn check (recomputed). Only digits on the same line make the
+        // fifth group the start of what follows: across a line break the 19 are the card.
+        var result = _detector.Scan("Carta 4000 0012 3456 7899 000\n347 1234567");
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard &&
+            m.OriginalValue == "4000 0012 3456 7899 000");
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Phone && m.OriginalValue == "347 1234567");
+    }
+
+    [Fact]
+    public void Scan_ANineteenDigitCardAtTheEndBeforeASeparator_IsTakenWhole()
+    {
+        // The 16 digits and the 19 both pass the Luhn check (recomputed); nothing follows the separator.
+        var result = _detector.Scan("Carta 4000 0012 3456 7899 000 ");
+
+        result.Matches.Should().ContainSingle()
+            .Which.Should().Match<PiiMatch>(m => m.Type == PiiType.CreditCard &&
+                m.OriginalValue == "4000 0012 3456 7899 000");
+    }
+
+    [Theory]
+    [InlineData("Carta 4000 0012 3456 7899 000.rossi@gmail.com", "4000 0012 3456 7899", "000.rossi@gmail.com")]
+    [InlineData("Carta 4190 6212 9269 7563 457.rossi@gmail.com", "4190 6212 9269 7563", "457.rossi@gmail.com")]
+    public void Scan_ACardWhoseFifthGroupRunsIntoAnEmail_IsTakenForItsFourGroups(string text, string card, string email)
+    {
+        // The 19 digits pass the Luhn check, and the 16 pass it in the first row only (recomputed). The 19 overlap the
+        // email, which is scanned first: the candidate was rejected whole, and the card left in clear.
+        var result = _detector.Scan(text);
+
+        result.Matches.Should().HaveCount(2);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.CreditCard && m.OriginalValue == card);
+        result.Matches.Should().ContainSingle(m => m.Type == PiiType.Email && m.OriginalValue == email);
     }
 
     [Theory]

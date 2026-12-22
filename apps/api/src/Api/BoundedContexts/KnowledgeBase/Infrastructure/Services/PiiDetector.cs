@@ -213,7 +213,7 @@ internal sealed partial class PiiDetector : IPiiDetector
         if (_options.DetectCreditCards)
             ScanWithRegex(
                 text, CreditCardPattern(), PiiType.CreditCard, matches,
-                (candidate, _) => AcceptCardNumber(candidate.Value));
+                (candidate, taken) => AcceptCardNumber(text, candidate, taken));
 
         // #5471: before the phones, because a VAT number starting with 0 has the shape of a landline.
         ScanWithRegex(
@@ -328,16 +328,35 @@ internal sealed partial class PiiDetector : IPiiDetector
     // Maestro and UnionPay). A random number passes the Luhn check once in ten: together the two rule out most
     // timestamps, ids and ISBN-13s (which start with 9). Nineteen digits in groups that fail are checked again on
     // their first four groups, without the separator and the three digits after them: a card of 16 digits can be
-    // followed by three more (a CVV, say), and taking the five groups first must not leave it in clear.
-    private static int AcceptCardNumber(string candidate)
+    // followed by three more (a CVV, say), and taking the five groups first must not leave it in clear. Nineteen that
+    // pass are a card of 19, and its four groups are taken without the three in two cases: when the three are in a
+    // value an earlier scan took (an email that starts with them), which redacts them; and when the four groups pass
+    // too and a digit follows on the same line, because then the three are more likely the start of what follows (a
+    // phone, say) than the end of the card.
+    private static int AcceptCardNumber(string text, Match candidate, TakenSpans taken)
     {
-        var digits = DigitsOf(candidate);
-        if (IsCardNumber(digits))
-            return candidate.Length;
-
+        var digits = DigitsOf(candidate.Value);
         var inFiveGroups = digits.Length == 19 && candidate.Length > digits.Length;
-        return inFiveGroups && IsCardNumber(digits[..16]) ? candidate.Length - 4 : 0;
+        if (!inFiveGroups)
+            return IsCardNumber(digits) ? candidate.Length : 0;
+
+        var fourGroups = candidate.Length - 4;
+        if (!IsCardNumber(digits))
+            return IsCardNumber(digits[..16]) ? fourGroups : 0;
+
+        if (taken.Overlap(candidate.Index, candidate.Length))
+            return fourGroups;
+
+        var digitFollows = DigitFollowsOnTheLine(text, candidate.Index + candidate.Length);
+        return digitFollows && IsCardNumber(digits[..16]) ? fourGroups : candidate.Length;
     }
+
+    // Whether index holds a separator that does not end the line, with a digit right after it.
+    private static bool DigitFollowsOnTheLine(string text, int index) =>
+        index + 1 < text.Length
+        && (text[index] is '\t' or '.' or '-'
+            || char.GetUnicodeCategory(text[index]) == UnicodeCategory.SpaceSeparator)
+        && char.IsDigit(text[index + 1]);
 
     private static bool IsCardNumber(int[] digits) => digits[0] is >= 2 and <= 6 && IsLuhnValid(digits);
 
@@ -353,9 +372,10 @@ internal sealed partial class PiiDetector : IPiiDetector
     // other in clear: a candidate that yielded to the IBAN inside it was left whole in clear when that IBAN was refused
     // in turn, because it ran into an email or yielded itself. Taking the run leaves neither, at the cost of the words
     // between them; and when the IBAN inside is a fake one, the run can cover the start of a card or a phone written
-    // right after the candidate, and the rest of that value stays in clear unless it has the shape of a phone of its
-    // own. An IBAN inside that would make the run overlap a value an earlier scan took is skipped, and the ones after
-    // it are still tried. An IBAN that ends within the run adds nothing: it is redacted with it.
+    // right after the candidate, and the rest of that value stays in clear unless it is a value of its own (a phone,
+    // or a card that passes its check). An IBAN inside that would make the run overlap a value an earlier scan took
+    // is skipped, and the ones after it are still tried. An IBAN that ends within the run adds nothing: it is
+    // redacted with it.
     private static int AcceptIban(string text, Match candidate, TakenSpans taken)
     {
         var length = IbanLengthOf(candidate.Value);
@@ -538,11 +558,12 @@ internal sealed partial class PiiDetector : IPiiDetector
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex IbanAtPattern();
 
-    // Credit card: 4 groups of 4 digits separated by spaces or dashes, the last of 1 to 4 or followed by one of 3 (a
-    // card of 19 digits), the Amex grouping 4-6-5, or 13-19 continuous digits. The first digit and the Luhn check are
+    // Credit card: 4 groups of 4 digits separated by white space (line breaks included) or dashes, the last of 1 to
+    // 4 or followed on the same line by one of 3 (a card of 19 digits: three digits at the start of the next line
+    // start that line), the Amex grouping 4-6-5, or 13-19 continuous digits. The first digit and the Luhn check are
     // checked by AcceptCardNumber (#5471).
     [GeneratedRegex(
-        @"\b\d{4}[\s\-]\d{4}[\s\-]\d{4}[\s\-](?:\d{4}[\s\-]\d{3}|\d{1,4})\b"
+        @"\b\d{4}[\s\-]\d{4}[\s\-]\d{4}[\s\-](?:\d{4}[\t\p{Zs}\-]\d{3}|\d{1,4})\b"
         + @"|\b\d{4}[\s\-]\d{6}[\s\-]\d{5}\b|\b\d{13,19}\b",
         RegexOptions.Compiled | RegexOptions.ExplicitCapture,
         matchTimeoutMilliseconds: 1000)]
